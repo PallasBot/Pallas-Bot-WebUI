@@ -69,7 +69,7 @@ function GovernanceWorkspace() {
       <div className="ai-governance-page__tabs">
         <Tabs value={active} onValueChange={onTabChange} className="w-full">
           <div className="ai-memory-page__tabs-scroll">
-            <TabsList className="seg-tabs--accent h-auto min-w-max flex-nowrap justify-start">
+            <TabsList className="ai-governance-page__tab-list seg-tabs--accent h-auto min-w-max flex-nowrap justify-start">
               <TabsTrigger value="pipeline" className="gap-1">
                 <GitBranch className="size-3.5" /> 回复流水线
               </TabsTrigger>
