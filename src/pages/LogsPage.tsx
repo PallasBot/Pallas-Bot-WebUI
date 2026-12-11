@@ -17,6 +17,10 @@ import ChromeTools, {
 } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import {
+  ConfigApplicationFeedback,
+  configApplicationMessage,
+} from "@/components/configApplicationFeedback";
 import { cn } from "@/lib/utils";
 import LogVirtualFeed, { type LogVirtualFeedHandle } from "@/components/LogVirtualFeed";
 import PageFill from "@/components/layout/PageFill";
@@ -130,6 +134,8 @@ export default function LogsPage() {
     "CRITICAL",
   ]);
   const [runLevelSaving, setRunLevelSaving] = useState(false);
+  const [runLevelFeedback, setRunLevelFeedback] = useState<{ message: string; failed: boolean } | null>(null);
+  const [runLevelError, setRunLevelError] = useState("");
 
   const logPollTimerRef = useRef<number | null>(null);
   const logEsRef = useRef<EventSource | null>(null);
@@ -503,12 +509,18 @@ export default function LogsPage() {
       const prev = runLevel;
       setRunLevel(next);
       setRunLevelSaving(true);
+      setRunLevelFeedback(null);
+      setRunLevelError("");
       try {
-        await putCommonConfig("log_level", { log_level: next });
-        pushConsoleToast(`运行级别已切换为 ${next}`, "ok");
+        const response = await putCommonConfig("log_level", { log_level: next });
+        const feedback = configApplicationMessage(response, `运行级别已切换为 ${next}`);
+        setRunLevelFeedback(feedback);
+        pushConsoleToast(feedback.message, feedback.failed ? "err" : "ok");
       } catch (err) {
         setRunLevel(prev);
-        pushConsoleToast(`切换运行级别失败：${axiosErrorDetail(err)}`, "warn");
+        const detail = axiosErrorDetail(err) || "切换运行级别失败";
+        setRunLevelError(`${detail}；已恢复原设置`);
+        pushConsoleToast(`切换运行级别失败：${detail}`, "warn");
       } finally {
         setRunLevelSaving(false);
       }
@@ -839,6 +851,11 @@ export default function LogsPage() {
           </Button>
         </ChromeTools>
       </PagePinned>
+
+      {runLevelFeedback ? (
+        <ConfigApplicationFeedback message={runLevelFeedback.message} failed={runLevelFeedback.failed} />
+      ) : null}
+      {runLevelError ? <ConfigApplicationFeedback message={runLevelError} failed /> : null}
 
       <Card className="logs-page__panel flex min-h-0 flex-1 flex-col overflow-hidden shadow-none">
         <CardContent className="logs-page__panel-bd flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4 pt-3">

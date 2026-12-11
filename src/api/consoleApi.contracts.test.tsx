@@ -356,6 +356,18 @@ describe("selected generated console contracts", () => {
     expect(transport.httpPut).not.toHaveBeenCalled();
   });
 
+  it("validates the optional common-config application result without requiring it from old servers", async () => {
+    const config = openapiConfig();
+    const { putCommonConfig } = await import("./console");
+    transport.openapiPut.mockResolvedValue({ ...config, application: { saved: true, runtime_status: "applied" } });
+    await expect(putCommonConfig("llm", {})).resolves.toMatchObject({
+      application: { saved: true, runtime_status: "applied" },
+    });
+
+    transport.openapiPut.mockResolvedValue({ ...config, application: { saved: true, runtime_status: "pending" } });
+    await expect(putCommonConfig("llm", {})).rejects.toThrow("通用配置保存状态: 响应异常");
+  });
+
   it("accepts nullable permission UI defaults returned by existing config routes", async () => {
     const config = { ...openapiConfig(), command_perm_ui: null, command_limits_ui: null };
     transport.openapiGet.mockResolvedValue(config);

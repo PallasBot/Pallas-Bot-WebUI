@@ -240,6 +240,20 @@ function parsePluginFormConfig(value: unknown): PluginFormConfigData {
   return value;
 }
 
+function isConfigApplicationResult(value: unknown): boolean {
+  return isRecord(value)
+    && value.saved === true
+    && ["applied", "restart_required", "reload_failed", "unknown"].includes(String(value.runtime_status));
+}
+
+function parseCommonConfigSave(value: unknown): PluginFormConfigData {
+  const data = parsePluginFormConfig(value);
+  if (isRecord(value) && "application" in value && !isConfigApplicationResult(value.application)) {
+    throw new Error("通用配置保存状态: 响应异常");
+  }
+  return data;
+}
+
 function isPluginGovernanceCommand(value: unknown): boolean {
   return isRecord(value)
     && isString(value.command_id)
@@ -1233,7 +1247,7 @@ export async function putCommonConfig(
     `/common-config/${encodeURIComponent(sectionId)}`,
     { values },
   );
-  return parsePluginFormConfig(data);
+  return parseCommonConfigSave(data);
 }
 
 export async function fetchCommonConfigRaw(sectionId: string): Promise<string> {
@@ -1249,7 +1263,7 @@ export async function putCommonConfigRaw(sectionId: string, toml: string): Promi
     `/common-config/${encodeURIComponent(sectionId)}/raw`,
     { toml },
   );
-  return parsePluginFormConfig(data);
+  return parseCommonConfigSave(data);
 }
 
 export async function postServiceGatewaysConnectivityCheck(

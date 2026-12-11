@@ -33,6 +33,7 @@ function DialogueRoute() {
           masterLabel="启用会话"
           detailKeys={[]}
           savedMessage="saved"
+          showApplicationFeedback
           navigationPanel="session"
         />
       ) : <p>other panel</p>}
@@ -87,4 +88,29 @@ it("allows same-panel query changes but confirms leaving a dirty query subpanel"
   await user.click(screen.getByRole("link", { name: "leave session panel" }));
   await user.click(await screen.findByRole("button", { name: "离开页面" }));
   await waitFor(() => expect(router.state.location.search).toBe("?panel=memory"));
+});
+
+it("shows the returned runtime status for the session config helper", async () => {
+  const user = userEvent.setup();
+  api.fetchCommonConfig.mockResolvedValue({
+    fields: [{ name: "llm_session_enabled", kind: "bool", current: "false" }],
+  });
+  api.putCommonConfig.mockResolvedValueOnce({
+    application: { saved: true, runtime_status: "restart_required" },
+  });
+  const router = createMemoryRouter([{ path: "*", element: <TestRoot /> }], {
+    initialEntries: ["/ai/config/dialogue?panel=session"],
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const toggle = await screen.findByRole("checkbox", { name: "启用会话" });
+  await user.click(toggle.closest("label")!);
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByText("saved，重启后生效")).toBeTruthy();
+  await user.click(toggle.closest("label")!);
+  expect(screen.queryByText("saved，重启后生效")).toBeNull();
 });

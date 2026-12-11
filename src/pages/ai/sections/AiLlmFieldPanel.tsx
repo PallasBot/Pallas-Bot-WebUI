@@ -14,6 +14,10 @@ import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigF
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
 import {
+  ConfigApplicationFeedback,
+  configApplicationMessage,
+} from "@/components/configApplicationFeedback";
+import {
   normalizeProviderGatewayBinding,
   providerGatewayBoundFieldNames,
   type ProviderGatewayBinding,
@@ -61,6 +65,7 @@ export default function AiLlmFieldPanel({
   detailKeys,
   savedMessage,
   inlineSave = true,
+  showApplicationFeedback = false,
   onSaveState,
   navigationPanel,
 }: {
@@ -74,12 +79,20 @@ export default function AiLlmFieldPanel({
   savedMessage: string;
   /** false 时隐藏面板内保存按钮（改由顶栏触发） */
   inlineSave?: boolean;
+  showApplicationFeedback?: boolean;
   onSaveState?: AiConfigSaveStateHandler;
   navigationPanel?: string;
 }) {
   const qc = useQueryClient();
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState("");
+  const [saveFeedback, setSaveFeedback] = useState<{
+    message: string;
+    failed: boolean;
+    snapshot: string;
+    sourceData: unknown;
+  } | null>(null);
+  const [saveError, setSaveError] = useState<{ message: string; sourceData: unknown } | null>(null);
   const [ready, setReady] = useState(false);
   const fieldValuesRef = useRef(fieldValues);
   fieldValuesRef.current = fieldValues;
@@ -94,15 +107,29 @@ export default function AiLlmFieldPanel({
   useEffect(() => {
     if (!cfgQ.data?.fields) return;
     const next = fieldValuesFromConfig(cfgQ.data.fields);
+    const nextBaseline = JSON.stringify(next);
+    if (
+      saveFeedback
+      && cfgQ.data !== saveFeedback.sourceData
+      && nextBaseline !== saveFeedback.snapshot
+    ) {
+      setSaveFeedback(null);
+    }
+    if (
+      saveError
+      && cfgQ.data !== saveError.sourceData
+      && nextBaseline === JSON.stringify(fieldValuesRef.current)
+    ) {
+      setSaveError(null);
+    }
     if (!ready || JSON.stringify(fieldValuesRef.current) === baselineRef.current) {
-      const nextBaseline = JSON.stringify(next);
       fieldValuesRef.current = next;
       baselineRef.current = nextBaseline;
       setFieldValues(next);
       setBaseline(nextBaseline);
       setReady(true);
     }
-  }, [cfgQ.data, ready]);
+  }, [cfgQ.data, ready, saveError, saveFeedback]);
 
   const dirty = ready && JSON.stringify(fieldValues) !== baseline;
   const shouldBlockNavigation = useCallback(
@@ -169,8 +196,25 @@ export default function AiLlmFieldPanel({
       const allFields = cfgQ.data?.fields || [];
       return putCommonConfig("llm", collectFieldValues(allFields, snapshot));
     },
-    onSuccess: async (_, snapshot) => {
-      pushConsoleToast(savedMessage, "ok");
+    onMutate: () => {
+      setSaveFeedback(null);
+      setSaveError(null);
+    },
+    onSuccess: async (response, snapshot) => {
+      const feedback = showApplicationFeedback
+        ? configApplicationMessage(response, savedMessage)
+        : { message: savedMessage, failed: false };
+      const snapshotText = JSON.stringify(snapshot);
+      const currentDraftSaved = JSON.stringify(fieldValuesRef.current) === snapshotText;
+      setSaveFeedback(
+        showApplicationFeedback && currentDraftSaved
+          ? { ...feedback, snapshot: snapshotText, sourceData: cfgQ.data }
+          : null,
+      );
+      pushConsoleToast(
+        currentDraftSaved ? feedback.message : `${feedback.message}；有较新的未保存修改`,
+        feedback.failed ? "err" : "ok",
+      );
       const nextBaseline = JSON.stringify(snapshot);
       baselineRef.current = nextBaseline;
       setBaseline(nextBaseline);
@@ -178,14 +222,22 @@ export default function AiLlmFieldPanel({
       await qc.invalidateQueries({ queryKey: ["common-config-raw", "llm"] });
       await qc.invalidateQueries({ queryKey: ["llm-embedding-status"] });
     },
-    onError: (e) => pushConsoleToast(axiosErrorDetail(e) || "保存失败", "err"),
+    onError: (e) => {
+      const detail = axiosErrorDetail(e) || "保存失败";
+      setSaveError({ message: `${detail}；草稿仍保留`, sourceData: cfgQ.data });
+      pushConsoleToast(detail, "err");
+    },
   });
 
   function setFieldValue(name: string, value: string) {
+    setSaveFeedback(null);
+    setSaveError(null);
     setFieldValues((prev) => ({ ...prev, [name]: value }));
   }
 
   async function patchGatewayFields(patch: Record<string, string>) {
+    setSaveFeedback(null);
+    setSaveError(null);
     setFieldValues((prev) => ({ ...prev, ...patch }));
   }
 
@@ -232,6 +284,10 @@ export default function AiLlmFieldPanel({
         empty={!cfgQ.data?.fields?.length}
         emptyText="暂无可编辑字段"
       >
+        {saveFeedback ? (
+          <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
+        ) : null}
+        {saveError ? <ConfigApplicationFeedback message={saveError.message} failed /> : null}
         {masterKey && !masterOn ? (
           <div className="flex items-center gap-2 rounded-pallas-lg border border-pallas-border/40 bg-pallas-muted/20 p-4 text-sm text-muted-foreground">
             <ChevronRight className="size-4 shrink-0" aria-hidden />

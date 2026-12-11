@@ -7,14 +7,14 @@ import LogsPage from "@/pages/LogsPage";
 import LogVirtualFeed from "@/components/LogVirtualFeed";
 import type { LogEntry } from "@/api/pallasTypes";
 
-const api = vi.hoisted(() => ({ fetchLogs: vi.fn(), openLogsEventSource: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchLogs: vi.fn(), openLogsEventSource: vi.fn(), putCommonConfig: vi.fn() }));
 const streamAuth = vi.hoisted(() => ({ probe: vi.fn() }));
 const clipboard = vi.hoisted(() => ({ copy: vi.fn(async (_text: string) => true) }));
 
 vi.mock("@/api/fullConsole", () => api);
 vi.mock("@/api/consoleApi", () => ({
   fetchCommonConfig: vi.fn(async () => ({ fields: [] })),
-  putCommonConfig: vi.fn(),
+  putCommonConfig: api.putCommonConfig,
 }));
 vi.mock("@/utils/consoleStreamAuth", () => ({ probeConsoleStreamUnauthorized: streamAuth.probe }));
 vi.mock("@/utils/clipboard", () => ({ copyTextToClipboard: clipboard.copy }));
@@ -60,6 +60,7 @@ beforeEach(() => {
   StubEventSource.instances = [];
   sessionStorage.clear();
   streamAuth.probe.mockResolvedValue(false);
+  api.putCommonConfig.mockResolvedValue({});
   HTMLElement.prototype.hasPointerCapture ??= () => false;
   HTMLElement.prototype.setPointerCapture ??= () => {};
   HTMLElement.prototype.releasePointerCapture ??= () => {};
@@ -134,6 +135,20 @@ it("keeps the selected source when an older HTTP response arrives late", async (
   await waitFor(() => expect(screen.queryByRole("option", { name: "stale-source" })).toBeNull());
   await user.click(screen.getByRole("combobox", { name: "日志来源" }));
   expect(screen.getByRole("option", { name: "work aux" })).toBeTruthy();
+});
+
+it("shows the common-config application result after changing the runtime log level", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue(logs("hub"));
+  api.putCommonConfig.mockResolvedValue({
+    application: { saved: true, runtime_status: "applied" },
+  });
+  render(<MemoryRouter><LogsPage /></MemoryRouter>);
+
+  await user.click(screen.getByRole("combobox", { name: "运行级别" }));
+  await user.click(screen.getByRole("option", { name: "DEBUG" }));
+
+  expect(await screen.findByText("运行级别已切换为 DEBUG，已生效")).toBeTruthy();
 });
 
 it("ignores ready, malformed, and already-consumed SSE event IDs", async () => {

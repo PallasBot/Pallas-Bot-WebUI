@@ -16,6 +16,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import {
+  ConfigApplicationFeedback,
+  configApplicationMessage,
+} from "@/components/configApplicationFeedback";
 
 export type McpServerDraft = {
   id: string;
@@ -122,6 +126,13 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   const [servers, setServers] = useState<McpServerDraft[]>([]);
   const [allowlist, setAllowlist] = useState("");
   const [baseline, setBaseline] = useState("");
+  const [saveFeedback, setSaveFeedback] = useState<{
+    message: string;
+    failed: boolean;
+    snapshot: string;
+    sourceData: unknown;
+  } | null>(null);
+  const [saveError, setSaveError] = useState<{ message: string; sourceData: unknown } | null>(null);
 
   useEffect(() => {
     if (!cfgQ.data?.fields) return;
@@ -130,9 +141,19 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
     const allowField = byName.get("llm_mcp_http_allowlist");
     const nextServers = asServers(mcpField?.current);
     const nextAllow = String(allowField?.current ?? "").trim();
-    setServers(nextServers);
-    setAllowlist(nextAllow);
-    setBaseline(JSON.stringify({ servers: nextServers, allowlist: nextAllow }));
+    const nextSnapshot = JSON.stringify({ servers: nextServers, allowlist: nextAllow });
+    const currentSnapshot = JSON.stringify({ servers, allowlist });
+    if (saveFeedback && cfgQ.data !== saveFeedback.sourceData && nextSnapshot !== saveFeedback.snapshot) {
+      setSaveFeedback(null);
+    }
+    if (saveError && cfgQ.data !== saveError.sourceData && nextSnapshot === currentSnapshot) {
+      setSaveError(null);
+    }
+    if (!baseline || currentSnapshot === baseline) {
+      setServers(nextServers);
+      setAllowlist(nextAllow);
+      setBaseline(nextSnapshot);
+    }
   }, [cfgQ.data]);
 
   const dirty = useMemo(
@@ -141,32 +162,60 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   );
 
   const saveMut = useMutation({
-    mutationFn: async () => {
-      const normalized = normalizeForSave(servers);
+    mutationFn: async (draft: { servers: McpServerDraft[]; allowlist: string }) => {
+      const normalized = normalizeForSave(draft.servers);
       return putCommonConfig("llm", {
         mcp_servers: normalized,
-        llm_mcp_http_allowlist: allowlist.trim(),
+        llm_mcp_http_allowlist: draft.allowlist.trim(),
       });
     },
-    onSuccess: async () => {
-      pushConsoleToast("MCP 配置已保存", "ok");
-      const normalized = normalizeForSave(servers);
-      const nextAllow = allowlist.trim();
-      setServers(normalized);
-      setAllowlist(nextAllow);
-      setBaseline(JSON.stringify({ servers: normalized, allowlist: nextAllow }));
+    onMutate: () => {
+      setSaveFeedback(null);
+      setSaveError(null);
+    },
+    onSuccess: async (response, draft) => {
+      const feedback = configApplicationMessage(response, "MCP 配置已保存");
+      const normalized = normalizeForSave(draft.servers);
+      const nextAllow = draft.allowlist.trim();
+      const nextSnapshot = JSON.stringify({ servers: normalized, allowlist: nextAllow });
+      const currentSnapshot = JSON.stringify({
+        servers: normalizeForSave(servers),
+        allowlist: allowlist.trim(),
+      });
+      setSaveFeedback(
+        currentSnapshot === nextSnapshot
+          ? { ...feedback, snapshot: nextSnapshot, sourceData: cfgQ.data }
+          : null,
+      );
+      pushConsoleToast(
+        currentSnapshot === nextSnapshot
+          ? feedback.message
+          : `${feedback.message}；有较新的未保存修改`,
+        feedback.failed ? "err" : "ok",
+      );
+      if (currentSnapshot === nextSnapshot) {
+        setServers(normalized);
+        setAllowlist(nextAllow);
+      }
+      setBaseline(nextSnapshot);
       await qc.invalidateQueries({ queryKey: ["common-config", "llm"] });
       await qc.invalidateQueries({ queryKey: ["common-config-raw", "llm"] });
       await qc.invalidateQueries({ queryKey: ["llm-tools-catalog"] });
     },
-    onError: (e) =>
-      pushConsoleToast(
-        (e instanceof Error && e.message) || axiosErrorDetail(e) || "保存 MCP 配置失败",
-        "err",
-      ),
+    onError: (e) => {
+      const detail = (e instanceof Error && e.message) || axiosErrorDetail(e) || "保存 MCP 配置失败";
+      setSaveError({ message: `${detail}；草稿仍保留`, sourceData: cfgQ.data });
+      pushConsoleToast(detail, "err");
+    },
   });
 
+  function clearSaveFeedback() {
+    setSaveFeedback(null);
+    setSaveError(null);
+  }
+
   function updateServer(index: number, patch: Partial<McpServerDraft>) {
+    clearSaveFeedback();
     setServers((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
 
@@ -186,7 +235,10 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
             size="sm"
             variant="outline"
             icon={Plus}
-            onClick={() => setServers((prev) => [...prev, blankServer()])}
+            onClick={() => {
+              clearSaveFeedback();
+              setServers((prev) => [...prev, blankServer()]);
+            }}
           >
             添加
           </Button>
@@ -197,19 +249,26 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
             iconMotion="scale"
             iconBusy={saveMut.isPending}
             disabled={!dirty || saveMut.isPending}
-            onClick={() => void saveMut.mutateAsync()}
+            onClick={() => void saveMut.mutateAsync({ servers, allowlist })}
           >
             {saveMut.isPending ? "保存中…" : "保存 MCP"}
           </Button>
         </div>
       </div>
+      {saveFeedback ? (
+        <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
+      ) : null}
+      {saveError ? <ConfigApplicationFeedback message={saveError.message} failed /> : null}
 
       <div className="space-y-1.5">
         <Label htmlFor="mcp-http-allowlist">HTTP 允许前缀</Label>
         <Input
           id="mcp-http-allowlist"
           value={allowlist}
-          onChange={(e) => setAllowlist(e.target.value)}
+          onChange={(e) => {
+            clearSaveFeedback();
+            setAllowlist(e.target.value);
+          }}
           placeholder="http://127.0.0.1:8765,http://10.0.0.2:9000"
           className="font-mono text-sm"
         />
@@ -233,7 +292,10 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                   variant="ghost"
                   className="text-destructive"
                   icon={Trash2}
-                  onClick={() => setServers((prev) => prev.filter((_, i) => i !== index))}
+                  onClick={() => {
+                    clearSaveFeedback();
+                    setServers((prev) => prev.filter((_, i) => i !== index));
+                  }}
                 >
                   删除
                 </Button>

@@ -252,6 +252,7 @@ export default function AiConfigDialogueSection() {
           disabledHint="会话已关；开启后可调窗口、TTL 与摘要。"
           detailKeys={LLM_SESSION_DETAIL_KEYS}
           savedMessage="会话配置已保存"
+          showApplicationFeedback
           inlineSave={false}
           navigationPanel="session"
           onSaveState={onSaveState}
@@ -269,6 +270,7 @@ export default function AiConfigDialogueSection() {
             disabledHint="记忆已关；开启后可调检索与沉淀参数。"
             detailKeys={LLM_MEMORY_DETAIL_KEYS}
             savedMessage="记忆配置已保存"
+            showApplicationFeedback
             inlineSave={false}
             navigationPanel="memory"
             onSaveState={onSaveState}

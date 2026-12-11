@@ -81,6 +81,7 @@ export default function AiConfigPage() {
         <PageMasthead title="大模型配置" description={meta.lead} />
 
         <AiConfigChromeTools
+          className="ai-config-chrome-tools"
           section={section}
           onSectionChange={(id) => {
             setSearch("");

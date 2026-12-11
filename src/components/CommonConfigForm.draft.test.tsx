@@ -22,6 +22,9 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/console", () => api);
+vi.mock("@/hooks/useBotFavorites", () => ({
+  useBotFavorites: () => ({ favorites: new Set(), toggleFavorite: vi.fn() }),
+}));
 vi.mock("@/components/config/DynamicConfigPanel", () => ({
   default: ({
     fields,
@@ -66,6 +69,18 @@ function EditorPage() {
       </button>
       <Link to="/away">leave editor</Link>
       <CommonConfigForm sectionId="llm" mode={mode} />
+    </>
+  );
+}
+
+function SectionSwitchEditor() {
+  const [sectionId, setSectionId] = useState("llm");
+  return (
+    <>
+      <button type="button" onClick={() => setSectionId(sectionId === "llm" ? "other" : "llm")}>
+        switch section
+      </button>
+      <CommonConfigForm sectionId={sectionId} />
     </>
   );
 }
@@ -135,6 +150,9 @@ it("preserves form/raw drafts across mode switches and refetches; failed saves s
   api.putCommonConfig.mockRejectedValueOnce(new Error("offline"));
   await user.click(screen.getByRole("button", { name: "保存" }));
   expect((screen.getByLabelText("test_value") as HTMLInputElement).value).toBe("form draft");
+  expect((await screen.findByRole("alert")).textContent).toContain("草稿仍保留");
+  await user.type(screen.getByLabelText("test_value"), " revised");
+  expect(screen.queryByRole("alert")).toBeNull();
 
   await user.click(screen.getByRole("link", { name: "leave editor" }));
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
@@ -143,6 +161,95 @@ it("preserves form/raw drafts across mode switches and refetches; failed saves s
 
   await user.click(screen.getByRole("button", { name: "toggle mode" }));
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
+});
+
+it.each([
+  [{ saved: true, runtime_status: "applied" }, "已保存，已生效", "status"],
+  [{ saved: true, runtime_status: "restart_required" }, "已保存，重启后生效", "status"],
+  [{ saved: true, runtime_status: "reload_failed" }, "已保存，但未能应用到运行中配置", "alert"],
+  [{ saved: true, runtime_status: "unknown" }, "已保存，运行状态未知", "status"],
+  [undefined, "已保存，运行状态未知", "status"],
+])("announces config application response %# without overstating unknown", async (application, message, role) => {
+  const user = userEvent.setup();
+  api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return application ? { application } : {};
+  });
+  renderEditor();
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "new value");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  expect((await screen.findByRole(role)).textContent).toContain(message);
+});
+
+it("shows raw TOML save status from the application response", async () => {
+  const user = userEvent.setup();
+  api.putCommonConfigRaw.mockImplementationOnce(async (_section: string, toml: string) => {
+    serverRaw = toml;
+    return { application: { saved: true, runtime_status: "applied" } };
+  });
+  renderEditor();
+  await user.click(screen.getByRole("button", { name: "toggle mode" }));
+  const raw = await screen.findByRole("textbox") as HTMLTextAreaElement;
+  await user.clear(raw);
+  await user.type(raw, "changed = true");
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+  expect((await screen.findByRole("status")).textContent).toContain("已保存，已生效");
+  await user.type(raw, "\nextra = true");
+  expect(screen.queryByText("原始配置已保存，已生效")).toBeNull();
+});
+
+it("clears application feedback after an edit or a refresh that returns different saved values", async () => {
+  const user = userEvent.setup();
+  api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "applied" } };
+  });
+  renderEditor();
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByText("配置已保存，已生效")).toBeTruthy();
+
+  await user.type(field, " changed");
+  expect(screen.queryByText("配置已保存，已生效")).toBeNull();
+  api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "applied" } };
+  });
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByText("配置已保存，已生效")).toBeTruthy();
+
+  serverValue = "external update";
+  await user.click(screen.getByRole("button", { name: "refresh config" }));
+  await waitFor(() => expect(screen.queryByText("配置已保存，已生效")).toBeNull());
+});
+
+it("hides feedback immediately when switching to another config section", async () => {
+  const user = userEvent.setup();
+  api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "applied" } };
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path: "*", element: (
+    <QueryClientProvider client={queryClient}>
+      <DraftProtectionProvider>
+        <SectionSwitchEditor />
+      </DraftProtectionProvider>
+    </QueryClientProvider>
+  ) }], { initialEntries: ["/edit"] });
+  render(<RouterProvider router={router} />);
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  expect(await screen.findByText("配置已保存，已生效")).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "switch section" }));
+  expect(screen.queryByText("配置已保存，已生效")).toBeNull();
 });
 
 it("does not let an older save response clear edits made while saving", async () => {

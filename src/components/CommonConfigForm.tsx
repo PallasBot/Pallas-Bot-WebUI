@@ -14,6 +14,10 @@ import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState
 import DynamicConfigPanel from "@/components/config/DynamicConfigPanel";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
 import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
+import {
+  ConfigApplicationFeedback,
+  configApplicationMessage,
+} from "@/components/configApplicationFeedback";
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
 import {
@@ -134,6 +138,19 @@ export default function CommonConfigForm({
   const [raw, setRaw] = useState("");
   const [rawBaseline, setRawBaseline] = useState("");
   const [rawReady, setRawReady] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{
+    message: string;
+    failed: boolean;
+    sectionId: string;
+    source: "form" | "raw";
+    snapshot: string;
+    sourceData: unknown;
+  } | null>(null);
+  const [saveError, setSaveError] = useState<{
+    message: string;
+    sectionId: string;
+    sourceData: unknown;
+  } | null>(null);
   const fieldValuesRef = useRef(fieldValues);
   fieldValuesRef.current = fieldValues;
   const rawRef = useRef(raw);
@@ -158,9 +175,24 @@ export default function CommonConfigForm({
   useEffect(() => {
     if (!cfgQ.data?.fields) return;
     const next = fieldValuesFromConfig(cfgQ.data.fields);
+    const nextBaseline = JSON.stringify(next);
+    if (
+      saveFeedback?.sectionId === sectionId
+      && saveFeedback.source === "form"
+      && cfgQ.data !== saveFeedback.sourceData
+      && nextBaseline !== saveFeedback.snapshot
+    ) {
+      setSaveFeedback(null);
+    }
+    if (
+      saveError?.sectionId === sectionId
+      && cfgQ.data !== saveError.sourceData
+      && nextBaseline === JSON.stringify(fieldValuesRef.current)
+    ) {
+      setSaveError(null);
+    }
     const sectionChanged = formSectionRef.current !== sectionId;
     if (sectionChanged || !formReady || JSON.stringify(fieldValuesRef.current) === formBaselineRef.current) {
-      const nextBaseline = JSON.stringify(next);
       formSectionRef.current = sectionId;
       fieldValuesRef.current = next;
       formBaselineRef.current = nextBaseline;
@@ -168,10 +200,25 @@ export default function CommonConfigForm({
       setFormBaseline(nextBaseline);
       setFormReady(true);
     }
-  }, [cfgQ.data, formReady, sectionId]);
+  }, [cfgQ.data, formReady, saveError, saveFeedback, sectionId]);
 
   useEffect(() => {
     if (rawQ.data == null) return;
+    if (
+      saveFeedback?.sectionId === sectionId
+      && saveFeedback.source === "raw"
+      && rawQ.data !== saveFeedback.sourceData
+      && rawQ.data !== saveFeedback.snapshot
+    ) {
+      setSaveFeedback(null);
+    }
+    if (
+      saveError?.sectionId === sectionId
+      && rawQ.data !== saveError.sourceData
+      && rawQ.data === rawRef.current
+    ) {
+      setSaveError(null);
+    }
     const sectionChanged = rawSectionRef.current !== sectionId;
     if (sectionChanged || !rawReady || rawRef.current === rawBaselineRef.current) {
       rawSectionRef.current = sectionId;
@@ -181,7 +228,12 @@ export default function CommonConfigForm({
       setRawBaseline(rawQ.data);
       setRawReady(true);
     }
-  }, [rawQ.data, rawReady, sectionId]);
+  }, [rawQ.data, rawReady, saveError, saveFeedback, sectionId]);
+
+  useEffect(() => {
+    setSaveFeedback(null);
+    setSaveError(null);
+  }, [sectionId]);
 
   const shouldBlockNavigation = useCallback(
     ({ currentLocation, nextLocation }: DraftNavigation) => {
@@ -208,27 +260,72 @@ export default function CommonConfigForm({
       const allFields = cfgQ.data?.fields || [];
       return putCommonConfig(sectionId, collectFieldValues(allFields, snapshot));
     },
-    onSuccess: async (_, snapshot) => {
-      pushConsoleToast(savedMessage, "ok");
+    onMutate: () => {
+      setSaveFeedback(null);
+      setSaveError(null);
+    },
+    onSuccess: async (response, snapshot) => {
+      const feedback = configApplicationMessage(response, savedMessage);
+      const snapshotText = JSON.stringify(snapshot);
+      const currentDraftSaved = JSON.stringify(fieldValuesRef.current) === snapshotText;
+      if (currentDraftSaved) {
+        setSaveFeedback({
+          ...feedback,
+          sectionId,
+          source: "form",
+          snapshot: snapshotText,
+          sourceData: cfgQ.data,
+        });
+      }
+      pushConsoleToast(
+        currentDraftSaved ? feedback.message : `${feedback.message}；有较新的未保存修改`,
+        feedback.failed ? "err" : "ok",
+      );
       const nextBaseline = JSON.stringify(snapshot);
       formBaselineRef.current = nextBaseline;
       setFormBaseline(nextBaseline);
       await qc.invalidateQueries({ queryKey: ["common-config", sectionId] });
       await qc.invalidateQueries({ queryKey: ["common-config-raw", sectionId] });
     },
-    onError: (e) => pushConsoleToast(axiosErrorDetail(e) || "保存失败", "err"),
+    onError: (e) => {
+      const detail = axiosErrorDetail(e) || "保存失败";
+      setSaveError({ message: `${detail}；草稿仍保留`, sectionId, sourceData: cfgQ.data });
+      pushConsoleToast(detail, "err");
+    },
   });
 
   const saveRaw = useMutation({
     mutationFn: (snapshot: string) => putCommonConfigRaw(sectionId, snapshot),
-    onSuccess: async (_, snapshot) => {
-      pushConsoleToast(savedMessage, "ok");
+    onMutate: () => {
+      setSaveFeedback(null);
+      setSaveError(null);
+    },
+    onSuccess: async (response, snapshot) => {
+      const feedback = configApplicationMessage(response, savedMessage);
+      const currentDraftSaved = rawRef.current === snapshot;
+      if (currentDraftSaved) {
+        setSaveFeedback({
+          ...feedback,
+          sectionId,
+          source: "raw",
+          snapshot,
+          sourceData: rawQ.data,
+        });
+      }
+      pushConsoleToast(
+        currentDraftSaved ? feedback.message : `${feedback.message}；有较新的未保存修改`,
+        feedback.failed ? "err" : "ok",
+      );
       rawBaselineRef.current = snapshot;
       setRawBaseline(snapshot);
       await qc.invalidateQueries({ queryKey: ["common-config", sectionId] });
       await qc.invalidateQueries({ queryKey: ["common-config-raw", sectionId] });
     },
-    onError: (e) => pushConsoleToast(axiosErrorDetail(e) || "保存失败", "err"),
+    onError: (e) => {
+      const detail = axiosErrorDetail(e) || "保存失败";
+      setSaveError({ message: `${detail}；草稿仍保留`, sectionId, sourceData: rawQ.data });
+      pushConsoleToast(detail, "err");
+    },
   });
 
   const saving = saveForm.isPending || saveRaw.isPending;
@@ -241,7 +338,15 @@ export default function CommonConfigForm({
   const apiFieldGroups = cfgQ.data?.field_groups;
 
   function setFieldValue(name: string, value: string) {
+    setSaveFeedback(null);
+    setSaveError(null);
     setFieldValues((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function setRawValue(value: string) {
+    setSaveFeedback(null);
+    setSaveError(null);
+    setRaw(value);
   }
 
   const saveFormRef = useRef(saveForm);
@@ -268,6 +373,12 @@ export default function CommonConfigForm({
     <div className="space-y-3">
       {mode === "form" ? (
         <StateBlock loading={cfgQ.isLoading} error={cfgQ.error} empty={!fields.length} emptyText="该分区无可编辑字段">
+          {saveFeedback?.sectionId === sectionId ? (
+            <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
+          ) : null}
+          {saveError?.sectionId === sectionId ? (
+            <ConfigApplicationFeedback message={saveError.message} failed />
+          ) : null}
           {sectionId === "llm" ? (
             <LlmStrategyGroupedForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
           ) : sectionId === "arknights_kb" ? (
@@ -310,11 +421,17 @@ export default function CommonConfigForm({
         </StateBlock>
       ) : (
         <StateBlock loading={rawQ.isLoading} error={rawQ.error}>
+          {saveFeedback?.sectionId === sectionId ? (
+            <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
+          ) : null}
+          {saveError?.sectionId === sectionId ? (
+            <ConfigApplicationFeedback message={saveError.message} failed />
+          ) : null}
           <div className="plugin-config-page__raw-toml-wrap">
             <textarea
               className="inp textarea plugin-config-page__raw-toml min-h-[22rem] w-full font-mono text-xs leading-relaxed"
               value={raw}
-              onChange={(e) => setRaw(e.target.value)}
+              onChange={(e) => setRawValue(e.target.value)}
               spellCheck={false}
             />
           </div>

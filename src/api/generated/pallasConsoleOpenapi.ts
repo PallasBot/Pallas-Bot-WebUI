@@ -5283,6 +5283,37 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** CommonConfigApplyData */
+        CommonConfigApplyData: {
+            /** Plugin */
+            plugin: string;
+            /**
+             * Module
+             * @default
+             */
+            module: string;
+            /** Fields */
+            fields: components["schemas"]["PluginConfigFieldData"][];
+            /** Unexpected Keys */
+            unexpected_keys?: components["schemas"]["PluginConfigUnexpectedKeyData"][];
+            /** Field Groups */
+            field_groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+            /** Hot Reload */
+            hot_reload?: boolean | null;
+            /** Gateway Editor */
+            gateway_editor?: boolean | null;
+            /** Supports Connectivity Check */
+            supports_connectivity_check?: boolean | null;
+            /** Llm Model Admin */
+            llm_model_admin?: boolean | null;
+            /** Dev Mode Hot Reload */
+            dev_mode_hot_reload?: boolean | null;
+            command_perm_ui?: components["schemas"]["PluginCommandPermUiData"] | null;
+            command_limits_ui?: components["schemas"]["PluginCommandLimitsUiData"] | null;
+            application: components["schemas"]["ConfigApplicationData"];
+        } & {
+            [key: string]: unknown;
+        };
         /** CommunityConnectivityCheckData */
         CommunityConnectivityCheckData: {
             /** Probes */
@@ -5297,6 +5328,21 @@ export interface components {
             reporting?: {
                 [key: string]: unknown;
             };
+        };
+        /** ConfigApplicationData */
+        ConfigApplicationData: {
+            /**
+             * Saved
+             * @constant
+             */
+            saved: true;
+            /**
+             * Runtime Status
+             * @enum {string}
+             */
+            runtime_status: "applied" | "restart_required" | "reload_failed" | "unknown";
+            /** Message */
+            message: string;
         };
         /** GitMirrorApplyPluginBody */
         GitMirrorApplyPluginBody: {
@@ -5849,6 +5895,12 @@ export interface components {
              */
             ok: boolean;
             data: components["schemas"]["LifecyclePreviewModel"];
+        };
+        /** LlmOpsConfigData */
+        LlmOpsConfigData: {
+            application: components["schemas"]["ConfigApplicationData"];
+        } & {
+            [key: string]: unknown;
         };
         /** LlmReplayRunBody */
         LlmReplayRunBody: {
@@ -6670,6 +6722,18 @@ export interface components {
              */
             error: string;
         };
+        /** _ApiOkResponse[CommonConfigApplyData] */
+        _ApiOkResponse_CommonConfigApplyData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["CommonConfigApplyData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[CommunityConnectivityCheckData] */
         _ApiOkResponse_CommunityConnectivityCheckData_: {
             /**
@@ -6727,6 +6791,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["InstancesData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[LlmOpsConfigData] */
+        _ApiOkResponse_LlmOpsConfigData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["LlmOpsConfigData"];
             /** Error */
             error?: null;
         };
@@ -9552,7 +9628,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse_LlmOpsConfigData_"];
                 };
             };
             /** @description Validation Error */
@@ -9626,7 +9702,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse_LlmOpsConfigData_"];
                 };
             };
             /** @description Validation Error */
@@ -15124,7 +15200,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_PluginConfigData_"];
+                    "application/json": components["schemas"]["_ApiOkResponse_CommonConfigApplyData_"];
                 };
             };
             /** @description Validation Error */
@@ -15200,7 +15276,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_PluginConfigData_"];
+                    "application/json": components["schemas"]["_ApiOkResponse_CommonConfigApplyData_"];
                 };
             };
             /** @description Validation Error */

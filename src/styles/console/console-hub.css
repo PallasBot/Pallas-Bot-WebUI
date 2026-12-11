@@ -1097,6 +1097,22 @@ html[data-layout="hub"][data-surface="glass"] .console-hub-page__chrome-row > .c
     padding-left: 0;
     box-shadow: none;
   }
+
+  .ai-config-chrome-tools > .console-hub-page__chrome-row {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .ai-config-chrome-tools > .console-hub-page__chrome-row > .chrome-tools__trailing {
+    position: static;
+    right: auto;
+    flex: 1 0 100%;
+    align-self: center;
+    justify-content: flex-end;
+    margin-left: 0;
+    padding-left: 0;
+    box-shadow: none;
+  }
 }
 
 .console-hub-page__chrome-row:hover,
