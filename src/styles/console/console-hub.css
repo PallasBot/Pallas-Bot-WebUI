@@ -3907,7 +3907,7 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
 }
 
 /* AI 观测统计的内容分段：保留现有交互，只补齐连续轨道与圆润选中态。 */
-.ai-observation-statistics-tabs .tabs__list {
+.ai-observation-statistics-tabs .seg-tabs__list {
   gap: 2px;
   border: 1px solid var(--surface-edge, var(--border));
   border-radius: 999px;
@@ -3915,12 +3915,15 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
   padding: 3px;
 }
 
-.ai-observation-statistics-tabs .tabs__tab {
+.ai-observation-statistics-tabs .seg-tabs__list > [role="tab"] {
   border-radius: 999px;
 }
 
-.ai-observation-statistics-tabs .tabs__indicator {
-  border-radius: 999px;
+html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list > [role="tab"][data-state="active"] {
+  background: var(--accent) !important;
+  background-color: var(--accent) !important;
+  color: var(--accent-contrast, #fff) !important;
+  box-shadow: none !important;
 }
 
 .ai-observation-layout__tools .chrome-tools__trailing {
