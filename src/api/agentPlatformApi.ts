@@ -56,19 +56,69 @@ export async function saveAgentPersonFact(body: {
   );
 }
 
-export async function fetchAgentTasks(params?: { groupId?: number | null; limit?: number }) {
+export type AgentTaskState = "all" | "open" | "closed";
+
+export type AgentTasksResult = {
+  items: Array<Record<string, unknown>>;
+  count: number;
+  total?: number;
+  scope?: { bot_id: number | null; group_id: number | null };
+  open_tasks?: number;
+  task_count?: number;
+};
+
+export async function fetchAgentTasks(params?: {
+  botId?: number | null;
+  groupId?: number | null;
+  limit?: number;
+  offset?: number;
+  state?: AgentTaskState;
+}) {
   return unwrapData(
     http.get("/llm/agent-platform/tasks", {
       params: {
+        bot_id: params?.botId ?? undefined,
         group_id: params?.groupId ?? undefined,
         limit: params?.limit ?? 50,
+        offset: params?.offset ?? 0,
+        state: params?.state ?? "all",
       },
     }),
-  ) as Promise<{ items: Array<Record<string, unknown>>; count: number }>;
+  ) as Promise<AgentTasksResult>;
 }
 
-export async function cancelAgentTask(taskId: string) {
-  return unwrapData(http.post("/llm/agent-platform/tasks/cancel", { task_id: taskId }));
+export async function cancelAgentTask(body: {
+  taskId: string;
+  botId: number;
+  groupId: number;
+  userId: number;
+}) {
+  return unwrapData(
+    http.post("/llm/agent-platform/tasks/cancel", {
+      task_id: body.taskId,
+      bot_id: body.botId,
+      group_id: body.groupId,
+      user_id: body.userId,
+    }),
+  );
+}
+
+export async function createAgentReminder(body: {
+  botId: number;
+  groupId: number;
+  userId: number;
+  text: string;
+  runAt: number;
+}) {
+  return unwrapData(
+    http.post("/llm/agent-platform/tasks/reminder", {
+      bot_id: body.botId,
+      group_id: body.groupId,
+      user_id: body.userId,
+      text: body.text,
+      run_at: body.runAt,
+    }),
+  ) as Promise<Record<string, unknown>>;
 }
 
 export async function fetchAgentToolsCatalog() {

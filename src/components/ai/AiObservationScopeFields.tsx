@@ -1,8 +1,9 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Users } from "lucide-react";
 import { fetchGroupList, fetchInstances } from "@/api/fullConsole";
 import {
+  parseScopeBotId,
   useAiObservationScope,
 } from "@/components/ai/AiObservationScopeContext";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
@@ -24,11 +25,15 @@ const ALL_GROUPS = "__all_groups__";
 export default function AiObservationScopeFields({
   showBot = true,
   showGroup = true,
+  includePrivateGroup = false,
 }: {
   showBot?: boolean;
   showGroup?: boolean;
+  includePrivateGroup?: boolean;
 }) {
   const { botId, groupId, setBotId, setGroupId } = useAiObservationScope();
+  const botEditing = useRef(false);
+  const groupEditing = useRef(false);
   const { favorites } = useBotFavorites();
   const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
 
@@ -52,11 +57,11 @@ export default function AiObservationScopeFields({
     return out;
   }, [instQ.data]);
 
-  const botNum = Number.parseInt(botId.trim(), 10);
-  const botReady = Number.isFinite(botNum) && botNum > 0;
+  const botNum = parseScopeBotId(botId);
+  const botReady = botNum != null;
   const groupsQ = useQuery({
-    queryKey: ["group-list", String(botNum)],
-    queryFn: () => fetchGroupList(botNum),
+    queryKey: ["group-list", String(botNum ?? "")],
+    queryFn: () => fetchGroupList(botNum ?? 0),
     enabled: botReady,
   });
 
@@ -68,8 +73,15 @@ export default function AiObservationScopeFields({
         keywords: "全部群",
       },
     ];
+    if (includePrivateGroup) {
+      out.push({
+        value: "0",
+        label: "私聊（群 0）",
+        keywords: "私聊 群 0",
+      });
+    }
     const rows = groupsQ.data?.groups ?? [];
-    const seen = new Set<string>();
+    const seen = new Set<string>(includePrivateGroup ? ["0"] : []);
     for (const g of rows) {
       const id = String(g.group_id ?? "").trim();
       if (!id || seen.has(id)) continue;
@@ -87,7 +99,7 @@ export default function AiObservationScopeFields({
       out.push({ value: cur, label: cur, keywords: cur });
     }
     return out;
-  }, [groupId, groupsQ.data?.groups]);
+  }, [groupId, groupsQ.data?.groups, includePrivateGroup]);
 
   const useSelect = botOptions.length > 0;
   const selected = botOptions.find((b) => b.id === botId.trim());
@@ -123,7 +135,12 @@ export default function AiObservationScopeFields({
               inputMode="numeric"
               placeholder="Bot QQ"
               value={botId}
-              onChange={(e) => setBotId(e.target.value)}
+              onFocus={() => { botEditing.current = false; }}
+              onChange={(e) => {
+                setBotId(e.target.value, { replace: botEditing.current });
+                botEditing.current = true;
+              }}
+              onBlur={() => { botEditing.current = false; }}
             />
           )}
         </ChromeField>
@@ -150,7 +167,12 @@ export default function AiObservationScopeFields({
               inputMode="numeric"
               placeholder="群号可空"
               value={groupId}
-              onChange={(e) => setGroupId(e.target.value)}
+              onFocus={() => { groupEditing.current = false; }}
+              onChange={(e) => {
+                setGroupId(e.target.value, { replace: groupEditing.current });
+                groupEditing.current = true;
+              }}
+              onBlur={() => { groupEditing.current = false; }}
             />
           )}
         </ChromeField>

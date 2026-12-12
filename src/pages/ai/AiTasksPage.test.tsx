@@ -1,0 +1,369 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
+import { useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
+import AiTasksPage from "./AiTasksPage";
+
+const api = vi.hoisted(() => ({
+  cancelAgentTask: vi.fn(),
+  createAgentReminder: vi.fn(),
+  fetchAgentTasks: vi.fn(),
+  copyTextToClipboard: vi.fn(),
+}));
+
+vi.mock("@/api/agentPlatformApi", () => api);
+vi.mock("@/utils/clipboard", () => ({ copyTextToClipboard: api.copyTextToClipboard }));
+vi.mock("@/components/ai/AiObservationChromeContext", () => ({
+  useRegisterAiObservationChrome: vi.fn(),
+}));
+
+function ScopeChangeButton() {
+  const { setGroupId } = useAiObservationScope();
+  return <button onClick={() => setGroupId("20002")}>切换范围</button>;
+}
+
+function renderPage(
+  entry = "/ai/tasks?bot=10001&group=0&scene=group_chat",
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+  showScopeChange = false,
+) {
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <AiObservationScopeProvider>
+          {showScopeChange ? <ScopeChangeButton /> : null}
+          <AiTasksPage />
+        </AiObservationScopeProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [{
+      task_id: "private-reminder",
+      name: "reminder",
+      status: "running",
+      payload: { text: "私聊提醒" },
+      bot_id: 10001,
+      group_id: 0,
+      user_id: 20001,
+      run_at: 1797081000,
+    }],
+    count: 1,
+    total: 2,
+    scope: { bot_id: 10001, group_id: 0 },
+    open_tasks: 1,
+    task_count: 2,
+  });
+  api.copyTextToClipboard.mockResolvedValue(true);
+  api.cancelAgentTask.mockResolvedValue({});
+  api.createAgentReminder.mockResolvedValue({
+    task_id: "new-reminder",
+    status: "pending",
+    bot_id: 10001,
+    group_id: 0,
+    user_id: 20001,
+    name: "remind",
+    payload: { text: "带伞" },
+  });
+});
+
+afterEach(cleanup);
+
+it("requests the selected scope and server-side page/state, and displays server totals", async () => {
+  renderPage();
+
+  await screen.findByText("私聊提醒");
+  expect(screen.getByText("Bot 10001 · 私聊")).toBeTruthy();
+  expect(api.fetchAgentTasks).toHaveBeenCalledWith({
+    botId: 10001,
+    groupId: 0,
+    limit: 20,
+    offset: 0,
+    state: "open",
+  });
+  expect(screen.getByRole("button", { name: "未完成 1" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "已结束 1" })).toBeTruthy();
+  expect(screen.getByText("第 1–1 条，共 2 条")).toBeTruthy();
+  expect(screen.getByText("提醒")).toBeTruthy();
+  expect(screen.getByText("Bot 10001")).toBeTruthy();
+  expect(screen.getByText("用户 20001")).toBeTruthy();
+  expect(screen.getAllByText(/^到期/).some((node) => (node.textContent || "").length > 12)).toBe(true);
+});
+
+it("passes the actual row ownership after an explicit cancel confirmation", async () => {
+  const user = userEvent.setup();
+  renderPage();
+
+  await user.click(await screen.findByRole("button", { name: "取消" }));
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  expect(api.cancelAgentTask).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "确认取消" }));
+  await waitFor(() => expect(api.cancelAgentTask).toHaveBeenCalledWith({
+    taskId: "private-reminder",
+    botId: 10001,
+    groupId: 0,
+    userId: 20001,
+  }));
+});
+
+it("shows and copies the task id needed to query task.status", async () => {
+  const user = userEvent.setup();
+  renderPage();
+
+  await user.click(await screen.findByRole("button", { name: "复制 ID" }));
+  expect(api.copyTextToClipboard).toHaveBeenCalledWith("private-reminder");
+  expect(await screen.findByRole("button", { name: "已复制" })).toBeTruthy();
+});
+
+it("marks legacy unowned tasks and never offers cancellation", async () => {
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [{ task_id: "legacy", status: "running", name: "remind", payload: { text: "旧服务任务" } }],
+    count: 1,
+  });
+  renderPage("/ai/tasks");
+
+  const task = await screen.findByText("旧服务任务");
+  const row = task.closest("li");
+  expect(row).not.toBeNull();
+  expect(within(row!).getByText("归属未知 · 旧版服务")).toBeTruthy();
+  expect(within(row!).queryByRole("button", { name: "取消" })).toBeNull();
+  expect(screen.getByRole("button", { name: "未完成" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "全部" })).toBeTruthy();
+});
+
+it("does not show task totals or legacy messaging while the request is loading or failed", async () => {
+  api.fetchAgentTasks.mockRejectedValue(new Error("offline"));
+  renderPage();
+
+  await screen.findByText(/offline/);
+  expect(screen.queryByText(/未完成 \d+/)).toBeNull();
+  expect(screen.queryByText(/旧版服务/)).toBeNull();
+});
+
+it("does not show unverified legacy rows under a selected scope", async () => {
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [{ task_id: "legacy", status: "running", name: "remind", payload: { text: "范围未确认" } }],
+    count: 1,
+  });
+  renderPage();
+
+  await screen.findByText(/当前服务不支持范围过滤/);
+  expect(screen.queryByText("范围未确认")).toBeNull();
+});
+
+it("hides rows whose ownership conflicts with the verified task scope", async () => {
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [
+      { task_id: "matching", status: "running", bot_id: 10001, group_id: 0, user_id: 20001, payload: { text: "匹配范围" } },
+      { task_id: "wrong-bot", status: "running", bot_id: 10002, group_id: 0, user_id: 20001, payload: { text: "错误 Bot" } },
+    ],
+    count: 2,
+    total: 2,
+    scope: { bot_id: 10001, group_id: 0 },
+    open_tasks: 2,
+    task_count: 2,
+  });
+  renderPage();
+
+  await screen.findByText("匹配范围");
+  expect(screen.queryByText("错误 Bot")).toBeNull();
+  expect(screen.getByRole("alert").textContent).toContain("部分任务归属");
+  expect(screen.getAllByRole("button", { name: "取消" })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "未完成" })).toBeTruthy();
+  expect(screen.queryByText("任务总数")).toBeNull();
+  expect(screen.queryByRole("button", { name: "未完成 2" })).toBeNull();
+  expect(screen.queryByText("第 1–2 条，共 2 条")).toBeNull();
+});
+
+it("switches state and paginates by resetting or increasing the server offset", async () => {
+  const user = userEvent.setup();
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [{
+      task_id: "one",
+      status: "running",
+      name: "remind",
+      payload: { text: "page one" },
+      bot_id: 10001,
+      group_id: 0,
+      user_id: 20001,
+    }],
+    count: 1,
+    total: 41,
+    scope: { bot_id: 10001, group_id: 0 },
+    open_tasks: 21,
+    task_count: 60,
+  });
+  renderPage();
+
+  await screen.findByText("page one");
+  await user.click(screen.getByRole("button", { name: "下一页" }));
+  await waitFor(() => expect(api.fetchAgentTasks).toHaveBeenLastCalledWith({
+    botId: 10001,
+    groupId: 0,
+    limit: 20,
+    offset: 20,
+    state: "open",
+  }));
+  await user.click(screen.getByRole("button", { name: "已结束 39" }));
+  await waitFor(() => expect(api.fetchAgentTasks).toHaveBeenLastCalledWith({
+    botId: 10001,
+    groupId: 0,
+    limit: 20,
+    offset: 0,
+    state: "closed",
+  }));
+});
+
+it("does not let invalid scope values enable or submit a cancel", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["agent-tasks", null, null, "open", 0, 20], {
+    items: [{ task_id: "global-cache", status: "running", bot_id: 10001, group_id: 0, user_id: 20001 }],
+    count: 1,
+    total: 1,
+    scope: { bot_id: null, group_id: null },
+    open_tasks: 1,
+    task_count: 1,
+  });
+  renderPage("/ai/tasks?bot=1e4&group=-1", client);
+
+  expect((await screen.findByRole("alert")).textContent).toContain("Bot QQ 和群号必须是有效的非负整数");
+  expect(screen.queryByRole("button", { name: "取消" })).toBeNull();
+  expect(screen.queryByText("global-cache")).toBeNull();
+  expect(api.cancelAgentTask).not.toHaveBeenCalled();
+  expect(api.fetchAgentTasks).not.toHaveBeenCalled();
+});
+
+function localDateTimeAfter(ms: number): string {
+  const date = new Date(Date.now() + ms);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+it("creates a locally scheduled reminder only for a verified explicit bot and group scope", async () => {
+  const user = userEvent.setup();
+  renderPage();
+
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  expect(screen.getByText("Bot 10001 · 私聊（群 0）")).toBeTruthy();
+  await user.type(screen.getByLabelText("用户 QQ"), "20001");
+  await user.type(screen.getByLabelText("提醒内容"), "  带伞  ");
+  const when = localDateTimeAfter(60 * 60 * 1000);
+  await user.type(screen.getByLabelText("提醒时间（本地时间）"), when);
+  await user.click(screen.getByRole("button", { name: "创建提醒" }));
+
+  await waitFor(() => expect(api.createAgentReminder.mock.calls[0]?.[0]).toEqual({
+    botId: 10001,
+    groupId: 0,
+    userId: 20001,
+    text: "带伞",
+    runAt: Math.floor(new Date(when).getTime() / 1000),
+  }));
+  expect(await screen.findByText("提醒已创建；到期后可查询状态和结果，不会主动发送消息。")).toBeTruthy();
+});
+
+it("hides reminder creation when bot or group is not explicitly selected", async () => {
+  renderPage("/ai/tasks?bot=10001");
+
+  await waitFor(() => expect(api.fetchAgentTasks).toHaveBeenCalled());
+  expect(screen.queryByRole("button", { name: "新建提醒" })).toBeNull();
+});
+
+it("rejects empty reminder text and times outside the next seven days", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  await user.type(screen.getByLabelText("用户 QQ"), "20001");
+  await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(8 * 24 * 60 * 60 * 1000));
+  await user.click(screen.getByRole("button", { name: "创建提醒" }));
+
+  expect(await screen.findByText("请输入有效用户 QQ、1–200 个有效字符，并选择未来 7 天内的时间。")).toBeTruthy();
+  expect(api.createAgentReminder).not.toHaveBeenCalled();
+});
+
+it("shows the full reminder content after creation", async () => {
+  const user = userEvent.setup();
+  const fullText = "长".repeat(200);
+  api.createAgentReminder.mockResolvedValue({
+    task_id: "full-reminder",
+    status: "pending",
+    bot_id: 10001,
+    group_id: 0,
+    user_id: 20001,
+    name: "reminder",
+    payload: { text: fullText },
+  });
+  api.fetchAgentTasks.mockImplementation(async () => ({
+    items: [{ task_id: "full-reminder", status: "pending", bot_id: 10001, group_id: 0, user_id: 20001, name: "reminder", payload: { text: fullText } }],
+    count: 1,
+    total: 1,
+    scope: { bot_id: 10001, group_id: 0 },
+    open_tasks: 1,
+    task_count: 1,
+  }));
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  await user.type(screen.getByLabelText("用户 QQ"), "20001");
+  await user.type(screen.getByLabelText("提醒内容"), fullText);
+  await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(60 * 60 * 1000));
+  await user.click(screen.getByRole("button", { name: "创建提醒" }));
+
+  const rendered = await screen.findByText(fullText);
+  expect(rendered.textContent).toBe(fullText);
+  expect(rendered.getAttribute("title")).toBeNull();
+});
+
+it("shows the reminder creation failure reason", async () => {
+  const user = userEvent.setup();
+  api.createAgentReminder.mockRejectedValue(new Error("提醒服务拒绝了请求"));
+  renderPage();
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  await user.type(screen.getByLabelText("用户 QQ"), "20001");
+  await user.type(screen.getByLabelText("提醒内容"), "带伞");
+  await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(60 * 60 * 1000));
+  await user.click(screen.getByRole("button", { name: "创建提醒" }));
+
+  expect(await screen.findByText("提醒服务拒绝了请求")).toBeTruthy();
+});
+
+it("clears reminder drafts and success feedback when the scope changes", async () => {
+  const user = userEvent.setup();
+  api.fetchAgentTasks.mockImplementation(async (params: { botId?: number | null; groupId?: number | null }) => ({
+    items: [{
+      task_id: "private-reminder",
+      name: "reminder",
+      status: "pending",
+      bot_id: params.botId ?? 10001,
+      group_id: params.groupId ?? 0,
+      user_id: 20001,
+      payload: { text: "已有提醒" },
+    }],
+    count: 1,
+    total: 1,
+    scope: { bot_id: params.botId ?? 10001, group_id: params.groupId ?? 0 },
+    open_tasks: 1,
+    task_count: 1,
+  }));
+  renderPage("/ai/tasks?bot=10001&group=0", undefined, true);
+
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  await user.type(screen.getByLabelText("用户 QQ"), "20001");
+  await user.type(screen.getByLabelText("提醒内容"), "scope draft");
+  await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(60 * 60 * 1000));
+  await user.click(screen.getByRole("button", { name: "创建提醒" }));
+  await screen.findByText("提醒已创建；到期后可查询状态和结果，不会主动发送消息。");
+
+  await user.click(screen.getByRole("button", { name: "切换范围" }));
+  await waitFor(() => expect(screen.queryByText("提醒已创建；到期后可查询状态和结果，不会主动发送消息。")).toBeNull());
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  expect((screen.getByLabelText("用户 QQ") as HTMLInputElement).value).toBe("");
+  expect((screen.getByLabelText("提醒内容") as HTMLTextAreaElement).value).toBe("");
+  expect((screen.getByLabelText("提醒时间（本地时间）") as HTMLInputElement).value).toBe("");
+});

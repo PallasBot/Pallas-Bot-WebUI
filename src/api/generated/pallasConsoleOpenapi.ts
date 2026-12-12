@@ -1233,6 +1233,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/agent-platform/tasks/reminder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create Agent Reminder */
+        post: operations["create_agent_reminder_pallas_api_llm_agent_platform_tasks_reminder_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/agent-platform/tasks/cancel": {
         parameters: {
             query?: never;
@@ -5168,6 +5185,30 @@ export interface components {
             source: "derived" | "manual" | "legacy_migrated";
         } & {
             [key: string]: unknown;
+        };
+        /** AgentReminderCreate */
+        AgentReminderCreate: {
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** User Id */
+            user_id: number;
+            /** Text */
+            text: string;
+            /** Run At */
+            run_at: number;
+        };
+        /** AgentTaskCancel */
+        AgentTaskCancel: {
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** User Id */
+            user_id: number;
+            /** Task Id */
+            task_id: string;
         };
         /** Body__community_gallery_create_pallas_api_community_gallery_post */
         Body__community_gallery_create_pallas_api_community_gallery_post: {
@@ -12431,7 +12472,10 @@ export interface operations {
     tasks_list_pallas_api_llm_agent_platform_tasks_get: {
         parameters: {
             query?: {
+                bot_id?: number | null;
                 group_id?: number | null;
+                state?: "all" | "open" | "closed";
+                offset?: number;
                 limit?: number;
                 token?: string | null;
             };
@@ -12443,6 +12487,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_agent_reminder_pallas_api_llm_agent_platform_tasks_reminder_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentReminderCreate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -12478,9 +12560,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["AgentTaskCancel"];
             };
         };
         responses: {

@@ -72,7 +72,13 @@ export default function AiObservationChromeTools({
         </Select>
       </ChromeField>
 
-      {showScope ? <AiObservationScopeFields showBot={showBot} showGroup={showGroup} /> : null}
+      {showScope ? (
+        <AiObservationScopeFields
+          showBot={showBot}
+          showGroup={showGroup}
+          includePrivateGroup={section === "tasks"}
+        />
+      ) : null}
       {middle}
 
       <div className={CHROME_TOOLS_TRAILING}>

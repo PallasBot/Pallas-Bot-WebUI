@@ -1,7 +1,14 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
-import { cancelAgentTask, fetchAgentPlatformOverview, fetchAgentTasks } from "@/api/agentPlatformApi";
+import { Copy, X } from "lucide-react";
+import {
+  cancelAgentTask,
+  createAgentReminder,
+  fetchAgentTasks,
+  type AgentTasksResult,
+  type AgentTaskState,
+} from "@/api/agentPlatformApi";
+import { axiosErrorDetail } from "@/api/http";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import {
   parseScopeBotId,
@@ -11,15 +18,25 @@ import {
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { copyTextToClipboard } from "@/utils/clipboard";
 
-type TaskFilter = "open" | "closed" | "all";
-
-function truncateText(raw: string, max = 72): string {
-  const text = raw.trim();
-  if (text.length <= max) return text;
-  return `${text.slice(0, Math.max(0, max - 1))}…`;
-}
+const TASKS_PER_PAGE = 20;
+type TaskRow = Record<string, unknown>;
+type CancelTarget = { taskId: string; botId: number; groupId: number; userId: number };
 
 function taskStatusLabel(raw: unknown): string {
   const status = String(raw || "");
@@ -38,6 +55,7 @@ function isOpenTask(status: string): boolean {
 function taskNameLabel(name: string): string {
   const labels: Record<string, string> = {
     once: "一次性",
+    reminder: "提醒",
     research: "调研",
     remind: "提醒",
     schedule: "定时",
@@ -52,7 +70,16 @@ function taskNameLabel(name: string): string {
   return `任务（${name}）`;
 }
 
-function taskPayloadSummary(item: Record<string, unknown>): string {
+function taskRunAtLabel(raw: unknown): string | null {
+  const timestamp = validId(raw);
+  if (timestamp == null) return null;
+  const date = new Date(timestamp * 1000);
+  return Number.isNaN(date.getTime())
+    ? null
+    : `到期 ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
+}
+
+function taskPayloadSummary(item: TaskRow): string {
   const payload = item.payload;
   if (payload && typeof payload === "object" && !Array.isArray(payload)) {
     const bag = payload as Record<string, unknown>;
@@ -65,67 +92,244 @@ function taskPayloadSummary(item: Record<string, unknown>): string {
   return name ? taskNameLabel(name) : String(item.task_id || "任务");
 }
 
+function validId(value: unknown, allowZero = false): number | null {
+  if (typeof value === "string" && !/^\d+$/.test(value.trim())) return null;
+  if (typeof value !== "number" && typeof value !== "string") return null;
+  if (String(value).trim() === "") return null;
+  const id = Number(value);
+  return Number.isSafeInteger(id) && (allowZero ? id >= 0 : id > 0) ? id : null;
+}
+
+function taskCancelTarget(item: TaskRow): CancelTarget | null {
+  const taskId = String(item.task_id || "").trim();
+  const botId = validId(item.bot_id);
+  const groupId = validId(item.group_id, true);
+  const userId = validId(item.user_id);
+  if (!taskId || botId == null || groupId == null || userId == null) return null;
+  return { taskId, botId, groupId, userId };
+}
+
+function matchesScope(
+  scope: unknown,
+  botId: number | null,
+  groupId: number | null,
+): boolean {
+  if (!scope || typeof scope !== "object") return false;
+  const value = scope as Record<string, unknown>;
+  return value.bot_id === botId && value.group_id === groupId;
+}
+
+function taskMatchesScope(item: TaskRow, botId: number | null, groupId: number | null): boolean {
+  return (botId == null || validId(item.bot_id) === botId)
+    && (groupId == null || validId(item.group_id, true) === groupId);
+}
+
+function isModernTaskResult(
+  data: AgentTasksResult | undefined,
+): data is AgentTasksResult & {
+  total: number;
+  scope: { bot_id: number | null; group_id: number | null };
+  open_tasks: number;
+  task_count: number;
+} {
+  if (!data || !Number.isSafeInteger(data.count) || !Number.isSafeInteger(data.total)) return false;
+  const scope = data.scope as Record<string, unknown> | undefined;
+  return Boolean(
+    scope
+    && Object.hasOwn(scope, "bot_id")
+    && Object.hasOwn(scope, "group_id")
+    && Number.isSafeInteger(data.open_tasks)
+    && Number.isSafeInteger(data.task_count),
+  );
+}
+
+function localDateTimeInput(timestamp: number): string {
+  const date = new Date(timestamp);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export default function AiTasksPage() {
   const qc = useQueryClient();
   const { botId, groupId } = useAiObservationScope();
   const scopeBot = parseScopeBotId(botId);
   const scopeGroup = parseScopeGroupId(groupId);
-  const [taskFilter, setTaskFilter] = useState<TaskFilter>("open");
+  const scopeIsValid = (!botId.trim() || scopeBot != null) && (!groupId.trim() || scopeGroup != null);
+  const [taskFilter, setTaskFilter] = useState<AgentTaskState>("open");
+  const [offset, setOffset] = useState(0);
+  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [reminderUserId, setReminderUserId] = useState("");
+  const [reminderText, setReminderText] = useState("");
+  const [reminderRunAt, setReminderRunAt] = useState("");
+  const [reminderError, setReminderError] = useState("");
+  const [reminderFeedback, setReminderFeedback] = useState("");
+  const [copiedTaskId, setCopiedTaskId] = useState("");
+  const scopeRef = useRef({ botId: scopeBot, groupId: scopeGroup });
+  scopeRef.current = { botId: scopeBot, groupId: scopeGroup };
   useRegisterAiObservationChrome({ middle: null });
 
-  const overviewQuery = useQuery({
-    queryKey: ["agent-platform-overview", scopeBot, scopeGroup],
-    queryFn: () => fetchAgentPlatformOverview({ botId: scopeBot, groupId: scopeGroup }),
-  });
+  useEffect(() => {
+    setOffset(0);
+    setCancelTarget(null);
+    setReminderOpen(false);
+    setReminderUserId("");
+    setReminderText("");
+    setReminderRunAt("");
+    setReminderError("");
+    setReminderFeedback("");
+  }, [botId, groupId]);
+
   const tasksQuery = useQuery({
-    queryKey: ["agent-tasks", scopeGroup],
-    queryFn: () => fetchAgentTasks({ groupId: scopeGroup }),
+    queryKey: ["agent-tasks", scopeBot, scopeGroup, taskFilter, offset, TASKS_PER_PAGE],
+    queryFn: () => fetchAgentTasks({
+      botId: scopeBot,
+      groupId: scopeGroup,
+      limit: TASKS_PER_PAGE,
+      offset,
+      state: taskFilter,
+    }),
+    enabled: scopeIsValid,
   });
   const cancelMutation = useMutation({
-    mutationFn: (taskId: string) => cancelAgentTask(taskId),
+    mutationFn: (target: CancelTarget) => cancelAgentTask(target),
     onSuccess: async () => {
+      setCancelTarget(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
         qc.invalidateQueries({ queryKey: ["agent-platform-overview"] }),
       ]);
     },
   });
+  const reminderMutation = useMutation({
+    mutationFn: createAgentReminder,
+    retry: false,
+    onSuccess: async (_task, variables) => {
+      if (
+        scopeRef.current.botId === variables.botId
+        && scopeRef.current.groupId === variables.groupId
+      ) {
+        setReminderOpen(false);
+        setTaskFilter("open");
+        setOffset(0);
+        setReminderUserId("");
+        setReminderText("");
+        setReminderRunAt("");
+        setReminderError("");
+        setReminderFeedback("提醒已创建；到期后可查询状态和结果，不会主动发送消息。");
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
+        qc.invalidateQueries({ queryKey: ["agent-platform-overview"] }),
+      ]);
+    },
+    onError: (error) => {
+      setReminderError(axiosErrorDetail(error) || "创建提醒失败，请稍后重试。");
+    },
+  });
 
-  const overview = overviewQuery.data as Record<string, unknown> | undefined;
-  const tasks = useMemo(() => tasksQuery.data?.items || [], [tasksQuery.data]);
+  const result = scopeIsValid && tasksQuery.isSuccess ? tasksQuery.data : undefined;
+  const tasks = result?.items || [];
+  const modern = isModernTaskResult(result);
+  const scopeVerified = tasksQuery.isSuccess && modern && matchesScope(result.scope, scopeBot, scopeGroup);
+  const scopeUnsupported = tasksQuery.isSuccess && scopeIsValid && !modern && (scopeBot != null || scopeGroup != null);
+  const scopeMismatch = tasksQuery.isSuccess && modern && !scopeVerified;
+  const legacy = tasksQuery.isSuccess && Boolean(result && !modern);
+  const canCreateReminder =
+    modern
+    && scopeVerified
+    && scopeIsValid
+    && scopeBot != null
+    && scopeGroup != null;
+  const displayedTasks = scopeUnsupported || scopeMismatch
+    ? []
+    : tasks.filter((item) => !modern || taskMatchesScope(item, scopeBot, scopeGroup));
+  const rowScopeMismatch = modern && scopeVerified && displayedTasks.length !== tasks.length;
+  const counts = scopeVerified && !rowScopeMismatch
+    ? {
+        open: result.open_tasks,
+        closed: Math.max(0, result.task_count - result.open_tasks),
+        all: result.task_count,
+      }
+    : null;
+  const pageCount = scopeVerified && !rowScopeMismatch ? result.count : 0;
+  const total = scopeVerified && !rowScopeMismatch ? result.total : 0;
+  const filteredTasks = useMemo(
+    () => legacy
+      ? displayedTasks.filter((item) => taskFilter === "all"
+        || (taskFilter === "open" ? isOpenTask(String(item.status || "")) : !isOpenTask(String(item.status || ""))))
+      : displayedTasks,
+    [displayedTasks, legacy, taskFilter],
+  );
+  const canGoNext = modern && offset + pageCount < total;
 
-  const taskCounts = useMemo(() => {
-    let open = 0;
-    let closed = 0;
-    for (const item of tasks) {
-      if (isOpenTask(String(item.status || ""))) open += 1;
-      else closed += 1;
+  function requestCancel(item: TaskRow) {
+    if (!scopeIsValid || !scopeVerified || !isOpenTask(String(item.status || ""))) return;
+    const target = taskCancelTarget(item);
+    if (target) setCancelTarget(target);
+  }
+
+  function confirmCancel() {
+    if (!cancelTarget || !scopeIsValid || !scopeVerified) return;
+    cancelMutation.mutate(cancelTarget);
+  }
+
+  function submitReminder(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!canCreateReminder || reminderMutation.isPending || scopeBot == null || scopeGroup == null) return;
+    const userId = validId(reminderUserId);
+    const text = reminderText.trim();
+    const textLength = [...text].length;
+    const runAt = new Date(reminderRunAt).getTime();
+    const now = Date.now();
+    if (
+      userId == null
+      || textLength < 1
+      || textLength > 200
+      || !Number.isFinite(runAt)
+      || runAt <= now
+      || runAt > now + 7 * 24 * 60 * 60 * 1000
+    ) {
+      setReminderError("请输入有效用户 QQ、1–200 个有效字符，并选择未来 7 天内的时间。");
+      return;
     }
-    return { open, closed, all: tasks.length };
-  }, [tasks]);
+    setReminderError("");
+    setReminderFeedback("");
+    reminderMutation.mutate({
+      botId: scopeBot,
+      groupId: scopeGroup,
+      userId,
+      text,
+      runAt: Math.floor(runAt / 1000),
+    });
+  }
 
-  const filteredTasks = useMemo(() => {
-    if (taskFilter === "all") return tasks;
-    if (taskFilter === "open") return tasks.filter((item) => isOpenTask(String(item.status || "")));
-    return tasks.filter((item) => !isOpenTask(String(item.status || "")));
-  }, [taskFilter, tasks]);
+  const now = Date.now();
+  const reminderMin = localDateTimeInput(Math.ceil(now / 60_000) * 60_000);
+  const reminderMax = localDateTimeInput(Math.floor((now + 7 * 24 * 60 * 60 * 1000) / 60_000) * 60_000);
+  const scopeLabel = scopeIsValid
+    ? `${scopeBot == null ? "全部 Bot" : `Bot ${scopeBot}`} · ${
+        scopeGroup == null ? "全部群" : scopeGroup === 0 ? "私聊" : `群 ${scopeGroup}`
+      }`
+    : "筛选范围无效";
 
   return (
     <div className="space-y-4">
+      {!scopeIsValid ? (
+        <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看任务。</p>
+      ) : null}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">范围摘要</CardTitle>
-          <CardDescription>按顶栏 Bot / 群汇总观察与任务。</CardDescription>
+          <CardDescription>{scopeLabel}</CardDescription>
         </CardHeader>
         <CardContent>
-          <StateBlock loading={overviewQuery.isLoading} error={overviewQuery.error}>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          {counts ? (
+            <div className="grid grid-cols-2 gap-3">
               {(
                 [
-                  ["待整理观察", overview?.observation_queue_size],
-                  ["工具数", overview?.tool_count],
-                  ["任务总数", overview?.task_count],
-                  ["未完成", overview?.open_tasks],
+                  ["任务总数", counts.all],
+                  ["未完成", counts.open],
                 ] as Array<[string, unknown]>
               ).map(([label, value]) => (
                 <div key={label} className="rounded-pallas-md border p-3">
@@ -134,7 +338,11 @@ export default function AiTasksPage() {
                 </div>
               ))}
             </div>
-          </StateBlock>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {tasksQuery.isLoading ? "正在确认任务范围…" : "任务范围未确认，暂不显示汇总数量。"}
+            </p>
+          )}
         </CardContent>
       </Card>
 
@@ -143,81 +351,264 @@ export default function AiTasksPage() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <CardTitle className="text-base">提醒与任务</CardTitle>
-              <CardDescription>提醒与异步任务，结果只投到对应群。</CardDescription>
+              <CardDescription>提醒到期后可查询状态和结果，不会主动发送消息。</CardDescription>
             </div>
-            <div className="flex flex-wrap gap-1">
-              {(
-                [
-                  ["open", `未完成 ${taskCounts.open}`],
-                  ["closed", `已结束 ${taskCounts.closed}`],
-                  ["all", `全部 ${taskCounts.all}`],
-                ] as const
-              ).map(([key, label]) => (
+            <div className="flex flex-wrap items-center gap-2">
+              {canCreateReminder ? (
                 <Button
-                  key={key}
                   size="sm"
-                  variant={taskFilter === key ? "secondary" : "ghost"}
-                  className="h-7 px-2 text-xs"
-                  onClick={() => setTaskFilter(key)}
+                  variant="outline"
+                  onClick={() => {
+                    setReminderFeedback("");
+                    setReminderError("");
+                    setReminderOpen(true);
+                  }}
                 >
-                  {label}
+                  新建提醒
                 </Button>
-              ))}
+              ) : null}
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    ["open", `未完成${counts ? ` ${counts.open}` : ""}`],
+                    ["closed", `已结束${counts ? ` ${counts.closed}` : ""}`],
+                    ["all", `全部${counts ? ` ${counts.all}` : ""}`],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Button
+                    key={key}
+                    size="sm"
+                    variant={taskFilter === key ? "secondary" : "ghost"}
+                    className="h-7 px-2 text-xs"
+                    onClick={() => {
+                      setTaskFilter(key);
+                      setOffset(0);
+                      setCancelTarget(null);
+                    }}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </div>
             </div>
           </div>
         </CardHeader>
-        <CardContent>
-          <StateBlock loading={tasksQuery.isLoading} error={tasksQuery.error}>
-            <ul className="max-h-[min(22rem,50vh)] divide-y overflow-y-auto overscroll-contain rounded-pallas-md border">
-              {filteredTasks.map((item) => {
-                const status = String(item.status || "");
-                const summary = taskPayloadSummary(item);
-                const canCancel = isOpenTask(status);
-                return (
-                  <li
-                    key={String(item.task_id)}
-                    className="flex flex-col gap-1.5 px-2.5 py-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-medium leading-snug" title={summary}>
-                        {truncateText(summary, 80)}
+        <CardContent className="space-y-3">
+          {reminderFeedback ? <p className="text-sm text-muted-foreground" role="status">{reminderFeedback}</p> : null}
+          {scopeUnsupported ? (
+            <p className="alert alert--err" role="alert">当前服务不支持范围过滤；为避免显示错误归属，未展示任务。</p>
+          ) : null}
+          {scopeMismatch ? (
+            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误操作，未展示任务。</p>
+          ) : null}
+          {rowScopeMismatch ? (
+            <p className="alert alert--err" role="alert">部分任务归属与所选 Bot / 群不一致，已隐藏且不可操作。</p>
+          ) : null}
+          {legacy && !scopeUnsupported ? (
+            <p className="text-xs text-muted-foreground" role="status">
+              当前服务未提供分页与范围确认；以下仅为返回记录，任务归属未知时不可取消。
+            </p>
+          ) : null}
+          {cancelMutation.error ? (
+            <p className="alert alert--err" role="alert">
+              取消任务失败：{cancelMutation.error instanceof Error ? cancelMutation.error.message : "请稍后重试"}
+            </p>
+          ) : null}
+          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={tasksQuery.error}>
+            {filteredTasks.length ? (
+              <ul className="max-h-[min(22rem,50vh)] divide-y overflow-y-auto overscroll-contain rounded-pallas-md border">
+                {filteredTasks.map((item, index) => {
+                  const status = String(item.status || "");
+                  const summary = taskPayloadSummary(item);
+                  const owner = taskCancelTarget(item);
+                  const canCancel = !legacy && scopeVerified && taskMatchesScope(item, scopeBot, scopeGroup)
+                    && scopeIsValid && owner != null && isOpenTask(status);
+                  const group = validId(item.group_id, true);
+                  const taskId = String(item.task_id || "");
+                  const runAt = taskRunAtLabel(item.run_at);
+                  return (
+                    <li
+                      key={taskId || `${item.name || "task"}-${index}`}
+                      className="flex flex-col gap-1.5 px-2.5 py-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="whitespace-pre-wrap break-words font-medium leading-snug">
+                          {summary}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
+                          <Badge variant={isOpenTask(status) ? "default" : "outline"} className="h-5 px-1.5 text-[10px]">
+                            {taskStatusLabel(status)}
+                          </Badge>
+                          <span>{taskNameLabel(String(item.name || ""))}</span>
+                          {taskId ? <span className="font-mono">ID {taskId}</span> : null}
+                          {runAt ? <span>{runAt}</span> : null}
+                          {validId(item.bot_id) != null ? <span>Bot {validId(item.bot_id)}</span> : null}
+                          <span>{group === 0 ? "私聊" : group == null ? "归属未知" : `群 ${group}`}</span>
+                          {validId(item.user_id) != null ? <span>用户 {validId(item.user_id)}</span> : null}
+                          {owner == null ? (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              {legacy ? "归属未知 · 旧版服务" : "归属未知 · 不可取消"}
+                            </span>
+                          ) : null}
+                        </div>
                       </div>
-                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                        <Badge
-                          variant={isOpenTask(status) ? "default" : "outline"}
-                          className="h-5 px-1.5 text-[10px]"
-                        >
-                          {taskStatusLabel(status)}
-                        </Badge>
-                        <span>{taskNameLabel(String(item.name || ""))}</span>
-                        <span>群 {String(item.group_id ?? "—")}</span>
+                      <div className="flex shrink-0 flex-wrap gap-1">
+                        {taskId ? (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            icon={Copy}
+                            onClick={async () => {
+                              if (await copyTextToClipboard(taskId)) setCopiedTaskId(taskId);
+                            }}
+                          >
+                            {copiedTaskId === taskId ? "已复制" : "复制 ID"}
+                          </Button>
+                        ) : null}
+                        {canCancel ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2"
+                            icon={X}
+                            iconMotion="close"
+                            disabled={cancelMutation.isPending}
+                            onClick={() => requestCancel(item)}
+                          >
+                            取消
+                          </Button>
+                        ) : null}
                       </div>
-                    </div>
-                    {canCancel ? (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-7 shrink-0 px-2"
-                        icon={X}
-                        iconMotion="close"
-                        disabled={cancelMutation.isPending}
-                        onClick={() => cancelMutation.mutate(String(item.task_id))}
-                      >
-                        取消
-                      </Button>
-                    ) : null}
-                  </li>
-                );
-              })}
-              {!filteredTasks.length ? (
-                <li className="px-2.5 py-3 text-sm text-muted-foreground">
-                  {taskFilter === "open" ? "当前没有未完成任务。" : "当前筛选下没有任务。"}
-                </li>
-              ) : null}
-            </ul>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : (
+              <p className="rounded-pallas-md border px-3 py-3 text-sm text-muted-foreground">
+                {scopeUnsupported || scopeMismatch
+                  ? "任务范围尚未确认。"
+                  : taskFilter === "open"
+                    ? "当前没有未完成任务。"
+                    : "当前筛选下没有任务。"}
+              </p>
+            )}
           </StateBlock>
+          {modern && scopeVerified && !rowScopeMismatch ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                {pageCount ? `第 ${offset + 1}–${offset + pageCount} 条` : "暂无记录"}，共 {total} 条
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={offset === 0 || tasksQuery.isFetching}
+                  onClick={() => setOffset((value) => Math.max(0, value - TASKS_PER_PAGE))}
+                >
+                  上一页
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canGoNext || tasksQuery.isFetching}
+                  onClick={() => setOffset((value) => value + TASKS_PER_PAGE)}
+                >
+                  下一页
+                </Button>
+              </div>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
+
+      <AlertDialog open={cancelTarget != null} onOpenChange={(open) => { if (!open) setCancelTarget(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>取消这项任务？</AlertDialogTitle>
+            <AlertDialogDescription>
+              将取消任务 {cancelTarget?.taskId}（Bot {cancelTarget?.botId}，群 {cancelTarget?.groupId}，用户 {cancelTarget?.userId}）。此操作无法撤回。
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={cancelMutation.isPending}>先不取消</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={cancelMutation.isPending || !cancelTarget || !scopeIsValid || !scopeVerified}
+              onClick={(event) => {
+                event.preventDefault();
+                confirmCancel();
+              }}
+            >
+              {cancelMutation.isPending ? "正在取消…" : "确认取消"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={reminderOpen}
+        onOpenChange={(open) => {
+          if (!reminderMutation.isPending) setReminderOpen(open);
+        }}
+      >
+        <AlertDialogContent>
+          <form className="space-y-4" noValidate onSubmit={submitReminder}>
+            <AlertDialogHeader>
+              <AlertDialogTitle>新建本地到期提醒</AlertDialogTitle>
+              <AlertDialogDescription>
+                到期后可查询任务状态和结果，不会主动发送消息。
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <div className="rounded-pallas-md border bg-pallas-muted/20 px-3 py-2 text-sm" aria-live="polite">
+              Bot {scopeBot} · {scopeGroup === 0 ? "私聊（群 0）" : `群 ${scopeGroup}`}
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="agent-reminder-user">用户 QQ</Label>
+              <Input
+                id="agent-reminder-user"
+                inputMode="numeric"
+                autoComplete="off"
+                value={reminderUserId}
+                onChange={(event) => setReminderUserId(event.target.value)}
+                placeholder="提醒对象的 QQ 号"
+                required
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="agent-reminder-text">提醒内容</Label>
+              <Textarea
+                id="agent-reminder-text"
+                value={reminderText}
+                onChange={(event) => setReminderText(event.target.value)}
+                rows={3}
+                placeholder="输入到期后要查询的提醒内容"
+                required
+              />
+              <p className="text-right text-xs text-muted-foreground">{[...reminderText.trim()].length}/200</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="agent-reminder-time">提醒时间（本地时间）</Label>
+              <Input
+                id="agent-reminder-time"
+                type="datetime-local"
+                min={reminderMin}
+                max={reminderMax}
+                value={reminderRunAt}
+                onChange={(event) => setReminderRunAt(event.target.value)}
+                required
+              />
+              <p className="text-xs text-muted-foreground">需在现在之后、未来 7 天内。</p>
+            </div>
+            {reminderError ? <p className="alert alert--err" role="alert">{reminderError}</p> : null}
+            <AlertDialogFooter>
+              <AlertDialogCancel disabled={reminderMutation.isPending}>取消</AlertDialogCancel>
+              <Button type="submit" disabled={reminderMutation.isPending}>
+                {reminderMutation.isPending ? "创建中…" : "创建提醒"}
+              </Button>
+            </AlertDialogFooter>
+          </form>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
