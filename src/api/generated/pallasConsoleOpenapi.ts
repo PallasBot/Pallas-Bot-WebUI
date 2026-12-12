@@ -5244,7 +5244,10 @@ export interface components {
         };
         /** Body__files_upload_pallas_api_files_upload_post */
         Body__files_upload_pallas_api_files_upload_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** BotConfigPublicData */
