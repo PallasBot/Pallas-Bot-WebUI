@@ -570,6 +570,11 @@ export type LlmProvidersConfig = {
 };
 
 export type LlmProvidersSaveResult = {
+  application?: {
+    saved: true;
+    runtime_status: "unknown" | "reload_failed";
+    message: string;
+  };
   providers_file?: string;
   provider_status?: Array<{
     id: string;
@@ -601,6 +606,11 @@ export type LlmProviderModelsResult = {
 };
 
 export type LlmLocalRoutingConfig = {
+  application?: {
+    saved: true;
+    runtime_status: "unknown" | "reload_failed";
+    message: string;
+  };
   llm_model?: string;
   local_multi_model_enabled?: boolean;
   moe_models?: Record<string, string>;

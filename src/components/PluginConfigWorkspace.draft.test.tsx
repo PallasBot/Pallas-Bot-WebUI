@@ -165,9 +165,11 @@ beforeEach(() => {
   api.postPluginConfigCheck.mockResolvedValue({ lines: ["检查通过"] });
   api.putPluginConfig.mockImplementation(async (_name: string, values: Record<string, string>) => {
     serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "applied" } };
   });
   api.putPluginConfigRaw.mockImplementation(async (_name: string, value: string) => {
     serverRaw = value;
+    return { application: { saved: true, runtime_status: "restart_required" } };
   });
 });
 
@@ -201,6 +203,353 @@ it("keeps independent form/raw drafts on refetch and exposes their combined dirt
   await user.click(screen.getByRole("button", { name: "refresh plugin raw" }));
   await waitFor(() => expect(api.fetchPluginConfigRaw.mock.calls.length).toBeGreaterThan(rawFetchesBeforeRefresh));
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
+});
+
+it("announces saved application status for JSON and Raw TOML, including legacy responses", async () => {
+  const user = userEvent.setup();
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved form");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+  await screen.findByText("配置已保存，已生效");
+  expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")?.textContent)
+    .toBe("配置已保存，已生效");
+
+  serverValue = "server changed";
+  await user.click(screen.getByRole("button", { name: "refresh plugin" }));
+  await waitFor(() => expect(document.querySelector("p[role=status]")).toBeNull());
+
+  await user.clear(field);
+  await user.type(field, "edited again");
+  expect(document.querySelector("p[role=status]")).toBeNull();
+
+  await user.click(screen.getByRole("tab", { name: "Raw TOML" }));
+  const raw = await screen.findByRole("textbox") as HTMLTextAreaElement;
+  await user.clear(raw);
+  await user.type(raw, "raw = true");
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+  await screen.findByText("原始配置已保存，重启后生效");
+
+});
+
+it("announces reload failure inline after the config refresh", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockResolvedValueOnce({
+    application: { saved: true, runtime_status: "reload_failed" },
+  });
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved form");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  await waitFor(() => {
+    expect(document.querySelector(".plugin-config-page__card-bd p[role=alert]")?.textContent)
+      .toBe("配置已保存，但未能应用到运行中配置");
+  });
+});
+
+it("keeps the saved result out of a newer concurrent form draft", async () => {
+  const user = userEvent.setup();
+  let resolveSave!: (value: { application: { saved: true; runtime_status: "applied" } }) => void;
+  api.putPluginConfig.mockImplementationOnce(async (_name: string, values: Record<string, string>) => {
+    await new Promise<{ application: { saved: true; runtime_status: "applied" } }>((resolve) => {
+      resolveSave = resolve;
+    });
+    serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "applied" } };
+  });
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved snapshot");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+  await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledOnce());
+
+  await user.clear(field);
+  await user.type(field, "newer draft");
+  resolveSave({ application: { saved: true, runtime_status: "applied" } });
+
+  await waitFor(() => {
+    expect((screen.getByLabelText("test_value") as HTMLInputElement).value).toBe("newer draft");
+  });
+  expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")).toBeNull();
+});
+
+it("keeps success feedback through its own stale config refresh but clears it on a later external refresh", async () => {
+  const user = userEvent.setup();
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved snapshot");
+  api.fetchPluginConfig.mockImplementationOnce(async () => ({
+    plugin: "draft-test",
+    fields: [{ name: "test_value", kind: "string", current: "stale pre-save value" }],
+  }));
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  await waitFor(() => {
+    expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")?.textContent)
+      .toBe("配置已保存，已生效");
+  });
+
+  serverValue = "external update";
+  await user.click(screen.getByRole("button", { name: "refresh plugin" }));
+  await waitFor(() => expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")).toBeNull());
+});
+
+it("treats a legacy success response without application data as unknown", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockImplementationOnce(async (_name: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return {};
+  });
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "legacy response");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+  await screen.findByText("配置已保存，运行状态未知");
+});
+
+it("treats a legacy Raw TOML success response as unknown", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfigRaw.mockImplementationOnce(async (_name: string, value: string) => {
+    serverRaw = value;
+    return {};
+  });
+  renderWorkspace();
+
+  await user.click(await screen.findByRole("tab", { name: "Raw TOML" }));
+  const raw = await screen.findByRole("textbox") as HTMLTextAreaElement;
+  await user.clear(raw);
+  await user.type(raw, "legacy = true");
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+  await screen.findByText("原始配置已保存，运行状态未知");
+});
+
+it("keeps the draft and presents an accessible save error", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockRejectedValueOnce(new Error("保存失败"));
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "keep this draft");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  expect((await screen.findByRole("alert")).textContent).toContain("保存失败");
+  expect(field.value).toBe("keep this draft");
+});
+
+it("shows a safe partial-save message for the structured HTTP 500 response", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockRejectedValueOnce(Object.assign(new Error("Request failed with status code 500"), {
+    isAxiosError: true,
+    response: {
+      status: 500,
+      data: {
+        ok: false,
+        error: "插件配置部分保存失败",
+        detail: {
+          code: "PLUGIN_CONFIG_PARTIAL_SAVE",
+          message: "untrusted upstream detail",
+          save_state: "partial",
+          saved_sections: ["general"],
+          failed_section: "runtime",
+        },
+      },
+    },
+  }));
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "preserved draft");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  const alert = document.querySelector(".plugin-config-page__card-bd p[role=alert]");
+  await waitFor(() => expect(alert?.textContent).toContain("部分配置已保存"));
+  expect(alert?.textContent?.match(/草稿仍保留/g)).toHaveLength(1);
+  expect(alert?.textContent).toContain("部分配置已保存，其余配置状态未确认");
+  expect(alert?.textContent).toContain("请检查后再重试");
+  expect(alert?.textContent).not.toContain("另有配置未保存");
+  expect(alert?.textContent).not.toContain("untrusted upstream detail");
+  expect(field.value).toBe("preserved draft");
+});
+
+it("reports a completed upsert with unknown runtime state without suggesting retry", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockRejectedValueOnce(Object.assign(new Error("Request failed with status code 500"), {
+    isAxiosError: true,
+    response: {
+      status: 500,
+      data: {
+        ok: false,
+        error: "插件配置部分保存失败",
+        detail: {
+          code: "PLUGIN_CONFIG_PARTIAL_SAVE",
+          message: "untrusted upstream detail",
+          save_state: "partial",
+          write_state: "written",
+          saved_sections: ["general"],
+          failed_section: "runtime",
+        },
+      },
+    },
+  }));
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "written draft");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("配置已写入，运行状态未知；草稿仍保留，请刷新核对");
+  expect(alert.textContent).not.toContain("保存失败");
+  expect(alert.textContent).not.toContain("重试");
+  expect(alert.textContent).not.toContain("untrusted upstream detail");
+  expect(field.value).toBe("written draft");
+});
+
+it("does not classify malformed partial-save details as partial saves", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockRejectedValueOnce(Object.assign(new Error("Request failed with status code 500"), {
+    isAxiosError: true,
+    response: {
+      status: 500,
+      data: {
+        ok: false,
+        error: "插件配置部分保存失败",
+        detail: {
+          code: "PLUGIN_CONFIG_PARTIAL_SAVE",
+          message: "untrusted upstream detail",
+          save_state: "maybe",
+          saved_sections: "general",
+          failed_section: "runtime",
+        },
+      },
+    },
+  }));
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "preserved draft");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("插件配置部分保存失败");
+  expect(alert.textContent).not.toContain("部分配置已保存");
+  expect(alert.textContent).not.toContain("untrusted upstream detail");
+  expect(field.value).toBe("preserved draft");
+});
+
+it("uses conservative wording for an unknown write_state", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockRejectedValueOnce(Object.assign(new Error("Request failed with status code 500"), {
+    isAxiosError: true,
+    response: {
+      status: 500,
+      data: {
+        ok: false,
+        error: "插件配置部分保存失败",
+        detail: {
+          code: "PLUGIN_CONFIG_PARTIAL_SAVE",
+          message: "do not expose",
+          save_state: "partial",
+          write_state: "maybe",
+          saved_sections: [],
+          failed_section: null,
+        },
+      },
+    },
+  }));
+  renderWorkspace();
+
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "preserved draft");
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("写入状态未知");
+  expect(alert.textContent).toContain("草稿仍保留");
+  expect(alert.textContent).not.toContain("do not expose");
+  expect(field.value).toBe("preserved draft");
+});
+
+it("shows the conservative partial-save message for an unknown Raw TOML save state", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfigRaw.mockRejectedValueOnce(Object.assign(new Error("Request failed with status code 500"), {
+    isAxiosError: true,
+    response: {
+      status: 500,
+      data: {
+        ok: false,
+        error: "插件配置部分保存失败",
+        detail: {
+          code: "PLUGIN_CONFIG_PARTIAL_SAVE",
+          message: "do not expose",
+          save_state: "unknown",
+          saved_sections: [],
+          failed_section: null,
+        },
+      },
+    },
+  }));
+  renderWorkspace();
+
+  await user.click(await screen.findByRole("tab", { name: "Raw TOML" }));
+  const raw = await screen.findByRole("textbox") as HTMLTextAreaElement;
+  await user.clear(raw);
+  await user.type(raw, "preserved = true");
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toContain("部分内容可能已保存");
+  expect(alert.textContent).toContain("草稿仍保留");
+  expect(alert.textContent).not.toContain("do not expose");
+  expect(raw.value).toBe("preserved = true");
+});
+
+it("clears save feedback when switching plugins", async () => {
+  const user = userEvent.setup();
+  const router = renderWorkspace("/plugins/draft-test");
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "saved");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await screen.findByText("配置已保存，已生效");
+
+  await router.navigate("/plugins/other-plugin");
+  await waitFor(() => expect(document.querySelector("p[role=status]")).toBeNull());
+});
+
+it("disables Raw TOML for pb_core and resets the editor mode across plugin switches", async () => {
+  const user = userEvent.setup();
+  const router = renderWorkspace("/plugins/draft-test");
+  await screen.findByLabelText("test_value");
+
+  await user.click(screen.getByRole("tab", { name: "Raw TOML" }));
+  await screen.findByRole("textbox");
+  await waitFor(() => expect(api.fetchPluginConfigRaw).toHaveBeenCalledWith("draft-test"));
+
+  await router.navigate("/plugins/pb_core");
+  await screen.findByLabelText("test_value");
+  expect(screen.queryByRole("tab", { name: "Raw TOML" })).toBeNull();
+  expect(api.fetchPluginConfigRaw.mock.calls.some(([name]) => name === "pb_core")).toBe(false);
+
+  await router.navigate("/plugins/draft-test");
+  const rawModeTab = await screen.findByRole("tab", { name: "Raw TOML" });
+  expect(rawModeTab.getAttribute("data-state")).toBe("inactive");
 });
 
 it("asks before Escape closes a dirty plugin dialog", async () => {

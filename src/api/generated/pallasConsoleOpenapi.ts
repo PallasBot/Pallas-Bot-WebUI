@@ -6154,6 +6154,73 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** PluginConfigApplyData */
+        PluginConfigApplyData: {
+            /** Plugin */
+            plugin: string;
+            /**
+             * Module
+             * @default
+             */
+            module: string;
+            /** Fields */
+            fields: components["schemas"]["PluginConfigFieldData"][];
+            /** Unexpected Keys */
+            unexpected_keys?: components["schemas"]["PluginConfigUnexpectedKeyData"][];
+            /** Field Groups */
+            field_groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+            /** Hot Reload */
+            hot_reload?: boolean | null;
+            /** Gateway Editor */
+            gateway_editor?: boolean | null;
+            /** Supports Connectivity Check */
+            supports_connectivity_check?: boolean | null;
+            /** Llm Model Admin */
+            llm_model_admin?: boolean | null;
+            /** Dev Mode Hot Reload */
+            dev_mode_hot_reload?: boolean | null;
+            command_perm_ui?: components["schemas"]["PluginCommandPermUiData"] | null;
+            command_limits_ui?: components["schemas"]["PluginCommandLimitsUiData"] | null;
+            application: components["schemas"]["ConfigApplicationData"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** PluginConfigApplyErrorDetail */
+        PluginConfigApplyErrorDetail: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "PLUGIN_CONFIG_PARTIAL_SAVE";
+            /**
+             * Save State
+             * @enum {string}
+             */
+            save_state: "partial" | "unknown";
+            /**
+             * Write State
+             * @enum {string}
+             */
+            write_state: "partial" | "written" | "unknown";
+            /** Saved Sections */
+            saved_sections: ("plugin_config" | "command_start" | "message_scrub" | "ingress_fanout" | "ingress_dispatch" | "mail" | "control_plane" | "corpus_federation")[];
+            /** Failed Section */
+            failed_section: ("plugin_config" | "command_start" | "message_scrub" | "ingress_fanout" | "ingress_dispatch" | "mail" | "control_plane" | "corpus_federation") | "unknown";
+            /** Message */
+            message: string;
+        };
+        /** PluginConfigApplyErrorResponse */
+        PluginConfigApplyErrorResponse: {
+            /**
+             * Ok
+             * @default false
+             * @constant
+             */
+            ok: false;
+            /** Error */
+            error: string;
+            detail: components["schemas"]["PluginConfigApplyErrorDetail"];
+        };
         /**
          * PluginConfigData
          * @description 插件 / 通用配置表单载荷。须声明 field_groups 等扩展键，否则 GET 的 response_model 会剥掉分组。
@@ -6236,6 +6303,28 @@ export interface components {
              * @default
              */
             toml: string;
+        };
+        /** PluginConfigRawUnsupportedDetail */
+        PluginConfigRawUnsupportedDetail: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "PLUGIN_CONFIG_RAW_UNSUPPORTED";
+            /** Message */
+            message: string;
+        };
+        /** PluginConfigRawUnsupportedResponse */
+        PluginConfigRawUnsupportedResponse: {
+            /**
+             * Ok
+             * @default false
+             * @constant
+             */
+            ok: false;
+            /** Error */
+            error: string;
+            detail: components["schemas"]["PluginConfigRawUnsupportedDetail"];
         };
         /** PluginConfigUnexpectedKeyData */
         PluginConfigUnexpectedKeyData: {
@@ -6818,6 +6907,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[PluginConfigApplyData] */
+        _ApiOkResponse_PluginConfigApplyData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["PluginConfigApplyData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[PluginConfigData] */
         _ApiOkResponse_PluginConfigData_: {
             /**
@@ -6988,6 +7089,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[_LlmLocalRoutingConfigSaveData] */
+        _ApiOkResponse__LlmLocalRoutingConfigSaveData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_LlmLocalRoutingConfigSaveData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[_LlmProviderTestData] */
         _ApiOkResponse__LlmProviderTestData_: {
             /**
@@ -7009,6 +7122,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["_LlmProvidersConfigData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[_LlmProvidersConfigSaveData] */
+        _ApiOkResponse__LlmProvidersConfigSaveData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_LlmProvidersConfigSaveData"];
             /** Error */
             error?: null;
         };
@@ -7595,6 +7720,60 @@ export interface components {
             /** Hidden Plugins */
             hidden_plugins?: string[];
         };
+        /** _LlmConfigSaveApplication */
+        _LlmConfigSaveApplication: {
+            /**
+             * Saved
+             * @constant
+             */
+            saved: true;
+            /**
+             * Runtime Status
+             * @enum {string}
+             */
+            runtime_status: "unknown" | "reload_failed";
+            /** Message */
+            message: string;
+        };
+        /** _LlmConfigSaveErrorDetail */
+        _LlmConfigSaveErrorDetail: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "LLM_CONFIG_SAVE_UNCONFIRMED";
+            /**
+             * Save State
+             * @enum {string}
+             */
+            save_state: "partial" | "unknown";
+            /**
+             * Write State
+             * @enum {string}
+             */
+            write_state: "written" | "partial" | "unknown";
+            /** Saved Steps */
+            saved_steps: ("providers" | "embedding_provider" | "local_routing")[];
+            /**
+             * Failed Step
+             * @enum {string}
+             */
+            failed_step: "providers_write" | "providers_store_response" | "provider_cache_refresh" | "embedding_provider" | "local_routing_write" | "local_routing_store_response" | "runtime_model";
+            /** Message */
+            message: string;
+        };
+        /** _LlmConfigSaveErrorResponse */
+        _LlmConfigSaveErrorResponse: {
+            /**
+             * Ok
+             * @default false
+             * @constant
+             */
+            ok: false;
+            /** Error */
+            error: string;
+            detail: components["schemas"]["_LlmConfigSaveErrorDetail"];
+        };
         /** _LlmEmbeddingProbeBody */
         _LlmEmbeddingProbeBody: {
             /**
@@ -7740,6 +7919,27 @@ export interface components {
              * @default
              */
             env_file: string;
+        };
+        /** _LlmLocalRoutingConfigSaveData */
+        _LlmLocalRoutingConfigSaveData: {
+            /**
+             * Llm Model
+             * @default
+             */
+            llm_model: string;
+            /**
+             * Local Multi Model Enabled
+             * @default false
+             */
+            local_multi_model_enabled: boolean;
+            moe_models?: components["schemas"]["_LlmLocalRoutingModelsBody"];
+            task_models?: components["schemas"]["_LlmLocalRoutingTaskModelsBody"];
+            /**
+             * Env File
+             * @default
+             */
+            env_file: string;
+            application: components["schemas"]["_LlmConfigSaveApplication"];
         };
         /** _LlmLocalRoutingModelsBody */
         _LlmLocalRoutingModelsBody: {
@@ -8108,6 +8308,23 @@ export interface components {
              * @default false
              */
             file_exists: boolean;
+        };
+        /** _LlmProvidersConfigSaveData */
+        _LlmProvidersConfigSaveData: {
+            /** Providers */
+            providers?: components["schemas"]["_LlmProviderConfigRowData"][];
+            routing?: components["schemas"]["_LlmProvidersRoutingData"];
+            /**
+             * Providers File
+             * @default
+             */
+            providers_file: string;
+            /**
+             * File Exists
+             * @default false
+             */
+            file_exists: boolean;
+            application: components["schemas"]["_LlmConfigSaveApplication"];
         };
         /** _LlmProvidersDocumentBody */
         _LlmProvidersDocumentBody: {
@@ -14974,7 +15191,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_PluginConfigData_"];
+                    "application/json": components["schemas"]["_ApiOkResponse_PluginConfigApplyData_"];
                 };
             };
             /** @description Validation Error */
@@ -14984,6 +15201,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginConfigApplyErrorResponse"];
                 };
             };
         };
@@ -15022,6 +15248,15 @@ export interface operations {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginConfigRawUnsupportedResponse"];
+                };
+            };
         };
     };
     _plugin_config_raw_put_pallas_api_plugins__plugin_name__config_raw_put: {
@@ -15050,7 +15285,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_PluginConfigData_"];
+                    "application/json": components["schemas"]["_ApiOkResponse_PluginConfigApplyData_"];
                 };
             };
             /** @description Validation Error */
@@ -15060,6 +15295,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PluginConfigRawUnsupportedResponse"];
                 };
             };
         };
@@ -15712,7 +15956,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmProvidersConfigSaveData_"];
                 };
             };
             /** @description Validation Error */
@@ -15722,6 +15966,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_LlmConfigSaveErrorResponse"];
                 };
             };
         };
@@ -15784,7 +16037,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmLocalRoutingConfigSaveData_"];
                 };
             };
             /** @description Validation Error */
@@ -15794,6 +16047,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_LlmConfigSaveErrorResponse"];
                 };
             };
         };
@@ -15824,7 +16086,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmProvidersConfigSaveData_"];
                 };
             };
             /** @description Validation Error */
@@ -15834,6 +16096,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_LlmConfigSaveErrorResponse"];
                 };
             };
         };
@@ -15864,7 +16135,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmProvidersConfigSaveData_"];
                 };
             };
             /** @description Validation Error */
@@ -15874,6 +16145,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_LlmConfigSaveErrorResponse"];
                 };
             };
         };

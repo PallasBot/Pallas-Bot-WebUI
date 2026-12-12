@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchLlmLocalRoutingConfig,
@@ -90,6 +91,30 @@ import { useDraftProtection } from "@/components/DraftProtection";
 
 type Tab = "upstream" | "tasks" | "runtime" | "routing";
 type TasksViewMode = "tiers" | "all";
+type LlmSaveStep = "providers" | "embedding_provider" | "local_routing";
+type LlmRuntimeStatus = "unknown" | "reload_failed";
+type SaveNotice = { message: string; failed: boolean };
+
+const PROVIDER_ID_MAX_LENGTH = 64;
+const LLM_SAVE_STEPS = new Set<LlmSaveStep>(["providers", "embedding_provider", "local_routing"]);
+const EMBEDDING_REFERENCE_REVIEW_KEY = "pallas.llm-provider.embedding-reference-review";
+
+function readEmbeddingReferenceReviewRequired(): boolean {
+  try {
+    return sessionStorage.getItem(EMBEDDING_REFERENCE_REVIEW_KEY) === "required";
+  } catch {
+    return false;
+  }
+}
+
+function persistEmbeddingReferenceReviewRequired(required: boolean): void {
+  try {
+    if (required) sessionStorage.setItem(EMBEDDING_REFERENCE_REVIEW_KEY, "required");
+    else sessionStorage.removeItem(EMBEDDING_REFERENCE_REVIEW_KEY);
+  } catch {
+    // Keep the current view blocked if session storage is unavailable.
+  }
+}
 
 const PROVIDER_TABS: Array<{ id: Tab; label: string; icon: LucideIcon; lead: string }> = [
   {
@@ -162,6 +187,105 @@ function emptyDoc(): LlmProvidersConfig {
     providers_file: "",
     file_exists: false,
   };
+}
+
+function providerIdLengthError(id: string): string {
+  return id.length > PROVIDER_ID_MAX_LENGTH
+    ? `提供方 ID 最多 ${PROVIDER_ID_MAX_LENGTH} 个字符`
+    : "";
+}
+
+function llmSaveFailure(error: unknown): {
+  writeState: "written" | "partial" | "unknown";
+  savedSteps: LlmSaveStep[];
+  failedStep: string;
+} | null {
+  if (!error || typeof error !== "object" || !("response" in error)) return null;
+  const response = (error as { response?: unknown }).response;
+  if (!response || typeof response !== "object" || !("data" in response)) return null;
+  const data = (response as { data?: unknown }).data;
+  if (!data || typeof data !== "object" || !("detail" in data)) return null;
+  const detail = (data as { detail?: unknown }).detail;
+  if (!detail || typeof detail !== "object" || Array.isArray(detail)) return null;
+
+  const value = detail as Record<string, unknown>;
+  if (
+    value.code !== "LLM_CONFIG_SAVE_UNCONFIRMED"
+    || (value.save_state !== "partial" && value.save_state !== "unknown")
+    || (value.write_state !== "written" && value.write_state !== "partial" && value.write_state !== "unknown")
+    || !Array.isArray(value.saved_steps)
+    || !value.saved_steps.every((step) => typeof step === "string" && LLM_SAVE_STEPS.has(step as LlmSaveStep))
+    || typeof value.failed_step !== "string"
+    || ![
+      "providers_write",
+      "providers_store_response",
+      "provider_cache_refresh",
+      "embedding_provider",
+      "local_routing_write",
+      "local_routing_store_response",
+      "runtime_model",
+    ].includes(value.failed_step)
+  ) return null;
+
+  return {
+    writeState: value.write_state,
+    savedSteps: value.saved_steps as LlmSaveStep[],
+    failedStep: value.failed_step,
+  };
+}
+
+function llmSaveFailureNotice(error: unknown): SaveNotice {
+  const failure = llmSaveFailure(error);
+  const failedStep = failure?.failedStep === "providers_write"
+    ? "提供方配置写入"
+    : failure?.failedStep === "providers_store_response"
+      ? "提供方保存结果确认"
+      : failure?.failedStep === "provider_cache_refresh"
+        ? "提供方缓存刷新"
+        : failure?.failedStep === "embedding_provider"
+          ? "Embedding 配置应用"
+          : failure?.failedStep === "local_routing_write"
+            ? "本地路由写入"
+            : failure?.failedStep === "local_routing_store_response"
+              ? "本地路由保存结果确认"
+              : failure?.failedStep === "runtime_model"
+                ? "运行时模型应用"
+                : "";
+  const savedSteps = failure?.savedSteps.map((step) => ({
+    providers: "提供方配置",
+    embedding_provider: "Embedding 配置",
+    local_routing: "本地路由",
+  })[step]);
+  const completion = savedSteps?.length
+    ? `已完成：${savedSteps.join("、")}。`
+    : failure?.writeState === "written"
+      ? "配置已写入。"
+      : "";
+  return {
+    message: failure
+      ? `${completion}${failedStep || "后续步骤"}未完成。草稿已保留；请刷新核对后再继续。`
+      : "配置保存结果未能确认。草稿已保留；请刷新核对后再继续。",
+    failed: true,
+  };
+}
+
+function llmRuntimeStatus(result: unknown): LlmRuntimeStatus | undefined {
+  if (!result || typeof result !== "object" || !("application" in result)) return undefined;
+  const application = (result as { application?: unknown }).application;
+  if (!application || typeof application !== "object" || !("runtime_status" in application)) return undefined;
+  const status = (application as { runtime_status?: unknown }).runtime_status;
+  return status === "unknown" || status === "reload_failed" ? status : undefined;
+}
+
+function llmSaveNotice(label: string, status: LlmRuntimeStatus | undefined): SaveNotice {
+  return {
+    message: `${label}；${status === "reload_failed" ? "运行时重载失败" : "运行状态未知"}。`,
+    failed: false,
+  };
+}
+
+function llmRuntimeLabel(status: LlmRuntimeStatus | undefined): string {
+  return status === "reload_failed" ? "运行时重载失败" : "运行状态未知";
 }
 
 const COST_CURRENCY_OPTIONS = [
@@ -344,6 +468,10 @@ export default function LlmProvidersForm() {
   const [ready, setReady] = useState(false);
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
+  const [saveNotice, setSaveNotice] = useState<SaveNotice | null>(null);
+  const [embeddingReferenceReviewRequired, setEmbeddingReferenceReviewRequired] = useState(
+    readEmbeddingReferenceReviewRequired,
+  );
   const [testBusy, setTestBusy] = useState<string>("");
   const [testHint, setTestHint] = useState<Record<string, string>>({});
 
@@ -389,6 +517,9 @@ export default function LlmProvidersForm() {
   currentEditorSignatureRef.current = currentEditorSignature;
   const providerDraftDirty = editing && currentEditorSignature !== editBaseline;
   useDraftProtection(dirty || localDirty || providerDraftDirty);
+  useEffect(() => {
+    if (dirty || localDirty || providerDraftDirty) setSaveNotice(null);
+  }, [dirty, localDirty, providerDraftDirty]);
   const providerIds = doc.providers.map((p) => p.id);
   const ollamaModels = useMemo(() => {
     const values = new Set<string>();
@@ -463,36 +594,42 @@ export default function LlmProvidersForm() {
   }, [tab, doc.providers, providerModels]);
 
   async function saveProviders() {
+    if (embeddingReferenceReviewRequired) return;
     if (!dirty || saving) return;
     const snapshot = cloneDoc(docRef.current);
     const snapshotSignature = JSON.stringify(snapshot);
     setSaving(true);
     setErr("");
+    setSaveNotice(null);
     try {
       const result = await putLlmProvidersConfig(snapshot);
-      const fileHint = result.providers_file
-        ? result.providers_file.replace(/\\/g, "/").split("/").pop() || ""
-        : "";
       const label =
         tabRef.current === "tasks"
           ? "已保存任务编排"
-          : fileHint
-            ? `已保存提供方（${fileHint}）`
-            : "已保存提供方配置";
-      pushConsoleToast(label, "ok");
-      // 只静默拉回提供方文档，避免整页 loading，也不误伤 Ollama 分档未保存草稿
-      const providers = await fetchLlmProvidersConfig();
-      const next = cloneDoc(providers);
-      if (JSON.stringify(docRef.current) === snapshotSignature) {
-        setDoc(next);
-        setBaseline(JSON.stringify(next));
-      } else {
-        setBaseline(snapshotSignature);
+          : "已保存提供方配置";
+      setBaseline(snapshotSignature);
+      try {
+        // 只静默拉回提供方文档，避免整页 loading，也不误伤 Ollama 分档未保存草稿
+        const providers = await fetchLlmProvidersConfig();
+        const next = cloneDoc(providers);
+        if (JSON.stringify(docRef.current) === snapshotSignature) {
+          setDoc(next);
+          setBaseline(JSON.stringify(next));
+        }
+        const notice = llmSaveNotice(label, llmRuntimeStatus(result));
+        setSaveNotice(notice);
+        pushConsoleToast(notice.message, llmRuntimeStatus(result) === "reload_failed" ? "warn" : "ok");
+      } catch {
+        setSaveNotice({
+          message: `${label}；${llmRuntimeLabel(llmRuntimeStatus(result))}。刷新配置失败，当前编辑内容已保留，请稍后刷新核对。`,
+          failed: true,
+        });
+        pushConsoleToast("配置已写入，但刷新核对失败", "warn");
       }
     } catch (e) {
-      const detail = axiosErrorDetail(e);
-      setErr(detail);
-      pushConsoleToast(detail || "保存失败", "err");
+      const notice = llmSaveFailureNotice(e);
+      setSaveNotice(notice);
+      pushConsoleToast(notice.message, "err");
     } finally {
       setSaving(false);
     }
@@ -502,6 +639,7 @@ export default function LlmProvidersForm() {
     if (!localDirty || localSaving) return;
     setLocalSaving(true);
     setErr("");
+    setSaveNotice(null);
     try {
       const current = localDocRef.current;
       // 保存前再折叠一轮：补齐空备用档，并用档位主模型兜底 llm_model
@@ -518,16 +656,21 @@ export default function LlmProvidersForm() {
         throw new Error("请先为「复杂」或「中等」档选择模型");
       }
       const saved = await putLlmLocalRoutingConfig(payload);
-      setLocalBaseline(JSON.stringify(saved));
+      const runtimeStatus = llmRuntimeStatus(saved);
+      const savedConfig = { ...saved };
+      delete savedConfig.application;
+      setLocalBaseline(JSON.stringify(savedConfig));
       if (JSON.stringify(localDocRef.current) === JSON.stringify(current)) {
-        localDocRef.current = saved;
-        setLocalDoc(saved);
+        localDocRef.current = savedConfig;
+        setLocalDoc(savedConfig);
       }
-      pushConsoleToast("已保存 Ollama 分档", "ok");
+      const notice = llmSaveNotice("Ollama 分档已保存", runtimeStatus);
+      setSaveNotice(notice);
+      pushConsoleToast(notice.message, runtimeStatus === "reload_failed" ? "warn" : "ok");
     } catch (e) {
-      const detail = axiosErrorDetail(e);
-      setErr(detail);
-      pushConsoleToast(detail || "保存失败", "err");
+      const notice = llmSaveFailureNotice(e);
+      setSaveNotice(notice);
+      pushConsoleToast(notice.message, "err");
     } finally {
       setLocalSaving(false);
     }
@@ -748,12 +891,18 @@ export default function LlmProvidersForm() {
   }
 
   async function submitEdit() {
+    if (embeddingReferenceReviewRequired) return;
     const wasNew = editIndex === null;
     const originalId = editOriginalId.trim();
     const id = draft.id.trim();
     const renamed = !wasNew && Boolean(originalId) && id !== originalId;
     if (!id) {
       setEditErr("请填写提供方 ID");
+      return;
+    }
+    const idError = (wasNew || renamed) ? providerIdLengthError(id) : "";
+    if (idError) {
+      setEditErr(idError);
       return;
     }
     if ((wasNew || renamed) && providerIds.includes(id)) {
@@ -817,18 +966,39 @@ export default function LlmProvidersForm() {
     setSaving(true);
     setErr("");
     setEditErr("");
+    setSaveNotice(null);
+    let renameConfirmed = false;
+    let upsertConfirmed = false;
+    let runtimeStatus: LlmRuntimeStatus | undefined;
+    let phase: "rename" | "upsert" | "providers_get" | "providers_put" | "providers_get_after_put" = "upsert";
     try {
       // 改名先行：后端按新 ID 同步该行与 routing / 主配置引用，随后的 upsert 落在新 ID 上
       if (renamed) {
-        await renameLlmProvider(originalId, id);
+        phase = "rename";
+        const result = await renameLlmProvider(originalId, id);
+        runtimeStatus = llmRuntimeStatus(result);
+        renameConfirmed = true;
       }
       // 单条 upsert：不整表回写，避免把其他提供方的脱敏空密钥写盘擦掉
-      await putLlmProvider(row);
+      phase = "upsert";
+      const upsertResult = await putLlmProvider(row);
+      const upsertRuntimeStatus = llmRuntimeStatus(upsertResult);
+      if (upsertRuntimeStatus === "reload_failed" || runtimeStatus === undefined) {
+        runtimeStatus = upsertRuntimeStatus ?? runtimeStatus;
+      }
+      upsertConfirmed = true;
+      phase = "providers_get";
       let providers = await fetchLlmProvidersConfig();
       let next = cloneDoc(providers);
       // 新增后跟一次整页保存，同步路由等整表侧效应
       if (wasNew) {
-        await putLlmProvidersConfig(next);
+        phase = "providers_put";
+        const result = await putLlmProvidersConfig(next);
+        const resultStatus = llmRuntimeStatus(result);
+        if (resultStatus === "reload_failed" || runtimeStatus === undefined) {
+          runtimeStatus = resultStatus ?? runtimeStatus;
+        }
+        phase = "providers_get_after_put";
         providers = await fetchLlmProvidersConfig();
         next = cloneDoc(providers);
       }
@@ -899,14 +1069,69 @@ export default function LlmProvidersForm() {
         const idx = next.providers.findIndex((p) => p.id === id);
         if (idx >= 0) setEditIndex(idx);
       }
-      pushConsoleToast(
-        wasNew ? `已添加并保存提供方「${id}」` : `已保存提供方「${id}」`,
-        "ok",
-      );
+      const message = wasNew
+        ? "提供方已添加并保存"
+        : "提供方已保存";
+      const notice = llmSaveNotice(message, runtimeStatus);
+      setSaveNotice(notice);
+      pushConsoleToast(notice.message, runtimeStatus === "reload_failed" ? "warn" : "ok");
     } catch (e) {
-      const detail = axiosErrorDetail(e);
-      setErr(detail);
-      pushConsoleToast(detail || "保存失败", "err");
+      const failure = llmSaveFailure(e);
+      if (failure?.savedSteps.includes("providers")) {
+        if (phase === "rename") renameConfirmed = true;
+        if (phase === "upsert" || phase === "providers_get" || phase === "providers_put" || phase === "providers_get_after_put") {
+          upsertConfirmed = true;
+        }
+      }
+      setEditOriginalId(renameConfirmed || upsertConfirmed ? id : originalId);
+      if (
+        renameConfirmed
+        && failure?.savedSteps.includes("providers")
+        && failure.failedStep === "embedding_provider"
+      ) {
+        const renamedDoc = cloneDoc(docRef.current);
+        renamedDoc.providers = renamedDoc.providers.map((provider) =>
+          provider.id === originalId ? { ...provider, id } : provider,
+        );
+        renamedDoc.routing = replaceProviderReferences(renamedDoc.routing, originalId, id);
+        let savedBaseline: LlmProvidersConfig;
+        try {
+          savedBaseline = cloneDoc(JSON.parse(baselineAtStart) as LlmProvidersConfig);
+        } catch {
+          savedBaseline = cloneDoc(docAtStart);
+        }
+        savedBaseline.providers = savedBaseline.providers.map((provider) =>
+          provider.id === originalId ? { ...provider, id } : provider,
+        );
+        savedBaseline.routing = replaceProviderReferences(savedBaseline.routing, originalId, id);
+        setDoc(renamedDoc);
+        setBaseline(JSON.stringify(savedBaseline));
+        persistEmbeddingReferenceReviewRequired(true);
+        setEmbeddingReferenceReviewRequired(true);
+        setSaveNotice(null);
+        pushConsoleToast("提供方已改名；Embedding 引用待核对，提供方保存已阻断", "warn");
+        return;
+      }
+
+      let notice: SaveNotice;
+      if (renameConfirmed && !upsertConfirmed) {
+        notice = {
+          message: "提供方已改名，但后续配置更新未完成。新 ID 草稿已保留；请刷新核对后再继续。",
+          failed: true,
+        };
+      } else if (upsertConfirmed) {
+        setEditBaseline(submittedEditorSignature);
+        const message = phase === "providers_put"
+          ? "提供方已写入，但后续配置同步未完成。草稿已保留；请刷新核对后再继续。"
+          : phase === "providers_get_after_put"
+            ? "提供方已写入，配置同步已完成，但刷新核对失败。草稿已保留；请刷新核对后再继续。"
+            : "提供方已写入，但刷新核对失败。已提交内容已保留；请刷新核对后再继续。";
+        notice = phase === "upsert" && failure ? llmSaveFailureNotice(e) : { message, failed: true };
+      } else {
+        notice = llmSaveFailureNotice(e);
+      }
+      setSaveNotice(notice);
+      pushConsoleToast(notice.message, "err");
     } finally {
       setSaving(false);
     }
@@ -1017,6 +1242,13 @@ export default function LlmProvidersForm() {
 
   async function testDraftProvider() {
     const id = draft.id.trim();
+    const idError = (editIndex === null || id !== editOriginalId.trim())
+      ? providerIdLengthError(id)
+      : "";
+    if (idError) {
+      setEditErr(idError);
+      return;
+    }
     if (!id) {
       setEditErr("请先填写提供方 ID");
       pushConsoleToast("请先填写提供方 ID", "warn");
@@ -1071,6 +1303,13 @@ export default function LlmProvidersForm() {
 
   async function refreshModels() {
     const id = draft.id.trim();
+    const idError = (editIndex === null || id !== editOriginalId.trim())
+      ? providerIdLengthError(id)
+      : "";
+    if (idError) {
+      setEditErr(idError);
+      return;
+    }
     if (!id) {
       setEditErr("请先填写提供方 ID");
       pushConsoleToast("请先填写提供方 ID", "warn");
@@ -1365,7 +1604,7 @@ export default function LlmProvidersForm() {
           className="shrink-0"
           icon={Save}
           iconMotion="scale"
-          disabled={!dirty || saving}
+          disabled={!dirty || saving || embeddingReferenceReviewRequired}
           onClick={() => void saveProviders()}
         >
           {saving ? "保存中…" : tab === "tasks" ? "保存任务编排" : "保存提供方"}
@@ -1435,7 +1674,42 @@ export default function LlmProvidersForm() {
 
   return (
     <div className="console-panel-stack">
-      {err ? <p className="text-sm text-destructive">{err}</p> : null}
+      {embeddingReferenceReviewRequired ? (
+        <section className="flex flex-wrap items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium">提供方名称已改，但 Embedding 引用未确认。</p>
+            <p className="mt-1 text-muted-foreground">
+              请在新标签页打开「对话 → 记忆」检查 Embedding 线路。返回此页确认前，提供方保存会被阻断。
+            </p>
+          </div>
+          <Button asChild type="button" size="sm" variant="outline">
+            <Link to="/ai/config/dialogue?panel=memory" target="_blank" rel="noreferrer">
+              在新标签页核对 Embedding 线路
+            </Link>
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              persistEmbeddingReferenceReviewRequired(false);
+              setEmbeddingReferenceReviewRequired(false);
+              setSaveNotice({ message: "Embedding 线路已确认；现在可以继续保存提供方。", failed: false });
+            }}
+          >
+            已核对 Embedding 线路
+          </Button>
+        </section>
+      ) : null}
+      {saveNotice ? (
+        <p
+          className={saveNotice.failed ? "text-sm text-destructive" : "text-sm text-muted-foreground"}
+          role={saveNotice.failed ? "alert" : "status"}
+          aria-live={saveNotice.failed ? "assertive" : "polite"}
+        >
+          {saveNotice.message}
+        </p>
+      ) : null}
+      {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
 
       {tab === "upstream" ? (
         <>
@@ -1659,9 +1933,11 @@ export default function LlmProvidersForm() {
                     <Input
                       id="llm-provider-id"
                       value={draft.id}
+                      maxLength={PROVIDER_ID_MAX_LENGTH}
                       placeholder={draft.kind === "local" ? "例如 local / ollama" : "例如 deepseek / openai"}
                       onChange={(e) => setDraft((d) => ({ ...d, id: e.target.value }))}
                     />
+                    <p className="text-xs text-muted-foreground">最多 {PROVIDER_ID_MAX_LENGTH} 个字符。</p>
                     {editIndex !== null && draft.id.trim() !== editOriginalId.trim() ? (
                       <p className="text-xs text-muted-foreground">
                         保存后路由与引用会一并改为新名称。
@@ -2014,6 +2290,11 @@ export default function LlmProvidersForm() {
                     </div>
                   ) : null}
 
+                  {embeddingReferenceReviewRequired ? (
+                    <p className="mb-3 w-full rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium">
+                      Embedding 引用仍待核对；此处提供方保存已阻断。
+                    </p>
+                  ) : null}
                   <div className="flex flex-wrap justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-3">
                     {editing ? (
                       <>
@@ -2051,7 +2332,7 @@ export default function LlmProvidersForm() {
                       size="sm"
                       icon={Save}
                       iconMotion="scale"
-                      disabled={saving}
+                      disabled={saving || embeddingReferenceReviewRequired}
                       onClick={() => void submitEdit()}
                     >
                       {saving ? "保存中…" : "保存提供方"}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, Link, Route, RouterProvider, Routes } from "react-router-dom";
@@ -109,6 +109,7 @@ async function selectTab(user: ReturnType<typeof userEvent.setup>, label: RegExp
 
 beforeEach(() => {
   vi.clearAllMocks();
+  sessionStorage.clear();
   Object.defineProperty(HTMLElement.prototype, "scrollIntoView", {
     configurable: true,
     value: vi.fn(),
@@ -203,6 +204,203 @@ it("keeps the provider draft after a failed save", async () => {
 
   await user.click(screen.getByRole("button", { name: "保存提供方" }));
 
-  expect(await screen.findByText("offline")).not.toBeNull();
+  expect(await screen.findByText("配置保存结果未能确认。草稿已保留；请刷新核对后再继续。")).not.toBeNull();
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://failed-save.example/v1");
+});
+
+it("reports a confirmed rename and failed upsert without exposing backend text or losing the new ID draft", async () => {
+  const user = userEvent.setup();
+  api.putLlmProvider.mockRejectedValueOnce(Object.assign(new Error("untrusted error"), {
+    isAxiosError: true,
+    response: {
+      status: 500,
+      data: {
+        ok: false,
+        error: "untrusted envelope",
+        detail: {
+          code: "LLM_CONFIG_SAVE_UNCONFIRMED",
+          save_state: "partial",
+          write_state: "unknown",
+          saved_steps: [],
+          failed_step: "providers_write",
+          message: "untrusted detail text",
+        },
+      },
+    },
+  }));
+  renderPage();
+  await screen.findByText("openai");
+  await user.click(screen.getByText("openai"));
+  const id = await screen.findByLabelText("配置名称");
+  await user.clear(id);
+  await user.type(id, "renamed-provider");
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  expect(await screen.findByText(/名称.*更改|改名.*完成/)).not.toBeNull();
+  expect(screen.queryByText("untrusted envelope")).toBeNull();
+  expect(screen.queryByText("untrusted detail text")).toBeNull();
+  expect((screen.getByLabelText("配置名称") as HTMLInputElement).value).toBe("renamed-provider");
+  expect(api.renameLlmProvider).toHaveBeenCalledWith("openai", "renamed-provider");
+});
+
+it("blocks ordinary retry when rename saved providers but the Embedding reference step failed", async () => {
+  const user = userEvent.setup();
+  api.renameLlmProvider.mockImplementationOnce(async (_oldId: string, newId: string) => {
+    serverConfig.providers[0].id = newId;
+    throw Object.assign(new Error("untrusted error"), {
+    response: {
+      data: {
+        detail: {
+          code: "LLM_CONFIG_SAVE_UNCONFIRMED",
+          save_state: "partial",
+          write_state: "written",
+          saved_steps: ["providers"],
+          failed_step: "embedding_provider",
+          message: "untrusted backend details",
+        },
+      },
+    },
+    });
+  });
+  api.putLlmProvider.mockResolvedValue(undefined);
+  renderPage();
+  await screen.findByText("openai");
+  await user.click(screen.getByText("openai"));
+  const id = await screen.findByLabelText("配置名称");
+  await user.clear(id);
+  await user.type(id, "renamed-provider");
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  expect(await screen.findByText(/提供方名称已改.*Embedding 引用未确认/)).not.toBeNull();
+  expect(screen.queryByText("untrusted backend details")).toBeNull();
+  expect((screen.getByLabelText("配置名称") as HTMLInputElement).value).toBe("renamed-provider");
+  expect(screen.queryByText("openai", { exact: true })).toBeNull();
+  expect(screen.getByText("renamed-provider")).not.toBeNull();
+  expect(screen.getByRole("link", { name: "在新标签页核对 Embedding 线路" }).getAttribute("target")).toBe("_blank");
+  expect(screen.getByRole("button", { name: "保存提供方" })).toHaveProperty("disabled", true);
+
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  expect(api.renameLlmProvider).toHaveBeenCalledTimes(1);
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
+  expect(screen.getByText(/Embedding 引用未确认/)).not.toBeNull();
+
+  cleanup();
+  renderPage();
+  await screen.findByText("renamed-provider");
+  await user.click(screen.getByText("renamed-provider"));
+  expect(screen.getByText(/提供方名称已改，但 Embedding 引用未确认/)).not.toBeNull();
+  expect(screen.getByRole("button", { name: "保存提供方" })).toHaveProperty("disabled", true);
+  await user.click(screen.getByRole("button", { name: "已核对 Embedding 线路" }));
+  expect(screen.queryByText(/提供方名称已改，但 Embedding 引用未确认/)).toBeNull();
+
+  const baseUrl = await screen.findByLabelText("API 基础 URL");
+  await user.clear(baseUrl);
+  await user.type(baseUrl, "https://checked.example/v1");
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledTimes(1));
+});
+
+it("maps only the contract's fixed saved steps and failed step", async () => {
+  const user = userEvent.setup();
+  api.putLlmProvider.mockRejectedValueOnce(Object.assign(new Error("untrusted error"), {
+    response: {
+      data: {
+        detail: {
+          code: "LLM_CONFIG_SAVE_UNCONFIRMED",
+          save_state: "partial",
+          write_state: "written",
+          saved_steps: ["providers", "embedding_provider"],
+          failed_step: "runtime_model",
+          message: "untrusted text",
+        },
+      },
+    },
+  }));
+  renderPage();
+  await screen.findByText("openai");
+  await user.click(screen.getByText("openai"));
+  const baseUrl = await screen.findByLabelText("API 基础 URL");
+  await user.clear(baseUrl);
+  await user.type(baseUrl, "https://partial.example/v1");
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  expect(await screen.findByText(/已完成：提供方配置、Embedding 配置。运行时模型应用未完成/)).not.toBeNull();
+  expect(screen.queryByText("untrusted text")).toBeNull();
+  expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://partial.example/v1");
+});
+
+it("reports a confirmed provider write separately when the follow-up GET fails", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByText("openai");
+  await user.click(screen.getByText("openai"));
+  const baseUrl = await screen.findByLabelText("API 基础 URL");
+  await user.clear(baseUrl);
+  await user.type(baseUrl, "https://saved.example/v1");
+  api.putLlmProvider.mockImplementationOnce(async (row: LlmProviderRow) => {
+    serverConfig.providers[0] = structuredClone(row);
+  });
+  api.fetchLlmProvidersConfig.mockRejectedValueOnce(new Error("untrusted GET detail"));
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  expect(await screen.findByText(/已写入.*刷新核对失败/)).not.toBeNull();
+  expect(screen.queryByText("保存失败")).toBeNull();
+  expect(screen.queryByText("untrusted GET detail")).toBeNull();
+  expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://saved.example/v1");
+});
+
+it("limits provider IDs to 64 characters before starting any save request", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByText("openai");
+  await user.click(screen.getByText("openai"));
+  const id = await screen.findByLabelText("配置名称");
+  expect((id as HTMLInputElement).maxLength).toBe(64);
+  fireEvent.change(id, { target: { value: "x".repeat(65) } });
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  expect(await screen.findByText("提供方 ID 最多 64 个字符")).not.toBeNull();
+  expect(api.renameLlmProvider).not.toHaveBeenCalled();
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
+  expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
+});
+
+it("allows saving an unchanged legacy provider ID longer than 64 characters", async () => {
+  const user = userEvent.setup();
+  const legacyId = "legacy-provider-" + "x".repeat(60);
+  serverConfig = initialConfig();
+  serverConfig.providers[0].id = legacyId;
+  renderPage();
+  await screen.findByText(legacyId);
+  await user.click(screen.getByText(legacyId));
+  const baseUrl = await screen.findByLabelText("API 基础 URL");
+  await user.clear(baseUrl);
+  await user.type(baseUrl, "https://legacy-update.example/v1");
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledTimes(1));
+  expect(api.putLlmProvider.mock.calls[0][0].id).toBe(legacyId);
+  expect(api.renameLlmProvider).not.toHaveBeenCalled();
+  expect((screen.getByLabelText("配置名称") as HTMLInputElement).value).toBe(legacyId);
+});
+
+it("shows the successful rename response's reload_failed runtime status", async () => {
+  const user = userEvent.setup();
+  api.renameLlmProvider.mockResolvedValueOnce({
+    application: { saved: true, runtime_status: "reload_failed", message: "private backend text" },
+  });
+  api.putLlmProvider.mockImplementationOnce(async (row: LlmProviderRow) => {
+    serverConfig.providers[0] = structuredClone(row);
+    return { application: { saved: true, runtime_status: "unknown", message: "" } };
+  });
+  renderPage();
+  await screen.findByText("openai");
+  await user.click(screen.getByText("openai"));
+  const id = await screen.findByLabelText("配置名称");
+  await user.clear(id);
+  await user.type(id, "renamed-provider");
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+
+  expect(await screen.findByText(/运行时重载失败/)).not.toBeNull();
+  expect(screen.queryByText("private backend text")).toBeNull();
 });
