@@ -12,7 +12,7 @@ it("shows a muted rail on the three scoped tab groups", () => {
   const rail = "color-mix(in srgb, var(--foreground) 4%, var(--background))";
   expect(observationCss).toMatch(/\.ai-observation-statistics-tabs \.seg-tabs__list\s*\{[^}]*background:/);
   expect(observationCss).toMatch(/\.ai-observation-statistics-tabs \.seg-tabs__list > \[role="tab"\]\s*\{[^}]*border-radius:\s*999px;/);
-  expect(observationCss).toContain('html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list > [role="tab"][data-state="active"]');
+  expect(observationCss).toContain('html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"]');
   expect(observationCss).toContain(rail);
   expect(governanceCss).toContain(rail);
   expect(governanceCss).toContain(".ai-governance-page__tabs .ai-memory-page__tabs-scroll");

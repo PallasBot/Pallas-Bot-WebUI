@@ -3919,7 +3919,7 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
   border-radius: 999px;
 }
 
-html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list > [role="tab"][data-state="active"] {
+html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"] {
   background: var(--accent) !important;
   background-color: var(--accent) !important;
   color: var(--accent-contrast, #fff) !important;
