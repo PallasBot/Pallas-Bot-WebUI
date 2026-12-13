@@ -882,6 +882,7 @@ html[data-layout="hub"] .console-hub-toolbar-strip {
   color: var(--text-muted);
   opacity: 1;
   pointer-events: none;
+  transform: translateY(-1px);
 }
 
 .console-hub-page__search-svg,
@@ -3889,6 +3890,13 @@ html[data-layout="hub"][data-theme="light"][data-surface="glass"] .seg-tabs--acc
   border-color: var(--surface-edge-glass, var(--border));
 }
 
+html[data-layout="hub"][data-surface="glass"] .seg-tabs--accent[role="tablist"] > [role="tab"][data-state="active"] {
+  background: var(--accent) !important;
+  background-color: var(--accent) !important;
+  color: var(--accent-contrast, #fff) !important;
+  box-shadow: none !important;
+}
+
 html[data-layout="hub"][data-surface="solid"] .seg-tabs--accent[role="tablist"] > [role="tab"][data-state="active"] {
   background: var(--accent) !important;
   background-color: var(--accent) !important;
@@ -3919,6 +3927,11 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
   border-radius: 999px;
 }
 
+.ai-observation-statistics-tabs .seg-tabs__indicator {
+  border-radius: 999px;
+  background: var(--accent) !important;
+}
+
 html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"] {
   background: var(--accent) !important;
   background-color: var(--accent) !important;
@@ -3939,23 +3952,14 @@ html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs_
 }
 
 @media (max-width: 560px) {
-  .ai-observation-statistics-date-filter {
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-    flex-wrap: wrap !important;
+  .ai-observation-layout__tools .console-hub-page__chrome-row {
+    flex-wrap: nowrap;
+    overflow-x: auto;
   }
 
-  .ai-observation-layout__tools--statistics .console-hub-page__chrome-row {
-    flex-wrap: wrap;
-    overflow: visible;
-  }
-
-  .ai-observation-layout__tools--statistics .console-hub-page__chrome-row > .chrome-tools__trailing {
+  .ai-observation-layout__tools .console-hub-page__chrome-row > .chrome-tools__trailing {
     position: static;
     right: auto;
-    width: 100%;
-    justify-content: flex-end;
     align-self: center;
     margin-left: 0;
     padding-left: 0;

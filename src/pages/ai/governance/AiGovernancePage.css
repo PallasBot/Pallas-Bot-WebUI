@@ -24,7 +24,21 @@
   border-radius: 999px;
 }
 
+.ai-governance-page__tabs .ai-governance-page__tab-list [role="tab"][data-state="active"] {
+  background: var(--accent) !important;
+  background-color: var(--accent) !important;
+  color: var(--accent-contrast, #fff) !important;
+}
+
 .ai-governance-page__tabs .ai-governance-page__tab-list .tabs__indicator {
+  border-radius: 999px;
+}
+
+.ai-memory-page__tabs-scroll .seg-tabs--accent {
+  border-radius: 999px;
+}
+
+.ai-memory-page__tabs-scroll .seg-tabs--accent > [role="tab"] {
   border-radius: 999px;
 }
 

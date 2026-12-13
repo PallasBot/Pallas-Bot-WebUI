@@ -647,6 +647,30 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
   box-shadow: none !important;
 }
 
+.seg-tabs__indicator {
+  position: absolute;
+  z-index: 0;
+  display: block;
+  border-radius: calc(var(--radius-control, 8px) - 2px);
+  background: var(--background);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    top 0.18s ease,
+    left 0.18s ease,
+    width 0.18s ease,
+    height 0.18s ease,
+    opacity 0.12s ease;
+}
+
+.seg-tabs__indicator[data-ready="true"] {
+  opacity: 1;
+}
+
+.seg-tabs--accent > .seg-tabs__indicator {
+  background: var(--accent);
+}
+
 .command-list {
   position: relative;
   isolation: isolate;
