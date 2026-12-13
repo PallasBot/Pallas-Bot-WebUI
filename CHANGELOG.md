@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [0.9.34] - 2026-12-13
 
 ### 更新公告
 
@@ -13,6 +13,30 @@
 - AI 观测保留 Bot 和群筛选；任务支持分页、按归属取消及本地提醒查询，提醒不会主动发送消息
 - 修正搜索图标、窄屏工具条和删除确认弹窗
 - 统一 AI 页签样式，更新品牌头像
+
+### 提交明细
+
+### Added
+
+* feat(ai): 按会话管理提醒任务 ([26f02f0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/26f02f05aba556c311f2dbeced812fb60dabdffb))
+* feat(config): 配置保存状态展示 ([28060fc](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/28060fc5e7761c2dd75f3464f4fc8ef8b9371a6f))
+* feat(config): 配置生效状态展示 ([0cedbf9](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0cedbf9bb8999bca58dec6315e3b6a90a0c1e387))
+
+### Fixed
+
+* fix(webui): 优化窄屏控件布局 ([4d98183](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4d98183bfb3509b55217aae55e8a7c116034453e))
+* fix(ai): 统一观测与治理页面控件样式 ([3d5c78e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3d5c78ecf505901fc41e3b7ce16c9ca9e166f7f5))
+* fix(ai): 观测页选中标签文字可见性 ([04a18d0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/04a18d0fc8d2c19b1c900c4676598f71fe007dae))
+* fix(ai): 观测页标签样式一致 ([fc528e5](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/fc528e5bc7e1fbeabfc073ff35487fa1553351b7))
+* fix(ai): 治理页标签圆角一致 ([0498f45](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0498f45bf66c826a49395aa06d2e447ed3b5708e))
+
+### Changed
+
+* style(brand): 更新品牌头像 ([8eae945](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8eae945ad4257124ca0c8acc6b279db731fcd876))
+* chore(openapi): 同步控制台接口类型 ([d670aba](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d670aba015e97a07d70becce74280396254a4544))
+
+**完整变更**: [`v0.9.33...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.33...HEAD)
+
 
 ## [0.9.33] - 2026-10-26
 
@@ -33,7 +57,6 @@
 * refactor(webui): 恢复 Radix 控件体系 (#133) ([52ce04f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/52ce04f12ba58dbfe75da7534c81438b55260d77))
 
 **完整变更**: [`v0.9.32...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.32...HEAD)
-
 
 ## [0.9.32] - 2026-10-23
 
