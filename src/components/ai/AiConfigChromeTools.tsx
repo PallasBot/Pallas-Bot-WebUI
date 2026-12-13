@@ -8,6 +8,7 @@ import { useAiConfigChromeSlots } from "@/components/ai/AiConfigChromeContext";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import ChromeTools, {
   CHROME_SELECT_TRIGGER,
+  CHROME_TOOLS_CLUSTER,
   CHROME_TOOLS_TRAILING,
 } from "@/components/ChromeTools";
 import RefreshIconButton from "@/components/RefreshIconButton";
@@ -63,50 +64,56 @@ export default function AiConfigChromeTools({
 
   return (
     <ChromeTools sticky className={className}>
-      {!hideSectionSelect ? (
-        <ChromeField label="选择" icon={Layers} className="shrink-0">
-          <Select value={section} onValueChange={(v) => onSectionChange(v as AiConfigSectionId)}>
-            <SelectTrigger className={CHROME_SELECT_TRIGGER}>
-              <SelectValue placeholder="选择">
-                <ChromeOptionLabel icon={SECTION_ICONS[section] ?? Layers}>
-                  {currentLabel}
-                </ChromeOptionLabel>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent align="start">
-              {AI_CONFIG_SECTIONS.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  <ChromeOptionLabel icon={SECTION_ICONS[s.id] ?? Layers}>{s.label}</ChromeOptionLabel>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </ChromeField>
-      ) : null}
+      <div className="ai-config-chrome-tools__scroll">
+        {!hideSectionSelect ? (
+          <ChromeField label="选择" icon={Layers} className="shrink-0">
+            <Select value={section} onValueChange={(v) => onSectionChange(v as AiConfigSectionId)}>
+              <SelectTrigger className={CHROME_SELECT_TRIGGER}>
+                <SelectValue placeholder="选择">
+                  <ChromeOptionLabel icon={SECTION_ICONS[section] ?? Layers}>
+                    {currentLabel}
+                  </ChromeOptionLabel>
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent align="start">
+                {AI_CONFIG_SECTIONS.map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    <ChromeOptionLabel icon={SECTION_ICONS[s.id] ?? Layers}>{s.label}</ChromeOptionLabel>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </ChromeField>
+        ) : null}
 
-      {middle}
+        {middle}
 
-      {search ? (
-        <Input
-          value={search.value}
-          onChange={(e) => search.onChange(e.target.value)}
-          placeholder={search.placeholder ?? "搜索…"}
-          className="h-9 min-w-[8rem] w-[min(16rem,100%)] shrink-0"
-        />
-      ) : null}
+        {search ? (
+          <Input
+            value={search.value}
+            onChange={(e) => search.onChange(e.target.value)}
+            placeholder={search.placeholder ?? "搜索…"}
+            className="h-9 min-w-[8rem] w-[min(16rem,100%)] shrink-0"
+          />
+        ) : null}
 
-      <div className={CHROME_TOOLS_TRAILING}>
-        {slotTrailing}
-        {trailing}
-        {refresh ? (
+        {slotTrailing || trailing ? (
+          <div className={CHROME_TOOLS_CLUSTER}>
+            {slotTrailing}
+            {trailing}
+          </div>
+        ) : null}
+      </div>
+      {refresh ? (
+        <div className={CHROME_TOOLS_TRAILING}>
           <RefreshIconButton
             busy={refreshing}
             label="刷新"
             showLabel
             onClick={() => refresh()}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </ChromeTools>
   );
 }

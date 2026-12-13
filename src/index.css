@@ -551,6 +551,26 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
     overscroll-behavior: contain;
   }
 
+  .ui-surface-dialog.console-delete-confirm-dialog[role="alertdialog"] {
+    inset: auto;
+    top: calc(var(--visual-viewport-height, 100dvh) / 2);
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    width: min(28rem, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    height: auto;
+    max-height: calc(var(--visual-viewport-height, 100dvh) - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)));
+    transform: translate(-50%, -50%);
+    translate: none;
+    --tw-translate-x: 0 !important;
+    --tw-translate-y: 0 !important;
+    border-radius: var(--radius-md, 12px);
+    padding: 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
   .ui-surface-dialog[role="dialog"].plugin-config-dialog,
   .ui-surface-dialog[role="dialog"].bot-config-dialog {
     inset: auto;

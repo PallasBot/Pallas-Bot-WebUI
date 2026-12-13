@@ -882,7 +882,6 @@ html[data-layout="hub"] .console-hub-toolbar-strip {
   color: var(--text-muted);
   opacity: 1;
   pointer-events: none;
-  transform: translateY(-1px);
 }
 
 .console-hub-page__search-svg,
@@ -892,6 +891,12 @@ html[data-layout="hub"] .console-hub-toolbar-strip {
   height: 1.125rem;
   color: inherit;
   stroke: currentColor;
+}
+
+/* Tailwind v4 centers with `translate`; use transform for older iOS Safari. */
+.pointer-events-none.absolute[class~="top-1/2"][class~="-translate-y-1/2"] {
+  transform: translateY(-50%);
+  translate: none;
 }
 
 .console-hub-page__search-input,
@@ -1063,6 +1068,11 @@ html[data-layout="hub"][data-surface="solid"] .chrome-tools {
   box-shadow: -10px 0 12px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
 }
 
+.ai-config-chrome-tools__scroll,
+.ai-observation-layout__scroll {
+  display: contents;
+}
+
 /* 毛玻璃下的钉住操作区保留自身底，避免左侧横滑内容穿透按钮。 */
 html[data-layout="hub"][data-surface="glass"] .console-hub-page__chrome-row > .chrome-tools__trailing {
   background: var(--surface-glass-fill);
@@ -1100,19 +1110,41 @@ html[data-layout="hub"][data-surface="glass"] .console-hub-page__chrome-row > .c
   }
 
   .ai-config-chrome-tools > .console-hub-page__chrome-row {
-    flex-wrap: wrap;
-    overflow-x: visible;
+    flex-wrap: nowrap;
+    overflow: visible;
+    --chrome-tools-row-gap: 0.5rem;
   }
 
-  .ai-config-chrome-tools > .console-hub-page__chrome-row > .chrome-tools__trailing {
+  :is(.ai-config-chrome-tools__scroll, .ai-observation-layout__scroll) {
+    display: flex;
+    flex: 1 1 auto;
+    gap: var(--chrome-tools-row-gap, 0.5rem);
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  :is(.ai-config-chrome-tools__scroll, .ai-observation-layout__scroll)::-webkit-scrollbar {
+    height: 0;
+  }
+
+  :is(.ai-config-chrome-tools, .ai-observation-layout__tools) .console-hub-page__chrome-row > .chrome-tools__trailing {
     position: static;
-    right: auto;
-    flex: 1 0 100%;
+    flex: 0 0 auto;
     align-self: center;
-    justify-content: flex-end;
     margin-left: 0;
-    padding-left: 0;
-    box-shadow: none;
+    padding-left: 0.5rem;
+    background: var(--bg-card);
+    box-shadow: -10px 0 12px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
+  }
+
+  html[data-layout="hub"][data-surface="glass"]
+    :is(.ai-config-chrome-tools, .ai-observation-layout__tools)
+    .console-hub-page__chrome-row > .chrome-tools__trailing {
+    background: var(--bg-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 }
 
@@ -3954,16 +3986,7 @@ html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs_
 @media (max-width: 560px) {
   .ai-observation-layout__tools .console-hub-page__chrome-row {
     flex-wrap: nowrap;
-    overflow-x: auto;
-  }
-
-  .ai-observation-layout__tools .console-hub-page__chrome-row > .chrome-tools__trailing {
-    position: static;
-    right: auto;
-    align-self: center;
-    margin-left: 0;
-    padding-left: 0;
-    box-shadow: none;
+    overflow: visible;
   }
 }
 

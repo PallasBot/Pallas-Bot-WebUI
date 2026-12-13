@@ -15,7 +15,6 @@ it("keeps accent tabs emphasized on glass and compact toolbars horizontally scro
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
   expect(governanceCss).toMatch(/\[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
   expect(observationCss).not.toMatch(/ai-observation-layout__tools--statistics \.console-hub-page__chrome-row\s*\{\s*flex-wrap:\s*wrap;/);
-  expect(observationCss).toContain("transform: translateY(-1px);");
   expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent {\n  border-radius: 999px;");
   expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent > [role=\"tab\"] {\n  border-radius: 999px;");
 });

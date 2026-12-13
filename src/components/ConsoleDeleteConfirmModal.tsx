@@ -62,7 +62,7 @@ export default function ConsoleDeleteConfirmModal({
         if (!next && !busy) onClose();
       }}
     >
-      <AlertDialogContent className="bg-card">
+      <AlertDialogContent className="console-delete-confirm-dialog bg-card">
         <AlertDialogHeader>
           <AlertDialogTitle id={headingId}>{title}</AlertDialogTitle>
           <AlertDialogDescription>{subtitle}</AlertDialogDescription>

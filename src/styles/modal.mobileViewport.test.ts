@@ -6,6 +6,7 @@ import { expect, it } from "vitest";
 const indexCss = readFileSync(fileURLToPath(new URL("../index.css", import.meta.url)), "utf8");
 const appCss = readFileSync(fileURLToPath(new URL("./console/app.css", import.meta.url)), "utf8");
 const workspace = readFileSync(fileURLToPath(new URL("../components/PluginConfigWorkspace.tsx", import.meta.url)), "utf8");
+const deleteConfirm = readFileSync(fileURLToPath(new URL("../components/ConsoleDeleteConfirmModal.tsx", import.meta.url)), "utf8");
 
 it("fills the mobile visual viewport for dialogs and the navigation drawer only", () => {
   const mobileModalRules = indexCss.match(/@media \(max-width: 560px\) \{([\s\S]*?)\n\}/)?.[1] ?? "";
@@ -51,4 +52,15 @@ it("limits the config-dialog group control focus treatment to that modal", () =>
   expect(indexCss).toContain("box-shadow: none;");
   expect(indexCss).toContain("--tw-ring-width: 0px;");
   expect(indexCss).toContain("outline: 2px solid var(--accent);");
+});
+
+it("keeps delete confirmation compact on mobile while limiting its height for long lists", () => {
+  expect(deleteConfirm).toContain('AlertDialogContent className="console-delete-confirm-dialog bg-card"');
+  const mobileRule = indexCss.match(/\.ui-surface-dialog\.console-delete-confirm-dialog\[role="alertdialog"\]\s*\{([^}]+)\}/)?.[1] ?? "";
+  expect(mobileRule).toContain("inset: auto;");
+  expect(mobileRule).toContain("width: min(28rem, calc(100vw - 24px));");
+  expect(mobileRule).toContain("height: auto;");
+  expect(mobileRule).toContain("max-height: calc(var(--visual-viewport-height, 100dvh)");
+  expect(mobileRule).toContain("overflow-y: auto;");
+  expect(mobileRule).toContain("border-radius: var(--radius-md, 12px);");
 });
