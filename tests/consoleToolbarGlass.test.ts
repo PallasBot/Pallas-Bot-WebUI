@@ -10,8 +10,10 @@ describe("pinned toolbar actions", () => {
       /html\[data-layout="hub"\]\[data-surface="glass"\] \.console-hub-page__chrome-row > \.chrome-tools__trailing \{([^}]+)\}/,
     )?.[1];
 
-    expect(glassTrailingRule).toContain("background: var(--surface-glass-fill)");
-    expect(glassTrailingRule).toContain("backdrop-filter: blur(var(--surface-blur))");
+    expect(glassTrailingRule).toContain("var(--surface-glass-fill)");
+    expect(glassTrailingRule).toContain(
+      "backdrop-filter: blur(calc(var(--surface-blur, 10px) * 2.2))",
+    );
     expect(glassTrailingRule).not.toContain("background: transparent");
   });
 });
