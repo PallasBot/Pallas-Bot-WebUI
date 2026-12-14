@@ -83,21 +83,23 @@ export default function AiObservationChromeTools({
         ) : null}
         {middle}
 
-        {slotTrailing || trailing ? (
-          <div className={CHROME_TOOLS_CLUSTER}>
-            {slotTrailing}
-            {trailing}
-          </div>
-        ) : null}
       </div>
-      {refresh ? (
+      {slotTrailing || trailing || refresh ? (
         <div className={CHROME_TOOLS_TRAILING}>
-          <RefreshIconButton
-            busy={refreshing}
-            label="刷新"
-            showLabel
-            onClick={() => refresh()}
-          />
+          {slotTrailing || trailing ? (
+            <div className={CHROME_TOOLS_CLUSTER}>
+              {slotTrailing}
+              {trailing}
+            </div>
+          ) : null}
+          {refresh ? (
+            <RefreshIconButton
+              busy={refreshing}
+              label="刷新"
+              showLabel
+              onClick={() => refresh()}
+            />
+          ) : null}
         </div>
       ) : null}
     </ChromeTools>

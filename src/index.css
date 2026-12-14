@@ -536,22 +536,6 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
 
   .ui-surface-dialog[role="dialog"],
   .ui-surface-dialog[role="alertdialog"] {
-    inset: 0;
-    width: 100vw;
-    max-width: 100vw;
-    height: var(--visual-viewport-height, 100dvh);
-    max-height: var(--visual-viewport-height, 100dvh);
-    box-sizing: border-box;
-    transform: none;
-    --tw-translate-x: 0 !important;
-    --tw-translate-y: 0 !important;
-    border-radius: 0;
-    padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-    overflow-y: auto;
-    overscroll-behavior: contain;
-  }
-
-  .ui-surface-dialog.console-delete-confirm-dialog[role="alertdialog"] {
     inset: auto;
     top: calc(var(--visual-viewport-height, 100dvh) / 2);
     left: 50%;
@@ -561,6 +545,7 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
     max-width: calc(100vw - 24px);
     height: auto;
     max-height: calc(var(--visual-viewport-height, 100dvh) - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)));
+    box-sizing: border-box;
     transform: translate(-50%, -50%);
     translate: none;
     --tw-translate-x: 0 !important;
@@ -569,6 +554,12 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
     padding: 1rem;
     overflow-y: auto;
     overscroll-behavior: contain;
+  }
+
+  .ui-surface-dialog[role="dialog"].plugin-store-page__detail-dialog,
+  .ui-surface-dialog[role="dialog"].plugin-store-page__git-dialog {
+    width: min(560px, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
   }
 
   .ui-surface-dialog[role="dialog"].plugin-config-dialog,
@@ -606,7 +597,7 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
   }
 
   .ui-surface-dialog[role="dialog"] .ui-surface-dialog__close {
-    position: fixed;
+    position: absolute;
     top: max(0.75rem, env(safe-area-inset-top));
     right: max(0.75rem, env(safe-area-inset-right));
   }
@@ -621,18 +612,18 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
   }
 
   .ui-dialog.console-modal {
-    height: var(--visual-viewport-height, 100dvh);
-    padding: 0;
+    height: auto;
+    max-height: calc(var(--visual-viewport-height, 100dvh) - 48px);
   }
 
   .ui-dialog.console-modal .ui-dialog__panel {
-    width: 100%;
-    max-width: 100%;
-    height: 100%;
+    width: min(28rem, calc(100vw - 24px));
+    max-width: calc(100vw - 24px);
+    height: auto;
     max-height: 100%;
     box-sizing: border-box;
-    border-radius: 0;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    border-radius: var(--radius-md, 12px);
+    padding: 1rem;
   }
 
   .shell-command-nav__overlay {

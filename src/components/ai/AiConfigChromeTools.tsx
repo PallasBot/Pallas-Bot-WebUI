@@ -96,22 +96,23 @@ export default function AiConfigChromeTools({
             className="h-9 min-w-[8rem] w-[min(16rem,100%)] shrink-0"
           />
         ) : null}
-
-        {slotTrailing || trailing ? (
-          <div className={CHROME_TOOLS_CLUSTER}>
-            {slotTrailing}
-            {trailing}
-          </div>
-        ) : null}
       </div>
-      {refresh ? (
+      {slotTrailing || trailing || refresh ? (
         <div className={CHROME_TOOLS_TRAILING}>
-          <RefreshIconButton
-            busy={refreshing}
-            label="刷新"
-            showLabel
-            onClick={() => refresh()}
-          />
+          {slotTrailing || trailing ? (
+            <div className={CHROME_TOOLS_CLUSTER}>
+              {slotTrailing}
+              {trailing}
+            </div>
+          ) : null}
+          {refresh ? (
+            <RefreshIconButton
+              busy={refreshing}
+              label="刷新"
+              showLabel
+              onClick={() => refresh()}
+            />
+          ) : null}
         </div>
       ) : null}
     </ChromeTools>
