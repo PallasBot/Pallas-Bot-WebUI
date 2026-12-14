@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [0.9.35] - 2026-12-14
 
 ### 更新公告
 
@@ -12,6 +12,19 @@
 - 窄屏下插件更新、安装和删除确认等弹窗恢复居中尺寸，内容过长时在弹窗内滚动
 - 工具条中的保存、导出、刷新等操作固定在右侧，筛选内容可横向滚动
 - 毛玻璃下工具条固定操作区改为圆角玻璃托盘，不再出现突兀白块
+
+### 提交明细
+
+### Fixed
+
+* fix(webui): 收敛窄屏弹窗与固定工具条操作 ([6b05e18](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6b05e189f2ac560fb7ece596142890629290c797))
+
+### Changed
+
+* test(webui): 对齐工具条固定与玻璃断言 ([d6353ec](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d6353ec4481d427c5f0cf0d95a245387448c3122))
+
+**完整变更**: [`v0.9.34...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.34...HEAD)
+
 
 ## [0.9.34] - 2026-12-13
 
@@ -45,7 +58,6 @@
 * chore(openapi): 同步控制台接口类型 ([d670aba](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d670aba015e97a07d70becce74280396254a4544))
 
 **完整变更**: [`v0.9.33...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.33...HEAD)
-
 
 ## [0.9.33] - 2026-10-26
 
