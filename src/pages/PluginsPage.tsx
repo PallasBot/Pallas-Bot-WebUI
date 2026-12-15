@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { pluginResolvedId } from "@/utils/pluginDisplayMeta";
+import { pluginDisplayTitle, pluginResolvedId } from "@/utils/pluginDisplayMeta";
 import "./plugins-list.css";
 import { usePluginFavorites } from "@/hooks/usePluginFavorites";
 import {
@@ -147,6 +147,13 @@ export default function PluginsPage() {
     return rows;
   }, [pluginsQ.data, favorites]);
 
+  const pluginChoices = useMemo(() => sortedPlugins.map((row) => ({
+    id: row.name,
+    label: pluginDisplayTitle(row),
+    module: row.module,
+    iconUrl: resolvePluginIconForRow(row, iconByPlugin),
+  })), [sortedPlugins, iconByPlugin]);
+
   const filtered = useMemo(() => {
     const official = officialQ.data || [];
     const s = q.trim().toLowerCase();
@@ -183,9 +190,9 @@ export default function PluginsPage() {
     }
   }, [selectedPluginName, sortedPlugins, pluginsQ.isLoading, location.search, location.hash, navigate]);
 
-  function selectPlugin(pluginName: string) {
+  function selectPlugin(pluginName: string, replace = false) {
     if (selectedPluginName === pluginName && configDialogOpen) return;
-    navigate({ pathname: `/plugins/${encodeURIComponent(pluginName)}`, search: location.search, hash: location.hash });
+    navigate({ pathname: `/plugins/${encodeURIComponent(pluginName)}`, search: location.search, hash: location.hash }, { replace });
   }
 
   function closeConfigDialog() {
@@ -333,6 +340,8 @@ export default function PluginsPage() {
         officialExtensions={officialQ.data || []}
         communityPlugins={communityQ.data?.plugins || []}
         closeHandledByNavigation
+        pluginChoices={pluginChoices}
+        onSwitchPlugin={(id) => selectPlugin(id, true)}
         onClose={closeConfigDialog}
       />
 

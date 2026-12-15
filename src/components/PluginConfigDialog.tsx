@@ -22,6 +22,8 @@ import {
 } from "@/components/ui/dialog";
 import { resolvePluginReadmeTarget } from "@/utils/pluginReadmeTarget";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import PluginConfigPicker, { type PluginConfigChoice } from "@/components/PluginConfigPicker";
+import "./plugin-config-picker.css";
 
 type Props = {
   open: boolean;
@@ -31,6 +33,8 @@ type Props = {
   communityPlugins: CommunityPluginRow[];
   onClose: () => void;
   closeHandledByNavigation?: boolean;
+  pluginChoices?: PluginConfigChoice[];
+  onSwitchPlugin?: (id: string) => void;
 };
 
 /** 插件配置弹窗：shadcn Dialog（居中实心底）。 */
@@ -42,6 +46,8 @@ export default function PluginConfigDialog({
   communityPlugins,
   onClose,
   closeHandledByNavigation = false,
+  pluginChoices,
+  onSwitchPlugin,
 }: Props) {
   const workspaceRef = useRef<PluginConfigWorkspaceHandle>(null);
   const { confirm, confirmDialog } = useConsoleConfirm();
@@ -72,6 +78,7 @@ export default function PluginConfigDialog({
     });
   };
 
+  const showPicker = closeHandledByNavigation && onSwitchPlugin && (pluginChoices?.length ?? 0) > 1;
   const displayTitle = pluginRow?.metadata?.name || pluginName;
   const pluginResolvedId = (pluginRow?.resolved_plugin_id || pluginName).trim();
   const showDrawAiConfigHint = pluginResolvedId === "draw";
@@ -153,13 +160,26 @@ export default function PluginConfigDialog({
         }}
       >
         <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
-          <div className="plugin-config-dialog__head-text w-full space-y-1 pr-6 text-left">
-            <DialogTitle id="plugin-config-dialog-title" className="text-left">{displayTitle}</DialogTitle>
-            <DialogDescription asChild>
-              <p className="font-mono text-xs text-muted-foreground">
-                <code>{pluginResolvedId}</code>
-              </p>
-            </DialogDescription>
+          <div className="flex min-w-0 items-start justify-between gap-2 pr-6">
+            <div className="plugin-config-dialog__head-text min-w-0 space-y-1 text-left">
+              <DialogTitle id="plugin-config-dialog-title" className="break-words text-left">{displayTitle}</DialogTitle>
+              <DialogDescription asChild>
+                <p className="break-words font-mono text-xs text-muted-foreground">
+                  <code>{pluginResolvedId}</code>
+                </p>
+              </DialogDescription>
+            </div>
+            {showPicker && pluginChoices && onSwitchPlugin ? (
+              <PluginConfigPicker
+                currentId={pluginName}
+                choices={pluginChoices}
+                disabled={busy || status.checking}
+                onSelect={(id) => {
+                  if (workspaceRef.current?.saving || workspaceRef.current?.checking) return;
+                  onSwitchPlugin(id);
+                }}
+              />
+            ) : null}
           </div>
         </DialogHeader>
 

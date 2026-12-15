@@ -1,0 +1,30 @@
+/* A picker over an active editor should never let labels underneath show through. */
+html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker {
+  background: hsl(var(--ui-popover)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.plugin-config-picker__options {
+  max-height: min(16rem, max(5rem, calc(var(--radix-popover-content-available-height, 26rem) - 7rem)));
+  overscroll-behavior: contain;
+}
+
+.plugin-config-picker__option:hover {
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.plugin-config-picker__option[aria-selected="true"] {
+  font-weight: 600;
+}
+
+.plugin-config-picker__option[data-highlighted="true"] {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+@media (max-width: 560px) {
+  .plugin-config-picker [role="option"] {
+    min-height: 42px;
+  }
+}

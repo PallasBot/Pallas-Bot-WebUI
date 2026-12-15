@@ -497,3 +497,65 @@ it("HomePage forced refresh synchronizes the existing plugin query caches before
   expect(network.openapiGet.mock.calls.filter(([url]) => url === "/plugins")).toHaveLength(1);
   expect(network.openapiGet.mock.calls.filter(([url]) => url === "/instances")).toHaveLength(0);
 });
+
+it("switches plugin configuration from searchable recents without bypassing dirty draft protection", async () => {
+  const user = userEvent.setup();
+  localStorage.removeItem("pallas_plugin_config_recent_v1");
+  pluginRows = [
+    catalogRow("demo", { name: "Demo" }),
+    { ...catalogRow("other", { name: "Other" }), module: "unique.module" },
+  ];
+  const fallback = network.openapiGet.getMockImplementation();
+  network.openapiGet.mockImplementation((url: string) =>
+    url === "/plugins/other/config"
+      ? Promise.resolve({ ...configData, plugin: "other", module: "unique.module", fields: [{ ...configData.fields[0], current: "other baseline" }] })
+      : fallback?.(url),
+  );
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([
+    { element: <DraftProtectionProvider><Outlet /></DraftProtectionProvider>, children: [
+      { path: "plugins", element: <PluginsPage /> },
+      { path: "plugins/:name", element: <PluginsPage /> },
+    ] },
+  ], { initialEntries: ["/plugins/demo?keep=yes&q=demo#section"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+
+  const input = await screen.findByDisplayValue("before");
+  await user.clear(input);
+  await user.type(input, "unsaved draft");
+  const pickerButton = screen.getByRole("button", { name: "切换插件" });
+  await user.click(pickerButton);
+  const search = await screen.findByRole("combobox", { name: "搜索要切换的插件" });
+  expect(document.activeElement).toBe(search);
+  await user.type(search, "unique.module");
+  expect(screen.getAllByRole("option")).toHaveLength(1);
+  await user.keyboard("{Enter}");
+
+  const confirmation = await screen.findByRole("alertdialog");
+  expect(router.state.location.pathname).toBe("/plugins/demo");
+  await user.click(within(confirmation).getByRole("button", { name: "取消" }));
+  expect(await screen.findByDisplayValue("unsaved draft")).toBeTruthy();
+  expect(localStorage.getItem("pallas_plugin_config_recent_v1")).toBe('["demo"]');
+
+  await user.click(screen.getByRole("button", { name: "切换插件" }));
+  const second = await screen.findByRole("combobox", { name: "搜索要切换的插件" });
+  await user.type(second, "other");
+  await user.keyboard("{Enter}");
+  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await screen.findByDisplayValue("other baseline");
+  expect(router.state.location).toMatchObject({
+    pathname: "/plugins/other",
+    search: "?keep=yes&q=demo",
+    hash: "#section",
+  });
+
+  const newPicker = screen.getByRole("button", { name: "切换插件" });
+  await user.click(newPicker);
+  const recents = await screen.findByRole("group", { name: "最近打开" });
+  expect(within(recents).getAllByRole("option").map((option) => option.textContent)).toEqual(["Otherother", "Demodemo"]);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(newPicker));
+  expect(screen.queryByRole("combobox", { name: "搜索要切换的插件" })).toBeNull();
+  expect(await screen.findByDisplayValue("other baseline")).toBeTruthy();
+  expect(network.openapiPut).not.toHaveBeenCalled();
+});
