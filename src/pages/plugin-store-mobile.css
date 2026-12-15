@@ -110,3 +110,36 @@
     display: none;
   }
 }
+
+.plugin-store-page__quick-updates {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .plugin-store-page__results {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .plugin-store-page--hub .plugin-store-page__quick-updates {
+    display: inline-flex;
+    gap: 0.5rem;
+  }
+
+  .plugin-store-page__quick-count {
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--primary) 14%, transparent);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .plugin-store-page--hub .plugin-store-card__foot-main:has(> .plugin-store-card__secondary-with-install) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-store-page--hub .plugin-store-card .plugin-store-card__secondary-with-install {
+    display: none;
+  }
+}

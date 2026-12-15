@@ -1,0 +1,218 @@
+.llm-provider-workspace {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.llm-provider-workspace__list-tools,
+.llm-provider-workspace__no-results {
+  display: none;
+}
+
+@media (min-width: 1180px) {
+  .llm-provider-workspace[data-has-editor="true"] {
+    grid-template-columns: clamp(17rem, 24vw, 21rem) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .llm-provider-workspace[data-has-editor="true"] .llm-provider-workspace__list {
+    position: sticky;
+    top: 4.25rem;
+    max-height: calc(100dvh - 6.5rem);
+    overflow-y: auto;
+  }
+
+  .llm-provider-workspace .llm-provider-workspace__items {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.625rem;
+  }
+
+  .llm-provider-workspace__list-tools {
+    display: grid;
+    gap: 0.5rem;
+    margin-bottom: 0.25rem;
+  }
+
+  .llm-provider-workspace__no-results {
+    display: block;
+  }
+
+  .llm-provider-workspace__row[data-desktop-filtered="true"],
+  .llm-provider-workspace__add-tile {
+    display: none;
+  }
+
+  .llm-provider-workspace__row {
+    padding: 0.75rem;
+  }
+
+  .llm-provider-workspace__row-heading {
+    margin-bottom: 0.375rem;
+  }
+}
+
+@media (min-width: 1180px) {
+  .llm-provider-workspace__editor-actions {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 1;
+    width: max-content;
+    max-width: 100%;
+    margin-inline-start: auto;
+    padding: 0.375rem;
+    border: 1px solid var(--surface-edge, var(--border));
+    border-radius: var(--radius-control, 8px);
+    background: var(--card);
+  }
+}
+
+.llm-provider-workspace__editor-more,
+.llm-provider-workspace__connection-guide {
+  display: none;
+}
+
+.llm-task-view-tabs {
+  display: inline-grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  max-width: 100%;
+  height: auto;
+  gap: 2px;
+  border: 1px solid var(--border);
+}
+
+.llm-task-view-tabs > button {
+  min-height: 2rem;
+  padding-inline: clamp(0.375rem, 2vw, 1rem);
+}
+
+@media (max-width: 560px) {
+  .llm-task-view-tabs { width: 100%; }
+}
+
+@media (min-width: 1180px) {
+  .llm-provider-workspace__editor-more {
+    display: inline-flex;
+  }
+
+  .llm-provider-workspace__connection-guide {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-control, 8px);
+  }
+
+  .llm-provider-workspace__editor-actions > .llm-provider-workspace__mobile-editor-action {
+    display: none;
+  }
+
+  html[data-surface="glass"] .llm-provider-workspace__editor-actions {
+    background: color-mix(in srgb, var(--bg-card) 80%, transparent);
+    backdrop-filter: blur(var(--surface-blur, 12px)) saturate(var(--glass-saturate, 1.05));
+    border: 1px solid var(--surface-edge-glass, var(--border));
+  }
+}
+
+.llm-assignment-board {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.llm-assignment-board__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.llm-assignment-card {
+  display: flex;
+  min-width: 0;
+  min-height: 11rem;
+  height: 100%;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.85rem;
+}
+
+.llm-assignment-card[data-missing-route="true"] {
+  border-style: dashed;
+}
+
+.llm-assignment-card__heading {
+  display: flex;
+  align-items: start;
+  gap: 0.625rem;
+}
+
+.llm-assignment-card__icon {
+  margin-top: 0.15rem;
+  color: var(--primary);
+}
+
+.llm-assignment-card__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+  padding-top: 0.625rem;
+}
+
+.llm-assignment-card__footer > :first-child {
+  padding-top: 0.375rem;
+}
+
+.llm-assignment-card__fallback {
+  flex: 1 1 5rem;
+}
+
+.llm-assignment-board__advanced {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+}
+
+.llm-assignment-board__advanced-toggle {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  cursor: pointer;
+  list-style: none;
+}
+
+.llm-assignment-board__advanced-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.llm-assignment-board__advanced[open] .llm-assignment-board__chevron {
+  transform: rotate(180deg);
+}
+
+.llm-assignment-board__advanced-grid {
+  border-top: 1px solid var(--border);
+  padding: 0.75rem;
+}
+
+@media (min-width: 1260px) {
+  .llm-assignment-board__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .llm-assignment-board__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .llm-assignment-card {
+    min-height: 0;
+  }
+}
