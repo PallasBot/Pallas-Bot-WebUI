@@ -828,7 +828,7 @@ export default function LogsPage() {
           </ChromeField>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             className="shrink-0"
             icon={Download}
@@ -839,7 +839,7 @@ export default function LogsPage() {
           </Button>
           <Button
             type="button"
-            variant={advancedOpen || activeFilterCount > 0 ? "default" : "secondary"}
+            variant={advancedOpen || activeFilterCount > 0 ? "default" : "outline"}
             size="sm"
             className="shrink-0"
             icon={Filter}

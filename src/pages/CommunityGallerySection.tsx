@@ -328,7 +328,7 @@ export default function CommunityGallerySection() {
                         </span>
                         <Button
                           type="button"
-                          variant="secondary"
+                          variant="outline"
                           size="icon"
                           className="size-8 shrink-0 bg-pallas-background/90"
                           disabled={busy}

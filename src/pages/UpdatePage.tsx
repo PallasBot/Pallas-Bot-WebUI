@@ -979,7 +979,7 @@ export default function UpdatePage() {
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               className="group"
               icon={Server}
@@ -990,7 +990,7 @@ export default function UpdatePage() {
             </Button>
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               className="group"
               icon={RefreshCw}
@@ -1022,7 +1022,7 @@ export default function UpdatePage() {
               )}
             </CardTitle>
             <div className="update-page__panel-hd-actions">
-              <Button asChild type="button" variant="secondary" size="sm" className="group">
+              <Button asChild type="button" variant="outline" size="sm" className="group">
                 <a href={webReleaseHref} target="_blank" rel="noopener noreferrer">
                   <ExternalLink
                     className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
@@ -1147,7 +1147,7 @@ export default function UpdatePage() {
               ) : null}
             </div>
             <div className="update-page__panel-hd-actions">
-              <Button asChild type="button" variant="secondary" size="sm" className="group">
+              <Button asChild type="button" variant="outline" size="sm" className="group">
                 <a href={botReleaseHref} target="_blank" rel="noopener noreferrer">
                   <ExternalLink
                     className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"

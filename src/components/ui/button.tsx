@@ -8,7 +8,9 @@ import { cn } from "@/lib/utils";
 /**
  * 密度跟控制台 token（--radius-control / h-9）；主色 --accent。
  * - default：扁实心 accent + accent-contrast 字（shadcn 黑白下为深底浅字 / 浅底深字）
- * - secondary / outline：control 实心底 + 浅边 + 正文色（常见操作，勿灰板）
+ * - secondary：低强调填充，用于并列的次要动作或已选项
+ * - outline：细边中性底，用于刷新、筛选、返回等工具动作
+ * - ghost：无填充，用于不抢视线的辅助动作
  * hover 略压暗、active 更明确；勿胶囊 / 厚渐变 glow。
  * - icon / iconMotion / iconBusy：为文案按钮补 Lucide 与悬停动效（asChild 时请在子节点内手写 BtnIco）
  */
@@ -24,7 +26,7 @@ const buttonVariants = cva(
         outline:
           "border border-[color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent)] bg-[var(--control-bg,#fff)] text-[var(--text)] shadow-[var(--control-foundation-secondary-shadow,0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_3%,transparent))] hover:bg-[color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff))] hover:border-[color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent)] active:bg-[color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff))]",
         secondary:
-          "border border-[color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent)] bg-[var(--control-bg,#fff)] text-[var(--text)] shadow-[var(--control-foundation-secondary-shadow,0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_4%,transparent))] hover:bg-[color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff))] hover:border-[color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent)] active:bg-[color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff))]",
+          "border border-[var(--control-secondary-border,color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent))] bg-[var(--control-secondary-bg,var(--control-bg,#fff))] text-[var(--text)] shadow-[var(--control-foundation-secondary-shadow,0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_4%,transparent))] hover:bg-[var(--control-secondary-hover,color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff)))] hover:border-[var(--control-secondary-border,color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent))] active:bg-[var(--control-secondary-active,color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff)))]",
         ghost:
           "border border-transparent bg-transparent text-[var(--text-muted)] shadow-none hover:bg-transparent hover:text-[var(--text)] active:bg-transparent",
         link: "border-transparent bg-transparent text-[var(--accent)] underline-offset-4 hover:underline shadow-none",

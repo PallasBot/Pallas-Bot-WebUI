@@ -1344,7 +1344,7 @@ export default function PluginStorePage() {
 
   const mastheadActions = (
     <div className="flex flex-nowrap items-center gap-1.5">
-      <Button type="button" variant="secondary" size="sm" icon={Server} iconMotion="scale" onClick={() => setGitMirrorOpen(true)}>
+      <Button type="button" variant="outline" size="sm" icon={Server} iconMotion="scale" onClick={() => setGitMirrorOpen(true)}>
         镜像源
       </Button>
       {storeSection === "community" && communityWebuiInstallEnabled ? (
@@ -1355,7 +1355,7 @@ export default function PluginStorePage() {
       {storeSection !== "local" ? (
         <Button
           type="button"
-          variant="secondary"
+          variant="outline"
           size="sm"
           icon={RefreshCw}
           iconMotion="spin"

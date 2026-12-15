@@ -429,7 +429,7 @@ export default function BotGitUpdatePanel({
                     <td className="bot-git-panel__date muted">{formatGitDate(item.date)}</td>
                     <td className="bot-git-panel__row-actions">
                       {item.is_head ? (
-                        <Button type="button" size="sm" variant="secondary" disabled>
+                        <Button type="button" size="sm" variant="outline" disabled>
                           <CircleDot className="size-3.5 shrink-0 opacity-70" aria-hidden />
                           本地当前
                         </Button>

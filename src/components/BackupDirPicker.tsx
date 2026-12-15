@@ -90,7 +90,7 @@ export default function BackupDirPicker({
           <div className="backup-dir-picker__toolbar row-actions">
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon={CornerLeftUp}
               iconMotion="up"
@@ -101,7 +101,7 @@ export default function BackupDirPicker({
             </Button>
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon={Home}
               disabled={busy || !browse?.default_path}

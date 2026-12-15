@@ -206,7 +206,7 @@ export default function ProtocolDockerImageSelect({
                 <Button
                   type="button"
                   size="sm"
-                  variant="secondary"
+                  variant="outline"
                   icon={RefreshCw}
                   iconMotion="spin"
                   iconBusy={loading}

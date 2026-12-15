@@ -9,6 +9,28 @@ import UiBadge, { type UiBadgeVariant } from "@/components/ui/UiBadge";
 
 afterEach(cleanup);
 
+describe("Button hierarchy", () => {
+  it("keeps accent, tonal, outlined, and bare actions distinct, including links", () => {
+    render(
+      <>
+        <Button>Save</Button>
+        <Button asChild variant="secondary"><a href="/plugins">Configure</a></Button>
+        <Button variant="outline">Refresh</Button>
+        <Button variant="ghost">More</Button>
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Save" }).classList).toContain("bg-[var(--accent)]");
+    const configure = screen.getByRole("link", { name: "Configure" });
+    expect(configure.className).toContain("var(--control-secondary-bg,");
+    expect(configure.className).toContain("var(--control-secondary-border,");
+    const refresh = screen.getByRole("button", { name: "Refresh" });
+    expect(refresh.classList).toContain("bg-[var(--control-bg,#fff)]");
+    expect(refresh.className).not.toContain("--control-secondary-");
+    expect(screen.getByRole("button", { name: "More" }).classList).toContain("bg-transparent");
+  });
+});
+
 describe("UiButton adapter", () => {
   it("keeps the legacy native type default of button", () => {
     render(<UiButton>Default type</UiButton>);

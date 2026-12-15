@@ -32,10 +32,10 @@
 
 | variant | 用途 |
 | --- | --- |
-| `default` | 主 CTA（hub `--accent` 渐变，与 `.btn--primary` 同系） |
-| `secondary` | 弱底次要操作 |
-| `outline` | 描边 |
-| `ghost` | 低强调 |
+| `default` | 主操作：实心 `--accent` |
+| `secondary` | 次要动作或已选项：中性浅填充，无描边 |
+| `outline` | 刷新、筛选、返回等工具动作：中性底、细描边 |
+| `ghost` | 低强调辅助动作：无常驻底色或描边 |
 | `destructive` | 危险 |
 
 遗留 `.btn` / `.btn--primary` 与 `Button` 同高、主色同系；新代码优先 `Button`。
@@ -61,8 +61,8 @@
 ### 按钮
 
 - 圆角用 `--radius-control`，**不要** `999px` 胶囊次要按钮
-- 次要：轻边（foreground ≈8–10%），不加独立阴影。
-- 主按钮：实心 `--accent` + 轻阴影，勿大面积 glow
+- 次要按钮用正文色与控件底色混合（默认 8%），不加独立阴影。不要用填充色替代键盘焦点描边。
+- 主按钮：实心 `--accent` + 轻阴影，勿大面积 glow。
 
 ## 密度
 

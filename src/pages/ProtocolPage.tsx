@@ -46,7 +46,7 @@ export default function ProtocolPage() {
           actions={
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon={RefreshCw}
               iconMotion="spin"

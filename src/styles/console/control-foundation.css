@@ -8,6 +8,10 @@
   --control-foundation-label-radius: min(var(--control-foundation-radius), clamp(0.25rem, calc(var(--control-foundation-radius) / 2), 0.375rem));
   --control-foundation-focus: color-mix(in srgb, var(--accent) 72%, var(--text));
   --control-foundation-secondary-shadow: none;
+  --control-secondary-border: transparent;
+  --control-secondary-bg: color-mix(in srgb, var(--text) 8%, var(--control-bg, #fff));
+  --control-secondary-hover: color-mix(in srgb, var(--text) 13%, var(--control-bg, #fff));
+  --control-secondary-active: color-mix(in srgb, var(--text) 17%, var(--control-bg, #fff));
   --control-shadow: none;
 }
 

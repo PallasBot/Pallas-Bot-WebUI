@@ -848,7 +848,7 @@ export default function ProtocolAccountsTab() {
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
-                variant="secondary"
+                variant="outline"
                 size="sm"
                 className="shrink-0 gap-1"
                 disabled={

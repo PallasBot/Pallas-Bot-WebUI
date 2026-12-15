@@ -196,7 +196,7 @@ export default function ProtocolAccountQrcodeModal({
         <DialogFooter className="protocol-qrcode-modal__actions border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 sm:justify-end">
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             icon={RefreshCw}
             iconMotion="spin"

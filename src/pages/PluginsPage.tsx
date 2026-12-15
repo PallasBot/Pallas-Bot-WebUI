@@ -227,7 +227,7 @@ export default function PluginsPage() {
           actions={
             <Button
               type="button"
-              variant="secondary"
+              variant="outline"
               size="sm"
               icon={RefreshCw}
               iconMotion="spin"

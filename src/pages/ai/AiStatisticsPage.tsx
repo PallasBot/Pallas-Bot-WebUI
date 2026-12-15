@@ -1055,7 +1055,7 @@ export default function AiStatisticsPage() {
         <DropdownMenuTrigger asChild>
           <Button
             type="button"
-            variant="secondary"
+            variant="outline"
             size="sm"
             className="shrink-0"
             icon={Download}
