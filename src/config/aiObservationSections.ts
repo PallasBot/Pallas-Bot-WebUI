@@ -53,13 +53,10 @@ export function aiObservationSectionPath(id: AiObservationSectionId): string {
 
 export function aiObservationSectionFromPath(pathname: string): AiObservationSectionId | null {
   const p = pathname.replace(/\/$/, "") || "/";
-  if (p === "/ai" || p === "/ai/home" || p.startsWith("/ai/home/")) return "statistics";
-  if (p === "/ai/statistics" || p.startsWith("/ai/statistics/")) return "statistics";
-  if (p === "/ai/session" || p.startsWith("/ai/session/")) return "session";
-  if (p === "/ai/history" || p.startsWith("/ai/history/")) return "session";
-  if (p === "/ai/tasks" || p.startsWith("/ai/tasks/")) return "tasks";
-  if (p === "/ai/logs" || p.startsWith("/ai/logs/")) return "logs";
-  return null;
+  const matches = (base: string) => p === base || p.startsWith(`${base}/`);
+  if (p === "/ai" || matches("/ai/home") || matches("/ai/wizard")) return "statistics";
+  if (matches("/ai/history")) return "session";
+  return AI_OBSERVATION_SECTIONS.find(({ path }) => matches(path))?.id ?? null;
 }
 
 export function aiObservationMeta(id: AiObservationSectionId): AiObservationSectionMeta {

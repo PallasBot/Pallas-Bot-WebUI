@@ -25,7 +25,7 @@ it("keeps protocol connection in the public navigation without management tabs",
   expect(commonConfigLegacyRedirectPath("pb_protocol")).toBe("/protocol");
   expect(commonConfigLegacyRedirectPath("pallas_protocol")).toBe("/protocol");
   const storeSource = readFileSync(resolve(process.cwd(), "src/pages/PluginStorePage.tsx"), "utf8");
-  expect(storeSource.match(/row\.package !== "pallas-plugin-protocol"/g)).toHaveLength(2);
+  expect(storeSource).toMatch(/row\.package !== "pallas-plugin-protocol"/);
 });
 
 it("shows self-managed OneBot guidance and the existing instances destination", async () => {

@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { useState } from "react";
 import { DraftProtectionProvider, useDraftProtection } from "@/components/DraftProtection";
 import AppShell from "@/layout/AppShell";
+import { AI_OBSERVATION_SECTIONS } from "@/config/aiObservationSections";
 
 const api = vi.hoisted(() => ({
   fetchHealth: vi.fn(),
@@ -74,6 +75,7 @@ function renderShell(path = "/plugins") {
         { path: "plugins", element: <DirtyPluginsRoute /> },
         { path: "instances", element: <h1>Instances route</h1> },
         { path: "database", element: <h1>Database route</h1> },
+        { path: "ai/:section", element: <h1>AI observation route</h1> },
       ],
     }],
     { initialEntries: [path] },
@@ -350,4 +352,27 @@ it("offers a visible desktop quick-navigation entry", async () => {
 
   await user.click(trigger);
   expect(await screen.findByRole("combobox", { name: "搜索页面" })).not.toBeNull();
+});
+
+it.each(AI_OBSERVATION_SECTIONS)("keeps AI observation selected and open for $id in both navigation modes", async ({ path }) => {
+  const groupKey = "pallas.react.sidebar.groups.collapsed";
+  const previous = localStorage.getItem(groupKey);
+  localStorage.setItem(groupKey, JSON.stringify({ AI: true }));
+  try {
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    renderShell(path);
+
+    await user.click(screen.getByRole("button", { name: "打开菜单" }));
+    const mobile = within(await screen.findByRole("dialog", { name: "主导航" }));
+    expect(mobile.getByRole("button", { name: "AI菜单" }).getAttribute("aria-expanded")).toBe("true");
+    expect(mobile.getByRole("link", { name: "AI 观测" }).classList.contains("is-router-active")).toBe(true);
+
+    act(() => setShellNarrow(false));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
+    expect(screen.getByRole("button", { name: "AI菜单" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("link", { name: "AI 观测" }).classList.contains("is-router-active")).toBe(true);
+  } finally {
+    if (previous === null) localStorage.removeItem(groupKey);
+    else localStorage.setItem(groupKey, previous);
+  }
 });

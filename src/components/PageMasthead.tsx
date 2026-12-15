@@ -11,6 +11,7 @@ export default function PageMasthead({
   className,
   hideLeadOnNarrow = true,
   showNavIcon = true,
+  responsiveActions = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -19,6 +20,8 @@ export default function PageMasthead({
   hideLeadOnNarrow?: boolean;
   /** 默认按路由挂侧栏同款图标；无匹配项则不渲染 */
   showNavIcon?: boolean;
+  /** Keep actions beside the title when they fit; wrap them below on very narrow screens. */
+  responsiveActions?: boolean;
 }) {
   const { pathname } = useLocation();
   const NavIcon = showNavIcon ? mainNavIconForPath(pathname) : undefined;
@@ -29,6 +32,7 @@ export default function PageMasthead({
         /* 底边距由 --console-page-masthead-gap（.page-masthead）；父级有 gap 时 CSS 归零。
          * 有 actions 时窄屏也保持「标题左 · 操作右」，勿再叠到标题下方。 */
         "page-masthead flex flex-row items-center justify-between gap-2 sm:items-start sm:gap-3",
+        responsiveActions && "page-masthead--responsive-actions",
         className,
       )}
     >
@@ -51,7 +55,7 @@ export default function PageMasthead({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">{actions}</div>
+        <div className="page-masthead__actions flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">{actions}</div>
       ) : null}
     </header>
   );

@@ -40,12 +40,15 @@ export default function ChromeTools({
   children,
   advanced,
   sticky = false,
+  wrapOnNarrow = false,
   className,
 }: {
   children: ReactNode;
   advanced?: ReactNode;
   /** 竖向钉在滚动容器顶：标题可滚走，工具条（含保存/刷新）保持可见 */
   sticky?: boolean;
+  /** 让窄屏筛选换行，不把必用控件藏在横向滚动区。 */
+  wrapOnNarrow?: boolean;
   className?: string;
 }) {
   return (
@@ -54,6 +57,7 @@ export default function ChromeTools({
         "chrome-tools console-hub-page__chrome-tools flex min-w-0 flex-col gap-3 p-4",
         CHROME_TOOLS_SURFACE,
         sticky && "chrome-tools--sticky",
+        wrapOnNarrow && "chrome-tools--wrap-narrow",
         className,
       )}
     >

@@ -12,7 +12,7 @@ import ConsolePagerBar from "@/components/ConsolePagerBar";
 import ChromeStatusFilter, {
   type ChromeStatusFilterOption,
 } from "@/components/ChromeStatusFilter";
-import ChromeTools, { CHROME_SEARCH_INPUT, CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
+import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 import PanelHdCollapseCaret from "@/components/PanelHdCollapseCaret";
 import PendingValue from "@/components/PendingValue";
@@ -338,11 +338,24 @@ export default function InstancesPage() {
       <PageMasthead
         title="数据库实例"
         description="点击卡片选中；点击昵称进入编辑。"
+        responsiveActions
+        actions={
+          q.isLoading && !data ? (
+            <RefreshIconButton busy label="刷新" showLabel disabled />
+          ) : data ? (
+            <RefreshIconButton
+              busy={reloadBusy}
+              label="刷新"
+              showLabel
+              onClick={() => void reloadFromUser()}
+            />
+          ) : null
+        }
       />
 
       {q.isLoading && !data ? (
         <>
-          <ChromeTools>
+          <ChromeTools wrapOnNarrow>
             <div className="relative min-w-[8rem] flex-1">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -365,9 +378,6 @@ export default function InstancesPage() {
               options={INST_STATUS_FILTER_OPTIONS}
               disabled
             />
-            <div className={CHROME_TOOLS_TRAILING}>
-              <RefreshIconButton busy label="刷新" showLabel disabled />
-            </div>
           </ChromeTools>
           <Card className={cn(INST_PANEL, "inst-db-panel")}>
             <CardHeader className={INST_PANEL_HD}>
@@ -390,7 +400,7 @@ export default function InstancesPage() {
         </>
       ) : data ? (
         <>
-          <ChromeTools>
+          <ChromeTools wrapOnNarrow>
             <div className="relative min-w-[8rem] flex-1">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -457,14 +467,6 @@ export default function InstancesPage() {
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
-            <div className={CHROME_TOOLS_TRAILING}>
-              <RefreshIconButton
-                busy={reloadBusy}
-                label="刷新"
-                showLabel
-                onClick={() => void reloadFromUser()}
-              />
-            </div>
           </ChromeTools>
 
           <Card className={cn(INST_PANEL, "inst-db-panel")}>

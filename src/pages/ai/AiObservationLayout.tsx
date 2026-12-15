@@ -9,7 +9,7 @@ import {
 } from "@/config/aiObservationSections";
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
 import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
-import AiObservationChromeTools from "@/components/ai/AiObservationChromeTools";
+import AiObservationChromeTools, { AiObservationPageActions } from "@/components/ai/AiObservationChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 
 const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
@@ -26,7 +26,7 @@ const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
 
 /**
  * AI 观测壳：PageMasthead + ChromeTools 分段（统计/会话/任务/日志）。
- * 有分区/筛选 → 刷新在工具条右钉。
+ * 标题承接页面动作，分区和筛选在独立工具条。
  */
 export default function AiObservationLayout() {
   const location = useLocation();
@@ -58,13 +58,16 @@ export default function AiObservationLayout() {
     <AiObservationScopeProvider>
       <AiObservationChromeProvider>
         <div data-ui-zone="ai-observe" className="console-hub-page w-full">
-          <PageMasthead title="AI 观测" description={meta.lead} />
+          <PageMasthead
+            title="AI 观测"
+            description={meta.lead}
+            responsiveActions
+            actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
+          />
           <AiObservationChromeTools
             className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
             section={section}
             onSectionChange={onSectionChange}
-            onRefresh={() => void onRefresh()}
-            refreshing={refreshing}
           />
           <Outlet />
         </div>

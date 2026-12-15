@@ -101,11 +101,13 @@
 | `Card` / `Button` / `Input` / `Badge` / `Sheet` / `Tabs` | `.panel`、`.btn`、`.inp`、`.ui-btn`（新代码） |
 | Tailwind + shadcn token（`bg-card`、`text-muted-foreground`…） | 新建 hub 专用 CSS；扩大 `ai-hub.css` / `ai-history.css` |
 
-**AI 配置区布局**：页头 + **单层工具条**（分段 Select | 段内分栏插槽 | 搜索?/操作 | 刷新）+ 正文；观测/配置等顶层分区走侧栏。换配置分段时工具条 middle/trailing 由段内 `useRegisterAiConfigChrome` 切换。
+**页面级操作与筛选分开**：刷新、测试当前配置等页面级动作放进 `PageMasthead.actions`；空间足够时与标题同排，窄屏可用 `responsiveActions` 换行。影响当前筛选或选中条目的批量操作仍留在相应工具条，不挪到标题栏。选择器和搜索属于正文工具条，用 `ChromeTools wrapOnNarrow` 让关键控件自然换行。
+
+**AI 配置与观测**：页头显示当前页动作；正文工具条包含分段、范围和段内选择。换分区时，段内的 middle 插槽进入正文工具条，trailing 插槽进入页头。
 
 **Token**：页内优先 Tailwind → `--ui-*`；需要 accent 实色时可用 hub 完整色 `--accent`，勿把 HSL 分量写进 hub 色槽。
 
-**窄屏**：工具条单行可横向滚动；改动标题栏/表格时仍自检 ≤560px。
+**窄屏**：修改标题栏、筛选或表格时验证 320px 和 390px。优先让常用筛选与操作可见，不依赖隐藏的横向滚动区域。
 
 ## 存量页骨架
 

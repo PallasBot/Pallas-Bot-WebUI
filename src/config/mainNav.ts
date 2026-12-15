@@ -20,7 +20,7 @@ import {
   Globe2,
   Images,
 } from "lucide-react";
-import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
+import { AI_OBSERVATION_DEFAULT_PATH, aiObservationSectionFromPath } from "@/config/aiObservationSections";
 import { COMMUNITY_FEDERATION_NOTICE, DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
 import type { NavigationNotice } from "@/config/navigationNotices";
 
@@ -97,28 +97,11 @@ export function sectionIcon(section: string): LucideIcon {
   return first?.icon ?? LayoutDashboard;
 }
 
-function isAiObservationPath(pathname: string): boolean {
-  const p = pathname.replace(/\/$/, "") || "/";
-  if (p === "/ai/governance" || p.startsWith("/ai/governance/")) return false;
-  if (p === "/ai" || p === "/ai/home" || p.startsWith("/ai/home/")) return true;
-  if (p === "/ai/wizard" || p.startsWith("/ai/wizard/")) return true;
-  return (
-    p === "/ai/statistics" ||
-    p.startsWith("/ai/statistics/") ||
-    p === "/ai/session" ||
-    p.startsWith("/ai/session/") ||
-    p === "/ai/history" ||
-    p.startsWith("/ai/history/") ||
-    p === "/ai/logs" ||
-    p.startsWith("/ai/logs/")
-  );
-}
-
 /** 与侧栏高亮规则一致：当前 path 对应哪条主导航 */
 export function isNavActive(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/";
   if (to === AI_OBSERVATION_DEFAULT_PATH) {
-    return isAiObservationPath(pathname);
+    return aiObservationSectionFromPath(pathname) !== null;
   }
   if (to === "/ai/config/provider" || to.startsWith("/ai/config/")) {
     return pathname.startsWith("/ai/config");

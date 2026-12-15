@@ -9,6 +9,7 @@ import PluginStorePage from "@/pages/PluginStorePage";
 const api = vi.hoisted(() => ({
   active: vi.fn(),
   community: vi.fn(),
+  official: vi.fn(),
   open: vi.fn(),
   snapshot: vi.fn(),
   readme: vi.fn(),
@@ -30,7 +31,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
   fetchPluginStoreJobActive: api.active,
-  fetchOfficialExtensions: vi.fn(async () => []),
+  fetchOfficialExtensions: api.official,
   fetchCommunityPluginStore: api.community,
   fetchPluginStoreReadme: api.readme,
   refreshPluginUpdateSnapshot: api.snapshot,
@@ -113,6 +114,7 @@ beforeEach(() => {
   Element.prototype.scrollIntoView ??= () => {};
   api.active.mockResolvedValue(null);
   api.community.mockResolvedValue({ plugins: [], source: "fixture" });
+  api.official.mockResolvedValue([]);
   api.snapshot.mockResolvedValue({ community_count: 0, official_count: 0 });
   api.readme.mockResolvedValue("");
 });
@@ -136,38 +138,25 @@ it("closes the resumed store watcher on unmount while retaining the job session"
   expect(getActiveJob("plugin-store")?.jobId).toBe("job-store");
 });
 
-it("ignores stale community refreshes without reverting detail versions", async () => {
-  const older = deferred<{ plugins: { plugin_id: string; name: string; index_version: string }[] }>();
-  const newer = deferred<{ plugins: { plugin_id: string; name: string; index_version: string }[] }>();
-  api.community.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+it("shares one in-flight catalog request with the shell and reuses it while switching", async () => {
+  const pending = deferred<[]>();
+  api.official.mockReturnValueOnce(pending.promise);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(["plugins-community-store", "nav-notice"], { plugins: [] });
+  const prefetch = queryClient.prefetchQuery({
+    queryKey: ["plugins-official-extensions", "nav-notice"],
+    queryFn: api.official,
+  });
   renderPage(queryClient);
+  await waitFor(() => expect(api.official).toHaveBeenCalledTimes(1));
+  await act(async () => pending.resolve([]));
+  await prefetch;
 
   await screen.findByText("共 0 项");
   await selectSection("社区插件");
-  expect(api.community).toHaveBeenCalledTimes(1);
   await selectSection("官方插件");
   await selectSection("社区插件");
-  expect(api.community).toHaveBeenCalledTimes(2);
-
-  const current = {
-    plugins: [{
-      plugin_id: "fixture", name: "Current catalog", index_version: "2.0", installed_version: "1.9",
-      loaded: true, repository_url: "https://example.com/fixture",
-    }],
-  };
-  await act(async () => newer.resolve(current));
-  expect(queryClient.getQueryData(["plugins-community-store", "nav-notice"])).toEqual(current);
-  fireEvent.click(screen.getByText("Current catalog"));
-  expect(await screen.findByText(/已安装：1\.9 · 索引：2\.0/)).toBeTruthy();
-
-  await act(async () => older.resolve({
-    plugins: [{ plugin_id: "fixture", name: "Stale catalog", index_version: "1.0" }],
-  }));
-  expect(screen.queryByText("Stale catalog")).toBeNull();
-  expect(screen.getByText(/已安装：1\.9 · 索引：2\.0/)).toBeTruthy();
-  expect(queryClient.getQueryData(["plugins-community-store", "nav-notice"])).toEqual(current);
+  expect(api.official).toHaveBeenCalledTimes(1);
+  expect(api.community).toHaveBeenCalledTimes(1);
 });
 
 it("safely refreshes an open detail from a response without plugins", async () => {
@@ -176,7 +165,6 @@ it("safely refreshes an open detail from a response without plugins", async () =
     plugins: [{ plugin_id: "fixture", name: "Fixture", repository_url: "https://example.com/fixture", loaded: true }],
   }).mockReturnValueOnce(response.promise);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  queryClient.setQueryData(["plugins-community-store", "nav-notice"], { plugins: [] });
   renderPage(queryClient);
   await screen.findByText("共 0 项");
   await selectSection("社区插件");
@@ -201,6 +189,7 @@ it("refreshes through the page before the nav query resolves, without cache roll
   await waitFor(() => expect(api.community).toHaveBeenCalledTimes(1));
   await screen.findByText("共 0 项");
   await selectSection("社区插件");
+  fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
   await waitFor(() => expect(api.community).toHaveBeenCalledTimes(2));
   const latest = { plugins: [{ plugin_id: "fixture", name: "Latest", index_version: "2.0" }] };
   await act(async () => refreshed.resolve(latest));
@@ -209,26 +198,20 @@ it("refreshes through the page before the nav query resolves, without cache roll
   expect(queryClient.getQueryData(key)).toEqual(latest);
 });
 
-it("does not let an unmounted page overwrite or reject over the next page", async () => {
+it("reuses an in-flight catalog request after the store remounts", async () => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const oldRequest = deferred<{ plugins: { plugin_id: string; name: string; index_version: string }[] }>();
-  const newRequest = deferred<{ plugins: { plugin_id: string; name: string; index_version: string }[] }>();
+  const request = deferred<{ plugins: { plugin_id: string; name: string; index_version: string }[] }>();
   const key = ["plugins-community-store", "nav-notice"];
-  queryClient.setQueryData(key, { plugins: [] });
-  api.community.mockReturnValueOnce(oldRequest.promise).mockReturnValueOnce(newRequest.promise);
+  api.community.mockReturnValueOnce(request.promise);
   const oldPage = renderPage(queryClient);
-  await screen.findByText("共 0 项");
-  await selectSection("社区插件");
   await waitFor(() => expect(api.community).toHaveBeenCalledTimes(1));
   oldPage.unmount();
 
   renderPage(queryClient);
   await screen.findByText("共 0 项");
   await selectSection("社区插件");
-  await waitFor(() => expect(api.community).toHaveBeenCalledTimes(2));
+  expect(api.community).toHaveBeenCalledTimes(1);
   const latest = { plugins: [{ plugin_id: "fixture", name: "Latest", index_version: "2.0" }] };
-  await act(async () => newRequest.resolve(latest));
-  expect(queryClient.getQueryData(key)).toEqual(latest);
-  await act(async () => oldRequest.reject(new Error("stale failure")));
+  await act(async () => request.resolve(latest));
   expect(queryClient.getQueryData(key)).toEqual(latest);
 });

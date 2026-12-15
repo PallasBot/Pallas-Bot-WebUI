@@ -5,9 +5,8 @@ import { describe, expect, it } from "vitest";
 import { fontsourceWoff2Only } from "./fontsourceWoff2Only";
 
 const fontFiles = [
-  ...[400, 500, 600, 700].map((weight) => [`poppins/${weight}.css`, "poppins"] as const),
-  ...[400, 500, 600, 700].map((weight) => [`noto-sans-sc/${weight}.css`, "noto-sans-sc"] as const),
-  ...[400, 500, 700].map((weight) => [`jetbrains-mono/${weight}.css`, "jetbrains-mono"] as const),
+  ...[400, 500, 600, 700].map((weight) => [`poppins/latin-${weight}.css`, "poppins"] as const),
+  ...[400, 500, 700].map((weight) => [`jetbrains-mono/latin-${weight}.css`, "jetbrains-mono"] as const),
 ];
 
 function parseFaces(css: string) {
@@ -42,6 +41,12 @@ function fontsourceId(path: string): string {
 }
 
 describe("Fontsource WOFF2-only CSS", () => {
+  it("only imports the intended Latin faces in the entry point", () => {
+    const entry = readFileSync(resolve(process.cwd(), "src/main.tsx"), "utf8");
+    const imports = Array.from(entry.matchAll(/import "@fontsource\/([^"]+)";/g), (match) => match[1]);
+    expect(imports.sort()).toEqual(fontFiles.map(([file]) => file).sort());
+  });
+
   it("preserves every imported face and WOFF2 subset while removing WOFF fallbacks", () => {
     for (const [file, packageName] of fontFiles) {
       const id = fontsourceId(`${packageName}/${file.split("/").at(-1)}`);

@@ -15,7 +15,7 @@ import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import IngressPressureStrips from "@/components/IngressPressureStrips";
 import ChartsPluginFilter from "@/components/ChartsPluginFilter";
 import ChromeField from "@/components/ChromeField";
-import ChromeTools, { CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
+import ChromeTools from "@/components/ChromeTools";
 import DateModeFilter from "@/components/DateModeFilter";
 import PageMasthead from "@/components/PageMasthead";
 import PendingValue from "@/components/PendingValue";
@@ -504,11 +504,24 @@ export default function ChartsPage() {
         className="charts-page__masthead"
         title="数据看板"
         description="流量、命令与群活跃概览；趋势与排行同屏。"
-        actions={mastheadBot}
+        responsiveActions
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
+            {mastheadBot}
+            {sortedBots.length || (selectedAccount != null && instancesPending) ? (
+              <RefreshIconButton
+                busy={refreshing}
+                label="刷新"
+                showLabel
+                onClick={() => void refreshAll()}
+              />
+            ) : null}
+          </div>
+        }
       />
 
       {sortedBots.length || (selectedAccount != null && instancesPending) ? (
-        <ChromeTools>
+        <ChromeTools wrapOnNarrow>
           <DateModeFilter
             size="toolbar"
             start={rangeStart}
@@ -516,14 +529,6 @@ export default function ChartsPage() {
             onStartChange={setRangeStart}
             onEndChange={setRangeEnd}
           />
-          <div className={CHROME_TOOLS_TRAILING}>
-            <RefreshIconButton
-              busy={refreshing}
-              label="刷新"
-              showLabel
-              onClick={() => void refreshAll()}
-            />
-          </div>
         </ChromeTools>
       ) : null}
 

@@ -1070,11 +1070,6 @@ html[data-layout="hub"][data-surface="solid"] .chrome-tools {
   box-shadow: -10px 0 12px -10px color-mix(in srgb, var(--foreground) 18%, transparent);
 }
 
-.ai-config-chrome-tools__scroll,
-.ai-observation-layout__scroll {
-  display: contents;
-}
-
 /* 钉住操作区做成独立的玻璃托盘：淡色叠加 + 深模糊 + 圆角描边，避免白块。 */
 html[data-layout="hub"][data-surface="glass"] .console-hub-page__chrome-row > .chrome-tools__trailing {
   border: 1px solid var(--surface-edge-glass, var(--border));
@@ -1108,31 +1103,59 @@ html[data-layout="hub"][data-surface="glass"] .console-hub-page__chrome-row > .c
     --chrome-tools-row-gap: 0.5rem;
   }
 
-  .ai-config-chrome-tools > .console-hub-page__chrome-row {
-    flex-wrap: nowrap;
+  .page-masthead.page-masthead--responsive-actions {
+    flex-wrap: wrap;
+  }
+
+  .page-masthead--responsive-actions > :first-child {
+    flex: 1 1 9rem;
+  }
+
+  .page-masthead--responsive-actions > .page-masthead__actions {
+    min-width: 0;
+    max-width: 100%;
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+  }
+
+  .page-masthead--responsive-actions > .page-masthead__actions > .flex {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+  }
+
+  .chrome-tools--sticky.chrome-tools--wrap-narrow {
+    position: static;
+  }
+
+  .chrome-tools.chrome-tools--wrap-narrow > .console-hub-page__chrome-row {
+    flex-wrap: wrap;
     overflow: visible;
     --chrome-tools-row-gap: 0.5rem;
   }
 
-  :is(.ai-config-chrome-tools__scroll, .ai-observation-layout__scroll) {
-    display: flex;
-    flex: 1 1 auto;
-    gap: var(--chrome-tools-row-gap, 0.5rem);
+  .chrome-tools--wrap-narrow :is(.chrome-tools__field, .chrome-tools__cluster) {
     min-width: 0;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
   }
 
-  :is(.ai-config-chrome-tools__scroll, .ai-observation-layout__scroll)::-webkit-scrollbar {
-    height: 0;
+  .chrome-tools--wrap-narrow .chrome-tools__cluster {
+    flex-wrap: wrap;
   }
 
-  :is(.ai-config-chrome-tools, .ai-observation-layout__tools) .console-hub-page__chrome-row > .chrome-tools__trailing {
+  .chrome-tools--wrap-narrow .chrome-tools__field > [role="combobox"] {
+    min-width: 0;
+    flex-shrink: 1;
+  }
+
+  .chrome-tools--wrap-narrow > .console-hub-page__chrome-row > .chrome-tools__trailing {
     position: static;
-    flex: 0 0 auto;
-    align-self: center;
-    margin-left: 0;
+    margin: 0;
+    padding: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+    background: none;
+    box-shadow: none;
   }
 }
 

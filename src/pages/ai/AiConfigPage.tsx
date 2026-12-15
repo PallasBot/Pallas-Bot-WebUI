@@ -10,7 +10,7 @@ import {
   normalizeAiConfigSection,
 } from "@/config/aiConfigSections";
 import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
-import AiConfigChromeTools from "@/components/ai/AiConfigChromeTools";
+import AiConfigChromeTools, { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 import AiConfigBudgetSection from "@/pages/ai/sections/AiConfigBudgetSection";
 import AiConfigDialogueSection from "@/pages/ai/sections/AiConfigDialogueSection";
@@ -78,7 +78,12 @@ export default function AiConfigPage() {
   return (
     <AiConfigChromeProvider search={search} setSearch={setSearch}>
       <div className="console-hub-page">
-        <PageMasthead title="大模型配置" description={meta.lead} />
+        <PageMasthead
+          title="大模型配置"
+          description={meta.lead}
+          responsiveActions
+          actions={<AiConfigPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
+        />
 
         <AiConfigChromeTools
           className="ai-config-chrome-tools"
@@ -87,8 +92,6 @@ export default function AiConfigPage() {
             setSearch("");
             void navigate(aiConfigSectionPath(id));
           }}
-          onRefresh={() => void onRefresh()}
-          refreshing={refreshing}
         />
 
         <Body />
