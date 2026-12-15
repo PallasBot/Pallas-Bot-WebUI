@@ -47,6 +47,6 @@ describe("AI provider expert layout", () => {
     expect(api).toContain("model_effort?: LlmProviderModelEffort | string;");
     expect(form).toContain("setRegisteredModelCapability");
     expect(form).toContain("setRegisteredModelEffort");
-    expect(form).toContain("Provider 默认设置");
+    expect(form).toContain("提供方默认设置");
   });
 });

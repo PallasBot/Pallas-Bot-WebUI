@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, Link, Route, RouterProvider, Routes } from "react-router-dom";
@@ -403,4 +403,81 @@ it("shows the successful rename response's reload_failed runtime status", async 
 
   expect(await screen.findByText(/运行时重载失败/)).not.toBeNull();
   expect(screen.queryByText("private backend text")).toBeNull();
+});
+
+it("keeps provider and model edits in one draft while switching configuration views", async () => {
+  const user = userEvent.setup();
+  serverConfig.providers[0]!.models = [
+    { model_id: "m1", name: "gpt-4o", capabilities: ["text"], pricing_rules: [] },
+    { model_id: "m2", name: "gpt-4o-mini", capabilities: ["text"], pricing_rules: [] },
+  ];
+  renderPage();
+  await user.click(await screen.findByText("openai"));
+  const url = await screen.findByLabelText("API 基础 URL");
+  await user.clear(url);
+  await user.type(url, "https://custom.example/v1");
+  await user.click(screen.getByRole("tab", { name: "模型库" }));
+  expect(screen.getByLabelText("API 基础 URL").closest("[role=tabpanel]")?.hasAttribute("hidden")).toBe(true);
+  await user.type(screen.getByRole("searchbox", { name: "搜索已注册模型" }), "mini");
+  expect(screen.queryByRole("button", { name: /^编辑模型 gpt-4o$/ })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "编辑模型 gpt-4o-mini" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "设为默认" }));
+  await user.click(within(dialog).getByRole("button", { name: "返回模型库" }));
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("tab", { name: "连接配置" }));
+  expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://custom.example/v1");
+  await user.click(screen.getByRole("button", { name: /^保存提供方$/ }));
+  await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
+    base_url: "https://custom.example/v1",
+    default_model: "gpt-4o-mini",
+    models: expect.arrayContaining([expect.objectContaining({ model_id: "m1" }), expect.objectContaining({ model_id: "m2" })]),
+  })));
+  resolveProviderSave?.();
+});
+
+it("puts the price first and keeps price-rule order and units when editing conditions", async () => {
+  const user = userEvent.setup();
+  serverConfig.routing.cost_currency = "CNY";
+  serverConfig.providers[0]!.models = [{
+    model_id: "m1", name: "gpt-4o", capabilities: ["text"],
+    pricing_rules: [
+      { id: "token", kind: "token", price_in: 1, price_out: 2 },
+      { id: "request", kind: "per_request", price_per_request: 0.08, daily_ranges: [["08:00", "10:00"]] },
+    ],
+  }];
+  renderPage();
+  await user.click(await screen.findByText("openai"));
+  await user.click(screen.getByRole("tab", { name: "模型库" }));
+  await user.click(screen.getByRole("button", { name: "编辑模型 gpt-4o" }));
+  const modal = within(await screen.findByRole("dialog"));
+  expect(modal.getByText("模型标识符")).not.toBeNull();
+  const first = within(modal.getByRole("region", { name: "价格规则 1" }));
+  const second = within(modal.getByRole("region", { name: "价格规则 2" }));
+  expect(first.getByText("默认价格")).not.toBeNull();
+  expect(second.getByText("条件价格")).not.toBeNull();
+  expect(second.getByText("1 个时段")).not.toBeNull();
+  const inPrice = first.getByRole("textbox", { name: "输入" }) as HTMLInputElement;
+  const described = (node: HTMLElement) => (node.getAttribute("aria-describedby") ?? "").split(" ")
+    .map((id) => document.getElementById(id)?.textContent).join(" ");
+  expect(described(inPrice)).toBe("CNY 按每百万 Token 计价");
+  expect(described(second.getByRole("textbox", { name: "每次请求单价" }))).toBe("CNY 按每次请求计价");
+
+  const minTokens = first.getByPlaceholderText("最少输入 Token（选填）") as HTMLInputElement;
+  expect(minTokens.closest("details")?.open).toBe(false);
+  await user.click(first.getByText("分时与适用条件", { exact: false }));
+  await user.type(minTokens, "64");
+  expect(document.activeElement).toBe(minTokens);
+  expect(first.getByText("条件价格")).not.toBeNull();
+  expect(inPrice.value).toBe("1");
+  await user.click(modal.getByRole("button", { name: "返回模型库" }));
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
+    models: [expect.objectContaining({ name: "gpt-4o", pricing_rules: [
+      expect.objectContaining({ id: "token", kind: "token", price_in: 1, input_tokens_min: 64 }),
+      expect.objectContaining({ id: "request", kind: "per_request", price_per_request: 0.08, daily_ranges: [["08:00", "10:00"]] }),
+    ] })],
+  })));
+  resolveProviderSave?.();
 });

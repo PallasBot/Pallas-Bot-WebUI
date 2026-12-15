@@ -1,7 +1,7 @@
 import "./llm-providers-desktop.css";
 import TaskRoutingOverview from "./TaskRoutingOverview";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
-import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
@@ -44,7 +44,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
 import {
@@ -55,7 +55,7 @@ import {
 } from "@/utils/llmProviderModels";
 import { cn } from "@/lib/utils";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
-import { AlertTriangle, ChevronDown, ChevronUp, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, MoreHorizontal, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, Check, ChevronDown, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, MoreHorizontal, Pencil, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
 import { decimalInputDraft, formatDecimalInput } from "@/utils/decimalInput";
@@ -336,23 +336,44 @@ function DecimalPriceInput({ value, onValueChange, ...props }: Omit<ComponentPro
 
 function ModelPriceField({
   label,
+  currency,
+  basisId,
   value,
   onValueChange,
 }: {
   label: string;
+  currency: string;
+  basisId: string;
   value: number | undefined;
   onValueChange: (value: number) => void;
 }) {
+  const inputId = useId();
+  const currencyId = inputId + "-currency";
   return (
-    <div className="space-y-1">
-      <Label className="text-[11px] text-muted-foreground">{label}</Label>
-      <DecimalPriceInput
-        className="h-8 font-mono text-xs"
-        value={value}
-        placeholder="0"
-        onValueChange={onValueChange}
-      />
+    <div className="min-w-0 space-y-1">
+      <Label htmlFor={inputId} className="text-xs text-muted-foreground">{label}</Label>
+      <div className="llm-model-price-control">
+        <DecimalPriceInput
+          id={inputId}
+          aria-describedby={currency ? `${currencyId} ${basisId}` : basisId}
+          className="h-8 font-mono text-xs"
+          value={value}
+          placeholder="0"
+          onValueChange={onValueChange}
+        />
+        {currency ? <span id={currencyId} className="llm-model-price-control__currency" title={currency}>{currency}</span> : null}
+      </div>
     </div>
+  );
+}
+
+function ProviderConnectionSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <section className="llm-provider-form-group" aria-labelledby={headingId}>
+      <h4 id={headingId} className="llm-provider-form-group__heading">{title}</h4>
+      {children}
+    </section>
   );
 }
 
@@ -370,21 +391,23 @@ function rangesOf(rule: LlmProviderPricingRule): [string, string][] {
   return [];
 }
 
-function formatPricingRuleSummary(rule: LlmProviderPricingRule): string {
+function formatPricingRuleSummary(rule: LlmProviderPricingRule, currency: string): string {
+  const unit = normalizeDrawCostCurrency(currency);
+  const prefix = unit ? `${unit} ` : "";
   const parts: string[] = [];
   if (rule.kind === "per_request") {
     parts.push(
       rule.price_per_request != null && rule.price_per_request > 0
-        ? `按次 ¥${fmtPrice(rule.price_per_request)}`
+        ? `按次 ${prefix}${fmtPrice(rule.price_per_request)}`
         : "按次",
     );
   } else {
     const hasTokenPrice = (rule.price_in ?? 0) > 0 || (rule.price_out ?? 0) > 0;
     if (hasTokenPrice) {
-      parts.push(`¥${fmtPrice(rule.price_in)}/¥${fmtPrice(rule.price_out)}`);
+      parts.push(`${prefix}${fmtPrice(rule.price_in)} / ${fmtPrice(rule.price_out)}（百万 Token）`);
     }
     if ((rule.cache_price_in ?? 0) > 0 || (rule.cache_price_out ?? 0) > 0) {
-      parts.push(`缓存 ¥${fmtPrice(rule.cache_price_in)}/¥${fmtPrice(rule.cache_price_out)}`);
+      parts.push(`缓存 ${prefix}${fmtPrice(rule.cache_price_in)} / ${fmtPrice(rule.cache_price_out)}`);
     }
     if (!hasTokenPrice && !(rule.cache_price_in ?? 0) && !(rule.cache_price_out ?? 0)) {
       parts.push("按 Token");
@@ -485,7 +508,9 @@ export default function LlmProvidersForm() {
   // 编辑时进入表单的原始 ID；与 draft.id 不同即视为改名，保存时走 rename 同步引用
   const [editOriginalId, setEditOriginalId] = useState("");
   const [draft, setDraft] = useState<LlmProviderRow>(blankProvider());
-  const [collapsedModels, setCollapsedModels] = useState<Record<string, boolean>>({});
+  const formPriceHintId = useId();
+  const [providerView, setProviderView] = useState<"connection" | "library">("connection");
+  const [librarySearch, setLibrarySearch] = useState("");
   const [draftApiKeys, setDraftApiKeys] = useState<string[]>([]);
   const [keepStoredApiKey, setKeepStoredApiKey] = useState(false);
   const apiKeysInputRef = useRef<TagsInputHandle>(null);
@@ -711,6 +736,8 @@ export default function LlmProvidersForm() {
     setApiKeyDraftPending(false);
     setEditErr("");
     setModels([]);
+    setLibrarySearch("");
+    if (index === null) setProviderView("connection");
     setEditing(true);
   }
 
@@ -721,6 +748,8 @@ export default function LlmProvidersForm() {
     setEditBaseline("");
     setApiKeyDraftPending(false);
     setEditErr("");
+    setProviderView("connection");
+    setLibrarySearch("");
   }
 
   async function requestCloseEditor() {
@@ -786,13 +815,13 @@ export default function LlmProvidersForm() {
       setRegisteredModelDraft("");
       return;
     }
-    setDraft((d) => ({
+    setDraft((d) => (d.models || []).some((model) => model.name === name) ? d : {
       ...d,
       models: [
-        ...(d.models || []).filter((model) => model.name !== name),
-        { model_id: `model-${Date.now()}`, name, capabilities: [], model_effort: "", pricing_rules: [] },
+        ...(d.models || []),
+        { model_id: `model-${Date.now()}-${name}`, name, capabilities: [], model_effort: "", pricing_rules: [] },
       ],
-    }));
+    });
     setRegisteredModelDraft("");
   }
 
@@ -814,9 +843,9 @@ export default function LlmProvidersForm() {
     };
   }
 
-  function addPricingRule(modelName: string) {
+  function addPricingRule(modelName: string, kind: LlmProviderPricingRule["kind"]) {
     setDraft((d) => ({ ...d, models: (d.models || []).map((model) => model.name !== modelName ? model : {
-      ...model, pricing_rules: [...(model.pricing_rules || []), newPricingRule("token")],
+      ...model, pricing_rules: [...(model.pricing_rules || []), newPricingRule(kind)],
     }) }));
   }
 
@@ -1661,6 +1690,9 @@ export default function LlmProvidersForm() {
     );
   }
 
+  const visibleLibraryModels = (draft.models || []).filter((model) =>
+    model.name.toLowerCase().includes(librarySearch.trim().toLowerCase()),
+  );
   const term = providerSearch.trim().toLowerCase();
   const matchesProvider = (provider: LlmProviderRow) =>
     [provider.id, provider.default_model, provider.base_url].some((value) => value?.toLowerCase().includes(term));
@@ -1727,7 +1759,7 @@ export default function LlmProvidersForm() {
                 <AiSectionHeader
                   icon={Cloud}
                   title="模型提供方"
-                  lead="管理云端服务商与本地 Ollama 接入。"
+                  lead="选一个提供方，再配置连接或管理模型。"
                 />
                 <div className="flex shrink-0 items-center gap-2 pt-0.5">
                   <Badge variant="outline">{doc.providers.length} 个</Badge>
@@ -1735,7 +1767,7 @@ export default function LlmProvidersForm() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="llm-provider-workspace__items grid grid-cols-2 gap-3 md:grid-cols-4">
+            <CardContent className="llm-provider-workspace__items grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {doc.providers.length ? (
                 <div className="llm-provider-workspace__list-tools">
                   <div className="relative">
@@ -1743,7 +1775,7 @@ export default function LlmProvidersForm() {
                     <Input type="search" className="pl-9" aria-label="搜索提供方" placeholder="搜索名称、模型或地址"
                       value={providerSearch} onChange={(event) => setProviderSearch(event.target.value)} />
                   </div>
-                  <Button type="button" size="sm" variant="outline" icon={Plus} disabled={saving} onClick={openAdd}>
+                  <Button type="button" size="sm" variant="secondary" icon={Plus} disabled={saving} onClick={openAdd}>
                     添加提供方
                   </Button>
                 </div>
@@ -1761,7 +1793,7 @@ export default function LlmProvidersForm() {
                   data-desktop-filtered={!matchesProvider(p)}
                   tabIndex={0}
                   className={cn(
-                    "llm-provider-workspace__row min-w-0 cursor-pointer overflow-hidden rounded-pallas-lg border-2 p-4 text-left transition-all",
+                    "llm-provider-workspace__row min-w-0 cursor-pointer overflow-hidden rounded-pallas-lg border p-4 text-left transition-colors",
                     editIndex === index && editing
                       ? "border-primary bg-primary/10"
                       : "border-pallas-border hover:border-primary/50",
@@ -1866,7 +1898,7 @@ export default function LlmProvidersForm() {
             </CardContent>
           </Card>
 
-          {editing || doc.providers.length > 0 ? <Card>
+          {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
               <CardContent className="flex min-h-60 items-center justify-center text-sm text-muted-foreground">
                 请选择提供方或点击添加。
@@ -1887,7 +1919,13 @@ export default function LlmProvidersForm() {
                       </CardDescription>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <Badge variant={draft.enabled ? "success" : "secondary"}>{draft.enabled ? "启用" : "停用"}</Badge>
+                      <Badge
+                        variant="outline"
+                        className="llm-provider-workspace__state"
+                        data-provider-state={draft.enabled ? "enabled" : "disabled"}
+                      >
+                        {draft.enabled ? "已启用" : "已停用"}
+                      </Badge>
                       {editIndex !== null ? (
                         <span className="llm-provider-workspace__editor-more">
                           <DropdownMenu>
@@ -1907,6 +1945,12 @@ export default function LlmProvidersForm() {
                 </CardHeader>
                 <CardContent className="space-y-4 text-sm">
                   {editErr ? <p className="text-destructive">{editErr}</p> : null}
+                  <Tabs value={providerView} onValueChange={(value) => setProviderView(value === "library" ? "library" : "connection")}>
+                    <TabsList aria-label="提供方配置视图" className="llm-model-library__tabs seg-tabs--accent">
+                      <TabsTrigger value="connection">连接配置</TabsTrigger>
+                      <TabsTrigger value="library">模型库</TabsTrigger>
+                    </TabsList>
+                    <TabsContent value="connection" forceMount hidden={providerView !== "connection"} className="space-y-4">
                   <div className="llm-provider-workspace__connection-guide">
                     {editIndex === null ? (
                       <p className="text-xs text-muted-foreground">填好地址和密钥后先测试连接，保存后再为任务分配模型。</p>
@@ -1922,8 +1966,9 @@ export default function LlmProvidersForm() {
                     </Button>
                   </div>
 
+                  <ProviderConnectionSection title="提供方">
                   <div className="space-y-2">
-                    <Label className="font-semibold">提供方类型</Label>
+                    <Label className="font-semibold">类型</Label>
                     <div className="flex gap-2">
                       <Button
                         type="button"
@@ -1960,14 +2005,15 @@ export default function LlmProvidersForm() {
                       </Button>
                     </div>
                     {draft.kind !== "local" ? (
-                      <div className="flex flex-wrap gap-2 pt-0.5">
+                      <div className="llm-provider-presets flex flex-wrap gap-1.5 pt-0.5" role="group" aria-label="服务商预设">
                         {LLM_PROVIDER_PRESETS.filter((p) => p.id !== "custom").map((p) => (
                           <Button
                             key={p.id}
                             type="button"
                             size="sm"
-                            className="h-8 rounded-full px-3 text-xs"
+                            className="llm-choice-control h-8 px-3 text-xs"
                             variant={selectedPreset === p.id ? "default" : "outline"}
+                            aria-pressed={selectedPreset === p.id}
                             onClick={() => applyPreset(p.id)}
                           >
                             {p.label}
@@ -1976,8 +2022,9 @@ export default function LlmProvidersForm() {
                         <Button
                           type="button"
                           size="sm"
-                          className="h-8 rounded-full px-3 text-xs"
+                          className="llm-choice-control h-8 px-3 text-xs"
                           variant={selectedPreset === "custom" ? "default" : "outline"}
+                          aria-pressed={selectedPreset === "custom"}
                           onClick={() => applyPreset("custom")}
                         >
                           自定义
@@ -2005,6 +2052,9 @@ export default function LlmProvidersForm() {
                     ) : null}
                   </div>
 
+                  </ProviderConnectionSection>
+
+                  <ProviderConnectionSection title="连接地址">
                   <div className="space-y-2">
                     <Label className="font-semibold" htmlFor="llm-provider-base">
                       {draft.kind === "local" ? "Ollama 地址" : "API 基础 URL"}
@@ -2048,8 +2098,10 @@ export default function LlmProvidersForm() {
                     ) : null}
                   </div>
 
+                  </ProviderConnectionSection>
+
                   {draft.kind !== "local" ? (
-                    <>
+                    <ProviderConnectionSection title="身份验证">
                       {!useEnvVar ? (
                         <div className="space-y-2">
                             <Label className="flex items-center gap-2 font-semibold">
@@ -2100,9 +2152,255 @@ export default function LlmProvidersForm() {
                           />
                         </div>
                       ) : null}
-                    </>
+                    </ProviderConnectionSection>
                   ) : null}
 
+                  {draft.kind !== "local" ? (
+                    <details className="llm-model-library__advanced llm-provider-form-group llm-provider-form-group--advanced">
+                      <summary className="llm-provider-form-group__heading"><ChevronDown className="size-3.5" aria-hidden />连接高级选项</summary>
+                    <div className="space-y-2">
+                      <Label className="font-semibold" htmlFor="llm-provider-request-method">
+                        请求方式
+                      </Label>
+                      <Select
+                        value={draft.request_method || "chat_completions"}
+                        onValueChange={(value) => setDraft((d) => ({ ...d, request_method: value }))}
+                      >
+                        <SelectTrigger id="llm-provider-request-method">
+                          <SelectValue placeholder="Chat Completions" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {LLM_PROVIDER_REQUEST_METHODS.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    </details>
+                  ) : null}
+                    </TabsContent>
+                    <TabsContent value="library" className="space-y-4">
+                    <div className="space-y-3">
+                      <div className="flex flex-wrap items-baseline justify-between gap-1">
+                        <h3 className="font-semibold">已注册模型 <Badge variant="outline">{draft.models?.length ?? 0} 个</Badge></h3>
+                        <p className="text-xs text-muted-foreground">当前提供方 · {draft.id || "未命名"}</p>
+                      </div>
+                      <div className="llm-model-library__toolbar">
+                        <Input type="search" aria-label="搜索已注册模型" placeholder="搜索已注册模型" value={librarySearch}
+                          onChange={(event) => setLibrarySearch(event.target.value)} />
+                        <AiModelSelect value={registeredModelDraft}
+                          options={modelDiscoveryOptionsForProvider(draft.id, [draft], { [draft.id]: models })}
+                          presetOptions={providerCommonModels(draft.id, [draft])}
+                          isFetching={modelsBusy} onDiscover={() => void refreshModels()}
+                          placeholder="选择或输入模型名以添加" onValueChange={registerProviderModel} />
+                      </div>
+                      {!draft.models?.length ? (
+                        <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型。可以输入已有模型名，也可以先从提供方拉取列表。</p>
+                      ) : null}
+                      {draft.models?.length && !visibleLibraryModels.length ? (
+                        <p className="llm-model-library__empty text-xs text-muted-foreground" role="status">没有匹配的已注册模型。</p>
+                      ) : null}
+                      {visibleLibraryModels.length > 0 && (
+                      <div className="llm-model-library__list-shell">
+                      <div className="llm-model-library__column-headings" aria-hidden="true">
+                        <span>模型 / 能力</span>
+                        <span>计费</span>
+                        <span>操作</span>
+                      </div>
+                      <ul aria-label="已注册模型" className="llm-model-library__list">
+                        {visibleLibraryModels.map((model) => {
+                          const isDefault = model.name === draft.default_model;
+                          const rules = model.pricing_rules || [];
+                          return (
+                            <li key={model.model_id || model.name} className="llm-model-library__row">
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  <span className="break-all font-mono text-xs font-medium">{model.name}</span>
+                                  {isDefault && <Badge variant="info">默认</Badge>}
+                                </div>
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                  {(model.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") || "未单独设置能力"}
+                                  {model.model_effort ? ` · ${LLM_PROVIDER_MODEL_EFFORTS.find((item) => item.id === model.model_effort)?.label ?? model.model_effort}` : ""}
+                                </p>
+                              </div>
+                              <p className="min-w-0 break-words text-xs text-muted-foreground">
+                                <span className="sr-only">计费：</span>
+                                {rules.length > 1 ? `${rules.length} 条价格规则` : rules[0] ? formatPricingRuleSummary(rules[0], doc.routing.cost_currency || "") : "未单独配置价格"}
+                              </p>
+                              <Dialog>
+                                <DialogTrigger asChild>
+                                  <Button type="button" variant="outline" size="sm" icon={Pencil} aria-label={`编辑模型 ${model.name}`}>编辑</Button>
+                                </DialogTrigger>
+                                <DialogContent className="llm-model-library__dialog llm-model-library__dialog--price-sequence">
+                                  <DialogHeader className="llm-model-library__dialog-header">
+                                    <p aria-hidden="true" className="llm-model-library__dialog-kicker">模型库 <span aria-hidden="true">/</span> {draft.id}</p>
+                                    <DialogTitle className="llm-model-library__dialog-title">
+                                      <span className="sr-only">编辑模型：</span>{model.name}
+                                    </DialogTitle>
+                                    <DialogDescription>更改暂存在草稿，返回模型库后保存提供方才会生效。</DialogDescription>
+                                  </DialogHeader>
+                                  <div className="min-h-0 space-y-3 overflow-y-auto px-0.5 py-1">
+                                    <div className="llm-model-library__editor-grid">
+                                      <section aria-label="模型信息与能力" className="llm-model-library__setting-group">
+                                        <div className="llm-model-library__dialog-context llm-model-price-sequence__heading">
+                                          <h4>模型</h4>
+                                          {isDefault ? <Badge variant="info">默认调用模型</Badge> : (
+                                            <Button type="button" variant="ghost" size="sm" onClick={() => setDraft((d) => ({ ...d, default_model: model.name }))}>设为默认</Button>
+                                          )}
+                                        </div>
+                                        <dl className="llm-model-price-sequence__identity">
+                                          <dt>提供方</dt><dd>{draft.id}</dd>
+                                          <dt>模型标识符</dt><dd className="font-mono">{model.name}</dd>
+                                        </dl>
+                                        <h4 className="llm-model-price-sequence__heading">模型能力</h4>
+                                        <div className="space-y-2">
+                                          <Label className="text-xs font-semibold">支持的输入</Label>
+                                          <div className="flex flex-wrap gap-1.5">
+                                            {LLM_PROVIDER_CAPABILITIES_EDITABLE.map((cap) => {
+                                              const active = (model.capabilities || []).includes(cap.id);
+                                              return (
+                                                <Button
+                                                  key={cap.id}
+                                                  type="button"
+                                                  size="sm"
+                                                  className="llm-model-library__capability"
+                                                  variant={active ? "default" : "outline"}
+                                                  aria-pressed={active}
+                                                  onClick={() => setRegisteredModelCapability(model.name, cap.id)}
+                                                >
+                                                  <Check className="llm-model-library__capability-check" aria-hidden />
+                                                  {cap.label}
+                                                </Button>
+                                              );
+                                            })}
+                                          </div>
+                                          <p className="text-xs text-muted-foreground">{(model.capabilities || []).length
+                                            ? "此模型使用上面的能力设置。"
+                                            : `未单独指定，沿用提供方${(draft.capabilities || []).length ? "：" + (draft.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") : "默认设置"}。`}</p>
+                                        </div>
+                                        <details className="llm-model-library__advanced llm-model-library__rule">
+                                          <summary><ChevronDown className="size-3.5" aria-hidden />进阶参数
+                                            {model.model_effort ? <span className="text-muted-foreground">· 思考强度已单独设置</span> : null}
+                                          </summary>
+                                          <div className="space-y-2">
+                                            <Label className="text-xs font-semibold">模型思考强度</Label>
+                                            <Select
+                                              value={model.model_effort || "default"}
+                                              onValueChange={(value) => setRegisteredModelEffort(model.name, value)}
+                                            >
+                                              <SelectTrigger className="h-8 text-xs" aria-label="模型思考强度">
+                                                <SelectValue placeholder="沿用提供方" />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                {LLM_PROVIDER_MODEL_EFFORTS.map((item) => (
+                                                  <SelectItem key={item.id || "default"} value={item.id || "default"}>
+                                                    {item.id ? item.label : `沿用提供方${draft.model_effort ? "：" + (LLM_PROVIDER_MODEL_EFFORTS.find((preset) => preset.id === draft.model_effort)?.label ?? draft.model_effort) : "默认"}`}
+                                                  </SelectItem>
+                                                ))}
+                                              </SelectContent>
+                                            </Select>
+                                          </div>
+                                        </details>
+                                      </section>
+                                      <section aria-label="计费规则" className="llm-model-library__setting-group">
+                                        <div className="llm-model-library__price-heading llm-model-price-sequence__heading">
+                                          <div>
+                                            <h4>价格</h4>
+                                          </div>
+                                          <DropdownMenu>
+                                            <DropdownMenuTrigger asChild>
+                                              <Button type="button" size="sm" variant="outline" icon={Plus}>添加价格</Button>
+                                            </DropdownMenuTrigger>
+                                            <DropdownMenuContent align="end">
+                                              <DropdownMenuItem onSelect={() => addPricingRule(model.name, "token")}>按 Token 添加</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => addPricingRule(model.name, "per_request")}>按次添加</DropdownMenuItem>
+                                            </DropdownMenuContent>
+                                          </DropdownMenu>
+                                        </div>
+                                        {!rules.length && <p className="llm-model-library__empty text-xs text-muted-foreground">还没有单独的价格规则。可按 Token 或按次添加。</p>}
+                                        {rules.map((rule, index) => {
+                                          const priceCurrency = normalizeDrawCostCurrency(doc.routing.cost_currency);
+                                          const timeRanges = rangesOf(rule);
+                                          const hasTokenLimit = Boolean(rule.input_tokens_min || rule.input_tokens_max);
+                                          const hasCondition = hasTokenLimit || timeRanges.length > 0;
+                                          const basisId = `llm-price-${formPriceHintId}-${encodeURIComponent(model.name)}-${index}`;
+                                          return (
+                                          <section key={rule.id} className="llm-model-library__price-rule text-xs text-muted-foreground" aria-label={`价格规则 ${index + 1}`}>
+                                            <div className="llm-model-price-rule__head">
+                                              <div className="llm-model-price-rule__identity">
+                                                <span className="llm-model-price-sequence__rule-title font-medium text-foreground">
+                                                  {hasCondition ? "条件价格" : "默认价格"}
+                                                </span>
+                                                <Select value={rule.kind} onValueChange={(value) => setPricingRuleKind(model.name, rule.id, value as LlmProviderPricingRule["kind"])}>
+                                                <SelectTrigger aria-label={`规则 ${index + 1} 计费方式`} className="h-8 min-w-0 w-28 text-xs"><SelectValue /></SelectTrigger>
+                                                <SelectContent><SelectItem value="token">按 Token</SelectItem><SelectItem value="per_request">按次</SelectItem></SelectContent>
+                                              </Select>
+                                              </div>
+                                              <Button type="button" size="sm" variant="ghost" className="llm-model-price-rule__remove h-7 px-2 text-xs" icon={Trash2} aria-label={`删除价格规则 ${index + 1}`} onClick={() => removePricingRule(model.name, rule.id)}>删除</Button>
+                                            </div>
+                                            <p id={basisId} className="llm-model-price-basis">
+                                              {rule.kind === "per_request" ? "按每次请求计价" : "按每百万 Token 计价"}
+                                              {!priceCurrency ? " · 未设置币种" : ""}
+                                            </p>
+                                            {rule.kind === "per_request" ? (
+                                              <ModelPriceField currency={priceCurrency} basisId={basisId} label="每次请求单价" value={rule.price_per_request} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_per_request", value)} />
+                                            ) : (
+                                              <div className="grid grid-cols-2 gap-2">
+                                                <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.prompt} value={rule.price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_in", value)} />
+                                                <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.completion} value={rule.price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_out", value)} />
+                                              </div>
+                                            )}
+                                            {rule.kind === "token" ? (
+                                              <details className="llm-model-library__advanced llm-model-library__rule">
+                                                <summary><ChevronDown className="size-3.5" aria-hidden />缓存计价
+                                                  {(rule.cache_price_in || rule.cache_price_out) ? "（已设置）" : ""}
+                                                </summary>
+                                                <div className="grid grid-cols-2 gap-2">
+                                                  <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.cacheRead} value={rule.cache_price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_in", value)} />
+                                                  <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.cacheWrite} value={rule.cache_price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_out", value)} />
+                                                </div>
+                                              </details>
+                                            ) : null}
+                                            <details className="llm-model-library__advanced llm-model-library__rule">
+                                              <summary>
+                                                <ChevronDown className="size-3.5" aria-hidden />
+                                                分时与适用条件
+                                                <span className="llm-model-price-sequence__hint">
+                                                  {timeRanges.length ? `${timeRanges.length} 个时段` : "全天"}
+                                                  {hasTokenLimit ? " · 有输入长度限制" : ""}
+                                                </span>
+                                              </summary>
+                                              <div className="grid grid-cols-2 gap-2">
+                                              <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_min || ""} placeholder="最少输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_min", parseModelPrice(event.target.value))} />
+                                              <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_max || ""} placeholder="最多输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_max", parseModelPrice(event.target.value))} />
+                                            </div>
+                                              <p className="text-xs">不填输入长度或时段，对应条件不限。</p>
+                                              <DailyRangesEditor ranges={timeRanges} onChange={(ranges) => setPricingRuleRanges(model.name, rule.id, ranges)} />
+                                            </details>
+                                          </section>
+                                          );
+                                        })}
+                                      </section>
+                                    </div>
+                                  </div>
+                                  <DialogFooter className="llm-model-library__dialog-footer">
+                                    <DialogClose asChild>
+                                      <Button type="button" size="sm" variant="ghost" icon={Trash2} disabled={isDefault}
+                                        onClick={() => removeRegisteredProviderModel(model.name)}>从模型库移除</Button>
+                                    </DialogClose>
+                                    <DialogClose asChild><Button type="button" size="sm" variant="outline">返回模型库</Button></DialogClose>
+                                  </DialogFooter>
+                                </DialogContent>
+                              </Dialog>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                      </div>
+                      )}
+                    </div>
                   <div className="space-y-2">
                     <Label className="flex items-center gap-2 font-semibold" htmlFor="llm-provider-model">
                       <Server className="size-4" />
@@ -2120,155 +2418,12 @@ export default function LlmProvidersForm() {
                     />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label className="font-semibold">已注册模型</Label>
-                    <p className="text-xs text-muted-foreground">任务编排的“常用”会优先展示这里的模型。</p>
-                    <div className="space-y-1.5">
-                      {(draft.models || []).map((model) => {
-                        const modelKey = model.model_id || model.name;
-                        const collapsed = collapsedModels[modelKey] !== false;
-                        return <div key={modelKey} className="space-y-1.5 rounded border border-pallas-border/70 px-2.5 py-2">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="min-w-0 truncate font-mono text-xs">{model.name}</span>
-                            <div className="flex shrink-0 items-center gap-1">
-                              <TooltipProvider delayDuration={200}>
-                                <Tooltip>
-                                  <TooltipTrigger asChild>
-                                    <Button
-                                      type="button"
-                                      size="icon"
-                                      variant="ghost"
-                                      className="h-7 w-7"
-                                      icon={collapsed ? ChevronDown : ChevronUp}
-                                      aria-label={collapsed ? `展开 ${model.name}` : `收起 ${model.name}`}
-                                      onClick={() => setCollapsedModels((current) => ({ ...current, [modelKey]: !collapsed }))}
-                                    />
-                                  </TooltipTrigger>
-                                  <TooltipContent>{collapsed ? "展开模型配置" : "收起模型配置"}</TooltipContent>
-                                </Tooltip>
-                              </TooltipProvider>
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="ghost"
-                                className="h-7 px-2"
-                                icon={Trash2}
-                                onClick={() => removeRegisteredProviderModel(model.name)}
-                              >
-                                删除模型
-                              </Button>
-                            </div>
-                          </div>
-                          {collapsed ? (
-                            <div className="space-y-1 text-xs text-muted-foreground">
-                              <p>
-                                能力：{(model.capabilities || []).length
-                                  ? (model.capabilities || [])
-                                      .map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap)
-                                      .join("、")
-                                  : "未设置"}
-                                {model.model_effort ? `；思考：${LLM_PROVIDER_MODEL_EFFORTS.find((item) => item.id === model.model_effort)?.label ?? model.model_effort}` : ""}
-                              </p>
-                              {(model.pricing_rules || []).length ? (
-                                (model.pricing_rules || []).map((rule) => (
-                                  <p key={rule.id} className="truncate font-mono">
-                                    {formatPricingRuleSummary(rule)}
-                                  </p>
-                                ))
-                              ) : (
-                                <p>未配置价格条件</p>
-                              )}
-                            </div>
-                          ) : <>
-                          <div className="grid gap-3 rounded bg-pallas-muted/20 p-2.5 sm:grid-cols-[minmax(0,1fr)_minmax(180px,0.8fr)]">
-                            <div className="space-y-2">
-                              <Label className="text-xs font-semibold">模型支持能力</Label>
-                              <div className="flex flex-wrap gap-1.5">
-                                {LLM_PROVIDER_CAPABILITIES_EDITABLE.map((cap) => {
-                                  const active = (model.capabilities || []).includes(cap.id);
-                                  return (
-                                    <Button
-                                      key={cap.id}
-                                      type="button"
-                                      size="sm"
-                                      className="h-8 px-2.5 text-xs"
-                                      variant={active ? "default" : "outline"}
-                                      onClick={() => setRegisteredModelCapability(model.name, cap.id)}
-                                    >
-                                      {cap.label}
-                                    </Button>
-                                  );
-                                })}
-                              </div>
-                              <p className="text-xs text-muted-foreground">未勾选图像时，含图消息会改用文字描述。</p>
-                            </div>
-                            <div className="space-y-2">
-                              <Label className="text-xs font-semibold">模型思考强度</Label>
-                              <Select
-                                value={model.model_effort || "default"}
-                                onValueChange={(value) => setRegisteredModelEffort(model.name, value)}
-                              >
-                                <SelectTrigger className="h-8 text-xs">
-                                  <SelectValue placeholder="默认" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                  {LLM_PROVIDER_MODEL_EFFORTS.map((item) => (
-                                    <SelectItem key={item.id || "default"} value={item.id || "default"}>
-                                      {item.label}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          </div>
-                          {(model.pricing_rules || []).map((rule) => (
-                            <div key={rule.id} className="space-y-2 rounded bg-pallas-muted/20 p-2 text-xs text-muted-foreground">
-                              <div className="flex items-center justify-between gap-2">
-                                <Select value={rule.kind} onValueChange={(value) => setPricingRuleKind(model.name, rule.id, value as LlmProviderPricingRule["kind"])}>
-                                  <SelectTrigger className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
-                                  <SelectContent><SelectItem value="token">按 Token</SelectItem><SelectItem value="per_request">按次</SelectItem></SelectContent>
-                                </Select>
-                                <Button type="button" size="sm" variant="ghost" className="h-7 px-2 text-xs" icon={Trash2} onClick={() => removePricingRule(model.name, rule.id)}>删除</Button>
-                              </div>
-                              {rule.kind === "per_request" ? (
-                                <DecimalPriceInput className="h-8 font-mono text-xs" value={rule.price_per_request} placeholder="每次费用" onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_per_request", value)} />
-                              ) : (
-                                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                                  <ModelPriceField label={AI_TOKEN_METRIC_LABELS.prompt} value={rule.price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_in", value)} />
-                                  <ModelPriceField label={AI_TOKEN_METRIC_LABELS.completion} value={rule.price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_out", value)} />
-                                  <ModelPriceField label={AI_TOKEN_METRIC_LABELS.cacheRead} value={rule.cache_price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_in", value)} />
-                                  <ModelPriceField label={AI_TOKEN_METRIC_LABELS.cacheWrite} value={rule.cache_price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_out", value)} />
-                                </div>
-                              )}
-                              <div className="grid grid-cols-2 gap-2">
-                                <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_min || ""} placeholder="输入 >=（可空）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_min", parseModelPrice(event.target.value))} />
-                                <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_max || ""} placeholder="输入 <=（可空）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_max", parseModelPrice(event.target.value))} />
-                              </div>
-                              <DailyRangesEditor ranges={rangesOf(rule)} onChange={(ranges) => setPricingRuleRanges(model.name, rule.id, ranges)} />
-                            </div>
-                          ))}
-                          <Button type="button" size="sm" variant="outline" className="h-8" icon={Plus} onClick={() => addPricingRule(model.name)}>添加价格条件</Button>
-                          </>}
-                        </div>
-                      })}
-                    </div>
-                    <div>
-                      <AiModelSelect
-                        value={registeredModelDraft}
-                        options={modelDiscoveryOptionsForProvider(draft.id, [draft], { [draft.id]: models })}
-                        presetOptions={providerCommonModels(draft.id, [draft])}
-                        isFetching={modelsBusy}
-                        onDiscover={() => void refreshModels()}
-                        placeholder="选择或输入模型名，选中后即加入已注册模型"
-                        onValueChange={registerProviderModel}
-                      />
-                    </div>
-                  </div>
-
+                    <details className="llm-model-library__advanced">
+                      <summary><ChevronDown className="size-3.5" aria-hidden />提供方默认设置</summary>
                   <div className="space-y-2">
                     <Label className="flex items-center gap-2 font-semibold">
                       <span className="inline-flex size-4 items-center justify-center text-xs font-semibold">✦</span>
-                       Provider 默认设置：支持能力
+                       默认模型支持能力
                     </Label>
                     <div className="flex flex-wrap gap-2">
                       {LLM_PROVIDER_CAPABILITIES_EDITABLE.map((cap) => {
@@ -2278,8 +2433,9 @@ export default function LlmProvidersForm() {
                             key={cap.id}
                             type="button"
                             size="sm"
-                            className="h-8 rounded-full px-3 text-xs"
+                            className="llm-choice-control h-8 px-3 text-xs"
                             variant={active ? "default" : "outline"}
+                            aria-pressed={active}
                             onClick={() => toggleCapability(cap.id)}
                           >
                             {cap.label}
@@ -2294,7 +2450,7 @@ export default function LlmProvidersForm() {
 
                   <div className="space-y-2">
                     <Label className="font-semibold" htmlFor="llm-provider-effort">
-                       Provider 默认设置：思考强度
+                       默认模型思考强度
                     </Label>
                     <Select
                       value={draft.model_effort || "default"}
@@ -2327,28 +2483,9 @@ export default function LlmProvidersForm() {
                     ) : null}
                   </div>
 
-                  {draft.kind !== "local" ? (
-                    <div className="space-y-2">
-                      <Label className="font-semibold" htmlFor="llm-provider-request-method">
-                        请求方式
-                      </Label>
-                      <Select
-                        value={draft.request_method || "chat_completions"}
-                        onValueChange={(value) => setDraft((d) => ({ ...d, request_method: value }))}
-                      >
-                        <SelectTrigger id="llm-provider-request-method">
-                          <SelectValue placeholder="Chat Completions" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {LLM_PROVIDER_REQUEST_METHODS.map((item) => (
-                            <SelectItem key={item.id} value={item.id}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  ) : null}
+                    </details>
+                    </TabsContent>
+                  </Tabs>
 
                   {embeddingReferenceReviewRequired ? (
                     <p className="mb-3 w-full rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium">
@@ -2380,6 +2517,7 @@ export default function LlmProvidersForm() {
                       type="button"
                       variant="outline"
                       size="sm"
+
                       icon={X}
                       iconMotion="close"
                       onClick={() => {
@@ -2391,6 +2529,7 @@ export default function LlmProvidersForm() {
                     <Button
                       type="button"
                       size="sm"
+
                       icon={Save}
                       iconMotion="scale"
                       disabled={saving || embeddingReferenceReviewRequired}
