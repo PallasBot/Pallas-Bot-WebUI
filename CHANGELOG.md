@@ -8,18 +8,31 @@
 
 ### 更新公告
 
-- 需要 Bot 支持独立 DeepSeek 搜索后端（配套 Bot 改动）；请勿只升控制台
-- 数据库后端支持选择 SQLite（单机；需 Bot 支持 SQLite 单机后端，保存后重启生效）
-- 「联网搜索」配置分组补齐 Keenable、DeepSeek Search API 与兼容接口配置
+- 需要 Bot commit `5188c12b4b2f72df50ec89343a2628db4f6562d0` 及以上（Bot v4.4.7 已包含）；旧版 Bot 请勿只升控制台
+- AI 观测重整导航和概览；Token、请求次数、费用可按任务、模型或提供方查看
+- 模型配置拆分连接与模型库，优化计费规则和任务编排的编辑布局
+- 插件列表改为单列，可在配置窗口快速切换插件；桌面插件商店简化操作
+- 统一按钮层级、控件圆角和键盘焦点；改善手机导航、工具条和首屏加载
+- 数据库可选单机 SQLite，保存后重启生效；联网搜索补齐 DeepSeek 和 Keenable 配置
 
 ### Added
 
 * feat(config): 支持 DeepSeek 搜索密钥配置
 * feat(db): 数据库后端支持选择 SQLite
+* feat(plugins): 支持在配置窗口快速切换插件
+* feat(ai): 重整观测导航与用量统计分组
 
 ### Fixed
 
 * fix(config): 联网搜索分组补齐 Keenable 搜索密钥
+* fix(deps): 更新安全审计告警依赖
+
+### Changed
+
+* perf(webui): 加快页面首屏与路由切换
+* feat(store): 简化桌面插件商店操作
+* feat(ai): 优化任务编排、模型计费设置与编辑布局
+* style(ui): 统一共用控件圆角、键盘焦点与按钮层级
 
 ## [0.9.35] - 2026-12-14
 
