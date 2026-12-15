@@ -86,22 +86,16 @@ npm run dist:linux
 
 产物输出到 `desktop/release/`。Windows 同时产出 NSIS 安装器和便携版 exe，macOS 使用 DMG，Linux 提供 AppImage 与 deb。正式分发前需要按平台配置签名/公证，并确认 `autoLaunch` 只在 Windows/macOS 调用系统登录项 API。
 
-## Windows 安装器（一键准备后端）
+## Windows 安装与首次启动
 
-Windows NSIS 安装器在复制桌面壳后，会调用 `installer/bootstrap.ps1`（通过 Electron 的 Node 模式运行 `installer/bootstrap.cjs`）自动准备后端。安装过程中新增「数据库」选择页：
+NSIS 安装器只安装桌面应用。首次打开时，如果默认本机控制台未连接且无可用后端，应用内会显示「设置本地后端」。已有健康控制台直接打开；已配置的本地后端照常复用，不会重复设置。便携版、macOS/Linux 和自定义控制台连接不会弹出设置，也不会下载后端，可选择已有安装目录。
 
-- **使用本机 SQLite（单机推荐，默认）**：Bot 使用本地数据文件，不下载或安装数据库服务，无需填写连接信息。
-- **连接已有 PostgreSQL**：填写可连接实例的主机、端口（默认 `5432`）、用户名、密码和数据库名，生成 `[bootstrap.postgres]` 配置。
-- **连接已有 MongoDB（兼容旧版数据）**：填写已有实例的连接信息（默认端口 `27017`），生成 `[bootstrap.mongo]` 配置。
+- **本机 SQLite（单机推荐，默认）**：数据保存在本机，不需要安装数据库服务。
+- **已有 PostgreSQL**：填写已经运行的实例，默认端口 `5432`。
+- **已有 MongoDB**：填写已经运行的实例，默认端口 `27017`。
 
-安装器不会安装 PostgreSQL 或 MongoDB 服务；这两个选项只写入连接配置。已有 `config/pallas.toml` 时跳过该页并保留原配置。
+点击「准备并启动」后，应用才会联网从 GitHub 获取 Pallas-Bot 和 uv，执行 `uv sync --extra perf` 准备 Python 和依赖，随后启动本地后端。SQLite 需要所用的 Pallas-Bot Release 已包含单机 SQLite 支持。应用不会安装 PostgreSQL 或 MongoDB 服务，也不会替用户接入协议端。
 
-准备步骤：
+后端和运行工具位于 `%LOCALAPPDATA%\PallasBot`。首次准备会生成安装清单及缺失的 `backend/config/pallas.toml`（监听 `127.0.0.1:8088`），不会覆盖已有配置或数据。若准备失败，可从「打开日志」查看 `install.log`，修复后在应用内重试，无需重装。卸载桌面应用不会删除后端、配置或数据。
 
-1. 从 GitHub 下载最新 `PallasBot/Pallas-Bot` Release 的 `pallas-bot-*.tar.gz` 部署包，解压到 `%LOCALAPPDATA%\PallasBot\backend`。
-2. 下载 uv 到 `%LOCALAPPDATA%\PallasBot\tools\uv`，执行 `uv sync --extra perf`（由 uv 准备 Python 3.12 与项目依赖）。
-3. 首次安装时按所选数据库生成 `backend/config/pallas.toml`：监听 `127.0.0.1:8088`、空 `superusers`；不会覆盖已有配置或 `data/`。选择 SQLite 时需要所用 Pallas-Bot Release 已包含单机 SQLite 后端。
-4. 写入安装清单 `%LOCALAPPDATA%\PallasBot\install.json`（`installDir`/`command`/`args`），并合并写入 Electron `settings.json`（`%APPDATA%\pallas-bot-desktop\settings.json`），壳启动后据此自动拉起 `uv run pallas daemon`。
-5. 安装器会保留已有后端目录、配置与数据，重复运行只补齐缺失的 uv 或环境；卸载不会删除 `%LOCALAPPDATA%\PallasBot`。
-
-安装阶段需要联网访问 GitHub 与 PyPI；失败详情写入 `%APPDATA%\pallas-bot-desktop\logs\install.log`，修复网络后重新运行安装器即可。可用环境变量 `PALLAS_BOT_VERSION`、`PALLAS_BOT_SHA256`、`PALLAS_UV_VERSION` 固定版本或校验值，`UV_DEFAULT_INDEX` 指定 Python 包索引；脚本化调用也可用 `PALLAS_DB_BACKEND`、`PALLAS_DB_HOST`、`PALLAS_DB_PORT`、`PALLAS_DB_USER`、`PALLAS_DB_PASSWORD`、`PALLAS_DB_NAME` 指定数据库。协议端接入仍需单独准备。便携版 exe 不会执行安装阶段引导；macOS/Linux 打包产物也暂未内置，可在壳内手动选择已有后端目录。
+可用环境变量 `PALLAS_BOT_VERSION`、`PALLAS_BOT_SHA256`、`PALLAS_UV_VERSION` 固定下载版本或校验值，`UV_DEFAULT_INDEX` 指定 Python 包索引。

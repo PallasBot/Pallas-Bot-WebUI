@@ -323,7 +323,10 @@ test("rerunning after an interrupted dependency sync repairs a partial venv", { 
     },
   })), /simulated interrupted download/);
   assert.equal(fs.existsSync(layout.manifestPath), false);
-  const originalConfig = fs.readFileSync(configPath, "utf8");
+  assert.equal(fs.existsSync(configPath), false);
+  const originalConfig = "# existing safe config on retry\n";
+  fs.mkdirSync(path.dirname(configPath), { recursive: true });
+  fs.writeFileSync(configPath, originalConfig);
   const priorRequests = server.requests.length;
 
   await bootstrap.runInstall(installOptions(home, server.base, {

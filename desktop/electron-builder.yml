@@ -9,12 +9,7 @@ files:
   - loading.html
   - lib/**/*
   - assets/**/*
-extraResources:
-  - from: installer
-    to: installer
-    filter:
-      - bootstrap.cjs
-      - bootstrap.ps1
+  - installer/bootstrap.cjs
 win:
   target:
     - nsis

@@ -9,7 +9,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test tests/*.test.cjs",
-    "check": "node --check main.cjs && node --check preload.cjs && node --check lib/config.cjs && node --check lib/backend.cjs && node --check lib/detect.cjs && node --check installer/bootstrap.cjs",
+    "check": "node --check main.cjs && node --check preload.cjs && node --check lib/config.cjs && node --check lib/backend.cjs && node --check lib/detect.cjs && node --check lib/first-run.cjs && node --check installer/bootstrap.cjs",
     "pack": "electron-builder --dir",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",

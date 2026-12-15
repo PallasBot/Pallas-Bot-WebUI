@@ -20,6 +20,11 @@ const host = {
   },
 };
 
+// Setup credentials are only accepted from the packaged local loading page.
+if (process.isMainFrame && location.protocol === "file:" && location.pathname.endsWith("/loading.html")) {
+  host.setupLocal = (choice) => ipcRenderer.invoke("desktop:setup-local", choice);
+}
+
 contextBridge.exposeInMainWorld("pallasDesktopHost", host);
 
 window.addEventListener("DOMContentLoaded", () => {

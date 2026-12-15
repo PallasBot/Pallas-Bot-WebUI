@@ -170,6 +170,7 @@ function resolveConfig({
     backendArgs,
     backendCwd,
     autoStartBackend,
+    localBackendOverride: Boolean(env.PALLAS_BOT_HOME || env.PALLAS_INSTALL_MANIFEST),
     closeToTray,
     disableTray,
     autoLaunch,

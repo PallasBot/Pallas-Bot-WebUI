@@ -573,7 +573,7 @@ function readDbChoice({ env = process.env, log = () => {} } = {}) {
 function minimalPallasConfig(choice = { backend: "sqlite" }) {
   const backend = normalizeDbBackend(choice.backend);
   const lines = [
-    "# 由 Pallas-Bot 安装器生成的配置；接入协议端后请按需修改 superusers 等配置。",
+    "# 由 Pallas-Bot 桌面应用生成的配置；接入协议端后请按需修改 superusers 等配置。",
     "[bootstrap]",
     'host = "127.0.0.1"',
     "port = 8088",
@@ -695,6 +695,8 @@ async function runInstall(options = {}) {
   const layout = options.layout || resolveLayout({ platform, env, homeDir });
   const log = options.log || createLogger(layout.logFile);
 
+  const onStage = options.onStage || (() => {});
+  onStage("backend");
   log(`开始准备 Pallas-Bot 单机环境（${platform}/${arch}）`);
   fs.mkdirSync(layout.baseDir, { recursive: true });
 
@@ -707,7 +709,7 @@ async function runInstall(options = {}) {
   const reusedExisting = state === "existing";
   const configPath = path.join(layout.backendDir, "config", "pallas.toml");
   const writeInitialConfig = !reusedExisting || !fs.existsSync(configPath);
-  const dbChoice = writeInitialConfig ? readDbChoice({ env, log }) : null;
+  const dbChoice = writeInitialConfig ? (options.dbChoice || readDbChoice({ env, log })) : null;
 
   let releaseTag = "";
   if (reusedExisting) {
@@ -718,9 +720,6 @@ async function runInstall(options = {}) {
           "该 Pallas-Bot 后端尚未包含单机 SQLite 支持，无法写入 SQLite 配置；请选择 PostgreSQL/MongoDB 或更新后端目录",
         );
       }
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, minimalPallasConfig(dbChoice), "utf8");
-      log(`已为已有后端生成 ${dbChoice.backend} 配置：${configPath}`);
     }
   } else {
     const release = await resolvePallasRelease({
@@ -748,7 +747,7 @@ async function runInstall(options = {}) {
       if (!root) {
         throw new Error("部署包内容缺少 pyproject.toml 与 pallas/ 目录，无法安装");
       }
-      if (dbChoice.backend === "sqlite" && !hasSqliteSupport(root)) {
+      if (dbChoice.backend === "sqlite" && !fs.existsSync(path.join(root, "config", "pallas.toml")) && !hasSqliteSupport(root)) {
         throw new Error(
           `Release [${release.tag}] 尚未包含单机 SQLite 后端（缺少 pallas/core/foundation/db/sqlite_storage.py）；` +
             "请发布包含该能力的版本，或用 PALLAS_BOT_VERSION 指定已包含的版本",
@@ -761,15 +760,9 @@ async function runInstall(options = {}) {
       fs.rmSync(stagingDir, { recursive: true, force: true });
     }
 
-    if (fs.existsSync(configPath)) {
-      log(`已存在配置文件，保留不覆盖：${configPath}`);
-    } else {
-      fs.mkdirSync(path.dirname(configPath), { recursive: true });
-      fs.writeFileSync(configPath, minimalPallasConfig(dbChoice), "utf8");
-      log(`已生成 ${dbChoice.backend} 配置：${configPath}`);
-    }
   }
 
+  onStage("uv");
   const uvPath = await ensureUv({
     layout,
     platform,
@@ -784,6 +777,7 @@ async function runInstall(options = {}) {
   });
 
   const syncPending = path.join(layout.baseDir, ".dependency-sync-pending");
+  onStage("dependencies");
   const needsSync = !reusedExisting
     || !fs.existsSync(path.join(layout.backendDir, ".venv"))
     || fs.existsSync(syncPending);
@@ -796,6 +790,17 @@ async function runInstall(options = {}) {
     log("复用已有的后端依赖环境");
   }
 
+  onStage("configure");
+  if (dbChoice) {
+    fs.mkdirSync(path.dirname(configPath), { recursive: true });
+    try {
+      fs.writeFileSync(configPath, minimalPallasConfig(dbChoice), { encoding: "utf8", flag: "wx", mode: 0o600 });
+      log(`已生成 ${dbChoice.backend} 配置：${configPath}`);
+    } catch (error) {
+      if (error.code !== "EEXIST") throw error;
+      log(`已存在配置文件，保留不覆盖：${configPath}`);
+    }
+  }
   const manifest = writeManifestFile(layout.manifestPath, { uvPath, backendDir: layout.backendDir, log });
   const settings = writeSettingsFile(layout.settingsPath, {
     uvPath,

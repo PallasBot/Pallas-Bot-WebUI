@@ -13,6 +13,9 @@ const {
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
+const { pathToFileURL } = require("node:url");
+const { STAGES, canOfferSetup, installedWindows, scrubSetupLog, trustedSetupSender, validateSetupChoice } = require("./lib/first-run.cjs");
+const { createLogger, findUvBinary, resolveLayout, runInstall } = require("./installer/bootstrap.cjs");
 const { resolveConfig, updateSettingsFile } = require("./lib/config.cjs");
 const { createBackendManager } = require("./lib/backend.cjs");
 const {
@@ -23,6 +26,7 @@ const {
 
 const APP_NAME = "Pallas-Bot";
 const LOADING_PAGE = path.join(__dirname, "loading.html");
+const LOADING_URL = pathToFileURL(LOADING_PAGE).href;
 const LOGO_PATH = path.join(__dirname, "assets", "icon.png");
 
 let config = null;
@@ -40,6 +44,32 @@ let shutdownInProgress = false;
 let detection = null;
 let detectionAttempted = false;
 let autoDetectedCommand = false;
+let installLayout = null;
+let setup = null;
+let setupTask = null;
+
+function setSetup(next) {
+  setup = next;
+  sendStatus();
+}
+
+function setupPending() {
+  return installLayout && [".desktop-setup-pending", ".dependency-sync-pending"]
+    .some((name) => fs.existsSync(path.join(installLayout.baseDir, name)));
+}
+
+function defaultConfigExists() {
+  return installLayout && fs.existsSync(path.join(installLayout.backendDir, "config", "pallas.toml"));
+}
+
+function setupAllowed() {
+  return canOfferSetup({
+    installed: Boolean(installLayout),
+    config,
+    connected: consoleReady,
+    detected: detection?.backendDir,
+  });
+}
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}`;
@@ -61,7 +91,7 @@ function sendStatus() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const webContents = mainWindow.webContents;
   if (webContents.isDestroyed()) return;
-  webContents.send("desktop:backend-status", buildStatus());
+  if (webContents.getURL() === LOADING_URL) webContents.send("desktop:backend-status", buildStatus());
   if (tray && trayMenuDirty) {
     trayMenuDirty = false;
     updateTrayMenu();
@@ -97,6 +127,7 @@ function buildStatus(extra = {}) {
     logDir,
     logFile,
     closeToTray: config?.closeToTray ?? false,
+    ...(setup ? { setup } : {}),
     ...extra,
   };
 }
@@ -119,12 +150,24 @@ function setupBackendManager() {
 async function resolveDetectedBackend({ explicitCwd = config.backendCwd, force = false } = {}) {
   if (detectionAttempted && !force) return detection;
   detectionAttempted = true;
-  const found = detectBackendInstallation({
+  let found = detectBackendInstallation({
     platform: process.platform,
     env: process.env,
     homeDir: os.homedir(),
     explicitCwd: explicitCwd || "",
   });
+  if (found && !explicitCwd && !config.backendCommand && !config.localBackendOverride && setupPending() &&
+      path.resolve(found.backendDir).toLowerCase() === path.resolve(installLayout.backendDir).toLowerCase()) {
+    found = null;
+  }
+  if (!found && !setupPending() && defaultConfigExists() && isPallasBotDir(installLayout.backendDir) &&
+      config.autoStartBackend) {
+    const uvPath = findUvBinary(installLayout.uvDir);
+    if (uvPath && fs.existsSync(path.join(installLayout.backendDir, ".venv"))) {
+      found = { source: "managed-install", backendDir: installLayout.backendDir, backendCommand: uvPath,
+        backendArgs: ["run", "pallas", "daemon"] };
+    }
+  }
   if (!found) {
     detection = { source: "none" };
     log("no local Pallas-Bot installation detected");
@@ -176,13 +219,14 @@ async function checkHealth() {
 async function showLoadingPage({ force = false } = {}) {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const current = mainWindow.webContents.getURL();
-  if (!force && current.startsWith("file:")) return;
+  if (!force && current === LOADING_URL) return;
   await mainWindow.loadFile(LOADING_PAGE).catch((error) => {
     log(`failed to load loading page: ${error?.message || error}`);
   });
 }
 
 async function ensureConsole({ force = false } = {}) {
+  if (setupTask || quitting) return;
   const generation = ++loadGeneration;
   if (force) consoleReady = false;
   if (consoleReady) {
@@ -192,14 +236,13 @@ async function ensureConsole({ force = false } = {}) {
   await showLoadingPage();
   sendStatus();
 
-  let attempt = 0;
   let startedBackend = false;
   while (!quitting && generation === loadGeneration) {
     const healthy = await checkHealth();
     if (generation !== loadGeneration) return;
     if (healthy) {
       consoleReady = true;
-      sendStatus();
+      setSetup(null);
       log(`backend ready, loading ${config.consoleUrl}`);
       await mainWindow?.loadURL(config.consoleUrl).catch((error) => {
         log(`failed to load console: ${error?.message || error}`);
@@ -207,10 +250,14 @@ async function ensureConsole({ force = false } = {}) {
       return;
     }
 
-    attempt += 1;
     if (!detectionAttempted) {
       await resolveDetectedBackend();
       if (generation !== loadGeneration) return;
+    }
+    if (setupAllowed() && !setup) {
+      setSetup({ phase: "offer", reuseConfig: Boolean(defaultConfigExists()) });
+    } else if (!setupAllowed() && setup) {
+      setSetup(null);
     }
     if (
       !startedBackend &&
@@ -286,8 +333,15 @@ function createWindow() {
     return { action: "deny" };
   });
 
+  mainWindow.webContents.on("will-redirect", (event, url) => {
+    if (!isConsoleUrl(url)) {
+      event.preventDefault();
+      openExternalUrl(url);
+    }
+  });
+
   mainWindow.webContents.on("will-navigate", (event, url) => {
-    if (url.startsWith("file:")) return;
+    if (url === LOADING_URL) return;
     if (isConsoleUrl(url)) return;
     event.preventDefault();
     openExternalUrl(url);
@@ -319,9 +373,9 @@ function createWindow() {
   });
 
   mainWindow.on("close", (event) => {
-    if (!quitting && config?.closeToTray && tray) {
+    if (!quitting && (setupTask || (config?.closeToTray && tray))) {
       event.preventDefault();
-      mainWindow?.hide();
+      if (config?.closeToTray && tray) mainWindow?.hide();
     }
   });
 
@@ -353,7 +407,7 @@ function updateTrayMenu() {
     },
     {
       label: "重启托管后端",
-      enabled: managed,
+      enabled: managed && !setupTask,
       click: () => {
         void restartBackend();
       },
@@ -448,6 +502,7 @@ function configureApplicationMenu() {
 }
 
 async function restartBackend() {
+  if (setupTask) return { ok: false, error: "请等待首次设置完成。" };
   if (!config?.backendCommand) {
     await resolveDetectedBackend({ force: true });
   }
@@ -464,6 +519,7 @@ async function restartBackend() {
 }
 
 async function chooseBackendDir() {
+  if (setupTask) return { ok: false, error: "请等待首次设置完成。" };
   if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: "窗口不可用" };
   const result = await dialog.showOpenDialog(mainWindow, {
     title: "选择 Pallas-Bot 安装目录",
@@ -471,7 +527,11 @@ async function chooseBackendDir() {
     properties: ["openDirectory"],
   });
   if (result.canceled || !result.filePaths?.length) return { ok: false, canceled: true };
+  if (setupTask) return { ok: false, error: "请等待首次设置完成。" };
   const dir = path.resolve(result.filePaths[0]);
+  if (setupPending() && path.resolve(installLayout.backendDir).toLowerCase() === dir.toLowerCase()) {
+    return { ok: false, error: "这个目录的首次设置尚未完成，请先重试准备。" };
+  }
   if (!isPallasBotDir(dir)) {
     await dialog.showMessageBox(mainWindow, {
       type: "warning",
@@ -487,6 +547,7 @@ async function chooseBackendDir() {
     log(`save settings failed: ${error?.message || error}`);
   }
   config.backendCwd = dir;
+  setSetup(null);
   if (autoDetectedCommand) {
     config.backendCommand = "";
     config.backendArgs = [];
@@ -507,8 +568,71 @@ async function chooseBackendDir() {
   return { ok: true, backendDir: dir, detection: detection?.source ?? null };
 }
 
+function startFirstRun(event, input) {
+  if (!trustedSetupSender(event, mainWindow?.webContents, LOADING_URL)) {
+    return { ok: false, error: "无法从此页面执行首次设置。" };
+  }
+  if (setupTask || !setupAllowed() || !["offer", "error"].includes(setup?.phase)) {
+    return { ok: false, error: "当前不能开始首次设置，请重新检查后端。" };
+  }
+  const reuseConfig = Boolean(defaultConfigExists());
+  let choice;
+  try {
+    // A previous installation may have written a valid configuration before being interrupted.
+    choice = reuseConfig ? { backend: "sqlite" } : validateSetupChoice(input);
+  } catch (error) {
+    return { ok: false, error: error.message };
+  }
+
+  ++loadGeneration; // Pause normal backend detection/start while setup changes local files.
+  trayMenuDirty = true;
+  setSetup({ phase: "running", stage: "正在确认控制台连接", reuseConfig });
+  setupTask = (async () => {
+    let resume = false;
+    try {
+      if (await checkHealth()) {
+        resume = true;
+        setSetup(null);
+        return { ok: true };
+      }
+      if (quitting) return { ok: false, error: "桌面应用正在退出。" };
+      const logger = createLogger(installLayout.logFile);
+      const pendingPath = path.join(installLayout.baseDir, ".desktop-setup-pending");
+      fs.mkdirSync(installLayout.baseDir, { recursive: true });
+      fs.writeFileSync(pendingPath, "", { flag: "a" });
+      const result = await runInstall({
+        layout: installLayout,
+        dbChoice: choice,
+        log: (line) => logger(scrubSetupLog(line, choice)),
+        onStage: (stage) => setSetup({ phase: "running", stage: STAGES[stage], reuseConfig }),
+      });
+      fs.rmSync(pendingPath, { force: true });
+      config.backendCwd = result.backendDir;
+      config.backendCommand = result.uvPath;
+      config.backendArgs = [...result.manifest.args];
+      setupBackendManager();
+      detection = { source: "managed-install", backendDir: result.backendDir };
+      detectionAttempted = true;
+      resume = true;
+      setSetup(null);
+      return { ok: true };
+    } catch (error) {
+      createLogger(installLayout.logFile)(scrubSetupLog(error?.message || error, choice));
+      setSetup({ phase: "error", reuseConfig: Boolean(defaultConfigExists()) });
+      return { ok: false, error: "本地环境准备失败。请检查网络或权限，打开日志查看详情后重试。" };
+    } finally {
+      setupTask = null;
+      trayMenuDirty = true;
+      sendStatus();
+      if (resume) void ensureConsole({ force: true });
+    }
+  })();
+  return setupTask;
+}
+
 function registerIpcHandlers() {
   ipcMain.handle("desktop:get-status", () => buildStatus());
+  ipcMain.handle("desktop:setup-local", startFirstRun);
   ipcMain.handle("desktop:retry", () => {
     detectionAttempted = false;
     void ensureConsole({ force: true });
@@ -531,6 +655,7 @@ function registerIpcHandlers() {
     return logDir;
   });
   ipcMain.handle("desktop:quit", () => {
+    if (setupTask) return { ok: false, error: "请等待首次设置完成。" };
     quitting = true;
     app.quit();
     return true;
@@ -548,6 +673,11 @@ async function onReady() {
   logDir = path.join(userDataDir, "logs");
   logFile = path.join(logDir, "desktop.log");
   fs.mkdirSync(logDir, { recursive: true });
+  if (installedWindows({
+    platform: process.platform, packaged: app.isPackaged, env: process.env, resourcesPath: process.resourcesPath,
+  })) {
+    installLayout = { ...resolveLayout(), settingsPath: config.settingsPath, logFile: path.join(logDir, "install.log") };
+  }
   log(
     `starting app=${app.getVersion()} electron=${process.versions.electron} platform=${process.platform} url=${config.consoleUrl}`,
   );
@@ -587,6 +717,11 @@ if (!hasLock) {
 } else {
   app.on("second-instance", () => showMainWindow());
   app.on("before-quit", (event) => {
+    if (setupTask) {
+      event.preventDefault();
+      quitting = false;
+      return;
+    }
     quitting = true;
     if (backend?.isRunning() && !shutdownInProgress) {
       event.preventDefault();
