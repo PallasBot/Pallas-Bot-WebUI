@@ -9,6 +9,12 @@ files:
   - loading.html
   - lib/**/*
   - assets/**/*
+extraResources:
+  - from: installer
+    to: installer
+    filter:
+      - bootstrap.cjs
+      - bootstrap.ps1
 win:
   target:
     - nsis
@@ -18,6 +24,7 @@ nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
+  include: installer/installer.nsh
   artifactName: Pallas-Bot-Setup-${version}-${arch}.${ext}
 portable:
   artifactName: Pallas-Bot-Portable-${version}-${arch}.${ext}

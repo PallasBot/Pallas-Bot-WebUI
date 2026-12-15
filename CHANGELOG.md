@@ -10,10 +10,12 @@
 
 - 需要 Bot 支持独立 DeepSeek 搜索后端（配套 Bot 改动）；请勿只升控制台
 - 「联网搜索」配置分组增加 DeepSeek Search API 密钥
+- Windows 安装器可选择 SQLite / PostgreSQL / MongoDB，并自动准备后端、运行环境与桌面壳启动配置（SQLite 需要 Bot 支持显式 SQLite）
 
 ### Added
 
 * feat(config): 支持 DeepSeek 搜索密钥配置
+* feat(desktop): Windows 安装器自动准备单机后端
 
 ## [0.9.35] - 2026-12-14
 
