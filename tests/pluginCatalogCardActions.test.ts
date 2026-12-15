@@ -11,15 +11,21 @@ describe("plugin catalog card actions", () => {
   const card = source("src/components/PluginCatalogCard.tsx");
 
   it("keeps the uninstall action inside the corner menu", () => {
-    expect(card).toContain('aria-label="更多操作"');
-    expect(card).toContain("uninstallable");
-    expect(card).toContain('"plugin-store-card__menu-item--danger"');
+    expect(card).toContain('aria-label={`更多操作「${title}」`}');
+    expect(card).toContain("plugin.uninstallable && onUninstall");
+    expect(card).toMatch(/<DropdownMenuContent[\s\S]+<DropdownMenuItem[^>]+onSelect=\{onUninstall\}/);
   });
 
-  it("shows disable and edit buttons side by side without wrapping", () => {
-    expect(card).toContain("禁用");
-    expect(card).toContain("编辑");
-    expect(card).toContain('plugin-catalog-card__foot');
+  it("groups enable/disable and edit in the same row actions", () => {
+    const actions = card.split('className="plugin-manage-row__actions"')[1]?.split('className="plugin-manage-row__menu-slot"')[0];
+    expect(actions).toContain('onClick={() => void toggleGlobalDisable()}');
+    expect(actions).toContain('onClick={onSelect}');
+  });
+
+  it("pairs the display name and module label in one title line", () => {
+    const title = card.split('className="plugin-manage-row__name-line"')[1]?.split("</div>")[0];
+    expect(title).toContain("{title}");
+    expect(title).toContain('className="plugin-manage-row__module"');
   });
 
   it("disables the toggle for protected plugins", () => {

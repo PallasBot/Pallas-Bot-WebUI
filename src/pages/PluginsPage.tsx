@@ -30,6 +30,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { pluginResolvedId } from "@/utils/pluginDisplayMeta";
+import "./plugins-list.css";
 import { usePluginFavorites } from "@/hooks/usePluginFavorites";
 import {
   buildPluginIconMap,
@@ -41,7 +43,7 @@ export default function PluginsPage() {
   const { name: routeName } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const { favorites } = usePluginFavorites();
+  const { favorites, toggleFavorite } = usePluginFavorites();
   const queryClient = useQueryClient();
   const forcePluginFetch = useRef(false);
   const searchParams = new URLSearchParams(location.search);
@@ -130,8 +132,8 @@ export default function PluginsPage() {
       return id === "pb_core" ? 1 : 2;
     };
     rows.sort((a, b) => {
-      const fa = favorites.has(a.name) ? 0 : 1;
-      const fb = favorites.has(b.name) ? 0 : 1;
+      const fa = favorites.has(pluginResolvedId(a)) ? 0 : 1;
+      const fb = favorites.has(pluginResolvedId(b)) ? 0 : 1;
       if (fa !== fb) return fa - fb;
       if (fa === 1) {
         const pa = pinAfterFavorites(a);
@@ -290,9 +292,9 @@ export default function PluginsPage() {
           <p className="alert alert--err text-sm">加载失败：{(pluginsQ.error as Error).message}</p>
         ) : null}
 
-        <section className="plugins-page__catalog" aria-label="已加载插件">
+        <section className="plugins-page__catalog" aria-labelledby="plugin-list-heading">
           <div className="plugins-page__catalog-hd">
-            <h2 className="plugins-page__catalog-title">已加载插件</h2>
+            <h2 id="plugin-list-heading" className="plugins-page__catalog-title">插件列表</h2>
             <span className="muted plugins-page__catalog-count">
               共 {pluginsQ.data?.length ?? 0} 个
               {filtered.length !== (pluginsQ.data?.length ?? 0) ? <> · 显示 {filtered.length}</> : null}
@@ -301,10 +303,10 @@ export default function PluginsPage() {
 
           {!pluginsQ.isLoading && filtered.length === 0 ? (
             <p className="muted plugins-page__empty">
-              {(pluginsQ.data?.length ?? 0) ? "没有符合搜索条件的插件。" : "暂无已加载插件。"}
+              {(pluginsQ.data?.length ?? 0) ? "没有符合搜索条件的插件。" : "暂无插件。"}
             </p>
           ) : (
-            <div className="plugins-page__plugin-grid">
+            <ul className="plugin-manage-list" role="list" aria-label="插件列表">
               {filtered.map((p) => (
                 <PluginCatalogCard
                   key={`${p.module}:${p.name}`}
@@ -312,12 +314,14 @@ export default function PluginsPage() {
                   iconUrl={pluginIconUrl(p)}
                   avatarUrl={pluginAvatarUrl(p)}
                   active={selectedPluginName === p.name && configDialogOpen}
+                  isFavorite={favorites.has(pluginResolvedId(p))}
+                  onToggleFavorite={() => toggleFavorite(pluginResolvedId(p))}
                   globalDisableRevision={globalDisableQ.data?.revision}
                   onSelect={() => selectPlugin(p.name)}
                   onUninstall={() => setUninstallRow(p)}
                 />
               ))}
-            </div>
+            </ul>
           )}
         </section>
       </div>

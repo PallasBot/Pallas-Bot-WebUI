@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Ban, Settings2 } from "lucide-react";
+import { Ban, Ellipsis, Settings2, Star } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { putPluginGovernance } from "@/api/fullConsole";
 import type { PluginRow } from "@/api/pallasTypes";
@@ -21,10 +21,10 @@ import {
   pluginSourceLabel,
   pluginVersionLabel,
 } from "@/utils/pluginSourceLabel";
-import BtnIco from "@/components/BtnIco";
 import PluginIcon from "@/components/PluginIcon";
 import { Badge } from "@/components/ui/badge";
-import { usePluginFavorites } from "@/hooks/usePluginFavorites";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { cn } from "@/lib/utils";
@@ -35,6 +35,8 @@ type Props = {
   iconUrl?: string | null;
   avatarUrl?: string | null;
   active?: boolean;
+  isFavorite: boolean;
+  onToggleFavorite: () => void;
   /** 全局禁用名单 revision，用于乐观并发控制 */
   globalDisableRevision?: string;
   onSelect: () => void;
@@ -54,16 +56,16 @@ export default function PluginCatalogCard({
   iconUrl,
   avatarUrl,
   active,
+  isFavorite,
+  onToggleFavorite,
   globalDisableRevision,
   onSelect,
   onUninstall,
 }: Props) {
-  const { favorites, toggleFavorite } = usePluginFavorites();
+  const titleId = useId();
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [avatarImageFailed, setAvatarImageFailed] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRootRef = useRef<HTMLDivElement | null>(null);
 
   const title = pluginDisplayTitle(plugin);
   const subtitle = pluginDisplaySubtitle(plugin);
@@ -75,7 +77,6 @@ export default function PluginCatalogCard({
   const sourceLabel = pluginSourceLabel(plugin.plugin_source);
   const versionLabel = pluginVersionLabel(plugin);
   const depsMissing = plugin.deps_missing ?? [];
-  const isFavorite = favorites.has(pluginIdValue);
   const globallyDisabled = Boolean(plugin.globally_disabled);
   const disableProtected = Boolean(plugin.global_disable_protected);
   const uninstallLabel = plugin.uninstall_kind === "dir" || plugin.uninstall_kind === "community" ? "删除" : "卸载";
@@ -86,16 +87,6 @@ export default function PluginCatalogCard({
   useEffect(() => {
     setAvatarImageFailed(false);
   }, [iconUrl, avatarUrl]);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onDocumentClick(event: MouseEvent) {
-      const root = menuRootRef.current;
-      if (root && !root.contains(event.target as Node)) setMenuOpen(false);
-    }
-    document.addEventListener("click", onDocumentClick);
-    return () => document.removeEventListener("click", onDocumentClick);
-  }, [menuOpen]);
 
   const toggleDisable = useMutation({
     mutationFn: (next: boolean) =>
@@ -125,194 +116,100 @@ export default function PluginCatalogCard({
       });
       if (!ok) return;
     }
-    await toggleDisable.mutateAsync(next);
+    toggleDisable.mutate(next);
   }
 
-  const menuItems = plugin.uninstallable ? [{ id: "uninstall", label: uninstallLabel, danger: true }] : [];
-
   return (
-    <section
-      className={cn(
-        "ui-card ui-card--glass ui-card--interactive plugin-store-card plugin-catalog-card",
-        active && "ui-card--active is-active",
-      )}
-    >
-      <div ref={menuRootRef} className="plugin-catalog-card__corner">
-        <button
-          type="button"
-          className="plugin-catalog-card__fav"
-          aria-pressed={isFavorite}
-          title={isFavorite ? "取消收藏" : "收藏"}
-          aria-label={isFavorite ? `取消收藏「${title}」` : `收藏「${title}」`}
-          onClick={(e) => {
-            e.stopPropagation();
-            toggleFavorite(pluginIdValue);
-          }}
-        >
-          ★
-        </button>
-        {menuItems.length ? (
-          <>
-            <button
-              type="button"
-              className="btn ui-btn ui-btn--ghost ui-btn--sm plugin-store-card__menu-trigger plugin-catalog-card__menu-trigger"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              aria-label="更多操作"
-              disabled={toggleDisable.isPending}
-              onClick={(e) => {
-                e.stopPropagation();
-                setMenuOpen((v) => !v);
-              }}
-            >
-              ⋯
-            </button>
-            {menuOpen ? (
-              <div className="plugin-store-card__menu" role="menu">
-                {menuItems.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="menuitem"
-                    className={cn(
-                      "plugin-store-card__menu-item",
-                      item.danger && "plugin-store-card__menu-item--danger",
-                    )}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMenuOpen(false);
-                      onUninstall?.();
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-            ) : null}
-          </>
+    <li className={cn("plugin-manage-row", active && "is-active")}>
+      <div className="plugin-manage-row__icon">
+        <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" />
+        {resolvedAvatarUrl ? (
+          <img
+            src={resolvedAvatarUrl}
+            alt=""
+            loading="lazy"
+            onError={() => setAvatarImageFailed(true)}
+          />
         ) : null}
       </div>
 
-      <div className="ui-card__content">
-        <button type="button" className="plugin-catalog-card__hit" onClick={onSelect}>
-          <div className="plugin-store-card__layout">
-            <div className="plugin-store-card__media">
-              <div className="plugin-store-card__cover">
-                <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="xl" />
-              </div>
-              {resolvedAvatarUrl ? (
-                <div className="plugin-store-card__avatar">
-                  <img
-                    src={resolvedAvatarUrl}
-                    alt={title}
-                    loading="lazy"
-                    onError={() => setAvatarImageFailed(true)}
-                  />
-                </div>
-              ) : null}
-            </div>
-
-            <div className="plugin-store-card__info">
-              <h3 className="plugin-store-card__title" title={title}>
-                {title}
-              </h3>
-              {subtitle ? (
-                <p className="plugin-store-card__byline muted" title={subtitle}>
-                  {subtitle}
-                </p>
-              ) : null}
-            </div>
-
-            {globallyDisabled || loadBadge || loadProcessTags.length || sourceLabel || versionLabel || depsMissing.length ? (
-              <div className="plugin-store-card__meta-row plugin-catalog-card__meta-row">
-                {globallyDisabled ? <Badge variant="neutral" size="compact">已禁用</Badge> : null}
-                {depsMissing.length ? (
-                  <Badge
-                    variant="warn"
-                    size="compact"
-                    title={`缺少依赖：${depsMissing.join("、")}。请在 Bot 环境执行 uv pip install 补装。`}
-                  >
-                    缺依赖 {depsMissing.length}
-                  </Badge>
-                ) : null}
-                {loadBadge ? (
-                  <Badge variant="warn" size="compact" title={loadWhere}>
-                    {loadBadge}
-                  </Badge>
-                ) : null}
-                {sourceLabel ? (
-                  <Badge
-                    variant={pluginSourceBadgeVariant(plugin.plugin_source)}
-                    size="compact"
-                    title={pluginSourceDir(plugin) || pluginSourceLabel(plugin.plugin_source)}
-                  >
-                    {sourceLabel}
-                  </Badge>
-                ) : null}
-                {versionLabel ? (
-                  <span
-                    className="plugin-store-card__meta-link plugin-store-card__meta-link--version"
-                    title={versionLabel}
-                  >
-                    {versionLabel}
-                  </span>
-                ) : null}
-                {loadProcessTags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="plugin-store-card__meta-link plugin-store-card__meta-link--version"
-                    title={`${tag} 进程`}
-                  >
-                    {tag} 进程
-                  </span>
-                ))}
-              </div>
-            ) : null}
-
-            {description ? (
-              <div className="plugin-store-card__summary">
-                <p className="plugin-store-card__desc muted" title={description}>
-                  {description}
-                </p>
-              </div>
-            ) : null}
-          </div>
-        </button>
+      <div className="plugin-manage-row__identity">
+        <div className="plugin-manage-row__name-line">
+          <h3 id={titleId} title={title}>{title}</h3>
+          {subtitle ? <span className="plugin-manage-row__module" title={subtitle}>{subtitle}</span> : null}
+        </div>
+        {description ? <p className="muted" title={description}>{description}</p> : null}
       </div>
 
-      <div className="ui-card__footer">
-        <div className="plugin-store-card__foot plugin-store-card__foot-main plugin-catalog-card__foot">
-          <button
-            type="button"
-            className="group btn ui-btn ui-btn--default plugin-store-card__foot-btn"
-            disabled={disableProtected || toggleDisable.isPending}
-            onClick={(e) => {
-              e.stopPropagation();
-              void toggleGlobalDisable();
-            }}
+      <div className="plugin-manage-row__metadata">
+        {globallyDisabled ? <Badge variant="neutral" size="compact">已禁用</Badge> : null}
+        {loadBadge ? <Badge variant="warn" size="compact" title={loadWhere}>{loadBadge}</Badge> : null}
+        {depsMissing.length ? (
+          <Badge
+            variant="warn"
+            size="compact"
+            title={`缺少依赖：${depsMissing.join("、")}。请在 Bot 环境执行 uv pip install 补装。`}
           >
-            <BtnIco
-              icon={Ban}
-              motion="scale"
-              busy={toggleDisable.isPending}
-              className="plugin-store-card__foot-ico"
-            />
-            <span>
-              {toggleDisable.isPending ? "处理中…" : disableProtected ? "不可禁用" : globallyDisabled ? "启用" : "禁用"}
-            </span>
-          </button>
-          <button
-            type="button"
-            className="group btn btn--primary ui-btn ui-btn--primary plugin-store-card__foot-btn"
-            onClick={onSelect}
+            缺依赖 {depsMissing.length}
+          </Badge>
+        ) : null}
+        {sourceLabel ? (
+          <Badge
+            variant={pluginSourceBadgeVariant(plugin.plugin_source)}
+            size="compact"
+            title={pluginSourceDir(plugin) || sourceLabel}
           >
-            <BtnIco icon={Settings2} motion="settings" className="plugin-store-card__foot-ico" />
-            编辑
-          </button>
+            {sourceLabel}
+          </Badge>
+        ) : null}
+        {versionLabel ? <span className="plugin-manage-row__tag" title={versionLabel}>{versionLabel}</span> : null}
+        {loadProcessTags.map((tag) => <span key={tag} className="plugin-manage-row__tag">{tag}进程</span>)}
+      </div>
+
+      <div className="plugin-manage-row__actions">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="plugin-manage-row__icon-btn"
+          aria-pressed={isFavorite}
+          title={isFavorite ? "取消收藏" : "收藏"}
+          aria-label={isFavorite ? `取消收藏「${title}」` : `收藏「${title}」`}
+          onClick={onToggleFavorite}
+        >
+          <Star aria-hidden="true" fill={isFavorite ? "currentColor" : "none"} />
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="plugin-manage-row__toggle"
+          icon={Ban}
+          iconBusy={toggleDisable.isPending}
+          disabled={disableProtected || toggleDisable.isPending}
+          onClick={() => void toggleGlobalDisable()}
+        >
+          {toggleDisable.isPending ? "处理中…" : disableProtected ? "不可禁用" : globallyDisabled ? "启用" : "禁用"}
+        </Button>
+        <Button type="button" size="sm" variant="outline" icon={Settings2} onClick={onSelect} aria-describedby={titleId}>
+          编辑
+        </Button>
+        <div className="plugin-manage-row__menu-slot">
+          {plugin.uninstallable && onUninstall ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" className="plugin-manage-row__icon-btn" aria-label={`更多操作「${title}」`} disabled={toggleDisable.isPending}>
+                  <Ellipsis aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem className="text-[var(--danger,#d54848)]" onSelect={onUninstall}>{uninstallLabel}</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : null}
         </div>
       </div>
-
       {confirmDialog}
-    </section>
+    </li>
   );
 }
