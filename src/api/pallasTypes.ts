@@ -1859,7 +1859,7 @@ export type FilesEntry = FilesListData["entries"][number];
 export type FilesReadData = OpenapiOkData<ConsoleOpenapiPaths["/pallas/api/files/read"]["get"]>;
 export type FilesOkData = OpenapiOkData<ConsoleOpenapiPaths["/pallas/api/files/write"]["post"]>;
 
-export type DbBackendKind = "postgresql" | "mongodb";
+export type DbBackendKind = "postgresql" | "mongodb" | "sqlite";
 
 export interface DbBackendPostgresConfig {
   host: string;
@@ -1881,11 +1881,20 @@ export interface DbBackendMongoConfig {
   auth_source: string;
 }
 
+export interface DbBackendSqliteConfig {
+  path: string;
+  exists: boolean;
+  size_bytes: number | null;
+  initialized: boolean;
+  selectable?: boolean;
+}
+
 export interface DbBackendConfigData {
   active_backend: DbBackendKind | string;
   backend: DbBackendKind | string;
   postgres: DbBackendPostgresConfig;
   mongo: DbBackendMongoConfig;
+  sqlite?: DbBackendSqliteConfig;
   restart_required_hint?: string;
 }
 

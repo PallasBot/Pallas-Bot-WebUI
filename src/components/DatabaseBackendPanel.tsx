@@ -63,6 +63,7 @@ function emptyMongo(): DbBackendMongoConfig {
 
 function normalizeKind(raw: string | undefined): DbBackendKind {
   const t = (raw || "").trim().toLowerCase();
+  if (t === "sqlite") return "sqlite";
   if (t === "mongodb" || t === "mongo") return "mongodb";
   return "postgresql";
 }
@@ -76,7 +77,9 @@ function draftFromData(data: DbBackendConfigData): Draft {
 }
 
 function activeLabel(raw: string | undefined): string {
-  return normalizeKind(raw) === "mongodb" ? "MongoDB" : "PostgreSQL";
+  const kind = normalizeKind(raw);
+  if (kind === "sqlite") return "SQLite";
+  return kind === "mongodb" ? "MongoDB" : "PostgreSQL";
 }
 
 export default function DatabaseBackendPanel({ onMessage }: Props) {
@@ -104,6 +107,9 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
 
   function buildBody(force = false) {
     if (!draft) return null;
+    if (draft.backend === "sqlite") {
+      return { backend: draft.backend, force };
+    }
     return {
       backend: draft.backend,
       postgres: {
@@ -148,7 +154,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
 
   async function onSave() {
     const body = buildBody();
-    if (!body) return;
+    if (!body || !draft) return;
     setSaveBusy(true);
     setHint(null);
     clearPageAlerts();
@@ -171,9 +177,12 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
         subtitle: force
           ? `测试连接${probeError ? `失败：${probeError}` : "失败"}。是否仍要保存？`
           : "连接测试成功。确定保存数据库后端配置？",
-        warnings: force
-          ? ["重启后可能无法启动。", "切换后端前请确认目标数据库已有所需数据。"]
-          : ["保存后需重启 Bot 才会生效。", "切换后端前请确认目标数据库已有所需数据。"],
+        warnings:
+          draft.backend === "sqlite"
+            ? ["保存后需重启 Bot 才会生效。", "SQLite 为单机后端，不会迁移现有 PostgreSQL / MongoDB 数据。"]
+            : force
+              ? ["重启后可能无法启动。", "切换后端前请确认目标数据库已有所需数据。"]
+              : ["保存后需重启 Bot 才会生效。", "切换后端前请确认目标数据库已有所需数据。"],
         confirmLabel: "保存",
         confirmVariant: force ? "destructive" : "default",
       });
@@ -236,6 +245,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
           </SelectTrigger>
           <SelectContent align="start">
             <SelectItem value="postgresql">PostgreSQL（推荐）</SelectItem>
+            <SelectItem value="sqlite">SQLite（单机）</SelectItem>
             <SelectItem value="mongodb">MongoDB</SelectItem>
           </SelectContent>
         </Select>
@@ -316,6 +326,30 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
               }
             />
           </div>
+        </div>
+      ) : draft.backend === "sqlite" ? (
+        <div className="space-y-2 rounded-pallas-md border px-3 py-3 text-sm">
+          <div className="font-medium">SQLite 单机后端</div>
+          <p className="muted" style={{ margin: 0 }}>
+            使用本地数据库文件，单机运行，无需安装数据库服务；不会迁移 PostgreSQL / MongoDB 已有数据。
+          </p>
+          {q.data?.sqlite ? (
+            <dl className="grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
+              <dt className="text-muted-foreground">文件路径</dt>
+              <dd className="break-all">{q.data.sqlite.path}</dd>
+              <dt className="text-muted-foreground">文件状态</dt>
+              <dd>
+                {q.data.sqlite.exists
+                  ? `已存在${q.data.sqlite.size_bytes != null ? `（${q.data.sqlite.size_bytes} 字节）` : ""}`
+                  : "尚未创建，重启后自动初始化"}
+              </dd>
+              <dt className="text-muted-foreground">运行状态</dt>
+              <dd>{q.data.sqlite.initialized ? "当前进程已初始化" : "当前进程未使用 SQLite"}</dd>
+            </dl>
+          ) : null}
+          <p className="muted text-xs" style={{ margin: 0 }}>
+            保存后需重启 Bot 生效；不支持热切换或控制台在线恢复。
+          </p>
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">

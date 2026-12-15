@@ -7430,7 +7430,7 @@ export interface components {
              * Backend
              * @enum {string}
              */
-            backend: "postgresql" | "mongodb";
+            backend: "postgresql" | "mongodb" | "sqlite";
             postgres?: components["schemas"]["_DbBackendPostgresBody"] | null;
             mongo?: components["schemas"]["_DbBackendMongoBody"] | null;
             /**
@@ -7504,6 +7504,21 @@ export interface components {
              * @default false
              */
             auto_create_db: boolean;
+        };
+        /** _DbBackendProbeBody */
+        _DbBackendProbeBody: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "postgresql" | "mongodb" | "sqlite";
+            postgres?: components["schemas"]["_DbBackendPostgresBody"] | null;
+            mongo?: components["schemas"]["_DbBackendMongoBody"] | null;
+            /**
+             * Force
+             * @default false
+             */
+            force: boolean;
         };
         /** _DbBackupBody */
         _DbBackupBody: {
@@ -19084,7 +19099,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["_DbBackendBody"];
+                "application/json": components["schemas"]["_DbBackendProbeBody"];
             };
         };
         responses: {
