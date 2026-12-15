@@ -5,14 +5,21 @@ const {
   BrowserWindow,
   Menu,
   Tray,
+  dialog,
   ipcMain,
   nativeImage,
   shell,
 } = require("electron");
 const fs = require("node:fs");
+const os = require("node:os");
 const path = require("node:path");
-const { resolveConfig } = require("./lib/config.cjs");
+const { resolveConfig, updateSettingsFile } = require("./lib/config.cjs");
 const { createBackendManager } = require("./lib/backend.cjs");
+const {
+  defaultBackendLaunch,
+  detectBackendInstallation,
+  isPallasBotDir,
+} = require("./lib/detect.cjs");
 
 const APP_NAME = "Pallas-Bot";
 const LOADING_PAGE = path.join(__dirname, "loading.html");
@@ -30,6 +37,9 @@ let healthMessage = "";
 let loadGeneration = 0;
 let trayMenuDirty = false;
 let shutdownInProgress = false;
+let detection = null;
+let detectionAttempted = false;
+let autoDetectedCommand = false;
 
 function log(message) {
   const line = `[${new Date().toISOString()}] ${message}`;
@@ -82,11 +92,62 @@ function buildStatus(extra = {}) {
     consoleReady,
     healthMessage,
     backend: backendStatus,
+    backendDir: config?.backendCwd || null,
+    detectionSource: detection?.source ?? null,
     logDir,
     logFile,
     closeToTray: config?.closeToTray ?? false,
     ...extra,
   };
+}
+
+function setupBackendManager() {
+  backend = createBackendManager({
+    command: config.backendCommand,
+    args: config.backendArgs,
+    cwd: config.backendCwd,
+    logFile: path.join(logDir, "backend.log"),
+    onStatus: () => {
+      trayMenuDirty = true;
+      sendStatus();
+    },
+    log,
+  });
+  trayMenuDirty = true;
+}
+
+async function resolveDetectedBackend({ explicitCwd = config.backendCwd, force = false } = {}) {
+  if (detectionAttempted && !force) return detection;
+  detectionAttempted = true;
+  const found = detectBackendInstallation({
+    platform: process.platform,
+    env: process.env,
+    homeDir: os.homedir(),
+    explicitCwd: explicitCwd || "",
+  });
+  if (!found) {
+    detection = { source: "none" };
+    log("no local Pallas-Bot installation detected");
+    sendStatus();
+    return null;
+  }
+  detection = found;
+  config.backendCwd = found.backendDir;
+  if (!config.backendCommand) {
+    if (found.backendCommand) {
+      config.backendCommand = found.backendCommand;
+      config.backendArgs = [...found.backendArgs];
+    } else {
+      const launch = defaultBackendLaunch();
+      config.backendCommand = launch.command;
+      config.backendArgs = [...launch.args];
+    }
+    autoDetectedCommand = true;
+  }
+  log(`detected Pallas-Bot installation source=${found.source} dir=${found.backendDir}`);
+  setupBackendManager();
+  sendStatus();
+  return found;
 }
 
 async function checkHealth() {
@@ -147,6 +208,10 @@ async function ensureConsole({ force = false } = {}) {
     }
 
     attempt += 1;
+    if (!detectionAttempted) {
+      await resolveDetectedBackend();
+      if (generation !== loadGeneration) return;
+    }
     if (
       !startedBackend &&
       config.backendCommand &&
@@ -293,6 +358,13 @@ function updateTrayMenu() {
         void restartBackend();
       },
     },
+    {
+      label: "选择后端安装目录…",
+      click: () => {
+        showMainWindow();
+        void chooseBackendDir();
+      },
+    },
     { type: "separator" },
     {
       label: "打开日志目录",
@@ -376,8 +448,11 @@ function configureApplicationMenu() {
 }
 
 async function restartBackend() {
+  if (!config?.backendCommand) {
+    await resolveDetectedBackend({ force: true });
+  }
   if (!backend || !config?.backendCommand) {
-    return { ok: false, error: "未配置托管后端命令" };
+    return { ok: false, error: "未找到本地 Pallas-Bot 安装目录，请先选择安装目录" };
   }
   log("restarting managed backend");
   consoleReady = false;
@@ -388,9 +463,54 @@ async function restartBackend() {
   return { ok: true };
 }
 
+async function chooseBackendDir() {
+  if (!mainWindow || mainWindow.isDestroyed()) return { ok: false, error: "窗口不可用" };
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "选择 Pallas-Bot 安装目录",
+    buttonLabel: "选择目录",
+    properties: ["openDirectory"],
+  });
+  if (result.canceled || !result.filePaths?.length) return { ok: false, canceled: true };
+  const dir = path.resolve(result.filePaths[0]);
+  if (!isPallasBotDir(dir)) {
+    await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      title: "目录无效",
+      message: "所选目录不是 Pallas-Bot 安装目录",
+      detail: "需要包含 pyproject.toml（或 bot.py）以及 pallas 目录。",
+    });
+    return { ok: false, error: "invalid_dir" };
+  }
+  try {
+    updateSettingsFile(config.settingsPath, { backendCwd: dir });
+  } catch (error) {
+    log(`save settings failed: ${error?.message || error}`);
+  }
+  config.backendCwd = dir;
+  if (autoDetectedCommand) {
+    config.backendCommand = "";
+    config.backendArgs = [];
+    autoDetectedCommand = false;
+  }
+  if (backend?.isRunning()) {
+    backend.stop();
+    await backend.waitForExit(3000);
+  }
+  detectionAttempted = false;
+  detection = null;
+  log(`selected backend directory ${dir}`);
+  await resolveDetectedBackend({ explicitCwd: dir, force: true });
+  consoleReady = false;
+  await showLoadingPage({ force: true });
+  sendStatus();
+  void ensureConsole({ force: true });
+  return { ok: true, backendDir: dir, detection: detection?.source ?? null };
+}
+
 function registerIpcHandlers() {
   ipcMain.handle("desktop:get-status", () => buildStatus());
   ipcMain.handle("desktop:retry", () => {
+    detectionAttempted = false;
     void ensureConsole({ force: true });
     return { ok: true };
   });
@@ -398,11 +518,13 @@ function registerIpcHandlers() {
     if (consoleReady && mainWindow) {
       mainWindow.webContents.reload();
     } else {
+      detectionAttempted = false;
       void ensureConsole({ force: true });
     }
     return { ok: true };
   });
   ipcMain.handle("desktop:restart-backend", () => restartBackend());
+  ipcMain.handle("desktop:select-backend-dir", () => chooseBackendDir());
   ipcMain.handle("desktop:open-logs", () => {
     fs.mkdirSync(logDir, { recursive: true });
     void shell.openPath(logDir);
@@ -440,17 +562,7 @@ async function onReady() {
     }
   }
 
-  backend = createBackendManager({
-    command: config.backendCommand,
-    args: config.backendArgs,
-    cwd: config.backendCwd,
-    logFile: path.join(logDir, "backend.log"),
-    onStatus: () => {
-      trayMenuDirty = true;
-      sendStatus();
-    },
-    log,
-  });
+  setupBackendManager();
 
   registerIpcHandlers();
   configureApplicationMenu();

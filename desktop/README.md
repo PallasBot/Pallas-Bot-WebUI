@@ -24,6 +24,28 @@ npm start -- \
   --backend-cwd=/path/to/Pallas-Bot
 ```
 
+### 自动发现本地安装目录
+
+后端不可达且未显式配置启动命令时，壳会依次检查：
+
+1. `settings.json` 中保存的 `backendCwd`（包括加载页/托盘「选择后端安装目录…」保存的目录）
+2. 环境变量 `PALLAS_BOT_HOME` / `PALLAS_BACKEND_CWD`
+3. 安装器 manifest：`PALLAS_INSTALL_MANIFEST`、Windows `%LOCALAPPDATA%\PallasBot\install.json` 等、Linux/macOS `~/.config/pallas-bot/install.json`
+4. Windows 注册表 `HKCU/HKLM\Software\PallasBot` 的 `InstallDir` 值
+5. 常见默认目录（如 `%LOCALAPPDATA%\Programs\Pallas-Bot`、`~/Pallas-Bot`、`/opt/Pallas-Bot`）
+
+目录需要包含 `pyproject.toml`（或 `bot.py`）和 `pallas/` 目录。未在 manifest 中指定启动命令时，默认使用 `uv run pallas daemon`。
+
+安装器可写入如下 manifest：
+
+```json
+{
+  "installDir": "C:\\Users\\me\\AppData\\Local\\Programs\\Pallas-Bot",
+  "command": "uv",
+  "args": ["run", "pallas", "daemon"]
+}
+```
+
 也可以在 Electron `userData/settings.json` 中配置：
 
 ```json
@@ -37,6 +59,8 @@ npm start -- \
   "autoLaunch": false
 }
 ```
+
+加载页与托盘菜单都提供「选择后端安装目录…」，选择后会校验目录并写入 `settings.json`。
 
 支持的参数 / 环境变量：
 

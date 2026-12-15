@@ -2,6 +2,9 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 const {
   DEFAULT_CONSOLE_URL,
   buildHealthUrl,
@@ -10,6 +13,7 @@ const {
   parseCliArgs,
   resolveConfig,
   toBool,
+  updateSettingsFile,
 } = require("../lib/config.cjs");
 
 test("normalizes console urls and derives the health endpoint", () => {
@@ -81,4 +85,17 @@ test("routes settings, env and cli precedence", () => {
   assert.deepEqual(overridden.backendArgs, ["run", "pallas", "run"]);
   assert.equal(overridden.disableTray, true);
   assert.equal(overridden.closeToTray, false);
+});
+
+test("persists selected backend directory without dropping other settings", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pallas-desktop-settings-"));
+  const file = path.join(dir, "settings.json");
+  fs.writeFileSync(file, JSON.stringify({ closeToTray: false, consoleUrl: "http://x/pallas/" }));
+  const next = updateSettingsFile(file, { backendCwd: "/opt/Pallas-Bot" });
+  assert.equal(next.backendCwd, "/opt/Pallas-Bot");
+  assert.equal(next.closeToTray, false);
+  const saved = JSON.parse(fs.readFileSync(file, "utf8"));
+  assert.equal(saved.backendCwd, "/opt/Pallas-Bot");
+  assert.equal(saved.consoleUrl, "http://x/pallas/");
+  fs.rmSync(dir, { recursive: true, force: true });
 });

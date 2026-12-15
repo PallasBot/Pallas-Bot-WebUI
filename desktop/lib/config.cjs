@@ -113,6 +113,14 @@ function readSettingsFile(filePath) {
   }
 }
 
+function updateSettingsFile(filePath, patch) {
+  const current = readSettingsFile(filePath);
+  const next = { ...current, ...patch };
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, `${JSON.stringify(next, null, 2)}\n`, "utf8");
+  return next;
+}
+
 function resolveConfig({
   argv = process.argv.slice(2),
   env = process.env,
@@ -144,7 +152,7 @@ function resolveConfig({
     toBool(cli["close-to-tray"] ?? env.PALLAS_CLOSE_TO_TRAY ?? settings.closeToTray, true);
   const autoStartBackend = toBool(
     cli["auto-start-backend"] ?? env.PALLAS_AUTO_START_BACKEND ?? settings.autoStartBackend,
-    Boolean(backendCommand),
+    true,
   );
   const autoLaunch = toBool(
     cli["auto-launch"] ?? env.PALLAS_AUTO_LAUNCH ?? settings.autoLaunch,
@@ -179,4 +187,5 @@ module.exports = {
   parseCliArgs,
   resolveConfig,
   toBool,
+  updateSettingsFile,
 };

@@ -118,8 +118,10 @@
       <h1>正在连接 Pallas-Bot</h1>
       <p id="status">正在检查后端服务…</p>
       <p id="url" class="meta"></p>
+      <p id="dir" class="meta"></p>
       <div class="actions">
         <button type="button" class="primary" id="retry">重新检查</button>
+        <button type="button" id="select-dir">选择安装目录</button>
         <button type="button" id="restart-backend">重启托管后端</button>
         <button type="button" id="open-logs">打开日志目录</button>
         <button type="button" id="quit">退出</button>
@@ -130,8 +132,10 @@
       const host = window.pallasDesktopHost;
       const statusEl = document.getElementById("status");
       const urlEl = document.getElementById("url");
+      const dirEl = document.getElementById("dir");
       const metaEl = document.getElementById("meta");
       const retryBtn = document.getElementById("retry");
+      const selectDirBtn = document.getElementById("select-dir");
       const restartBtn = document.getElementById("restart-backend");
       const logsBtn = document.getElementById("open-logs");
       const quitBtn = document.getElementById("quit");
@@ -150,6 +154,9 @@
           statusEl.textContent = `尚未连接到后端${detail ? `（${detail}）` : ""}`;
         }
         urlEl.textContent = status.consoleUrl || "";
+        dirEl.textContent = status.backendDir
+          ? `安装目录：${status.backendDir}${status.detectionSource ? `（${status.detectionSource}）` : ""}`
+          : "";
         const parts = [
           status.appVersion ? `桌面壳 ${status.appVersion}` : "",
           status.electronVersion ? `Electron ${status.electronVersion}` : "",
@@ -184,6 +191,16 @@
           statusEl.textContent = result.error || "重启后端失败";
         } else {
           await refresh();
+        }
+      });
+      selectDirBtn.addEventListener("click", async () => {
+        if (!host) return;
+        const result = await host.selectBackendDir();
+        if (result && result.ok) {
+          statusEl.textContent = "已切换安装目录，正在检查后端…";
+          await refresh();
+        } else if (result && !result.canceled) {
+          statusEl.textContent = result.error === "invalid_dir" ? "所选目录不是 Pallas-Bot 安装目录" : result.error || "选择目录失败";
         }
       });
       logsBtn.addEventListener("click", () => host && host.openLogs());
