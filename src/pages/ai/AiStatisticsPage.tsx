@@ -29,10 +29,14 @@ import {
 } from "@/api/fullConsole";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import ShareDistribution from "@/components/ai/ShareDistribution";
+import AiUsageDistribution, { type UsageMetric } from "@/components/ai/AiUsageDistribution";
 import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import DateModeFilter from "@/components/DateModeFilter";
 import IconStatCard from "@/components/IconStatCard";
 import SegTabs from "@/components/SegTabs";
+import ObservationDetailGroup from "@/components/ai/ObservationDetailGroup";
+import ObservationMetricBand from "@/components/ai/ObservationMetricBand";
+import { TabsContent } from "@/components/ui/tabs";
 import StateBlock from "@/components/StateBlock";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
 import PendingValue from "@/components/PendingValue";
@@ -78,6 +82,7 @@ import {
   toolCallTotal,
   type DimensionRow,
   type ImageRow,
+  type TokenBreakdownDimension,
   type TokenBucket,
   type TokenRow,
 } from "@/utils/aiTaskStats";
@@ -121,11 +126,12 @@ const EMPTY_STICKER_VISION: LlmStickerVisionStats = {
 };
 const TAB_OPTIONS = [
   { value: "overview", label: "概览" },
-  { value: "token", label: "Token" },
+  { value: "token", label: "用量" },
   { value: "cost", label: "费用" },
-  { value: "rag", label: "RAG" },
+  { value: "rag", label: "检索" },
   { value: "calls", label: "调用" },
 ] as const;
+
 
 type StatsTab = (typeof TAB_OPTIONS)[number]["value"];
 
@@ -144,13 +150,11 @@ function RangeMetricCard({
   label,
   data,
   loading,
-  hint,
   costCurrency,
 }: {
   label: string;
   data: TokenBucket;
   loading: boolean;
-  hint?: string;
   costCurrency?: string;
 }) {
   const currency = costCurrency || data.costCurrency;
@@ -193,9 +197,6 @@ function RangeMetricCard({
             "—"
           )}
         </div>
-        {hint ? (
-          <div className="text-[11px] text-muted-foreground">{hint}</div>
-        ) : null}
       </CardContent>
     </Card>
   );
@@ -558,6 +559,8 @@ export default function AiStatisticsPage() {
   const [start, setStart] = useState(todayIso());
   const [end, setEnd] = useState(todayIso());
   const [activeTab, setActiveTab] = useState<StatsTab>(readStoredTab);
+  const [usageMetric, setUsageMetric] = useState<UsageMetric>("token");
+  const [tokenDimension, setTokenDimension] = useState<TokenBreakdownDimension>("by_task");
 
   /** 查询窗口至少覆盖近 90 天，便于日历禁空日与 7d/30d。 */
   const queryStart = useMemo(() => {
@@ -662,10 +665,6 @@ export default function AiStatisticsPage() {
   const stickerVisionData = stickerVision ?? EMPTY_STICKER_VISION;
   const stickerVisionTokens = useMemo(
     () => rangeTokenTaskRows.find((row) => row.key === "sticker_vision"),
-    [rangeTokenTaskRows],
-  );
-  const rangeTokenTaskDisplayRows = useMemo(
-    () => rangeTokenTaskRows.map((row) => ({ ...row, key: labelLlmTask(row.key) })),
     [rangeTokenTaskRows],
   );
 
@@ -1110,139 +1109,37 @@ export default function AiStatisticsPage() {
   const hasDrawInRange = rangeCost.hasImages;
 
   return (
-    <div className="space-y-3">
-      <div className="overflow-x-auto">
-        <SegTabs
-          value={activeTab}
-          onValueChange={onTabChange}
-          options={TAB_OPTIONS}
-          ariaLabel="AI 统计分类"
-          tone="accent"
-          className="ai-observation-statistics-tabs"
-          listClassName="min-w-max"
-        />
-      </div>
-
+    <SegTabs
+      value={activeTab}
+      onValueChange={onTabChange}
+      options={TAB_OPTIONS}
+      ariaLabel="AI 统计分类"
+      tone="accent"
+      className="min-w-0 space-y-3"
+      listClassName="ai-observation-statistics-tabs"
+    >
       <StateBlock loading={loading} error={taskStatsQ.error}>
         {activeTab === "overview" ? (
-          <div className="space-y-3">
-            <StatsSectionLabel>区间摘要</StatsSectionLabel>
-            <div className="console-panel-grid grid-cols-2 lg:grid-cols-3">
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Coins className="size-3.5" />
-                    {AI_TOKEN_METRIC_LABELS.total}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {formatCompactNumber(selectedRange.totalTokens)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {rangeLabel}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    费用{costCurrency ? ` (${costCurrency})` : ""}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? (
-                      <PendingValue pending />
-                    ) : combinedCost > 0 ? (
-                      combinedCost.toFixed(4)
-                    ) : selectedRange.totalTokens > 0 || hasDrawInRange ? (
-                      "未配置单价"
-                    ) : (
-                      "—"
-                    )}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {loading
-                      ? "…"
-                      : combinedCost > 0
-                        ? hasDrawInRange
-                          ? `Token ${selectedRange.costTotal.toFixed(4)} · 画画 ${selectedImages.costTotal.toFixed(4)}`
-                          : `Token ${selectedRange.costTotal.toFixed(4)}`
-                        : selectedRange.totalTokens > 0
-                          ? "在 Provider 里为模型填写单价后可估算"
-                          : "暂无费用"}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">AI 成功率</div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading
-                      ? "…"
-                      : aiSuccessRate != null
-                        ? `${aiSuccessRate.toFixed(1)}%`
-                        : "—"}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    成功 {aiOk} · 失败 {aiFail}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    {AI_TOKEN_METRIC_LABELS.cacheHitRate}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? "…" : `${rangeCacheHitRate.toFixed(1)}%`}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    当前区间
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">门控放行</div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? "…" : formatCompactNumber(selectedGates.proceed)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    跳过 {selectedGates.skip} · 延后 {selectedGates.defer}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">记忆命中</div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading
-                      ? "…"
-                      : formatCompactNumber(selectedMemoryRag.hitCount)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    命中率 {selectedMemoryRag.hitRate.toFixed(1)}%
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-
-            <div className="console-panel-grid grid-cols-2">
-              <RangeMetricCard
-                label="近 7 天"
-                data={range7}
-                loading={loading}
-                costCurrency={costCurrency}
-                hint="相对今天的固定窗口，不受顶栏日期影响"
-              />
-              <RangeMetricCard
-                label="近 30 天"
-                data={range30}
-                loading={loading}
-                costCurrency={costCurrency}
-                hint="相对今天的固定窗口，不受顶栏日期影响"
-              />
-            </div>
-
-            <StatsSectionLabel>趋势与路径</StatsSectionLabel>
+          <TabsContent value="overview" className="m-0 space-y-3">
+            <ObservationMetricBand
+              title="运行概览"
+              description={rangeLabel}
+              metrics={[
+                { label: AI_TOKEN_METRIC_LABELS.total, value: formatCompactNumber(selectedRange.totalTokens) },
+                {
+                  label: `费用${costCurrency ? ` (${costCurrency})` : ""}`,
+                  value: combinedCost > 0 ? combinedCost.toFixed(4) : selectedRange.totalTokens > 0 || hasDrawInRange ? "未配置单价" : "—",
+                  hint: combinedCost > 0
+                    ? hasDrawInRange
+                      ? `Token ${selectedRange.costTotal.toFixed(4)} · 画画 ${selectedImages.costTotal.toFixed(4)}`
+                      : `Token ${selectedRange.costTotal.toFixed(4)}`
+                    : selectedRange.totalTokens > 0 ? "在模型配置补充单价后可估算" : "暂无费用",
+                },
+                { label: "AI 成功率", value: aiSuccessRate != null ? `${aiSuccessRate.toFixed(1)}%` : "—", hint: `成功 ${aiOk} · 失败 ${aiFail}` },
+                { label: AI_TOKEN_METRIC_LABELS.cacheHitRate, value: `${rangeCacheHitRate.toFixed(1)}%` },
+              ]}
+            />
+            <StatsSectionLabel>用量趋势与回复路径</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
               <Card>
                 <CardHeader className="p-3 sm:p-6">
@@ -1279,10 +1176,10 @@ export default function AiStatisticsPage() {
                     回复路径
                   </CardTitle>
                   <CardDescription>
-                    实际发出按来源/触发拆分：接话·语料选句、@ 直出、别名感知、主动发言、续聊
+                    实际发出的 AI 回复，按 @ 直出、别名感知、主动发言、续聊等来源拆分
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="min-h-[260px] p-3 pt-0 sm:p-6 sm:pt-0">
+                <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
                   <ShareDistribution
                     rows={routeShareRows}
                     emptyText="暂无路径数据"
@@ -1292,48 +1189,130 @@ export default function AiStatisticsPage() {
               </Card>
             </div>
 
-            <StatsSectionLabel>结果占比</StatsSectionLabel>
-            <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
-              <Card>
-                <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={CheckCircle2} />
-                    AI 结果
-                  </CardTitle>
-                  <CardDescription>成功与失败次数占比</CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 sm:p-6">
-                  <ShareDistribution
-                    rows={aiOutcomeShareRows}
-                    emptyText="暂无调用结果"
-                    prefer="donut"
-                    centerTitle="成功率"
-                    centerValue={
-                      aiSuccessRate != null
-                        ? `${aiSuccessRate.toFixed(1)}%`
-                        : "—"
-                    }
-                  />
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={Filter} />
-                    门控结果
-                  </CardTitle>
-                  <CardDescription>放行、跳过与延后占比</CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 sm:p-6">
-                  <ShareDistribution
-                    rows={gateShareRows}
-                    emptyText="暂无门控数据"
-                    prefer="donut"
-                    centerTitle="放行"
-                    centerValue={formatCompactNumber(selectedGates.proceed)}
-                  />
-                </CardContent>
-              </Card>
+            <ObservationDetailGroup title="对话诊断" description={`AI 结果、门控、发言感知与记忆 · 门控放行 ${formatCompactNumber(selectedGates.proceed)}`}>
+              <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={CheckCircle2} />
+                      AI 结果
+                    </CardTitle>
+                    <CardDescription>成功与失败次数占比</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={aiOutcomeShareRows}
+                      emptyText="暂无调用结果"
+                      prefer="donut"
+                      centerTitle="成功率"
+                      centerValue={
+                        aiSuccessRate != null
+                          ? `${aiSuccessRate.toFixed(1)}%`
+                          : "—"
+                      }
+                    />
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={Filter} />
+                      门控结果
+                    </CardTitle>
+                    <CardDescription>放行、跳过与延后占比</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={gateShareRows}
+                      emptyText="暂无门控数据"
+                      prefer="donut"
+                      centerTitle="放行"
+                      centerValue={formatCompactNumber(selectedGates.proceed)}
+                    />
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={MessageCircle} />
+                      发言感知
+                    </CardTitle>
+                    <CardDescription>
+                      非 @ 时别名提及 / 氛围插嘴 / 续聊触发与未触发占比
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={speakShareRows}
+                      emptyText="暂无发言感知数据"
+                      prefer="donut"
+                      centerTitle="触发"
+                      centerValue={formatCompactNumber(speakTriggered)}
+                    />
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardContent className="space-y-1 p-3 sm:p-4">
+                    <div className="text-xs text-muted-foreground">记忆命中</div>
+                    <div className="text-xl font-semibold tabular-nums sm:text-2xl">
+                      {loading
+                        ? "…"
+                        : formatCompactNumber(selectedMemoryRag.hitCount)}
+                    </div>
+                    <div className="text-[11px] text-muted-foreground">
+                      命中率 {selectedMemoryRag.hitRate.toFixed(1)}%
+                    </div>
+                  </CardContent>
+                </Card>
+              </div>
+            </ObservationDetailGroup>
+            <ObservationDetailGroup title="固定周期对照" description="近 7 天和近 30 天，不随筛选日期变化">
+              <div className="console-panel-grid grid-cols-1 sm:grid-cols-2">
+                <RangeMetricCard
+                  label="近 7 天"
+                  data={range7}
+                  loading={loading}
+                  costCurrency={costCurrency}
+                />
+                <RangeMetricCard
+                  label="近 30 天"
+                  data={range30}
+                  loading={loading}
+                  costCurrency={costCurrency}
+                />
+              </div>
+            </ObservationDetailGroup>
+          </TabsContent>
+        ) : null}
+
+        {activeTab === "token" ? (
+          <TabsContent value="token" className="m-0 space-y-3">
+            <ObservationMetricBand
+              title="Token 用量"
+              description={rangeLabel}
+              metrics={[
+                { label: AI_TOKEN_METRIC_LABELS.total, value: formatCompactNumber(selectedRange.totalTokens) },
+                { label: AI_TOKEN_METRIC_LABELS.prompt, value: formatCompactNumber(selectedRange.promptTokens) },
+                { label: AI_TOKEN_METRIC_LABELS.completion, value: formatCompactNumber(selectedRange.completionTokens) },
+                { label: AI_TOKEN_METRIC_LABELS.cacheRead, value: formatCompactNumber(selectedRange.cacheReadTokens) },
+                ...(selectedRange.cacheWriteTokens > 0
+                  ? [{ label: AI_TOKEN_METRIC_LABELS.cacheWrite, value: formatCompactNumber(selectedRange.cacheWriteTokens) }]
+                  : []),
+              ]}
+            />
+
+            <AiUsageDistribution
+              history={historyRows}
+              start={start}
+              end={end}
+              tokensByDimension={{ by_task: rangeTokenTaskRows, by_model: rangeTokenModelRows, by_provider: rangeTokenProviderRows }}
+              metric={usageMetric}
+              onMetricChange={setUsageMetric}
+              dimension={tokenDimension}
+              onDimensionChange={setTokenDimension}
+            />
+
+            <ObservationDetailGroup title="缓存详情" description={`${AI_TOKEN_METRIC_LABELS.cacheHitRate} ${rangeCacheHitRate.toFixed(1)}%`}>
               <Card>
                 <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
                   <CardTitle className="flex items-center gap-1.5 text-base">
@@ -1355,263 +1334,31 @@ export default function AiStatisticsPage() {
                   />
                 </CardContent>
               </Card>
-            </div>
+            </ObservationDetailGroup>
 
-            <StatsSectionLabel>发言与工具</StatsSectionLabel>
-            <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
-              <Card>
-                <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={MessageCircle} />
-                    发言感知
-                  </CardTitle>
-                  <CardDescription>
-                    非 @ 时别名提及 / 氛围插嘴 / 续聊触发与未触发占比
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 sm:p-6">
-                  <ShareDistribution
-                    rows={speakShareRows}
-                    emptyText="暂无发言感知数据"
-                    prefer="donut"
-                    centerTitle="触发"
-                    centerValue={formatCompactNumber(speakTriggered)}
-                  />
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={Wrench} />
-                    工具调用
-                  </CardTitle>
-                  <CardDescription>单次工具执行成功与失败</CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 sm:p-6">
-                  <ShareDistribution
-                    rows={toolShareRows}
-                    emptyText="暂无工具调用"
-                    prefer="donut"
-                    centerTitle="成功率"
-                    centerValue={
-                      toolCallSuccessRate != null
-                        ? `${toolCallSuccessRate.toFixed(1)}%`
-                        : "—"
-                    }
-                  />
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={Wrench} />
-                    工具会话
-                  </CardTitle>
-                  <CardDescription>
-                    开启工具能力的对话里，是否实际发起了工具调用
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 sm:p-6">
-                  <ShareDistribution
-                    rows={toolSessionShareRows}
-                    emptyText="暂无工具会话"
-                    prefer="donut"
-                    centerTitle="有调用"
-                    centerValue={formatCompactNumber(
-                      selectedTools.sessionCalled,
-                    )}
-                  />
-                </CardContent>
-              </Card>
-            </div>
-
-            <StatsSectionLabel>Provider</StatsSectionLabel>
-            <Card>
-              <CardHeader className="p-3 sm:p-6">
-                <CardTitle className="flex items-center gap-1.5 text-base">
-                  <PanelTitleIcon icon={Cloud} />
-                  Provider 堆叠
-                </CardTitle>
-                <CardDescription>
-                  {start === end
-                    ? "单日请看下方占比；扩大日期可看按日堆叠"
-                    : "按日堆叠各 Provider 的 Token 总量，缺日补 0"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                <ChartsNamedSeriesTrend
-                  series={providerStackSeries}
-                  emptyText={
-                    start === end
-                      ? "请扩大日期查看按 Provider 日趋势"
-                      : "本区间暂无 Provider Token 趋势"
-                  }
-                  showSummary={false}
-                  axisUnit=""
-                  stacked
-                  maxSeries={8}
-                />
-              </CardContent>
-            </Card>
-
-            <CallBreakdownTable
-              title="Provider 调用"
-              nameHeader="Provider"
-              rows={rangeProviderRows}
-              emptyText="暂无调用数据"
-              limit={5}
-              icon={Cloud}
-            />
-          </div>
-        ) : null}
-
-        {activeTab === "token" ? (
-          <div className="space-y-3">
-            <StatsSectionLabel>Token 用量</StatsSectionLabel>
-            <div
-              className={`console-panel-grid grid-cols-2 ${
-                selectedRange.cacheWriteTokens > 0
-                  ? "lg:grid-cols-5"
-                  : "lg:grid-cols-4"
-              }`}
-            >
-              <Card className="col-span-2 lg:col-span-1">
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Coins className="size-3.5" />
-                    {AI_TOKEN_METRIC_LABELS.total}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {formatCompactNumber(selectedRange.totalTokens)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {rangeLabel}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    {AI_TOKEN_METRIC_LABELS.prompt}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {formatCompactNumber(selectedRange.promptTokens)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    {AI_TOKEN_METRIC_LABELS.completion}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {formatCompactNumber(selectedRange.completionTokens)}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    {AI_TOKEN_METRIC_LABELS.cacheRead}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {formatCompactNumber(selectedRange.cacheReadTokens)}
-                  </div>
-                </CardContent>
-              </Card>
-              {selectedRange.cacheWriteTokens > 0 ? (
-                <Card>
-                  <CardContent className="space-y-1 p-3 sm:p-4">
-                    <div className="text-xs text-muted-foreground">
-                      {AI_TOKEN_METRIC_LABELS.cacheWrite}
-                    </div>
-                    <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                      {formatCompactNumber(selectedRange.cacheWriteTokens)}
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : null}
-            </div>
-
-            <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
+            {start !== end ? (
               <Card>
                 <CardHeader className="p-3 sm:p-6">
                   <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={Boxes} />
-                    按模型
+                    <PanelTitleIcon icon={Cloud} />
+                    Provider 堆叠
                   </CardTitle>
-                  <CardDescription>按 Token 总量看占比</CardDescription>
+                  <CardDescription>
+                    按日拆分各 Provider 的 Token 总量，缺日补 0
+                  </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                  <ShareDistribution
-                    rows={rangeTokenModelRows}
-                    emptyText="暂无按模型数据"
+                  <ChartsNamedSeriesTrend
+                    series={providerStackSeries}
+                    emptyText="本区间暂无 Provider Token 趋势"
+                    showSummary={false}
+                    axisUnit=""
+                    stacked
+                    maxSeries={8}
                   />
                 </CardContent>
               </Card>
-              <Card>
-                <CardHeader className="p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={Cloud} />按 Provider
-                  </CardTitle>
-                  <CardDescription>按 Token 总量看占比</CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                  <ShareDistribution
-                    rows={rangeTokenProviderRows}
-                    emptyText="暂无按 Provider 数据"
-                  />
-                </CardContent>
-              </Card>
-            </div>
-
-            <Card>
-              <CardHeader className="p-3 sm:p-6">
-                <CardTitle className="flex items-center gap-1.5 text-base">
-                  <PanelTitleIcon icon={Boxes} />
-                  按任务
-                </CardTitle>
-                <CardDescription>
-                  按 Token 总量排行
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                <ShareDistribution
-                  rows={rangeTokenTaskDisplayRows}
-                  limit={12}
-                  prefer="bars"
-                  emptyText="暂无按任务数据"
-                />
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader className="p-3 sm:p-6">
-                <CardTitle className="flex items-center gap-1.5 text-base">
-                  <PanelTitleIcon icon={Cloud} />
-                  Provider 堆叠
-                </CardTitle>
-                <CardDescription>
-                  {start === end
-                    ? "单日请看上方占比；扩大日期可看按日堆叠"
-                    : "按日堆叠各 Provider 的 Token 总量，缺日补 0"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                <ChartsNamedSeriesTrend
-                  series={providerStackSeries}
-                  emptyText={
-                    start === end
-                      ? "请扩大日期查看按 Provider 日趋势"
-                      : "本区间暂无 Provider Token 趋势"
-                  }
-                  showSummary={false}
-                  axisUnit=""
-                  stacked
-                  maxSeries={8}
-                />
-              </CardContent>
-            </Card>
+            ) : null}
 
             {summary.tokenHourRows.length ? (
               <Card>
@@ -1731,11 +1478,11 @@ export default function AiStatisticsPage() {
                 </div>
               </div>
             ) : null}
-          </div>
+          </TabsContent>
         ) : null}
 
         {activeTab === "cost" ? (
-          <div className="space-y-3">
+          <TabsContent value="cost" className="m-0 space-y-3">
             <StatsSectionLabel>费用摘要</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-3">
               <Card>
@@ -1881,11 +1628,11 @@ export default function AiStatisticsPage() {
                 ) : null}
               </div>
             ) : null}
-          </div>
+          </TabsContent>
         ) : null}
 
         {activeTab === "rag" ? (
-          <div className="space-y-3">
+          <TabsContent value="rag" className="m-0 space-y-3">
             <StatsSectionLabel>检索摘要</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
               <Card>
@@ -2127,11 +1874,11 @@ export default function AiStatisticsPage() {
                 </CardContent>
               </Card>
             </div>
-          </div>
+          </TabsContent>
         ) : null}
 
         {activeTab === "calls" ? (
-          <div className="space-y-3">
+          <TabsContent value="calls" className="m-0 space-y-3">
             <StatsSectionLabel>调用摘要</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
               <IconStatCard
@@ -2488,6 +2235,55 @@ export default function AiStatisticsPage() {
               </CardContent>
             </Card>
 
+            <ObservationDetailGroup title="工具诊断" description="工具执行成功率，以及会话是否发起工具调用">
+              <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={Wrench} />
+                      工具调用
+                    </CardTitle>
+                    <CardDescription>单次工具执行成功与失败</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={toolShareRows}
+                      emptyText="暂无工具调用"
+                      prefer="donut"
+                      centerTitle="成功率"
+                      centerValue={
+                        toolCallSuccessRate != null
+                          ? `${toolCallSuccessRate.toFixed(1)}%`
+                          : "—"
+                      }
+                    />
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={Wrench} />
+                      工具会话
+                    </CardTitle>
+                    <CardDescription>
+                      开启工具能力的对话里，是否实际发起了工具调用
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={toolSessionShareRows}
+                      emptyText="暂无工具会话"
+                      prefer="donut"
+                      centerTitle="有调用"
+                      centerValue={formatCompactNumber(
+                        selectedTools.sessionCalled,
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+            </ObservationDetailGroup>
+
             <StatsSectionLabel>调用明细</StatsSectionLabel>
             <div className="space-y-3">
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
@@ -2510,9 +2306,9 @@ export default function AiStatisticsPage() {
                 <p className="text-[11px] text-muted-foreground">{hint}</p>
               ) : null}
             </div>
-          </div>
+          </TabsContent>
         ) : null}
       </StateBlock>
-    </div>
+    </SegTabs>
   );
 }

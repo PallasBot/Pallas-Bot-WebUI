@@ -1026,6 +1026,8 @@ export interface LlmTaskMetricRow {
 }
 
 export interface LlmTokenMetricBreakdownRow {
+  /** 请求账本分桶提供；历史快照可能没有该字段。 */
+  requests?: number;
   prompt_tokens?: number;
   completion_tokens?: number;
   cache_read_tokens?: number;

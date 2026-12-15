@@ -8,9 +8,7 @@ import AiObservationLayout from "./AiObservationLayout";
 
 vi.mock("@/components/ai/AiObservationChromeTools", () => ({
   AiObservationPageActions: () => null,
-  default: ({ onSectionChange }: { onSectionChange: (section: "tasks") => void }) => (
-    <button onClick={() => onSectionChange("tasks")}>切换到任务</button>
-  ),
+  default: () => null,
 }));
 
 function ScopeLocationProbe() {
@@ -37,6 +35,8 @@ it("preserves governance scope query while switching observation sections", asyn
   );
 
   expect(await screen.findByText("/ai/session?bot=10001&group=20002&scene=group_chat|10001/20002")).not.toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "切换到任务" }));
+  expect(screen.getByRole("link", { name: "会话" }).getAttribute("aria-current")).toBe("page");
+  fireEvent.click(screen.getByRole("link", { name: "任务" }));
   expect(await screen.findByText("/ai/tasks?bot=10001&group=20002&scene=group_chat|10001/20002")).not.toBeNull();
+  expect(screen.getByRole("link", { name: "任务" }).getAttribute("aria-current")).toBe("page");
 });

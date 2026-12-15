@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 
 const observationCss = readFileSync(fileURLToPath(new URL("./console/console-hub.css", import.meta.url)), "utf8");
+const statisticsPage = readFileSync(fileURLToPath(new URL("../pages/ai/AiStatisticsPage.tsx", import.meta.url)), "utf8");
 const governanceCss = readFileSync(fileURLToPath(new URL("../pages/ai/governance/AiGovernancePage.css", import.meta.url)), "utf8");
 const governancePage = readFileSync(fileURLToPath(new URL("../pages/ai/governance/AiGovernancePage.tsx", import.meta.url)), "utf8");
 const parityCss = readFileSync(fileURLToPath(new URL("./react-parity-pass.css", import.meta.url)), "utf8");
@@ -11,7 +12,6 @@ const indexCss = readFileSync(fileURLToPath(new URL("../index.css", import.meta.
 
 it("keeps accent tabs emphasized on glass and compact toolbars horizontally scrollable", () => {
   expect(observationCss).toMatch(/data-surface="glass"\] \.seg-tabs--accent\[role="tablist"\] > \[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
-  expect(observationCss).toMatch(/\.ai-observation-statistics-tabs \.seg-tabs__indicator\s*\{[^}]*background:\s*var\(--accent\) !important;/);
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
   expect(governanceCss).toMatch(/\[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
   expect(observationCss).not.toMatch(/ai-observation-layout__tools--statistics \.console-hub-page__chrome-row\s*\{\s*flex-wrap:\s*wrap;/);
@@ -19,12 +19,14 @@ it("keeps accent tabs emphasized on glass and compact toolbars horizontally scro
   expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent > [role=\"tab\"] {\n  border-radius: 999px;");
 });
 
-it("shows a muted rail on the three scoped tab groups", () => {
+it("reuses the shared accent tabs for statistics, with a responsive layout only", () => {
+  expect(statisticsPage).toMatch(/<SegTabs[\s\S]*?ariaLabel="AI 统计分类"\s+tone="accent"[\s\S]*?listClassName="ai-observation-statistics-tabs"/);
+  expect(observationCss).toMatch(/\.ai-observation-statistics-tabs\[role="tablist"\]\s*\{[^}]*width:\s*100%;/);
+  expect(observationCss).not.toMatch(/\.ai-observation-statistics-tabs[^{}]*\{[^}]*\b(?:background(?:-color)?|border-radius|box-shadow)\s*:/);
+});
+
+it("keeps the existing muted rails for governance and plugin modes", () => {
   const rail = "color-mix(in srgb, var(--foreground) 4%, var(--background))";
-  expect(observationCss).toMatch(/\.ai-observation-statistics-tabs \.seg-tabs__list\s*\{[^}]*background:/);
-  expect(observationCss).toMatch(/\.ai-observation-statistics-tabs \.seg-tabs__list > \[role="tab"\]\s*\{[^}]*border-radius:\s*999px;/);
-  expect(observationCss).toContain('html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"]');
-  expect(observationCss).toContain(rail);
   expect(governanceCss).toContain(rail);
   expect(governanceCss).toContain(".ai-governance-page__tabs .ai-memory-page__tabs-scroll");
   expect(governancePage).toContain("ai-governance-page__tab-list");

@@ -1,16 +1,19 @@
 import { useCallback, useState } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { ChartNoAxesCombined, ListTodo, MessageCircle, ScrollText } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  AI_OBSERVATION_SECTIONS,
   aiObservationMeta,
   aiObservationSectionFromPath,
-  aiObservationSectionPath,
   type AiObservationSectionId,
 } from "@/config/aiObservationSections";
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
 import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
 import AiObservationChromeTools, { AiObservationPageActions } from "@/components/ai/AiObservationChromeTools";
 import PageMasthead from "@/components/PageMasthead";
+
+const SECTION_ICONS = { statistics: ChartNoAxesCombined, session: MessageCircle, tasks: ListTodo, logs: ScrollText };
 
 const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
   statistics: [["llm-runtime-overview"], ["llm-task-stats"], ["llm-history-stats"]],
@@ -25,24 +28,16 @@ const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
 };
 
 /**
- * AI 观测壳：PageMasthead + ChromeTools 分段（统计/会话/任务/日志）。
+ * AI 观测壳：页面导航与当前页筛选分开。
  * 标题承接页面动作，分区和筛选在独立工具条。
  */
 export default function AiObservationLayout() {
   const location = useLocation();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
   const section = aiObservationSectionFromPath(location.pathname) ?? "statistics";
   const meta = aiObservationMeta(section);
-
-  const onSectionChange = useCallback(
-    (id: AiObservationSectionId) => {
-      navigate({ pathname: aiObservationSectionPath(id), search: location.search });
-    },
-    [location.search, navigate],
-  );
 
   const onRefresh = useCallback(async () => {
     const keys = SECTION_REFRESH_KEYS[section] || [];
@@ -64,10 +59,20 @@ export default function AiObservationLayout() {
             responsiveActions
             actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
           />
+          <nav aria-label="AI 观测导航" className="ai-observation-nav">
+            {AI_OBSERVATION_SECTIONS.map(({ id, label, path }) => {
+              const Icon = SECTION_ICONS[id];
+              return (
+                <NavLink key={id} className="console-route-link" to={{ pathname: path, search: location.search }}>
+                  <Icon className="size-4 shrink-0" aria-hidden />
+                  <span>{label}</span>
+                </NavLink>
+              );
+            })}
+          </nav>
           <AiObservationChromeTools
             className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
             section={section}
-            onSectionChange={onSectionChange}
           />
           <Outlet />
         </div>

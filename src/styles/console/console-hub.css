@@ -3062,19 +3062,22 @@ html[data-layout="hub"] nav.shell__nav .shell__nav-link .shell__nav-desc {
   display: none;
 }
 
-html[data-layout="hub"] nav.shell__nav .shell__nav-link:hover {
+html[data-layout="hub"] nav.shell__nav .shell__nav-link:hover,
+html[data-layout="hub"] .console-route-link:hover {
   background: color-mix(in srgb, var(--accent) 9%, transparent);
   border-color: color-mix(in srgb, var(--accent) 20%, transparent);
   color: color-mix(in srgb, var(--accent) 72%, var(--text));
 }
 
-html[data-theme="light"][data-layout="hub"] nav.shell__nav .shell__nav-link:hover {
+html[data-theme="light"][data-layout="hub"] nav.shell__nav .shell__nav-link:hover,
+html[data-theme="light"][data-layout="hub"] .console-route-link:hover {
   background: color-mix(in srgb, var(--accent) 7%, #fff);
   border-color: color-mix(in srgb, var(--accent) 22%, transparent);
   color: color-mix(in srgb, var(--accent) 88%, var(--text));
 }
 
-html[data-layout="hub"] nav.shell__nav .shell__nav-link.is-router-active {
+html[data-layout="hub"] nav.shell__nav .shell__nav-link.is-router-active,
+html[data-layout="hub"] .console-route-link[aria-current="page"] {
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-card));
   border-color: color-mix(in srgb, var(--accent) 26%, transparent);
   color: color-mix(in srgb, var(--accent) 88%, var(--text));
@@ -3090,7 +3093,8 @@ html[data-layout="hub"] nav.shell__nav .shell__nav-link.is-router-active .shell_
   font-weight: 500;
 }
 
-html[data-theme="light"][data-layout="hub"] nav.shell__nav .shell__nav-link.is-router-active {
+html[data-theme="light"][data-layout="hub"] nav.shell__nav .shell__nav-link.is-router-active,
+html[data-theme="light"][data-layout="hub"] .console-route-link[aria-current="page"] {
   background: color-mix(in srgb, var(--accent) 11%, #fff);
   border-color: color-mix(in srgb, var(--accent) 38%, transparent);
   color: var(--accent);
@@ -3468,6 +3472,7 @@ html[data-layout="hub"] .shell--sidebar-collapsed .shell__brand-slot--avatar .sh
 
 /* ── UI 预设：shadcn monochrome ── */
 html[data-ui-preset="shadcn"] nav.shell__nav .shell__nav-link:hover,
+html[data-ui-preset="shadcn"] .console-route-link:hover,
 html[data-ui-preset="shadcn"] .shell-mobile-nav__link:hover,
 html[data-ui-preset="shadcn"] .shell__nav-group-toggle:hover {
   background: color-mix(in srgb, var(--foreground) 6%, transparent);
@@ -3476,6 +3481,7 @@ html[data-ui-preset="shadcn"] .shell__nav-group-toggle:hover {
 }
 
 html[data-theme="light"][data-ui-preset="shadcn"] nav.shell__nav .shell__nav-link:hover,
+html[data-theme="light"][data-ui-preset="shadcn"] .console-route-link:hover,
 html[data-theme="light"][data-ui-preset="shadcn"] .shell-mobile-nav__link:hover,
 html[data-theme="light"][data-ui-preset="shadcn"] .shell__nav-group-toggle:hover {
   background: color-mix(in srgb, var(--foreground) 5%, var(--surface-control, #fff));
@@ -3484,6 +3490,7 @@ html[data-theme="light"][data-ui-preset="shadcn"] .shell__nav-group-toggle:hover
 }
 
 html[data-ui-preset="shadcn"] nav.shell__nav .shell__nav-link.is-router-active,
+html[data-ui-preset="shadcn"] .console-route-link[aria-current="page"],
 html[data-ui-preset="shadcn"] .shell-mobile-nav__link.is-router-active {
   background: color-mix(in srgb, var(--foreground) 9%, transparent);
   border-color: color-mix(in srgb, var(--foreground) 14%, transparent);
@@ -3492,6 +3499,7 @@ html[data-ui-preset="shadcn"] .shell-mobile-nav__link.is-router-active {
 }
 
 html[data-theme="light"][data-ui-preset="shadcn"] nav.shell__nav .shell__nav-link.is-router-active,
+html[data-theme="light"][data-ui-preset="shadcn"] .console-route-link[aria-current="page"],
 html[data-theme="light"][data-ui-preset="shadcn"] .shell-mobile-nav__link.is-router-active {
   background: color-mix(in srgb, var(--foreground) 7%, var(--surface-control, #fff));
   border-color: color-mix(in srgb, var(--foreground) 12%, transparent);
@@ -3961,47 +3969,134 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
   border-color: transparent !important;
 }
 
-/* AI 观测统计的内容分段：保留现有交互，只补齐连续轨道与圆润选中态。 */
-.ai-observation-statistics-tabs .seg-tabs__list {
-  gap: 2px;
+/* AI 观测：这里只安排导航布局，交互样式复用公共控件。 */
+.ai-observation-nav {
+  display: flex;
+  gap: 0.375rem;
+  min-width: 0;
+  padding: 0.25rem;
   border: 1px solid var(--surface-edge, var(--border));
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--foreground) 4%, var(--background));
-  padding: 3px;
+  border-radius: var(--radius-control, 8px);
+  background: var(--bg-card, var(--card));
 }
 
-.ai-observation-statistics-tabs .seg-tabs__list > [role="tab"] {
-  border-radius: 999px;
-}
-
-.ai-observation-statistics-tabs .seg-tabs__indicator {
-  border-radius: 999px;
-  background: var(--accent) !important;
-}
-
-html[data-layout="hub"][data-surface] .ai-observation-statistics-tabs .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"] {
-  background: var(--accent) !important;
-  background-color: var(--accent) !important;
-  color: var(--accent-contrast, #fff) !important;
-  box-shadow: none !important;
-}
-
-.ai-observation-layout__tools .chrome-tools__trailing {
-  flex-wrap: nowrap;
-}
-
-.ai-observation-layout__tools .chrome-tools__trailing > button {
-  display: inline-flex !important;
+.ai-observation-nav > a {
+  display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  flex: 0 0 auto;
-  white-space: nowrap !important;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.25rem;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.ai-observation-detail__toggle:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+
+.ai-observation-metric-band {
+  display: grid;
+  grid-template-columns: repeat(var(--observation-metrics, 4), minmax(0, 1fr));
+  margin: 0;
+}
+
+.ai-observation-metric-band > :not(:first-child) {
+  border-inline-start: 1px solid var(--surface-edge, var(--border));
+}
+
+.ai-observation-detail {
+  min-width: 0;
+  border: 1px solid var(--surface-edge, var(--border));
+  border-radius: var(--radius-control, 8px);
+  background: var(--bg-card, var(--card));
+}
+
+.ai-observation-detail__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 2.75rem;
+  padding: 0.625rem 0.875rem;
+  cursor: pointer;
+  list-style: none;
+  border-radius: inherit;
+}
+
+.ai-observation-detail__toggle::-webkit-details-marker {
+  display: none;
+}
+
+@media (max-width: 820px) {
+  .ai-observation-metric-band {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ai-observation-metric-band > :nth-child(odd) {
+    border-inline-start: 0;
+  }
+
+  .ai-observation-metric-band > :nth-child(n + 3) {
+    border-top: 1px solid var(--surface-edge, var(--border));
+  }
 }
 
 @media (max-width: 560px) {
-  .ai-observation-layout__tools .console-hub-page__chrome-row {
-    flex-wrap: nowrap;
-    overflow: visible;
+  .ai-observation-statistics-date-filter {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .ai-observation-statistics-date-filter .charts-page__date-inp {
+    justify-content: center;
+    min-width: 0;
+    width: 100%;
+    padding-inline: 0.25rem;
+  }
+
+  .ai-observation-statistics-date-filter .charts-page__date-inp svg {
+    width: 0.875rem;
+    height: 0.875rem;
+    margin-right: 0.125rem;
+  }
+
+  .ai-observation-statistics-date-filter > :last-child {
+    grid-column: 1 / -1;
+    padding-left: 0;
+  }
+
+  .ai-observation-nav {
+    gap: 0.125rem;
+  }
+
+  .ai-observation-nav > a {
+    flex: 1 1 0;
+    gap: 0.25rem;
+    min-width: 0;
+    min-height: 2.5rem;
+    padding-inline: 0.125rem;
+    font-size: 0.8125rem;
+  }
+
+  .ai-observation-nav svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .ai-observation-statistics-tabs[role="tablist"] {
+    display: flex;
+    width: 100%;
+  }
+
+  .ai-observation-statistics-tabs[role="tablist"] > [role="tab"] {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.125rem;
   }
 }
 

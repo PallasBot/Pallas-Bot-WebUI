@@ -7,6 +7,10 @@ const page = readFileSync(
   resolve(process.cwd(), "src/pages/ai/AiStatisticsPage.tsx"),
   "utf8",
 );
+const distribution = readFileSync(
+  resolve(process.cwd(), "src/components/ai/AiUsageDistribution.tsx"),
+  "utf8",
+);
 const compact = (value: string) => value.replace(/\s+/g, " ").trim();
 
 describe("AI 观测明细布局", () => {
@@ -26,12 +30,12 @@ describe("AI 观测明细布局", () => {
     );
   });
 
-  it("让两个 Token 分布共同占满一行，并将长任务改为横向进度条", () => {
+  it("用一张用量分布卡切指标和维度，保留画画用量两列布局", () => {
     const imageUsage = page.match(
       /<StatsSectionLabel>画画用量<\/StatsSectionLabel>[\s\S]*?\{activeTab === "cost"/,
     )?.[0];
     const tokenUsage = page.match(
-      /activeTab === "token"[\s\S]*?<Card>[\s\S]*?Provider 堆叠/,
+      /activeTab === "token"[\s\S]*?\{activeTab === "cost"/,
     )?.[0];
 
     expect(compact(imageUsage)).toContain(
@@ -40,12 +44,11 @@ describe("AI 观测明细布局", () => {
     expect(compact(imageUsage)).toContain(
       'title="按模型" rows={rangeImageModelRows} emptyText="暂无模型数据" className="lg:col-span-2"',
     );
-    expect(compact(tokenUsage)).toContain(
-      'className="console-panel-grid grid-cols-1 lg:grid-cols-2"',
-    );
-    expect(compact(tokenUsage)).toContain(
-      'rows={rangeTokenTaskDisplayRows} limit={12} prefer="bars" emptyText="暂无按任务数据"',
-    );
+    expect(compact(tokenUsage)).toContain('<AiUsageDistribution history={historyRows} start={start} end={end}');
+    expect(compact(tokenUsage)).toContain("by_task: rangeTokenTaskRows, by_model: rangeTokenModelRows, by_provider: rangeTokenProviderRows");
+    expect(distribution).toContain('ariaLabel="用量分布指标"');
+    expect(distribution).toContain('ariaLabel="用量分布维度"');
+    expect(distribution).toContain("<UsageShareBar");
   });
 
   it("让费用按任务通栏展示单位成本，补充 Token 用量排行", () => {

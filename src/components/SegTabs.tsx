@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,8 @@ type Props = {
   value: string;
   onValueChange: (value: string) => void;
   options: readonly SegTabOption[];
+  /** Optional TabsContent children share this root and its accessible IDs. */
+  children?: ReactNode;
   ariaLabel?: string;
   className?: string;
   /** 透传给 TabsList（宽度 / 布局等） */
@@ -36,6 +38,7 @@ export default function SegTabs({
   value,
   onValueChange,
   options,
+  children,
   ariaLabel,
   className,
   listClassName,
@@ -108,6 +111,7 @@ export default function SegTabs({
           </TabsTrigger>
         ))}
       </TabsList>
+      {children}
     </Tabs>
   );
 }

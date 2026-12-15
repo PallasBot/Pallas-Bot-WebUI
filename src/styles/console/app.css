@@ -633,17 +633,26 @@ nav.shell__nav .shell__nav-link {
     box-shadow 0.2s var(--ease);
 }
 
-nav.shell__nav .shell__nav-link:focus-visible {
+nav.shell__nav .shell__nav-link:focus-visible,
+.console-route-link:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
-nav.shell__nav .shell__nav-link:hover {
+.console-route-link {
+  border: 1px solid transparent;
+  color: color-mix(in srgb, var(--text) 42%, var(--text-muted));
+  border-radius: var(--radius-control, var(--radius-shell));
+}
+
+nav.shell__nav .shell__nav-link:hover,
+.console-route-link:hover {
   color: color-mix(in srgb, var(--accent) 58%, var(--text));
   background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
-nav.shell__nav .shell__nav-link.is-router-active {
+nav.shell__nav .shell__nav-link.is-router-active,
+.console-route-link[aria-current="page"] {
   color: var(--text);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 32%, transparent);
@@ -656,7 +665,8 @@ nav.shell__nav .shell__nav-link.shell__nav-link--root.is-router-active:not(.is-r
   box-shadow: none;
 }
 
-html[data-theme="light"] nav.shell__nav .shell__nav-link.is-router-active {
+html[data-theme="light"] nav.shell__nav .shell__nav-link.is-router-active,
+html[data-theme="light"] .console-route-link[aria-current="page"] {
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 36%, transparent);
 }
 
