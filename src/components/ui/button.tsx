@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  * - icon / iconMotion / iconBusy：为文案按钮补 Lucide 与悬停动效（asChild 时请在子节点内手写 BtnIco）
  */
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-[background,border-color,box-shadow,transform,color] duration-150 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_12%,transparent)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rounded-[var(--radius-control,8px)] active:scale-[0.97]",
+  "console-control inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-[background,border-color,box-shadow,transform,color] duration-150 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_12%,transparent)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] active:scale-[0.97]",
   {
     variants: {
       variant: {
@@ -22,9 +22,9 @@ const buttonVariants = cva(
         destructive:
           "border border-[color-mix(in_srgb,#dc2626_38%,transparent)] bg-[#dc2626] text-white shadow-[0_1px_2px_rgba(220,38,38,0.22)] hover:bg-[color-mix(in_srgb,#dc2626_90%,#000_10%)] active:bg-[color-mix(in_srgb,#dc2626_82%,#000_18%)] active:shadow-none",
         outline:
-          "border border-[color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent)] bg-[var(--control-bg,#fff)] text-[var(--text)] shadow-[0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_3%,transparent)] hover:bg-[color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff))] hover:border-[color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent)] active:bg-[color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff))]",
+          "border border-[color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent)] bg-[var(--control-bg,#fff)] text-[var(--text)] shadow-[var(--control-foundation-secondary-shadow,0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_3%,transparent))] hover:bg-[color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff))] hover:border-[color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent)] active:bg-[color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff))]",
         secondary:
-          "border border-[color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent)] bg-[var(--control-bg,#fff)] text-[var(--text)] shadow-[0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_4%,transparent)] hover:bg-[color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff))] hover:border-[color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent)] active:bg-[color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff))]",
+          "border border-[color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent)] bg-[var(--control-bg,#fff)] text-[var(--text)] shadow-[var(--control-foundation-secondary-shadow,0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_4%,transparent))] hover:bg-[color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff))] hover:border-[color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent)] active:bg-[color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff))]",
         ghost:
           "border border-transparent bg-transparent text-[var(--text-muted)] shadow-none hover:bg-transparent hover:text-[var(--text)] active:bg-transparent",
         link: "border-transparent bg-transparent text-[var(--accent)] underline-offset-4 hover:underline shadow-none",
@@ -69,6 +69,8 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const withIcon = Boolean(icon) && !asChild;
+    const choice = props["aria-pressed"] != null && size !== "icon"
+      && variant !== "ghost" && variant !== "link" && variant !== "destructive";
     // asChild 时 Slot 只接受单一 React 元素子节点；勿再塞 null/图标旁路
     if (asChild) {
       return (
@@ -79,7 +81,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     }
     return (
       <button
-        className={cn(buttonVariants({ variant, size, className }), withIcon && "group")}
+        className={cn(buttonVariants({ variant, size, className }), choice && "console-control-choice", withIcon && "group")}
         ref={ref}
         {...props}
       >

@@ -10,7 +10,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
     <input
       type={type}
       className={cn(
-        "flex h-9 min-h-[var(--ui-ctrl-height,36px)] w-full rounded-[var(--radius-control,8px)] border border-[var(--control-edge)] bg-[var(--control-bg,hsl(var(--ui-background)))] px-3 py-1.5 text-[length:var(--console-control-font-size,14px)] font-normal text-[var(--text)] shadow-[var(--control-shadow)] file:border-0 file:bg-transparent file:text-[length:var(--console-control-font-size,14px)] file:font-medium placeholder:text-[length:var(--console-control-font-size,14px)] placeholder:font-normal placeholder:text-[var(--console-placeholder-color)]",
+        "console-control flex h-9 min-h-[var(--ui-ctrl-height,36px)] w-full rounded-[var(--control-foundation-radius,var(--radius-control,8px))] border border-[var(--control-edge)] bg-[var(--control-bg,hsl(var(--ui-background)))] px-3 py-1.5 text-[length:var(--console-control-font-size,14px)] font-normal text-[var(--text)] shadow-[var(--control-shadow)] file:border-0 file:bg-transparent file:text-[length:var(--console-control-font-size,14px)] file:font-medium placeholder:text-[length:var(--console-control-font-size,14px)] placeholder:font-normal placeholder:text-[var(--console-placeholder-color)]",
         controlFocusClass,
         "disabled:cursor-not-allowed disabled:opacity-50",
         className,

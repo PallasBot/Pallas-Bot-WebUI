@@ -1,0 +1,53 @@
+/* Shared fields and actions. Leave the home view, chrome and public/login pages unchanged. */
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) {
+  --control-foundation-radius: var(--radius-control, 10px);
+  --control-foundation-choice-radius: min(0.625rem, calc(var(--control-foundation-radius) * 0.75));
+  --control-foundation-label-radius: min(var(--control-foundation-radius), clamp(0.25rem, calc(var(--control-foundation-radius) / 2), 0.375rem));
+  --control-foundation-focus: color-mix(in srgb, var(--accent) 72%, var(--text));
+  --control-foundation-secondary-shadow: none;
+  --control-shadow: none;
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .console-control:focus-visible {
+  outline: 2px solid var(--control-foundation-focus);
+  outline-offset: 2px;
+  box-shadow: none;
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .console-control.console-control-choice {
+  border-radius: var(--control-foundation-choice-radius);
+}
+
+/* The chrome row can be scrollable; draw the focus inside to avoid clipping. */
+:where(.shell__main-inner:not(.shell__main-inner--home)) .chrome-tools .console-control:focus-visible,
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) .ui-surface-dialog
+) .console-control[role="combobox"][aria-expanded="true"] {
+  outline: 2px solid var(--control-foundation-focus);
+  outline-offset: -2px;
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) .ui-surface-dialog
+) .console-bool-switch__input:focus-visible + .console-bool-switch__track {
+  outline-color: var(--control-foundation-focus);
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .console-control-label.badge:not(.chip) {
+  border-radius: var(--control-foundation-label-radius);
+  box-shadow: none;
+}

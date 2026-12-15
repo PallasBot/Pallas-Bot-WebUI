@@ -53,22 +53,22 @@
 
 ### 输入框描边
 
-- 默认边：Select / Input / 搜索走 `--control-edge`（浅色约 `rgba(15,23,42,0.13)`）+ `--control-shadow`；日期选择保持 Button outline，不跟这套
-- 卡片/壳层阴影：`--shadow-intensity`（偏好「阴影强度」），与控件描边无关
-- 聚焦：轻边色（accent ≈16%）+ `0 0 0 2px` 淡 soft（accent ≈8%）；**不要** `ring-1`/`ring-2` + `ring-offset` 叠出厚色圈
-- 搜索条已有同款覆写；新 `Input` / `Textarea` / `SelectTrigger` 跟同一套
+- 控制台正文的共用样式见 `control-foundation.css`，不改首页、导航和登录；Dialog/Popover 内同样适用。
+- 输入、下拉与搜索使用同一套边线，不叠常驻小阴影。卡片和浮层仍使用主题现有投影，受阴影强度偏好控制。
+- 键盘焦点用一条 2px 描边，不叠软圈。横向可滚的工具条把描边画在内部，避免裁掉焦点。下拉展开时也保留描边。
+- 用实际键盘流程验证焦点：不仅要看见焦点，Enter/Space 也能执行明确的动作；带多个操作的卡片不要套整张按钮。
 
 ### 按钮
 
 - 圆角用 `--radius-control`，**不要** `999px` 胶囊次要按钮
-- 次要：轻边（foreground ≈8–10%）+ `0 1px 2px` 分层小阴影
+- 次要：轻边（foreground ≈8–10%），不加独立阴影。
 - 主按钮：实心 `--accent` + 轻阴影，勿大面积 glow
 
 ## 密度
 
-- 圆角：`rounded-[var(--radius-control)]`（prefs；默认约 10px，勿强制 999 胶囊）
+- 普通控件圆角跟随偏好；页签和有按下状态的文字选项使用更短圆角，只读标签再短一档。不改变用户的圆角偏好及可选范围。开关保留完整胶囊。
 - 高度：默认控件 `h-9` / `min-h-[var(--ui-ctrl-height)]`
-- Badge：去胶囊，用 control 圆角
+- Badge：比普通控件更小的圆角，不叠常驻阴影；只读标签不应像按钮。
 - 工具条内 `SelectTrigger` / 原生 select：显式 `w-auto` / 定宽 + `shrink-0`，避免基类 `w-full` 盖住旁路按钮
 - 刷新：`RefreshIconButton` → 内部 `Button`（outline/ghost），不要再叠 `.ui-btn` 太鼓胶囊
 - 面板标题：`CardTitle` 默认 `font-semibold`（600）；字号走 `--console-panel-title-size`。勿再在页面上写死 `text-[0.9375rem] font-semibold` / `font-medium` 覆盖字重
