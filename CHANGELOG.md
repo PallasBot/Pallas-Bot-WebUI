@@ -9,11 +9,15 @@
 ### 更新公告
 
 - 需要 Bot 支持独立 DeepSeek 搜索后端（配套 Bot 改动）；请勿只升控制台
-- 「联网搜索」配置分组增加 DeepSeek Search API 密钥
+- 「联网搜索」配置分组补齐 Keenable、DeepSeek Search API 与兼容接口配置
 
 ### Added
 
 * feat(config): 支持 DeepSeek 搜索密钥配置
+
+### Fixed
+
+* fix(config): 联网搜索分组补齐 Keenable 搜索密钥
 
 ## [0.9.35] - 2026-12-14
 

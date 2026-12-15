@@ -17,10 +17,16 @@ describe("configFieldLabels", () => {
     expect(groups.flatMap((group) => group.keys)).not.toContain("ai_server_port");
   });
 
-  it("places the DeepSeek Search key in the web search group", () => {
+  it("places all web search backends in the web search group", () => {
     const group = llmBotFieldGroupsForMode(false).find((item) => item.title === "联网搜索");
 
-    expect(group?.keys).toContain("deepseek_search_api_key");
+    expect(group?.keys).toEqual([
+      "keenable_api_key",
+      "deepseek_search_api_key",
+      "web_search_api_url",
+      "tavily_api_key",
+    ]);
+    expect(FALLBACK_FIELD_LABELS.keenable_api_key).toBe("Keenable 搜索密钥（可选）");
     expect(FALLBACK_FIELD_LABELS.deepseek_search_api_key).toBe("DeepSeek Search API 密钥（可选）");
   });
 });
