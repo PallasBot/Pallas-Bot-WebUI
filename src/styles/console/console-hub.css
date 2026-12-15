@@ -4033,3 +4033,91 @@ html[data-layout="hub"][data-surface="glass"] [role="dialog"].bg-card {
   -webkit-backdrop-filter: none;
   box-shadow: var(--shadow-md, var(--hub-shadow));
 }
+
+/* 窄屏：搜索独占首行，其余筛选控件按两列排布；仅当搜索外还有至少两个控件时启用。 */
+@media (max-width: 560px) {
+  .chrome-tools.chrome-tools--search-row > .console-hub-page__chrome-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow: visible;
+  }
+
+  .chrome-tools.chrome-tools--search-row
+    > .console-hub-page__chrome-row
+    > :is(input[type="search"], :has(input[type="search"])) {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    order: -1;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .chrome-tools.chrome-tools--search-row
+    > .console-hub-page__chrome-row
+    > :not(input[type="search"]):not(:has(input[type="search"])) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__field {
+    min-width: 0;
+    max-width: 100%;
+    gap: 4px;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__field > label {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__field > label svg {
+    display: none;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__field > [role="combobox"],
+  .chrome-tools.chrome-tools--search-row .chrome-tools__field > select,
+  .chrome-tools.chrome-tools--search-row .chrome-tools__field > input {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__cluster {
+    width: 100%;
+    min-width: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__cluster > .chrome-tools__field {
+    flex: 1 1 calc(50% - 4px);
+  }
+
+  .chrome-tools.chrome-tools--search-row
+    > .console-hub-page__chrome-row
+    > .chrome-tools__trailing {
+    position: static;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    flex-wrap: wrap;
+    background: none;
+    box-shadow: none;
+  }
+
+  .chrome-tools.chrome-tools--search-row .chrome-tools__trailing > .btn,
+  .chrome-tools.chrome-tools--search-row .chrome-tools__trailing > .ui-btn,
+  .chrome-tools.chrome-tools--search-row .chrome-tools__trailing > button,
+  .chrome-tools.chrome-tools--search-row > .console-hub-page__chrome-row > .btn,
+  .chrome-tools.chrome-tools--search-row > .console-hub-page__chrome-row > .ui-btn,
+  .chrome-tools.chrome-tools--search-row > .console-hub-page__chrome-row > button {
+    width: 100%;
+  }
+}

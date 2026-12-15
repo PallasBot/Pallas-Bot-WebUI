@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Children, isValidElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /** 全站工具条壳：Card + p-4 + 行内统一 gap / 32px 控件。
@@ -36,6 +36,35 @@ export const CHROME_BOT_ACCOUNT_SELECT =
 /** 工具条搜索 Input；高度由 CSS 强制为 32px。 */
 export const CHROME_SEARCH_INPUT = "h-9 min-h-9 w-full pl-8";
 
+function containsSearchInput(node: ReactNode): boolean {
+  let found = false;
+  Children.forEach(node, (child) => {
+    if (found || !isValidElement(child)) return;
+    const props = child.props as { type?: unknown; children?: ReactNode };
+    if (props.type === "search") {
+      found = true;
+      return;
+    }
+    if (props.children !== undefined) {
+      found = containsSearchInput(props.children);
+    }
+  });
+  return found;
+}
+
+/** 搜索 + 至少两个其它控件时，窄屏将搜索独占首行、其余控件并排。 */
+function shouldUseMobileSearchRow(children: ReactNode): boolean {
+  const items = Children.toArray(children).filter(
+    (item) =>
+      item !== null &&
+      item !== undefined &&
+      typeof item !== "boolean" &&
+      !(typeof item === "string" && !item.trim()),
+  );
+  const searchCount = items.filter((item) => containsSearchInput(item)).length;
+  return searchCount > 0 && items.length - searchCount >= 2;
+}
+
 export default function ChromeTools({
   children,
   advanced,
@@ -51,6 +80,7 @@ export default function ChromeTools({
   wrapOnNarrow?: boolean;
   className?: string;
 }) {
+  const mobileSearchRow = shouldUseMobileSearchRow(children);
   return (
     <div
       className={cn(
@@ -58,6 +88,7 @@ export default function ChromeTools({
         CHROME_TOOLS_SURFACE,
         sticky && "chrome-tools--sticky",
         wrapOnNarrow && "chrome-tools--wrap-narrow",
+        mobileSearchRow && "chrome-tools--search-row",
         className,
       )}
     >
