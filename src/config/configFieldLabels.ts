@@ -41,6 +41,7 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
   llm_tools_desc_max_len: "工具描述最大长度",
   mcp_servers: "MCP 服务器",
   llm_mcp_http_allowlist: "MCP HTTP 允许前缀",
+  deepseek_search_api_key: "DeepSeek Search API 密钥（可选）",
   web_search_api_url: "搜索接口完整地址",
   tavily_api_key: "搜索接口密钥",
   llm_governance_enabled: "限制 LLM 对话频率与字数",
@@ -122,8 +123,8 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
     title: "联网搜索",
     tier: "essential",
     anchorId: "llm-web-search",
-    keys: ["web_search_api_url", "tavily_api_key"],
-    hint: "群友说「搜一下」时用。地址和密钥都填、并开启「允许调用工具」才会真联网；填法点字段旁「？」。",
+    keys: ["deepseek_search_api_key", "web_search_api_url", "tavily_api_key"],
+    hint: "群友说「搜一下」时用。填搜索服务密钥，或填兼容接口地址和密钥，并开启「允许调用工具」才会真联网；填法点字段旁「？」。",
   },
   {
     title: "学习闭环",

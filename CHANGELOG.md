@@ -4,6 +4,17 @@
 
 <!-- entries -->
 
+## [Unreleased]
+
+### 更新公告
+
+- 需要 Bot 支持独立 DeepSeek 搜索后端（配套 Bot 改动）；请勿只升控制台
+- 「联网搜索」配置分组增加 DeepSeek Search API 密钥
+
+### Added
+
+* feat(config): 支持 DeepSeek 搜索密钥配置
+
 ## [0.9.35] - 2026-12-14
 
 ### 更新公告
