@@ -2031,8 +2031,12 @@ html[data-layout="hub"] .logs-page__search .inp {
 @media (max-width: 860px) {
   html[data-layout="hub"] {
     --layout-gutter: 14px;
-    --layout-page-top: calc(var(--shell-chrome-h, 52px) + 1.5rem);
+    --layout-page-top: calc(var(--shell-chrome-h, 52px) + var(--shell-mobile-safe-top) + 1.5rem);
     --console-page-title-size: clamp(1.5rem, 4.2vw, 1.875rem);
+  }
+
+  html[data-layout="hub"] .shell__main-inner {
+    padding-bottom: calc(var(--layout-page-bottom) + var(--shell-mobile-tabbar-h));
   }
 }
 
@@ -2041,7 +2045,7 @@ html[data-layout="hub"] .logs-page__search .inp {
     --shell-chrome-h: 44px;
     --hub-page-gap: 14px;
     --layout-gutter: 12px;
-    --layout-page-top: calc(var(--shell-chrome-h, 44px) + 1.25rem);
+    --layout-page-top: calc(var(--shell-chrome-h, 44px) + var(--shell-mobile-safe-top) + 1.25rem);
     --layout-page-bottom: 12px;
     --console-page-title-size: 1.5rem;
   }

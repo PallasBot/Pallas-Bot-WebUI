@@ -351,3 +351,26 @@ it("offers a visible desktop quick-navigation entry", async () => {
   await user.click(trigger);
   expect(await screen.findByRole("combobox", { name: "搜索页面" })).not.toBeNull();
 });
+
+it("shows the mobile bottom tab bar without duplicating the drawer entry", () => {
+  renderShell();
+  const nav = screen.getByRole("navigation", { name: "底部导航" });
+  expect(within(nav).getByRole("link", { name: "仪表盘" })).toBeTruthy();
+  expect(within(nav).getByRole("link", { name: "运行日志" })).toBeTruthy();
+  expect(within(nav).getByRole("link", { name: "插件列表" })).toBeTruthy();
+  expect(within(nav).getByRole("link", { name: "AI 观测" })).toBeTruthy();
+  expect(within(nav).queryByRole("button", { name: "更多" })).toBeNull();
+  expect(within(nav).queryByRole("link", { name: "更多" })).toBeNull();
+});
+
+it("hides the mobile bottom tab bar on desktop width", async () => {
+  renderShell();
+  expect(screen.getByRole("navigation", { name: "底部导航" })).toBeTruthy();
+  act(() => setShellNarrow(false));
+  await waitFor(() => expect(screen.queryByRole("navigation", { name: "底部导航" })).toBeNull());
+});
+
+it("updates document.title to follow the current navigation entry", async () => {
+  renderShell("/plugins");
+  await waitFor(() => expect(document.title).toBe("插件列表 · 控制台"));
+});

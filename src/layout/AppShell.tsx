@@ -13,7 +13,7 @@ import {
 } from "@/api/fullConsole";
 import { fetchAiInstallStatus } from "@/api/console";
 import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
-import { MAIN_NAV_ITEMS, buildNavEntries, isNavActive, sectionIcon } from "@/config/mainNav";
+import { MAIN_NAV_ITEMS, buildNavEntries, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
 import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice } from "@/utils/pluginStoreNotice";
 import {
@@ -25,6 +25,7 @@ import BotRestartProgressDialog from "@/components/BotRestartProgressDialog";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
 import StatusTone from "@/components/StatusTone";
+import MobileTabBar from "@/layout/MobileTabBar";
 import { useBotSystemRestart } from "@/hooks/useBotSystemRestart";
 import { cn } from "@/lib/utils";
 import {
@@ -109,9 +110,16 @@ function NavItemLink({
   const exact = navExact(location.pathname, item.to);
   const notice = notices?.[item.to] || null;
   const showNotice = Boolean(notice);
+  const linkRef = useRef<HTMLAnchorElement>(null);
+  useEffect(() => {
+    if (active || exact) {
+      linkRef.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [active, exact, location.pathname]);
   return (
     <div className={cn("shell__nav-item", child && "shell__nav-item--child")}>
       <NavLink
+        ref={linkRef}
         to={item.to}
         end={item.to === "/"}
         onClick={onNavigate}
@@ -419,6 +427,11 @@ export default function AppShell() {
     if (item?.notice?.seenOn === "route") {
       markNavigationNoticeSeen(item.notice.key, item.notice.revision);
     }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const item = mainNavItemForPath(location.pathname);
+    document.title = item ? `${item.label} · 控制台` : "控制台";
   }, [location.pathname]);
 
   useEffect(() => {
@@ -806,6 +819,7 @@ export default function AppShell() {
           </Suspense>
         </div>
       </div>
+      {isNarrow ? <MobileTabBar navNotices={navNotices} /> : null}
       <ConsoleToastHost />
       <BotRestartProgressDialog />
     </div>
