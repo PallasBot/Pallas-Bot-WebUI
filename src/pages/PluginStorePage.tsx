@@ -1473,7 +1473,19 @@ export default function PluginStorePage() {
         </ChromeField>
       </ChromeTools>
 
-      <p className="muted text-sm">共 {resultCount} 项</p>
+      <div className="plugin-store-page__results">
+        <p className="muted text-sm">共 {resultCount} 项</p>
+        {storeSection !== "local" && (
+          <button type="button" className="btn ui-btn ui-btn--default ui-btn--sm plugin-store-page__quick-updates"
+            aria-pressed={activeTab === "updates"}
+            onClick={() => setActiveTab((prev) => prev === "updates" ? "all" : "updates")}>
+            {activeTab === "updates" ? "显示全部" : "只看有更新"}
+            <span className="plugin-store-page__quick-count">
+              {storeSection === "official" ? storeNoticeFlags.officialUpdates : storeNoticeFlags.communityUpdates}
+            </span>
+          </button>
+        )}
+      </div>
 
       {storeSection === "community" && communityIndexSourceDisplay ? (
         <div className="console-hint plugin-store-page__hint" role="status">
