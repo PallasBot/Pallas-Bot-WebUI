@@ -520,36 +520,45 @@ export default function FriendsGroupsPage() {
       <PageMasthead
         title="好友与群聊"
         description="好友、群聊与申请审批。"
+        responsiveActions
         actions={
-          <ChromeField label="账号" icon={Bot} className="shrink-0">
-            <BotAccountCombobox
-              value={selfIdStr || "__none__"}
-              onValueChange={(v) => {
-                setSelfIdStr(v === "__none__" ? "" : v);
-                setFriendListQ("");
-                setGroupListQ("");
-              }}
-              bots={botsVisible.map((b) => ({
-                id: b.self_id,
-                nickname: profileNick(b.self_id),
-              }))}
-              favorites={favorites}
-              leadingOption={{ value: "__none__", label: "请选择 Bot…", keywords: "请选择 Bot" }}
-              placeholder="请选择 Bot…"
-              title={
-                selfIdStr
-                  ? (() => {
-                      const cur = botsVisible.find((b) => b.self_id === selfIdStr);
-                      return cur ? botOptionTitle(cur) : selfIdStr;
-                    })()
-                  : undefined
-              }
+          <>
+            <ChromeField label="账号" icon={Bot} className="shrink-0">
+              <BotAccountCombobox
+                value={selfIdStr || "__none__"}
+                onValueChange={(v) => {
+                  setSelfIdStr(v === "__none__" ? "" : v);
+                  setFriendListQ("");
+                  setGroupListQ("");
+                }}
+                bots={botsVisible.map((b) => ({
+                  id: b.self_id,
+                  nickname: profileNick(b.self_id),
+                }))}
+                favorites={favorites}
+                leadingOption={{ value: "__none__", label: "请选择 Bot…", keywords: "请选择 Bot" }}
+                placeholder="请选择 Bot…"
+                title={
+                  selfIdStr
+                    ? (() => {
+                        const cur = botsVisible.find((b) => b.self_id === selfIdStr);
+                        return cur ? botOptionTitle(cur) : selfIdStr;
+                      })()
+                    : undefined
+                }
+              />
+            </ChromeField>
+            <RefreshIconButton
+              busy={pageRefreshBusy}
+              label="刷新"
+              showLabel
+              onClick={() => void refreshPage()}
             />
-          </ChromeField>
+          </>
         }
       />
 
-      <ChromeTools sticky>
+      <ChromeTools sticky wrapOnNarrow>
         <ChromeField label="选择" icon={Layers} className="shrink-0">
           <Select value={section} onValueChange={(v) => selectSection(v as FgSectionId)}>
             <SelectTrigger className={FG_SECTION_SEL} aria-label="好友或群聊">
@@ -619,12 +628,6 @@ export default function FriendsGroupsPage() {
               </SelectContent>
             </Select>
           </ChromeField>
-          <RefreshIconButton
-            busy={pageRefreshBusy}
-            label="刷新"
-            showLabel
-            onClick={() => void refreshPage()}
-          />
         </div>
       </ChromeTools>
 
@@ -747,7 +750,7 @@ export default function FriendsGroupsPage() {
                 <p className="muted">
                   {listsBusy
                     ? "正在加载好友/群列表，随后拉取审批数据…"
-                    : "正在拉取好友申请、可疑请求与入群审批；也可点击工具条刷新重试。"}
+                    : "正在拉取好友申请、可疑请求与入群审批；也可点击标题旁的刷新按钮重试。"}
                 </p>
               ) : !selfIdStr.trim() ? (
                 <p className="muted">请选择 Bot 后查看与处理本账号的好友申请。</p>
@@ -965,7 +968,7 @@ export default function FriendsGroupsPage() {
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
               {reqsBusy || (Boolean(selfIdStr.trim()) && !reqQ.isFetched) ? (
-                <p className="muted">正在拉取入群审批与概览，请稍候；也可点击工具条刷新重试。</p>
+                <p className="muted">正在拉取入群审批与概览，请稍候；也可点击标题旁的刷新按钮重试。</p>
               ) : !selfIdStr.trim() ? (
                 <p className="muted">请选择 Bot 后查看与处理本账号的入群请求。</p>
               ) : !groupRequestRows.length ? (

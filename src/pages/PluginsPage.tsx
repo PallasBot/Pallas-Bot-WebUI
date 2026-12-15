@@ -15,7 +15,7 @@ import {
   type PluginCategory,
 } from "@/utils/pluginCategory";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
-import ChromeTools, { CHROME_SEARCH_INPUT, CHROME_SELECT_TRIGGER, CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
+import ChromeTools, { CHROME_SEARCH_INPUT, CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import PluginCatalogCard from "@/components/PluginCatalogCard";
 import PluginConfigDialog from "@/components/PluginConfigDialog";
 import PluginUninstallDialog from "@/components/PluginUninstallDialog";
@@ -214,9 +214,24 @@ export default function PluginsPage() {
         <PageMasthead
           title="插件管理"
           description="编辑已加载插件的权限、冷却与参数。"
+          responsiveActions
+          actions={
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              icon={RefreshCw}
+              iconMotion="spin"
+              iconBusy={pluginsQ.isFetching}
+              disabled={pluginsQ.isFetching}
+              onClick={() => void refreshPlugins()}
+            >
+              {pluginsQ.isFetching ? "刷新中…" : "刷新"}
+            </Button>
+          }
         />
 
-        <ChromeTools>
+        <ChromeTools wrapOnNarrow>
           <div className="relative min-w-[8rem] flex-1">
             <Search
               className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -269,20 +284,6 @@ export default function PluginsPage() {
               </SelectContent>
             </Select>
           </ChromeField>
-          <div className={CHROME_TOOLS_TRAILING}>
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              icon={RefreshCw}
-              iconMotion="spin"
-              iconBusy={pluginsQ.isFetching}
-              disabled={pluginsQ.isFetching}
-              onClick={() => void refreshPlugins()}
-            >
-              {pluginsQ.isFetching ? "刷新中…" : "刷新"}
-            </Button>
-          </div>
         </ChromeTools>
 
         {pluginsQ.isError ? (

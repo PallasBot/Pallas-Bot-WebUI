@@ -29,7 +29,7 @@ import PageMasthead from "@/components/PageMasthead";
 import PendingValue from "@/components/PendingValue";
 import StatusTone from "@/components/StatusTone";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
-import ChromeTools, { CHROME_SELECT_TRIGGER, CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
+import ChromeTools, { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import CopyIconButton from "@/components/CopyIconButton";
 import SegTabs from "@/components/SegTabs";
@@ -507,9 +507,29 @@ export default function CommunityPage() {
 
   return (
     <div className="community-page console-hub-page">
-      <PageMasthead title="统计与语料" description="社区统计、语料与多机协同。" />
+      <PageMasthead
+        title="统计与语料"
+        description="社区统计、语料与多机协同。"
+        responsiveActions
+        actions={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <Button type="button" variant="outline" size="sm" asChild className="group">
+              <a href={communityHubUrl} target="_blank" rel="noopener noreferrer">
+                <BtnIco icon={ExternalLink} motion="external" />
+                社区主站
+              </a>
+            </Button>
+            <RefreshIconButton
+              busy={refreshBusy}
+              label="刷新"
+              showLabel
+              onClick={() => void refresh()}
+            />
+          </div>
+        }
+      />
 
-      <ChromeTools>
+      <ChromeTools wrapOnNarrow>
         <ChromeField label="选择" icon={Layers} className="shrink-0">
           <SelectPrimitive.Root
             value={section}
@@ -569,21 +589,6 @@ export default function CommunityPage() {
             options={COMMUNITY_HOT_TAB_OPTIONS}
           />
         ) : null}
-
-        <div className={CHROME_TOOLS_TRAILING}>
-          <Button type="button" variant="outline" size="sm" asChild className="group">
-            <a href={communityHubUrl} target="_blank" rel="noopener noreferrer">
-              <BtnIco icon={ExternalLink} motion="external" />
-              社区主站
-            </a>
-          </Button>
-          <RefreshIconButton
-            busy={refreshBusy}
-            label="刷新"
-            showLabel
-            onClick={() => void refresh()}
-          />
-        </div>
       </ChromeTools>
 
       {err ? <p className="alert alert--err community-page__alert">{err}</p> : null}
@@ -615,7 +620,6 @@ export default function CommunityPage() {
             <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
               <PanelTitleIcon icon={Globe2} />
               全网部署
-              <RefreshIconButton embedded className="hub-refresh-narrow-only" showLabel={false} busy={refreshBusy} label="刷新" onClick={() => void refresh()} />
             </h2>
             <div className="row-actions community-page__hd-actions community-page__deploy-hd-actions">
               <UiButton

@@ -1,3 +1,4 @@
+import "./plugin-store-mobile.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -27,7 +28,6 @@ import {
 import type {
   CommunityPluginActionResult,
   CommunityPluginRow,
-  CommunityPluginStoreData,
   OfficialExtensionInstallResult,
   OfficialExtensionRow,
   PluginRow,
@@ -191,14 +191,11 @@ function queueEntryLabel(entry: InstallUpdateQueueEntry): string {
 export default function PluginStorePage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const [pageReady, setPageReady] = useState(false);
   /** 本次进店时捕获的上新 ID：侧栏 mark-seen 后仍用于 Select / 卡片圆点 */
   const [visitNewIds, setVisitNewIds] = useState<Set<string>>(() => new Set());
-  const [loading, setLoading] = useState(false);
+  const [manualLoading, setLoading] = useState(false);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [storeSection, setStoreSection] = useState<StoreSection>("official");
-  const [rows, setRows] = useState<OfficialExtensionRow[]>([]);
-  const [communityStore, setCommunityStore] = useState<CommunityPluginStoreData | null>(null);
   const [localPlugins, setLocalPlugins] = useState<PluginRow[]>([]);
   const [storeErr, setStoreErr] = useState("");
   const [storeCopyHint, setStoreCopyHint] = useState("");
@@ -215,7 +212,6 @@ export default function PluginStorePage() {
   const installUpdateQueueDeferredRestartRef = useRef(false);
   const jobWatchersRef = useRef(new Set<AbortController>());
   const mountedRef = useRef(true);
-  const communityStoreRequestRef = useRef(0);
 
   const syncInstallUpdateQueue = useCallback((next: InstallUpdateQueueEntry[]) => {
     installUpdateQueueRef.current = next;
@@ -262,14 +258,35 @@ export default function PluginStorePage() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      communityStoreRequestRef.current += 1;
       for (const controller of jobWatchersRef.current) controller.abort();
       jobWatchersRef.current.clear();
     };
   }, []);
 
+  const communityNavQ = useQuery({
+    queryKey: ["plugins-community-store", "nav-notice"],
+    queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
+    staleTime: 120_000,
+    retry: 1,
+  });
+  const officialNavQ = useQuery({
+    queryKey: ["plugins-official-extensions", "nav-notice"],
+    queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
+    staleTime: 120_000,
+    retry: 1,
+  });
+  const rows = useMemo(
+    () => (officialNavQ.data ?? []).filter((row) => row.package !== "pallas-plugin-protocol"),
+    [officialNavQ.data],
+  );
+  const communityStore = communityNavQ.data;
+  const pageReady = !officialNavQ.isPending;
+  const loading = manualLoading || (storeSection === "community" && communityNavQ.isPending);
+  const catalogError = storeSection === "official" ? officialNavQ.error
+    : storeSection === "community" ? communityNavQ.error : null;
+
   const webuiInstallEnabled = rows.some((row) => row.webui_install);
-  const communityRows = communityStore?.plugins ?? [];
+  const communityRows = useMemo(() => communityStore?.plugins ?? [], [communityStore]);
   const communityRestartAvailable = Boolean(communityStore?.restart_available);
   const communityExtraDirsReady = communityStore?.extra_plugin_dirs_ready !== false;
   const communityIndexError = (communityStore?.error || "").trim();
@@ -309,53 +326,29 @@ export default function PluginStorePage() {
     [localPlugins],
   );
 
-  /** 与侧栏共用轻量缓存：列表拉取失败时仍可显示 Select 圆点，并用于进店清「上新」 */
-  const communityNavQ = useQuery({
-    queryKey: ["plugins-community-store", "nav-notice"],
-    queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
-    staleTime: 120_000,
-    retry: 1,
-  });
-  const officialNavQ = useQuery({
-    queryKey: ["plugins-official-extensions", "nav-notice"],
-    queryFn: async () => (await fetchOfficialExtensions({ skipAssets: true }))
-      .filter((row) => row.package !== "pallas-plugin-protocol"),
-    staleTime: 120_000,
-    retry: 1,
-  });
-
-  const noticeCommunityRows = useMemo(() => {
-    if (communityRows.length) return communityRows;
-    return communityNavQ.data?.plugins ?? [];
-  }, [communityRows, communityNavQ.data]);
-  const noticeOfficialRows = useMemo(() => {
-    if (rows.length) return rows;
-    return officialNavQ.data ?? [];
-  }, [rows, officialNavQ.data]);
-
   const catalogIds = useMemo(
     () => [
-      ...noticeCommunityRows.map((p) => `community:${p.plugin_id}`),
-      ...noticeOfficialRows
+      ...communityRows.map((p) => `community:${p.plugin_id}`),
+      ...rows
         .map((p) => `official:${String(p.package || "").trim()}`)
         .filter((x) => x !== "official:"),
     ],
-    [noticeCommunityRows, noticeOfficialRows],
+    [communityRows, rows],
   );
   const updateIds = useMemo(
     () => [
-      ...noticeCommunityRows.filter((p) => p.has_update === true).map((p) => `community:${p.plugin_id}`),
-      ...noticeOfficialRows
+      ...communityRows.filter((p) => p.has_update === true).map((p) => `community:${p.plugin_id}`),
+      ...rows
         .filter((p) => p.has_update === true)
         .map((p) => `official:${String(p.package || "").trim()}`)
         .filter((x) => x !== "official:"),
     ],
-    [noticeCommunityRows, noticeOfficialRows],
+    [communityRows, rows],
   );
 
   const storeNoticeFlags = useMemo(() => {
-    const officialUpdates = noticeOfficialRows.filter((r) => r.has_update === true).length;
-    const communityUpdates = noticeCommunityRows.filter((r) => r.has_update === true).length;
+    const officialUpdates = rows.filter((r) => r.has_update === true).length;
+    const communityUpdates = communityRows.filter((r) => r.has_update === true).length;
     let officialNew = 0;
     let communityNew = 0;
     for (const id of visitNewIds) {
@@ -371,7 +364,7 @@ export default function PluginStorePage() {
       communityNew,
       updatesTabNotice: officialUpdates + communityUpdates > 0,
     };
-  }, [noticeOfficialRows, noticeCommunityRows, visitNewIds]);
+  }, [rows, communityRows, visitNewIds]);
 
   const catalogNoticeReady = officialNavQ.isFetched && communityNavQ.isFetched;
 
@@ -491,49 +484,41 @@ export default function PluginStorePage() {
   );
 
   const refreshOfficialStore = useCallback(async () => {
-    const data = (await fetchOfficialExtensions({ skipAssets: true }))
-      .filter((row) => row.package !== "pallas-plugin-protocol");
-    setRows(data);
-    qc.setQueryData(["plugins-official-extensions", "nav-notice"], data);
+    const queryKey = ["plugins-official-extensions", "nav-notice"];
+    await qc.cancelQueries({ queryKey, exact: true });
+    await qc.fetchQuery({
+      queryKey,
+      queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
+      staleTime: 0,
+    });
   }, [qc]);
 
-  const refreshCommunityStore = useCallback(
-    async (force = false) => {
-      const requestId = ++communityStoreRequestRef.current;
-      try {
-        const data = await fetchCommunityPluginStore({
-          refresh: force,
-          // 常规进页跳过资源快照；强制刷新时走完整拉资源
-          skipAssets: !force,
-        });
-        if (!mountedRef.current || requestId !== communityStoreRequestRef.current) return;
-        await qc.cancelQueries({ queryKey: ["plugins-community-store", "nav-notice"], exact: true });
-        if (!mountedRef.current || requestId !== communityStoreRequestRef.current) return;
-        setCommunityStore(data);
-        setDetailTarget((current) => {
-          if (current?.kind !== "community") return current;
-          const refreshed = (data.plugins ?? []).find((row) => row.plugin_id === current.id);
-          return refreshed ? { ...current, community: refreshed } : current;
-        });
-        qc.setQueryData(["plugins-community-store", "nav-notice"], data);
-      } catch (error) {
-        if (mountedRef.current && requestId === communityStoreRequestRef.current) throw error;
-      }
-    },
-    [qc],
-  );
+  const refreshCommunityStore = useCallback(async (force = false) => {
+    const queryKey = ["plugins-community-store", "nav-notice"];
+    await qc.cancelQueries({ queryKey, exact: true });
+    await qc.fetchQuery({
+      queryKey,
+      queryFn: () => fetchCommunityPluginStore({ refresh: force, skipAssets: !force }),
+      staleTime: 0,
+    });
+  }, [qc]);
+
+  useEffect(() => {
+    if (!communityStore) return;
+    setDetailTarget((current) => {
+      if (current?.kind !== "community") return current;
+      const refreshed = (communityStore.plugins ?? []).find((row) => row.plugin_id === current.id);
+      return refreshed && refreshed !== current.community ? { ...current, community: refreshed } : current;
+    });
+  }, [communityStore]);
 
   const refreshLocalStore = useCallback(async () => {
     try {
-      const [plugins] = await Promise.all([
-        fetchPlugins(),
-        communityStore ? Promise.resolve() : refreshCommunityStore().catch(() => {}),
-      ]);
-      setLocalPlugins(plugins);
+      setLocalPlugins(await fetchPlugins());
     } catch {
       /* keep previous */
     }
-  }, [communityStore, refreshCommunityStore]);
+  }, []);
 
   const refreshStore = useCallback(
     async (force = false) => {
@@ -951,8 +936,7 @@ export default function PluginStorePage() {
 
   useEffect(() => {
     void ensureRestartContext();
-    void refreshOfficialStore().finally(() => setPageReady(true));
-  }, [ensureRestartContext, refreshOfficialStore]);
+  }, [ensureRestartContext]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1056,7 +1040,7 @@ export default function PluginStorePage() {
     setActiveTab("all");
     setSearchQuery("");
     closeDetail();
-    void refreshStore();
+    if (storeSection === "local") void refreshStore();
     // 切官方/社区时清提示；首挂留给 resume job 用，勿立刻清空
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeSection]);
@@ -1376,7 +1360,7 @@ export default function PluginStorePage() {
           icon={RefreshCw}
           iconMotion="spin"
           iconBusy={checkingUpdate}
-          disabled={checkingUpdate || loading}
+          disabled={checkingUpdate || manualLoading}
           onClick={() => void checkUpdates()}
         >
           {checkingUpdate ? "检查中…" : "检查更新"}
@@ -1393,11 +1377,11 @@ export default function PluginStorePage() {
 
   return (
     <div className="console-hub-page plugin-store-page plugin-store-page--hub">
-      <PageMasthead title="插件商店" description={pageLead} actions={mastheadActions} />
+      <PageMasthead title="插件商店" description={pageLead} actions={mastheadActions} responsiveActions />
 
-      <ChromeTools>
-        {/* 搜索 flex 铺满；类型/筛选 Select shrink-0 + nowrap，避免挤换行 */}
-        <div className="relative min-w-[8rem] flex-1">
+      <ChromeTools className="plugin-store-page__filters">
+        {/* 窄屏搜索单独一行，类型和筛选并排。 */}
+        <div className="plugin-store-page__search relative min-w-[8rem] flex-1">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
             strokeWidth={1.75}
@@ -1547,7 +1531,7 @@ export default function PluginStorePage() {
           </p>
         </div>
       ) : null}
-      {storeErr ? <div className="alert alert--err plugin-store-page__hint">{storeErr}</div> : null}
+      {storeErr || catalogError ? <div className="alert alert--err plugin-store-page__hint">{storeErr || axiosErrorDetail(catalogError)}</div> : null}
 
       {storeSection === "official" ? (
         loading && !rows.length ? (

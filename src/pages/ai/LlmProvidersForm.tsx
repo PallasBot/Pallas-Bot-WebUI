@@ -1522,7 +1522,7 @@ export default function LlmProvidersForm() {
               preserveShellMainScroll(() => setTab(v as Tab));
             }}
           >
-            <SelectTrigger className={CHROME_SELECT_TRIGGER}>
+            <SelectTrigger aria-label="接入分区" className={CHROME_SELECT_TRIGGER}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent align="start">
@@ -1578,7 +1578,7 @@ export default function LlmProvidersForm() {
     [tab, doc.routing.cost_currency, tasksViewMode, saving],
   );
 
-  /** 工具条右钉：按当前接入分区标明保存或测试范围。 */
+  /** 标题旁的操作按当前接入分区标明保存或测试范围。 */
   const chromeTrailing = useMemo(() => {
     if (tab === "runtime") return null;
     if (tab === "routing") {
@@ -1611,13 +1611,14 @@ export default function LlmProvidersForm() {
         </Button>
       );
     }
+    if (doc.providers.length === 0) return null;
     return (
       <Button
         type="button"
         size="sm"
         className="shrink-0"
         icon={Unplug}
-        disabled={Boolean(testBusy) || doc.providers.length === 0}
+        disabled={Boolean(testBusy)}
         onClick={() => void testAllProviders()}
       >
         {testBusy === "__all__" ? "测试中…" : "测试所有提供方"}
@@ -1631,6 +1632,7 @@ export default function LlmProvidersForm() {
     saving,
     testBusy,
     doc.providers.length,
+    embeddingReferenceReviewRequired,
   ]);
 
   const chromeRefresh = useCallback(async () => {
@@ -1814,27 +1816,32 @@ export default function LlmProvidersForm() {
                   </div>
                 </div>
               ))}
-              <button
-                type="button"
-                className={cn(
-                  "p-4 rounded-pallas-lg border-2 border-dashed transition-all text-left",
-                  editing && editIndex === null
-                    ? "border-primary bg-primary/10"
-                    : "border-pallas-border hover:border-primary/50",
-                )}
-                onClick={openAdd}
-              >
-                <Plus className="mb-3 size-5" />
-                <div className="font-medium">添加提供方</div>
-                <div className="mt-1 text-xs text-muted-foreground">新增配置</div>
-              </button>
               {!doc.providers.length ? (
-                <p className="col-span-full text-sm text-muted-foreground">暂无已配置的提供方。</p>
-              ) : null}
+                <div className="col-span-full">
+                  <Button type="button" icon={Plus} onClick={openAdd}>
+                    添加提供方
+                  </Button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className={cn(
+                    "p-4 rounded-pallas-lg border-2 border-dashed transition-all text-left",
+                    editing && editIndex === null
+                      ? "border-primary bg-primary/10"
+                      : "border-pallas-border hover:border-primary/50",
+                  )}
+                  onClick={openAdd}
+                >
+                  <Plus className="mb-3 size-5" />
+                  <div className="font-medium">添加提供方</div>
+                  <div className="mt-1 text-xs text-muted-foreground">新增配置</div>
+                </button>
+              )}
             </CardContent>
           </Card>
 
-          <Card>
+          {editing || doc.providers.length > 0 ? <Card>
             {!editing ? (
               <CardContent className="flex min-h-60 items-center justify-center text-sm text-muted-foreground">
                 请选择提供方或点击添加。
@@ -2349,7 +2356,7 @@ export default function LlmProvidersForm() {
                 </code>
               </CardFooter>
             ) : null}
-          </Card>
+          </Card> : null}
         </>
           ) : null}
 

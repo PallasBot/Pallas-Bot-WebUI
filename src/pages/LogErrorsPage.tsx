@@ -156,9 +156,18 @@ export default function LogErrorsPage() {
         <PageMasthead
           title="日志报错"
           description="运行期报错；可筛选与清理。"
+          responsiveActions
+          actions={
+            <RefreshIconButton
+              busy={query.isFetching}
+              label="刷新"
+              showLabel
+              onClick={() => void query.refetch()}
+            />
+          }
         />
 
-        <ChromeTools>
+        <ChromeTools wrapOnNarrow>
           {shardedLogErrors ? (
             <ChromeField label="来源" icon={Radio} className="shrink-0">
               <Select value={logSource} onValueChange={setLogSource}>
@@ -209,12 +218,6 @@ export default function LogErrorsPage() {
             >
               {clearing ? "清理中…" : "清理全部"}
             </Button>
-            <RefreshIconButton
-              busy={query.isFetching}
-              label="刷新"
-              showLabel
-              onClick={() => void query.refetch()}
-            />
           </div>
         </ChromeTools>
       </PagePinned>

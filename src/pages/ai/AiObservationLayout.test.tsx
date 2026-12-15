@@ -7,6 +7,7 @@ import { useAiObservationScope } from "@/components/ai/AiObservationScopeContext
 import AiObservationLayout from "./AiObservationLayout";
 
 vi.mock("@/components/ai/AiObservationChromeTools", () => ({
+  AiObservationPageActions: () => null,
   default: ({ onSectionChange }: { onSectionChange: (section: "tasks") => void }) => (
     <button onClick={() => onSectionChange("tasks")}>切换到任务</button>
   ),

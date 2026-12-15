@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -80,6 +80,15 @@ it("keeps cross-page request selection and explains it separately from list sear
 
   await user.selectOptions(screen.getByRole("combobox", { name: "当前 Bot 账号" }), "10001");
   await waitFor(() => expect(api.fetchRequestOverview).toHaveBeenCalled());
+  const heading = screen.getByRole("heading", { name: "好友与群聊" });
+  const masthead = heading.closest("header");
+  expect(masthead).not.toBeNull();
+  const refresh = within(masthead!).getByRole("button", { name: "刷新" });
+  expect(within(masthead!).queryByRole("combobox", { name: "审批操作" })).toBeNull();
+  await waitFor(() => expect((refresh as HTMLButtonElement).disabled).toBe(false));
+  const overviewRequests = api.fetchRequestOverview.mock.calls.length;
+  await user.click(refresh);
+  await waitFor(() => expect(api.fetchRequestOverview.mock.calls.length).toBeGreaterThan(overviewRequests));
   const selectAll = await screen.findByRole("checkbox", { name: /全选当前 Bot 全部好友申请/ });
   await user.click(selectAll);
 

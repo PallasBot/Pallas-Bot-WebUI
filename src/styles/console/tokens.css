@@ -109,7 +109,7 @@
   );
   /* Latin：Poppins；中文优先系统黑体 */
   --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "Consolas", monospace;
   /* H1 text-3xl */
   --console-page-title-size: 1.875rem;
@@ -534,7 +534,7 @@ html[data-theme="light"] .update-page__release-notes-body--md pre code {
 html[data-theme="light"] {
   color-scheme: light;
   --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --ui-btn-font: 14px;
   /*
    * 浅色：近白画布（#fcfcfc）+ 白卡片。

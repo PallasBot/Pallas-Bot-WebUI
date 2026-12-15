@@ -966,6 +966,7 @@ export default function UpdatePage() {
 
       <PageMasthead
         title="更新"
+        responsiveActions
         description={
           <>
             {updateMastheadLead}

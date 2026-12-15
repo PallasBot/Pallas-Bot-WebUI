@@ -744,7 +744,14 @@ export default function DatabasePage() {
       {err ? <div className="alert alert--err">{err}</div> : null}
       {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
-      <PageMasthead title="数据库" description="切换后端、查看存储概况，并管理群与好友配置。" />
+      <PageMasthead
+        title="数据库"
+        description="切换后端、查看存储概况，并管理群与好友配置。"
+        responsiveActions
+        actions={
+          <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
+        }
+      />
 
       {showBody || health ? (
         <section className="database-page__kpi home-kpi-bar">
@@ -807,7 +814,7 @@ export default function DatabasePage() {
         </section>
       ) : null}
 
-      <ChromeTools>
+      <ChromeTools wrapOnNarrow>
         <ChromeField label="分区" icon={Layers} className="shrink-0">
           <Select value={activeSection} onValueChange={(v) => selectSection(v as DbSectionId)}>
             <SelectTrigger className={CHROME_SELECT_TRIGGER} aria-label="数据库分区">
@@ -940,8 +947,8 @@ export default function DatabasePage() {
           </DropdownMenu>
         ) : null}
 
-        <div className={CHROME_TOOLS_TRAILING}>
-          {activeSection === "aggregate" ? (
+        {activeSection === "aggregate" ? (
+          <div className={CHROME_TOOLS_TRAILING}>
             <Button
               type="button"
               size="sm"
@@ -951,14 +958,8 @@ export default function DatabasePage() {
             >
               {aggLoading ? "执行中…" : "执行"}
             </Button>
-          ) : null}
-          <RefreshIconButton
-            busy={chromeBusy}
-            label="刷新"
-            showLabel
-            onClick={() => onChromeRefresh()}
-          />
-        </div>
+          </div>
+        ) : null}
       </ChromeTools>
 
       <Card id={activeMeta.panelId} className={DB_PANEL}>

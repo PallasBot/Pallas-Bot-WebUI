@@ -1,0 +1,46 @@
+/* Keep both filters visible without scrolling; desktop retains the shared chrome. */
+@media (max-width: 560px) {
+  .plugin-store-page--hub .plugin-store-page__filters .console-hub-page__chrome-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: visible;
+  }
+
+  .plugin-store-page--hub .plugin-store-page__search {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+
+  .plugin-store-page--hub .plugin-store-page__filters .chrome-tools__field {
+    min-width: 0;
+    gap: 4px;
+  }
+
+  .plugin-store-page--hub .plugin-store-page__filters .chrome-tools__field label svg {
+    display: none;
+  }
+
+  .plugin-store-page--hub .plugin-store-page__filters [role="combobox"] {
+    flex: 1 1 0;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .plugin-store-page.plugin-store-page--hub .plugin-store-page__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-store-page--hub .plugin-store-card .plugin-store-card__title-text {
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+
+  .plugin-store-page--hub .plugin-store-card__foot-main:has(> .plugin-store-card__secondary-with-install) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-store-page--hub .plugin-store-card .plugin-store-card__secondary-with-install {
+    display: none;
+  }
+}
