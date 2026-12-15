@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [0.9.36] - 2026-12-15
 
 ### 更新公告
 
@@ -34,6 +34,36 @@
 * feat(ai): 优化任务编排、模型计费设置与编辑布局
 * style(ui): 统一共用控件圆角、键盘焦点与按钮层级
 
+### 提交明细
+
+### Added
+
+* feat(ai): 重整观测导航与用量统计分组 ([337c8f3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/337c8f36f6ff883301b4772744e92ea0e3e4b16c))
+* feat(ai): 优化模型计费配置与编辑布局 ([870c8a9](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/870c8a92e89761dbc4091f2c9bc0a30d3d7ba73b))
+* feat(plugins): 支持在配置窗口快速切换插件 ([0327b27](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0327b27c92c57a228fbb6411038c531e23c3d64e))
+* feat(db): 数据库后端支持选择 SQLite (#136) ([bae7d28](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/bae7d281b67d863bd08a259abf86c1a0281c14a2))
+* feat(store): 简化桌面插件商店操作 ([c8448ba](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c8448baf5d1ac0379eac52f8a5f96fd4db8adc6c))
+* feat(ai): 优化桌面模型配置与任务分工 ([1b53a78](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1b53a78e40d7a41e911168a849077f17682fd71b))
+* feat(webui): 移动端底部导航与桌面导航优化 ([57756e7](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/57756e765f5378cc8885128be4d0913fa0763b8b))
+* feat(config): 联网搜索分组支持 DeepSeek 密钥 (#134) ([041e8f5](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/041e8f530f7987289cacc45bf0e23cb85def1fe0))
+
+### Fixed
+
+* fix(webui): 联网搜索分组补齐 Keenable 密钥 ([6a54f4c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6a54f4c0314aa725930f0975b261400ec6606a9f))
+* fix(webui): 统一手机端工具条与商店双列布局 ([fab02c9](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/fab02c9c36a85f1b8760ad46239c05808b14b392))
+* fix(webui): 优化窄屏操作区与首屏加载 ([cdf445d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/cdf445dbaf7418943b8fef46e32350163254e587))
+* fix(deps): 更新安全审计告警依赖 (#135) ([4dabc96](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4dabc96b900e73cacea40b3e1821755260e62c85))
+
+### Changed
+
+* perf(webui): 加快页面首屏与路由切换 ([0af7444](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0af7444c697e26d636f6bb565df797b1767623ed))
+* style(ui): 统一主次按钮层级 ([3081732](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3081732d0c03af5491c6de316e93a62cd554874a))
+* style(plugins): 将插件管理改为单列长条 ([6423c1f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6423c1ffcd478bdebd30b20a13c95253cded26e4))
+* style(ui): 统一共用控件圆角与键盘焦点 ([0d775fe](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0d775fe46bc576faffa0253ae248f1da34617bf2))
+
+**完整变更**: [`v0.9.35...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.35...HEAD)
+
+
 ## [0.9.35] - 2026-12-14
 
 ### 更新公告
@@ -54,7 +84,6 @@
 * test(webui): 对齐工具条固定与玻璃断言 ([d6353ec](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d6353ec4481d427c5f0cf0d95a245387448c3122))
 
 **完整变更**: [`v0.9.34...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.34...HEAD)
-
 
 ## [0.9.34] - 2026-12-13
 
