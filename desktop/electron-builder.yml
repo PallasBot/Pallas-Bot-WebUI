@@ -1,0 +1,32 @@
+appId: org.pallasbot.desktop
+productName: Pallas-Bot
+directories:
+  output: release
+  buildResources: assets
+files:
+  - main.cjs
+  - preload.cjs
+  - loading.html
+  - lib/**/*
+  - assets/**/*
+win:
+  target:
+    - nsis
+  icon: assets/icon.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: Pallas-Bot-Setup-${version}-${arch}.${ext}
+mac:
+  target:
+    - dmg
+  category: public.app-category.utilities
+  icon: assets/icon.png
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Utility
+  icon: assets/icon.png
+  artifactName: Pallas-Bot-${version}-${arch}.${ext}

@@ -1,0 +1,63 @@
+# Pallas-Bot Desktop（Electron 桌面壳）
+
+可选的跨平台桌面外壳，复用现有 Pallas-Bot 后端与 WebUI，不改变 `uv run pallas`、Docker、systemd 等命令行运行方式。壳本身可以连接外部已启动的后端，也可以按配置启动并托管一个后端子进程。
+
+## 快速开始
+
+```bash
+cd desktop
+npm install
+npm start -- --url=http://127.0.0.1:7969/pallas/
+```
+
+默认地址跟随 WebUI 文档为 `http://127.0.0.1:8088/pallas/`。也可以用环境变量 `PALLAS_CONSOLE_URL` 指定。
+
+## 托管后端
+
+壳只管理自己启动的子进程；如果启动时已有后端健康响应，会直接复用，不会重复启动或停止外部实例。建议把 `pallas daemon` 作为托管命令（它自己负责异常拉起）：
+
+```bash
+npm start -- \
+  --url=http://127.0.0.1:7969/pallas/ \
+  --backend-command=uv \
+  --backend-args="run pallas daemon" \
+  --backend-cwd=/path/to/Pallas-Bot
+```
+
+也可以在 Electron `userData/settings.json` 中配置：
+
+```json
+{
+  "consoleUrl": "http://127.0.0.1:7969/pallas/",
+  "backendCommand": "uv",
+  "backendArgs": ["run", "pallas", "daemon"],
+  "backendCwd": "/path/to/Pallas-Bot",
+  "autoStartBackend": true,
+  "closeToTray": true,
+  "autoLaunch": false
+}
+```
+
+支持的参数 / 环境变量：
+
+| 参数 | 环境变量 | 说明 |
+| --- | --- | --- |
+| `--url` | `PALLAS_CONSOLE_URL` | 控制台地址（通常以 `/pallas/` 结尾） |
+| `--backend-command` | `PALLAS_BACKEND_COMMAND` | 可选的托管后端命令 |
+| `--backend-args` | `PALLAS_BACKEND_ARGS` | 命令参数，空格分隔或 JSON 数组 |
+| `--backend-cwd` | `PALLAS_BACKEND_CWD` | 命令工作目录 |
+| `--auto-start-backend` | `PALLAS_AUTO_START_BACKEND` | 后端不可达时自动启动托管命令 |
+| `--close-to-tray` | `PALLAS_CLOSE_TO_TRAY` | 关闭窗口时最小化到托盘 |
+| `--no-tray` | `PALLAS_DESKTOP_NO_TRAY=1` | 禁用托盘（调试 / 无托盘环境） |
+| `--smoke-test` | `PALLAS_DESKTOP_SMOKE_TEST=1` | 启动后加载控制台并自动退出 |
+| `--devtools` | `PALLAS_DESKTOP_DEVTOOLS=1` | 打开开发者工具 |
+
+## 打包
+
+```bash
+npm run dist:win
+npm run dist:mac
+npm run dist:linux
+```
+
+产物输出到 `desktop/release/`。Windows 使用 NSIS 安装器，macOS 使用 DMG，Linux 提供 AppImage 与 deb。正式分发前需要按平台配置签名/公证，并确认 `autoLaunch` 只在 Windows/macOS 调用系统登录项 API。

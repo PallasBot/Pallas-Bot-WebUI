@@ -76,6 +76,10 @@ npm run build
 
 将 **`dist/`** 同步到主仓 **`data/pb_webui/public-react/`**，或将本仓 Release 的 `dist.zip`（zip 根为构建产物内容）解压到 `data/pb_webui/public-react/`。Bot Release 附带的 zip 以 `public-react/` 为根，可解压到 `data/pb_webui/`。更新静态资源后需**重启** Pallas-Bot。
 
+## 桌面壳（可选）
+
+`desktop/` 提供独立的跨平台 Electron 桌面壳，复用同一套后端与控制台，不改变 `uv run pallas`、Docker、systemd 等命令行运行方式；依赖独立安装，不影响主仓与 Linux 服务器部署。详见 [`desktop/README.md`](desktop/README.md)。
+
 ## 与后端的约定
 
 | 项 | 值 |
