@@ -8,7 +8,6 @@ import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   fetchBotUpdateCheck,
   fetchCommunityStats,
-  fetchConsoleDailyStats,
   fetchFriendList,
   fetchGroupList,
   fetchHomeOverview,
@@ -191,6 +190,33 @@ function formatZhConnDuration(totalSec: number): string {
   return hh ? `${d} 天 ${hh} 小时` : `${d} 天`;
 }
 
+function ConnSessionLine({
+  connected,
+  anchorUnix,
+  dateDisplay,
+}: {
+  connected: boolean;
+  anchorUnix: number | null;
+  dateDisplay: string;
+}) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    if (!connected || anchorUnix == null) return;
+    setNowMs(Date.now());
+    const id = window.setInterval(() => setNowMs(Date.now()), HOME_CONN_DURATION_TICK_MS);
+    return () => window.clearInterval(id);
+  }, [connected, anchorUnix]);
+  const duration =
+    connected && anchorUnix != null
+      ? formatZhConnDuration(Math.max(0, Math.floor(nowMs / 1000) - anchorUnix))
+      : "—";
+  return (
+    <div className="home-acct__session muted">
+      已连接 {duration} · {dateDisplay}
+    </div>
+  );
+}
+
 function formatMatcherErrorAt(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "—";
   try {
@@ -262,14 +288,8 @@ export default function HomePage() {
   const [selectedAccount, setSelectedAccount] = useState<number | null>(() => readSavedHomeAccount());
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
   const [homeActionDismissals, setHomeActionDismissals] = useState(loadHomeActionDismissals);
-  const [connectionClockTick, setConnectionClockTick] = useState(() => Date.now());
   const accountPickerRoot = useRef<HTMLDivElement | null>(null);
   const { favorites, toggleFavorite } = useBotFavorites();
-
-  useEffect(() => {
-    const id = window.setInterval(() => setConnectionClockTick(Date.now()), HOME_CONN_DURATION_TICK_MS);
-    return () => window.clearInterval(id);
-  }, []);
 
   useEffect(() => {
     if (!accountPickerOpen) return;
@@ -298,7 +318,7 @@ export default function HomePage() {
 
   const throughputQ = useQuery({
     queryKey: ["home-throughput"],
-    queryFn: () => fetchMessageStats(),
+    queryFn: () => fetchMessageStats(undefined, { includeHistory: false }),
     enabled: overviewSettled,
     refetchInterval: HOME_THROUGHPUT_POLL_MS,
     refetchIntervalInBackground: false,
@@ -309,12 +329,11 @@ export default function HomePage() {
     queryKey: ["home-account-stats", selectedAccount],
     queryFn: async () => {
       const acc = selectedAccount!;
-      const [ms, pr, daily] = await Promise.all([
-        fetchMessageStats(acc),
-        fetchPluginRunStats(acc),
-        fetchConsoleDailyStats({ selfId: acc }),
+      const [ms, pr] = await Promise.all([
+        fetchMessageStats(acc, { includeHistory: false }),
+        fetchPluginRunStats(acc, undefined, { includeHistory: false }),
       ]);
-      return { ms, pr, daily };
+      return { ms, pr };
     },
     enabled: overviewSettled && selectedAccount != null,
   });
@@ -413,8 +432,7 @@ export default function HomePage() {
   const scopedMatcherErrorLog = scopedPluginRunRow?.matcher_error_log ?? [];
 
   const runtime = system?.runtime;
-  const selectedConnected =
-    selectedAccount != null && accountHasNonebotBot(instances?.nonebot_bots, selectedAccount);
+  const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
 
   const selectedNonebotRuntimeBot = useMemo(() => {
     if (selectedAccount == null) return null;
@@ -426,13 +444,6 @@ export default function HomePage() {
     const ts = selectedNonebotRuntimeBot?.connected_at_unix;
     if (ts == null || !Number.isFinite(Number(ts))) return null;
     return Math.floor(Number(ts));
-  })();
-
-  const selectedConnDurationDisplay = (() => {
-    if (!selectedConnected) return "—";
-    if (selectedConnAnchorUnix == null) return "—";
-    const elapsedSec = Math.max(0, Math.floor(connectionClockTick / 1000) - selectedConnAnchorUnix);
-    return formatZhConnDuration(elapsedSec);
   })();
 
   const selectedConnDateDisplay = (() => {
@@ -1027,9 +1038,11 @@ export default function HomePage() {
                         </strong>
                       </div>
                     )}
-                    <div className="home-acct__session muted">
-                      已连接 {selectedConnDurationDisplay} · {selectedConnDateDisplay}
-                    </div>
+                    <ConnSessionLine
+                      connected={selectedConnected}
+                      anchorUnix={selectedConnAnchorUnix}
+                      dateDisplay={selectedConnDateDisplay}
+                    />
                   </div>
                 </CardContent>
               ) : sortedDbBots.length ? (

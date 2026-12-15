@@ -2437,9 +2437,10 @@ const MESSAGE_STATS_STALE_MS = 12_000;
 
 export async function fetchMessageStats(
   selfId?: number,
-  options?: { bypassCache?: boolean },
+  options?: { bypassCache?: boolean; includeHistory?: boolean },
 ): Promise<MessageStatsData> {
-  const key = selfId != null ? String(selfId) : "all";
+  const includeHistory = options?.includeHistory !== false;
+  const key = `${selfId != null ? String(selfId) : "all"}:${includeHistory ? "hist" : "nohist"}`;
   const bypass = options?.bypassCache === true;
   const now = Date.now();
   const cached = messageStatsCache.get(key);
@@ -2449,7 +2450,7 @@ export async function fetchMessageStats(
   if (!bypass && cached && now - cached.ts < MESSAGE_STATS_STALE_MS) {
     const snap = cached.data;
     if (!messageStatsInflight.has(key)) {
-      const refresh = fetchMessageStatsFromNetwork(selfId)
+      const refresh = fetchMessageStatsFromNetwork(selfId, includeHistory)
         .then((data) => {
           messageStatsCache.set(key, { data, ts: Date.now() });
           return data;
@@ -2463,7 +2464,7 @@ export async function fetchMessageStats(
   }
   let inflight = messageStatsInflight.get(key);
   if (!inflight) {
-    inflight = fetchMessageStatsFromNetwork(selfId)
+    inflight = fetchMessageStatsFromNetwork(selfId, includeHistory)
       .then((data) => {
         messageStatsCache.set(key, { data, ts: Date.now() });
         return data;
@@ -2476,10 +2477,15 @@ export async function fetchMessageStats(
   return inflight;
 }
 
-async function fetchMessageStatsFromNetwork(selfId?: number): Promise<MessageStatsData> {
+async function fetchMessageStatsFromNetwork(selfId?: number, includeHistory = true): Promise<MessageStatsData> {
   return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/message-stats"]["get"]>(
     "/message-stats",
-    { params: selfId ? { self_id: selfId } : {} },
+    {
+      params: {
+        ...(selfId ? { self_id: selfId } : {}),
+        ...(includeHistory ? {} : { include_history: false }),
+      },
+    },
   )) as MessageStatsData;
 }
 
@@ -2722,22 +2728,26 @@ export async function fetchFederationOnboarding(): Promise<FederationOnboardingD
 export async function fetchPluginRunStats(
   selfId?: number,
   logSource?: string,
-  options?: { tbLimit?: number; bypassCache?: boolean },
+  options?: { tbLimit?: number; bypassCache?: boolean; includeHistory?: boolean },
 ): Promise<PluginRunStatsData> {
+  const includeHistory = options?.includeHistory !== false;
   const params: {
     self_id?: number;
     log_source?: string;
     tb_limit?: number;
+    include_history?: boolean;
   } = {};
   if (selfId) params.self_id = selfId;
   if (logSource && logSource !== "all") params.log_source = logSource;
   const tbLimit = options?.tbLimit;
   if (tbLimit !== undefined) params.tb_limit = tbLimit;
+  if (!includeHistory) params.include_history = false;
   const cacheKey = pluginRunStatsCacheKey({
     selfId,
     logSource,
     tbLimit,
     view: "full",
+    includeHistory,
   });
   return readPluginRunStatsCached(cacheKey, options?.bypassCache === true, async () =>
     (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/plugin-run-stats"]["get"]>(
@@ -2854,13 +2864,15 @@ type PluginRunStatsCacheKeyParts = {
   logSource?: string;
   tbLimit?: number;
   view: "full" | "log_errors";
+  includeHistory?: boolean;
 };
 
 function pluginRunStatsCacheKey(parts: PluginRunStatsCacheKeyParts): string {
   const sid = parts.selfId != null ? String(parts.selfId) : "all";
   const src = parts.logSource && parts.logSource !== "all" ? parts.logSource : "all";
   const tbl = parts.tbLimit !== undefined ? String(parts.tbLimit) : "default";
-  return `${parts.view}:${sid}:${src}:${tbl}`;
+  const hist = parts.includeHistory === false ? "nohist" : "hist";
+  return `${parts.view}:${sid}:${src}:${tbl}:${hist}`;
 }
 
 const pluginRunStatsCache = new Map<string, { data: PluginRunStatsData | LogErrorsData; ts: number }>();
@@ -2991,7 +3003,7 @@ function seedCachesFromHomeOverview(
   if (generations.bots === botsFetchGen) touchBotsCache(data.bots);
   if (generations.plugins === pluginsFetchGen) touchPluginsCache(data.plugins);
   if (data.message_stats) {
-    messageStatsCache.set("all", { data: data.message_stats, ts: Date.now() });
+    messageStatsCache.set("all:nohist", { data: data.message_stats, ts: Date.now() });
   }
   if (data.plugin_run_stats) {
     const key = pluginRunStatsCacheKey({
@@ -2999,6 +3011,7 @@ function seedCachesFromHomeOverview(
       logSource: "all",
       tbLimit: 0,
       view: "full",
+      includeHistory: false,
     });
     pluginRunStatsCache.set(key, { data: data.plugin_run_stats, ts: Date.now() });
   }

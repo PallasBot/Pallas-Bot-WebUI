@@ -2,12 +2,11 @@ import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import ConsoleSetupGuard from "@/components/ConsoleSetupGuard";
-import AppShell from "@/layout/AppShell";
 import LoginPage from "@/pages/LoginPage";
 import { commonConfigLegacyRedirectPath } from "@/utils/commonConfigRedirects";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
-import { DraftProtectionProvider } from "@/components/DraftProtection";
 
+const AppShell = lazy(() => import("@/layout/AppShell"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const ChartsPage = lazy(() => import("@/pages/ChartsPage"));
 const CommunityGalleryPage = lazy(() => import("@/pages/CommunityGalleryPage"));
@@ -61,8 +60,7 @@ function AiRetiredSectionRedirect({ tab }: { tab: "style" | "people" | "memory" 
 
 export default function App() {
   return (
-    <DraftProtectionProvider>
-      <Routes>
+    <Routes>
       <Route
         path="/login"
         element={
@@ -75,7 +73,9 @@ export default function App() {
         path="/"
         element={
           <ConsoleSetupGuard>
-            <AppShell />
+            <Suspense fallback={<ConsolePageSkeleton panels={3} />}>
+              <AppShell />
+            </Suspense>
           </ConsoleSetupGuard>
         }
       >
@@ -131,7 +131,6 @@ export default function App() {
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
-      </Routes>
-    </DraftProtectionProvider>
+    </Routes>
   );
 }

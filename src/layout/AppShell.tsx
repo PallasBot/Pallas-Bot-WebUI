@@ -22,6 +22,7 @@ import {
   NAVIGATION_NOTICE_SEEN_EVENT,
 } from "@/utils/navigationNotice";
 import BotRestartProgressDialog from "@/components/BotRestartProgressDialog";
+import { DraftProtectionProvider } from "@/components/DraftProtection";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
 import StatusTone from "@/components/StatusTone";
@@ -36,6 +37,7 @@ import {
 import { readSidebarCollapsed, writeSidebarCollapsed } from "@/theme/applyShellTheme";
 import { PALLAS_SHELL_EXTERNAL_LINKS } from "@/utils/pallasExternalLinks";
 import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
+import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 import { querySettled } from "@/utils/querySettled";
 import { consoleResourceVersionLabel } from "@/utils/versionDisplay";
 import {
@@ -123,6 +125,9 @@ function NavItemLink({
         to={item.to}
         end={item.to === "/"}
         onClick={onNavigate}
+        onMouseEnter={() => prefetchRouteChunk(item.to)}
+        onFocus={() => prefetchRouteChunk(item.to)}
+        onTouchStart={() => prefetchRouteChunk(item.to)}
         title={showNotice ? notice || item.label : item.label}
         className={cn(
           linkClass,
@@ -814,9 +819,11 @@ export default function AppShell() {
 
       <div className="shell__main">
         <div className={cn("shell__main-inner", mainMod)}>
-          <Suspense fallback={<ConsolePageSkeleton panels={3} />}>
-            <Outlet />
-          </Suspense>
+          <DraftProtectionProvider>
+            <Suspense fallback={<ConsolePageSkeleton panels={3} />}>
+              <Outlet />
+            </Suspense>
+          </DraftProtectionProvider>
         </div>
       </div>
       {isNarrow ? <MobileTabBar navNotices={navNotices} /> : null}

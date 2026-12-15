@@ -2,6 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { MAIN_NAV_ITEMS, isNavActive } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
+import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 
 type NavNotices = Partial<Record<string, string | null | undefined>>;
 
@@ -32,6 +33,9 @@ export default function MobileTabBar({ navNotices = {} }: MobileTabBarProps) {
             to={item.to}
             className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
             aria-current={active ? "page" : undefined}
+            onMouseEnter={() => prefetchRouteChunk(item.to)}
+            onFocus={() => prefetchRouteChunk(item.to)}
+            onTouchStart={() => prefetchRouteChunk(item.to)}
             title={notice ? `${item.label}（${notice}）` : item.label}
           >
             <span className="shell-mobile-tabbar__ico">

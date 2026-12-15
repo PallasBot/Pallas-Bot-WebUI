@@ -13005,6 +13005,8 @@ export interface operations {
         parameters: {
             query?: {
                 self_id?: number | null;
+                /** @description 是否返回按时间桶的历史序列 */
+                include_history?: boolean;
                 token?: string | null;
             };
             header?: {
@@ -13366,6 +13368,8 @@ export interface operations {
                 tb_limit?: number;
                 /** @description log_errors 时仅返回 log_error_log 与来源元数据，跳过 Bot 统计聚合 */
                 view?: string | null;
+                /** @description 是否返回按时间桶的历史序列 */
+                include_history?: boolean;
                 token?: string | null;
             };
             header?: {

@@ -30,6 +30,12 @@ type DraftProtectionContextValue = {
 const DraftProtectionContext = createContext<DraftProtectionContextValue | null>(null);
 
 export function DraftProtectionProvider({ children }: { children: ReactNode }) {
+  const parent = useContext(DraftProtectionContext);
+  if (parent) return <>{children}</>;
+  return <DraftProtectionProviderInner>{children}</DraftProtectionProviderInner>;
+}
+
+function DraftProtectionProviderInner({ children }: { children: ReactNode }) {
   const [sources, setSources] = useState<Map<string, DraftSource>>(() => new Map());
   const setSource = useCallback((id: string, source: DraftSource | null) => {
     setSources((current) => {

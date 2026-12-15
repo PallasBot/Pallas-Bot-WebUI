@@ -99,7 +99,6 @@ export default defineConfig(({ mode }) => {
             }
             if (id.includes("react-router")) return "vendor-router";
             if (id.includes("@tanstack")) return "vendor-query";
-            if (id.includes("@radix-ui")) return "vendor-radix";
             if (id.includes("lucide-react")) return "vendor-lucide";
             if (id.includes("marked") || id.includes("dompurify")) return "vendor-markdown";
             if (id.includes("graphology")) return "vendor-graph";
