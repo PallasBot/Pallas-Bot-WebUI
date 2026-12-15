@@ -60,4 +60,4 @@ npm run dist:mac
 npm run dist:linux
 ```
 
-产物输出到 `desktop/release/`。Windows 使用 NSIS 安装器，macOS 使用 DMG，Linux 提供 AppImage 与 deb。正式分发前需要按平台配置签名/公证，并确认 `autoLaunch` 只在 Windows/macOS 调用系统登录项 API。
+产物输出到 `desktop/release/`。Windows 同时产出 NSIS 安装器和便携版 exe，macOS 使用 DMG，Linux 提供 AppImage 与 deb。正式分发前需要按平台配置签名/公证，并确认 `autoLaunch` 只在 Windows/macOS 调用系统登录项 API。

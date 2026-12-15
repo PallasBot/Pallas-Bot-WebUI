@@ -12,12 +12,15 @@ files:
 win:
   target:
     - nsis
+    - portable
   icon: assets/icon.png
 nsis:
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
   artifactName: Pallas-Bot-Setup-${version}-${arch}.${ext}
+portable:
+  artifactName: Pallas-Bot-Portable-${version}-${arch}.${ext}
 mac:
   target:
     - dmg
