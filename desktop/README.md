@@ -90,9 +90,11 @@ npm run dist:linux
 
 Windows NSIS 安装器在复制桌面壳后，会调用 `installer/bootstrap.ps1`（通过 Electron 的 Node 模式运行 `installer/bootstrap.cjs`）自动准备后端。安装过程中新增「数据库」选择页：
 
-- **SQLite（单机，默认）**：无需安装数据库服务，安装器直接生成 `db_backend = "sqlite"` 配置。
-- **PostgreSQL**：填写主机、端口（默认 `5432`）、用户名、密码和数据库名，生成 `[bootstrap.postgres]` 配置；需要已准备可连接的 PostgreSQL。
-- **MongoDB（3.x 旧版数据）**：填写同样字段（默认端口按提示填 `27017`），生成 `[bootstrap.mongo]` 配置。已有 `config/pallas.toml` 时会跳过该页并保留原配置。
+- **使用本机 SQLite（单机推荐，默认）**：Bot 使用本地数据文件，不下载或安装数据库服务，无需填写连接信息。
+- **连接已有 PostgreSQL**：填写可连接实例的主机、端口（默认 `5432`）、用户名、密码和数据库名，生成 `[bootstrap.postgres]` 配置。
+- **连接已有 MongoDB（兼容旧版数据）**：填写已有实例的连接信息（默认端口 `27017`），生成 `[bootstrap.mongo]` 配置。
+
+安装器不会安装 PostgreSQL 或 MongoDB 服务；这两个选项只写入连接配置。已有 `config/pallas.toml` 时跳过该页并保留原配置。
 
 准备步骤：
 

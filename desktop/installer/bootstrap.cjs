@@ -528,13 +528,18 @@ function readDbChoice({ env = process.env, log = () => {} } = {}) {
   const fields = {};
   const configFile = String(env.PALLAS_DB_CONFIG || "").trim();
   if (configFile && fs.existsSync(configFile)) {
-    const text = fs.readFileSync(configFile, "utf8");
+    const bytes = fs.readFileSync(configFile);
+    const text = bytes[0] === 0xff && bytes[1] === 0xfe
+      ? bytes.subarray(2).toString("utf16le")
+      : bytes.toString("utf8").replace(/^\uFEFF/, "");
     for (const rawLine of text.split(/\r?\n/)) {
       const line = rawLine.trim();
       if (!line || line.startsWith("[") || line.startsWith("#") || line.startsWith(";")) continue;
-      const index = line.indexOf("=");
+      const index = rawLine.indexOf("=");
       if (index < 0) continue;
-      fields[line.slice(0, index).trim().toLowerCase()] = line.slice(index + 1).trim();
+      const key = rawLine.slice(0, index).trim().toLowerCase();
+      const value = rawLine.slice(index + 1);
+      fields[key] = key === "password" ? value : value.trim();
     }
     fs.rmSync(configFile, { force: true });
     log("已读取安装器数据库选择");
@@ -778,12 +783,17 @@ async function runInstall(options = {}) {
     runProcess: run,
   });
 
-  const dependencyState = inspectExistingBackend(layout.backendDir);
-  const needsSync = !reusedExisting || (dependencyState === "existing" && !fs.existsSync(path.join(layout.backendDir, ".venv")));
+  const syncPending = path.join(layout.baseDir, ".dependency-sync-pending");
+  const needsSync = !reusedExisting
+    || !fs.existsSync(path.join(layout.backendDir, ".venv"))
+    || fs.existsSync(syncPending);
   if (needsSync) {
-    await syncProject(uvPath, layout.backendDir, { env, log });
+    // uv can create .venv before a failed sync. Keep a retry marker until it finishes.
+    fs.writeFileSync(syncPending, "");
+    await syncProject(uvPath, layout.backendDir, { env, log, runProcess: run });
+    fs.rmSync(syncPending, { force: true });
   } else {
-    log("已有后端跳过依赖同步，桌面壳启动时会按需准备环境");
+    log("复用已有的后端依赖环境");
   }
 
   const manifest = writeManifestFile(layout.manifestPath, { uvPath, backendDir: layout.backendDir, log });

@@ -3,32 +3,45 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>正在连接 Pallas-Bot…</title>
+    <title>Pallas-Bot · 桌面连接</title>
     <style>
       :root {
         color-scheme: light dark;
         --bg: #f6f7f9;
         --card: #ffffff;
-        --text: #111827;
-        --muted: #6b7280;
-        --border: rgba(15, 23, 42, 0.1);
-        --accent: #2563eb;
-        --accent-text: #ffffff;
+        --subtle: #f6f7f9;
+        --text: #172033;
+        --muted: #555e70;
+        --line: #dce0e7;
+        --edge: #aeb7c7;
+        --primary: #25364f;
+        --primary-hover: #344965;
+        --on-primary: #ffffff;
+        --focus: #315f9c;
+        --notice: #315f9c;
+        --ready: #1b6b54;
+        --danger: #9a343a;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #0b0d12;
-          --card: #151923;
-          --text: #f3f4f6;
-          --muted: #9ca3af;
-          --border: rgba(255, 255, 255, 0.1);
-          --accent: #60a5fa;
-          --accent-text: #0b1220;
+          --bg: #101318;
+          --card: #181c24;
+          --subtle: #20252f;
+          --text: #e8ecf3;
+          --muted: #aeb8c8;
+          --line: #333b49;
+          --edge: #667183;
+          --primary: #dce5f5;
+          --primary-hover: #c7d7f0;
+          --on-primary: #172237;
+          --focus: #9bbcf3;
+          --notice: #a5c4f2;
+          --ready: #87d9b8;
+          --danger: #ffb0b3;
         }
       }
-      * {
-        box-sizing: border-box;
-      }
+      * { box-sizing: border-box; }
+      [hidden] { display: none !important; }
       body {
         margin: 0;
         min-height: 100vh;
@@ -37,102 +50,152 @@
         padding: 24px;
         background: var(--bg);
         color: var(--text);
-        font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+        font: 14px/1.55 system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
       }
-      main {
-        width: min(520px, 100%);
-        padding: 32px;
-        border: 1px solid var(--border);
-        border-radius: 16px;
+      .workspace { width: min(600px, 100%); min-width: 0; }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-block-end: 12px;
+      }
+      .brand img { width: 36px; height: 36px; border-radius: 8px; }
+      .brand strong, .brand span { display: block; }
+      .brand strong { line-height: 1.2; }
+      .brand span { color: var(--muted); font-size: 12px; }
+      .panel {
+        border: 1px solid var(--line);
+        border-radius: 12px;
         background: var(--card);
-        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.12);
-        text-align: center;
+        padding: 24px;
       }
-      h1 {
-        margin: 18px 0 8px;
-        font-size: 22px;
+      .status-head { display: flex; align-items: flex-start; gap: 12px; }
+      .status-icon {
+        display: grid;
+        place-items: center;
+        flex: 0 0 36px;
+        height: 36px;
+        margin-top: 3px;
+        border-radius: 8px;
+        border: 1px solid var(--line);
+        background: var(--subtle);
+        color: var(--notice);
       }
-      p {
-        margin: 0 0 8px;
-        color: var(--muted);
-        font-size: 14px;
-        line-height: 1.55;
-        overflow-wrap: anywhere;
+      .status-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+      .status-icon svg:not([data-icon="wait"]) { display: none; }
+      [data-state="wait"] .status-icon svg { animation: spin 1.2s linear infinite; }
+      [data-state="ready"] .status-icon { color: var(--ready); }
+      [data-state="error"] .status-icon { color: var(--danger); }
+      [data-state="ready"] .status-icon svg, [data-state="error"] .status-icon svg, [data-state="offline"] .status-icon svg { display: none; }
+      [data-state="ready"] svg[data-icon="ready"], [data-state="error"] svg[data-icon="error"], [data-state="offline"] svg[data-icon="offline"] { display: block; }
+      @keyframes spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { [data-state="wait"] .status-icon svg { animation: none; } }
+      h1 { font-size: 22px; line-height: 1.3; margin: 0; }
+      p { margin: 0; }
+      #status { margin-top: 4px; color: var(--muted); overflow-wrap: anywhere; }
+      dl {
+        margin: 20px 0;
+        padding: 4px 12px;
+        background: var(--subtle);
+        border: 1px solid var(--line);
+        border-radius: 8px;
       }
-      .spinner {
-        width: 42px;
-        height: 42px;
-        margin: 0 auto;
-        border: 3px solid var(--border);
-        border-top-color: var(--accent);
-        border-radius: 50%;
-        animation: spin 0.9s linear infinite;
+      dl > div {
+        display: grid;
+        grid-template-columns: 5.5rem minmax(0, 1fr);
+        align-items: baseline;
+        gap: 8px;
+        padding: 8px 0;
       }
-      @keyframes spin {
-        to {
-          transform: rotate(360deg);
-        }
-      }
-      .actions {
+      dl > div + div { border-top: 1px solid var(--line); }
+      dt { color: var(--muted); font-size: 12px; }
+      dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+      code { font: 12px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .actions, .utility {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
-        gap: 10px;
-        margin-top: 22px;
+        align-items: center;
+        gap: 8px;
       }
       button {
         min-height: 38px;
-        padding: 0 16px;
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        background: transparent;
+        padding: 0 12px;
+        border: 1px solid var(--edge);
+        border-radius: 7px;
+        background: var(--card);
         color: var(--text);
         font: inherit;
-        font-size: 14px;
         cursor: pointer;
       }
-      button.primary {
-        border-color: var(--accent);
-        background: var(--accent);
-        color: var(--accent-text);
+      button:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--subtle); }
+      button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+      button.primary:hover:not(:disabled):not([aria-disabled="true"]) { background: var(--primary-hover); border-color: var(--primary-hover); }
+      button:disabled, button[aria-disabled="true"] { opacity: .55; cursor: not-allowed; }
+      button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+      .utility {
+        width: 100%;
+        gap: 2px;
+        display: flex;
+        margin-top: 16px;
+        padding-top: 12px;
+        border-top: 1px solid var(--line);
       }
-      button:disabled {
-        opacity: 0.5;
-        cursor: not-allowed;
-      }
-      .meta {
-        margin-top: 18px;
-        font-size: 12px;
-        color: var(--muted);
-      }
-      code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-        font-size: 12px;
-        overflow-wrap: anywhere;
+      .utility button { font-size: 13px; min-height: 36px; border-color: transparent; color: var(--muted); }
+      #quit { margin-inline-start: auto; }
+      #meta { color: var(--muted); font-size: 12px; margin: 10px 1px 0; }
+      @media (max-width: 560px) {
+        body { padding: 16px; }
+        .panel { padding: 16px; }
+        h1 { font-size: 19px; }
+        dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+        .actions > button { flex: 1 1 120px; min-height: 42px; }
       }
     </style>
   </head>
   <body>
-    <main>
-      <div class="spinner" aria-hidden="true"></div>
-      <h1>正在连接 Pallas-Bot</h1>
-      <p id="status">正在检查后端服务…</p>
-      <p id="url" class="meta"></p>
-      <p id="dir" class="meta"></p>
-      <div class="actions">
-        <button type="button" class="primary" id="retry">重新检查</button>
-        <button type="button" id="select-dir">选择安装目录</button>
-        <button type="button" id="restart-backend">重启托管后端</button>
-        <button type="button" id="open-logs">打开日志目录</button>
-        <button type="button" id="quit">退出</button>
-      </div>
-      <p id="meta" class="meta"></p>
-    </main>
+    <div class="workspace">
+      <header class="brand">
+        <img src="assets/icon.png" alt="" width="36" height="36" />
+        <div><strong>Pallas-Bot</strong><span>桌面控制台</span></div>
+      </header>
+      <main class="panel" data-state="wait">
+        <div class="status-head" role="status" aria-live="polite" aria-atomic="true">
+          <div class="status-icon" aria-hidden="true">
+            <svg data-icon="wait" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 1-9 9"/></svg>
+            <svg data-icon="ready" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg>
+            <svg data-icon="offline" viewBox="0 0 24 24"><path d="M7.5 14.5 5 17a2.8 2.8 0 0 1-4-4l4-4a2.8 2.8 0 0 1 4 0m7-1.5L19 5a2.8 2.8 0 0 1 4 4l-4 4a2.8 2.8 0 0 1-4 0M4 4l16 16"/></svg>
+            <svg data-icon="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/></svg>
+          </div>
+          <div>
+            <h1 id="state-title">正在检查后端</h1>
+            <p id="status">连接成功后会自动打开控制台。</p>
+          </div>
+        </div>
+        <dl aria-label="连接信息">
+          <div><dt>控制台地址</dt><dd><code id="url">—</code></dd></div>
+          <div><dt>本地安装目录</dt><dd><code id="dir">尚未选择</code></dd></div>
+          <div><dt>启动方式</dt><dd id="backend-mode">检查中</dd></div>
+        </dl>
+        <div class="actions">
+          <button type="button" class="primary" id="retry">重新检查</button>
+          <button type="button" id="select-dir">选择安装目录</button>
+        </div>
+        <div class="utility" aria-label="辅助操作">
+          <button type="button" id="restart-backend" disabled>重启托管后端</button>
+          <button type="button" id="open-logs">打开日志</button>
+          <button type="button" id="quit">退出</button>
+        </div>
+      </main>
+      <p id="meta"></p>
+    </div>
     <script>
       const host = window.pallasDesktopHost;
+      const panel = document.querySelector("main");
+      const titleEl = document.getElementById("state-title");
       const statusEl = document.getElementById("status");
       const urlEl = document.getElementById("url");
       const dirEl = document.getElementById("dir");
+      const modeEl = document.getElementById("backend-mode");
       const metaEl = document.getElementById("meta");
       const retryBtn = document.getElementById("retry");
       const selectDirBtn = document.getElementById("select-dir");
@@ -140,77 +203,102 @@
       const logsBtn = document.getElementById("open-logs");
       const quitBtn = document.getElementById("quit");
 
-      function render(status) {
-        if (!status) return;
-        const backend = status.backend || {};
-        const detail = status.healthMessage || "";
-        if (backend.managed && backend.running) {
-          statusEl.textContent = `正在等待托管后端就绪…${detail ? `（${detail}）` : ""}`;
+      let latest = null;
+      let busy = "";
+      let actionError = "";
+      let lastState = "";
+
+      function setText(el, value) {
+        if (el.textContent !== value) el.textContent = value;
+      }
+
+      function setState(kind, title, detail) {
+        if (lastState !== kind) {
+          panel.dataset.state = kind;
+          lastState = kind;
+        }
+        setText(titleEl, title);
+        setText(statusEl, detail);
+      }
+
+      function render(status = latest) {
+        if (status) latest = status;
+        const backend = status?.backend || {};
+        const detail = status?.healthMessage || "";
+        setText(urlEl, status?.consoleUrl || "—");
+        setText(dirEl, status?.backendDir || "尚未选择");
+        setText(modeEl, !status ? "—" : backend.managed
+          ? (backend.running ? "桌面应用托管 · 运行中" : "桌面应用托管 · 未运行")
+          : "后端由外部启动");
+        setText(metaEl, [status?.appVersion ? `桌面壳 ${status.appVersion}` : "", status?.electronVersion ? `Electron ${status.electronVersion}` : ""].filter(Boolean).join(" · "));
+        restartBtn.disabled = !host || !backend.managed;
+        restartBtn.title = backend.managed ? "" : "外部启动的后端请在原终端重启";
+
+        for (const el of [retryBtn, selectDirBtn, restartBtn, logsBtn, quitBtn]) {
+          el.setAttribute("aria-disabled", String(!host || Boolean(busy && el !== quitBtn)));
+        }
+        const chooseFirst = status?.detectionSource === "none" && !backend.managed && !status?.consoleReady;
+        selectDirBtn.classList.toggle("primary", Boolean(chooseFirst));
+        retryBtn.classList.toggle("primary", !chooseFirst);
+        if (!host) {
+          setState("error", "无法读取桌面连接状态", "桌面宿主接口不可用。请从 Pallas-Bot 桌面应用重新打开。");
+        } else if (status?.consoleReady && !busy) {
+          actionError = "";
+          setState("ready", "后端已就绪", "正在打开控制台…");
+        } else if (busy) {
+          setState("wait", busy, "操作完成后会继续检查连接。");
+        } else if (actionError) {
+          setState("error", "操作未完成", actionError);
         } else if (backend.managed && backend.lastError) {
-          statusEl.textContent = `托管后端异常：${backend.lastError}`;
-        } else if (status.consoleReady) {
-          statusEl.textContent = "后端已就绪，正在打开控制台…";
+          setState("error", "托管后端未能启动", `${backend.lastError}。可打开日志查看详情。`);
+        } else if (backend.managed && backend.running) {
+          setState("wait", "正在等待后端就绪", "无需重复启动，连接成功后会自动打开控制台。");
+        } else if (chooseFirst) {
+          setState("offline", "未找到本地安装", "选择已有的 Pallas-Bot 安装目录，或者在外部启动后重新检查。");
+        } else if (detail) {
+          setState("offline", "尚未连接到后端", `${detail}。请确认后端已启动，再重新检查。`);
         } else {
-          statusEl.textContent = `尚未连接到后端${detail ? `（${detail}）` : ""}`;
+          setState("wait", "正在检查后端", "连接成功后会自动打开控制台。");
         }
-        urlEl.textContent = status.consoleUrl || "";
-        dirEl.textContent = status.backendDir
-          ? `安装目录：${status.backendDir}${status.detectionSource ? `（${status.detectionSource}）` : ""}`
-          : "";
-        const parts = [
-          status.appVersion ? `桌面壳 ${status.appVersion}` : "",
-          status.electronVersion ? `Electron ${status.electronVersion}` : "",
-          backend.managed
-            ? `托管后端：${backend.running ? `运行中 pid ${backend.pid ?? "?"}` : "未运行"}`
-            : "后端由外部启动",
-        ].filter(Boolean);
-        metaEl.textContent = parts.join(" · ");
-        restartBtn.disabled = !backend.managed;
       }
 
-      async function refresh() {
-        if (!host) return;
+      async function refresh() { render(await host.getStatus()); }
+
+      async function run(button, label, act) {
+        if (!host || button.disabled || button.getAttribute("aria-disabled") === "true") return;
+        actionError = "";
+        if (label) {
+          busy = label;
+          render();
+        }
         try {
-          render(await host.getStatus());
+          const result = await act();
+          if (result?.ok === false && !result.canceled) {
+            throw new Error(result.error === "invalid_dir" ? "所选目录不是 Pallas-Bot 安装目录" : result.error || "请稍后重试");
+          }
+          if (label && !result?.canceled) await refresh();
         } catch (error) {
-          statusEl.textContent = `读取状态失败：${error.message || error}`;
+          actionError = error?.message || String(error);
+        } finally {
+          if (label) busy = "";
+          render();
         }
       }
 
-      retryBtn.addEventListener("click", async () => {
-        if (!host) return;
-        statusEl.textContent = "正在重新检查后端…";
-        await host.retry();
-        await refresh();
-      });
-      restartBtn.addEventListener("click", async () => {
-        if (!host) return;
-        statusEl.textContent = "正在重启托管后端…";
-        const result = await host.restartBackend();
-        if (result && result.ok === false) {
-          statusEl.textContent = result.error || "重启后端失败";
-        } else {
-          await refresh();
-        }
-      });
-      selectDirBtn.addEventListener("click", async () => {
-        if (!host) return;
-        const result = await host.selectBackendDir();
-        if (result && result.ok) {
-          statusEl.textContent = "已切换安装目录，正在检查后端…";
-          await refresh();
-        } else if (result && !result.canceled) {
-          statusEl.textContent = result.error === "invalid_dir" ? "所选目录不是 Pallas-Bot 安装目录" : result.error || "选择目录失败";
-        }
-      });
-      logsBtn.addEventListener("click", () => host && host.openLogs());
-      quitBtn.addEventListener("click", () => host && host.quit());
+      retryBtn.addEventListener("click", () => void run(retryBtn, "正在重新检查后端", () => host.retry()));
+      selectDirBtn.addEventListener("click", () => void run(selectDirBtn, "正在选择安装目录", () => host.selectBackendDir()));
+      restartBtn.addEventListener("click", () => void run(restartBtn, "正在重启托管后端", () => host.restartBackend()));
+      logsBtn.addEventListener("click", () => void run(logsBtn, "", () => host.openLogs()));
+      quitBtn.addEventListener("click", () => void run(quitBtn, "", () => host.quit()));
 
       if (host) {
         host.onBackendStatus(render);
-        void refresh();
+        void refresh().catch((error) => {
+          actionError = error?.message || String(error);
+          render();
+        });
       } else {
-        statusEl.textContent = "桌面宿主接口不可用";
+        render();
       }
     </script>
   </body>

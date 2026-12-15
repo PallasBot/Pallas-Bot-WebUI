@@ -26,6 +26,7 @@ function canRun(command, args) {
 }
 
 const canTar = canRun("tar", ["--version"]);
+const canZip = canRun("zip", ["-v"]) && canRun("unzip", ["-v"]);
 
 function createReleaseArchive(workDir, { tag = "v9.9.9", withProject = true } = {}) {
   const rootName = `pallas-bot-${tag}`;
@@ -58,7 +59,7 @@ function createUvArchive(workDir) {
   return archive;
 }
 
-async function startFixtureServer(t, { releaseArchive, uvArchive, releaseDigest, uvDigest, releaseApiStatus = 200, releaseTag = "v9.9.9", uvTag = "0.99.0" } = {}) {
+async function startFixtureServer(t, { releaseArchive, uvArchive, releaseDigest, uvDigest, uvWindows = false, releaseApiStatus = 200, releaseTag = "v9.9.9", uvTag = "0.99.0" } = {}) {
   const requests = [];
   let base = "";
   const serveFile = (res, filePath) => {
@@ -102,8 +103,8 @@ async function startFixtureServer(t, { releaseArchive, uvArchive, releaseDigest,
           tag_name: uvTag,
           assets: [
             {
-              name: "uv-x86_64-unknown-linux-gnu.tar.gz",
-              browser_download_url: `${base}/files/uv.tar.gz`,
+              name: uvWindows ? "uv-x86_64-pc-windows-msvc.zip" : "uv-x86_64-unknown-linux-gnu.tar.gz",
+              browser_download_url: uvWindows ? `${base}/files/uv.zip` : `${base}/files/uv.tar.gz`,
               digest: uvDigest ? `sha256:${uvDigest}` : null,
             },
           ],
@@ -129,7 +130,7 @@ async function startFixtureServer(t, { releaseArchive, uvArchive, releaseDigest,
       serveFile(res, releaseArchive);
       return;
     }
-    if (pathname === "/files/uv.tar.gz") {
+    if (pathname === "/files/uv.tar.gz" || pathname === "/files/uv.zip") {
       serveFile(res, uvArchive);
       return;
     }
@@ -302,6 +303,86 @@ test("fresh install extracts release, installs uv, writes sqlite config and hook
   assert.ok(rerunLogs.some((line) => line.includes("保留现有文件、配置与数据")));
 });
 
+test("rerunning after an interrupted dependency sync repairs a partial venv", { skip: !canTar }, async (t) => {
+  const work = makeTemp(t, "pallas-install-resume-");
+  const fixtures = path.join(work, "fixtures");
+  const home = path.join(work, "home");
+  fs.mkdirSync(fixtures, { recursive: true });
+  const releaseArchive = createReleaseArchive(fixtures);
+  const uvArchive = createUvArchive(fixtures);
+  const server = await startFixtureServer(t, { releaseArchive, uvArchive });
+  const layout = bootstrap.resolveLayout({ platform: "linux", env: {}, homeDir: home });
+  const configPath = path.join(layout.backendDir, "config", "pallas.toml");
+  let calls = 0;
+
+  await assert.rejects(bootstrap.runInstall(installOptions(home, server.base, {
+    syncProject: async (_uv, dir) => {
+      fs.mkdirSync(path.join(dir, ".venv"), { recursive: true });
+      calls++;
+      throw new Error("simulated interrupted download");
+    },
+  })), /simulated interrupted download/);
+  assert.equal(fs.existsSync(layout.manifestPath), false);
+  const originalConfig = fs.readFileSync(configPath, "utf8");
+  const priorRequests = server.requests.length;
+
+  await bootstrap.runInstall(installOptions(home, server.base, {
+    syncProject: async () => { calls++; },
+  }));
+  assert.equal(calls, 2);
+  assert.equal(server.requests.length, priorRequests);
+  assert.equal(fs.readFileSync(configPath, "utf8"), originalConfig);
+  assert.equal(fs.existsSync(layout.manifestPath), true);
+  assert.equal(fs.existsSync(path.join(layout.baseDir, ".dependency-sync-pending")), false);
+});
+
+test("simulates Windows bootstrap path, ZIP fallback and uv invocation in Linux", {
+  skip: process.platform !== "linux" || !canTar || !canZip,
+}, async (t) => {
+  const work = makeTemp(t, "pallas-install-win-fixture-");
+  const home = path.join(work, "含空格的 '测试目录'");
+  const fixtures = path.join(work, "fixtures");
+  fs.mkdirSync(fixtures, { recursive: true });
+  const releaseArchive = createReleaseArchive(fixtures);
+  const uvArchive = path.join(fixtures, "uv.zip");
+  fs.writeFileSync(path.join(fixtures, "uv.exe"), "fixture executable");
+  assert.equal(spawnSync("zip", ["-q", uvArchive, "uv.exe"], { cwd: fixtures }).status, 0);
+  const server = await startFixtureServer(t, {
+    releaseArchive, uvArchive, releaseDigest: sha256File(releaseArchive),
+    uvDigest: sha256File(uvArchive), uvWindows: true,
+  });
+  const env = { LOCALAPPDATA: path.join(home, "Local"), APPDATA: path.join(home, "Roaming") };
+  const layout = bootstrap.resolveLayout({ platform: "win32", homeDir: home, env });
+  const commands = [];
+
+  const result = await bootstrap.runInstall(installOptions(home, server.base, {
+    platform: "win32",
+    env,
+    syncProject: undefined,
+    runProcess: async (exe, args, opts) => {
+      commands.push([exe, args]);
+      if (exe === "tar" && args[1].endsWith(".zip")) {
+        throw Error("the fixture Windows tar cannot expand ZIP files");
+      }
+      if (exe === "powershell.exe") {
+        const match = /^Expand-Archive -LiteralPath '((?:[^']|'')*)' -DestinationPath '((?:[^']|'')*)' -Force$/.exec(args[3]);
+        assert.ok(match, "PowerShell literal paths are escaped");
+        return bootstrap.runProcess("unzip", ["-q", match[1].replace(/''/g, "'"), "-d", match[2].replace(/''/g, "'")]);
+      }
+      if (exe.endsWith("uv.exe")) {
+        assert.deepEqual(args, ["sync", "--extra", "perf"]);
+        assert.equal(opts.cwd, layout.backendDir);
+        return { code: 0 };
+      }
+      return bootstrap.runProcess(exe, args, opts);
+    },
+  }));
+  assert.equal(result.uvPath, path.join(layout.uvDir, "uv.exe"));
+  assert.equal(commands.filter(([exe]) => exe === "powershell.exe").length, 1);
+  assert.equal(fs.existsSync(layout.settingsPath), true);
+  assert.equal(fs.existsSync(layout.manifestPath), true);
+});
+
 test("refuses a non-empty directory that is not a Pallas-Bot backend", { skip: !canTar }, async (t) => {
   const work = makeTemp(t, "pallas-install-conflict-");
   const home = path.join(work, "home");
@@ -442,6 +523,21 @@ test("validates database selection fields and defaults to sqlite", () => {
     () => bootstrap.readDbChoice({ env: { PALLAS_DB_BACKEND: "oracle" } }),
     /不支持的数据库后端/,
   );
+});
+
+test("reads Windows Unicode INI and preserves exact database password", (t) => {
+  const work = makeTemp(t, "pallas-install-unicode-");
+  const iniPath = path.join(work, "数据库.ini");
+  const password = "  密码=测试  ";
+  const ini = `[db]\r\nbackend=mongodb\r\nhost=127.0.0.1\r\nuser=牛牛\r\npassword=${password}\r\nname=测试库\r\n`;
+  fs.writeFileSync(iniPath, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(ini, "utf16le")]));
+  const selected = bootstrap.readDbChoice({ env: { PALLAS_DB_CONFIG: iniPath } });
+  assert.equal(selected.backend, "mongodb");
+  assert.equal(selected.port, 27017);
+  assert.equal(selected.user, "牛牛");
+  assert.equal(selected.name, "测试库");
+  assert.equal(selected.password, password);
+  assert.equal(fs.existsSync(iniPath), false);
 });
 
 test("writes PostgreSQL config from installer database selection file", { skip: !canTar }, async (t) => {
