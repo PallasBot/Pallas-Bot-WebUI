@@ -49,6 +49,7 @@ type TierCardProps = {
   backupLabel?: string;
   backupDescription?: string;
   className?: string;
+  hideHeader?: boolean;
 };
 
 export function TierCard({
@@ -64,6 +65,7 @@ export function TierCard({
   backupLabel = "备用配置",
   backupDescription = "主配置失败或限流时自动切换；可同提供方换模型。",
   className,
+  hideHeader = false,
 }: TierCardProps) {
   const Icon = kind === "vision" ? Image : kind === "high" ? Sparkles : Zap;
   return (
@@ -73,13 +75,13 @@ export function TierCard({
         className,
       )}
     >
-      <div className="flex items-start gap-2">
+      {!hideHeader ? <div className="flex items-start gap-2">
         <Icon className="mt-0.5 size-4 shrink-0 text-primary" />
         <div className="min-w-0 space-y-0.5">
           <h3 className="text-sm font-semibold leading-snug">{title}</h3>
           <p className="text-xs text-muted-foreground">{description}</p>
         </div>
-      </div>
+      </div> : null}
       <TierSlot label={primaryLabel} description={primaryDescription} invalid={primaryInvalid}>
         {primary}
       </TierSlot>

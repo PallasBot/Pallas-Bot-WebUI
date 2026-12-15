@@ -1,3 +1,6 @@
+import "./llm-providers-desktop.css";
+import TaskRoutingOverview from "./TaskRoutingOverview";
+import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
@@ -29,6 +32,7 @@ import TagsInput, { type TagsInputHandle } from "@/components/config/TagsInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -41,7 +45,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
 import {
   modelAfterProviderChange,
@@ -51,7 +55,7 @@ import {
 } from "@/utils/llmProviderModels";
 import { cn } from "@/lib/utils";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
-import { AlertTriangle, ChevronDown, ChevronUp, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, Plus, Save, Server, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronUp, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, MoreHorizontal, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
 import { decimalInputDraft, formatDecimalInput } from "@/utils/decimalInput";
@@ -90,7 +94,7 @@ import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { useDraftProtection } from "@/components/DraftProtection";
 
 type Tab = "upstream" | "tasks" | "runtime" | "routing";
-type TasksViewMode = "tiers" | "all";
+type TasksViewMode = "overview" | "tiers" | "all";
 type LlmSaveStep = "providers" | "embedding_provider" | "local_routing";
 type LlmRuntimeStatus = "unknown" | "reload_failed";
 type SaveNotice = { message: string; failed: boolean };
@@ -460,8 +464,9 @@ function DailyRangesEditor({ ranges, onChange }: { ranges: [string, string][]; o
 export default function LlmProvidersForm() {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
+  const [providerSearch, setProviderSearch] = useState("");
   const [tab, setTab] = useState<Tab>("upstream");
-  const [tasksViewMode, setTasksViewMode] = useState<TasksViewMode>("tiers");
+  const [tasksViewMode, setTasksViewMode] = useState<TasksViewMode>("overview");
   const [doc, setDoc] = useState<LlmProvidersConfig>(emptyDoc());
   const [baseline, setBaseline] = useState(() => JSON.stringify(emptyDoc()));
   const [loading, setLoading] = useState(true);
@@ -540,6 +545,7 @@ export default function LlmProvidersForm() {
 
   const taskTiers = useMemo(() => foldTaskTiers(doc), [doc]);
   const taskRoutes = useMemo(() => foldTaskRoutes(doc), [doc]);
+  const routingOverview = useMemo(() => summarizeTaskRouting(doc, localDoc), [doc, localDoc]);
   const localTiers = useMemo(() => foldLocalTiers(localDoc), [localDoc]);
 
   async function load(opts?: { quiet?: boolean }) {
@@ -1464,7 +1470,7 @@ export default function LlmProvidersForm() {
     );
   }
 
-  function renderRoutableTaskCard(task: RoutableTask, className?: string) {
+  function renderRoutableTaskCard(task: RoutableTask, className?: string, hideHeader = false) {
     const meta = TASK_ROUTE_META[task];
     const slot = taskRoutes[task];
     return (
@@ -1474,6 +1480,7 @@ export default function LlmProvidersForm() {
         title={meta.title}
         description={meta.description}
         className={className}
+        hideHeader={hideHeader}
         // 后台任务未指定时沿用全局兜底，属正常状态，不标红
         primaryInvalid={!slot.primary.providerId}
         primary={renderProviderModelSlot({
@@ -1556,26 +1563,10 @@ export default function LlmProvidersForm() {
             />
           </ChromeField>
         ) : null}
-        {tab === "tasks" ? (
-          <ChromeField label="编排视图">
-            <Tabs
-              value={tasksViewMode}
-              onValueChange={(value) => setTasksViewMode(value === "all" ? "all" : "tiers")}
-            >
-              <TabsList aria-label="任务编排视图" className="task-route-view-tabs h-9">
-                <TabsTrigger value="tiers" className="px-2.5 text-xs sm:px-3 sm:text-sm">
-                  高低档
-                </TabsTrigger>
-                <TabsTrigger value="all" className="px-2.5 text-xs sm:px-3 sm:text-sm">
-                  全任务
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </ChromeField>
-        ) : null}
+
       </>
     ),
-    [tab, doc.routing.cost_currency, tasksViewMode, saving],
+    [tab, doc.routing.cost_currency, saving],
   );
 
   /** 标题旁的操作按当前接入分区标明保存或测试范围。 */
@@ -1670,6 +1661,21 @@ export default function LlmProvidersForm() {
     );
   }
 
+  const term = providerSearch.trim().toLowerCase();
+  const matchesProvider = (provider: LlmProviderRow) =>
+    [provider.id, provider.default_model, provider.base_url].some((value) => value?.toLowerCase().includes(term));
+
+  const dependentTasks = editOriginalId ? routingOverview.filter((row) =>
+    row.assignedProvider === editOriginalId || row.candidates.some((candidate) => candidate.providerId === editOriginalId),
+  ) : [];
+
+  function openRoutingOverview() {
+    preserveShellMainScroll(() => {
+      setTasksViewMode("overview");
+      setTab("tasks");
+    });
+  }
+
   const providersFileName = doc.providers_file
     ? doc.providers_file.replace(/\\/g, "/").split("/").pop() || doc.providers_file
     : "";
@@ -1714,8 +1720,8 @@ export default function LlmProvidersForm() {
       {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
 
       {tab === "upstream" ? (
-        <>
-          <Card>
+        <div className="llm-provider-workspace" data-has-editor={editing || doc.providers.length > 0}>
+          <Card className="llm-provider-workspace__list">
             <CardHeader>
               <div className="flex items-start justify-between gap-2">
                 <AiSectionHeader
@@ -1729,14 +1735,33 @@ export default function LlmProvidersForm() {
                 </div>
               </div>
             </CardHeader>
-            <CardContent className="grid grid-cols-2 gap-3 md:grid-cols-4">
+            <CardContent className="llm-provider-workspace__items grid grid-cols-2 gap-3 md:grid-cols-4">
+              {doc.providers.length ? (
+                <div className="llm-provider-workspace__list-tools">
+                  <div className="relative">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <Input type="search" className="pl-9" aria-label="搜索提供方" placeholder="搜索名称、模型或地址"
+                      value={providerSearch} onChange={(event) => setProviderSearch(event.target.value)} />
+                  </div>
+                  <Button type="button" size="sm" variant="outline" icon={Plus} disabled={saving} onClick={openAdd}>
+                    添加提供方
+                  </Button>
+                </div>
+              ) : null}
+              {term && !doc.providers.some(matchesProvider) ? (
+                <p className="llm-provider-workspace__no-results text-sm text-muted-foreground" role="status">
+                  没有符合条件的提供方。
+                </p>
+              ) : null}
               {doc.providers.map((p, index) => (
                 <div
                   key={p.id}
                   role="button"
+                  aria-pressed={editIndex === index && editing}
+                  data-desktop-filtered={!matchesProvider(p)}
                   tabIndex={0}
                   className={cn(
-                    "min-w-0 cursor-pointer overflow-hidden rounded-pallas-lg border-2 p-4 text-left transition-all",
+                    "llm-provider-workspace__row min-w-0 cursor-pointer overflow-hidden rounded-pallas-lg border-2 p-4 text-left transition-all",
                     editIndex === index && editing
                       ? "border-primary bg-primary/10"
                       : "border-pallas-border hover:border-primary/50",
@@ -1749,7 +1774,7 @@ export default function LlmProvidersForm() {
                     }
                   }}
                 >
-                  <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="llm-provider-workspace__row-heading mb-3 flex items-center justify-between gap-2">
                     <div className="flex min-w-0 items-center gap-2">
                       {p.kind === "local" ? (
                         <HardDrive className="size-5 shrink-0" />
@@ -1826,7 +1851,7 @@ export default function LlmProvidersForm() {
                 <button
                   type="button"
                   className={cn(
-                    "p-4 rounded-pallas-lg border-2 border-dashed transition-all text-left",
+                    "llm-provider-workspace__add-tile p-4 rounded-pallas-lg border-2 border-dashed transition-all text-left",
                     editing && editIndex === null
                       ? "border-primary bg-primary/10"
                       : "border-pallas-border hover:border-primary/50",
@@ -1861,13 +1886,41 @@ export default function LlmProvidersForm() {
                           : "配置云端大模型接口与密钥。"}
                       </CardDescription>
                     </div>
-                    <Badge variant={draft.enabled ? "success" : "secondary"}>
-                      {draft.enabled ? "启用" : "停用"}
-                    </Badge>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Badge variant={draft.enabled ? "success" : "secondary"}>{draft.enabled ? "启用" : "停用"}</Badge>
+                      {editIndex !== null ? (
+                        <span className="llm-provider-workspace__editor-more">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button type="button" size="icon" variant="ghost" icon={MoreHorizontal} aria-label="更多提供方操作" />
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onSelect={() => void removeProvider(editIndex)}>
+                                <Trash2 className="mr-2 size-4 text-destructive" />删除提供方
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="space-y-4 text-sm">
                   {editErr ? <p className="text-destructive">{editErr}</p> : null}
+                  <div className="llm-provider-workspace__connection-guide">
+                    {editIndex === null ? (
+                      <p className="text-xs text-muted-foreground">填好地址和密钥后先测试连接，保存后再为任务分配模型。</p>
+                    ) : dependentTasks.length ? (
+                      <details className="min-w-0 text-xs">
+                        <summary className="cursor-pointer font-medium">被 {dependentTasks.length} 项任务引用（含备用）</summary>
+                        <p className="mt-2 break-words text-muted-foreground">{dependentTasks.map(({ task }) => TASK_ROUTE_META[task].title).join(" · ")}</p>
+                        <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={openRoutingOverview}>查看任务线路</Button>
+                      </details>
+                    ) : <p className="text-xs text-muted-foreground">未出现在当前任务线路中。</p>}
+                    <Button type="button" size="sm" variant="outline" icon={Unplug} disabled={Boolean(testBusy)} onClick={() => void testDraftProvider()}>
+                      {testBusy ? "测试中…" : "测试连接"}
+                    </Button>
+                  </div>
 
                   <div className="space-y-2">
                     <Label className="font-semibold">提供方类型</Label>
@@ -2302,13 +2355,14 @@ export default function LlmProvidersForm() {
                       Embedding 引用仍待核对；此处提供方保存已阻断。
                     </p>
                   ) : null}
-                  <div className="flex flex-wrap justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-3">
+                  <div className="llm-provider-workspace__editor-actions flex flex-wrap justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-3">
                     {editing ? (
                       <>
                         <Button
                           type="button"
                           variant="outline"
                           size="sm"
+                          className="llm-provider-workspace__mobile-editor-action"
                           icon={Unplug}
                           disabled={Boolean(testBusy)}
                           onClick={() => void testDraftProvider()}
@@ -2316,7 +2370,7 @@ export default function LlmProvidersForm() {
                           {testBusy ? "测试中…" : "测试提供方"}
                         </Button>
                         {editIndex !== null ? (
-                          <Button type="button" variant="destructive" size="sm" icon={Trash2} onClick={() => void removeProvider(editIndex)}>
+                          <Button type="button" variant="destructive" size="sm" className="llm-provider-workspace__mobile-editor-action" icon={Trash2} onClick={() => void removeProvider(editIndex)}>
                             删除
                           </Button>
                         ) : null}
@@ -2357,8 +2411,8 @@ export default function LlmProvidersForm() {
               </CardFooter>
             ) : null}
           </Card> : null}
-        </>
-          ) : null}
+        </div>
+      ) : null}
 
       {tab !== "upstream" ? (
         <AiConfigSectionCard contentClassName="space-y-5">
@@ -2367,7 +2421,7 @@ export default function LlmProvidersForm() {
             title={activeTabMeta.label}
             lead={
               tab === "tasks"
-                ? "高低两档即对应任务组；改档会同步全任务列表（含记忆与后台任务）。视觉选图独立于档位，单独指定。运行时若同任务既有全任务备用又有档位备用，优先全任务。"
+                ? "先查看各任务会选哪个模型，再按档位批量调整或单独指定。"
                 : tab === "runtime"
                   ? "切换本机 Ollama 模型与 GPU 层数。"
                   : activeTabMeta.lead
@@ -2406,8 +2460,22 @@ export default function LlmProvidersForm() {
                     </Button>
                   </div>
                 </div>
-              ) : tasksViewMode === "tiers" ? (
-                <>
+              ) : (
+                <Tabs value={tasksViewMode} onValueChange={(value) => setTasksViewMode(value as TasksViewMode)}>
+                  <TabsList aria-label="任务编排视图" className="llm-task-view-tabs seg-tabs--accent">
+                    <TabsTrigger value="overview">任务分工</TabsTrigger>
+                    <TabsTrigger value="tiers">高低档</TabsTrigger>
+                    <TabsTrigger value="all">逐任务</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="overview" className="mt-4">
+                    <TaskRoutingOverview
+                      rows={routingOverview}
+                      draft={dirty || localDirty}
+                      renderEditor={(task) => renderRoutableTaskCard(task, "border-0 p-0", true)}
+                    />
+                  </TabsContent>
+                  <TabsContent value="tiers" className="mt-4">
+                  <p className="mb-3 text-xs text-muted-foreground">改档会同步组内任务。视觉选图单独配置。</p>
                   <TierPairCards
                     high={
                       <TierCard
@@ -2459,13 +2527,15 @@ export default function LlmProvidersForm() {
                     }
                   />
                   <div className="mt-4">{renderRoutableTaskCard("sticker_vision")}</div>
-                </>
-              ) : (
-                <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-4 max-sm:grid-cols-1">
-                  {ALL_ROUTABLE_TASKS.map((task) =>
-                    renderRoutableTaskCard(task, task === "sticker_vision" ? "col-span-full" : undefined),
-                  )}
-                </div>
+                  </TabsContent>
+                  <TabsContent value="all" className="mt-4">
+                    <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-4 max-sm:grid-cols-1">
+                      {ALL_ROUTABLE_TASKS.map((task) =>
+                        renderRoutableTaskCard(task, task === "sticker_vision" ? "col-span-full" : undefined),
+                      )}
+                    </div>
+                  </TabsContent>
+                </Tabs>
               )}
             </div>
           ) : null}
