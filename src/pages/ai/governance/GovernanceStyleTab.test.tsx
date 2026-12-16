@@ -282,12 +282,14 @@ describe("GovernanceStyleTab", () => {
     renderRoute("/ai/learning");
     await user.click(await screen.findByRole("tab", { name: "其他维护" }));
     expect(await screen.findByRole("heading", { name: "全局表情标签" })).not.toBeNull();
+    expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "全局表情标签" }));
     await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("region", { name: "当前 Bot 维护" })).toBeNull();
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
   });
 
-  it("does not load global maintenance data until its tab is opened", async () => {
+  it("does not load global labels until the maintenance disclosure is opened", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
@@ -295,6 +297,8 @@ describe("GovernanceStyleTab", () => {
     expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
     expect(fetchSceneDialogueExamples).not.toHaveBeenCalled();
     await user.click(screen.getByRole("tab", { name: "其他维护" }));
+    expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "全局表情标签" }));
     await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
     expect(fetchSceneDialogueExamples).toHaveBeenCalledWith(10001);
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
@@ -372,10 +376,10 @@ describe("GovernanceStyleTab", () => {
     }));
 
     await user.click(screen.getByRole("tab", { name: "学习设置" }));
-    const settings = await screen.findByRole("region", { name: "语义风格" });
+    const settings = await screen.findByRole("region", { name: "表达样本设置" });
     await waitFor(() => {
-      expect((within(settings).getByRole("checkbox", { name: "继续学习" }) as HTMLInputElement).checked).toBe(false);
-      expect((within(settings).getByRole("checkbox", { name: "参与注入" }) as HTMLInputElement).checked).toBe(true);
+      expect((within(settings).getByRole("checkbox", { name: "学习新表达" }) as HTMLInputElement).checked).toBe(false);
+      expect((within(settings).getByRole("checkbox", { name: "回复时参考样本" }) as HTMLInputElement).checked).toBe(true);
     });
   });
 
@@ -470,6 +474,7 @@ describe("GovernanceStyleTab", () => {
     renderRoute(fullScope);
 
     await user.click(await screen.findByRole("tab", { name: "学习设置" }));
+    await user.click(await screen.findByText("样本维护与诊断", { exact: true }));
     await user.click(await screen.findByRole("button", { name: "更多操作" }));
     await user.click(await screen.findByRole("menuitem", { name: "质量评价" }));
 
@@ -492,8 +497,9 @@ describe("GovernanceStyleTab", () => {
     renderRoute(fullScope);
 
     await user.click(await screen.findByRole("tab", { name: "学习设置" }));
-    const clearButtons = await screen.findAllByRole("button", { name: "清空数据…" });
-    await user.click(clearButtons[1]);
+    expect(screen.queryByRole("button", { name: "清空数据…" })).toBeNull();
+    await user.click(await screen.findByText("样本维护与诊断", { exact: true }));
+    await user.click(await screen.findByRole("button", { name: "清空数据…" }));
 
     expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("alertdialog");
@@ -515,6 +521,7 @@ describe("GovernanceStyleTab", () => {
     renderRoute(botOnlyScope);
 
     await user.click(await screen.findByRole("tab", { name: "其他维护" }));
+    await user.click(await screen.findByRole("button", { name: "全局表情标签" }));
     await user.click(await screen.findByRole("button", { name: "重新处理陈旧标签" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "requeue" },
@@ -550,11 +557,14 @@ describe("GovernanceStyleTab", () => {
     expect(scope.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByRole("list", { name: "本群样本" })).not.toBeNull();
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
-    await user.click(within(tabs).getByRole("tab", { name: "回复画像" }));
-    expect(await screen.findByRole("heading", { name: "回复习惯画像" })).not.toBeNull();
+    expect(within(tabs).queryByRole("tab", { name: "回复画像" })).toBeNull();
+    const profile = screen.getByRole("button", { name: "回复画像" });
+    expect(profile.getAttribute("aria-expanded")).toBe("false");
+    await user.click(profile);
+    expect(profile.getAttribute("aria-expanded")).toBe("true");
     expect(await screen.findByRole("heading", { name: "本群回复倾向" })).not.toBeNull();
     expect(screen.getByText("回复节奏")).not.toBeNull();
-    expect(screen.queryByRole("list", { name: "本群样本" })).toBeNull();
+    expect(screen.getByRole("list", { name: "本群样本" })).not.toBeNull();
     expect(screen.getByRole("region", { name: "学习范围" })).toBe(scope);
   });
 
@@ -563,7 +573,7 @@ describe("GovernanceStyleTab", () => {
     fetchLlmPersonaGroupStyle.mockRejectedValueOnce(new Error("group profile unavailable"));
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    await user.click(await screen.findByRole("button", { name: "回复画像" }));
     await waitFor(() => expect(fetchLlmPersonaGroupStyle).toHaveBeenCalled());
     await user.click(screen.getByRole("tab", { name: "表达样本" }));
 
@@ -645,7 +655,8 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "互通组" }));
+    await user.click(await screen.findByRole("tab", { name: "跨群浏览" }));
+    await user.click(await screen.findByRole("button", { name: "互通组" }));
     expect(await screen.findByText("联动组")).not.toBeNull();
     expect(screen.getByText("群 100")).not.toBeNull();
     expect(screen.getByText("接话语料")).not.toBeNull();
@@ -700,6 +711,7 @@ describe("GovernanceStyleTab", () => {
     await user.click(groupButton);
 
     expect(await screen.findByText("群聊里习惯顺着接一句")).not.toBeNull();
+    await user.click(await screen.findByText("接话策略与回复画像", { exact: true }));
     expect(await screen.findByRole("heading", { name: "接话策略" })).not.toBeNull();
     expect(await screen.findByText("日常闲聊")).not.toBeNull();
     await waitFor(() => expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledWith({

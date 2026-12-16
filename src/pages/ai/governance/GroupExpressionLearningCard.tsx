@@ -178,10 +178,10 @@ export default function GroupExpressionLearningCard() {
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-base">群表达学习</CardTitle>
-          <span className="text-xs text-muted-foreground">{groupsQuery.data ? `${num(groupsQuery.data.total)} 个群` : "跨群"}</span>
+          {groupsQuery.data ? <span className="text-xs text-muted-foreground">{num(groupsQuery.data.total)} 条群记录</span> : null}
         </div>
         <CardDescription>
-          从群列表进入，查看各群的接话策略、回复画像和表达样本。
+          从群列表选择要查看的群聊。表达样本可编辑，浏览不会更改互通规则。
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -191,7 +191,7 @@ export default function GroupExpressionLearningCard() {
             type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
-            placeholder="搜索群号、Bot、前句/接话或策略"
+            placeholder="搜索群号、Bot、接话或策略"
             aria-label="搜索群表达学习记录"
             className="pl-8"
           />
@@ -268,89 +268,12 @@ export default function GroupExpressionLearningCard() {
                   </div>
 
                   {selected.style_anchor ? (
-                    <p className="rounded-pallas-md border bg-pallas-muted/10 p-3 text-sm leading-6">
+                    <p className="break-words text-sm leading-6 text-muted-foreground">
                       {selected.style_anchor}
                     </p>
                   ) : null}
 
-                  <section className="space-y-2" aria-label="接话策略">
-                    <h5 className="text-sm font-medium">接话策略</h5>
-                    {selected.behavior_strategies?.length ? (
-                      <div className="grid gap-2">
-                        {selected.behavior_strategies.map((strategy, index) => (
-                          <div
-                            key={`${strategy.scene}-${strategy.action}-${index}`}
-                            className="rounded-pallas-md border bg-pallas-muted/10 p-2.5 text-xs leading-5"
-                          >
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              {strategy.scene ? <span className="text-xs text-muted-foreground">{strategy.scene}</span> : null}
-                              {strategy.learning_type === "self_reflection" ? (
-                                <span className="text-xs text-muted-foreground">牛牛复盘</span>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">真人接话</span>
-                              )}
-                              <span className="ml-auto tabular-nums text-muted-foreground">×{num(strategy.count)}</span>
-                            </div>
-                            <p className="mt-1.5 break-words">
-                              {strategy.action}
-                              {strategy.outcome ? `，结果：${strategy.outcome}` : ""}
-                            </p>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground">暂无抽象接话策略。</p>
-                    )}
-                  </section>
-
-                  <section className="space-y-2" aria-label="行为模式">
-                    <h5 className="text-sm font-medium">行为模式</h5>
-                    <BehaviorPatterns item={selected} />
-                  </section>
-
-                  <section className="space-y-2 border-t pt-3" aria-label="回复习惯画像">
-                    <h5 className="text-sm font-medium">回复习惯画像</h5>
-                    <StateBlock
-                      loading={groupStyleQuery.isLoading}
-                      error={groupStyleQuery.error}
-                      empty={!styleView}
-                      emptyText="该群暂无回复习惯画像。"
-                    >
-                      {styleView ? (
-                        <div className="space-y-2">
-                          <div className="rounded-pallas-md border bg-pallas-muted/20 p-3 text-sm leading-6">
-                            <p>
-                              当前群的回复倾向<strong>{styleView.summary.length}</strong>，{styleView.summary.rhythm}；
-                              {styleView.summary.sample}。
-                            </p>
-                            {styleView.lowSample ? (
-                              <p className="mt-1 text-xs text-muted-foreground">样本较少，画像仅供参考。</p>
-                            ) : null}
-                          </div>
-                          <details className="rounded-pallas-md border px-3 py-2 text-sm">
-                            <summary className="cursor-pointer select-none font-medium">查看回复画像依据</summary>
-                            <p className="mt-2 text-xs text-muted-foreground">
-                              统计窗口：近 {styleView.meta.windowHours} · 更新于 {styleView.meta.updatedAt}
-                            </p>
-                            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                              <div className="space-y-1">
-                                {styleView.sampleGroup.map(([label, value]) => (
-                                  <PairLine key={label} label={label} value={value} />
-                                ))}
-                              </div>
-                              <div className="space-y-1">
-                                {styleView.replyShape.map(([label, value]) => (
-                                  <PairLine key={label} label={label} value={value} />
-                                ))}
-                              </div>
-                            </div>
-                          </details>
-                        </div>
-                      ) : null}
-                    </StateBlock>
-                  </section>
-
-                  <section className="space-y-2 border-t pt-3" aria-label="表达样本">
+                  <section className="min-w-0 space-y-2" aria-label="表达样本">
                     <div className="flex flex-wrap items-center gap-2">
                       <h5 className="text-sm font-medium">表达样本</h5>
                       <span className="text-xs text-muted-foreground">{visibleExamples.length} 条</span>
@@ -375,6 +298,87 @@ export default function GroupExpressionLearningCard() {
                       />
                     </StateBlock>
                   </section>
+                  <details className="min-w-0 border-t pt-2 text-sm">
+                    <summary className="ai-learning-disclosure cursor-pointer rounded-pallas-sm py-1 font-medium">接话策略与回复画像</summary>
+                    <div className="mt-2 space-y-3">
+                      <section className="space-y-2" aria-label="接话策略">
+                        <h5 className="text-sm font-medium">接话策略</h5>
+                        {selected.behavior_strategies?.length ? (
+                          <div className="grid gap-2">
+                            {selected.behavior_strategies.map((strategy, index) => (
+                              <div
+                                key={`${strategy.scene}-${strategy.action}-${index}`}
+                                className="rounded-pallas-md border bg-pallas-muted/10 p-2.5 text-xs leading-5"
+                              >
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {strategy.scene ? <span className="text-xs text-muted-foreground">{strategy.scene}</span> : null}
+                                  {strategy.learning_type === "self_reflection" ? (
+                                    <span className="text-xs text-muted-foreground">牛牛复盘</span>
+                                  ) : (
+                                    <span className="text-xs text-muted-foreground">真人接话</span>
+                                  )}
+                                  <span className="ml-auto tabular-nums text-muted-foreground">×{num(strategy.count)}</span>
+                                </div>
+                                <p className="mt-1.5 break-words">
+                                  {strategy.action}
+                                  {strategy.outcome ? `，结果：${strategy.outcome}` : ""}
+                                </p>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">暂无抽象接话策略。</p>
+                        )}
+                      </section>
+
+                      <section className="space-y-2" aria-label="行为模式">
+                        <h5 className="text-sm font-medium">行为模式</h5>
+                        <BehaviorPatterns item={selected} />
+                      </section>
+
+                      <section className="space-y-2 border-t pt-3" aria-label="回复习惯画像">
+                        <h5 className="text-sm font-medium">回复习惯画像</h5>
+                        <StateBlock
+                          loading={groupStyleQuery.isLoading}
+                          error={groupStyleQuery.error}
+                          empty={!styleView}
+                          emptyText="该群暂无回复习惯画像。"
+                        >
+                          {styleView ? (
+                            <div className="space-y-2">
+                              <div className="rounded-pallas-md border bg-pallas-muted/20 p-3 text-sm leading-6">
+                                <p>
+                                  当前群的回复倾向<strong>{styleView.summary.length}</strong>，{styleView.summary.rhythm}；
+                                  {styleView.summary.sample}。
+                                </p>
+                                {styleView.lowSample ? (
+                                  <p className="mt-1 text-xs text-muted-foreground">样本较少，画像仅供参考。</p>
+                                ) : null}
+                              </div>
+                              <details className="rounded-pallas-md border px-3 py-2 text-sm">
+                                <summary className="cursor-pointer select-none font-medium">查看回复画像依据</summary>
+                                <p className="mt-2 text-xs text-muted-foreground">
+                                  统计窗口：近 {styleView.meta.windowHours} · 更新于 {styleView.meta.updatedAt}
+                                </p>
+                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                                  <div className="space-y-1">
+                                    {styleView.sampleGroup.map(([label, value]) => (
+                                      <PairLine key={label} label={label} value={value} />
+                                    ))}
+                                  </div>
+                                  <div className="space-y-1">
+                                    {styleView.replyShape.map(([label, value]) => (
+                                      <PairLine key={label} label={label} value={value} />
+                                    ))}
+                                  </div>
+                                </div>
+                              </details>
+                            </div>
+                          ) : null}
+                        </StateBlock>
+                      </section>
+                    </div>
+                  </details>
                 </div>
               ) : (
                 <div className="hidden min-h-40 place-content-center rounded-pallas-md border border-dashed px-4 text-center lg:grid">
