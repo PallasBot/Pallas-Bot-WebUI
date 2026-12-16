@@ -97,7 +97,7 @@ function PeopleForScope() {
   });
   const friendsQuery = useQuery({
     queryKey: ["friend-list", bot],
-    enabled: groupReady && addingFact,
+    enabled: groupReady,
     queryFn: () => fetchFriendList(bot),
   });
 

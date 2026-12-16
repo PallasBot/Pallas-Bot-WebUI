@@ -56,7 +56,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           </div>
         ) : null}
         <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
-          {learning ? <Learning /> : memoryView === "people" ? <People /> : <Memory view={memoryView} />}
+          {learning ? <Learning /> : memoryView === "people" ? <People /> : <Memory />}
         </Suspense>
       </div>
     </AiGovernanceScope>

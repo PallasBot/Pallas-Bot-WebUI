@@ -168,7 +168,7 @@ describe("GovernanceMemoryTab", () => {
   it("warns that clearing episodes without a group removes every group", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
-    await user.click(await screen.findByRole("link", { name: "数据维护" }));
+    await user.click(await screen.findByRole("button", { name: "高级维护" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(/包括所有群聊和全局记忆/)).toBeTruthy();
@@ -195,27 +195,33 @@ describe("GovernanceMemoryTab", () => {
       }),
     );
 
-    await user.click(screen.getByRole("link", { name: "知识图谱" }));
+    await user.click(screen.getByRole("button", { name: "高级维护" }));
+    await user.click(screen.getByRole("tab", { name: "图谱视图" }));
     expect(await screen.findByTestId("memory-force-graph")).not.toBeNull();
   });
 
-  it("opens a scoped maintenance subview directly and restores it on browser back", async () => {
+  it("restores deep-linked panels through browser history", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute(fullScope + "&view=maintenance&panel=trash");
+
     expect(await screen.findByRole("tab", { name: "回收站", selected: true })).not.toBeNull();
-    expect(screen.queryByRole("navigation", { name: "记忆工作区" })).toBeNull();
-    await waitFor(() => expect(fetchMemoryGraphTrash).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, limit: 100 }));
+    await waitFor(() =>
+      expect(fetchMemoryGraphTrash).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, limit: 100 }),
+    );
     await user.click(screen.getByRole("link", { name: "知识图谱" }));
     expect(await screen.findByRole("tab", { name: "图谱视图", selected: true })).not.toBeNull();
     await act(() => router.navigate(-1));
     expect(await screen.findByRole("tab", { name: "回收站", selected: true })).not.toBeNull();
   });
 
-  it("puts a single panel change in browser history", async () => {
+  it("returns to the previous maintenance tab after one panel change", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute(fullScope + "&view=maintenance");
-    await user.click(await screen.findByRole("tab", { name: "回收站" }));
+
+    expect(await screen.findByRole("tab", { name: "分层与抽取", selected: true })).not.toBeNull();
+    await user.click(screen.getByRole("tab", { name: "回收站" }));
     expect(await screen.findByRole("tab", { name: "回收站", selected: true })).not.toBeNull();
+
     await act(() => router.navigate(-1));
     expect(await screen.findByRole("tab", { name: "分层与抽取", selected: true })).not.toBeNull();
   });
@@ -244,7 +250,7 @@ describe("GovernanceMemoryTab", () => {
     );
 
     await act(() => router.navigate("/ai/memory?bot=10001&group=20003&scene=group_chat"));
-    expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "记忆查询", pressed: true })).not.toBeNull();
     expect(screen.queryByText("周末记忆结果")).toBeNull();
   });
 
@@ -252,9 +258,9 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expect(await screen.findByRole("button", { name: "记忆查询", pressed: true })).not.toBeNull();
     expect(screen.queryByRole("button", { name: "清空记忆条目" })).toBeNull();
-    await user.click(screen.getByRole("link", { name: "数据维护" }));
+    await user.click(screen.getByRole("button", { name: "高级维护" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("alertdialog");
@@ -346,7 +352,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "知识图谱" }));
+    await user.click(await screen.findByRole("button", { name: "高级维护" }));
     await user.click(screen.getByRole("tab", { name: "实体" }));
     expect(await screen.findByText("老周")).not.toBeNull();
 
@@ -378,7 +384,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "数据维护" }));
+    await user.click(await screen.findByRole("button", { name: "高级维护" }));
     await user.click(screen.getByRole("tab", { name: "导入与导出" }));
     await user.click(screen.getByRole("button", { name: "清空当前图谱" }));
 
@@ -403,7 +409,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "数据维护" }));
+    await user.click(await screen.findByRole("button", { name: "高级维护" }));
     await user.click(screen.getByRole("tab", { name: "回收站" }));
     expect(await screen.findByText("废弃实体")).not.toBeNull();
 
@@ -487,7 +493,8 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "偏好与摘要" }));
+    await user.click(await screen.findByRole("button", { name: "高级维护" }));
+    await user.click(screen.getByRole("tab", { name: "偏好与摘要" }));
     await waitFor(() =>
       expect(fetchConversationKernelMemoryPreferences).toHaveBeenCalledWith({
         botId: 10001,

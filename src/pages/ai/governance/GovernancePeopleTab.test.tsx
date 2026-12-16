@@ -95,12 +95,16 @@ describe("GovernancePeopleTab", () => {
 
   it("hides empty relationship rows and supports search", async () => {
     apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
-    apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({
-      items: [
-        { id: 1, user_id: 90001, content: "", affinity: 0 },
-        { id: 2, user_id: 90002, content: "喜欢打篮球", affinity: 0.4 },
-      ],
-    });
+    apiMocks.fetchConversationKernelRelationshipNotes.mockImplementation(({ query }: { query?: string }) =>
+      Promise.resolve({
+        items: query
+          ? [{ id: 2, user_id: 90002, content: "喜欢打篮球", affinity: 0.4 }]
+          : [
+              { id: 1, user_id: 90001, content: "", affinity: 0 },
+              { id: 2, user_id: 90002, content: "喜欢打篮球", affinity: 0.4 },
+            ],
+      }),
+    );
     apiMocks.fetchFriendList.mockResolvedValue({ friends: [] });
     const user = userEvent.setup();
 
@@ -109,13 +113,14 @@ describe("GovernancePeopleTab", () => {
     expect(await screen.findByText("喜欢打篮球")).not.toBeNull();
     expect(screen.queryByText("QQ 90001")).toBeNull();
 
-    await user.type(screen.getByRole("searchbox", { name: "搜索人物档案" }), "90003");
-    expect(await screen.findByText("没有匹配的人物档案。")).not.toBeNull();
+    await user.type(screen.getByRole("searchbox", { name: "搜索人物档案" }), "90002");
+    expect(await screen.findByText("喜欢打篮球")).not.toBeNull();
+    expect(screen.queryByText("QQ 90001")).toBeNull();
     await waitFor(() =>
       expect(apiMocks.fetchConversationKernelRelationshipNotes).toHaveBeenLastCalledWith({
         botId: 10001,
         groupId: 20002,
-        query: "90003",
+        query: "90002",
         limit: 200,
       }),
     );
@@ -128,7 +133,12 @@ describe("GovernancePeopleTab", () => {
   });
 
   it("saves a person fact via the write form with validation", async () => {
-    apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
+    apiMocks.fetchAgentPersonFacts
+      .mockResolvedValueOnce({ items: [], count: 0 })
+      .mockResolvedValue({
+        items: [{ fact_id: "new-fact", user_id: 90003, content: "喜欢被叫大佬", scope: "group", status: "active" }],
+        count: 1,
+      });
     apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });
     apiMocks.fetchFriendList.mockResolvedValue({ friends: [] });
     apiMocks.saveAgentPersonFact.mockResolvedValue({ ok: true });
@@ -153,6 +163,8 @@ describe("GovernancePeopleTab", () => {
         content: "喜欢被叫大佬",
       });
     });
+    expect(await screen.findByText("喜欢被叫大佬")).not.toBeNull();
+    expect(screen.getByText("QQ 90003")).not.toBeNull();
   });
 
   it("does not show the disconnected observations queue", async () => {

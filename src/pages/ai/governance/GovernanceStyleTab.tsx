@@ -730,6 +730,7 @@ export default function GovernanceStyleTab() {
   const [semanticQuality, setSemanticQuality] = useState<ScopedSemanticStyleQuality | null>(null);
   const [view, setView] = useState<LearningView>("results");
   const [clearTarget, setClearTarget] = useState<{ kind: ClearKind; scopeKey: string } | null>(null);
+  const [stickerOpen, setStickerOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const debouncedPlainText = useDebouncedValue(plainText);
 
@@ -768,7 +769,7 @@ export default function GovernanceStyleTab() {
   });
   const stickerLabelQ = useQuery({
     queryKey: ["llm-sticker-label-overview"],
-    enabled: maintenance,
+    enabled: maintenance && stickerOpen,
     queryFn: () => fetchLlmStickerLabelOverview(),
   });
   const exportQ = useQuery({
@@ -996,21 +997,24 @@ export default function GovernanceStyleTab() {
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle className="text-base">全局表情标签</CardTitle>
                 <span className="text-xs text-muted-foreground">不随 Bot 切换</span>
+                <CollapseToggle open={stickerOpen} onToggle={() => setStickerOpen((v) => !v)} label="全局表情标签" />
               </div>
               <CardDescription>查看表情缓存状态，必要时将陈旧标签加入处理队列。</CardDescription>
             </CardHeader>
-            <CardContent>
-              <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error} empty={!stickerLabelQ.data}
-                emptyText="暂无表情标签数据。">
-                {stickerLabelQ.data ? (
-                  <StickerLabelCard
-                    data={stickerLabelQ.data}
-                    busy={stickerLabelMut.isPending}
-                    onManage={(action) => void stickerLabelMut.mutate(action)}
-                  />
-                ) : null}
-              </StateBlock>
-            </CardContent>
+            {stickerOpen ? (
+              <CardContent>
+                <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error} empty={!stickerLabelQ.data}
+                  emptyText="暂无表情标签数据。">
+                  {stickerLabelQ.data ? (
+                    <StickerLabelCard
+                      data={stickerLabelQ.data}
+                      busy={stickerLabelMut.isPending}
+                      onManage={(action) => void stickerLabelMut.mutate(action)}
+                    />
+                  ) : null}
+                </StateBlock>
+              </CardContent>
+            ) : null}
           </Card>
           {!botReady ? <AiScopeHint>选择 Bot 后可导出人设。</AiScopeHint> : (
             <section className="space-y-3" aria-label="当前 Bot 维护">
