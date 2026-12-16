@@ -439,7 +439,7 @@ export default function ProviderGatewayPanel({
       bodyClassName="!grid-cols-1 gap-4"
       subtitle={
         <>
-          主线优先，失败依次备线；拖动调序，点行编辑。
+          {binding.mode === "split" && !binding.backends ? "只配置一条线路，点行编辑。" : "主线优先，失败依次备线；拖动调序，点行编辑。"}
           {allowManual ? "可沿用 Provider 或手填。" : null}
           {" Provider 见 "}
           <Link

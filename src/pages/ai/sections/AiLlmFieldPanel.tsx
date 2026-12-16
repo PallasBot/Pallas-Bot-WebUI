@@ -81,6 +81,8 @@ export default function AiLlmFieldPanel({
   fieldGroups,
   fieldCopy,
   fieldGroupLayout = "rows",
+  gatewayGroupId,
+  showFieldsWhenMasterOff = false,
 }: {
   icon: LucideIcon;
   title: string;
@@ -99,6 +101,8 @@ export default function AiLlmFieldPanel({
   fieldGroups?: readonly FieldGroup[];
   fieldCopy?: Partial<Record<string, Pick<PluginConfigField, "label" | "description">>>;
   fieldGroupLayout?: "rows" | "grid";
+  gatewayGroupId?: string;
+  showFieldsWhenMasterOff?: boolean;
 }) {
   const qc = useQueryClient();
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
@@ -176,10 +180,10 @@ export default function AiLlmFieldPanel({
       const binding = normalizeProviderGatewayBinding(field.ui_gateway, {
         anchorField: field.name,
       });
-      if (binding) out.push({ anchor: field.name, binding });
+      if (binding) out.push({ anchor: field.name, binding: gatewayGroupId === "vector" && binding.mode === "split" ? { ...binding, backends: undefined, title: "远程向量线路" } : binding });
     }
     return out;
-  }, [cfgQ.data?.fields, detailKeys, showEmbeddingGateway]);
+  }, [cfgQ.data?.fields, detailKeys, showEmbeddingGateway, gatewayGroupId]);
 
   const gatewayHidden = useMemo(() => {
     const set = new Set<string>();
@@ -287,6 +291,11 @@ export default function AiLlmFieldPanel({
     );
   }
 
+  const gateways = gatewayWidgets.map((widget) => (
+    <ProviderGatewayPanel key={widget.anchor} binding={widget.binding} fieldValues={fieldValues}
+      onFieldsPatch={patchGatewayFields} busy={saveMut.isPending} />
+  ));
+
   return (
     <div className="space-y-5">
       <AiSectionHeader
@@ -296,7 +305,7 @@ export default function AiLlmFieldPanel({
         action={
           masterKey ? (
             <div className="flex items-center gap-2">
-              {masterLabel ? <span className="hidden text-xs text-muted-foreground sm:inline">{masterLabel}</span> : null}
+              {masterLabel ? <span className={showFieldsWhenMasterOff ? "max-w-16 text-xs text-muted-foreground sm:max-w-none" : "hidden text-xs text-muted-foreground sm:inline"}>{masterLabel}</span> : null}
               <Switch
                 checked={masterOn}
                 onCheckedChange={(checked) => setFieldValue(masterKey, checked ? "true" : "false")}
@@ -317,22 +326,15 @@ export default function AiLlmFieldPanel({
           <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
         ) : null}
         {saveError ? <ConfigApplicationFeedback message={saveError.message} failed /> : null}
-        {masterKey && !masterOn ? (
+        {masterKey && !masterOn && (
           <div className="flex items-center gap-2 rounded-pallas-lg border border-pallas-border/40 bg-pallas-muted/20 p-4 text-sm text-muted-foreground">
             <ChevronRight className="size-4 shrink-0" aria-hidden />
             <span>{disabledHint || "已关闭；开启后可调整下方参数。"}</span>
           </div>
-        ) : (
+        )}
+        {(!masterKey || masterOn || showFieldsWhenMasterOff) && (
           <div className="space-y-4">
-            {gatewayWidgets.map((widget) => (
-              <ProviderGatewayPanel
-                key={widget.anchor}
-                binding={widget.binding}
-                fieldValues={fieldValues}
-                onFieldsPatch={patchGatewayFields}
-                busy={saveMut.isPending}
-              />
-            ))}
+            {!gatewayGroupId && gateways}
             {fieldGroups ? (
               <div className="divide-y overflow-hidden rounded-pallas-lg border border-pallas-border">
                 {fieldGroups.map((group, index) => {
@@ -351,9 +353,10 @@ export default function AiLlmFieldPanel({
                         {group.summary}
                         {fields.length ? (
                           <div className={fieldGroupLayout === "grid" ? "plugin-config-form-grid !grid-cols-1 !gap-3 sm:!grid-cols-2" : "plugin-config-form-grid !grid-cols-1 !gap-y-2.5"}>{fields.map(renderField)}</div>
-                        ) : (
-                          <p className="self-center text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
-                        )}
+                        ) : group.id !== gatewayGroupId || !gateways.length ? (
+                          <p className="text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
+                        ) : null}
+                        {group.id === gatewayGroupId && gateways}
                       </div>
                     </section>
                   );

@@ -78,6 +78,14 @@ const SEARCH_SERVICE_GROUPS = [
   { id: "tavily", title: "Tavily 或兼容接口", description: "使用自定义接口时，需同时填写地址和密钥。", fields: ["web_search_api_url", "tavily_api_key"] },
 ] as const;
 
+const MEMORY_DETAIL_KEYS = LLM_MEMORY_DETAIL_KEYS.filter((key) => key !== "llm_embedding_api_backends");
+const MEMORY_FIELD_GROUPS = [
+  { id: "vector", title: "向量接入", description: "用意思相近的词查找记忆，不必字面完全一样。纯关键词检索不需要向量服务；远程向量目前只请求一条线路。未单独指定时可能沿用对话网关；失败时记忆检索可回到关键词，不会自动换备用线路。", fields: ["llm_embedding_provider", "llm_embedding_model", "llm_embedding_provider_id", "llm_embedding_base_url", "llm_embedding_api_key"] },
+  { id: "retrieve", title: "记忆怎么查", description: "选择关键词、语义或混合检索方式，并限制带入回复的记忆条数。", fields: ["llm_vector_retrieve", "llm_memory_rag_top_k"] },
+  { id: "retain", title: "记忆怎么存", description: "控制每群保留多少记忆、单条长度，以及是否自动记录和两次记录的最短间隔。", fields: ["llm_memory_max_per_group", "llm_memory_content_max_len", "llm_memory_auto_episode_enabled", "llm_memory_auto_episode_cooldown_sec"] },
+  { id: "graph", title: "人物与关系", description: "控制图谱抽取、写入时是否自动抽取，以及关系记录。自动抽取可能额外调用模型。", fields: ["llm_memory_graph_extract_enabled", "llm_memory_graph_extract_on_write", "llm_memory_hiergraph_max_layers", "llm_relationship_notes_enabled"] },
+] as const;
+
 const MODE_OPTIONS = [
   { value: "form", label: "表单" },
   { value: "raw", label: "原始 TOML" },
@@ -213,12 +221,17 @@ export default function AiConfigDialogueSection() {
           <AiEmbeddingStatusCard />
           <AiLlmFieldPanel
             icon={Brain}
-            title="记忆"
-            lead="群记忆检索、向量与自动沉淀。关闭后不注入记忆。"
+            title="记忆检索与维护"
+            lead="向量负责按意思找记忆；自动记录和人物关系是独立配置。"
             masterKey="llm_memory_rag_enabled"
-            masterLabel="启用记忆"
-            disabledHint="记忆已关；开启后可调检索与沉淀参数。"
-            detailKeys={LLM_MEMORY_DETAIL_KEYS}
+            masterLabel="回复时参考记忆"
+            disabledHint="回复时不会通过这项设置检索记忆；已保存的记忆不会删除。"
+            showFieldsWhenMasterOff
+            detailKeys={MEMORY_DETAIL_KEYS}
+            fieldGroups={MEMORY_FIELD_GROUPS}
+            fieldGroupLayout="grid"
+            gatewayGroupId="vector"
+            saveOnlyChanged
             savedMessage="记忆配置已保存"
             showApplicationFeedback
             inlineSave={false}
