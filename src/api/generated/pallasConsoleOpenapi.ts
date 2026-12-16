@@ -1284,6 +1284,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/sharing-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sharing Groups List */
+        get: operations["sharing_groups_list_pallas_api_sharing_groups_get"];
+        put?: never;
+        /** Sharing Groups Create */
+        post: operations["sharing_groups_create_pallas_api_sharing_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/sharing-groups/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sharing Groups Resolve */
+        get: operations["sharing_groups_resolve_pallas_api_sharing_groups_resolve_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/sharing-groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sharing Groups Detail */
+        get: operations["sharing_groups_detail_pallas_api_sharing_groups__group_id__get"];
+        /** Sharing Groups Update */
+        put: operations["sharing_groups_update_pallas_api_sharing_groups__group_id__put"];
+        post?: never;
+        /** Sharing Groups Delete */
+        delete: operations["sharing_groups_delete_pallas_api_sharing_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/system": {
         parameters: {
             query?: never;
@@ -6598,6 +6652,60 @@ export interface components {
             } | null;
         } & {
             [key: string]: unknown;
+        };
+        /** SharingGroupBody */
+        SharingGroupBody: {
+            /** Name */
+            name: string;
+            /**
+             * Color
+             * @default #39845A
+             */
+            color: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Member Group Ids */
+            member_group_ids?: number[];
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: boolean;
+            };
+        };
+        /** SharingGroupUpdateBody */
+        SharingGroupUpdateBody: {
+            /** Name */
+            name: string;
+            /**
+             * Color
+             * @default #39845A
+             */
+            color: string;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Member Group Ids */
+            member_group_ids?: number[];
+            /** Capabilities */
+            capabilities?: {
+                [key: string]: boolean;
+            };
+            /** Revision */
+            revision: number;
         };
         /** SystemRestartAvailabilityData */
         SystemRestartAvailabilityData: {
@@ -12612,6 +12720,227 @@ export interface operations {
                 "X-Pallas-Api-Key"?: string | null;
             };
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sharing_groups_list_pallas_api_sharing_groups_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sharing_groups_create_pallas_api_sharing_groups_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingGroupBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sharing_groups_resolve_pallas_api_sharing_groups_resolve_get: {
+        parameters: {
+            query: {
+                group_id: number;
+                capability?: string;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sharing_groups_detail_pallas_api_sharing_groups__group_id__get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sharing_groups_update_pallas_api_sharing_groups__group_id__put: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharingGroupUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    sharing_groups_delete_pallas_api_sharing_groups__group_id__delete: {
+        parameters: {
+            query: {
+                revision: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
