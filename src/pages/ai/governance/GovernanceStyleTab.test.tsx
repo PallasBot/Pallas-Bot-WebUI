@@ -96,6 +96,54 @@ const fetchLlmPersonaSemanticStyleExamples = vi.fn().mockResolvedValue({
   }],
 });
 const fetchLlmPersonaExport = vi.fn().mockResolvedValue({});
+const fetchLlmPersonaSemanticStyleGroups = vi.fn().mockResolvedValue({
+  total: 1,
+  items: [{
+    bot_id: 30003,
+    group_id: 40004,
+    scene: "group_chat",
+    updated_at: 300,
+    sample_count: 2,
+    direct_example_count: 0,
+    direct_pair_count: 1,
+    rewrite_seed_count: 0,
+    intensity_counts: { soft: 1 },
+    form_counts: { short: 1 },
+    rhythm_distribution: { single: 1 },
+    style_anchor: "群聊里习惯顺着接一句",
+    behavior_strategies: [{
+      scene: "日常闲聊",
+      action: "顺着接一句",
+      outcome: "保持互动",
+      learning_type: "observed",
+      count: 2,
+    }],
+    behavior_patterns: [{
+      interaction_action: "agree",
+      semantic_relation: "agree",
+      form: "short",
+      intensity: "soft",
+      count: 3,
+      representative_triggers: ["今天好热"],
+      injectable: true,
+    }],
+    continuation_patterns: [],
+  }],
+});
+const putLlmPersonaSemanticStyleExample = vi.fn().mockResolvedValue({
+  example_id: "42:100:7",
+  created_at: 100,
+  pair_relation: "quoted",
+  trigger_text: "新前句",
+  reply_text: "新接话",
+  learning_type: "observed",
+  label: { interaction_actions: [], semantic_relations: [], intensity: "neutral", forms: [] },
+  behavior_strategy: null,
+});
+const deleteLlmPersonaSemanticStyleExample = vi.fn().mockResolvedValue({
+  deleted: true,
+  example_id: "42:100:7",
+});
 const fetchSceneDialogueExamples = vi.fn().mockResolvedValue({ items: [], count: 0 });
 const postSceneDialogueExample = vi.fn().mockResolvedValue({});
 const putSceneDialogueExample = vi.fn().mockResolvedValue({});
@@ -114,7 +162,10 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
   fetchLlmPersonaGroupStyle,
   fetchLlmPersonaSemanticStyleExamples,
+  fetchLlmPersonaSemanticStyleGroups,
   fetchLlmPersonaExport,
+  putLlmPersonaSemanticStyleExample,
+  deleteLlmPersonaSemanticStyleExample,
   fetchSceneDialogueExamples,
   postSceneDialogueExample,
   putSceneDialogueExample,
@@ -305,5 +356,55 @@ describe("GovernanceStyleTab", () => {
     expect(await screen.findByText("实际语义样本")).not.toBeNull();
     expect((await screen.findAllByText("前句")).length).toBeGreaterThan(1);
     expect((await screen.findAllByText("接话")).length).toBeGreaterThan(1);
+  });
+
+  it("browses group expression learning and edits then deletes a sample", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    expect(await screen.findByRole("heading", { name: "群表达学习" })).not.toBeNull();
+    const groupButton = await screen.findByRole("button", { name: /群 40004/ });
+    await waitFor(() => expect(fetchLlmPersonaSemanticStyleGroups).toHaveBeenCalledWith({ query: "", limit: 100 }));
+    await user.click(groupButton);
+
+    expect(await screen.findByText("群聊里习惯顺着接一句")).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "接话策略" })).not.toBeNull();
+    expect(await screen.findByText("日常闲聊")).not.toBeNull();
+    await waitFor(() => expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledWith({
+      botId: 30003,
+      groupId: 40004,
+      scene: "group_chat",
+      limit: 50,
+    }));
+    const editButtons = await screen.findAllByRole("button", { name: /编辑样本/ });
+    await user.click(editButtons[0]);
+
+    const editDialog = await screen.findByRole("dialog");
+    const triggerField = within(editDialog).getByLabelText("前句");
+    await user.clear(triggerField);
+    await user.type(triggerField, "新前句");
+    const replyField = within(editDialog).getByLabelText("接话");
+    await user.clear(replyField);
+    await user.type(replyField, "新接话");
+    await user.click(within(editDialog).getByRole("button", { name: "保存" }));
+
+    await waitFor(() => expect(putLlmPersonaSemanticStyleExample).toHaveBeenCalledWith("42:100:7", {
+      bot_id: 30003,
+      group_id: 40004,
+      scene: "group_chat",
+      trigger_text: "新前句",
+      reply_text: "新接话",
+    }));
+
+    const deleteButtons = await screen.findAllByRole("button", { name: /删除样本/ });
+    await user.click(deleteButtons[0]);
+    const deleteDialog = await screen.findByRole("alertdialog");
+    expect(within(deleteDialog).getByText("删除表达样本")).not.toBeNull();
+    await user.click(within(deleteDialog).getByRole("button", { name: "删除样本" }));
+    await waitFor(() => expect(deleteLlmPersonaSemanticStyleExample).toHaveBeenCalledWith("42:100:7", {
+      botId: 30003,
+      groupId: 40004,
+      scene: "group_chat",
+    }));
   });
 });

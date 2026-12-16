@@ -530,6 +530,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/common-config/llm/persona/semantic-style-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Llm Persona Semantic Style Groups Get */
+        get: operations["_llm_persona_semantic_style_groups_get_pallas_api_common_config_llm_persona_semantic_style_groups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/common-config/llm/persona/semantic-style-examples/{example_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Llm Persona Semantic Style Example Put */
+        put: operations["_llm_persona_semantic_style_example_put_pallas_api_common_config_llm_persona_semantic_style_examples__example_id__put"];
+        post?: never;
+        /** Llm Persona Semantic Style Example Delete */
+        delete: operations["_llm_persona_semantic_style_example_delete_pallas_api_common_config_llm_persona_semantic_style_examples__example_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/llm/persona/group-style": {
         parameters: {
             query?: never;
@@ -7399,6 +7434,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[_SemanticStyleExampleData] */
+        _ApiOkResponse__SemanticStyleExampleData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_SemanticStyleExampleData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[_SemanticStyleExamplesData] */
         _ApiOkResponse__SemanticStyleExamplesData_: {
             /**
@@ -7408,6 +7455,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["_SemanticStyleExamplesData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[_SemanticStyleLearningGroupsData] */
+        _ApiOkResponse__SemanticStyleLearningGroupsData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_SemanticStyleLearningGroupsData"];
             /** Error */
             error?: null;
         };
@@ -8952,6 +9011,41 @@ export interface components {
             /** Group Id */
             group_id: number;
         };
+        /** _SemanticStyleBehaviorPatternData */
+        _SemanticStyleBehaviorPatternData: {
+            /**
+             * Interaction Action
+             * @default agree
+             */
+            interaction_action: string;
+            /**
+             * Semantic Relation
+             * @default echo
+             */
+            semantic_relation: string;
+            /**
+             * Form
+             * @default short
+             */
+            form: string;
+            /**
+             * Intensity
+             * @default neutral
+             */
+            intensity: string;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Representative Triggers */
+            representative_triggers?: string[];
+            /**
+             * Injectable
+             * @default false
+             */
+            injectable: boolean;
+        };
         /** _SemanticStyleBehaviorStrategyData */
         _SemanticStyleBehaviorStrategyData: {
             /**
@@ -8981,6 +9075,36 @@ export interface components {
              */
             count: number;
         };
+        /** _SemanticStyleContinuationPatternData */
+        _SemanticStyleContinuationPatternData: {
+            /**
+             * Semantic Relation
+             * @default echo
+             */
+            semantic_relation: string;
+            /**
+             * Form
+             * @default short
+             */
+            form: string;
+            /**
+             * Intensity
+             * @default neutral
+             */
+            intensity: string;
+            /**
+             * Count
+             * @default 0
+             */
+            count: number;
+            /** Representative Triggers */
+            representative_triggers?: string[];
+            /**
+             * Injectable
+             * @default false
+             */
+            injectable: boolean;
+        };
         /** _SemanticStyleExampleData */
         _SemanticStyleExampleData: {
             /** Example Id */
@@ -9001,6 +9125,22 @@ export interface components {
             label: components["schemas"]["_SemanticStyleLabelData"];
             behavior_strategy?: components["schemas"]["_SemanticStyleBehaviorStrategyData"] | null;
         };
+        /** _SemanticStyleExampleUpdateBody */
+        _SemanticStyleExampleUpdateBody: {
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /**
+             * Scene
+             * @default group_chat
+             */
+            scene: string;
+            /** Trigger Text */
+            trigger_text: string;
+            /** Reply Text */
+            reply_text: string;
+        };
         /** _SemanticStyleExamplesData */
         _SemanticStyleExamplesData: {
             /** Items */
@@ -9010,6 +9150,63 @@ export interface components {
              * @default 0
              */
             total: number;
+        };
+        /** _SemanticStyleGroupLearningData */
+        _SemanticStyleGroupLearningData: {
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** Scene */
+            scene: string;
+            /**
+             * Updated At
+             * @default 0
+             */
+            updated_at: number;
+            /**
+             * Sample Count
+             * @default 0
+             */
+            sample_count: number;
+            /**
+             * Direct Example Count
+             * @default 0
+             */
+            direct_example_count: number;
+            /**
+             * Direct Pair Count
+             * @default 0
+             */
+            direct_pair_count: number;
+            /**
+             * Rewrite Seed Count
+             * @default 0
+             */
+            rewrite_seed_count: number;
+            /** Intensity Counts */
+            intensity_counts?: {
+                [key: string]: number;
+            };
+            /** Form Counts */
+            form_counts?: {
+                [key: string]: number;
+            };
+            /** Rhythm Distribution */
+            rhythm_distribution?: {
+                [key: string]: number;
+            };
+            /**
+             * Style Anchor
+             * @default
+             */
+            style_anchor: string;
+            /** Behavior Strategies */
+            behavior_strategies?: components["schemas"]["_SemanticStyleBehaviorStrategyData"][];
+            /** Behavior Patterns */
+            behavior_patterns?: components["schemas"]["_SemanticStyleBehaviorPatternData"][];
+            /** Continuation Patterns */
+            continuation_patterns?: components["schemas"]["_SemanticStyleContinuationPatternData"][];
         };
         /** _SemanticStyleLabelData */
         _SemanticStyleLabelData: {
@@ -9024,6 +9221,16 @@ export interface components {
             intensity: string;
             /** Forms */
             forms?: string[];
+        };
+        /** _SemanticStyleLearningGroupsData */
+        _SemanticStyleLearningGroupsData: {
+            /** Items */
+            items?: components["schemas"]["_SemanticStyleGroupLearningData"][];
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** _SemanticStyleManageBody */
         _SemanticStyleManageBody: {
@@ -10889,6 +11096,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse__SemanticStyleExamplesData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_persona_semantic_style_groups_get_pallas_api_common_config_llm_persona_semantic_style_groups_get: {
+        parameters: {
+            query?: {
+                query?: string;
+                limit?: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__SemanticStyleLearningGroupsData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_persona_semantic_style_example_put_pallas_api_common_config_llm_persona_semantic_style_examples__example_id__put: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                example_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_SemanticStyleExampleUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__SemanticStyleExampleData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_persona_semantic_style_example_delete_pallas_api_common_config_llm_persona_semantic_style_examples__example_id__delete: {
+        parameters: {
+            query: {
+                bot_id: number;
+                group_id: number;
+                scene?: string;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                example_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */

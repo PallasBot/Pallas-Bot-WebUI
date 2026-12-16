@@ -61,6 +61,7 @@ import {
 } from "@/utils/groupExpressionModel";
 import { personaValueZh } from "@/utils/personaLabels";
 import SceneDialogueExamplesCard, { sceneOptions } from "../SceneDialogueExamplesCard";
+import GroupExpressionLearningCard from "./GroupExpressionLearningCard";
 
 function num(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -848,6 +849,8 @@ export default function GovernanceStyleTab() {
       ) : (
         <AiScopeHint>请在顶部选择群号，以查看群级风格与语义。</AiScopeHint>
       )}
+
+      <GroupExpressionLearningCard />
 
       <Card>
         <CardHeader>

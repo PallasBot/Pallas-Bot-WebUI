@@ -2080,6 +2080,10 @@ export interface SemanticExamplesSummary {
 export type SemanticStyleStatusData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleStatusData"];
 export type SemanticStyleQualityData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleQualityData"];
 export type SemanticStyleExamplesData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleExamplesData"];
+export type SemanticStyleGroupsData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleLearningGroupsData"];
+export type SemanticStyleGroupLearningData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleGroupLearningData"];
+export type SemanticStyleExampleData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleExampleData"];
+export type SemanticStyleExampleUpdateBody = ConsoleOpenapiComponents["schemas"]["_SemanticStyleExampleUpdateBody"];
 export type GroupStyleGovernanceData = ConsoleOpenapiComponents["schemas"]["_GroupStyleGovernanceData"];
 export type BasePromptPreviewData = ConsoleOpenapiComponents["schemas"]["_BasePromptPreviewData"];
 export type BasePromptOverrideData = Omit<BasePromptPreviewData, "mode" | "versions"> & {

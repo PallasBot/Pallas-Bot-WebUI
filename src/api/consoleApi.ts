@@ -128,6 +128,9 @@ import type {
   SceneDialogueExample,
   SceneDialogueExamplesData,
   SemanticStyleExamplesData,
+  SemanticStyleExampleData,
+  SemanticStyleExampleUpdateBody,
+  SemanticStyleGroupsData,
   MessageStatsData,
   CommunityStatsData,
   CommunityConnectivityCheckData,
@@ -2085,6 +2088,44 @@ export async function fetchLlmPersonaSemanticStyleExamples(params: {
       limit: params.limit ?? 20,
     },
   });
+}
+
+export async function fetchLlmPersonaSemanticStyleGroups(params: {
+  query?: string;
+  limit?: number;
+} = {}): Promise<SemanticStyleGroupsData> {
+  return consoleOpenapiGet<
+    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-groups"]["get"]
+  >("/common-config/llm/persona/semantic-style-groups", {
+    params: {
+      ...(params.query?.trim() ? { query: params.query.trim() } : {}),
+      limit: params.limit ?? 100,
+    },
+  });
+}
+
+export async function putLlmPersonaSemanticStyleExample(
+  exampleId: string,
+  body: SemanticStyleExampleUpdateBody,
+): Promise<SemanticStyleExampleData> {
+  return consoleOpenapiPut<
+    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-examples/{example_id}"]["put"]
+  >(`/common-config/llm/persona/semantic-style-examples/${encodeURIComponent(exampleId)}`, body) as Promise<SemanticStyleExampleData>;
+}
+
+export async function deleteLlmPersonaSemanticStyleExample(
+  exampleId: string,
+  params: { botId: number; groupId: number; scene?: string },
+): Promise<{ deleted: boolean; example_id: string }> {
+  return consoleOpenapiDelete<
+    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-examples/{example_id}"]["delete"]
+  >(`/common-config/llm/persona/semantic-style-examples/${encodeURIComponent(exampleId)}`, {
+    params: {
+      bot_id: params.botId,
+      group_id: params.groupId,
+      scene: params.scene ?? "group_chat",
+    },
+  }) as Promise<{ deleted: boolean; example_id: string }>;
 }
 
 export async function fetchSceneDialogueExamples(botId: number): Promise<SceneDialogueExamplesData> {
