@@ -555,8 +555,12 @@ it("switches plugin configuration from searchable recents without bypassing dirt
 
   const newPicker = screen.getByRole("button", { name: "切换插件" });
   await user.click(newPicker);
-  const recents = await screen.findByRole("group", { name: "最近打开" });
-  expect(within(recents).getAllByRole("option").map((option) => option.textContent)).toEqual(["Otherunique.module", "Demodemo"]);
+  const recents = await screen.findByRole("region", { name: "最近使用" });
+  expect(within(recents).getAllByRole("button").map((option) => option.textContent)).toEqual(["Other", "Demo"]);
+  expect(within(recents).getByRole("button", { name: "Other" }).getAttribute("aria-current")).toBe("true");
+  const all = screen.getByRole("listbox", { name: "可切换插件" });
+  expect(within(all).getAllByRole("option")).toHaveLength(2);
+  expect(within(all).getByRole("option", { name: /Other.*unique.module/ }).getAttribute("aria-selected")).toBe("true");
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(newPicker));
   expect(screen.queryByRole("combobox", { name: "搜索要切换的插件" })).toBeNull();

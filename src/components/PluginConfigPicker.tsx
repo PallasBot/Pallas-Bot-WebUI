@@ -32,6 +32,32 @@ type Props = {
   onSelect: (id: string) => void;
 };
 
+function describeChoice({ id, label, module }: PluginConfigChoice): string {
+  return label === (module || id) ? label : `${label}（${module || id}）`;
+}
+
+function getResultColumns(list: HTMLElement | null): number {
+  // Floating content can shrink independently of the viewport. Read its actual grid columns.
+  return Math.max(1, list ? getComputedStyle(list).gridTemplateColumns.trim().split(/\s+/).length : 1);
+}
+
+export function nextPluginOptionIndex(index: number, key: string, count: number, columns: number): number {
+  if (count <= 1) return 0;
+  if (key === "ArrowLeft") return (index - 1 + count) % count;
+  if (key === "ArrowRight") return (index + 1) % count;
+  if (count <= columns) return (index + (key === "ArrowUp" ? -1 : 1) + count) % count;
+  const col = index % columns;
+  if (key === "ArrowUp") {
+    if (index >= columns) return index - columns;
+    const last = (Math.ceil(count / columns) - 1) * columns + col;
+    return last < count ? last : last - columns;
+  }
+  if (index + columns < count) return index + columns;
+  // The next row can be incomplete; continue at its rightmost available tile.
+  if (Math.floor(index / columns) + 1 < Math.ceil(count / columns)) return count - 1;
+  return col;
+}
+
 export default function PluginConfigPicker({ currentId, choices, disabled, onSelect }: Props) {
   const [open, setOpen] = useState(false);
   const [recent, setRecent] = useState(readRecent);
@@ -55,11 +81,9 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
     const item = byId.get(id);
     return item ? [item] : [];
   });
-  const recentIds = new Set(recentItems.map((item) => item.id));
-  const otherItems = choices.filter((item) => !recentIds.has(item.id) && (
-    !needle || [item.label, item.id, item.module].some((field) => field.toLowerCase().includes(needle))
-  ));
-  const visibleItems = [...recentItems, ...otherItems];
+  const visibleItems = needle ? choices.filter((item) => (
+    [item.label, item.id, item.module].some((field) => field.toLowerCase().includes(needle))
+  )) : choices;
   const activeIndex = Math.max(0, visibleItems.findIndex((item) => item.id === activeId));
   const activeItem = visibleItems[activeIndex];
 
@@ -79,18 +103,20 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
   }
 
   function onSearchKey(event: KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !activeItem) return;
+    if (event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229 || !activeItem ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     if (event.key === "Enter") {
       event.preventDefault();
       choose(activeItem.id);
       return;
     }
-    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const horizontal = event.key === "ArrowLeft" || event.key === "ArrowRight";
+    // Left/right stay native while editing the query. Up/down always navigate the results.
+    if ((horizontal && query !== "") || (!horizontal && event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
     event.preventDefault();
-    const delta = event.key === "ArrowDown" ? 1 : -1;
-    const next = (activeIndex + delta + visibleItems.length) % visibleItems.length;
-    setActiveId(visibleItems[next].id);
     const list = listRef.current;
+    const next = nextPluginOptionIndex(activeIndex, event.key, visibleItems.length, getResultColumns(list));
+    setActiveId(visibleItems[next].id);
     const option = document.getElementById(`${listId}-option-${next}`);
     if (list && option) {
       // Move only the results; scrollIntoView can also scroll the surrounding editor/dialog.
@@ -99,38 +125,6 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
       if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
       else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
     }
-  }
-
-  function renderGroup(label: string, items: PluginConfigChoice[], offset: number) {
-    if (!items.length) return null;
-    return (
-      <div role="group" aria-label={label} className="space-y-1">
-        <div aria-hidden="true" className="px-1 pt-1 text-xs font-medium text-muted-foreground">{label}</div>
-        {items.map((item, index) => {
-          const current = item.id === currentId;
-          const focused = item.id === activeItem?.id;
-          return (
-            <div
-              key={item.id}
-              id={`${listId}-option-${offset + index}`}
-              role="option"
-              aria-selected={current}
-              data-highlighted={focused || undefined}
-              className="plugin-config-picker__option flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] border border-transparent px-2 py-1 text-sm"
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => choose(item.id)}
-            >
-              <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="sm" />
-              <span className="min-w-0 flex-1 truncate" title={item.label}>{item.label}</span>
-              {item.id !== item.label ? (
-                <span className="max-w-[36%] shrink-0 truncate font-mono text-xs text-muted-foreground" title={item.module || item.id}>{item.module || item.id}</span>
-              ) : null}
-              {current ? <Check className="size-4 shrink-0" aria-label="当前插件" /> : null}
-            </div>
-          );
-        })}
-      </div>
-    );
   }
 
   return (
@@ -147,13 +141,13 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
         align="end"
         collisionPadding={12}
         aria-label="快速切换插件"
-        className="plugin-config-picker flex w-[min(360px,calc(100vw-24px))] flex-col gap-1.5 p-2.5"
+        className="plugin-config-picker flex w-[min(560px,calc(100vw-24px))] flex-col gap-2 p-2.5"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
           inputRef.current?.focus({ preventScroll: true });
         }}
       >
-        <div className="relative">
+        <div className="relative shrink-0">
           <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
             ref={inputRef}
@@ -175,13 +169,55 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
             onKeyDown={onSearchKey}
           />
         </div>
-        <div ref={listRef} id={listId} role="listbox" aria-label="可切换插件" className="plugin-config-picker__options min-h-0 space-y-1.5 overflow-y-auto px-0.5">
-          {renderGroup("最近打开", recentItems, 0)}
-          {renderGroup(needle ? "搜索结果" : recentItems.length ? "其他插件" : "全部插件", otherItems, recentItems.length)}
+        {recentItems.length ? (
+          <section className="plugin-config-picker__recent" aria-label="最近使用">
+            <div className="plugin-config-picker__section-title">最近使用</div>
+            <div className="plugin-config-picker__recent-items">
+              {recentItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="plugin-config-picker__recent-button"
+                  aria-current={item.id === currentId || undefined}
+                  title={describeChoice(item)}
+                  onClick={() => choose(item.id)}
+                >
+                  <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="sm" loading="lazy" />
+                  <span className="min-w-0 truncate">{item.label}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+        ) : null}
+        <div className="plugin-config-picker__section-title flex shrink-0 items-baseline gap-1" aria-hidden="true">
+          {needle ? "搜索结果" : "全部插件"}
+          <span className="font-normal tabular-nums text-muted-foreground">（{visibleItems.length}）</span>
         </div>
-        {!visibleItems.length ? <p role="status" className="px-1 py-2 text-sm text-muted-foreground">没有匹配的插件。</p> : null}
-        <div aria-hidden="true" className="hidden shrink-0 border-t border-[var(--border)] px-0.5 pt-1.5 text-xs text-muted-foreground sm:block">
-          ↑↓ 选择 · Enter 切换 · Esc 关闭
+        <div ref={listRef} id={listId} role="listbox" aria-label="可切换插件" className="plugin-config-picker__options min-h-0 overflow-y-auto">
+          {visibleItems.map((item, index) => (
+            <div
+              key={item.id}
+              id={`${listId}-option-${index}`}
+              role="option"
+              aria-label={describeChoice(item)}
+              aria-selected={item.id === currentId}
+              data-highlighted={item.id === activeItem?.id || undefined}
+              className="plugin-config-picker__option"
+              title={describeChoice(item)}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => choose(item.id)}
+            >
+              <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="md" loading="lazy" />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {item.id === currentId ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
+            </div>
+          ))}
+        </div>
+        {!visibleItems.length ? <p role="status" className="shrink-0 px-1 py-2 text-sm text-muted-foreground">没有匹配的插件。</p> : null}
+        <div aria-hidden="true" className="plugin-config-picker__shortcuts hidden shrink-0 sm:flex">
+          <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 移动</span>
+          <span><kbd>Enter</kbd> 切换</span>
+          <span><kbd>Esc</kbd> 关闭</span>
         </div>
       </PopoverContent>
     </Popover>
