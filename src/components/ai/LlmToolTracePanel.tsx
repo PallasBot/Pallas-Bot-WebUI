@@ -12,24 +12,25 @@ function asTrace(raw: unknown): LlmHistoryBehaviorAgentTrace | null {
   return raw as LlmHistoryBehaviorAgentTrace;
 }
 
-function collectCalls(trace: LlmHistoryBehaviorAgentTrace | null | undefined): LlmHistoryBehaviorAgentTraceToolCall[] {
-  if (!trace) return [];
-  const out: LlmHistoryBehaviorAgentTraceToolCall[] = [];
-  for (const round of trace.rounds || []) {
-    if (Array.isArray(round.calls) && round.calls.length) {
-      out.push(...round.calls);
-      continue;
-    }
-    for (const name of round.tool_calls || []) {
-      const tool = String(name || "").trim();
-      if (tool) out.push({ tool });
-    }
-  }
-  for (const stage of trace.stages || []) {
-    if (Array.isArray(stage.tool_calls)) out.push(...stage.tool_calls);
-  }
-  return out;
+function traceGroups(trace: LlmHistoryBehaviorAgentTrace | null) {
+  const rounds = (trace?.rounds || []).map((round, index) => ({
+    title: `第 ${round.round ?? index + 1} 轮`,
+    calls: round.calls?.length ? round.calls : (round.tool_calls || []).filter(Boolean).map(tool => ({ tool })),
+  }));
+  const stages = (trace?.stages || []).map((stage, index) => ({
+    title: (stage.stage || `阶段 ${index + 1}`) + (stage.latency_ms == null ? "" : ` · ${stage.latency_ms} ms`),
+    calls: stage.tool_calls || [],
+  }));
+  return [...rounds, ...stages].filter(group => group.calls.length);
 }
+
+const errorLabels: Record<string, string> = {
+  tool_timeout: "工具超时",
+  tool_denied: "无权调用工具",
+  invalid_tool_arguments: "参数格式错误",
+  missing_required_arguments: "缺少必填参数",
+  tool_not_offered: "本轮未提供该工具",
+};
 
 function ToolCallRow({ call }: { call: LlmHistoryBehaviorAgentTraceToolCall }) {
   const ok = call.ok;
@@ -48,7 +49,13 @@ function ToolCallRow({ call }: { call: LlmHistoryBehaviorAgentTraceToolCall }) {
       {(call.args_keys || []).length ? (
         <div className="mt-1 text-[11px] text-muted-foreground">参数：{(call.args_keys || []).join(", ")}</div>
       ) : null}
-      {call.error ? <div className="mt-1 text-[11px] text-destructive">{call.error}</div> : null}
+      {call.execution_mode === "background" ? <div className="text-xs">后台执行</div> : null}
+      {call.retry_count ? <div className="text-xs">重试 {call.retry_count} 次</div> : null}
+      {call.error ? (
+        <div className="mt-1 text-xs text-destructive">
+          {Object.hasOwn(errorLabels, call.error) ? `${errorLabels[call.error]} · ` : ""}{call.error}
+        </div>
+      ) : null}
       {call.result_preview ? (
         <p className="mt-1.5 whitespace-pre-wrap break-words text-[11px] leading-relaxed text-muted-foreground">
           {call.result_preview}
@@ -70,8 +77,8 @@ function TraceBody({
     ? toolTrace.tool_names
     : trace?.tool_names || [];
   const schemaCount = toolTrace?.tool_schema_count ?? trace?.tool_schema_count ?? names.length;
-  const callCount = toolTrace?.tool_call_count ?? trace?.tool_call_count ?? 0;
-  const calls = collectCalls(trace);
+  const groups = traceGroups(trace);
+  const callCount = toolTrace?.tool_call_count ?? trace?.tool_call_count ?? groups.reduce((n, g) => n + g.calls.length, 0);
   const selective = Boolean(
     toolTrace?.selection &&
       typeof toolTrace.selection === "object" &&
@@ -104,12 +111,20 @@ function TraceBody({
       {names.length ? (
         <p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{names.join(" · ")}</p>
       ) : null}
-      {calls.length ? (
-        <ul className="flex flex-col gap-2" aria-label="工具调用明细">
-          {calls.map((call, idx) => (
-            <ToolCallRow key={`${call.tool}-${idx}`} call={call} />
+      {groups.length ? (
+        <ol className="ml-1 space-y-3 border-l pl-3" aria-label="工具调用明细">
+          {groups.map(({ title, calls }, index) => (
+            <li key={index} className="relative min-w-0">
+              <h4 className="mb-1.5 text-xs font-medium [overflow-wrap:anywhere]">
+                <span aria-hidden className="absolute -left-4 top-1 size-2 rounded-full bg-primary" />
+                {title}
+              </h4>
+              <ul className="space-y-2">
+                {calls.map((call, idx) => <ToolCallRow key={`${call.tool}-${idx}`} call={call} />)}
+              </ul>
+            </li>
           ))}
-        </ul>
+        </ol>
       ) : (
         <p className="text-xs text-muted-foreground">
           {schemaCount > 0 ? "本轮已下发工具 schema，但模型未发起调用。" : "本轮未下发工具。"}
@@ -145,7 +160,8 @@ export default function LlmToolTracePanel({
       ((inline.tool_call_count ?? 0) > 0 ||
         (inline.tool_schema_count ?? 0) > 0 ||
         (inline.tool_names || []).length > 0 ||
-        (inline.rounds || []).length > 0),
+        (inline.rounds || []).length > 0 ||
+        (inline.stages || []).length > 0),
   );
 
   if (!hasInline && !rid) {
@@ -167,7 +183,7 @@ export default function LlmToolTracePanel({
   return (
     <div className="space-y-2">
       {debugQ.isFetching ? <p className="text-[11px] text-muted-foreground">正在补齐 runtime debug…</p> : null}
-      <TraceBody toolTrace={fromDebug} agentTrace={inline || debugTrace} />
+      <TraceBody toolTrace={fromDebug} agentTrace={hasInline ? inline : debugTrace} />
     </div>
   );
 }

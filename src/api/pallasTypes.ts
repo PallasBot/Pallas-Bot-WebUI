@@ -1299,6 +1299,8 @@ export interface LlmHistoryBehaviorAgentTraceRound {
 }
 
 export interface LlmHistoryBehaviorAgentTraceToolCall {
+  retry_count?: number;
+  execution_mode?: string;
   tool?: string;
   args_keys?: string[];
   ok?: boolean;
