@@ -24,7 +24,7 @@ import PluginIcon from "@/components/PluginIcon";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { cn } from "@/lib/utils";
@@ -80,6 +80,8 @@ export default function PluginCatalogCard({
   const versionLabel = pluginVersionLabel(plugin);
   const depsMissing = plugin.deps_missing ?? [];
   const globallyDisabled = Boolean(plugin.globally_disabled);
+  const hasWarning = Boolean(loadBadge || depsMissing.length);
+  const hasUninstall = Boolean(plugin.uninstallable && onUninstall);
   const disableProtected = Boolean(plugin.global_disable_protected);
   const uninstallLabel = plugin.uninstall_kind === "dir" || plugin.uninstall_kind === "community" ? "删除" : "卸载";
 
@@ -116,9 +118,13 @@ export default function PluginCatalogCard({
   }
 
   return (
-    <li className={cn("plugin-manage-row", active && "is-active")}>
+    <li className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")}>
+      <button type="button" className="plugin-manage-row__tile-open" aria-label={`打开「${title}」配置`}
+        aria-description={`${globallyDisabled ? "已禁用" : "已启用"}${loadBadge ? `，${loadBadge}` : ""}${depsMissing.length ? `，缺少 ${depsMissing.length} 个依赖` : ""}`}
+        onClick={onSelect} />
       <div className="plugin-manage-row__icon">
         <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" loading={iconLoading} />
+        {hasWarning ? <span className="plugin-manage-row__tile-warning" aria-hidden /> : null}
       </div>
 
       <div className="plugin-manage-row__identity">
@@ -154,7 +160,7 @@ export default function PluginCatalogCard({
           type="button"
           variant="ghost"
           size="icon"
-          className="plugin-manage-row__icon-btn"
+          className="plugin-manage-row__icon-btn plugin-manage-row__favorite"
           aria-pressed={isFavorite}
           title={isFavorite ? "取消收藏" : "收藏"}
           aria-label={isFavorite ? `取消收藏「${title}」` : `收藏「${title}」`}
@@ -185,18 +191,26 @@ export default function PluginCatalogCard({
           编辑
         </Button>
         <div className="plugin-manage-row__menu-slot">
-          {plugin.uninstallable && onUninstall ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button type="button" variant="ghost" size="icon" className="plugin-manage-row__icon-btn" aria-label={`更多操作「${title}」`} disabled={toggleDisable.isPending}>
-                  <Ellipsis aria-hidden="true" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button type="button" variant="ghost" size="icon"
+                className={cn("plugin-manage-row__icon-btn", !hasUninstall && "plugin-manage-row__compact-only")}
+                aria-label={`更多操作「${title}」`} disabled={toggleDisable.isPending}>
+                <Ellipsis aria-hidden="true" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuCheckboxItem checked={!globallyDisabled} disabled={disableProtected || toggleDisable.isPending}
+                onCheckedChange={(enabled) => void setPluginEnabled(enabled)}>
+                全局启用
+              </DropdownMenuCheckboxItem>
+              <DropdownMenuItem onSelect={onToggleFavorite}>{isFavorite ? "取消收藏" : "收藏"}</DropdownMenuItem>
+              {hasUninstall ? <>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-[var(--danger,#d54848)]" onSelect={onUninstall}>{uninstallLabel}</DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
+              </> : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
       {confirmDialog}
