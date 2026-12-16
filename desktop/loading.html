@@ -148,7 +148,7 @@
       #setup-form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
       #setup-form legend { font-weight: 600; margin-bottom: 10px; }
       #setup-form label { font-size: 13px; }
-      .db-options { display: grid; gap: 6px; }
+      .db-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
       .db-option {
         display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px;
         border: 1px solid var(--line); border-radius: 7px; cursor: pointer;
@@ -167,7 +167,7 @@
       .db-fields input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
       .db-fields { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 10px; margin-block: 12px; }
       .span-columns { grid-column: 1 / -1; }
-      #setup-form .actions { margin-top: 12px; }
+      #setup-form:not([hidden]) + #connection-actions { margin-top: 12px; }
       #setup-note { font-size: 12px; margin-top: 8px; }
       #setup-steps {
         list-style: none; display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 12px;
@@ -183,6 +183,7 @@
       @media (max-width: 560px) {
         body { padding: 16px; }
         .panel { padding: 16px; }
+        .db-options { grid-template-columns: minmax(0, 1fr); }
         h1 { font-size: 19px; }
         dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; }
         .actions > button { flex: 1 1 120px; min-height: 42px; }
@@ -242,13 +243,13 @@
               <label class="span-columns">数据库名<input id="db-name" value="PallasBot" maxlength="128" required /></label>
             </div>
           </fieldset>
-          <div class="actions"><button class="primary" type="submit" id="setup-submit" aria-describedby="setup-note">准备并启动</button></div>
-          <p id="setup-note">这一步会联网下载 Bot 和运行依赖，不会安装额外的数据库服务。</p>
         </form>
         <div class="actions" id="connection-actions">
+          <button class="primary" type="submit" id="setup-submit" form="setup-form" aria-describedby="setup-note" hidden>准备并启动</button>
           <button type="button" class="primary" id="retry">重新检查</button>
           <button type="button" id="select-dir">选择已有后端目录</button>
         </div>
+        <p id="setup-note" hidden>这一步会联网下载 Bot 和运行依赖，不会安装额外的数据库服务。</p>
         <div class="utility" aria-label="辅助操作">
           <button type="button" id="restart-backend" disabled>重启托管后端</button>
           <button type="button" id="open-logs">打开日志</button>
@@ -276,6 +277,7 @@
       const connectionInfo = document.getElementById("connection-info");
       const setupForm = document.getElementById("setup-form");
       const setupBtn = document.getElementById("setup-submit");
+      const setupNote = document.getElementById("setup-note");
       const dbChoice = document.getElementById("db-choice");
       const engines = [...document.querySelectorAll('input[name="engine"]')];
       const setupSteps = document.getElementById("setup-steps");
@@ -338,8 +340,10 @@
         const setup = status?.setup;
         const settingUp = setup?.phase === "running";
         const setupVisible = Boolean(host?.setupLocal && setup && !status?.consoleReady);
-        if (settingUp && setupForm.contains(document.activeElement)) statusHead.focus();
+        if (settingUp && (setupForm.contains(document.activeElement) || setupBtn === document.activeElement)) statusHead.focus();
         setupForm.hidden = !setupVisible || settingUp;
+        setupBtn.hidden = setupForm.hidden;
+        setupNote.hidden = setupForm.hidden;
         renderSetupSteps(setup);
         connectionActions.hidden = settingUp;
         retryBtn.hidden = setupVisible;
@@ -445,7 +449,7 @@
           name: dbName.value,
         };
         dbPassword.value = "";
-        if (setupForm.contains(document.activeElement)) statusHead.focus();
+        if (setupForm.contains(document.activeElement) || setupBtn === document.activeElement) statusHead.focus();
         void run(setupBtn, "正在确认首次设置", () => host.setupLocal(choice.backend === "sqlite" ? { backend: "sqlite" } : choice)).then(() => {
           if (!setupForm.hidden && !setupBtn.disabled && document.activeElement === statusHead) setupBtn.focus();
         });
