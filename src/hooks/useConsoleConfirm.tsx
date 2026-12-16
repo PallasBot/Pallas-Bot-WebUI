@@ -15,15 +15,23 @@ export type ConsoleConfirmOptions = {
  */
 export function useConsoleConfirm() {
   const [opts, setOpts] = useState<(ConsoleConfirmOptions & { open: boolean }) | null>(null);
+  const [confirmed, setConfirmed] = useState(false);
   const resolver = useRef<((value: boolean) => void) | null>(null);
   const returnFocusTarget = useRef<HTMLElement | null>(null);
   const restoreFocusOnClose = useRef(false);
 
   const finish = useCallback((value: boolean) => {
     restoreFocusOnClose.current = !value;
-    resolver.current?.(value);
+    const resolve = resolver.current;
     resolver.current = null;
-    setOpts(null);
+    if (value) {
+      // 确认后直接卸载弹窗和遮罩，让页面的进度接管，不保留退出动画。
+      setConfirmed(true);
+      setOpts(null);
+    } else {
+      setOpts((current) => current ? { ...current, open: false } : null);
+    }
+    resolve?.(value);
   }, []);
 
   const confirm = useCallback((options: ConsoleConfirmOptions) => {
@@ -33,11 +41,12 @@ export function useConsoleConfirm() {
       restoreFocusOnClose.current = false;
       resolver.current?.(false);
       resolver.current = resolve;
+      setConfirmed(false);
       setOpts({ ...options, open: true });
     });
   }, []);
 
-  const confirmDialog = (
+  const confirmDialog = confirmed ? null : (
     <ConsoleConfirmModal
       open={Boolean(opts?.open)}
       title={opts?.title ?? ""}

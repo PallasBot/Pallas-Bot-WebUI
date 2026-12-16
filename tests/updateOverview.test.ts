@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { aiRuntimeUpdateOverview } from "@/utils/updateOverview";
+import { aiRuntimeUpdateOverview, releaseCheckState } from "@/utils/updateOverview";
 
 describe("aiRuntimeUpdateOverview", () => {
   it("marks a managed runtime behind its upstream as updateable", () => {
@@ -39,5 +39,22 @@ describe("aiRuntimeUpdateOverview", () => {
     expect(
       aiRuntimeUpdateOverview({ can_update: true, update_check_error: "network down" }),
     ).toMatchObject({ state: "unknown", label: "待检查" });
+  });
+});
+
+describe("releaseCheckState", () => {
+  const flags = { checking: false, failed: false };
+  it("distinguishes loading, failure and unknown from a verified current release", () => {
+    expect(releaseCheckState(undefined, { ...flags, checking: true })).toBe("checking");
+    expect(releaseCheckState(undefined, flags)).toBe("unknown");
+    expect(releaseCheckState({ has_update: false, error: "network down" }, flags)).toBe("failed");
+    expect(releaseCheckState({ has_update: false }, flags)).toBe("unknown");
+    expect(releaseCheckState({ has_update: false, latest_tag: "v4.4.8" }, flags)).toBe("unknown");
+    expect(releaseCheckState({ has_update: false, latest_tag: "v4.4.8", current_tag: "v4.4.8" }, flags)).toBe("current");
+  });
+  it("supports branch comparisons and distinguishes development builds from available updates", () => {
+    expect(releaseCheckState({ has_update: false }, { ...flags, comparisonRef: "abcdef", currentRef: "abcdef" })).toBe("current");
+    expect(releaseCheckState({ has_update: true }, flags)).toBe("available");
+    expect(releaseCheckState({ development_build: true }, { ...flags, development: true })).toBe("development");
   });
 });

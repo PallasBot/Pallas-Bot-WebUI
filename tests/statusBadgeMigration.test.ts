@@ -12,8 +12,8 @@ describe("状态标签第二批迁移", () => {
     const page = source("src/pages/UpdatePage.tsx");
     const styles = source("src/styles/update-page.css");
 
-    expect(page).toContain('variant="warn"');
-    expect(page).toContain('variant="success"');
+    expect(page).toContain('tone: "warn"');
+    expect(page).toContain('tone: "success"');
     expect(styles).not.toContain(".update-page__status-pill--available {");
     expect(styles).not.toContain(".update-page__status-pill--current,");
   });

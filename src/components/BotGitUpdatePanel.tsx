@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpToLine, ChevronRight, CircleDot, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap } from "lucide-react";
+import { ArrowUpToLine, ChevronRight, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap } from "lucide-react";
 import {
   fetchBotGitHistory,
   fetchBotGitStatus,
@@ -94,8 +94,8 @@ export default function BotGitUpdatePanel({
   const [mode, setMode] = useState<BotGitUiMode>("release");
   const [branch, setBranch] = useState("");
   const [configBusy, setConfigBusy] = useState(false);
-  /** 仅 Commit 模式折叠历史列表：默认只看最新一条 */
   const [expanded, setExpanded] = useState(false);
+  const [showForce, setShowForce] = useState(false);
 
   const statusQ = useQuery({
     queryKey: ["bot-git-status"],
@@ -135,9 +135,9 @@ export default function BotGitUpdatePanel({
   const branches = [...ALLOWED_TRACK_BRANCHES];
 
   const items = historyQ.data?.items || [];
-  // Commit 模式默认只展示最新一条；超过时提供「展开 / 收起」
-  const collapsed = mode === "commit" && !expanded && items.length > 1;
-  const visibleItems = collapsed ? items.slice(0, 1) : items;
+  const previewItems = items.filter((item, index) => index === 0 || item.is_head || item.is_latest);
+  const collapsed = !expanded && items.length > previewItems.length;
+  const visibleItems = collapsed ? previewItems : items;
   const headIndex = useMemo(() => items.findIndex((it) => it.is_head), [items]);
   const head = statusQ.data?.head || historyQ.data?.head;
   const metaParts: string[] = [];
@@ -150,9 +150,6 @@ export default function BotGitUpdatePanel({
   }
   if (mode === "commit" && (statusQ.data?.commits_behind ?? 0) > 0) {
     metaParts.push(`落后 ${statusQ.data?.commits_behind} 个提交`);
-  }
-  if (statusQ.data?.deployment_mode) {
-    metaParts.push(String(statusQ.data.deployment_mode));
   }
 
   const locked = disabled || applyBusy || configBusy;
@@ -189,7 +186,7 @@ export default function BotGitUpdatePanel({
     setMode(next);
     try {
       await persistModeAndBranch(next, branch);
-      pushConsoleToast(next === "commit" ? "已切换为 Commit 更新" : "已切换为 Release 更新", "ok");
+      pushConsoleToast(next === "commit" ? "已切换为分支更新" : "已切换为正式版本更新", "ok");
     } catch {
       setMode(trackToMode(String(statusQ.data?.update_track || "")));
     }
@@ -258,18 +255,22 @@ export default function BotGitUpdatePanel({
   }
 
   if (statusQ.isLoading) {
-    return <p className="muted text-sm">加载 Bot git 状态…</p>;
+    return <p className="muted text-sm">正在检查 Bot 的安装方式和更新状态…</p>;
   }
 
-  if (statusQ.data && statusQ.data.git_available === false && !releaseOnly) {
-    return null;
+  if (statusQ.isError || !statusQ.data) {
+    return <p className="muted text-sm">无法确认 Bot 的更新方式，请重新检查。</p>;
+  }
+
+  if (statusQ.data.git_available === false && !releaseOnly) {
+    return <p className="muted text-sm">当前安装不支持从此处更新 Bot，请使用原来的安装方式更新。</p>;
   }
 
   return (
     <div className="bot-git-panel">
       <div className="bot-git-panel__toolbar chrome-tools">
         <div className="bot-git-panel__toolbar-track">
-          <ChromeField label="更新方式" icon={Tag}>
+          <ChromeField label="版本来源" icon={Tag}>
             <Select
               value={mode}
               onValueChange={(v) => void onModeChange(v === "commit" ? "commit" : "release")}
@@ -279,18 +280,18 @@ export default function BotGitUpdatePanel({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="release">Release</SelectItem>
-                {!releaseOnly ? <SelectItem value="commit">Commit</SelectItem> : null}
+                <SelectItem value="release">正式版本</SelectItem>
+                {!releaseOnly ? <SelectItem value="commit">分支提交</SelectItem> : null}
               </SelectContent>
             </Select>
           </ChromeField>
 
-          {!releaseOnly ? (
-            <ChromeField label="分支" icon={GitBranch} className={mode !== "commit" ? "opacity-45" : undefined}>
+          {!releaseOnly && mode === "commit" ? (
+            <ChromeField label="分支" icon={GitBranch}>
               <Select
                 value={branch || undefined}
                 onValueChange={(v) => void onBranchChange(v)}
-                disabled={locked || mode !== "commit" || !branches.length}
+                disabled={locked || !branches.length}
               >
                 <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[8.5rem]")}>
                   <SelectValue placeholder="—" />
@@ -312,7 +313,7 @@ export default function BotGitUpdatePanel({
               onValueChange={(v) => setBotGitHistoryLimit(Number(v))}
               disabled={locked}
             >
-              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[5rem]")}>
+              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[6rem]")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -342,9 +343,9 @@ export default function BotGitUpdatePanel({
               }
             >
               <ArrowUpToLine className={cn(BTN_ICO, "group-hover:-translate-y-0.5")} aria-hidden />
-              更新到最新
+              {statusQ.data?.restart_available ? "更新并重启" : "更新到最新"}
             </Button>
-            {supportsForce ? (
+            {supportsForce && showForce ? (
               <Button
                 type="button"
                 variant="destructive"
@@ -372,8 +373,8 @@ export default function BotGitUpdatePanel({
       {metaParts.length ? <p className="bot-git-panel__meta muted">{metaParts.join(" · ")}</p> : null}
 
       {applyBusy ? (
-        <div className="bot-git-panel__progress muted text-sm">
-          {applyHint || "正在应用…"}
+        <div className="bot-git-panel__progress muted text-sm" role="status">
+          {applyHint || "正在更新 Bot…"}
           {applyPercent > 0 ? ` · ${Math.round(applyPercent)}%` : ""}
         </div>
       ) : null}
@@ -406,8 +407,8 @@ export default function BotGitUpdatePanel({
                 </td>
               </tr>
             ) : (
-              visibleItems.map((item, index) => {
-                const rollback = headIndex >= 0 ? index > headIndex : !item.is_latest;
+              visibleItems.map((item) => {
+                const rollback = headIndex >= 0 ? items.indexOf(item) > headIndex : !item.is_latest;
                 const safeLabel = rollback ? "回退到此" : "更新到此";
                 const forceLabel = rollback ? "强制回退" : "强制更新";
                 return (
@@ -428,12 +429,7 @@ export default function BotGitUpdatePanel({
                     <td className="bot-git-panel__msg">{item.message || "—"}</td>
                     <td className="bot-git-panel__date muted">{formatGitDate(item.date)}</td>
                     <td className="bot-git-panel__row-actions">
-                      {item.is_head ? (
-                        <Button type="button" size="sm" variant="outline" disabled>
-                          <CircleDot className="size-3.5 shrink-0 opacity-70" aria-hidden />
-                          本地当前
-                        </Button>
-                      ) : (
+                      {item.is_head ? null : (
                         <>
                           <Button
                             type="button"
@@ -458,7 +454,7 @@ export default function BotGitUpdatePanel({
                             )}
                             {safeLabel}
                           </Button>
-                          {supportsForce ? (
+                          {supportsForce && showForce ? (
                             <Button
                               type="button"
                               size="sm"
@@ -496,29 +492,23 @@ export default function BotGitUpdatePanel({
           </tbody>
         </table>
       </div>
-      {collapsed ? (
-        <button
-          type="button"
-          className="bot-git-panel__toggle collapsed-toggle"
-          onClick={() => setExpanded(true)}
-        >
-          <ChevronRight className="bot-git-panel__toggle-chevron" aria-hidden strokeWidth={2} />
-          展开近 {items.length} 条
-        </button>
-      ) : mode === "commit" && items.length > 1 && expanded ? (
-        <button
-          type="button"
-          className="bot-git-panel__toggle collapsed-toggle is-expanded"
-          onClick={() => setExpanded(false)}
-        >
-          <ChevronRight className="bot-git-panel__toggle-chevron" aria-hidden strokeWidth={2} />
-          收起
-        </button>
-      ) : null}
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+        {items.length > previewItems.length ? (
+          <Button type="button" variant="ghost" size="sm" aria-expanded={expanded}
+            onClick={() => setExpanded((current) => !current)}>
+            <ChevronRight className={cn("size-4", expanded && "rotate-90")} aria-hidden />
+            {expanded ? "收起版本历史" : `查看全部 ${items.length} 条版本记录`}
+          </Button>
+        ) : null}
+        {supportsForce ? (
+          <Button type="button" variant="ghost" size="sm" aria-expanded={showForce} disabled={locked}
+            onClick={() => setShowForce((current) => !current)}>
+            {showForce ? "隐藏强制操作" : "显示强制操作"}
+          </Button>
+        ) : null}
+      </div>
       <p className="bot-git-panel__note muted">
-        默认展示近 {historyLimit} 条（可在上方「显示条数」调整）。相对当前：更新用「更新到此 /
-        强制更新」，更旧版本用「回退到此 / 强制回退」。安全操作优先快进/checkout（必要时 stash）；强制为
-        reset --hard。
+        列表里的「更新到此」和「回退到此」不会自动重启 Bot。强制操作可能丢失本地改动，请先备份。
       </p>
     </div>
   );

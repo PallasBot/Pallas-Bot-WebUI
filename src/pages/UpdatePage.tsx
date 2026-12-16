@@ -28,7 +28,7 @@ import {
 } from "@/utils/installJobStream";
 import { getActiveJob } from "@/utils/activeJobSession";
 import { pallasBotVersionLabel, updateCheckCurrentTagLabel } from "@/utils/versionDisplay";
-import { aiRuntimeUpdateOverview } from "@/utils/updateOverview";
+import { aiRuntimeUpdateOverview, releaseCheckState, type ReleaseCheckState } from "@/utils/updateOverview";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import {
   PALLAS_BOT_DOC,
@@ -250,6 +250,35 @@ function releaseNotesFoldSummary(
   return "发行说明";
 }
 
+const RELEASE_STATES = {
+  checking: { label: "检查中", tone: "secondary" },
+  failed: { label: "检查失败", tone: "destructive" },
+  available: { label: "有新版本", tone: "warn" },
+  current: { label: "已是最新", tone: "success" },
+  development: { label: "开发版本", tone: "secondary" },
+  unknown: { label: "未确认", tone: "secondary" },
+} as const;
+
+function ReleaseStatus({ state }: { state: ReleaseCheckState }) {
+  const { label, tone } = RELEASE_STATES[state];
+  return <Badge className={UPDATE_STATUS_PILL} variant={tone}>{label}</Badge>;
+}
+
+function VersionPair({ current, latest, latestLabel = "最新版本" }: { current: string; latest: string; latestLabel?: string }) {
+  return (
+    <dl className="update-page__release-summary">
+      <div className="update-page__release-stat">
+        <dt className="update-page__release-stat-label">当前版本</dt>
+        <dd className="update-page__release-stat-value">{current}</dd>
+      </div>
+      <div className="update-page__release-stat">
+        <dt className="update-page__release-stat-label">{latestLabel}</dt>
+        <dd className="update-page__release-stat-value">{latest}</dd>
+      </div>
+    </dl>
+  );
+}
+
 export default function UpdatePage() {
   const qc = useQueryClient();
   const location = useLocation();
@@ -329,7 +358,7 @@ export default function UpdatePage() {
   const webReleaseNotesSummary = releaseNotesFoldSummary(web?.current_tag, web?.latest_tag, web?.has_update);
   const botReleaseNotesSummary = releaseNotesFoldSummary(bot?.current_tag, bot?.latest_tag, bot?.has_update);
 
-  const webCallout = web?.has_update ? "更新完成后页面会自动刷新。" : null;
+  const webCallout = web?.has_update ? "更新完成后页面会自动刷新，不需要重启 Bot。" : null;
   const botCallout = useMemo((): { kind: "warn" | "info"; text: string } | null => {
     if (!bot) return null;
     if (bot.deployment_mode === "docker") {
@@ -359,16 +388,28 @@ export default function UpdatePage() {
     return parts;
   }, [bot]);
 
-  const updateMastheadLead = useMemo(() => {
-    if (!web && !bot && !aiInstallQ.data) return "检查控制台、Bot 与 AI Runtime 的版本更新。";
-    const n = (web?.has_update ? 1 : 0) + (bot?.has_update ? 1 : 0) + (aiRuntime.state === "update_available" ? 1 : 0);
-    if (n > 0) return `有 ${n} 项可更新`;
-    return "未发现可用更新";
-  }, [aiInstallQ.data, aiRuntime.state, bot, web]);
-
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
-  const webApplyDisabled = busy || !web?.has_update || !web?.latest_tag;
   const botTrack = (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
+  const webState = releaseCheckState(web, { checking: q.isFetching, failed: q.isError });
+  const botState = releaseCheckState(bot, { checking: q.isFetching, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? bot?.latest_commit : undefined, currentRef: botTrack === "branch" ? bot?.current_commit : undefined });
+  const runtimeFailed = aiInstallQ.isError || Boolean(aiInstallQ.data?.update_check_error);
+  const runtimeState: ReleaseCheckState = runtimeFailed ? "failed" : aiInstallQ.isFetching ? "checking"
+    : aiRuntime.state === "update_available" ? "available"
+    : aiRuntime.state === "current" ? "current" : "unknown";
+  const states = [webState, botState, runtimeState];
+  const updates = states.filter((state) => state === "available").length;
+  const incomplete = states.includes("failed") || webState === "unknown" || botState === "unknown"
+    || (runtimeState === "unknown" && aiRuntime.state !== "external");
+  const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
+    : updates > 0 ? `${updates} 项发现新版本${incomplete ? "，部分版本状态未确认" : ""}`
+    : incomplete ? "部分版本状态未确认" : "没有发现新版本";
+  const webApplyDisabled = busy || webState !== "available" || !web?.latest_tag;
+  const autoReady = Boolean(autoQ.data) && !autoQ.isError;
+  const autoTargets = [
+    ...(autoDraft.webui_enabled ? ["控制台 WebUI"] : []),
+    ...(autoDraft.bot_enabled ? ["Bot 本体"] : []),
+    ...(autoDraft.plugins_enabled ? ["已安装插件"] : []),
+  ];
 
   const botDocLinks = useMemo(() => {
     const isDocker = bot?.deployment_mode === "docker";
@@ -413,7 +454,7 @@ export default function UpdatePage() {
 
   const webDocLinks = useMemo(
     () => [
-      { href: (web?.release_url || "").trim() || WEBUI_RELEASES_PAGE, label: "GitHub Release" },
+      { href: (web?.release_url || "").trim() || WEBUI_RELEASES_PAGE, label: "GitHub 发布页" },
       { href: PALLAS_WEBUI_REPO, label: "Pallas-Bot-WebUI 仓库" },
       { href: PALLAS_BOT_DOC.siteCustomization, label: "站点定制与更新" },
       { href: PALLAS_BOT_DOC.faqUpdates, label: "FAQ · 更新与版本" },
@@ -669,22 +710,25 @@ export default function UpdatePage() {
   }
 
   async function saveAutoUpdate(patch: Partial<typeof autoDraft>) {
+    if (!autoReady || autoBusy || busy) return;
     const next = { ...autoDraft, ...patch };
+    const fields: Record<keyof typeof autoDraft, string> = {
+      webui_enabled: WEBUI_AUTO_ENABLED,
+      bot_enabled: BOT_AUTO_ENABLED,
+      bot_update_track: BOT_UPDATE_TRACK,
+      plugins_enabled: PLUGINS_AUTO_ENABLED,
+      notify_superusers: AUTO_NOTIFY_SUPERUSERS,
+      notify_bot_id: AUTO_NOTIFY_BOT_ID,
+      schedule_mode: WEBUI_AUTO_MODE,
+      interval_hours: WEBUI_AUTO_INTERVAL,
+      cron_hour: WEBUI_AUTO_CRON_HOUR,
+      cron_minute: WEBUI_AUTO_CRON_MINUTE,
+    };
+    const keys = Object.keys(patch) as (keyof typeof autoDraft)[];
     setAutoBusy(true);
     setErr("");
     try {
-      await putPluginConfig(PB_WEBUI_PLUGIN, {
-        [WEBUI_AUTO_ENABLED]: next.webui_enabled,
-        [BOT_AUTO_ENABLED]: next.bot_enabled,
-        [BOT_UPDATE_TRACK]: next.bot_update_track,
-        [PLUGINS_AUTO_ENABLED]: next.plugins_enabled,
-        [AUTO_NOTIFY_SUPERUSERS]: next.notify_superusers,
-        [AUTO_NOTIFY_BOT_ID]: next.notify_bot_id,
-        [WEBUI_AUTO_MODE]: next.schedule_mode,
-        [WEBUI_AUTO_INTERVAL]: next.interval_hours,
-        [WEBUI_AUTO_CRON_HOUR]: next.cron_hour,
-        [WEBUI_AUTO_CRON_MINUTE]: next.cron_minute,
-      });
+      await putPluginConfig(PB_WEBUI_PLUGIN, Object.fromEntries(keys.map((key) => [fields[key], next[key]])));
       setAutoDraft(next);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["webui-auto-update-status"] }),
@@ -710,6 +754,14 @@ export default function UpdatePage() {
   }
 
   async function runAutoOnce() {
+    if (!autoReady || autoBusy || busy || !autoTargets.length) return;
+    if (!(await confirm({
+      title: "立即检查并应用更新",
+      subtitle: `检查这些已开启的项目：${autoTargets.join("、")}。发现可用更新时会立即应用。`,
+      warnings: autoDraft.bot_enabled || autoDraft.plugins_enabled ? ["更新 Bot 或插件后，Bot 可能重启，连接会短暂中断。"] : undefined,
+      confirmLabel: "检查并应用",
+      confirmVariant: "default",
+    })) || !mountedRef.current) return;
     const watcher = new AbortController();
     jobWatchersRef.current.add(watcher);
     setApplyKind("auto");
@@ -753,7 +805,7 @@ export default function UpdatePage() {
       }
       if (result === "up_to_date") {
         setMsg(done.message || "各项均已是最新或无可应用更新");
-        pushConsoleToast("已是最新", "ok");
+        pushConsoleToast("本轮没有可应用的更新", "ok");
         setApplyKind(null);
         setApplyPercent(0);
         setApplyHint("");
@@ -796,12 +848,12 @@ export default function UpdatePage() {
 
   function formatTargetStatus(data: WebuiAutoUpdateStatusData | undefined, kind: "webui" | "bot" | "plugins"): string {
     const t = data?.[kind];
-    if (!t) return "尚未检查";
+    if (!t || (!t.last_check_at && !t.last_check_result)) return "";
     const at = formatCheckedAt(t.last_check_at ?? undefined);
     const result = String(t.last_check_result || "").trim();
     const label =
-      result === "applied" || result === "partial"
-        ? "已应用"
+      result === "partial" ? "部分更新成功" : result === "applied"
+        ? "已更新"
         : result === "up_to_date"
           ? "已是最新"
           : result === "failed"
@@ -818,15 +870,15 @@ export default function UpdatePage() {
   function formatAutoStatus(data: WebuiAutoUpdateStatusData | undefined): string {
     if (!data) return "尚未检查";
     const at = formatCheckedAt(data.last_run_at ?? data.last_check_at ?? undefined);
-    return at === "—" ? "尚未整轮执行" : `上次整轮 ${at}`;
+    return at === "—" ? "还没执行过自动更新" : `上次执行：${at}`;
   }
 
   async function applyWeb() {
-    if (!web?.latest_tag) return;
+    if (webApplyDisabled || !web?.latest_tag) return;
     if (
       !(await confirm({
         title: "更新 WebUI",
-        subtitle: `将 WebUI 更新到 ${web.latest_tag}？`,
+        subtitle: `将 WebUI 更新到 ${web.latest_tag}？完成后控制台页面会刷新，不会重启 Bot。`,
         confirmLabel: "更新",
         confirmVariant: "default",
       }))
@@ -956,6 +1008,11 @@ export default function UpdatePage() {
     setShowChangelogAfterUpdate(next);
   }
 
+  const targetStatus = {
+    webui: formatTargetStatus(autoQ.data, "webui"), bot: formatTargetStatus(autoQ.data, "bot"),
+    plugins: formatTargetStatus(autoQ.data, "plugins"),
+  };
+
   const webReleaseHref = (web?.release_url || "").trim() || WEBUI_RELEASES_PAGE;
   const botReleaseHref = (bot?.release_url || "").trim() || BOT_RELEASES_PAGE;
 
@@ -971,7 +1028,7 @@ export default function UpdatePage() {
           <>
             {updateMastheadLead}
             {checkedAtDisplay !== "—" ? (
-              <span className="update-page__checked-at muted"> · 检查于 {checkedAtDisplay}</span>
+              <span className="update-page__checked-at muted"> · 上次检查 {checkedAtDisplay}</span>
             ) : null}
           </>
         }
@@ -995,31 +1052,27 @@ export default function UpdatePage() {
               className="group"
               icon={RefreshCw}
               iconMotion="spin"
-              iconBusy={q.isFetching || busy}
-              disabled={q.isFetching || busy}
-              onClick={() => void q.refetch()}
+              iconBusy={q.isFetching || aiInstallQ.isFetching}
+              disabled={q.isFetching || aiInstallQ.isFetching || busy}
+              onClick={() => void Promise.all([q.refetch(), aiInstallQ.refetch(),
+                qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
+                qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
+              ])}
             >
-              {q.isFetching || busy ? "检查中…" : "重新检查"}
+              {q.isFetching || aiInstallQ.isFetching ? "检查中…" : "检查更新"}
             </Button>
           </div>
         }
       />
 
+      {q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本。请检查网络或镜像源后重试。</p> : null}
       <div className="update-page__panels">
         <Card id="console-update-webui" className={UPDATE_PANEL}>
           <CardHeader className={UPDATE_PANEL_HD}>
             <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
               <PanelTitleIcon icon={LayoutDashboard} />
-              WebUI
-              {web?.has_update ? (
-                <Badge className={UPDATE_STATUS_PILL} variant="warn">
-                  <span className="update-page__status-dot" aria-hidden />有更新
-                </Badge>
-              ) : (
-                <Badge className={UPDATE_STATUS_PILL} variant="success">
-                  已是最新
-                </Badge>
-              )}
+              控制台 WebUI
+              <ReleaseStatus state={webState} />
             </CardTitle>
             <div className="update-page__panel-hd-actions">
               <Button asChild type="button" variant="outline" size="sm" className="group">
@@ -1028,26 +1081,13 @@ export default function UpdatePage() {
                     className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     aria-hidden
                   />
-                  GitHub Release
+                  GitHub 发布页
                 </a>
               </Button>
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
-            <div className="update-page__release-summary">
-              <div className="update-page__release-stat">
-                <span className="update-page__release-stat-label">当前</span>
-                <span className="update-page__release-stat-value">{webCurrentDisplay}</span>
-              </div>
-              <span className="update-page__release-stat-arrow muted" aria-hidden="true">
-                →
-              </span>
-              <div className="update-page__release-stat">
-                <span className="update-page__release-stat-label">远端</span>
-                <span className="update-page__release-stat-value">{web?.latest_tag ?? "—"}</span>
-              </div>
-            </div>
-
+            <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || "未取得"} />
             {(web?.has_update || applyKind === "web") ? (
               <div className="update-page__release-actions">
                 <div className="update-page__release-primary">
@@ -1064,6 +1104,7 @@ export default function UpdatePage() {
                       {applyKind === "web" ? "处理中…" : "应用 WebUI 更新"}
                     </Button>
                   ) : null}
+                    {webCallout && webState === "available" ? <p className="update-page__apply-note">{webCallout}</p> : null}
                 </div>
                 {applyKind === "web" ? (
                   <UpdateApplyProgress label={applyHint || "正在下载并应用 WebUI 更新…"} percent={applyPercent} />
@@ -1073,8 +1114,6 @@ export default function UpdatePage() {
 
             {web?.error ? (
               <p className="alert alert--err update-page__release-inline-alert">{web.error}</p>
-            ) : webCallout ? (
-              <div className="update-page__release-callout update-page__release-callout--info">{webCallout}</div>
             ) : null}
 
             <details className="update-page__release-fold update-page__release-notes">
@@ -1095,7 +1134,7 @@ export default function UpdatePage() {
               )}
             </details>
 
-            <UpdateReleaseNotesTrigger label="CHANGELOG" onClick={openWebChangelog} />
+            <UpdateReleaseNotesTrigger label="更新日志" onClick={openWebChangelog} />
 
             <details className="update-page__release-fold update-page__doc-links">
               <UpdateFoldSummary>相关文档</UpdateFoldSummary>
@@ -1110,11 +1149,6 @@ export default function UpdatePage() {
               </ul>
             </details>
 
-            {web?.has_update ? (
-              <p className="update-page__release-foot muted">
-                由 Bot 从 GitHub 下载 <code>dist.zip</code> 并解压到控制台静态目录。
-              </p>
-            ) : null}
           </CardContent>
         </Card>
 
@@ -1124,23 +1158,7 @@ export default function UpdatePage() {
               <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
                 <PanelTitleIcon icon={Bot} />
                 Bot 本体
-                {bot?.has_update ? (
-                  <Badge className={UPDATE_STATUS_PILL} variant="warn">
-                    <span className="update-page__status-dot" aria-hidden />有更新
-                  </Badge>
-                ) : botTrack === "release" && bot?.development_build ? (
-                  <Badge
-                    className={UPDATE_STATUS_PILL}
-                    variant="secondary"
-                    title="当前开发版本比 GitHub 最新发布版更新，无需应用 Bot 更新"
-                  >
-                    开发构建
-                  </Badge>
-                ) : (
-                  <Badge className={UPDATE_STATUS_PILL} variant="success">
-                    已是最新
-                  </Badge>
-                )}
+                  <ReleaseStatus state={botState} />
               </CardTitle>
               {botMetaParts.length ? (
                 <p className="update-page__panel-hd-meta muted">{botMetaParts.join(" · ")}</p>
@@ -1153,12 +1171,15 @@ export default function UpdatePage() {
                     className="size-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
                     aria-hidden
                   />
-                  GitHub Release
+                  GitHub 发布页
                 </a>
               </Button>
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
+            <VersionPair current={botCurrentDisplay}
+              latest={botTrack === "branch" ? bot?.latest_commit?.slice(0, 7) || "未取得" : bot?.latest_tag || "未取得"}
+              latestLabel={botTrack === "branch" ? "分支最新提交" : "最新正式版"} />
             <BotGitUpdatePanel
               disabled={busy && applyKind !== "bot"}
               applyBusy={applyKind === "bot"}
@@ -1219,7 +1240,7 @@ export default function UpdatePage() {
               )}
             </details>
 
-            <UpdateReleaseNotesTrigger label="CHANGELOG" onClick={openBotChangelog} />
+            <UpdateReleaseNotesTrigger label="更新日志" onClick={openBotChangelog} />
 
             <details className="update-page__release-fold update-page__doc-links">
               <UpdateFoldSummary>相关文档</UpdateFoldSummary>
@@ -1247,13 +1268,9 @@ export default function UpdatePage() {
               <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
                 <PanelTitleIcon icon={Cpu} />
                 AI Runtime
-                <Badge
-                  className={UPDATE_STATUS_PILL}
-                  variant={aiRuntime.state === "update_available" ? "warn" : "success"}
-                >
-                  {aiRuntime.state === "update_available" ? <span className="update-page__status-dot" aria-hidden /> : null}
-                  {aiRuntime.label}
-                </Badge>
+                {!runtimeFailed && !aiInstallQ.isFetching && aiRuntime.state === "external"
+                  ? <Badge className={UPDATE_STATUS_PILL} variant="secondary">外部管理</Badge>
+                  : <ReleaseStatus state={runtimeState} />}
               </CardTitle>
               {aiRuntime.state === "external" ? (
                 <p className="update-page__panel-hd-meta muted">Docker / 远端服务由部署环境更新</p>
@@ -1266,17 +1283,7 @@ export default function UpdatePage() {
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
-            <div className="update-page__release-summary">
-              <div className="update-page__release-stat">
-                <span className="update-page__release-stat-label">当前</span>
-                <span className="update-page__release-stat-value font-mono">{aiRuntime.current}</span>
-              </div>
-              <span className="update-page__release-stat-arrow muted" aria-hidden>→</span>
-              <div className="update-page__release-stat">
-                <span className="update-page__release-stat-label">远端</span>
-                <span className="update-page__release-stat-value font-mono">{aiRuntime.remote}</span>
-              </div>
-            </div>
+            <VersionPair current={aiRuntime.current} latest={aiRuntime.remote} />
             {aiInstallQ.data?.update_check_error ? (
               <p className="update-page__release-foot muted">检查失败：{aiInstallQ.data.update_check_error}</p>
             ) : aiRuntime.state === "update_available" ? (
@@ -1293,19 +1300,23 @@ export default function UpdatePage() {
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
             <div className="update-page__auto" id="console-update-webui-auto">
-              <p className="update-page__auto-lead muted">
-                按下方开关与共用日程自动检查并应用更新。默认全部关闭；开启后仍可随时点「立即检查并应用」。
-              </p>
-              <div className="update-page__auto-toggles">
+              {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置。重新加载后再修改。" : "正在读取自动更新设置…"}</p> : null}
+              <section className="update-page__auto-section" aria-labelledby="update-auto-targets">
+                <div className="update-page__auto-section-head">
+                  <h3 id="update-auto-targets">更新项目</h3>
+                  {autoReady ? <span className="muted text-xs">{autoTargets.length ? `已开启 ${autoTargets.length} / 3 项` : "全部关闭"}</span> : null}
+                </div>
+                <p className="update-page__auto-section-hint">开关立即保存，只有开启的项目才会自动更新。</p>
+                <div className="update-page__auto-toggles">
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">控制台 WebUI</div>
-                    <p className="update-page__auto-desc muted">从正式版 Release 下载前端包并替换静态资源</p>
-                    <p className="muted update-page__auto-status">{formatTargetStatus(autoQ.data, "webui")}</p>
+                    <p className="update-page__auto-desc muted">更新控制台资源，不重启 Bot。</p>
+                    {targetStatus.webui ? <p className="muted update-page__auto-status">{targetStatus.webui}</p> : null}
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.webui_enabled}
-                    disabled={autoBusy || busy}
+                    disabled={!autoReady || autoBusy || busy}
                     onCheckedChange={(next) => void saveAutoUpdate({ webui_enabled: next })}
                     ariaLabel="自动更新控制台"
                     showLabel={false}
@@ -1316,16 +1327,15 @@ export default function UpdatePage() {
                     <div className="update-page__auto-title">Bot 本体</div>
                     <p className="update-page__auto-desc muted">
                       {botTrack === "branch"
-                        ? "分支轨道：git 工作副本可自动 pull 并重启"
-                        : "正式版轨道：仅干净 release_tag 会自动 checkout 新 tag 并重启"}
-                      ；当前为 {botDeployLabel(autoQ.data?.bot?.deployment_mode || bot?.deployment_mode)}
-                      {autoQ.data?.bot?.auto_apply_eligible === false ? "，本机不会自动应用" : ""}
+                        ? "分支更新：可拉取所选分支并重启 Bot"
+                        : "正式版更新：仅无本地改动的正式版安装可自动更新并重启"}
+                      {autoQ.data?.bot?.auto_apply_eligible === false ? "。本机不会自动应用。" : "。"}
                     </p>
-                    <p className="muted update-page__auto-status">{formatTargetStatus(autoQ.data, "bot")}</p>
+                    {targetStatus.bot ? <p className="muted update-page__auto-status">{targetStatus.bot}</p> : null}
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.bot_enabled}
-                    disabled={autoBusy || busy}
+                    disabled={!autoReady || autoBusy || busy}
                     onCheckedChange={(next) => void saveAutoUpdate({ bot_enabled: next })}
                     ariaLabel="自动更新 Bot"
                     showLabel={false}
@@ -1335,80 +1345,31 @@ export default function UpdatePage() {
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">已安装插件</div>
                     <p className="update-page__auto-desc muted">
-                      有新版本时更新官方扩展与社区插件，完成后尝试重启 Bot
+                      更新已安装的官方扩展和社区插件，完成后可能重启 Bot。
                     </p>
-                    <p className="muted update-page__auto-status">{formatTargetStatus(autoQ.data, "plugins")}</p>
+                    {targetStatus.plugins ? <p className="muted update-page__auto-status">{targetStatus.plugins}</p> : null}
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.plugins_enabled}
-                    disabled={autoBusy || busy}
+                    disabled={!autoReady || autoBusy || busy}
                     onCheckedChange={(next) => void saveAutoUpdate({ plugins_enabled: next })}
                     ariaLabel="自动更新插件"
                     showLabel={false}
                   />
                 </div>
-                <div className="update-page__auto-row">
-                  <div className="update-page__auto-copy min-w-0">
-                    <div className="update-page__auto-title">更新成功后私聊超级管理员</div>
-                    <p className="update-page__auto-desc muted">
-                      任一组件自动更新成功后，向超级管理员发送私聊通知。失败时不发送。
-                    </p>
-                  </div>
-                  <ConsoleSwitch
-                    checked={autoDraft.notify_superusers}
-                    disabled={autoBusy || busy}
-                    onCheckedChange={(next) => void saveAutoUpdate({ notify_superusers: next })}
-                    ariaLabel="自动更新更新成功后私聊超级管理员"
-                    showLabel={false}
-                  />
-                </div>
               </div>
+              </section>
+              <div className="update-page__auto-settings">
+                <section className="update-page__auto-section" aria-labelledby="update-auto-schedule">
+                  <h3 id="update-auto-schedule">执行时间</h3>
+                  <p className="update-page__auto-section-hint">已开启的更新项目共用这套日程。</p>
               <div className="update-page__auto-grid">
                 <div className="update-page__auto-field">
-                  <ChromeField label="汇报用牛" icon={Bot} className="w-full min-w-0">
-                    <BotAccountCombobox
-                      value={
-                        autoDraft.notify_bot_id > 0 ? String(autoDraft.notify_bot_id) : NOTIFY_BOT_ANY
-                      }
-                      onValueChange={(v) => {
-                        const n =
-                          v === NOTIFY_BOT_ANY ? 0 : Math.max(0, Math.floor(Number(v) || 0));
-                        setAutoDraft((prev) => ({ ...prev, notify_bot_id: n }));
-                        if ((autoQ.data?.notify_bot_id || 0) === n) return;
-                        void saveAutoUpdate({ notify_bot_id: n });
-                      }}
-                      bots={notifyBotOptions}
-                      favorites={favorites}
-                      leadingOption={{
-                        value: NOTIFY_BOT_ANY,
-                        label: <ChromeOptionLabel icon={Bot}>任选在线</ChromeOptionLabel>,
-                        keywords: "任选在线 全部 0",
-                      }}
-                      placeholder="任选在线"
-                      disabled={autoBusy || busy || !autoDraft.notify_superusers}
-                      triggerClassName="h-9 w-full min-w-0 max-w-none flex-1"
-                      ariaLabel="汇报用牛"
-                      title={
-                        notifyBotSelected
-                          ? botSelectDropdownLabel(notifyBotSelected.nickname, notifyBotSelected.id)
-                          : autoDraft.notify_bot_id > 0
-                            ? String(autoDraft.notify_bot_id)
-                            : undefined
-                      }
-                    />
-                  </ChromeField>
-                  <p className="muted update-page__auto-desc">
-                    默认任选当前在线的一头牛；指定账号须在线，否则跳过本次汇报
-                  </p>
-                </div>
-              </div>
-              <div className="update-page__auto-grid">
-                <div className="update-page__auto-field">
-                  <span className="update-page__auto-field-label">共用调度</span>
+                  <span className="update-page__auto-field-label">执行方式</span>
                   <Select
                     value={autoDraft.schedule_mode}
                     disabled={
-                      autoBusy ||
+                      !autoReady || autoBusy ||
                       busy ||
                       !(autoDraft.webui_enabled || autoDraft.bot_enabled || autoDraft.plugins_enabled)
                     }
@@ -1417,11 +1378,11 @@ export default function UpdatePage() {
                       void saveAutoUpdate({ schedule_mode: mode });
                     }}
                   >
-                    <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-full")} aria-label="共用调度">
+                    <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-full")} aria-label="执行方式">
                       <SelectValue placeholder="选择调度方式" />
                     </SelectTrigger>
                     <SelectContent align="start">
-                      <SelectItem value="interval">按间隔</SelectItem>
+                      <SelectItem value="interval">每隔几小时</SelectItem>
                       <SelectItem value="cron">每天定时</SelectItem>
                     </SelectContent>
                   </Select>
@@ -1436,7 +1397,7 @@ export default function UpdatePage() {
                       className="update-page__auto-input"
                       value={String(autoDraft.interval_hours)}
                       disabled={
-                        autoBusy ||
+                        !autoReady || autoBusy ||
                         busy ||
                         !(autoDraft.webui_enabled || autoDraft.bot_enabled || autoDraft.plugins_enabled)
                       }
@@ -1452,16 +1413,17 @@ export default function UpdatePage() {
                   </label>
                 ) : (
                   <label className="update-page__auto-field">
-                    <span className="update-page__auto-field-label">每天时刻</span>
+                    <span className="update-page__auto-field-label">每天时间（Bot 所在时区）</span>
                     <div className="update-page__auto-cron">
                       <Input
                         type="number"
                         min={0}
                         max={23}
+                        aria-label="小时"
                         className="update-page__auto-input"
                         value={String(autoDraft.cron_hour)}
                         disabled={
-                          autoBusy ||
+                          !autoReady || autoBusy ||
                           busy ||
                           !(autoDraft.webui_enabled || autoDraft.bot_enabled || autoDraft.plugins_enabled)
                         }
@@ -1479,10 +1441,11 @@ export default function UpdatePage() {
                         type="number"
                         min={0}
                         max={59}
+                        aria-label="分钟"
                         className="update-page__auto-input"
                         value={String(autoDraft.cron_minute)}
                         disabled={
-                          autoBusy ||
+                          !autoReady || autoBusy ||
                           busy ||
                           !(autoDraft.webui_enabled || autoDraft.bot_enabled || autoDraft.plugins_enabled)
                         }
@@ -1499,8 +1462,69 @@ export default function UpdatePage() {
                   </label>
                 )}
               </div>
-              <div className="update-page__auto-status-row">
-                <span className="muted update-page__auto-status">{formatAutoStatus(autoQ.data)}</span>
+                </section>
+                <section className="update-page__auto-section" aria-labelledby="update-auto-notifications">
+                  <h3 id="update-auto-notifications">更新通知</h3>
+                <div className="update-page__auto-row">
+                  <div className="update-page__auto-copy min-w-0">
+                    <div className="update-page__auto-title">通知超级管理员</div>
+                    <p className="update-page__auto-desc muted">
+                      自动更新成功后发送私聊；失败时不发送。
+                    </p>
+                  </div>
+                  <ConsoleSwitch
+                    checked={autoDraft.notify_superusers}
+                    disabled={!autoReady || autoBusy || busy}
+                    onCheckedChange={(next) => void saveAutoUpdate({ notify_superusers: next })}
+                    ariaLabel="自动更新成功后通知超级管理员"
+                    showLabel={false}
+                  />
+                </div>
+                  {autoDraft.notify_superusers ? (
+              <div className="update-page__auto-grid">
+                <div className="update-page__auto-field">
+                  <ChromeField label="发送通知的 Bot" icon={Bot} className="w-full min-w-0">
+                    <BotAccountCombobox
+                      value={
+                        autoDraft.notify_bot_id > 0 ? String(autoDraft.notify_bot_id) : NOTIFY_BOT_ANY
+                      }
+                      onValueChange={(v) => {
+                        const n =
+                          v === NOTIFY_BOT_ANY ? 0 : Math.max(0, Math.floor(Number(v) || 0));
+                        setAutoDraft((prev) => ({ ...prev, notify_bot_id: n }));
+                        if ((autoQ.data?.notify_bot_id || 0) === n) return;
+                        void saveAutoUpdate({ notify_bot_id: n });
+                      }}
+                      bots={notifyBotOptions}
+                      favorites={favorites}
+                      leadingOption={{
+                        value: NOTIFY_BOT_ANY,
+                        label: <ChromeOptionLabel icon={Bot}>任选在线 Bot</ChromeOptionLabel>,
+                        keywords: "任选在线 Bot 全部 0",
+                      }}
+                      placeholder="任选在线 Bot"
+                      disabled={autoBusy || busy || !autoDraft.notify_superusers}
+                      triggerClassName="h-9 w-full min-w-0 max-w-none flex-1"
+                      ariaLabel="发送通知的 Bot"
+                      title={
+                        notifyBotSelected
+                          ? botSelectDropdownLabel(notifyBotSelected.nickname, notifyBotSelected.id)
+                          : autoDraft.notify_bot_id > 0
+                            ? String(autoDraft.notify_bot_id)
+                            : undefined
+                      }
+                    />
+                  </ChromeField>
+                  <p className="muted update-page__auto-desc">
+                    指定的 Bot 不在线时，本次通知会跳过。
+                  </p>
+                </div>
+              </div>
+                  ) : null}
+                </section>
+              </div>
+              <div className="update-page__auto-status-row" aria-label="执行自动更新">
+                <span className="muted update-page__auto-status">{autoReady && !autoTargets.length ? "开启至少一个项目后，可立即检查并应用。" : formatAutoStatus(autoQ.data)}</span>
                 <Button
                   type="button"
                   variant="secondary"
@@ -1509,7 +1533,7 @@ export default function UpdatePage() {
                   icon={Play}
                   iconMotion="scale"
                   iconBusy={applyKind === "auto"}
-                  disabled={autoBusy || busy}
+                  disabled={!autoReady || autoBusy || busy || !autoTargets.length}
                   onClick={() => void runAutoOnce()}
                 >
                   {applyKind === "auto" ? "执行中…" : "立即检查并应用"}
@@ -1535,7 +1559,7 @@ export default function UpdatePage() {
         </summary>
         <div className="update-page__gh-fold-body muted update-page__bd">
           <p>
-            可选。用于 Release 检查与下载。
+            可选，用于检查和下载 GitHub 发布的版本。
           </p>
           <div className="update-page__gh-row">
             <UiInput
@@ -1543,7 +1567,7 @@ export default function UpdatePage() {
               type="password"
               revealable
               autoComplete="off"
-              placeholder="粘贴 fine-grained 或 classic PAT"
+              placeholder="输入 GitHub 访问令牌"
               disabled={ghTokenBusy}
               value={ghTokenInput}
               onValueChange={setGhTokenInput}
@@ -1590,7 +1614,7 @@ export default function UpdatePage() {
               {changelog?.kind === "bot" ? "Bot" : "WebUI"} CHANGELOG
               {changelog?.tag ? ` · ${changelog.tag}` : ""}
             </DialogTitle>
-            <DialogDescription>仓库 CHANGELOG.md，与发行说明分开。</DialogDescription>
+            <DialogDescription>查看仓库维护的版本变更记录。</DialogDescription>
           </DialogHeader>
           <div className="update-page__changelog-body min-h-0 flex-1 overflow-auto px-4 py-3">
             {changelog?.loading ? (
