@@ -215,3 +215,40 @@ it("reuses an in-flight catalog request after the store remounts", async () => {
   await act(async () => request.resolve(latest));
   expect(queryClient.getQueryData(key)).toEqual(latest);
 });
+
+it.each([false, true])("reports a required restart independently of whether WebUI can restart (%s)", async (canRestart) => {
+  api.restart.restartAvailable = canRestart;
+  try {
+    const stream = new StubEventSource();
+    api.open.mockReturnValue(stream);
+    setActiveJob("plugin-store", "restart-required", { kind: "official", target: "fixture", action: "install" });
+    renderPage();
+    await waitFor(() => expect(api.open).toHaveBeenCalledWith("restart-required"));
+    await act(async () => {
+      stream.emit({ type: "complete", result: { message: "安装完成。", needs_restart: true } });
+    });
+    await screen.findByText(/安装完成。.*还需重启 Bot。/);
+    expect(Boolean(screen.queryByRole("button", { name: "立即重启 Bot" }))).toBe(canRestart);
+  } finally {
+    api.restart.restartAvailable = false;
+  }
+});
+
+it("shows one repository link beside the primary install action", async () => {
+  api.community.mockResolvedValue({
+    plugins: [{
+      plugin_id: "fixture",
+      name: "Fixture",
+      repository_url: "https://example.com/fixture",
+      can_install: true,
+    }],
+    source: "fixture",
+  });
+  renderPage();
+  await screen.findByText("共 0 项");
+  await selectSection("社区插件");
+  const install = await screen.findByRole("button", { name: "安装" });
+  expect(install.classList.contains("ui-btn--primary")).toBe(true);
+  expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe("https://example.com/fixture");
+  expect(screen.queryByRole("link", { name: "仓库" })).toBeNull();
+});

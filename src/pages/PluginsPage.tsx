@@ -30,7 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { pluginDisplayTitle, pluginResolvedId } from "@/utils/pluginDisplayMeta";
+import { pluginDisplaySubtitle, pluginDisplayTitle, pluginResolvedId } from "@/utils/pluginDisplayMeta";
 import "./plugins-list.css";
 import { usePluginFavorites } from "@/hooks/usePluginFavorites";
 import {
@@ -161,10 +161,8 @@ export default function PluginsPage() {
     return sortedPlugins.filter((p) => {
       if (cat !== "all" && pluginCategory(p, official) !== cat) return false;
       if (!s) return true;
-      const displayName = (p.metadata?.name || p.name).toLowerCase();
-      const id = p.name.toLowerCase();
-      const desc = (p.metadata?.description || "").toLowerCase();
-      return displayName.includes(s) || id.includes(s) || desc.includes(s) || p.module.toLowerCase().includes(s);
+      return [pluginDisplayTitle(p), pluginDisplaySubtitle(p), p.name, p.module, p.metadata?.description]
+        .some((value) => value?.toLowerCase().includes(s));
     });
   }, [sortedPlugins, officialQ.data, q, activeCategory]);
 
@@ -302,13 +300,15 @@ export default function PluginsPage() {
         <section className="plugins-page__catalog" aria-labelledby="plugin-list-heading">
           <div className="plugins-page__catalog-hd">
             <h2 id="plugin-list-heading" className="plugins-page__catalog-title">插件列表</h2>
-            <span className="muted plugins-page__catalog-count">
+            {pluginsQ.data ? <span className="muted plugins-page__catalog-count">
               共 {pluginsQ.data?.length ?? 0} 个
               {filtered.length !== (pluginsQ.data?.length ?? 0) ? <> · 显示 {filtered.length}</> : null}
-            </span>
+            </span> : null}
           </div>
 
-          {!pluginsQ.isLoading && filtered.length === 0 ? (
+          {pluginsQ.isLoading ? (
+            <p className="muted plugins-page__empty" role="status">正在加载插件…</p>
+          ) : pluginsQ.isError && !pluginsQ.data ? null : filtered.length === 0 ? (
             <p className="muted plugins-page__empty">
               {(pluginsQ.data?.length ?? 0) ? "没有符合当前筛选条件的插件。" : "暂无插件。"}
             </p>

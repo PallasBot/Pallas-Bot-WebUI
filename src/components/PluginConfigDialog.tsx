@@ -10,10 +10,11 @@ import type {
   PluginRow,
 } from "@/api/pallasTypes";
 import { AI_ENTRY_PLUGIN_CONFIG_CHECK } from "@/config/aiEntrySemantics";
-import { Save, ShieldCheck } from "lucide-react";
+import { Save, ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -50,6 +51,7 @@ export default function PluginConfigDialog({
   onSwitchPlugin,
 }: Props) {
   const workspaceRef = useRef<PluginConfigWorkspaceHandle>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [status, setStatus] = useState<PluginConfigWorkspaceStatus>({
     dirty: false,
@@ -151,6 +153,15 @@ export default function PluginConfigDialog({
       }}
     >
       <DialogContent
+        ref={dialogRef}
+        hideClose
+        onOpenAutoFocus={(event) => {
+          const title = dialogRef.current?.querySelector<HTMLElement>("#plugin-config-dialog-title");
+          if (title) {
+            event.preventDefault();
+            title.focus({ preventScroll: true });
+          }
+        }}
         className="plugin-config-dialog flex max-h-[min(960px,calc(100dvh-32px))] w-[min(960px,calc(100vw-32px))] max-w-[min(960px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0"
         onEscapeKeyDown={(e) => {
           if (busy) e.preventDefault();
@@ -160,26 +171,34 @@ export default function PluginConfigDialog({
         }}
       >
         <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
-          <div className="flex min-w-0 items-start justify-between gap-2 pr-6">
+          <div className="plugin-config-dialog__heading-row">
             <div className="plugin-config-dialog__head-text min-w-0 space-y-1 text-left">
-              <DialogTitle id="plugin-config-dialog-title" className="break-words text-left">{displayTitle}</DialogTitle>
+              <DialogTitle id="plugin-config-dialog-title" tabIndex={-1} className="break-words text-left focus:outline-none">{displayTitle}</DialogTitle>
               <DialogDescription asChild>
                 <p className="break-words font-mono text-xs text-muted-foreground">
                   <code>{pluginResolvedId}</code>
                 </p>
               </DialogDescription>
             </div>
-            {showPicker && pluginChoices && onSwitchPlugin ? (
-              <PluginConfigPicker
-                currentId={pluginName}
-                choices={pluginChoices}
-                disabled={busy || status.checking}
-                onSelect={(id) => {
-                  if (workspaceRef.current?.saving || workspaceRef.current?.checking) return;
-                  onSwitchPlugin(id);
-                }}
-              />
-            ) : null}
+            <div className="plugin-config-dialog__heading-actions">
+              {showPicker && pluginChoices && onSwitchPlugin ? (
+                <PluginConfigPicker
+                  currentId={pluginName}
+                  choices={pluginChoices}
+                  disabled={busy || status.checking}
+                  onSelect={(id) => {
+                    if (workspaceRef.current?.saving || workspaceRef.current?.checking) return;
+                    onSwitchPlugin(id);
+                  }}
+                />
+              ) : null}
+              <DialogClose asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="关闭"
+                  disabled={busy} className="plugin-config-dialog__close-button">
+                  <X className="size-[18px]" aria-hidden />
+                </Button>
+              </DialogClose>
+            </div>
           </div>
         </DialogHeader>
 

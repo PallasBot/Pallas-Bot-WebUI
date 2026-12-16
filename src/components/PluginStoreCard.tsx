@@ -345,7 +345,7 @@ export default function PluginStoreCard({
                   />
                   <span>{installBusy || busy ? "安装中…" : installQueued ? "排队中" : installLabel}</span>
                 </button>
-                {repoUrl ? (
+                {hasMetaLink && repoUrl === metaLinkUrl ? null : repoUrl ? (
                   <a
                     className="btn ui-btn ui-btn--default plugin-store-card__foot-btn plugin-store-card__secondary-with-install"
                     href={repoUrl}

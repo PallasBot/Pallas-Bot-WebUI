@@ -462,7 +462,7 @@ export default function PluginStorePage() {
       if (!mountedRef.current || signal?.aborted) return;
       await ensureRestartContext();
       if (!mountedRef.current || signal?.aborted) return;
-      const needsRestart = Boolean(systemRestartAvailable && result && resultNeedsRestart(result));
+      const needsRestart = resultNeedsRestart(result);
       if (result?.restart_scheduled) {
         setStoreActionHint(message);
         setStoreActionNeedsRestart(false);
@@ -480,7 +480,7 @@ export default function PluginStorePage() {
       setStoreActionNeedsRestart(needsRestart || installUpdateQueueDeferredRestartRef.current);
       installUpdateQueueDeferredRestartRef.current = false;
     },
-    [ensureRestartContext, systemRestartAvailable, trackRestartFromPluginResult],
+    [ensureRestartContext, trackRestartFromPluginResult],
   );
 
   const refreshOfficialStore = useCallback(async () => {
@@ -851,9 +851,7 @@ export default function PluginStorePage() {
           if (!storeErr) {
             const base =
               processedCount > 1 ? `已完成 ${processedCount} 项安装/更新。` : "更新完成，已刷新版本状态。";
-            setStoreActionHint((prev) =>
-              storeActionNeedsRestart ? `${base}需重启 Bot 才能加载新版本。` : base || prev,
-            );
+            setStoreActionHint(base);
           }
         } else {
           const batchHint = formatPluginStoreBatchCompleteHint(processedCount);
@@ -871,7 +869,6 @@ export default function PluginStorePage() {
       executeUpdateCommunity,
       executeUpdateExtension,
       refreshUpdateSnapshotAfterUpdate,
-      storeActionNeedsRestart,
       storeErr,
       syncInstallUpdateQueue,
     ],
@@ -891,7 +888,7 @@ export default function PluginStorePage() {
             : "更新插件",
         subtitle: entry.restart
           ? `将${isInstall ? "安装" : "更新"}「${name}」并重启 Bot。`
-          : `将${isInstall ? "安装" : "更新"}「${name}」。完成后可能需要重启 Bot 才能加载。`,
+          : `将${isInstall ? "安装" : "更新"}「${name}」。不会自动重启；如需重启，完成后会提示。`,
         confirmVariant: "default",
         confirmLabel: entry.restart
           ? isInstall
@@ -1181,7 +1178,7 @@ export default function PluginStorePage() {
       title: restart ? "Git 安装并重启" : "从 Git 安装",
       subtitle: restart
         ? `将从仓库安装「${pluginId}」并重启 Bot。`
-        : `将从仓库安装「${pluginId}」。完成后可能需要重启 Bot。`,
+        : `将从仓库安装「${pluginId}」。不会自动重启；如需重启，完成后会提示。`,
       confirmVariant: "default",
       confirmLabel: restart ? "确认安装并重启" : "确认安装",
     });
@@ -1517,14 +1514,17 @@ export default function PluginStorePage() {
         <div
           className={cn(
             "plugin-store-page__action-hint",
-            storeActionNeedsRestart && "plugin-store-page__action-hint--with-action",
+            storeActionNeedsRestart && systemRestartAvailable && "plugin-store-page__action-hint--with-action",
           )}
           role="status"
         >
           <p className="plugin-store-page__hint plugin-store-page__hint--ok plugin-store-page__action-hint-text">
             {restartInProgress ? restartProgressLabel || storeActionHint : storeActionHint}
+            {storeActionNeedsRestart && !restartInProgress && !storeActionHint.includes("重启")
+              ? " 还需重启 Bot。"
+              : null}
           </p>
-          {storeActionNeedsRestart ? (
+          {storeActionNeedsRestart && systemRestartAvailable ? (
             <button
               type="button"
               className="btn btn--primary plugin-store-page__action-hint-btn"
@@ -1566,6 +1566,7 @@ export default function PluginStorePage() {
           <div className="plugin-store-page__grid">
             {filteredRows.map((row) => {
               const result = officialActionState[row.package] ?? null;
+              const installed = extensionInstalled(row);
               return (
                 <PluginStoreCard
                   key={row.package}
@@ -1574,7 +1575,7 @@ export default function PluginStorePage() {
                   author="by PallasBot"
                   pluginId={officialRowPluginId(row)}
                   iconUrl={officialRowIconUrl(row)}
-                  installed={extensionInstalled(row)}
+                  installed={installed}
                   installBusy={storeBusyPackage === row.package && storeBusyOfficialAction === "install"}
                   updateBusy={storeBusyPackage === row.package && storeBusyOfficialAction === "update"}
                   installQueued={isOfficialInstallUpdateQueued(row.package, "install")}
@@ -1584,7 +1585,7 @@ export default function PluginStorePage() {
                   metaLinkUrl={row.repository_url || null}
                   menuItems={officialMenuItems(row)}
                   showInstall={Boolean(row.can_install)}
-                  showUpdate={Boolean(extensionInstalled(row))}
+                  showUpdate={installed}
                   updateDisabled={!officialUpdateEnabled(row, result)}
                   updateLabel={officialUpdateLabel(result)}
                   latestLabel={resultNeedsRestart(result) ? "待重启" : updateLatestLabel(row)}
@@ -1627,6 +1628,7 @@ export default function PluginStorePage() {
             {filteredCommunityRows.map((row) => {
               const result = communityActionState[row.plugin_id] ?? null;
               const versions = communityVersionDisplay(row);
+              const installed = communityInstalled(row);
               return (
                 <PluginStoreCard
                   key={row.plugin_id}
@@ -1636,7 +1638,7 @@ export default function PluginStorePage() {
                   pluginId={row.plugin_id}
                   iconUrl={communityRowIconUrl(row, communityIndexUpdatedAt)}
                   avatarUrl={communityRowAvatarUrl(row, communityIndexUpdatedAt)}
-                  installed={communityInstalled(row)}
+                  installed={installed}
                   installBusy={storeBusyPluginId === row.plugin_id && storeBusyCommunityAction === "install"}
                   updateBusy={storeBusyPluginId === row.plugin_id && storeBusyCommunityAction === "update"}
                   installQueued={isCommunityInstallUpdateQueued(row.plugin_id, "install")}
@@ -1646,7 +1648,7 @@ export default function PluginStorePage() {
                   metaLinkUrl={row.repository_url || row.homepage || null}
                   menuItems={communityMenuItems(row)}
                   showInstall={Boolean(row.can_install)}
-                  showUpdate={Boolean(communityInstalled(row))}
+                  showUpdate={installed}
                   updateDisabled={!communityUpdateEnabled(row, result)}
                   updateLabel={communityUpdateLabel(result)}
                   latestLabel={resultNeedsRestart(result) ? "待重启" : updateLatestLabel(row)}

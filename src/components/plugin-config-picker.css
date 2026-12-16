@@ -28,3 +28,43 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
     min-height: 42px;
   }
 }
+
+.plugin-config-dialog__heading-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+
+.plugin-config-dialog__heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.plugin-config-dialog__heading-actions .plugin-config-dialog__switch-button,
+.plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
+  height: 40px;
+  min-height: 40px;
+  white-space: nowrap;
+}
+
+.plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
+  width: 40px;
+  min-width: 40px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 560px) {
+  .plugin-config-dialog__heading-row { column-gap: 8px; }
+  .plugin-config-dialog__heading-actions { gap: 6px; }
+  .plugin-config-dialog__heading-actions .plugin-config-dialog__switch-button,
+  .plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
+    height: 44px;
+    min-height: 44px;
+  }
+  .plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
+    width: 44px;
+    min-width: 44px;
+  }
+}

@@ -127,7 +127,7 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
   return (
     <Popover open={open && !disabled} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="secondary" size="sm" className="shrink-0" disabled={disabled}>
+        <Button type="button" variant="outline" size="sm" className="plugin-config-dialog__switch-button shrink-0" disabled={disabled}>
           切换插件
           <ChevronDown className="size-3.5" aria-hidden="true" />
         </Button>

@@ -70,6 +70,7 @@ export default function PluginCatalogCard({
   const title = pluginDisplayTitle(plugin);
   const subtitle = pluginDisplaySubtitle(plugin);
   const description = pluginDisplayDescription(plugin);
+  const showDescription = description && description !== title && description !== subtitle;
   const pluginIdValue = pluginResolvedId(plugin);
   const loadProcessTags = pluginLoadProcessTags(plugin);
   const loadBadge = pluginLoadBadgeText(plugin);
@@ -138,7 +139,7 @@ export default function PluginCatalogCard({
           <h3 id={titleId} title={title}>{title}</h3>
           {subtitle ? <span className="plugin-manage-row__module" title={subtitle}>{subtitle}</span> : null}
         </div>
-        {description ? <p className="muted" title={description}>{description}</p> : null}
+        {showDescription ? <p className="muted" title={description}>{description}</p> : null}
       </div>
 
       <div className="plugin-manage-row__metadata">
