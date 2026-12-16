@@ -49,7 +49,7 @@ export function stateCount(slice: LlmTaskMetricsSlice | undefined, key: string):
 }
 
 /** AI 成功/失败：优先 by_task，其次 state_counts，再回退 provider_stats。 */
-export function aiOutcomesFromSlice(ai: LlmTaskMetricsSlice | undefined | null): {
+export function aiOutcomesFromSlice(ai: LlmTaskMetricsSlice | undefined | null, includeProviderAttempts = true): {
   ok: number;
   fail: number;
 } {
@@ -59,6 +59,7 @@ export function aiOutcomesFromSlice(ai: LlmTaskMetricsSlice | undefined | null):
   ok = stateCount(ai ?? undefined, "succeeded");
   fail = stateCount(ai ?? undefined, "failed");
   if (ok + fail > 0) return { ok, fail };
+  if (!includeProviderAttempts) return { ok, fail };
   for (const row of Object.values(ai?.provider_stats ?? {})) {
     ok += Number(row.succeeded ?? (row as { ok?: number }).ok ?? 0) || 0;
     fail += Number(row.failed ?? (row as { fail?: number }).fail ?? 0) || 0;
@@ -70,13 +71,14 @@ export function aggregateHistoryAiOutcomes(
   rows: LlmTaskStatsHistoryRow[] | undefined,
   start: string,
   end: string,
+  includeProviderAttempts = true,
 ): { ok: number; fail: number } {
   let ok = 0;
   let fail = 0;
   for (const row of rows ?? []) {
     const date = String(row.date || "").slice(0, 10);
     if (!date || date < start || date > end) continue;
-    const day = aiOutcomesFromSlice(row.ai ?? null);
+    const day = aiOutcomesFromSlice(row.ai ?? null, includeProviderAttempts);
     ok += day.ok;
     fail += day.fail;
   }
@@ -903,7 +905,7 @@ export function dailyFieldToTrendPoints(
   }));
 }
 
-/** 区间内有 Token / 检索等用量的日期（供日历禁空日）。 */
+/** 区间内有运行或用量记录的日期（供日历禁空日）。 */
 export function daysWithTokenActivity(
   rows: LlmTaskStatsHistoryRow[] | undefined,
 ): Set<string> {
@@ -912,7 +914,7 @@ export function daysWithTokenActivity(
     const date = String(row.date || "").slice(0, 10);
     if (!date) continue;
     const tokens = tokensFromSlice(row.ai?.tokens ?? null);
-    if (tokens.totalTokens > 0 || tokens.cacheReadTokens > 0) {
+    if (tokens.totalTokens > 0 || tokens.cacheReadTokens > 0 || Object.values(row.ai?.provider_request_hours ?? {}).some((hour) => hour?.succeeded > 0 || hour?.failed > 0)) {
       out.add(date);
       continue;
     }

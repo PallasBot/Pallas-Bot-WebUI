@@ -1,5 +1,5 @@
 import type { LlmTaskStatsHistoryRow, LlmTokenMetricBreakdownRow } from "@/api/pallasTypes";
-import type { TokenBreakdownDimension } from "@/utils/aiTaskStats";
+import { imagesFromSlice, tokensFromSlice, type TokenBreakdownDimension } from "@/utils/aiTaskStats";
 
 export type UsageValue = { key: string; value: number };
 export type UsageCurrency = { currency: string; rows: UsageValue[] };
@@ -77,22 +77,36 @@ export function aggregateUsageCost(
   };
 }
 
+/** 区间费用按账本币种保留；未知币种不混入任何已知币种。 */
+export function aggregateOverviewCosts(
+  history: LlmTaskStatsHistoryRow[] | undefined, start: string, end: string,
+): UsageValue[] {
+  const byCurrency = new Map<string, number>();
+  for (const row of history ?? []) {
+    if (!inRange(row, start, end)) continue;
+    for (const bucket of [tokensFromSlice(row.ai?.tokens), imagesFromSlice(row.ai?.images)]) {
+      add(byCurrency, bucket.costCurrency.toUpperCase() || "币种未标注", bucket.costTotal);
+    }
+  }
+  return values(byCurrency);
+}
+
 const TASK_GROUP_LABELS: Record<string, string> = {
   llm_chat: "对话回复",
   drunk: "对话回复",
   turn_decision: "回复决策",
   memory_session_summary: "会话摘要",
   memory_tool_summary: "工具结果摘要",
-  memory_episode: "记忆与知识",
-  memory_extract: "记忆与知识",
-  memory_ip_knowledge: "记忆与知识",
-  memory_person_facts: "记忆与知识",
-  memory_embedding: "记忆与知识",
-  sticker_label: "表情与视觉",
-  sticker_vision: "表情与视觉",
-  affect_refine: "风格与人物",
-  "llm.relationship.affinity": "风格与人物",
-  "repeater.semantic_style": "风格与人物",
+  memory_episode: "群记忆摘要",
+  memory_extract: "记忆信息提炼",
+  memory_ip_knowledge: "作品知识提炼",
+  memory_person_facts: "人物信息提炼",
+  memory_embedding: "记忆向量化",
+  sticker_label: "表情标注",
+  sticker_vision: "表情选图",
+  affect_refine: "情绪表达",
+  "llm.relationship.affinity": "好感度判断",
+  "repeater.semantic_style": "接话样本标注",
   llm_prompt_preview: "调试预览",
 };
 

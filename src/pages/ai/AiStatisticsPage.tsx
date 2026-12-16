@@ -1,13 +1,17 @@
 import { useCallback, useMemo, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Activity,
   Boxes,
+  ChartColumn,
   CheckCircle2,
   ChevronDown,
   CircleOff,
   Cloud,
   Coins,
   Database,
+  Gauge,
   Download,
   Filter,
   ImageIcon,
@@ -23,6 +27,8 @@ import {
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import ConsoleHint from "@/components/ConsoleHint";
 import AiProgressBar from "@/components/ai/AiProgressBar";
+import AiRuntimeTrend, { formatRuntimeLatency } from "@/components/ai/AiRuntimeTrend";
+import { averageRuntimeLatency, buildRuntimeOverview, runtimeCount } from "@/utils/aiOverviewRuntime";
 import {
   fetchConversationKernelKnowledgeSources,
   fetchLlmTaskStats,
@@ -30,7 +36,7 @@ import {
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import ShareDistribution from "@/components/ai/ShareDistribution";
 import UsageShareBar from "@/components/ai/UsageShareBar";
-import { aggregateUsageRequests, groupUsageByTaskPurpose } from "@/utils/aiUsageDistribution";
+import { aggregateOverviewCosts, aggregateUsageRequests, groupUsageByTaskPurpose } from "@/utils/aiUsageDistribution";
 import AiUsageDistribution, { type UsageMetric } from "@/components/ai/AiUsageDistribution";
 import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import DateModeFilter from "@/components/DateModeFilter";
@@ -41,7 +47,6 @@ import ObservationMetricBand from "@/components/ai/ObservationMetricBand";
 import { TabsContent } from "@/components/ui/tabs";
 import StateBlock from "@/components/StateBlock";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
-import PendingValue from "@/components/PendingValue";
 import {
   Card,
   CardContent,
@@ -87,6 +92,7 @@ import {
   type TokenBucket,
   type TokenRow,
 } from "@/utils/aiTaskStats";
+import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
 import { Button } from "@/components/ui/button";
 import {
@@ -150,14 +156,11 @@ function RangeMetricCard({
   label,
   data,
   loading,
-  costCurrency,
 }: {
   label: string;
   data: TokenBucket;
   loading: boolean;
-  costCurrency?: string;
 }) {
-  const currency = costCurrency || data.costCurrency;
   return (
     <Card>
       <CardContent className="space-y-2 p-3 sm:p-4">
@@ -184,18 +187,6 @@ function RangeMetricCard({
               {loading ? "…" : formatCompactNumber(data.cacheWriteTokens)}
             </span>
           ) : null}
-        </div>
-        <div className="text-xs tabular-nums text-muted-foreground">
-          费用{currency ? ` (${currency})` : ""}{" "}
-          {loading ? (
-            <PendingValue pending narrow />
-          ) : data.costTotal > 0 ? (
-            data.costTotal.toFixed(4)
-          ) : data.totalTokens > 0 ? (
-            "未配置单价"
-          ) : (
-            "—"
-          )}
         </div>
       </CardContent>
     </Card>
@@ -559,6 +550,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const [start, setStart] = useState(todayIso());
   const [end, setEnd] = useState(todayIso());
   const [usageTab, setUsageTab] = useState<StatsTab>(readStoredTab);
+  const location = useLocation();
+  const usageLink = aiWorkspaceLink("/ai/statistics", location.pathname, location.search);
   const activeTab = view === "overview" ? "overview" : usageTab;
   const [usageMetric, setUsageMetric] = useState<UsageMetric>("token");
   const [tokenDimension, setTokenDimension] = useState<TokenBreakdownDimension>("by_task");
@@ -646,7 +639,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
     [selectedRag.byDocument],
   );
   const selectedOutcomes = useMemo(
-    () => aggregateHistoryAiOutcomes(historyRows, start, end),
+    () => aggregateHistoryAiOutcomes(historyRows, start, end, false),
     [end, historyRows, start],
   );
   const rangeTokenProviderRows = useMemo(
@@ -661,6 +654,18 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
     () => aggregateHistoryTokenRows(historyRows, start, end, "by_task"),
     [end, historyRows, start],
   );
+  const runtime = useMemo(
+    () => buildRuntimeOverview(historyRows, start, end),
+    [end, historyRows, start],
+  );
+  const runtimeRequests = runtimeCount(runtime.total);
+  const avgRuntime = averageRuntimeLatency(runtime.total);
+  const runtimeGranularity = runtime.hourly ? "按小时（Bot 本地时间）" :
+    runtime.daysPerBucket === 1 ? "按日" : `每 ${runtime.daysPerBucket} 天合并`;
+  const providerTokenShare = useMemo(
+    () => rangeTokenProviderRows.map(({ key, totalTokens }) => ({ key, value: totalTokens })),
+    [rangeTokenProviderRows],
+  );
   const stickerVision = taskStatsQ.data?.ai?.sticker_vision;
   const stickerLabel = taskStatsQ.data?.ai?.sticker_label;
   const stickerVisionData = stickerVision ?? EMPTY_STICKER_VISION;
@@ -673,9 +678,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
     () => cacheHitRateFromBucket(selectedRange),
     [selectedRange],
   );
-  const rangeAiTotal = selectedOutcomes.ok + selectedOutcomes.fail;
-  const aiOk = rangeAiTotal > 0 ? selectedOutcomes.ok : summary.aiOk;
-  const aiFail = rangeAiTotal > 0 ? selectedOutcomes.fail : summary.aiFail;
+  const aiOk = selectedOutcomes.ok;
+  const aiFail = selectedOutcomes.fail;
   const aiTotal = aiOk + aiFail;
   const aiSuccessRate = aiTotal > 0 ? (aiOk / aiTotal) * 100 : null;
 
@@ -1085,37 +1089,35 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const hint = buildPersistenceHint(taskStatsQ.data?.persistence);
   const loading = taskStatsQ.isLoading;
   const rangeLabel = `${start}${start !== end ? ` ~ ${end}` : ""}`;
-  const costCurrency =
-    rangeCost.currency ||
-    selectedRange.costCurrency ||
-    summary.tokens.costCurrency;
+  const costGroups = useMemo(() => aggregateOverviewCosts(historyRows, start, end), [historyRows, start, end]);
+  const costCurrency = costGroups.length === 1 ? costGroups[0]!.key : "";
   const combinedCost = rangeCost.totalCost;
+  const comparableCosts = costGroups.length < 2;
+  const formattedCosts = costGroups.map(({key, value}) => `${formatCostAmount(value)} ${key}`).join(" · ");
   const hasDrawInRange = rangeCost.hasImages;
+  const classifiedRequests = taskRequestGroups.reduce((sum, row) => sum + row.value, 0);
 
   const content = (
       <StateBlock loading={loading} error={taskStatsQ.error}>
         {activeTab === "overview" ? (
           <div className="space-y-3">
             <ObservationMetricBand
-              title="运行概览"
+              title="区间速览"
               description={rangeLabel}
               metrics={[
-                { label: AI_TOKEN_METRIC_LABELS.total, value: formatCompactNumber(selectedRange.totalTokens) },
-                {
-                  label: `费用${costCurrency ? ` (${costCurrency})` : ""}`,
-                  value: combinedCost > 0 ? combinedCost.toFixed(4) : selectedRange.totalTokens > 0 || hasDrawInRange ? "未配置单价" : "—",
-                  hint: combinedCost > 0
-                    ? hasDrawInRange
-                      ? `Token ${selectedRange.costTotal.toFixed(4)} · 画画 ${selectedImages.costTotal.toFixed(4)}`
-                      : `Token ${selectedRange.costTotal.toFixed(4)}`
-                    : selectedRange.totalTokens > 0 ? "在模型配置补充单价后可估算" : "暂无费用",
-                },
-                { label: "AI 成功率", value: aiSuccessRate != null ? `${aiSuccessRate.toFixed(1)}%` : "—", hint: `成功 ${aiOk} · 失败 ${aiFail}` },
-                { label: AI_TOKEN_METRIC_LABELS.cacheHitRate, value: `${rangeCacheHitRate.toFixed(1)}%` },
+                { label: "已分类模型请求", value: classifiedRequests > 0 ? formatCompactNumber(classifiedRequests) : "—", hint: "按请求账本；不是已完成任务数" },
+                { label: AI_TOKEN_METRIC_LABELS.total, value: selectedRange.totalTokens > 0 ? formatCompactNumber(selectedRange.totalTokens) : "—", hint: "输入与输出合计" },
+                { label: "已记录费用", value: costGroups.length === 1 ? formatCostAmount(costGroups[0]!.value) : costGroups.length > 1 ? "按币种分列" : "—",
+                  hint: formattedCosts || "暂无正费用记录" },
+                { label: "任务成功率", value: aiSuccessRate == null ? "—" : `${aiSuccessRate.toFixed(1)}%`,
+                  hint: aiSuccessRate == null ? "本区间暂无结果" : `成功 ${aiOk} · 失败 ${aiFail}，不是请求成功率` },
               ]}
             />
-            <StatsSectionLabel>用量趋势与任务分布</StatsSectionLabel>
-            <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatsSectionLabel>Token 趋势与请求分布</StatsSectionLabel>
+              <Link to={usageLink} className="console-route-link inline-flex min-h-8 items-center px-2 text-sm">查看用量明细 →</Link>
+            </div>
+            <div className="console-panel-grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
               <Card>
                 <CardHeader className="p-3 sm:p-6">
                   <CardTitle className="flex items-center gap-1.5 text-base">
@@ -1148,17 +1150,17 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 <CardHeader className="p-3 sm:p-6">
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     <PanelTitleIcon icon={Boxes} />
-                    模型任务
+                    模型请求按任务
                   </CardTitle>
                   <CardDescription>
-                    按模型负责的工作统计，例如对话回复、回复决策、会话摘要。不是按触发方式归类。
+                    同一条回复可能发出多次请求；这里按请求用途分组，不按点名或主动接话归类。
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 p-3 pt-0 sm:p-6 sm:pt-0">
                   <UsageShareBar
                     rows={taskRequestGroups}
                     groupLabel="任务组"
-                    totalLabel="模型请求"
+                    totalLabel="按任务记录的模型请求"
                     labelFor={(key) => key}
                     formatValue={(count) => `${formatCompactNumber(count)} 次`}
                     emptyText="当前区间没有可按任务拆分的模型请求记录。"
@@ -1171,6 +1173,79 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               </Card>
             </div>
 
+            <StatsSectionLabel>请求与响应效率</StatsSectionLabel>
+            <div className="console-panel-grid grid-cols-1 lg:grid-cols-2 lg:gap-y-0">
+              <Card className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+                <CardHeader className="p-3 sm:p-5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={ChartColumn} />
+                      模型请求结果
+                    </CardTitle>
+                    {runtimeRequests > 0 && <span className="text-sm font-semibold tabular-nums">
+                      失败率 {((runtime.total.failed / runtimeRequests) * 100).toFixed(1)}%
+                    </span>}
+                  </div>
+                  <CardDescription>
+                    {runtimeGranularity} · {runtimeRequests > 0
+                      ? `已采样 ${formatCompactNumber(runtimeRequests)} 次请求，失败 ${formatCompactNumber(runtime.total.failed)} 次`
+                      : "按提供方记录成功和失败，和 Token 账本分开统计"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0"><AiRuntimeTrend key={rangeLabel} buckets={runtime.buckets} metric="results" /></CardContent>
+              </Card>
+              <Card className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
+                <CardHeader className="p-3 sm:p-5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={Gauge} />
+                      平均请求耗时
+                    </CardTitle>
+                    {avgRuntime != null && <span className="text-sm font-semibold tabular-nums">{formatRuntimeLatency(avgRuntime)}</span>}
+                  </div>
+                  <CardDescription>
+                    {runtimeGranularity} · 整段耗时，含失败和重试，非首字延迟
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0"><AiRuntimeTrend key={rangeLabel} buckets={runtime.buckets} metric="latency" /></CardContent>
+              </Card>
+            </div>
+
+            <StatsSectionLabel>缓存与提供方</StatsSectionLabel>
+            <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
+              <Card>
+                <CardHeader className="p-3 sm:p-5">
+                  <CardTitle className="flex items-center gap-1.5 text-base">
+                    <PanelTitleIcon icon={Activity} />
+                    输入缓存
+                  </CardTitle>
+                  <CardDescription>缓存读取占全部输入 Token 的比例，不是请求命中率。</CardDescription>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
+                  <ShareDistribution
+                    rows={cacheShareRows}
+                    emptyText="当前区间没有输入 Token 记录。"
+                    prefer="donut"
+                    centerTitle="缓存读取占比"
+                    centerValue={`${rangeCacheHitRate.toFixed(1)}%`}
+                  />
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="p-3 sm:p-5">
+                  <CardTitle className="flex items-center gap-1.5 text-base">
+                    <PanelTitleIcon icon={Cloud} />
+                    提供方用量
+                  </CardTitle>
+                  <CardDescription>按提供方拆分已归属的 Token，用来看消耗集中在哪里。</CardDescription>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
+                  <UsageShareBar rows={providerTokenShare} groupLabel="提供方" totalLabel="已归属 Token"
+                    labelFor={(key) => key} formatValue={formatCompactNumber}
+                    emptyText="当前区间没有可按提供方拆分的 Token 记录。" />
+                </CardContent>
+              </Card>
+            </div>
             <ObservationDetailGroup title="对话诊断" description={`AI 结果、门控、发言感知与记忆 · 门控放行 ${formatCompactNumber(selectedGates.proceed)}`}>
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
                 <Card>
@@ -1248,19 +1323,17 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 </Card>
               </div>
             </ObservationDetailGroup>
-            <ObservationDetailGroup title="固定周期对照" description="近 7 天和近 30 天，不随筛选日期变化">
+            <ObservationDetailGroup title="固定周期对照" description="按日历统计近 7 天和近 30 天的 Token，不随上方筛选日期变化">
               <div className="console-panel-grid grid-cols-1 sm:grid-cols-2">
                 <RangeMetricCard
                   label="近 7 天"
                   data={range7}
                   loading={loading}
-                  costCurrency={costCurrency}
                 />
                 <RangeMetricCard
                   label="近 30 天"
                   data={range30}
                   loading={loading}
-                  costCurrency={costCurrency}
                 />
               </div>
             </ObservationDetailGroup>
@@ -1271,7 +1344,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
           <TabsContent value="token" className="m-0 space-y-3">
             <ObservationMetricBand
               title="Token 用量"
-              description={rangeLabel}
+              description={`${rangeLabel} · 按区间汇总`}
               metrics={[
                 { label: AI_TOKEN_METRIC_LABELS.total, value: formatCompactNumber(selectedRange.totalTokens) },
                 { label: AI_TOKEN_METRIC_LABELS.prompt, value: formatCompactNumber(selectedRange.promptTokens) },
@@ -1466,6 +1539,13 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
         {activeTab === "cost" ? (
           <TabsContent value="cost" className="m-0 space-y-3">
             <StatsSectionLabel>费用摘要</StatsSectionLabel>
+            {!comparableCosts ? (
+              <Card><CardContent className="space-y-2 p-3 sm:p-4">
+                <p className="text-sm font-medium">当前区间含多个币种，不直接相加</p>
+                <p className="text-sm tabular-nums">{formattedCosts}</p>
+                <p className="text-xs text-muted-foreground">缩小日期看单币种趋势，或在「用量 → 费用」按币种查看模型请求的明细。</p>
+              </CardContent></Card>
+            ) : <>
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-3">
               <Card>
                 <CardContent className="space-y-1 p-3 sm:p-4">
@@ -1610,6 +1690,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 ) : null}
               </div>
             ) : null}
+            </>}
           </TabsContent>
         ) : null}
 
@@ -1889,13 +1970,13 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 }
               />
               <IconStatCard
-                title="Bot 提交"
+                title="今日 Bot 提交与回调"
                 value={loading ? "…" : formatCompactNumber(summary.botOk)}
                 icon={Send}
-                subtitle="提交成功并完成回调的次数"
+                subtitle="成功提交与成功回调事件相加，不是任务完成数"
               />
               <IconStatCard
-                title="AI 成功"
+                title="今日 AI 成功记录"
                 value={loading ? "…" : formatCompactNumber(summary.aiOk)}
                 icon={CheckCircle2}
                 subtitle={
@@ -1905,7 +1986,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 }
               />
               <IconStatCard
-                title="AI 失败"
+                title="今日 AI 失败记录"
                 value={loading ? "…" : formatCompactNumber(summary.aiFail)}
                 icon={XCircle}
                 subtitle={
@@ -1926,7 +2007,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 title="发言触发"
                 value={loading ? "…" : formatCompactNumber(speakTriggered)}
                 icon={MessageCircle}
-                subtitle={`提及 ${selectedSpeak.mention} · 插嘴 ${selectedSpeak.ambient} · 续聊 ${selectedSpeak.followup}`}
+                subtitle={`提及 ${selectedSpeak.mention} · 主动接话 ${selectedSpeak.ambient} · 续聊 ${selectedSpeak.followup}`}
               />
               <IconStatCard
                 title="发言未触发"

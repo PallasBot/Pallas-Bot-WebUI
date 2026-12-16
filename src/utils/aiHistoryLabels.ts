@@ -108,10 +108,11 @@ const LLM_TASK_LABELS: Record<string, string> = {
   drunk: "酒后聊天",
   "llm.relationship.affinity": "好感度判定",
   llm_prompt_preview: "提示词预览",
-  memory_extract: "记忆抽取",
-  "repeater.semantic_style": "语义风格",
-  sticker_label: "表情标签",
-  sticker_vision: "表情视觉",
+  memory_extract: "记忆信息提取",
+  memory_embedding: "记忆向量化",
+  "repeater.semantic_style": "接话样本标注",
+  sticker_label: "表情内容标注",
+  sticker_vision: "视觉模型选表情",
   turn_decision: "回复决策",
 };
 

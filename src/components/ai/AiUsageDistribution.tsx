@@ -3,6 +3,7 @@ import SegTabs from "@/components/SegTabs";
 import ShareDistribution from "@/components/ai/ShareDistribution";
 import UsageShareBar from "@/components/ai/UsageShareBar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { TabsContent } from "@/components/ui/tabs";
 import type { LlmTaskStatsHistoryRow } from "@/api/pallasTypes";
 import { labelLlmTask } from "@/utils/aiHistoryLabels";
@@ -26,7 +27,7 @@ const formatNumber = new Intl.NumberFormat("zh-CN");
 const formatMoney = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 const identity = (key: string) => key;
 const identityRows = <T,>(rows: T[]): T[] => rows;
-const TASK_VIEWS = [{ value: "grouped", label: "任务组" }, { value: "detailed", label: "任务明细" }];
+
 
 export default function AiUsageDistribution({
   history,
@@ -126,11 +127,11 @@ export default function AiUsageDistribution({
 
   return (
     <Card>
-      <CardHeader className="space-y-1 p-3 sm:p-5">
+      <CardHeader className="space-y-1 border-b border-pallas-border/60 p-3 sm:p-5">
         <CardTitle className="text-base">用量分布</CardTitle>
-        <CardDescription>模型请求按实际用途归类，工具执行次数不计入模型用量。</CardDescription>
+        <CardDescription>选择看什么、按什么分组。独立的工具执行不属于模型请求。</CardDescription>
       </CardHeader>
-      <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
+      <CardContent className="p-3 sm:p-5">
         <SegTabs
           ariaLabel="用量分布指标"
           value={metric}
@@ -138,9 +139,10 @@ export default function AiUsageDistribution({
           options={METRICS}
           size="toolbar"
           tone="inset"
-          className="space-y-3"
+          className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[max-content_minmax(0,1fr)]"
+          listClassName="justify-self-start"
         >
-          <TabsContent value={metric} className="m-0 min-w-0">
+          <TabsContent value={metric} className="m-0 min-w-0 sm:contents">
             <SegTabs
               ariaLabel="用量分布维度"
               value={dimension}
@@ -148,20 +150,19 @@ export default function AiUsageDistribution({
               options={DIMENSIONS}
               tone="inset"
               size="toolbar"
-              className="space-y-3"
+              className="grid min-w-0 gap-2 sm:contents"
+              listClassName="justify-self-start"
             >
-              <TabsContent value={dimension} className="m-0 border-t border-pallas-border/60 pt-3">
-                {dimension === "by_task" ? (
-                  <SegTabs
-                    ariaLabel="任务显示方式"
-                    value={taskView}
-                    onValueChange={(value) => setTaskView(value as typeof taskView)}
-                    options={TASK_VIEWS}
-                    tone="inset"
-                    size="toolbar"
-                    className="mb-3"
-                  />
-                ) : null}
+              <TabsContent value={dimension} className="m-0 min-w-0 border-t border-pallas-border/60 pt-3 sm:col-span-2">
+                {dimension === "by_task" && (
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs text-muted-foreground">可按任务用途合并，也可查看原始任务明细。</p>
+                    <Select value={taskView} onValueChange={(next: typeof taskView) => setTaskView(next)}>
+                      <SelectTrigger aria-label="任务显示方式" className="h-8 w-auto min-w-28 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent><SelectItem value="grouped">任务组</SelectItem><SelectItem value="detailed">任务明细</SelectItem></SelectContent>
+                    </Select>
+                  </div>
+                )}
                 {renderContent()}
               </TabsContent>
             </SegTabs>

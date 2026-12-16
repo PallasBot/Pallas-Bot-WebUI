@@ -1,7 +1,7 @@
 import { groupUsageByTaskPurpose } from "./aiUsageDistribution";
 import { describe, expect, it } from "vitest";
 import type { LlmTaskStatsHistoryRow, LlmTokenMetricsSlice } from "@/api/pallasTypes";
-import { aggregateUsageCost, aggregateUsageRequests } from "./aiUsageDistribution";
+import { aggregateOverviewCosts, aggregateUsageCost, aggregateUsageRequests } from "./aiUsageDistribution";
 
 const day = (date: string, tokens: Partial<LlmTokenMetricsSlice>): LlmTaskStatsHistoryRow => ({
   date,
@@ -66,5 +66,18 @@ it("groups recorded work by role and does not turn legacy route labels into repl
     { key: "会话摘要", value: 5 },
     { key: "其他模型任务", value: 2 },
     { key: "工具结果摘要", value: 1 },
+  ]);
+});
+
+it("keeps overview costs separate by currency and within the displayed dates", () => {
+  const rows = [
+    day("2026-12-13", { cost_currency: "CNY", cost_total: 99 }),
+    day(start, { cost_currency: "cny", cost_total: 2 }),
+    day(end, { cost_currency: "CNY", cost_total: 3 }),
+    day(end, { cost_currency: "USD", cost_total: 4 }),
+    day(end, { cost_total: 1 }),
+  ];
+  expect(aggregateOverviewCosts(rows, start, end)).toEqual([
+    { key: "CNY", value: 5 }, { key: "USD", value: 4 }, { key: "币种未标注", value: 1 },
   ]);
 });

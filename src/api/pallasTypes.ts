@@ -1104,6 +1104,12 @@ export interface LlmGatesSlice {
   proceed?: number;
 }
 
+export interface LlmProviderRequestHour {
+  succeeded: number;
+  failed: number;
+  total_latency_ms: number;
+}
+
 export interface LlmTaskMetricsSlice {
   source: string;
   day_key: string;
@@ -1113,6 +1119,7 @@ export interface LlmTaskMetricsSlice {
   state_counts?: Record<string, number>;
   failure_counts?: Record<string, number>;
   provider_stats?: Record<string, LlmRuntimeDimensionStatsRow>;
+  provider_request_hours?: Record<string, LlmProviderRequestHour>;
   model_stats?: Record<string, LlmRuntimeDimensionStatsRow>;
   tokens?: LlmTokenMetricsSlice;
   images?: LlmImageMetricsSlice;
