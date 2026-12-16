@@ -663,6 +663,9 @@ it("keeps the failed draft and reports the outcome beside Save, then retries wit
   expect(dialog.contains(failure)).toBe(true);
   expect(field.value).toBe("keep this");
   expect(save.disabled).toBe(false);
+  const logsLink = screen.getByRole("link", { name: /查看相关日志.*在新标签页打开/ });
+  expect(logsLink.getAttribute("target")).toBe("_blank");
+  expect(logsLink.getAttribute("href")).toMatch(/^\/logs\?diagnostic=plugin&at=\d+&plugin=draft-test$/);
   await user.keyboard("{Meta>}s{/Meta}");
   await screen.findByText("配置已保存，已生效");
   expect(api.putPluginConfig).toHaveBeenCalledTimes(2);

@@ -181,7 +181,7 @@ export type PluginConfigWorkspaceHandle = {
   hasData: boolean;
   supportsConfigCheck: boolean;
   inactiveDraft?: "form" | "raw";
-  feedback?: { message: string; failed: boolean };
+  feedback?: { message: string; failed: boolean; occurredAt?: number };
 };
 
 export type PluginConfigWorkspaceStatus = Omit<
@@ -306,12 +306,14 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     snapshot: string;
     message: string;
     failed: boolean;
+    occurredAt?: number;
   } | null>(null);
   const [saveError, setSaveError] = useState<{
     pluginName: string;
     source: "form" | "raw";
     snapshot: string;
     message: string;
+    occurredAt: number;
   } | null>(null);
   const [detailTab, setDetailTab] = useState<ConfigTab>("config");
   const fieldValuesRef = useRef(fieldValues);
@@ -512,7 +514,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       formSaveRefreshAtRef.current = qc.getQueryState(["plugin-config", name])?.dataUpdatedAt ?? 0;
       formSaveRefreshPendingRef.current = false;
       if (JSON.stringify(fieldValuesRef.current) === nextBaseline) {
-        setSaveFeedback({ ...result, pluginName: name, source: "form", snapshot: nextBaseline });
+        setSaveFeedback({ ...result, occurredAt: result.failed ? Date.now() : undefined, pluginName: name, source: "form", snapshot: nextBaseline });
       }
     },
     onError: (e) => {
@@ -522,6 +524,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       setSaveFeedback(null);
       setSaveError({
         pluginName: name,
+        occurredAt: Date.now(),
         source: "form",
         snapshot: JSON.stringify(fieldValuesRef.current),
         message: message.includes("草稿仍保留") ? message : `${message}；草稿仍保留`,
@@ -569,7 +572,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         invalidatePluginCatalogQueries(qc),
       ]);
       if (rawRef.current === snapshot) {
-        setSaveFeedback({ ...result, pluginName: name, source: "raw", snapshot });
+        setSaveFeedback({ ...result, occurredAt: result.failed ? Date.now() : undefined, pluginName: name, source: "raw", snapshot });
       }
     },
     onError: (e) => {
@@ -579,6 +582,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       setSaveFeedback(null);
       setSaveError({
         pluginName: name,
+        occurredAt: Date.now(),
         source: "raw",
         snapshot: rawRef.current,
         message: message.includes("草稿仍保留") ? message : `${message}；草稿仍保留`,
@@ -599,8 +603,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     ? rawDirty && (editorMode === "raw" || !formDirty) ? "raw" : "form"
     : undefined;
   const feedback = useMemo(() => {
-    if (saveError?.pluginName === name) return { message: saveError.message, failed: true };
-    if (saveFeedback?.pluginName === name) return { message: saveFeedback.message, failed: saveFeedback.failed };
+    if (saveError?.pluginName === name) return { message: saveError.message, failed: true, occurredAt: saveError.occurredAt };
+    if (saveFeedback?.pluginName === name) return { message: saveFeedback.message, failed: saveFeedback.failed, occurredAt: saveFeedback.occurredAt };
     return undefined;
   }, [name, saveError, saveFeedback]);
   useDraftProtection(dirty, shouldBlockNavigation);

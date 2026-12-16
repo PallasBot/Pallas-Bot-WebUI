@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { resolvePluginReadmeTarget } from "@/utils/pluginReadmeTarget";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import DiagnosticLogLink from "@/components/DiagnosticLogLink";
 import { ConfigApplicationFeedback } from "@/components/configApplicationFeedback";
 import PluginConfigPicker, { type PluginConfigChoice } from "@/components/PluginConfigPicker";
 import "./plugin-config-picker.css";
@@ -125,6 +126,9 @@ export default function PluginConfigDialog({
       {status.feedback ? (
         <div className="plugin-config-dialog__save-feedback">
           <ConfigApplicationFeedback message={status.feedback.message} failed={status.feedback.failed} />
+          {status.feedback.occurredAt ? (
+            <DiagnosticLogLink topic="plugin" at={status.feedback.occurredAt} plugin={pluginResolvedId} newTab />
+          ) : null}
         </div>
       ) : null}
       <div className="plugin-config-dialog__save-row">

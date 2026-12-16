@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Search, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
 import { fetchLogs, openLogsEventSource } from "@/api/fullConsole";
 import { fetchCommonConfig, putCommonConfig } from "@/api/consoleApi";
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/select";
 import {
   LOG_ENTRY_LEVELS,
+  formatLogDisplayDateTime,
   loadLogsEnabledLevels,
   logEntryMatchesSource,
   mergeLogEntryContinuations,
@@ -52,6 +54,7 @@ import {
 } from "@/utils/logStreamResume";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { probeConsoleStreamUnauthorized } from "@/utils/consoleStreamAuth";
+import { matchesLogDiagnostic, readLogDiagnostic } from "@/utils/logDiagnostics";
 
 type LogsSnapshot = {
   scope: LogScope;
@@ -105,11 +108,17 @@ function formatLogSource(source: string): string {
 }
 
 export default function LogsPage() {
+  const { search } = useLocation();
+  const diagnostic = useMemo(() => readLogDiagnostic(search), [search]);
+  return <LogsWorkspace key={diagnostic ? search : "all"} diagnostic={diagnostic} />;
+}
+
+function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDiagnostic> }) {
   const [err, setErr] = useState("");
   const [pageReady, setPageReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [scope, setScope] = useState<LogScope>("all");
-  const [logSource, setLogSource] = useState("hub");
+  const [logSource, setLogSource] = useState(diagnostic ? "all" : "hub");
   const [logSources, setLogSources] = useState<string[]>([]);
   const [n, setN] = useState(200);
   const [payload, setPayload] = useState<LogsData | null>(null);
@@ -297,7 +306,7 @@ export default function LogsPage() {
         if (!isCurrent()) return;
         setPayload(data);
         if (data.log_sources?.length) setLogSources(data.log_sources);
-        logsSnapshotCache = { scope, logSource, n, payload: data };
+        if (!diagnostic) logsSnapshotCache = { scope, logSource, n, payload: data };
       } catch (e) {
         if (isCurrent()) setErr(e instanceof Error ? e.message : String(e));
       } finally {
@@ -311,7 +320,7 @@ export default function LogsPage() {
         }
       }
     },
-    [logSource, n, scheduleEnterLogScroll, scope],
+    [diagnostic, logSource, n, scheduleEnterLogScroll, scope],
   );
 
   const loadRef = useRef(load);
@@ -427,7 +436,7 @@ export default function LogsPage() {
 
   useEffect(() => {
     mountedRef.current = true;
-    if (logsSnapshotCache) {
+    if (!diagnostic && logsSnapshotCache) {
       setScope(logsSnapshotCache.scope);
       setLogSource(logsSnapshotCache.logSource);
       setN(logsSnapshotCache.n);
@@ -560,9 +569,13 @@ export default function LogsPage() {
     [entries],
   );
 
+  const contextualEntries = useMemo(
+    () => diagnostic ? displayEntries.filter((entry) => matchesLogDiagnostic(entry, diagnostic)) : displayEntries,
+    [diagnostic, displayEntries],
+  );
   const levelFilteredEntries = useMemo(
-    () => displayEntries.filter((e) => enabledLevels.has(e.level)),
-    [displayEntries, enabledLevels],
+    () => contextualEntries.filter((e) => enabledLevels.has(e.level)),
+    [contextualEntries, enabledLevels],
   );
 
   const filtered = useMemo(() => {
@@ -652,9 +665,9 @@ export default function LogsPage() {
       warn: 0,
       error: 0,
     };
-    for (const entry of displayEntries) counts[entry.level] += 1;
+    for (const entry of contextualEntries) counts[entry.level] += 1;
     return counts;
-  }, [displayEntries, liveTick]);
+  }, [contextualEntries, liveTick]);
 
   function toggleLogLevel(lv: LogEntryLevel) {
     setEnabledLevels((prev) => {
@@ -689,6 +702,16 @@ export default function LogsPage() {
           title="运行日志"
           description="查看结构化或原始日志，可筛选记录或自动跟随最新日志。"
         />
+
+        {diagnostic ? (
+          <div className="alert alert--info flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <div className="min-w-0 break-words">
+              <p className="font-semibold">{diagnostic.label}相关日志</p>
+              <p className="text-xs">操作反馈时间：{formatLogDisplayDateTime(diagnostic.at / 1000)}。按操作筛选最近日志；无时区的旧日志仅按内容匹配。</p>
+            </div>
+            <Button asChild size="sm" variant="outline"><Link to="/logs" replace>退出诊断筛选</Link></Button>
+          </div>
+        ) : null}
 
         <ChromeTools
           advanced={
@@ -787,7 +810,7 @@ export default function LogsPage() {
             />
           </div>
           <ChromeField label="视图" icon={Eye}>
-            <Select value={view} onValueChange={(v) => setView(v === "raw" ? "raw" : "feed")}>
+            <Select value={view} disabled={Boolean(diagnostic)} onValueChange={(v) => setView(v === "raw" ? "raw" : "feed")}>
               <SelectTrigger
                 className={cn(CHROME_SELECT_TRIGGER, "min-w-[6.5rem] max-w-[9rem]")}
                 aria-label="日志视图"
@@ -871,7 +894,7 @@ export default function LogsPage() {
           <div className="logs-page__scroll">
             {view === "feed" ? (
               !filtered.length && !loading ? (
-                <div className="muted">{entries.length ? "没有符合当前筛选条件的日志。" : "暂无运行日志。"}</div>
+                <div className="muted">{diagnostic ? "最近日志里未找到匹配记录。可退出诊断筛选查看完整列表。" : entries.length ? "没有符合当前筛选条件的日志。" : "暂无运行日志。"}</div>
               ) : (
                 <LogVirtualFeed
                   ref={logFeedRef}

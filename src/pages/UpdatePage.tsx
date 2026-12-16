@@ -19,6 +19,8 @@ import {
   type WebuiAutoUpdateStatusData,
 } from "@/api/fullConsole";
 import BotGitUpdatePanel from "@/components/BotGitUpdatePanel";
+import DiagnosticLogLink from "@/components/DiagnosticLogLink";
+import type { LogDiagnosticTopic } from "@/utils/logDiagnostics";
 import { releaseNotesToSafeHtml } from "@/utils/releaseNotesHtml";
 import { waitForUpdateApplyJob, type UpdateApplyCompletePayload } from "@/utils/updateApplyJobStream";
 import {
@@ -186,7 +188,7 @@ function UpdateReleaseNotesTrigger({
   );
 }
 
-type UpdateActionResult = { tone: "ok" | "warn" | "err"; text: string };
+type UpdateActionResult = { tone: "ok" | "warn" | "err"; text: string; occurredAt?: number };
 
 function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateActionResult; reload: boolean } {
   const tick = done.result?.tick;
@@ -201,6 +203,7 @@ function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateA
     return {
       result: {
         tone: partial ? "warn" : "ok",
+        occurredAt: partial ? Date.now() : undefined,
         text: partial
           ? `部分更新成功${names ? `：${names}` : ""}。请查看各项目的更新结果。`
           : (names ? `已更新：${names}` : done.message || "已自动更新"),
@@ -211,16 +214,17 @@ function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateA
   if (state === "up_to_date") return { result: { tone: "ok", text: done.message || "本轮没有可应用的更新。" }, reload: false };
   if (state === "skipped") return { result: { tone: "warn", text: done.message || "本轮已跳过：更新未开启或当前不可用。" }, reload: false };
   return {
-    result: { tone: "err", text: tick?.error || done.result?.last_error || done.message || "自动更新失败，请重试。" },
+    result: { tone: "err", text: tick?.error || done.result?.last_error || done.message || "自动更新失败，请重试。", occurredAt: Date.now() },
     reload: false,
   };
 }
 
-function UpdateActionFeedback({ result }: { result: UpdateActionResult | null }) {
+function UpdateActionFeedback({ result, topic }: { result: UpdateActionResult | null; topic: LogDiagnosticTopic }) {
   return result ? (
-    <p className={`alert alert--${result.tone} m-0`} role={result.tone === "err" ? "alert" : "status"}>
-      {result.text}
-    </p>
+    <div className={`alert alert--${result.tone} m-0`}>
+      <p role={result.tone === "err" ? "alert" : "status"}>{result.text}</p>
+      {result.occurredAt ? <DiagnosticLogLink topic={topic} at={result.occurredAt} /> : null}
+    </div>
   ) : null;
 }
 
@@ -333,6 +337,7 @@ export default function UpdatePage() {
   const [webActionResult, setWebActionResult] = useState<UpdateActionResult | null>(null);
   const [autoActionResult, setAutoActionResult] = useState<UpdateActionResult | null>(null);
   const [err, setErr] = useState("");
+  const [botLogAt, setBotLogAt] = useState<{ at: number; message: string } | null>(null);
   const [gitMirrorOpen, setGitMirrorOpen] = useState(false);
   const [ghTokenInput, setGhTokenInput] = useState("");
   const [ghTokenHadValue, setGhTokenHadValue] = useState(false);
@@ -587,10 +592,11 @@ export default function UpdatePage() {
           return;
         }
         const detail = (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试。";
-        if (kind === "web") setWebActionResult({ tone: "err", text: detail });
-        else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail });
+        if (kind === "web") setWebActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
+        else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else {
           setErr(detail);
+          setBotLogAt({ at: Date.now(), message: detail });
           pushConsoleToast(detail, "err");
         }
         setApplyKind(null);
@@ -849,7 +855,7 @@ export default function UpdatePage() {
         return;
       }
       const detail = e == null ? "" : axiosErrorDetail(e);
-      setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试。" });
+      setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试。", occurredAt: Date.now() });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -926,7 +932,7 @@ export default function UpdatePage() {
         return;
       }
       const detail = e == null ? "" : axiosErrorDetail(e);
-      setWebActionResult({ tone: "err", text: detail || "WebUI 更新失败，请重试。" });
+      setWebActionResult({ tone: "err", text: detail || "WebUI 更新失败，请重试。", occurredAt: Date.now() });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -948,6 +954,7 @@ export default function UpdatePage() {
     setApplyPercent(1);
     setApplyHint("排队中…");
     setErr("");
+    setBotLogAt(null);
     setMsg("");
     try {
       const started = await postBotGitApply(opts);
@@ -989,6 +996,7 @@ export default function UpdatePage() {
             ? e.message
             : axiosErrorDetail(e);
       setErr(detail);
+      setBotLogAt({ at: Date.now(), message: detail });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -1026,7 +1034,10 @@ export default function UpdatePage() {
 
   return (
     <div className="update-page console-hub-page">
-      {err ? <div className="alert alert--err">{err}</div> : null}
+      {err ? <div className="alert alert--err">
+        <p role="alert">{err}</p>
+        {botLogAt && botLogAt.message === err ? <DiagnosticLogLink topic="bot" at={botLogAt.at} /> : null}
+      </div> : null}
       {msg ? <div className="alert alert--ok">{msg}</div> : null}
 
       <PageMasthead
@@ -1117,7 +1128,7 @@ export default function UpdatePage() {
                 {applyKind === "web" ? (
                   <UpdateApplyProgress label={applyHint || "正在下载并应用 WebUI 更新…"} percent={applyPercent} />
                 ) : null}
-                <UpdateActionFeedback result={webActionResult} />
+                <UpdateActionFeedback result={webActionResult} topic="webui" />
               </div>
             ) : null}
 
@@ -1551,7 +1562,7 @@ export default function UpdatePage() {
               {applyKind === "auto" ? (
                 <UpdateApplyProgress label={applyHint || "正在检查并应用自动更新…"} percent={applyPercent} />
               ) : null}
-              <UpdateActionFeedback result={autoActionResult} />
+              <UpdateActionFeedback result={autoActionResult} topic="auto" />
             </div>
           </CardContent>
         </Card>

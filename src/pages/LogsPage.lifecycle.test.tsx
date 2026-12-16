@@ -278,3 +278,24 @@ it("resumes through a real reconnect after the server resets its event sequence"
     setTimeoutSpy.mockRestore();
   }
 });
+
+it("opens matching diagnostics across sources and restores the ordinary log view when cleared", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue({
+    ...logs("all"),
+    entries: [
+      { id: 21, time: "2026-12-16T06:43:59Z", level: "error", scope: "worker-1/update_api", message: "匹配：WebUI 更新失败" },
+      { id: 22, time: "2026-12-16T06:20:00Z", level: "error", scope: "hub/update_api", message: "过早：WebUI 更新失败" },
+      { id: 23, time: "2026-12-16T06:44:00Z", level: "warn", scope: "hub/webui_auto_update", message: "无关：自动更新失败" },
+    ],
+  });
+  const at = new Date("2026-12-16T06:44:00Z").getTime() / 1000;
+  render(<MemoryRouter initialEntries={[`/logs?diagnostic=webui&at=${at}`]}><LogsPage /></MemoryRouter>);
+  expect(await screen.findByText("WebUI 更新相关日志")).not.toBeNull();
+  expect(await screen.findByText("匹配：WebUI 更新失败")).not.toBeNull();
+  expect(screen.queryByText("过早：WebUI 更新失败")).toBeNull();
+  expect(screen.queryByText("无关：自动更新失败")).toBeNull();
+  expect(api.openLogsEventSource.mock.calls.some(([scope, source]) => scope === "all" && source === "all")).toBe(true);
+  await user.click(screen.getByRole("link", { name: "退出诊断筛选" }));
+  await waitFor(() => expect(screen.queryByText("WebUI 更新相关日志")).toBeNull());
+});
