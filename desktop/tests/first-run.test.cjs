@@ -4,7 +4,7 @@ const path = require("node:path");
 const test = require("node:test");
 const { resolveConfig } = require("../lib/config.cjs");
 const {
-  canOfferSetup, installedWindows, scrubSetupLog, trustedSetupSender, validateSetupChoice,
+  canOfferSetup, installedWindows, scrubSetupLog, setupStatus, trustedSetupSender, validateSetupChoice,
 } = require("../lib/first-run.cjs");
 
 test("setup only shipped to packaged, installed Windows", () => {
@@ -53,4 +53,15 @@ test("DB validation chooses engine ports, rejects malformed data, and masks secr
   }
   assert.equal(scrubSetupLog(`${password} ${encodeURIComponent(password)} ${JSON.stringify(password).slice(1,-1)}`, valid),
     "[已隐藏] [已隐藏] [已隐藏]");
+});
+
+test("setup reports the failed step and only exposes known, actionable errors", () => {
+  const sync = setupStatus("error", "dependencies", true, "EACCES");
+  assert.equal(sync.step, "dependencies");
+  assert.equal(sync.reuseConfig, true);
+  assert.match(sync.error, /Python/);
+  assert.doesNotMatch(sync.error, /EACCES/);
+  assert.match(setupStatus("error", "backend", false, "BACKEND_DIR_OCCUPIED").error, /未覆盖/);
+  assert.match(setupStatus("error", "backend", false, "SQLITE_UNSUPPORTED").error, /PostgreSQL/);
+  assert.equal(setupStatus("running", "backend", false).error, undefined);
 });

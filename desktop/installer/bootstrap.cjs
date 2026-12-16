@@ -677,6 +677,10 @@ async function syncProjectWithUv(uvPath, backendDir, { env = process.env, log = 
   log("Python 依赖安装完成");
 }
 
+function installFailure(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
 async function runInstall(options = {}) {
   const {
     platform = process.platform,
@@ -702,7 +706,7 @@ async function runInstall(options = {}) {
 
   const state = inspectExistingBackend(layout.backendDir);
   if (state === "unknown") {
-    throw new Error(
+    throw installFailure("BACKEND_DIR_OCCUPIED",
       `后端目录已有其他文件，拒绝覆盖：${layout.backendDir}。请先备份并移走该目录，或手动清理后重试。`,
     );
   }
@@ -716,7 +720,7 @@ async function runInstall(options = {}) {
     log(`检测到已有 Pallas-Bot 后端，保留现有文件、配置与数据：${layout.backendDir}`);
     if (writeInitialConfig) {
       if (dbChoice.backend === "sqlite" && !hasSqliteSupport(layout.backendDir)) {
-        throw new Error(
+        throw installFailure("SQLITE_UNSUPPORTED",
           "该 Pallas-Bot 后端尚未包含单机 SQLite 支持，无法写入 SQLite 配置；请选择 PostgreSQL/MongoDB 或更新后端目录",
         );
       }
@@ -748,7 +752,7 @@ async function runInstall(options = {}) {
         throw new Error("部署包内容缺少 pyproject.toml 与 pallas/ 目录，无法安装");
       }
       if (dbChoice.backend === "sqlite" && !fs.existsSync(path.join(root, "config", "pallas.toml")) && !hasSqliteSupport(root)) {
-        throw new Error(
+        throw installFailure("SQLITE_UNSUPPORTED",
           `Release [${release.tag}] 尚未包含单机 SQLite 后端（缺少 pallas/core/foundation/db/sqlite_storage.py）；` +
             "请发布包含该能力的版本，或用 PALLAS_BOT_VERSION 指定已包含的版本",
         );

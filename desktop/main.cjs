@@ -14,7 +14,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
-const { STAGES, canOfferSetup, installedWindows, scrubSetupLog, trustedSetupSender, validateSetupChoice } = require("./lib/first-run.cjs");
+const { canOfferSetup, installedWindows, scrubSetupLog, setupStatus, trustedSetupSender, validateSetupChoice } = require("./lib/first-run.cjs");
 const { createLogger, findUvBinary, resolveLayout, runInstall } = require("./installer/bootstrap.cjs");
 const { resolveConfig, updateSettingsFile } = require("./lib/config.cjs");
 const { createBackendManager } = require("./lib/backend.cjs");
@@ -586,7 +586,8 @@ function startFirstRun(event, input) {
 
   ++loadGeneration; // Pause normal backend detection/start while setup changes local files.
   trayMenuDirty = true;
-  setSetup({ phase: "running", stage: "正在确认控制台连接", reuseConfig });
+  let stage = "connection";
+  setSetup(setupStatus("running", stage, reuseConfig));
   setupTask = (async () => {
     let resume = false;
     try {
@@ -604,7 +605,10 @@ function startFirstRun(event, input) {
         layout: installLayout,
         dbChoice: choice,
         log: (line) => logger(scrubSetupLog(line, choice)),
-        onStage: (stage) => setSetup({ phase: "running", stage: STAGES[stage], reuseConfig }),
+        onStage: (next) => {
+          stage = next;
+          setSetup(setupStatus("running", stage, reuseConfig));
+        },
       });
       fs.rmSync(pendingPath, { force: true });
       config.backendCwd = result.backendDir;
@@ -618,8 +622,9 @@ function startFirstRun(event, input) {
       return { ok: true };
     } catch (error) {
       createLogger(installLayout.logFile)(scrubSetupLog(error?.message || error, choice));
-      setSetup({ phase: "error", reuseConfig: Boolean(defaultConfigExists()) });
-      return { ok: false, error: "本地环境准备失败。请检查网络或权限，打开日志查看详情后重试。" };
+      const failure = setupStatus("error", stage, Boolean(defaultConfigExists()), error?.code);
+      setSetup(failure);
+      return { ok: false, error: failure.error };
     } finally {
       setupTask = null;
       trayMenuDirty = true;
@@ -649,10 +654,16 @@ function registerIpcHandlers() {
   });
   ipcMain.handle("desktop:restart-backend", () => restartBackend());
   ipcMain.handle("desktop:select-backend-dir", () => chooseBackendDir());
-  ipcMain.handle("desktop:open-logs", () => {
-    fs.mkdirSync(logDir, { recursive: true });
-    void shell.openPath(logDir);
-    return logDir;
+  ipcMain.handle("desktop:open-logs", async () => {
+    try {
+      fs.mkdirSync(logDir, { recursive: true });
+      const error = await shell.openPath(logDir);
+      if (!error) return { ok: true };
+      log(`unable to open logs: ${error}`);
+    } catch (error) {
+      log(`unable to open logs: ${error?.message || error}`);
+    }
+    return { ok: false, error: "无法打开日志目录。请检查系统文件管理器或目录权限。" };
   });
   ipcMain.handle("desktop:quit", () => {
     if (setupTask) return { ok: false, error: "请等待首次设置完成。" };
