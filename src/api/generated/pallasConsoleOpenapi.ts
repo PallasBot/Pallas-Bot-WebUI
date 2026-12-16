@@ -700,6 +700,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/common-config/llm/persona/sticker-labels/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sticker Catalog Get */
+        get: operations["_sticker_catalog_get_pallas_api_common_config_llm_persona_sticker_labels_items_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/common-config/llm/persona/sticker-labels/items/{content_hash}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Sticker Catalog Preview Get */
+        get: operations["_sticker_catalog_preview_get_pallas_api_common_config_llm_persona_sticker_labels_items__content_hash__preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/llm/persona/sticker-labels/manage": {
         parameters: {
             query?: never;
@@ -7550,6 +7584,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[_StickerCatalogData] */
+        _ApiOkResponse__StickerCatalogData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_StickerCatalogData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[_StickerLabelOverviewData] */
         _ApiOkResponse__StickerLabelOverviewData_: {
             /**
@@ -9575,6 +9621,43 @@ export interface components {
             /** Queue Load Hint */
             queue_load_hint?: string | null;
         };
+        /** _StickerCatalogData */
+        _StickerCatalogData: {
+            /** Items */
+            items: components["schemas"]["_StickerCatalogItemData"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /** _StickerCatalogItemData */
+        _StickerCatalogItemData: {
+            /** Content Hash */
+            content_hash: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "sticker" | "not_sticker";
+            /** Description */
+            description: string;
+            /** Emotions */
+            emotions: string[];
+            /** Actions */
+            actions: string[];
+            /** Tones */
+            tones: string[];
+            /** Usage */
+            usage: string[];
+            /** Avoid */
+            avoid: string[];
+            /** Confidence */
+            confidence: number;
+            /** Updated At */
+            updated_at: number;
+            /** Needs Review */
+            needs_review: boolean;
+            /** Has Preview */
+            has_preview: boolean;
+        };
         /** _StickerLabelClearBody */
         _StickerLabelClearBody: {
             /**
@@ -11596,6 +11679,80 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse__StickerLabelOverviewData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _sticker_catalog_get_pallas_api_common_config_llm_persona_sticker_labels_items_get: {
+        parameters: {
+            query?: {
+                status?: "review" | "sticker" | "not_sticker" | "all";
+                q?: string;
+                limit?: number;
+                offset?: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__StickerCatalogData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _sticker_catalog_preview_get_pallas_api_common_config_llm_persona_sticker_labels_items__content_hash__preview_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                content_hash: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": string;
                 };
             };
             /** @description Validation Error */

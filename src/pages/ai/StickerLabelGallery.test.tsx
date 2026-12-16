@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import StickerLabelGallery from "./StickerLabelGallery";
+
+const api = vi.hoisted(() => ({ items: vi.fn(), preview: vi.fn(), manage: vi.fn() }));
+vi.mock("@/api/stickerLabels", () => ({
+  fetchStickerLabelItems: api.items,
+  fetchStickerLabelPreview: api.preview,
+}));
+
+vi.mock("@/api/console", () => ({ postLlmStickerLabelManage: api.manage }));
+
+const item = {
+  content_hash: "a".repeat(64), kind: "sticker", description: "表示赞同", confidence: 0.78,
+  needs_review: true, has_preview: false, emotions: ["高兴"], usage: ["庆祝进度"],
+};
+
+beforeEach(() => {
+  api.items.mockReset();
+  api.preview.mockReset();
+  api.manage.mockReset().mockResolvedValue({ cleared: true });
+  api.items.mockResolvedValue({ items: [item], has_more: true });
+});
+afterEach(cleanup);
+
+function setup() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><StickerLabelGallery /></QueryClientProvider>);
+  return userEvent.setup();
+}
+
+it("shows the real label, leaves uncached pictures unavailable and exposes detail", async () => {
+  const user = setup();
+  const card = await screen.findByRole("button", { name: "查看标签：表示赞同" });
+  expect(card.textContent).toContain("78%");
+  expect(card.textContent).toContain("无可用预览");
+  expect(api.preview).not.toHaveBeenCalled();
+  await user.click(card);
+  const dialog = screen.getByRole("dialog");
+  expect(within(dialog).getByText("庆祝进度", { exact: false })).not.toBeNull();
+});
+
+it("sends only supported filters and resets pagination when searching", async () => {
+  const user = setup();
+  await user.click(await screen.findByRole("button", { name: "下一页" }));
+  await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
+    { status: "sticker", q: "", limit: 12, offset: 12 }, expect.anything(),
+  ));
+  await user.click(screen.getByRole("button", { name: "待复核" }));
+  await user.type(screen.getByRole("textbox", { name: "搜索表情标签" }), "赞同");
+  await user.click(screen.getByRole("button", { name: "搜索" }));
+  await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
+    { status: "review", q: "赞同", limit: 12, offset: 0 }, expect.anything(),
+  ));
+});
+
+it("clears only the chosen label after confirmation, without deleting an image", async () => {
+  const user = setup();
+  await user.click(await screen.findByRole("button", { name: "查看标签：表示赞同" }));
+  const dialog = screen.getByRole("dialog");
+  await user.click(within(dialog).getByRole("button", { name: "清除错误标注" }));
+  expect(within(dialog).getByText("只清除这张图的识别结果，不删除原图。牛牛之后仍可能重新标注。")).not.toBeNull();
+  expect(api.manage).not.toHaveBeenCalled();
+  await user.click(within(dialog).getByRole("button", { name: "确认清除" }));
+  await waitFor(() => expect(api.manage).toHaveBeenCalledExactlyOnceWith({
+    action: "clear", contentHash: item.content_hash,
+  }));
+});

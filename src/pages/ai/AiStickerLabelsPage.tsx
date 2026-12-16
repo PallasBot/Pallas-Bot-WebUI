@@ -8,6 +8,7 @@ import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import StickerLabelGallery from "./StickerLabelGallery";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
 const labelQueryKey = ["llm-sticker-label-overview"] as const;
@@ -160,10 +161,11 @@ export default function AiStickerLabelsPage() {
         responsiveActions
         hideLeadOnNarrow={false}
         title={<><Smile className="size-[1.1em] shrink-0" aria-hidden />表情标注</>}
-        description="查看表情识别结果和处理队列。标注全局共用，不随 Bot 或群切换。"
+        description="浏览表情的识别结果，查看自动标注进度。标注全局共用。"
         actions={<Button variant="outline" size="sm" icon={RefreshCw} iconMotion="spin"
           disabled={overview.isFetching || manage.isPending} onClick={() => void overview.refetch()}>刷新状态</Button>}
       />
+      <StickerLabelGallery />
       <Card className="shadow-none">
         <CardHeader>
           <CardTitle className="text-base">标注概览</CardTitle>
