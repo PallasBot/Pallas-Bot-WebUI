@@ -42,6 +42,7 @@ import AiConfigField from "@/components/ai/AiConfigField";
 import AiJobProgressBlock from "@/components/ai/AiJobProgressBlock";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
 import AiConfigSectionCard from "@/components/ai/AiConfigSectionCard";
+import MediaServiceOverview from "@/pages/media/MediaServiceOverview";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
@@ -62,7 +63,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { AI_ENTRY_PLUGIN_CONFIG_CHECK } from "@/config/aiEntrySemantics";
-import { AI_NCM_DEFAULTS, aiRuntimeLayoutLabel } from "@/config/aiConstants";
+import { AI_NCM_DEFAULTS } from "@/config/aiConstants";
 import { clearActiveJob, getActiveJob, setActiveJob } from "@/utils/activeJobSession";
 import {
   InstallJobFailedError,
@@ -121,16 +122,17 @@ type SelectPanel = "service" | "assets" | "sing" | "tts" | "draw" | "ncm";
 
 const SELECT_OPTIONS: Array<{ value: SelectPanel; label: string; icon: LucideIcon; lead: string }> = [
   { value: "service", label: "媒体服务", icon: Server, lead: "安装、启停与连接。" },
-  { value: "assets", label: "媒体资产", icon: HardDrive, lead: "下载唱歌 / 语音所需的模型与素材。" },
+  { value: "assets", label: "媒体资产", icon: HardDrive, lead: "下载和管理模型、音色及素材。" },
   { value: "sing", label: "唱歌", icon: Music2, lead: "默认音色与音频映射。" },
-  { value: "tts", label: "牛牛说", icon: AudioLines, lead: "默认音色、语种与中译日。" },
-  { value: "draw", label: "画画", icon: Palette, lead: "设置画画网关，其他选项在插件配置里。" },
-  { value: "ncm", label: "网易云", icon: Cloud, lead: "短信登录与会话状态。" },
+  { value: "tts", label: "牛牛说", icon: AudioLines, lead: "音色、合成语种与翻译。" },
+  { value: "draw", label: "画画", icon: Palette, lead: "画画网关与插件设置。" },
+  { value: "ncm", label: "点歌", icon: Cloud, lead: "网易云账号与登录。" },
 ];
 
 const SELECT_OPTION_GROUPS: Array<{ label: string; values: SelectPanel[] }> = [
-  { label: "服务", values: ["service", "assets"] },
-  { label: "能力", values: ["sing", "tts", "draw", "ncm"] },
+  { label: "服务", values: ["service"] },
+  { label: "模型与素材", values: ["assets"] },
+  { label: "功能设置", values: ["sing", "tts", "draw", "ncm"] },
 ];
 
 const SELECT_BY_VALUE = new Map(SELECT_OPTIONS.map((item) => [item.value, item]));
@@ -1207,6 +1209,17 @@ export default function AiConfigMediaSection() {
       help={panelHelp}
       helpTitle={panelMeta.label}
     />
+    {panel === "service" ? (
+      <MediaServiceOverview
+        runtime={runtimeQ.data}
+        loading={runtimeQ.isPending}
+        error={runtimeQ.isError}
+        starting={awaitingRuntimeUp}
+        asset={SELECT_BY_VALUE.get("assets")!}
+        features={SELECT_OPTIONS.filter(({ value }) => value !== "service" && value !== "assets")}
+        onChoose={setPanel}
+      />
+    ) : null}
     {installMut.isPending || installFailTail ? (
       <AiJobProgressBlock
         label={installMut.isPending ? (installProgress || "安装中…") : "安装失败"}
@@ -1236,39 +1249,10 @@ export default function AiConfigMediaSection() {
             }
             bodyClassName="!grid-cols-1 gap-3"
           >
-            <div className="flex flex-wrap gap-2">
-              <Badge
-                variant={
-                  runtimeQ.data?.running
-                    ? "success"
-                    : awaitingRuntimeUp
-                      ? "warn"
-                      : "secondary"
-                }
-              >
-                {runtimeQ.data?.running
-                  ? "运行中"
-                  : awaitingRuntimeUp
-                    ? "启动中"
-                    : "未运行"}
-              </Badge>
-              <Badge variant="outline">{aiRuntimeLayoutLabel(runtimeLayout)}</Badge>
-              {inDocker ? <Badge variant="outline">Bot · Docker</Badge> : null}
-              <Badge variant={runtimeQ.data?.health?.ok ? "success" : "warn"}>
-                健康 {runtimeQ.data?.health?.ok ? "正常" : awaitingRuntimeUp ? "检查中" : "异常"}
-              </Badge>
-            </div>
-            {runtimeUnhealthy ? (
-              <p className="text-xs leading-snug text-amber-700 dark:text-amber-400">
-                进程仍在运行，但健康检查未通过。可尝试「启动（修复）」，也可手动重启。
-              </p>
-            ) : null}
-            <p className="break-all font-mono text-xs text-muted-foreground">
-              {runtimeQ.data?.ai_root || installQ.data?.ai_root || "—"}
-            </p>
+            {aiRootPath && <p className="break-all text-xs text-muted-foreground">安装目录：<code>{aiRootPath}</code></p>}
             {localInstallUi ? (
               <>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid gap-2 sm:grid-cols-2">
                   {INSTALL_SWITCHES.map((item) => {
                     const state = installSwitchState[item.key];
                     return (
@@ -1412,7 +1396,7 @@ export default function AiConfigMediaSection() {
                       <p className="text-[11px] leading-snug text-muted-foreground">
                         Docker / 跨机时把 Host 改成 Bot 容器名或可达地址；保存后会重启 media worker。
                       </p>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
                         <AiConfigField label="CALLBACK_HOST" description="AI 回调 Bot 的主机名">
                           <Input
                             value={callbackHost}
@@ -1470,7 +1454,7 @@ export default function AiConfigMediaSection() {
             }
             bodyClassName="!grid-cols-1 gap-3"
           >
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid gap-3 sm:grid-cols-2">
               <AiConfigField label="服务地址" description="例如 http://127.0.0.1:9099">
                 <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
               </AiConfigField>
