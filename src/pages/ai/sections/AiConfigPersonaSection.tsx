@@ -1,31 +1,28 @@
-import { Link, useLocation } from "react-router-dom";
+import { useState } from "react";
+import { Globe2, Users } from "lucide-react";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
-import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
-import ChromeTools from "@/components/ChromeTools";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import BasePromptGovernanceSection from "./BasePromptGovernanceSection";
+import GroupPersonaSection from "./GroupPersonaSection";
+import "./AiPersonaWorkspace.css";
 
 export default function AiConfigPersonaSection() {
-  const { pathname, search } = useLocation();
+  const [panel, setPanel] = useState("base");
+
   return (
-    <div className="console-panel-stack">
-      <BasePromptGovernanceSection />
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">群内人设</CardTitle>
-          <CardDescription>选择 Bot 和群后，可在回复诊断的人设阶段预览并编辑仅对该群生效的覆盖。</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <AiGovernanceScope>
-            <ChromeTools wrapOnNarrow>
-              <AiGovernanceScopeFields />
-            </ChromeTools>
-          </AiGovernanceScope>
-          <Link className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium"
-            to={aiWorkspaceLink("/ai/diagnostics", pathname, search)}>查看群内人设与回复流水线</Link>
-        </CardContent>
-      </Card>
-    </div>
+    <Tabs value={panel} onValueChange={setPanel} className="ai-persona-workspace">
+      <TabsList aria-label="人格配置范围" className="seg-tabs--accent ai-persona-workspace__tabs">
+        <TabsTrigger value="base"><Globe2 className="size-4" aria-hidden="true" />全局基础</TabsTrigger>
+        <TabsTrigger value="group"><Users className="size-4" aria-hidden="true" />群内人设</TabsTrigger>
+      </TabsList>
+      <TabsContent value="base" forceMount hidden={panel !== "base"}>
+        <BasePromptGovernanceSection />
+      </TabsContent>
+      <TabsContent value="group" forceMount hidden={panel !== "group"}>
+        <AiGovernanceScope>
+          <GroupPersonaSection visible={panel === "group"} />
+        </AiGovernanceScope>
+      </TabsContent>
+    </Tabs>
   );
 }

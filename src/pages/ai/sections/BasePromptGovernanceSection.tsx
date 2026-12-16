@@ -1,25 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { History, RotateCcw, Save, Trash2 } from "lucide-react";
+import { Globe2, History, RotateCcw, Save } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
-import {
-  fetchBasePromptPreview,
-  postBasePromptClear,
-  postBasePromptContent,
-  postBasePromptEnabled,
-  postBasePromptRestore,
-  postBasePromptSave,
-} from "@/api/console";
+import { postBasePromptClear, postBasePromptContent, postBasePromptEnabled, postBasePromptRestore, postBasePromptSave } from "@/api/console";
+import type { BasePromptOverrideData } from "@/api/pallasTypes";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
-import { Textarea } from "@/components/ui/textarea";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { PersonaPromptLayout, PersonaPromptOptions } from "./PersonaPromptLayout";
 
 type PromptMode = "append" | "replace";
+type Draft = { mode: PromptMode; text: string };
+type Action =
+  | { type: "save"; draft: Draft }
+  | { type: "enable"; enabled: boolean }
+  | { type: "restore"; id: string }
+  | { type: "clear" };
+
+const BASE_MODES = [
+  { value: "append", label: "追加规则", description: "保留内置，再加自定义内容" },
+  { value: "replace", label: "完整替换", description: "只使用下方的自定义内容" },
+] as const;
+const contentKey = ["base-prompt-content"];
 
 function formatUpdatedAt(value: string): string {
   const time = Date.parse(value);
@@ -29,188 +34,125 @@ function formatUpdatedAt(value: string): string {
 export default function BasePromptGovernanceSection() {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
-  const seededAt = useRef<string | null>(null);
-  const [mode, setMode] = useState<PromptMode>("append");
-  const [text, setText] = useState("");
-  const previewQ = useQuery({ queryKey: ["base-prompt-preview"], queryFn: fetchBasePromptPreview });
-  const contentQ = useQuery({ queryKey: ["base-prompt-content"], queryFn: postBasePromptContent });
-
-  useEffect(() => {
-    const data = contentQ.data;
-    if (!data || seededAt.current === data.updated_at) return;
-    seededAt.current = data.updated_at;
-    setMode(data.mode === "replace" ? "replace" : "append");
-    setText(data.text);
-  }, [contentQ.data]);
-
-  const refresh = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["base-prompt-preview"] }),
-      qc.invalidateQueries({ queryKey: ["base-prompt-content"] }),
-      qc.invalidateQueries({ queryKey: ["llm-persona-export"] }),
-    ]);
-  };
-  const saveMut = useMutation({
-    mutationFn: () => postBasePromptSave({ mode, text }),
-    onSuccess: async (data) => {
-      seededAt.current = data.updated_at;
-      pushConsoleToast("基础提示词已保存", "ok");
-      await refresh();
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
-  const enabledMut = useMutation({
-    mutationFn: (enabled: boolean) => postBasePromptEnabled(enabled),
-    onSuccess: async () => {
-      pushConsoleToast("基础提示词状态已更新", "ok");
-      await refresh();
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
-  const restoreMut = useMutation({
-    mutationFn: (versionId: string) => postBasePromptRestore(versionId),
-    onSuccess: async (data) => {
-      seededAt.current = data.updated_at;
-      setMode(data.mode);
-      setText(data.text);
-      pushConsoleToast("已恢复历史版本", "ok");
-      await refresh();
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
-  const clearMut = useMutation({
-    mutationFn: postBasePromptClear,
-    onSuccess: async () => {
-      seededAt.current = null;
-      setMode("append");
-      setText("");
-      pushConsoleToast("已恢复纯内置基础提示词", "ok");
-      await refresh();
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
-
+  const [local, setLocal] = useState<Draft | null>(null);
+  const contentQ = useQuery({ queryKey: contentKey, queryFn: postBasePromptContent });
   const data = contentQ.data;
-  const busy = saveMut.isPending || enabledMut.isPending || restoreMut.isPending || clearMut.isPending;
-  const active = data?.enabled ?? previewQ.data?.enabled ?? false;
-  const builtinUpdated = data?.builtin_updated ?? previewQ.data?.builtin_updated ?? false;
+  const stored: Draft = { mode: data?.mode === "replace" ? "replace" : "append", text: data?.text ?? "" };
+  const draft = local ?? stored;
+  const dirty = draft.mode !== stored.mode || draft.text !== stored.text;
+  const active = data?.enabled ?? false;
   const versions = data?.versions ?? [];
-  const renderedPreview = mode === "append"
-    ? `内置基础提示词\n\n${text.trim() || "（未填写追加规则）"}`
-    : text || "（替换文本为空）";
+
+  const mutation = useMutation({
+    mutationFn: async (action: Action): Promise<BasePromptOverrideData | undefined> => {
+      switch (action.type) {
+        case "save": return postBasePromptSave(action.draft);
+        case "enable": return postBasePromptEnabled(action.enabled);
+        case "restore": return postBasePromptRestore(action.id);
+        case "clear": await postBasePromptClear(); return undefined;
+      }
+    },
+    onSuccess: async (result, action) => {
+      const message = {
+        save: "基础提示词已保存",
+        enable: "基础提示词状态已更新",
+        restore: "已恢复历史版本",
+        clear: "已恢复纯内置基础提示词",
+      }[action.type];
+      if (result) qc.setQueryData(contentKey, result);
+      pushConsoleToast(message, "ok");
+      await Promise.all([
+        ...(result ? [] : [qc.invalidateQueries({ queryKey: contentKey })]),
+        qc.invalidateQueries({ queryKey: ["base-prompt-preview"] }),
+        qc.invalidateQueries({ queryKey: ["prompt-preview"] }),
+        qc.invalidateQueries({ queryKey: ["llm-persona-export"] }),
+      ]);
+      if (action.type !== "enable") setLocal(null);
+    },
+    onError: (error) => pushConsoleToast(axiosErrorDetail(error) || "基础提示词更新失败", "err"),
+  });
+  const busy = mutation.isPending;
 
   const save = async () => {
-    if (mode !== "replace") {
-      void saveMut.mutateAsync();
-      return;
-    }
-    if (await confirm({
+    if (draft.mode === "replace" && !await confirm({
       title: "替换基础提示词",
-      subtitle: "替换模式会忽略内置基础提示词，后续内置更新不会自动写入当前文本。",
+      subtitle: "保存并启用后，所有由基础提示词生成的人设将不再使用内置基线。",
       warnings: ["可通过历史版本或恢复纯内置撤销。"],
       confirmLabel: "保存替换文本",
-    })) {
-      void saveMut.mutateAsync();
-    }
+    })) return;
+    mutation.mutate({ type: "save", draft });
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-base">基础提示词</CardTitle>
-        <CardDescription>内置基线保持只读；可追加规则或完整替换。</CardDescription>
+    <Card className="ai-persona-card">
+      <CardHeader className="ai-persona-card__header">
+        <div className="min-w-0 space-y-1">
+          <CardTitle className="flex items-center gap-2"><Globe2 className="size-4" aria-hidden="true" />基础提示词</CardTitle>
+          <CardDescription>定义牛牛的默认设定，供没有替换这段人设的对话使用。</CardDescription>
+        </div>
+        {data && <span className="ai-persona-status">当前 · {active ? "自定义已启用" : "使用内置"}</span>}
       </CardHeader>
-      <CardContent>
-        <StateBlock loading={previewQ.isLoading || contentQ.isLoading} error={contentQ.error || previewQ.error}>
-          <div className="space-y-4">
+      <CardContent className="ai-persona-card__body">
+        <StateBlock loading={contentQ.isLoading} error={!data && contentQ.error}>
+          <div className="ai-persona-setting">
+            <div className="space-y-1">
+              <div className="text-sm font-semibold">启用自定义</div>
+              <p className="text-xs text-muted-foreground" id="base-prompt-toggle-hint">
+                关闭后使用内置基础提示词，不删除已保存的内容；保存新内容会自动启用。
+              </p>
+            </div>
+            <Switch checked={active} disabled={!data?.updated_at || busy} aria-label="启用自定义基础提示词"
+              aria-describedby="base-prompt-toggle-hint" onCheckedChange={(enabled) => mutation.mutate({ type: "enable", enabled })} />
+          </div>
+          {data?.builtin_updated && <p className="text-sm text-muted-foreground">内置提示词已有更新，建议检查自定义内容是否仍合适。</p>}
+          <PersonaPromptOptions title="应用方式" options={BASE_MODES} value={draft.mode}
+            onChange={(mode) => setLocal({ ...draft, mode })} disabled={busy} />
+          <PersonaPromptLayout fieldLabel="自定义基础提示词" fieldHint="在这里写全局都适用的角色设定和语气规则。"
+            value={draft.text} onChange={(text) => setLocal({ ...draft, text })} disabled={busy}
+            placeholder={draft.mode === "append" ? "例如：先给结论，再用一两句话补充。" : "输入完整的基础提示词。"}
+            previewTitle="草稿组合预览" previewHint="只展示保存后的组合顺序，不是已生效的提示词。"
+            preview={<>
+              {draft.mode === "append" && <div className="ai-persona-baseline">
+                <strong className="text-sm">内置基础提示词</strong>
+                <span className="text-xs text-muted-foreground">内置正文不在这里展开</span>
+              </div>}
+              {draft.text.trim() ? <pre>{draft.text}</pre> : <p className="text-muted-foreground">尚未填写自定义内容</p>}
+            </>} />
+          <div className="ai-persona-footer">
+            <span className="text-xs text-muted-foreground" role="status">
+              {dirty ? "更改未保存" : data?.updated_at ? `上次保存 · ${formatUpdatedAt(data.updated_at)}` : "尚未保存自定义"}
+            </span>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={active ? "success" : "muted"}>{active ? "自定义生效" : "使用内置"}</Badge>
-              {builtinUpdated ? <Badge variant="outline">内置基线有更新</Badge> : null}
-              {data?.updated_at ? <span className="text-xs text-muted-foreground">最近保存：{formatUpdatedAt(data.updated_at)}</span> : null}
-              <label className="ml-auto flex items-center gap-2 text-sm">
-                启用自定义
-                <Switch checked={active} disabled={!data || busy} onCheckedChange={(checked) => void enabledMut.mutateAsync(checked)} />
-              </label>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2">
-              {(["append", "replace"] as const).map((value) => (
-                <label key={value} className="flex min-h-10 items-center justify-between gap-2 rounded-pallas-md border px-3 text-sm">
-                  <span>{value === "append" ? "追加到内置基线后" : "完整替换内置基线"}</span>
-                  <input
-                    type="radio"
-                    name="base-prompt-mode"
-                    checked={mode === value}
-                    disabled={busy}
-                    onChange={() => setMode(value)}
-                  />
-                </label>
-              ))}
-            </div>
-
-            <Textarea
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              disabled={busy}
-              className="min-h-52 font-mono text-xs leading-relaxed"
-              placeholder={mode === "append" ? "追加给模型的规则" : "完整的 system prompt"}
-            />
-            <div className="rounded-pallas-md border bg-pallas-muted/30 p-3">
-              <div className="mb-1.5 text-xs font-medium text-muted-foreground">编译顺序预览</div>
-              <pre className="max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-xs leading-relaxed">{renderedPreview}</pre>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" icon={Save} disabled={busy} onClick={() => void save()}>保存</Button>
-              <Button
-                size="sm"
-                variant="outline"
-                icon={Trash2}
-                disabled={busy || !data}
-                onClick={() => void confirm({
-                  title: "恢复纯内置提示词",
-                  subtitle: "将删除当前自定义文本与历史版本，重新使用内置基础提示词。",
-                  warnings: ["此操作不能恢复。"],
-                  confirmLabel: "恢复纯内置",
-                }).then((accepted) => {
-                  if (accepted) void clearMut.mutateAsync();
-                })}
-              >
-                恢复纯内置
+              {dirty && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setLocal(null)}>放弃草稿</Button>}
+              <Button size="sm" icon={Save} disabled={!data || !dirty || (draft.mode === "replace" && !draft.text.trim()) || busy} onClick={() => void save()}>
+                {mutation.isPending && mutation.variables.type === "save" ? "保存中…" : "保存并启用"}
               </Button>
             </div>
-
-            {versions.length ? (
-              <section className="space-y-2 border-t pt-3" aria-label="基础提示词历史版本">
-                <div className="flex items-center gap-2 text-sm font-medium"><History className="size-4" />历史版本</div>
-                <div className="space-y-2">
-                  {versions.map((version) => (
-                    <div key={version.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-pallas-md border px-3 py-2 text-sm">
-                      <div className="min-w-0">
-                        <div className="truncate">{version.mode === "append" ? "追加" : "替换"} · {formatUpdatedAt(version.updated_at)}</div>
-                        <div className="truncate text-xs text-muted-foreground">{version.text}</div>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        icon={RotateCcw}
-                        disabled={busy}
-                        onClick={() => void confirm({
-                          title: "恢复历史版本",
-                          subtitle: "当前编辑内容将被该历史版本替换。",
-                          confirmLabel: "恢复版本",
-                        }).then((accepted) => {
-                          if (accepted) void restoreMut.mutateAsync(version.id);
-                        })}
-                      >
-                        恢复
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-              </section>
-            ) : null}
           </div>
+          {(data?.updated_at || versions.length > 0) && <details className="ai-persona-history">
+            <summary><History className="size-4" aria-hidden="true" />版本记录与恢复 <span className="text-xs text-muted-foreground">{versions.length} 个版本</span></summary>
+            <div className="space-y-3 pt-3">
+              {versions.map((version) => (
+                <div key={version.id} className="ai-persona-history__row">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium">{version.mode === "append" ? "追加" : "替换"} · {formatUpdatedAt(version.updated_at)}</div>
+                    <p className="truncate text-xs text-muted-foreground">{version.text}</p>
+                  </div>
+                  <Button size="sm" variant="outline" icon={RotateCcw} disabled={busy} onClick={() => void confirm({
+                    title: "恢复历史版本",
+                    subtitle: "将启用当前所选的历史版本，尚未保存的内容会被丢弃。",
+                    confirmLabel: "恢复版本",
+                  }).then((accepted) => { if (accepted) mutation.mutate({ type: "restore", id: version.id }); })}>恢复</Button>
+                </div>
+              ))}
+              <Button size="sm" variant="outline" disabled={busy} onClick={() => void confirm({
+                title: "恢复纯内置提示词",
+                subtitle: "将删除自定义文本与历史版本，重新使用内置基础提示词。",
+                warnings: ["此操作不能撤销。"],
+                confirmLabel: "恢复纯内置",
+              }).then((accepted) => { if (accepted) mutation.mutate({ type: "clear" }); })}>恢复纯内置</Button>
+            </div>
+          </details>}
         </StateBlock>
       </CardContent>
       {confirmDialog}

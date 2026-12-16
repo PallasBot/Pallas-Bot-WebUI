@@ -27,7 +27,7 @@ export const AI_CONFIG_SECTIONS: AiConfigSectionDef[] = [
   {
     id: "persona",
     label: "人格配置",
-    lead: "维护牛牛的基础提示词，并按 Bot 和群预览实际使用的人设。",
+    lead: "设置牛牛的默认人设，也可以为指定群聊单独调整。",
     icon: "sparkles",
   },
   {

@@ -513,6 +513,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/common-config/llm/persona/prompt-overrides/persona": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Llm Persona Prompt Override Delete */
+        delete: operations["_llm_persona_prompt_override_delete_pallas_api_common_config_llm_persona_prompt_overrides_persona_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/llm/persona/semantic-style-examples": {
         parameters: {
             query?: never;
@@ -7523,6 +7540,21 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[dict[str, _PromptOverrideBody]] */
+        _ApiOkResponse_dict_str___PromptOverrideBody__: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Data */
+            data: {
+                [key: string]: components["schemas"]["_PromptOverrideBody"];
+            };
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[list[PluginCatalogRow]] */
         _ApiOkResponse_list_PluginCatalogRow__: {
             /**
@@ -11075,6 +11107,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_persona_prompt_override_delete_pallas_api_common_config_llm_persona_prompt_overrides_persona_delete: {
+        parameters: {
+            query: {
+                bot_id: number;
+                group_id: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_dict_str___PromptOverrideBody__"];
                 };
             };
             /** @description Validation Error */
