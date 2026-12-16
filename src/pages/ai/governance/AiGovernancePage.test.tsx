@@ -58,10 +58,10 @@ describe("AiGovernancePage route", () => {
     vi.clearAllMocks();
   });
 
-  it("defaults to the pipeline tab and exposes no reply profile tab", async () => {
+  it("redirects the old governance URL to standalone reply diagnostics", async () => {
     renderRoute("/ai/governance");
 
-    expect(await screen.findByText("回复流水线", {}, { timeout: 5000 })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "回复诊断" }, { timeout: 5000 })).not.toBeNull();
     expect(screen.queryByRole("tab", { name: "回复画像" })).toBeNull();
   });
 

@@ -8,9 +8,9 @@ export const AI_ENTRY_RUNTIME = {
 } as const;
 
 export const AI_ENTRY_GOVERNANCE = {
-  label: "AI 治理",
-  shortLead: "修改、审核与清理指定 Bot 和群聊的回复资料。",
-  path: "/ai/governance",
+  label: "回复诊断",
+  shortLead: "查看指定 Bot 和群聊的回复流水线与提示词。",
+  path: "/ai/diagnostics",
 } as const;
 
 export const AI_ENTRY_SITE_GATEWAY_CHECK = {

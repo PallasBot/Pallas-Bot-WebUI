@@ -29,6 +29,8 @@ import {
 } from "@/api/fullConsole";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import ShareDistribution from "@/components/ai/ShareDistribution";
+import UsageShareBar from "@/components/ai/UsageShareBar";
+import { aggregateUsageRequests, groupUsageByTaskPurpose } from "@/utils/aiUsageDistribution";
 import AiUsageDistribution, { type UsageMetric } from "@/components/ai/AiUsageDistribution";
 import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import DateModeFilter from "@/components/DateModeFilter";
@@ -55,7 +57,6 @@ import {
   aggregateHistoryImages,
   aggregateHistoryImageRows,
   aggregateHistoryRag,
-  aggregateHistoryRoutes,
   aggregateHistorySpeak,
   aggregateHistoryTokenRows,
   aggregateHistoryTokens,
@@ -97,7 +98,7 @@ import {
 import { fetchLlmUsageLedgerCsv } from "@/api/consoleApi";
 import { fixedChartPalette } from "@/utils/chartTheme";
 import { countShareRows } from "@/utils/shareDistribution";
-import { labelLlmRoute, labelLlmTask } from "@/utils/aiHistoryLabels";
+import { labelLlmTask } from "@/utils/aiHistoryLabels";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import {
   aiBillingExportFilename,
@@ -125,7 +126,6 @@ const EMPTY_STICKER_VISION: LlmStickerVisionStats = {
   recent: [],
 };
 const TAB_OPTIONS = [
-  { value: "overview", label: "概览" },
   { value: "token", label: "用量" },
   { value: "cost", label: "费用" },
   { value: "rag", label: "检索" },
@@ -143,7 +143,7 @@ function readStoredTab(): StatsTab {
   } catch {
     /* ignore */
   }
-  return "overview";
+  return "token";
 }
 
 function RangeMetricCard({
@@ -554,11 +554,12 @@ function CallBreakdownTable({
   );
 }
 
-export default function AiStatisticsPage() {
+export default function AiStatisticsPage({ view }: { view: "overview" | "usage" }) {
   const qc = useQueryClient();
   const [start, setStart] = useState(todayIso());
   const [end, setEnd] = useState(todayIso());
-  const [activeTab, setActiveTab] = useState<StatsTab>(readStoredTab);
+  const [usageTab, setUsageTab] = useState<StatsTab>(readStoredTab);
+  const activeTab = view === "overview" ? "overview" : usageTab;
   const [usageMetric, setUsageMetric] = useState<UsageMetric>("token");
   const [tokenDimension, setTokenDimension] = useState<TokenBreakdownDimension>("by_task");
 
@@ -636,8 +637,8 @@ export default function AiStatisticsPage() {
     () => aggregateHistoryTools(historyRows, start, end),
     [end, historyRows, start],
   );
-  const selectedRoutes = useMemo(
-    () => aggregateHistoryRoutes(historyRows, start, end),
+  const taskRequestGroups = useMemo(
+    () => groupUsageByTaskPurpose(aggregateUsageRequests(historyRows, start, end, "by_task")),
     [end, historyRows, start],
   );
   const selectedRagDocs = useMemo(
@@ -833,23 +834,6 @@ export default function AiStatisticsPage() {
       8,
     ) as NamedSeriesInput[];
   }, [end, historyRows, start]);
-
-  const routeShareRows = useMemo(
-    () =>
-      Object.entries(selectedRoutes)
-        .map(([key, totalTokens]) => ({
-          key: labelLlmRoute(key),
-          totalTokens,
-          promptTokens: 0,
-          completionTokens: 0,
-          cacheReadTokens: 0,
-          cacheWriteTokens: 0,
-          costTotal: 0,
-        }))
-        .filter((r) => r.totalTokens > 0)
-        .sort((a, b) => b.totalTokens - a.totalTokens),
-    [selectedRoutes],
-  );
 
   const gateShareRows = useMemo(
     () =>
@@ -1089,8 +1073,8 @@ export default function AiStatisticsPage() {
   const onTabChange = useCallback((value: string) => {
     const next = TAB_OPTIONS.some((opt) => opt.value === value)
       ? (value as StatsTab)
-      : "overview";
-    setActiveTab(next);
+      : "token";
+    setUsageTab(next);
     try {
       sessionStorage.setItem(TAB_STORAGE_KEY, next);
     } catch {
@@ -1108,19 +1092,10 @@ export default function AiStatisticsPage() {
   const combinedCost = rangeCost.totalCost;
   const hasDrawInRange = rangeCost.hasImages;
 
-  return (
-    <SegTabs
-      value={activeTab}
-      onValueChange={onTabChange}
-      options={TAB_OPTIONS}
-      ariaLabel="AI 统计分类"
-      tone="accent"
-      className="min-w-0 space-y-3"
-      listClassName="ai-observation-statistics-tabs"
-    >
+  const content = (
       <StateBlock loading={loading} error={taskStatsQ.error}>
         {activeTab === "overview" ? (
-          <TabsContent value="overview" className="m-0 space-y-3">
+          <div className="space-y-3">
             <ObservationMetricBand
               title="运行概览"
               description={rangeLabel}
@@ -1139,7 +1114,7 @@ export default function AiStatisticsPage() {
                 { label: AI_TOKEN_METRIC_LABELS.cacheHitRate, value: `${rangeCacheHitRate.toFixed(1)}%` },
               ]}
             />
-            <StatsSectionLabel>用量趋势与回复路径</StatsSectionLabel>
+            <StatsSectionLabel>用量趋势与任务分布</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
               <Card>
                 <CardHeader className="p-3 sm:p-6">
@@ -1172,19 +1147,26 @@ export default function AiStatisticsPage() {
               <Card>
                 <CardHeader className="p-3 sm:p-6">
                   <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={Filter} />
-                    回复路径
+                    <PanelTitleIcon icon={Boxes} />
+                    模型任务
                   </CardTitle>
                   <CardDescription>
-                    实际发出的 AI 回复，按 @ 直出、别名感知、主动发言、续聊等来源拆分
+                    按模型负责的工作统计，例如对话回复、回复决策、会话摘要。不是按触发方式归类。
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                  <ShareDistribution
-                    rows={routeShareRows}
-                    emptyText="暂无路径数据"
-                    prefer="bars"
+                <CardContent className="space-y-3 p-3 pt-0 sm:p-6 sm:pt-0">
+                  <UsageShareBar
+                    rows={taskRequestGroups}
+                    groupLabel="任务组"
+                    totalLabel="模型请求"
+                    labelFor={(key) => key}
+                    formatValue={(count) => `${formatCompactNumber(count)} 次`}
+                    emptyText="当前区间没有可按任务拆分的模型请求记录。"
                   />
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-pallas-border/60 pt-3 text-sm">
+                    <span><span className="font-medium">工具调用</span><span className="ml-2 text-xs text-muted-foreground">单独统计，不计入模型请求</span></span>
+                    <span className="font-medium tabular-nums">{toolCalls > 0 ? `${formatCompactNumber(toolCalls)} 次` : "暂无记录"}</span>
+                  </div>
                 </CardContent>
               </Card>
             </div>
@@ -1282,7 +1264,7 @@ export default function AiStatisticsPage() {
                 />
               </div>
             </ObservationDetailGroup>
-          </TabsContent>
+          </div>
         ) : null}
 
         {activeTab === "token" ? (
@@ -2309,6 +2291,19 @@ export default function AiStatisticsPage() {
           </TabsContent>
         ) : null}
       </StateBlock>
+  );
+
+  return view === "overview" ? content : (
+    <SegTabs
+      value={usageTab}
+      onValueChange={onTabChange}
+      options={TAB_OPTIONS}
+      ariaLabel="AI 统计分类"
+      tone="accent"
+      className="min-w-0 space-y-3"
+      listClassName="ai-observation-statistics-tabs"
+    >
+      {content}
     </SegTabs>
   );
 }

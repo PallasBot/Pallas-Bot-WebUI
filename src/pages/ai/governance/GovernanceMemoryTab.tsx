@@ -1,14 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback, useDeferredValue, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Brain,
+  ChevronRight,
+  Database,
   Download,
-  FolderTree,
+  Ellipsis,
   GitBranch,
   GitBranchPlus,
   Globe,
   Layers,
-  ListChecks,
   MessageSquare,
   Network,
   Pencil,
@@ -22,6 +23,7 @@ import {
   TrendingUp,
   Undo2,
   Upload,
+  Wrench,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -61,6 +63,7 @@ import {
   postMemoryGraphTrashRestore,
   type MemoryCategory,
   type MemoryEpisode,
+  type MemoryGraphStats,
 } from "@/api/memoryGraphApi";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import MemoryForceGraph from "@/components/ai/MemoryForceGraph";
@@ -72,6 +75,13 @@ import { Button } from "@/components/ui/button";
 import CopyIconButton from "@/components/CopyIconButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -80,6 +90,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
@@ -95,7 +106,6 @@ function num(v: unknown, fallback = 0): number {
 type TabId =
   | "overview"
   | "graph"
-  | "search"
   | "episodes"
   | "entities"
   | "edges"
@@ -104,6 +114,59 @@ type TabId =
   | "import"
   | "scopes"
   | "preferences";
+
+const MEMORY_SECTIONS = [
+  {
+    label: "记忆查询", icon: Database,
+    tabs: [{ id: "episodes", label: "记忆查询" }],
+  },
+  {
+    label: "偏好与摘要", icon: Brain,
+    tabs: [{ id: "preferences", label: "偏好与摘要" }],
+  },
+  {
+    label: "知识图谱", icon: Network,
+    tabs: [
+      { id: "graph", label: "图谱视图" },
+      { id: "entities", label: "实体" },
+      { id: "edges", label: "关系" },
+      { id: "categories", label: "分类" },
+    ],
+  },
+  {
+    label: "数据维护", icon: Wrench,
+    tabs: [
+      { id: "overview", label: "分层与抽取" },
+      { id: "trash", label: "回收站" },
+      { id: "import", label: "导入与导出" },
+      { id: "scopes", label: "作用域" },
+    ],
+  },
+] as const satisfies ReadonlyArray<{
+  label: string;
+  icon: typeof Database;
+  tabs: ReadonlyArray<{ id: TabId; label: string }>;
+}>;
+
+const MEMORY_RECORD_TYPES = [
+  { id: "all", label: "全部记录" },
+  { id: "episodes", label: "记忆条目" },
+  { id: "entities", label: "实体" },
+  { id: "edges", label: "关系" },
+] as const;
+
+type MemoryRecordType = (typeof MEMORY_RECORD_TYPES)[number]["id"];
+
+type ReadableRecord = {
+  kind: string;
+  id: string;
+  title?: string;
+  content: string;
+  source?: string;
+  sourceGroup?: number;
+  time?: string;
+  keywords?: string;
+};
 
 function relativeTimeAgo(raw: string | number | null | undefined): string {
   if (!raw) return "";
@@ -154,11 +217,35 @@ function notifyErr(message: string) {
 
 /** 记忆治理：未指定群号时使用全局作用域。 */
 export default function GovernanceMemoryTab() {
+  const { scope } = useAiGovernanceScope();
+  const [tab, setTab] = useState<TabId>("episodes");
+  const bot = scope?.botId ?? 0;
+  const group = scope?.groupId ?? null;
+
+  if (bot <= 0) {
+    return <p className="text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
+  }
+  // Keep drafts, search results and pending dialogs isolated by Bot and group.
+  return <MemoryWorkspace key={`${bot}:${group ?? "global"}`} bot={bot} group={group} tab={tab} setTab={setTab} />;
+}
+
+function MemoryWorkspace({ bot, group, tab, setTab }: {
+  bot: number;
+  group: number | null;
+  tab: TabId;
+  setTab: (tab: TabId) => void;
+}) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
-  const { scope } = useAiGovernanceScope();
-  const [tab, setTab] = useState<TabId>("overview");
-  const [query, setQuery] = useState("");
+  const section = MEMORY_SECTIONS.find(({ tabs }) => tabs.some(({ id }) => id === tab)) ?? MEMORY_SECTIONS[0];
+  const [episodeQuery, setEpisodeQuery] = useState("");
+  const [entityQuery, setEntityQuery] = useState("");
+  const episodeFilter = useDeferredValue(episodeQuery.trim());
+  const entityFilter = useDeferredValue(entityQuery.trim());
+  const [recordType, setRecordType] = useState<MemoryRecordType>("episodes");
+  const [composeOpen, setComposeOpen] = useState(false);
+  const [openRecord, setOpenRecord] = useState<ReadableRecord | null>(null);
+  const recordTrigger = useRef<HTMLButtonElement | null>(null);
   const [draft, setDraft] = useState("");
   const [editingEpisode, setEditingEpisode] = useState<MemoryEpisode | null>(null);
   const [episodeDraft, setEpisodeDraft] = useState("");
@@ -174,40 +261,37 @@ export default function GovernanceMemoryTab() {
   const [edgeTarget, setEdgeTarget] = useState("");
   const [includeInvalidEdges, setIncludeInvalidEdges] = useState(false);
   const [searchHits, setSearchHits] = useState<{
-    episodes: { id: string; content: string }[];
+    query: string;
+    episodes: { id: string; content: string; source?: string; group_id?: number }[];
     entities: { id: string; name: string; summary?: string }[];
     edges: { id: string; fact: string }[];
   } | null>(null);
 
-  const bot = scope?.botId ?? 0;
-  const group = scope?.groupId ?? null;
-  const botReady = bot > 0;
-
   const statsQ = useQuery({
     queryKey: ["memory-graph-stats", bot || null, group],
-    enabled: botReady,
+    enabled: tab === "episodes" || tab === "overview" || tab === "categories",
     queryFn: () => fetchMemoryGraphStats({ botId: bot, groupId: group }),
   });
   const graphQ = useQuery({
     queryKey: ["memory-graph", bot || null, group],
-    enabled: botReady && (tab === "graph" || tab === "overview"),
+    enabled: tab === "graph",
     queryFn: () => fetchMemoryGraph({ botId: bot, groupId: group }),
   });
   const episodesQ = useQuery({
-    queryKey: ["memory-graph-episodes", bot || null, group, query],
-    enabled: botReady && tab === "episodes",
+    queryKey: ["memory-graph-episodes", bot, group, episodeFilter],
+    enabled: tab === "episodes" && recordType === "episodes",
     queryFn: () =>
-      fetchMemoryGraphEpisodes({ botId: bot, groupId: group, query, limit: 50 }),
+      fetchMemoryGraphEpisodes({ botId: bot, groupId: group, query: episodeFilter, limit: 50 }),
   });
   const entitiesQ = useQuery({
-    queryKey: ["memory-graph-entities", bot || null, group, query],
-    enabled: botReady && (tab === "entities" || tab === "edges"),
+    queryKey: ["memory-graph-entities", bot, group, tab === "entities" ? entityFilter : ""],
+    enabled: tab === "entities" || tab === "edges",
     queryFn: () =>
-      fetchMemoryGraphEntities({ botId: bot, groupId: group, query, limit: 80 }),
+      fetchMemoryGraphEntities({ botId: bot, groupId: group, query: tab === "entities" ? entityFilter : "", limit: 80 }),
   });
   const edgesQ = useQuery({
     queryKey: ["memory-graph-edges", bot || null, group, includeInvalidEdges],
-    enabled: botReady && tab === "edges",
+    enabled: tab === "edges",
     queryFn: () =>
       fetchMemoryGraphEdges({
         botId: bot,
@@ -218,27 +302,27 @@ export default function GovernanceMemoryTab() {
   });
   const scopesQ = useQuery({
     queryKey: ["memory-graph-scopes", bot || null],
-    enabled: botReady && tab === "scopes",
+    enabled: tab === "scopes",
     queryFn: () => fetchMemoryGraphScopes({ botId: bot }),
   });
   const categoriesQ = useQuery({
     queryKey: ["memory-graph-categories", bot || null, group],
-    enabled: botReady && (tab === "categories" || tab === "overview"),
+    enabled: tab === "categories" || tab === "overview",
     queryFn: () => fetchMemoryGraphCategories({ botId: bot, groupId: group, limit: 200 }),
   });
   const hierQ = useQuery({
     queryKey: ["memory-graph-hier", bot || null, group],
-    enabled: botReady && (tab === "overview" || tab === "categories"),
+    enabled: tab === "overview" || tab === "categories",
     queryFn: () => fetchMemoryGraphHierStatus({ botId: bot, groupId: group }),
   });
   const trashQ = useQuery({
     queryKey: ["memory-graph-trash", bot || null, group],
-    enabled: botReady && tab === "trash",
+    enabled: tab === "trash",
     queryFn: () => fetchMemoryGraphTrash({ botId: bot, groupId: group, limit: 100 }),
   });
   const prefsQ = useQuery({
     queryKey: ["conversation-kernel-memory-preferences", bot || null, group],
-    enabled: botReady && tab === "preferences",
+    enabled: tab === "preferences",
     queryFn: () =>
       fetchConversationKernelMemoryPreferences({
         botId: bot,
@@ -247,7 +331,7 @@ export default function GovernanceMemoryTab() {
   });
   const midQ = useQuery({
     queryKey: ["conversation-kernel-mid-term", bot || null, group],
-    enabled: botReady && tab === "preferences",
+    enabled: tab === "preferences",
     queryFn: () =>
       fetchConversationKernelMidTerm({
         botId: bot,
@@ -277,7 +361,8 @@ export default function GovernanceMemoryTab() {
     mutationFn: postConversationKernelMemory,
     onSuccess: async () => {
       setDraft("");
-      notifyOk("已写入 Episode（群记忆）");
+      setComposeOpen(false);
+      notifyOk("已写入记忆条目");
       await invalidateGraph();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -377,8 +462,9 @@ export default function GovernanceMemoryTab() {
   });
   const searchM = useMutation({
     mutationFn: postMemoryGraphSearch,
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       setSearchHits({
+        query: variables.query,
         episodes: data.episodes,
         entities: data.entities,
         edges: data.edges,
@@ -491,73 +577,43 @@ export default function GovernanceMemoryTab() {
   const categories = categoriesQ.data?.items ?? [];
   const categoriesByLayer = groupCategoriesByLayer(categories);
   const trash = trashQ.data;
+  const matchingSearch = searchHits?.query === episodeQuery.trim() ? searchHits : null;
+  const scopeName = group == null ? "全局作用域" : `群 ${group}`;
+
+  function readRecord(record: ReadableRecord, trigger: HTMLButtonElement) {
+    recordTrigger.current = trigger;
+    setOpenRecord(record);
+  }
 
   return (
-    <div className="space-y-3">
-      {!botReady ? (
-        <p className="text-sm text-muted-foreground">请先选择 Bot QQ。</p>
-      ) : null}
-      {botReady && group == null ? (
-        <p className="text-sm text-muted-foreground">未指定群号时默认使用全局作用域。</p>
-      ) : null}
-
-      {botReady && (tab === "episodes" || tab === "entities" || tab === "search") ? (
-        <div className="relative min-w-[8rem] flex-1 basis-[8rem]">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <Input
-            type="search"
-            className={CHROME_SEARCH_INPUT}
-            placeholder="搜索记忆…"
-            aria-label="搜索记忆"
-            autoComplete="off"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-        </div>
-      ) : null}
-
-      <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="space-y-3">
-        <div className="ai-memory-page__tabs-scroll">
-          <TabsList className="seg-tabs--accent h-auto min-w-max flex-nowrap justify-start">
-            <TabsTrigger value="overview" className="gap-1">
-              <Brain className="size-3.5" /> 总览
-            </TabsTrigger>
-            <TabsTrigger value="graph" className="gap-1">
-              <Network className="size-3.5" /> 图谱
-            </TabsTrigger>
-            <TabsTrigger value="search" className="gap-1">
-              <Search className="size-3.5" /> 搜索
-            </TabsTrigger>
-            <TabsTrigger value="episodes" className="gap-1">
-              <MessageSquare className="size-3.5" /> 条目
-            </TabsTrigger>
-            <TabsTrigger value="entities" className="gap-1">
-              <FolderTree className="size-3.5" /> 实体
-            </TabsTrigger>
-            <TabsTrigger value="edges" className="gap-1">
-              <GitBranch className="size-3.5" /> 关系
-            </TabsTrigger>
-            <TabsTrigger value="categories" className="gap-1">
-              <Layers className="size-3.5" /> 分类
-            </TabsTrigger>
-            <TabsTrigger value="trash" className="gap-1">
-              <Trash2 className="size-3.5" /> 回收站
-            </TabsTrigger>
-            <TabsTrigger value="import" className="gap-1">
-              <Upload className="size-3.5" /> 导入
-            </TabsTrigger>
-            <TabsTrigger value="scopes" className="gap-1">
-              <Globe className="size-3.5" /> 作用域
-            </TabsTrigger>
-            <TabsTrigger value="preferences" className="gap-1">
-              <ListChecks className="size-3.5" /> 偏好
-            </TabsTrigger>
+    <div className="min-w-0 space-y-3">
+      <nav className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap" aria-label="记忆工作区">
+        {MEMORY_SECTIONS.map(({ label, icon: Icon, tabs }) => {
+          const selected = label === section.label;
+          return (
+            <Button
+              key={label}
+              id={`memory-section-${tabs[0].id}`}
+              type="button"
+              variant="outline"
+              className={`h-9 min-w-0 justify-center gap-1.5 px-1 sm:justify-start sm:gap-2 sm:px-3 ${selected ? "border-primary/40 bg-primary/10 text-primary" : "text-muted-foreground"}`}
+              aria-pressed={selected}
+              onClick={() => { if (!selected) setTab(tabs[0].id); }}
+            >
+              <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
+              {label}
+            </Button>
+          );
+        })}
+      </nav>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="min-w-0 space-y-3">
+        {section.tabs.length > 1 ? (
+          <TabsList aria-label={section.label} className="seg-tabs--accent flex h-auto w-full flex-wrap justify-start gap-0.5 sm:w-fit">
+            {section.tabs.map(({ id, label }) => (
+              <TabsTrigger key={id} value={id} className="px-2 sm:px-3">{label}</TabsTrigger>
+            ))}
           </TabsList>
-        </div>
+        ) : null}
 
         <TabsContent value="overview" className="space-y-3">
           <StateBlock loading={statsQ.isLoading} error={statsQ.error}>
@@ -606,15 +662,15 @@ export default function GovernanceMemoryTab() {
                   variant="outline"
                   icon={Sparkles}
                   iconMotion="scale"
-                  disabled={!botReady || extractM.isPending}
+                  disabled={extractM.isPending}
                   onClick={() => extractM.mutate({ botId: bot, groupId: group, limit: 20 })}
                 >
-                  LLM 抽取
+                  批量抽取最近条目
                 </Button>
                 <Button
                   size="sm"
                   icon={Layers}
-                  disabled={!botReady || hierRebuildM.isPending}
+                  disabled={hierRebuildM.isPending}
                   onClick={() => hierRebuildM.mutate({ botId: bot, groupId: group })}
                 >
                   重建分层
@@ -650,16 +706,29 @@ export default function GovernanceMemoryTab() {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">图谱预览</CardTitle>
-              <CardDescription>当前作用域的实体与关系。</CardDescription>
+              <CardTitle className="text-base">清空记忆条目</CardTitle>
+              <CardDescription>
+                删除{group == null ? "全局作用域" : `群 ${group}`}的记忆条目。图谱有独立清理入口。
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <StateBlock loading={graphQ.isLoading} error={graphQ.error}>
-                <MemoryForceGraph
-                  nodes={graphQ.data?.nodes ?? []}
-                  edges={graphQ.data?.edges ?? []}
-                />
-              </StateBlock>
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                icon={Trash2}
+                disabled={clearM.isPending}
+                onClick={async () => {
+                  if (await confirm({
+                    title: "清空记忆条目",
+                    subtitle: `清空${group == null ? "全局作用域" : `群 ${group}`}的记忆条目？`,
+                    warnings: ["此操作不可恢复。"],
+                    confirmLabel: "确认清空",
+                  })) clearM.mutate({ botId: bot, groupId: group });
+                }}
+              >
+                清空记忆条目
+              </Button>
             </CardContent>
           </Card>
         </TabsContent>
@@ -685,230 +754,221 @@ export default function GovernanceMemoryTab() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="search" className="space-y-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">记忆搜索</CardTitle>
-              <CardDescription>按关键词检索记忆条目、实体与关系。</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-wrap gap-2">
-                <Input
-                  className="min-w-[12rem] flex-1"
-                  placeholder="输入关键词"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-                <Button
-                  size="sm"
-                  icon={Search}
-                  disabled={!botReady || !query.trim() || searchM.isPending}
-                  onClick={() =>
-                    searchM.mutate({ botId: bot, groupId: group, query: query.trim() })
-                  }
-                >
-                  搜索
-                </Button>
-              </div>
-              {searchHits ? (
-                <div className="space-y-3 text-sm">
-                  <div>
-                    <div className="mb-1 text-xs text-muted-foreground">记忆条目</div>
-                    {searchHits.episodes.length ? (
-                      searchHits.episodes.map((e) => (
-                        <div key={e.id} className="rounded-pallas-md border px-2 py-1.5">
-                          <TruncatedText text={e.content} lines={2} />
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-muted-foreground">暂无匹配结果。</p>
-                    )}
-                  </div>
-                  <div>
-                    <div className="mb-1 text-xs text-muted-foreground">实体</div>
-                    {searchHits.entities.length ? (
-                      searchHits.entities.map((e) => (
-                        <div key={e.id} className="rounded-pallas-md border px-2 py-1.5">
-                          {e.name}
-                          {e.summary ? (
-                            <span className="text-muted-foreground"> · {e.summary}</span>
-                          ) : null}
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-muted-foreground">暂无匹配结果。</p>
-                    )}
-                  </div>
-                  <div>
-                    <div className="mb-1 text-xs text-muted-foreground">关系</div>
-                    {searchHits.edges.length ? (
-                      searchHits.edges.map((e) => (
-                        <div key={e.id} className="rounded-pallas-md border px-2 py-1.5">
-                          <TruncatedText text={e.fact} />
-                        </div>
-                      ))
-                    ) : (
-                      <p className="text-muted-foreground">暂无匹配结果。</p>
-                    )}
-                  </div>
+        <TabsContent value="episodes" role="region" aria-labelledby="memory-section-episodes" tabIndex={-1} className="ai-memory-workbench">
+          <Card className="min-w-0 overflow-hidden shadow-none">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b p-4 sm:p-5">
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle className="text-base">记忆条目</CardTitle>
+                  {group == null ? <span className="rounded-pallas-sm border px-1.5 py-0.5 text-xs text-muted-foreground">全局</span> : null}
                 </div>
-              ) : null}
-            </CardContent>
-          </Card>
-        </TabsContent>
-
-        <TabsContent value="episodes" className="space-y-3">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">写入记忆</CardTitle>
-              <CardDescription>手动追加一条群记忆条目。</CardDescription>
+                <CardDescription className="mt-1">
+                  查关键词，或切换类型查实体和关系。
+                </CardDescription>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                icon={Plus}
+                aria-expanded={composeOpen}
+                aria-controls="memory-episode-compose"
+                onClick={() => setComposeOpen(!composeOpen)}
+              >
+                {composeOpen ? "收起" : "写入记忆"}
+              </Button>
             </CardHeader>
-            <CardContent className="space-y-3">
+            <div id="memory-episode-compose" hidden={!composeOpen} className="space-y-2 border-b p-4 sm:p-5">
+              <Label htmlFor="memory-episode-draft">记忆内容</Label>
+              <p className="text-xs text-muted-foreground">写入范围：{scopeName}</p>
               <Textarea
+                id="memory-episode-draft"
                 value={draft}
                 onChange={(e) => setDraft(e.target.value)}
-                placeholder="新建群内旧事…"
+                placeholder="记录一条长期记忆…"
                 rows={3}
               />
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  size="sm"
-                  icon={Save}
-                  disabled={!botReady || !draft.trim() || createEpisodeM.isPending}
-                  onClick={() =>
-                    createEpisodeM.mutate({
-                      botId: bot,
-                      groupId: group,
-                      content: draft.trim(),
-                    })
-                  }
-                >
-                  保存
+              <Button
+                type="button"
+                size="sm"
+                icon={Save}
+                disabled={!draft.trim() || createEpisodeM.isPending}
+                onClick={() => createEpisodeM.mutate({ botId: bot, groupId: group, content: draft.trim() })}
+              >
+                保存
+              </Button>
+            </div>
+            <form
+              className="flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5"
+              aria-label="记忆查询"
+              role="search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                if (recordType !== "episodes" && episodeQuery.trim() && !searchM.isPending) {
+                  searchM.mutate({ botId: bot, groupId: group, query: episodeQuery.trim() });
+                }
+              }}
+            >
+              <MemorySearchField
+                label={recordType === "episodes" ? "筛选记忆条目" : "跨类型搜索关键词"}
+                query={episodeQuery}
+                onChange={(query) => {
+                  setEpisodeQuery(query);
+                  if (searchM.isError) searchM.reset();
+                }}
+              />
+              <MemoryRecordSelect value={recordType} onChange={setRecordType} />
+              {recordType !== "episodes" ? (
+                <Button type="submit" size="sm" icon={Search} disabled={!episodeQuery.trim() || searchM.isPending}>
+                  查询
                 </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  icon={Sparkles}
-                  iconMotion="scale"
-                  disabled={!botReady || extractM.isPending}
-                  onClick={() => extractM.mutate({ botId: bot, groupId: group, limit: 20 })}
-                >
-                  批量抽取最近记忆条目
-                </Button>
-                <Button
-                  size="sm"
-                  variant="destructive"
-                  icon={Trash2}
-                  disabled={!botReady || clearM.isPending}
-                  onClick={() => clearM.mutate({ botId: bot, groupId: group })}
-                >
-                  清空范围
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">记忆条目</CardTitle>
-              <CardDescription>当前作用域下的群记忆片段。</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <StateBlock loading={episodesQ.isLoading} error={episodesQ.error}>
-                <div className="max-h-[28rem] space-y-2 overflow-auto">
-                  {episodes.map((item) => (
-                    <div key={item.id} className="rounded-pallas-md border px-3 py-2 text-sm">
-                      <p className="min-w-0">
-                        <TruncatedText text={item.content} lines={2} />
+              ) : null}
+            </form>
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b bg-pallas-muted/20 px-4 py-2 text-xs text-muted-foreground sm:px-5">
+              <span className="font-medium text-foreground">查询结果</span>
+              <span role="status">
+                {recordType === "episodes"
+                  ? episodesQ.isFetching ? "正在读取…" : episodesQ.isError ? "暂时无法读取" : `显示 ${episodes.length} 条 · 单次最多 50 条`
+                  : searchM.isPending ? "正在搜索…" : matchingSearch ? "仅显示所选记录类型" : "输入关键词后查询"}
+              </span>
+            </div>
+            <CardContent className="p-0">
+              {recordType !== "episodes" ? (
+                <StateBlock loading={searchM.isPending} error={searchM.error}>
+                  {matchingSearch ? (
+                    <div className="space-y-3 p-4 text-sm sm:p-5">
+                      <p className="break-words text-xs text-muted-foreground">
+                        “{matchingSearch.query}”的搜索结果
                       </p>
-                      <div className="mt-1 text-xs text-muted-foreground">
-                        {item.source || "memory"} · 群 {item.group_id ?? "—"} · {relativeTimeAgo(item.updated_at ?? item.created_at)}
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          icon={Sparkles}
-                          iconMotion="scale"
-                          disabled={!item.content?.trim() || extractM.isPending}
-                          onClick={() =>
-                            extractM.mutate({
-                              botId: bot,
-                              groupId: group,
-                              text: item.content,
-                              episodeId: item.id,
-                            })
-                          }
-                        >
-                          抽取
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          icon={TrendingUp}
-                          iconMotion="up"
-                          onClick={() =>
-                            lifeM.mutate({ id: Number(item.id), action: "reinforce" })
-                          }
-                        >
-                          强化
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          icon={TrendingDown}
-                          iconMotion="down"
-                          onClick={() => lifeM.mutate({ id: Number(item.id), action: "weaken" })}
-                        >
-                          削弱
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          icon={Snowflake}
-                          onClick={() => lifeM.mutate({ id: Number(item.id), action: "freeze" })}
-                        >
-                          冻结
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          icon={Pencil}
-                          onClick={() => {
-                            setEditingEpisode(item);
-                            setEpisodeDraft(item.content || "");
-                          }}
-                        >
-                          编辑
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          className="h-7 px-2 text-xs"
-                          icon={Trash2}
-                          onClick={() =>
-                            deleteEpisodeM.mutate({ id: Number(item.id), botId: bot })
-                          }
-                        >
-                          删除
-                        </Button>
-                      </div>
+                      {recordType === "all" ? <div className="space-y-1.5">
+                        <div className="mb-1 text-xs text-muted-foreground">记忆条目 · {matchingSearch.episodes.length}</div>
+                        {matchingSearch.episodes.length ? (
+                          matchingSearch.episodes.map((e) => (
+                            <MemorySearchHit key={e.id} record={{ kind: "记忆条目", id: e.id, content: e.content, source: e.source, sourceGroup: e.group_id }} onRead={readRecord} />
+                          ))
+                        ) : (
+                          <p className="text-muted-foreground">暂无匹配结果。</p>
+                        )}
+                      </div> : null}
+                      {recordType === "all" || recordType === "entities" ? <div className="space-y-1.5">
+                        <div className="mb-1 text-xs text-muted-foreground">实体 · {matchingSearch.entities.length}</div>
+                        {matchingSearch.entities.length ? (
+                          matchingSearch.entities.map((e) => (
+                            <MemorySearchHit key={e.id} record={{ kind: "实体", id: e.id, title: e.name, content: e.summary || "" }} onRead={readRecord} />
+                          ))
+                        ) : (
+                          <p className="text-muted-foreground">暂无匹配结果。</p>
+                        )}
+                      </div> : null}
+                      {recordType === "all" || recordType === "edges" ? <div className="space-y-1.5">
+                        <div className="mb-1 text-xs text-muted-foreground">关系 · {matchingSearch.edges.length}</div>
+                        {matchingSearch.edges.length ? (
+                          matchingSearch.edges.map((e) => (
+                            <MemorySearchHit key={e.id} record={{ kind: "关系", id: e.id, content: e.fact }} onRead={readRecord} />
+                          ))
+                        ) : (
+                          <p className="text-muted-foreground">暂无匹配结果。</p>
+                        )}
+                      </div> : null}
                     </div>
-                  ))}
-                  {!episodes.length ? (
-                    <p className="text-sm text-muted-foreground">暂无记忆条目。</p>
-                  ) : null}
-                </div>
-              </StateBlock>
+                  ) : (
+                    <p className="p-6 text-center text-sm text-muted-foreground">输入关键词后，按记录类型查询当前作用域。</p>
+                  )}
+                </StateBlock>
+              ) : (
+                <StateBlock loading={episodesQ.isLoading} error={episodesQ.error}>
+                  {episodes.length ? (
+                    <ul aria-label="记忆条目" className="divide-y divide-border">
+                      {episodes.map((item) => (
+                        <li key={item.id} className="flex items-start gap-2 px-4 py-3 sm:gap-3 sm:px-5">
+                          <span className="hidden rounded-pallas-md bg-muted p-2 text-muted-foreground sm:inline-flex">
+                            <MessageSquare className="size-4" aria-hidden />
+                          </span>
+                          <button type="button" className="ai-memory-workbench__record console-route-link min-w-0 flex-1 space-y-1 p-1 text-left"
+                            aria-label={`查看记忆条目 ${item.id}`}
+                            onClick={({ currentTarget }) => readRecord({
+                              kind: "记忆条目",
+                              id: item.id,
+                              content: item.content,
+                              source: item.source,
+                              sourceGroup: item.group_id,
+                              time: formatTs(item.updated_at ?? item.created_at),
+                              keywords: item.keywords,
+                            }, currentTarget)}>
+                            <span className="line-clamp-2 break-words text-sm leading-relaxed">{item.content}</span>
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                              <span className="break-all rounded-pallas-sm bg-muted px-1.5 py-0.5">{item.source || "记忆"}</span>
+                              {item.group_id && item.group_id !== group ? <span>群 {item.group_id}</span> : null}
+                              <span title={formatTs(item.updated_at ?? item.created_at)}>{relativeTimeAgo(item.updated_at ?? item.created_at)}</span>
+                            </span>
+                          </button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button type="button" size="icon" variant="ghost" aria-label={`条目 ${item.id} 的操作`}>
+                                <Ellipsis className="size-4" aria-hidden />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem
+                                className="gap-2"
+                                disabled={episodeEditPending}
+                                onSelect={() => {
+                                  setEditingEpisode(item);
+                                  setEpisodeDraft(item.content || "");
+                                }}
+                              >
+                                <Pencil className="size-4" aria-hidden /> 编辑
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                className="gap-2"
+                                disabled={!item.content?.trim() || extractM.isPending}
+                                onSelect={() => extractM.mutate({ botId: bot, groupId: group, text: item.content, episodeId: item.id })}
+                              >
+                                <Sparkles className="size-4" aria-hidden /> 抽取图谱
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="gap-2" disabled={lifeM.isPending} onSelect={() => lifeM.mutate({ id: Number(item.id), action: "reinforce" })}>
+                                <TrendingUp className="size-4" aria-hidden /> 强化
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="gap-2" disabled={lifeM.isPending} onSelect={() => lifeM.mutate({ id: Number(item.id), action: "weaken" })}>
+                                <TrendingDown className="size-4" aria-hidden /> 削弱
+                              </DropdownMenuItem>
+                              <DropdownMenuItem className="gap-2" disabled={lifeM.isPending} onSelect={() => lifeM.mutate({ id: Number(item.id), action: "freeze" })}>
+                                <Snowflake className="size-4" aria-hidden /> 冻结
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                className="gap-2 text-destructive focus:text-destructive"
+                                disabled={deleteEpisodeM.isPending}
+                                onSelect={async () => {
+                                  if (await confirm({
+                                    title: "删除记忆条目",
+                                    subtitle: "删除这条记忆？",
+                                    confirmLabel: "删除记忆",
+                                  })) deleteEpisodeM.mutate({ id: Number(item.id), botId: bot });
+                                }}
+                              >
+                                <Trash2 className="size-4" aria-hidden /> 删除
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="p-6 text-center text-sm text-muted-foreground">
+                      {episodeFilter ? "没有匹配的记忆条目。" : "当前作用域还没有记忆条目。"}
+                    </p>
+                  )}
+                </StateBlock>
+              )}
             </CardContent>
           </Card>
+          <aside aria-label="记忆范围概况">
+            <MemoryScopeSummary scopeName={scopeName} stats={statsQ.data} error={statsQ.isError} />
+          </aside>
         </TabsContent>
 
         <TabsContent value="entities" className="space-y-3">
+          <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
           <Card>
             <CardHeader>
               <CardTitle className="text-base">新建实体</CardTitle>
@@ -924,7 +984,7 @@ export default function GovernanceMemoryTab() {
               <Button
                 size="sm"
                 icon={Plus}
-                disabled={!botReady || !entityName.trim() || entityM.isPending}
+                disabled={!entityName.trim() || entityM.isPending}
                 onClick={() =>
                   entityM.mutate({
                     botId: bot,
@@ -1005,7 +1065,6 @@ export default function GovernanceMemoryTab() {
                 size="sm"
                 icon={GitBranchPlus}
                 disabled={
-                  !botReady ||
                   !edgeFact.trim() ||
                   !edgeSource.trim() ||
                   !edgeTarget.trim() ||
@@ -1107,7 +1166,7 @@ export default function GovernanceMemoryTab() {
                 size="sm"
                 variant="outline"
                 icon={Layers}
-                disabled={!botReady || hierRebuildM.isPending}
+                disabled={hierRebuildM.isPending}
                 onClick={() => hierRebuildM.mutate({ botId: bot, groupId: group })}
               >
                 重建分层
@@ -1132,7 +1191,7 @@ export default function GovernanceMemoryTab() {
               <Button
                 size="sm"
                 icon={Plus}
-                disabled={!botReady || !categoryName.trim() || categoryM.isPending}
+                disabled={!categoryName.trim() || categoryM.isPending}
                 onClick={() =>
                   categoryM.mutate({
                     botId: bot,
@@ -1365,7 +1424,7 @@ export default function GovernanceMemoryTab() {
                   size="sm"
                   icon={Upload}
                   iconMotion="up"
-                  disabled={!botReady || !importJson.trim() || importM.isPending}
+                  disabled={!importJson.trim() || importM.isPending}
                   onClick={() => {
                     try {
                       const payload = JSON.parse(importJson) as Record<string, unknown>;
@@ -1385,7 +1444,7 @@ export default function GovernanceMemoryTab() {
                   size="sm"
                   variant="destructive"
                   icon={Trash2}
-                  disabled={!botReady || clearGraphM.isPending}
+                  disabled={clearGraphM.isPending}
                   onClick={() => clearGraphM.mutate({ botId: bot, groupId: group, hard: false })}
                 >
                   清空图数据（软删）
@@ -1405,7 +1464,7 @@ export default function GovernanceMemoryTab() {
                   variant="outline"
                   icon={Download}
                   iconMotion="down"
-                  disabled={!botReady || exportM.isPending}
+                  disabled={exportM.isPending}
                   onClick={() => exportM.mutate({ botId: bot, groupId: group })}
                 >
                   导出当前 scope
@@ -1482,15 +1541,15 @@ export default function GovernanceMemoryTab() {
                         className="h-7 px-2 text-xs"
                         icon={Trash2}
                         disabled={clearGraphM.isPending}
-                        onClick={() =>
-                          clearGraphM.mutate({
-                            botId: s.bot_id,
-                            groupId: s.group_id,
-                            hard: false,
-                          })
-                        }
+                        onClick={async () => {
+                          if (await confirm({
+                            title: "清空作用域图谱",
+                            subtitle: `清空「${s.scope_key}」下的图谱数据？`,
+                            confirmLabel: "清空图谱",
+                          })) clearGraphM.mutate({ botId: s.bot_id, groupId: s.group_id, hard: false });
+                        }}
                       >
-                        清空该 scope 图
+                        清空图谱
                       </Button>
                     </div>
                   ))}
@@ -1503,7 +1562,7 @@ export default function GovernanceMemoryTab() {
           </Card>
         </TabsContent>
 
-        <TabsContent value="preferences" className="space-y-3">
+        <TabsContent value="preferences" role="region" aria-labelledby="memory-section-preferences" tabIndex={-1} className="space-y-3">
           <div className="console-panel-grid lg:grid-cols-2">
             <Card>
               <CardHeader>
@@ -1519,7 +1578,7 @@ export default function GovernanceMemoryTab() {
                 <Button
                   size="sm"
                   icon={Plus}
-                  disabled={!botReady || !prefRule.trim() || prefM.isPending}
+                  disabled={!prefRule.trim() || prefM.isPending}
                   onClick={() =>
                     prefM.mutate({
                       botId: bot,
@@ -1600,7 +1659,120 @@ export default function GovernanceMemoryTab() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <Dialog open={openRecord != null} onOpenChange={(open) => { if (!open) setOpenRecord(null); }}>
+        {openRecord ? (
+          <DialogContent
+            className="ai-memory-workbench__reader"
+            onCloseAutoFocus={(event) => {
+              if (recordTrigger.current?.isConnected) {
+                event.preventDefault();
+                recordTrigger.current.focus();
+              }
+            }}>
+            <DialogHeader>
+              <DialogTitle>{openRecord.title || openRecord.kind}</DialogTitle>
+              <DialogDescription>{openRecord.kind} #{openRecord.id} · 查询范围：{scopeName}</DialogDescription>
+            </DialogHeader>
+            <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain">
+              {openRecord.source || openRecord.sourceGroup || openRecord.time ? (
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  {openRecord.source ? <span className="rounded-pallas-sm bg-muted px-1.5 py-1">{openRecord.source}</span> : null}
+                  {openRecord.sourceGroup && openRecord.sourceGroup !== group ? <span>来源群 {openRecord.sourceGroup}</span> : null}
+                  {openRecord.time ? <span title="记录时间">{openRecord.time}</span> : null}
+                </div>
+              ) : null}
+              <p className="whitespace-pre-wrap break-words rounded-pallas-md border bg-pallas-muted/20 p-3 text-sm leading-relaxed">
+                {openRecord.content || "这条记录没有附加说明。"}
+              </p>
+              {openRecord.keywords ? <p className="break-words text-xs text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
+            </div>
+          </DialogContent>
+        ) : null}
+      </Dialog>
       {confirmDialog}
     </div>
+  );
+}
+function MemoryScopeSummary({ scopeName, stats, error }: {
+  scopeName: string;
+  stats: MemoryGraphStats | undefined;
+  error: boolean;
+}) {
+  return (
+    <Card className="min-w-0 shadow-none">
+      <CardHeader className="border-b p-4">
+        <CardTitle className="text-sm">记忆范围</CardTitle>
+        <CardDescription>{scopeName}</CardDescription>
+      </CardHeader>
+      <CardContent className="px-4 py-3">
+        {stats ? (
+          <dl className="space-y-2.5 text-sm">
+            <div className="flex justify-between gap-2"><dt>记忆条目</dt><dd className="tabular-nums">{num(stats.episode_count).toLocaleString()}</dd></div>
+            <div className="flex justify-between gap-2"><dt>图谱实体</dt><dd className="tabular-nums">{num(stats.entity_count).toLocaleString()}</dd></div>
+            <div className="flex justify-between gap-2"><dt>有效关系</dt><dd className="tabular-nums">{num(stats.active_edge_count).toLocaleString()}</dd></div>
+          </dl>
+        ) : <p className="text-sm text-muted-foreground">{error ? "暂时无法读取统计。" : "正在读取范围统计…"}</p>}
+        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">这里是顶部所选范围的统计，不随关键词筛选变化。</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function MemorySearchHit({ record, onRead }: {
+  record: ReadableRecord;
+  onRead: (record: ReadableRecord, trigger: HTMLButtonElement) => void;
+}) {
+  return (
+    <button type="button" className="console-route-link flex w-full min-w-0 items-center gap-2 border px-2.5 py-2 text-left"
+      onClick={({ currentTarget }) => onRead(record, currentTarget)}>
+      <span className="min-w-0 flex-1">
+        {record.title ? <strong className="block break-words font-medium">{record.title}</strong> : null}
+        {record.content ? <span className="line-clamp-2 break-words">{record.content}</span> : null}
+      </span>
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+    </button>
+  );
+}
+
+function MemorySearchField({ label, query, onChange }: {
+  label: string;
+  query: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <div className="relative min-w-[9rem] flex-1 basis-[12rem]">
+      <Search
+        className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
+        strokeWidth={1.75}
+        aria-hidden
+      />
+      <Input
+        type="search"
+        className={CHROME_SEARCH_INPUT}
+        placeholder={`${label}…`}
+        aria-label={label}
+        autoComplete="off"
+        value={query}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </div>
+  );
+}
+
+function MemoryRecordSelect({ value, onChange }: {
+  value: MemoryRecordType;
+  onChange: (value: MemoryRecordType) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={(type) => onChange(type as MemoryRecordType)}>
+      <SelectTrigger aria-label="记录类型" className="w-[7.5rem]">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {MEMORY_RECORD_TYPES.map(({ id, label }) => (
+          <SelectItem key={id} value={id}>{label}</SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

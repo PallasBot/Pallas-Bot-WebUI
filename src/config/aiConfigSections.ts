@@ -14,14 +14,20 @@ export interface AiConfigSectionDef {
 export const AI_CONFIG_SECTIONS: AiConfigSectionDef[] = [
   {
     id: "provider",
-    label: "接入",
+    label: "模型与提供方",
     lead: "登记云端或本机 Ollama，并在任务编排里指定「谁负责哪种对话」。",
     icon: "server",
   },
   {
     id: "dialogue",
-    label: "接话",
-    lead: "群里怎么接话、记不记得上文、用不用记忆/工具，以及「搜一下」联网。",
+    label: "对话策略",
+    lead: "设置牛牛何时接话、带多少上下文，以及怎样延续会话。",
+    icon: "sparkles",
+  },
+  {
+    id: "persona",
+    label: "人格配置",
+    lead: "维护牛牛的基础提示词，并按 Bot 和群预览实际使用的人设。",
     icon: "sparkles",
   },
   {
@@ -74,7 +80,7 @@ export const AI_TOP_LEVEL_NAV: AiTopLevelNavDef[] = [
     label: "AI 观测",
     lead: "看用量、会话与日志；调参数请到 AI 配置。",
     icon: "dashboard",
-    path: "/ai/statistics",
+    path: "/ai/overview",
   },
   {
     id: "config",
@@ -123,7 +129,7 @@ export function legacyAiConfigPanel(raw: unknown): string | undefined {
 }
 
 /** 旧运行态分区已并入 AI 观测 · 统计。媒体启停见独立媒体页。 */
-export const AI_CONFIG_LEGACY_RUNTIME_REDIRECT = "/ai/statistics";
+export const AI_CONFIG_LEGACY_RUNTIME_REDIRECT = "/ai/overview";
 
 /** 牛格观测已迁入 AI 历史 · 群维护工作区。 */
 export const AI_PERSONA_OBSERVE_REDIRECT = "/ai/session";
@@ -136,4 +142,15 @@ export function aiConfigSectionPathFromRoute(path: string): AiConfigSectionId | 
   const m = (path || "").match(/^\/ai\/config\/([^/]+)\/?$/);
   if (!m) return null;
   return normalizeAiConfigSection(m[1]);
+}
+
+export const AI_DIALOGUE_PANELS = [
+  "form", "raw", "session", "memory", "budget", "arknights", "sources", "tools", "search",
+] as const;
+export type AiDialoguePanel = (typeof AI_DIALOGUE_PANELS)[number];
+const AI_DIALOGUE_PANEL_SET: ReadonlySet<string> = new Set(AI_DIALOGUE_PANELS);
+
+export function aiDialoguePanelFromSearch(search: string | URLSearchParams): AiDialoguePanel {
+  const panel = new URLSearchParams(search).get("panel") ?? "";
+  return AI_DIALOGUE_PANEL_SET.has(panel) ? panel as AiDialoguePanel : "form";
 }

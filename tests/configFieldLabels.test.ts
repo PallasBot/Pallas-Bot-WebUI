@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FALLBACK_FIELD_LABELS, llmBotFieldGroupsForMode } from "../src/config/configFieldLabels";
+import { FALLBACK_FIELD_LABELS, HIDDEN_LLM_STRATEGY_FIELDS, LLM_WEB_SEARCH_KEYS, llmBotFieldGroupsForMode } from "../src/config/configFieldLabels";
 
 describe("configFieldLabels", () => {
   it("keeps simple dialogue mode limited to essential groups", () => {
@@ -8,7 +8,6 @@ describe("configFieldLabels", () => {
     expect(groups.map((group) => group.title)).toEqual([
       "功能开关",
       "发言感知",
-      "联网搜索",
       "学习闭环",
       "记忆与知识",
     ]);
@@ -17,15 +16,18 @@ describe("configFieldLabels", () => {
     expect(groups.flatMap((group) => group.keys)).not.toContain("ai_server_port");
   });
 
-  it("places all web search backends in the web search group", () => {
-    const group = llmBotFieldGroupsForMode(false).find((item) => item.title === "联网搜索");
-
-    expect(group?.keys).toEqual([
+  it("keeps search credentials in their own panel without duplicating them in strategy", () => {
+    expect(LLM_WEB_SEARCH_KEYS).toEqual([
       "keenable_api_key",
       "deepseek_search_api_key",
       "web_search_api_url",
       "tavily_api_key",
     ]);
+    const strategy = llmBotFieldGroupsForMode(false).flatMap((group) => group.keys);
+    for (const key of LLM_WEB_SEARCH_KEYS) {
+      expect(strategy).not.toContain(key);
+      expect(HIDDEN_LLM_STRATEGY_FIELDS.has(key)).toBe(true);
+    }
     expect(FALLBACK_FIELD_LABELS.keenable_api_key).toBe("Keenable 搜索密钥（可选）");
     expect(FALLBACK_FIELD_LABELS.deepseek_search_api_key).toBe("DeepSeek Search API 密钥（可选）");
   });

@@ -1,9 +1,10 @@
 import "./llm-providers-desktop.css";
 import TaskRoutingOverview from "./TaskRoutingOverview";
+import ProviderWorkspaceDirectory from "./ProviderWorkspaceDirectory";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchLlmLocalRoutingConfig,
@@ -46,6 +47,8 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { aiConfigSectionPath } from "@/config/aiConfigSections";
+import { aiProviderPanel, type AiProviderPanel } from "@/config/aiWorkspaceNav";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
 import {
   modelAfterProviderChange,
@@ -93,7 +96,7 @@ import {
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { useDraftProtection } from "@/components/DraftProtection";
 
-type Tab = "upstream" | "tasks" | "runtime" | "routing";
+type Tab = AiProviderPanel;
 type TasksViewMode = "overview" | "tiers" | "all";
 type LlmSaveStep = "providers" | "embedding_provider" | "local_routing";
 type LlmRuntimeStatus = "unknown" | "reload_failed";
@@ -484,11 +487,25 @@ function DailyRangesEditor({ ranges, onChange }: { ranges: [string, string][]; o
   );
 }
 
-export default function LlmProvidersForm() {
+export default function LlmProvidersForm({ workspaceNavigation = false }: { workspaceNavigation?: boolean }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [providerSearch, setProviderSearch] = useState("");
-  const [tab, setTab] = useState<Tab>("upstream");
+  const [localTab, setLocalTab] = useState<Tab>("upstream");
+  const [params, setSearchParams] = useSearchParams();
+  const tab = workspaceNavigation ? aiProviderPanel(params) : localTab;
+  const setTab = useCallback((next: Tab) => {
+    if (!workspaceNavigation) {
+      setLocalTab(next);
+      return;
+    }
+    setSearchParams((previous) => {
+      const params = new URLSearchParams(previous);
+      if (next === "upstream") params.delete("panel");
+      else params.set("panel", next);
+      return params;
+    }, { replace: true });
+  }, [setSearchParams, workspaceNavigation]);
   const [tasksViewMode, setTasksViewMode] = useState<TasksViewMode>("overview");
   const [doc, setDoc] = useState<LlmProvidersConfig>(emptyDoc());
   const [baseline, setBaseline] = useState(() => JSON.stringify(emptyDoc()));
@@ -502,6 +519,7 @@ export default function LlmProvidersForm() {
   );
   const [testBusy, setTestBusy] = useState<string>("");
   const [testHint, setTestHint] = useState<Record<string, string>>({});
+  const initializedProviderDirectory = useRef(false);
 
   const [editing, setEditing] = useState(false);
   const [editIndex, setEditIndex] = useState<number | null>(null);
@@ -546,7 +564,10 @@ export default function LlmProvidersForm() {
   const currentEditorSignatureRef = useRef(currentEditorSignature);
   currentEditorSignatureRef.current = currentEditorSignature;
   const providerDraftDirty = editing && currentEditorSignature !== editBaseline;
-  useDraftProtection(dirty || localDirty || providerDraftDirty);
+  useDraftProtection(dirty || localDirty || providerDraftDirty, ({ currentLocation, nextLocation }) =>
+    currentLocation.pathname !== nextLocation.pathname
+      || (workspaceNavigation && aiProviderPanel(currentLocation.search) !== aiProviderPanel(nextLocation.search)),
+  );
   useEffect(() => {
     if (dirty || localDirty || providerDraftDirty) setSaveNotice(null);
   }, [dirty, localDirty, providerDraftDirty]);
@@ -587,6 +608,15 @@ export default function LlmProvidersForm() {
       setBaseline(JSON.stringify(next));
       setLocalDoc(local);
       setLocalBaseline(JSON.stringify(local));
+      if (workspaceNavigation && tab === "upstream" && !initializedProviderDirectory.current) {
+        initializedProviderDirectory.current = true;
+        const index = next.providers.findIndex((provider) => provider.enabled);
+        const row = next.providers[index >= 0 ? index : 0];
+        if (row) {
+          populateProviderEditor(row, index >= 0 ? index : 0);
+          setProviderView("library");
+        }
+      }
     } catch (e) {
       const detail = axiosErrorDetail(e);
       setErr(detail);
@@ -737,6 +767,7 @@ export default function LlmProvidersForm() {
     setEditErr("");
     setModels([]);
     setLibrarySearch("");
+    setRegisteredModelDraft("");
     if (index === null) setProviderView("connection");
     setEditing(true);
   }
@@ -788,10 +819,15 @@ export default function LlmProvidersForm() {
   }
 
   async function openEdit(index: number) {
-    if (saving) return;
+    if (saving || (workspaceNavigation && editing && editIndex === index)) return;
     if (!(await confirmDiscardProviderDraft())) return;
     const row = doc.providers[index];
     if (!row) return;
+    populateProviderEditor(row, index);
+    if (workspaceNavigation && (!editing || editIndex === null)) setProviderView("library");
+  }
+
+  function populateProviderEditor(row: LlmProviderRow, index: number) {
     const next = JSON.parse(JSON.stringify(row)) as LlmProviderRow;
     if (!Array.isArray(next.capabilities)) next.capabilities = ["text"];
     if (typeof next.model_effort !== "string") next.model_effort = "";
@@ -1550,7 +1586,7 @@ export default function LlmProvidersForm() {
   const chromeMiddle = useMemo(
     () => (
       <>
-        <ChromeField label="接入分区" icon={Layers}>
+        {!workspaceNavigation ? <ChromeField label="接入分区" icon={Layers}>
           <Select
             value={tab}
             disabled={saving}
@@ -1569,7 +1605,7 @@ export default function LlmProvidersForm() {
               ))}
             </SelectContent>
           </Select>
-        </ChromeField>
+        </ChromeField> : null}
         {tab === "upstream" ? (
           <ChromeField label="费用币种">
             <AiOptionSelect
@@ -1595,7 +1631,7 @@ export default function LlmProvidersForm() {
 
       </>
     ),
-    [tab, doc.routing.cost_currency, saving],
+    [tab, doc.routing.cost_currency, saving, setTab, workspaceNavigation],
   );
 
   /** 标题旁的操作按当前接入分区标明保存或测试范围。 */
@@ -1638,10 +1674,15 @@ export default function LlmProvidersForm() {
         size="sm"
         className="shrink-0"
         icon={Unplug}
+        variant={workspaceNavigation ? "outline" : "default"}
+        aria-label={testBusy === "__all__" ? "正在测试所有提供方" : "测试所有提供方"}
+        title="测试所有提供方"
         disabled={Boolean(testBusy)}
         onClick={() => void testAllProviders()}
       >
-        {testBusy === "__all__" ? "测试中…" : "测试所有提供方"}
+        <span className={workspaceNavigation ? "hidden sm:inline" : undefined}>
+          {testBusy === "__all__" ? "测试中…" : "测试所有提供方"}
+        </span>
       </Button>
     );
   }, [
@@ -1651,6 +1692,7 @@ export default function LlmProvidersForm() {
     dirty,
     saving,
     testBusy,
+    workspaceNavigation,
     doc.providers.length,
     embeddingReferenceReviewRequired,
   ]);
@@ -1674,7 +1716,7 @@ export default function LlmProvidersForm() {
   }, [qc, saving, localSaving, dirty, localDirty, providerDraftDirty, confirm, closeEditor]);
 
   useRegisterAiConfigChrome({
-    middle: chromeMiddle,
+    middle: workspaceNavigation && tab !== "upstream" ? null : chromeMiddle,
     trailing: chromeTrailing,
     onRefresh: chromeRefresh,
   });
@@ -1752,8 +1794,18 @@ export default function LlmProvidersForm() {
       {err ? <p className="text-sm text-destructive" role="alert">{err}</p> : null}
 
       {tab === "upstream" ? (
-        <div className="llm-provider-workspace" data-has-editor={editing || doc.providers.length > 0}>
-          <Card className="llm-provider-workspace__list">
+        <div className={cn("llm-provider-workspace", workspaceNavigation && "llm-provider-workspace--directory")}
+          data-has-editor={editing || doc.providers.length > 0}>
+          {workspaceNavigation ? (
+            <ProviderWorkspaceDirectory
+              providers={doc.providers}
+              selectedIndex={editing ? editIndex : null}
+              creating={editing && editIndex === null}
+              busy={saving}
+              onChoose={(index) => void openEdit(index)}
+              onAdd={() => void openAdd()}
+            />
+          ) : <Card className="llm-provider-workspace__list">
             <CardHeader>
               <div className="flex items-start justify-between gap-2">
                 <AiSectionHeader
@@ -1766,6 +1818,12 @@ export default function LlmProvidersForm() {
                   {dirty ? <Badge variant="warn">未保存</Badge> : null}
                 </div>
               </div>
+              <Link
+                to={aiConfigSectionPath("dialogue", "search")}
+                className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+              >
+                配置 Bot 联网搜索
+              </Link>
             </CardHeader>
             <CardContent className="llm-provider-workspace__items grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {doc.providers.length ? (
@@ -1896,7 +1954,7 @@ export default function LlmProvidersForm() {
                 </button>
               )}
             </CardContent>
-          </Card>
+          </Card>}
 
           {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
@@ -1909,13 +1967,17 @@ export default function LlmProvidersForm() {
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 space-y-1">
                       <CardTitle className="flex items-center gap-2">
-                        <Plus className="size-5 shrink-0" />
-                        {editIndex === null ? "新增提供方" : `编辑 ${draft.id}`}
+                        {editIndex === null ? <Plus className="size-5 shrink-0" /> : draft.kind === "local"
+                          ? <HardDrive className="size-5 shrink-0" aria-hidden />
+                          : <Cloud className="size-5 shrink-0" aria-hidden />}
+                        <span className="min-w-0 break-words">
+                          {editIndex === null ? "新增提供方" : workspaceNavigation ? (draft.id || "未命名提供方") : `编辑 ${draft.id}`}
+                        </span>
                       </CardTitle>
-                      <CardDescription>
-                        {draft.kind === "local"
-                          ? "配置本地 Ollama 接口地址。"
-                          : "配置云端大模型接口与密钥。"}
+                      <CardDescription className="break-all">
+                        {workspaceNavigation && editIndex !== null
+                          ? draft.kind === "local" ? "本机 Ollama" : draft.base_url || "未填写接口地址"
+                          : draft.kind === "local" ? "配置本地 Ollama 接口地址。" : "配置云端大模型接口与密钥。"}
                       </CardDescription>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -1924,7 +1986,9 @@ export default function LlmProvidersForm() {
                         className="llm-provider-workspace__state"
                         data-provider-state={draft.enabled ? "enabled" : "disabled"}
                       >
-                        {draft.enabled ? "已启用" : "已停用"}
+                        {workspaceNavigation && editIndex !== null && draft.enabled !== doc.providers[editIndex]?.enabled
+                          ? draft.enabled ? "待启用" : "待停用"
+                          : draft.enabled ? "已启用" : "已停用"}
                       </Badge>
                       {editIndex !== null ? (
                         <span className="llm-provider-workspace__editor-more">
@@ -1933,7 +1997,17 @@ export default function LlmProvidersForm() {
                               <Button type="button" size="icon" variant="ghost" icon={MoreHorizontal} aria-label="更多提供方操作" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onSelect={() => void removeProvider(editIndex)}>
+                              {workspaceNavigation ? (
+                                <>
+                                  <DropdownMenuItem disabled={saving} onSelect={() => setDraft((provider) => ({ ...provider, enabled: !provider.enabled }))}>
+                                    {draft.enabled ? "停用提供方" : "启用提供方"}
+                                  </DropdownMenuItem>
+                                  <DropdownMenuItem disabled={saving} onSelect={() => void duplicateProvider(editIndex)}>
+                                    <Copy className="mr-2 size-4" />复制为新提供方
+                                  </DropdownMenuItem>
+                                </>
+                              ) : null}
+                              <DropdownMenuItem disabled={saving} onSelect={() => void removeProvider(editIndex)}>
                                 <Trash2 className="mr-2 size-4 text-destructive" />删除提供方
                               </DropdownMenuItem>
                             </DropdownMenuContent>
@@ -1945,10 +2019,22 @@ export default function LlmProvidersForm() {
                 </CardHeader>
                 <CardContent className="space-y-4 text-sm">
                   {editErr ? <p className="text-destructive">{editErr}</p> : null}
+                  {workspaceNavigation && editIndex !== null && testHint[editOriginalId]
+                    ? <p className="break-words text-xs text-muted-foreground" role="status">{testHint[editOriginalId]}</p>
+                    : null}
                   <Tabs value={providerView} onValueChange={(value) => setProviderView(value === "library" ? "library" : "connection")}>
                     <TabsList aria-label="提供方配置视图" className="llm-model-library__tabs seg-tabs--accent">
-                      <TabsTrigger value="connection">连接配置</TabsTrigger>
-                      <TabsTrigger value="library">模型库</TabsTrigger>
+                      {workspaceNavigation && editIndex !== null ? (
+                        <>
+                          <TabsTrigger value="library">模型列表</TabsTrigger>
+                          <TabsTrigger value="connection">连接与密钥</TabsTrigger>
+                        </>
+                      ) : (
+                        <>
+                          <TabsTrigger value="connection">连接配置</TabsTrigger>
+                          <TabsTrigger value="library">模型库</TabsTrigger>
+                        </>
+                      )}
                     </TabsList>
                     <TabsContent value="connection" forceMount hidden={providerView !== "connection"} className="space-y-4">
                   <div className="llm-provider-workspace__connection-guide">
@@ -2499,14 +2585,14 @@ export default function LlmProvidersForm() {
                           type="button"
                           variant="outline"
                           size="sm"
-                          className="llm-provider-workspace__mobile-editor-action"
+                          className={cn("llm-provider-workspace__mobile-editor-action", workspaceNavigation && providerView === "library" && "llm-provider-workspace__library-test")}
                           icon={Unplug}
                           disabled={Boolean(testBusy)}
                           onClick={() => void testDraftProvider()}
                         >
                           {testBusy ? "测试中…" : "测试提供方"}
                         </Button>
-                        {editIndex !== null ? (
+                        {editIndex !== null && !workspaceNavigation ? (
                           <Button type="button" variant="destructive" size="sm" className="llm-provider-workspace__mobile-editor-action" icon={Trash2} onClick={() => void removeProvider(editIndex)}>
                             删除
                           </Button>
@@ -2532,7 +2618,8 @@ export default function LlmProvidersForm() {
 
                       icon={Save}
                       iconMotion="scale"
-                      disabled={saving || embeddingReferenceReviewRequired}
+                      disabled={saving || embeddingReferenceReviewRequired
+                        || (workspaceNavigation && editIndex !== null && !providerDraftDirty)}
                       onClick={() => void submitEdit()}
                     >
                       {saving ? "保存中…" : "保存提供方"}

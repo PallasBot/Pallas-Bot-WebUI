@@ -75,7 +75,9 @@ function renderShell(path = "/plugins") {
         { path: "plugins", element: <DirtyPluginsRoute /> },
         { path: "instances", element: <h1>Instances route</h1> },
         { path: "database", element: <h1>Database route</h1> },
+        { index: true, element: <h1>Dashboard route</h1> },
         { path: "ai/:section", element: <h1>AI observation route</h1> },
+        { path: "ai/config/:section", element: <h1>AI configuration route</h1> },
       ],
     }],
     { initialEntries: [path] },
@@ -377,25 +379,72 @@ it("updates document.title to follow the current navigation entry", async () => 
   await waitFor(() => expect(document.title).toBe("插件列表 · 控制台"));
 });
 
-it.each(AI_OBSERVATION_SECTIONS)("keeps AI observation selected and open for $id in both navigation modes", async ({ path }) => {
-  const groupKey = "pallas.react.sidebar.groups.collapsed";
-  const previous = localStorage.getItem(groupKey);
-  localStorage.setItem(groupKey, JSON.stringify({ AI: true }));
-  try {
-    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-    renderShell(path);
+it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in the drawer and on desktop", async ({ id, label, path }) => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  renderShell(path);
+  const linkLabel = id === "session" ? "会话记录" : id === "tasks" || id === "logs" ? "运行概览" : label;
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const mobile = within(await screen.findByRole("dialog", { name: "主导航" }));
+  const ai = within(mobile.getByRole("navigation", { name: "AI 工作区" }));
+  expect(ai.getByRole("link", { name: linkLabel }).getAttribute("aria-current")).toBe("page");
+  expect(ai.getByRole("link", { name: "返回控制台" })).toBeTruthy();
+  expect(ai.queryByRole("link", { name: "插件列表" })).toBeNull();
 
+  act(() => setShellNarrow(false));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
+  expect(within(screen.getByRole("navigation", { name: "AI 工作区" })).getByRole("link", {
+    name: linkLabel,
+  }).getAttribute("aria-current")).toBe("page");
+});
+
+it("switches a query-based AI section and returns to the normal menu", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/ai/config/dialogue?panel=search");
+  const open = async () => {
     await user.click(screen.getByRole("button", { name: "打开菜单" }));
-    const mobile = within(await screen.findByRole("dialog", { name: "主导航" }));
-    expect(mobile.getByRole("button", { name: "AI菜单" }).getAttribute("aria-expanded")).toBe("true");
-    expect(mobile.getByRole("link", { name: "AI 观测" }).classList.contains("is-router-active")).toBe(true);
+    const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+    return within(drawer.getByRole("navigation", { name: "AI 工作区" }));
+  };
+  let ai = await open();
+  expect(ai.getByRole("link", { name: "联网搜索" }).getAttribute("aria-current")).toBe("page");
+  await user.click(ai.getByRole("link", { name: "对话策略" }));
+  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
+  ai = await open();
+  expect(ai.getByRole("link", { name: "对话策略" }).getAttribute("aria-current")).toBe("page");
+  await user.click(ai.getByRole("link", { name: "返回控制台" }));
+  await screen.findByRole("heading", { name: "Dashboard route" });
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+  const nav = within(drawer.getByRole("navigation", { name: "主导航" }));
+  expect(nav.getByRole("link", { name: "插件列表" })).toBeTruthy();
+  expect(nav.queryByRole("link", { name: "联网搜索" })).toBeNull();
+});
 
-    act(() => setShellNarrow(false));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
-    expect(screen.getByRole("button", { name: "AI菜单" }).getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByRole("link", { name: "AI 观测" }).classList.contains("is-router-active")).toBe(true);
-  } finally {
-    if (previous === null) localStorage.removeItem(groupKey);
-    else localStorage.setItem(groupKey, previous);
-  }
+it("keeps Bot, group and scene scope on workspace observation links", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/ai/session?bot=10001&group=20002&scene=group_chat&debug=old");
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const dialog = within(await screen.findByRole("dialog", { name: "主导航" }));
+  await user.click(dialog.getByRole("link", { name: "回复诊断" }));
+  expect(router.state.location.pathname).toBe("/ai/diagnostics");
+  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+});
+
+
+it("opens group expression from an observation page without dropping the selected Bot and group", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/ai/session?bot=10001&group=20002&scene=group_chat");
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+  await user.click(drawer.getByRole("link", { name: "学习" }));
+  expect(router.state.location.pathname).toBe("/ai/learning");
+  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const nav = within(await screen.findByRole("dialog", { name: "主导航" }));
+  expect(nav.getByRole("link", { name: "学习" }).getAttribute("aria-current")).toBe("page");
+  expect(nav.getByRole("link", { name: "回复诊断" }).getAttribute("aria-current")).toBeNull();
+  await user.click(nav.getByRole("link", { name: "记忆" }));
+  expect(router.state.location.pathname).toBe("/ai/memory");
+  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
 });

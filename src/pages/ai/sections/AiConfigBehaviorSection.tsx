@@ -153,7 +153,7 @@ export default function AiConfigBehaviorSection() {
               群画像、语义样例、质量评价和重建操作统一在 AI 治理中维护。
             </p>
             <Button asChild size="sm" variant="outline">
-              <Link to="/ai/governance">前往 AI 治理</Link>
+              <Link to="/ai/learning">前往学习</Link>
             </Button>
           </section>
         ) : null}

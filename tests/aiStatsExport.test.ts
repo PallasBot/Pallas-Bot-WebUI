@@ -121,7 +121,7 @@ describe("AI 计费导出", () => {
     expect(lines).toContain('"ds, main",120,100,20,0,0,0.5');
     expect(lines).toContain("ds,15,10,5,0,0,0.25");
     expect(lines).toContain("Token 按任务");
-    expect(lines).toContain("对话,120,100,20,0,0,0.5");
+    expect(lines).toContain("对话回复,120,100,20,0,0,0.5");
 
     expect(lines).toContain("画画按 Provider");
     expect(lines).toContain("packy,2,1,3,0.2");

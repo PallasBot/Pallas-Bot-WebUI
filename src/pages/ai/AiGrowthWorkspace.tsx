@@ -1,0 +1,59 @@
+import { lazy, Suspense } from "react";
+import { Brain, GraduationCap } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
+import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
+import ChromeTools from "@/components/ChromeTools";
+import PageMasthead from "@/components/PageMasthead";
+import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
+import "./governance/AiGovernancePage.css";
+import "./governance/AiMemoryWorkspace.css";
+
+const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
+const People = lazy(() => import("./governance/GovernancePeopleTab"));
+const Memory = lazy(() => import("./governance/GovernanceMemoryTab"));
+
+export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory" }) {
+  const location = useLocation();
+  const learning = kind === "learning";
+  const people = new URLSearchParams(location.search).get("view") === "people";
+  const Icon = learning ? GraduationCap : Brain;
+  return (
+    <AiGovernanceScope>
+      <div data-ui-zone="ai-governance" className="console-hub-page ai-governance-page w-full">
+        <PageMasthead
+          showNavIcon={false}
+          title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
+          description={learning ? "看牛牛学到了哪些接话方式，管理它怎么学、怎么用。" : "查牛牛在选定群里记住的事情、偏好与关联。"}
+          responsiveActions
+          actions={
+            <Link className="console-route-link inline-flex min-h-9 items-center px-2.5 text-sm"
+              to={aiWorkspaceLink(learning ? "/ai/memory" : "/ai/learning", location.pathname, location.search)}>
+              {learning ? "查看记忆" : "查看学习"}
+            </Link>
+          }
+        />
+        {!learning ? (
+          <ChromeTools wrapOnNarrow className="ai-governance-page__scope ai-memory-scope">
+            <AiGovernanceScopeFields />
+          </ChromeTools>
+        ) : null}
+        {!learning ? (
+          <nav aria-label="记忆分区" className="flex flex-wrap gap-1 rounded-pallas-lg border border-pallas-border bg-card p-1.5">
+            {[
+              { label: "群记忆", to: "/ai/memory", active: !people },
+              { label: "人物与关系", to: "/ai/memory?view=people", active: people },
+              { label: "记忆与向量设置", to: "/ai/config/dialogue?panel=memory", active: false },
+            ].map(({ label, to, active }) => (
+              <Link key={to} to={aiWorkspaceLink(to, location.pathname, location.search)} aria-current={active ? "page" : undefined}
+                className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">{label}</Link>
+            ))}
+          </nav>
+        ) : null}
+        <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
+          {learning ? <Learning /> : people ? <People /> : <Memory />}
+        </Suspense>
+      </div>
+    </AiGovernanceScope>
+  );
+}

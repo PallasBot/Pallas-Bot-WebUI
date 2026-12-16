@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { lazy, Suspense } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, Outlet, RouterProvider, useLocation } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 
@@ -22,6 +22,10 @@ vi.mock("@/pages/ai/AiHistoryPage", async () => {
 });
 vi.mock("@/pages/ai/governance/AiGovernancePage", () => ({
   default: () => <div className="gov-target">{`governance:${useLocation().pathname}${useLocation().search}`}</div>,
+}));
+
+vi.mock("@/pages/ai/AiGrowthWorkspace", () => ({
+  default: ({ kind }: { kind: string }) => <div>{`${kind}:${useLocation().pathname}${useLocation().search}`}</div>,
 }));
 
 const App = lazy(() => import("@/App"));
@@ -50,13 +54,18 @@ it("preserves governance scope through the history redirect", async () => {
 });
 
 it.each([
-  ["/ai/memory", "memory"],
-  ["/ai/people", "people"],
-  ["/ai/persona", "style"],
-] as const)("redirects retired observation section %s to governance tab %s", async (from, tab) => {
-  renderApp(`${from}?bot=10001&group=20002&scene=group_chat`);
+  "/ai/people?bot=10001&group=20002",
+  "/ai/governance?tab=people&bot=10001&group=20002&scene=group_chat",
+])("redirects %s to people within Memory", async (from) => {
+  const router = renderApp(from);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/memory"));
+  const params = new URLSearchParams(router.state.location.search);
+  expect(Object.fromEntries(params)).toEqual({
+    bot: "10001", group: "20002", scene: "group_chat", view: "people",
+  });
+});
 
-  expect(
-    await screen.findByText(`governance:/ai/governance?bot=10001&group=20002&scene=group_chat&tab=${tab}`),
-  ).not.toBeNull();
+it.each([["/ai/persona", "learning"], ["/ai/memory", "memory"]])("opens the separate growth workspace for %s", async (from, kind) => {
+  renderApp(`${from}?bot=10001&group=20002&scene=group_chat`);
+  expect(await screen.findByText(`${kind}:/ai/${kind}?bot=10001&group=20002&scene=group_chat`)).not.toBeNull();
 });

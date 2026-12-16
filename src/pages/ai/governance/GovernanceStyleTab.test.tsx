@@ -197,7 +197,7 @@ function renderRoute(entry: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { ...view, client };
+  return { ...view, client, router };
 }
 
 const fullScope = "/ai/governance?bot=10001&group=20002&scene=group_chat&tab=style";
@@ -210,10 +210,13 @@ describe("GovernanceStyleTab", () => {
   });
 
   it("keeps group cards hidden and global cards available when only a Bot is set", async () => {
+    const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
-    expect(await screen.findByText("请在顶部选择群号，以查看群级风格与语义。", {}, { timeout: 5000 })).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "全局表情标签" })).not.toBeNull();
+    expect(await screen.findByText("请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。", {}, { timeout: 5000 })).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "其他维护" }));
+    expect(await screen.findByRole("heading", { name: "全局表情标签" })).not.toBeNull();
     expect(screen.getByRole("heading", { name: "场景正反例" })).not.toBeNull();
     expect(screen.getByRole("heading", { name: "人设导出" })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "群风格" })).toBeNull();
@@ -224,12 +227,15 @@ describe("GovernanceStyleTab", () => {
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
   });
 
-  it("requests global data as soon as a Bot is ready in a Bot-only scope", async () => {
+  it("does not load global maintenance data until its tab is opened", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
-    await screen.findByText("请在顶部选择群号，以查看群级风格与语义。");
-    expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1);
+    await screen.findByText("请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。");
+    expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
+    expect(fetchSceneDialogueExamples).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("tab", { name: "其他维护" }));
+    await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
     expect(fetchSceneDialogueExamples).toHaveBeenCalledWith(10001);
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
 
@@ -241,6 +247,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
+    await user.click(await screen.findByRole("tab", { name: "学习设置" }));
     await user.click(await screen.findByRole("checkbox", { name: "直给倾向" }));
 
     await waitFor(() => expect(postLlmRepeaterSemanticStyleManage).toHaveBeenCalledWith({
@@ -258,12 +265,32 @@ describe("GovernanceStyleTab", () => {
     expect((await screen.findAllByText("前句")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("接话").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("引用接话")).not.toBeNull();
+    expect(screen.getByRole("list", { name: "本群样本" }).textContent).toContain("真人接话");
+    expect(screen.getByText("学习新样本 · 开启")).not.toBeNull();
+    expect(screen.getByText("回复时参考 · 开启")).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "清空数据…" })).toBeNull();
+    expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
     expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledWith({
       botId: 10001,
       groupId: 20002,
       scene: "group_chat",
       limit: 20,
     });
+  });
+
+  it("filters only the already loaded samples without changing Bot or group", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+    const list = await screen.findByRole("list", { name: "本群样本" });
+    const count = fetchLlmPersonaSemanticStyleExamples.mock.calls.length;
+    expect(list.textContent).toContain("接话");
+    await user.click(screen.getByRole("tab", { name: "牛牛复盘" }));
+    expect(await screen.findByText("没有匹配的已载入样本。")).not.toBeNull();
+    await user.click(screen.getByRole("tab", { name: "全部" }));
+    await user.type(screen.getByRole("searchbox", { name: "搜索已载入样本" }), "不存在");
+    expect(await screen.findByText("没有匹配的已载入样本。")).not.toBeNull();
+    expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledTimes(count);
+    expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
   });
 
   it("runs the quality action and renders the quality view", async () => {
@@ -281,6 +308,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
+    await user.click(await screen.findByRole("tab", { name: "学习设置" }));
     await user.click(await screen.findByRole("button", { name: "更多操作" }));
     await user.click(await screen.findByRole("menuitem", { name: "质量评价" }));
 
@@ -302,6 +330,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
+    await user.click(await screen.findByRole("tab", { name: "学习设置" }));
     const clearButtons = await screen.findAllByRole("button", { name: "清空数据…" });
     await user.click(clearButtons[1]);
 
@@ -324,6 +353,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
+    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
     await user.click(await screen.findByRole("button", { name: "重排陈旧标签" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "requeue" },
@@ -341,6 +371,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
+    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
     await user.click(await screen.findByRole("button", { name: "展开人设导出" }));
     await waitFor(() => expect(fetchLlmPersonaExport).toHaveBeenCalledWith({
       botId: 10001,
@@ -349,9 +380,29 @@ describe("GovernanceStyleTab", () => {
     }));
   });
 
+  it("keeps the same top scope while switching from sample browsing to the reply profile", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    const tabs = await screen.findByRole("tablist", { name: "表达学习分区" });
+    const scope = screen.getByRole("region", { name: "学习范围" });
+    expect(scope.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByRole("list", { name: "本群样本" })).not.toBeNull();
+    expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
+    await user.click(within(tabs).getByRole("tab", { name: "回复画像" }));
+    expect(await screen.findByRole("heading", { name: "回复习惯画像" })).not.toBeNull();
+    expect(screen.queryByRole("list", { name: "本群样本" })).toBeNull();
+    expect(screen.getByRole("region", { name: "学习范围" })).toBe(scope);
+  });
+
   it("keeps actual semantic samples visible when the group profile fails", async () => {
+    const user = userEvent.setup();
     fetchLlmPersonaGroupStyle.mockRejectedValueOnce(new Error("group profile unavailable"));
     renderRoute(fullScope);
+
+    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    await waitFor(() => expect(fetchLlmPersonaGroupStyle).toHaveBeenCalled());
+    await user.click(screen.getByRole("tab", { name: "表达样本" }));
 
     expect(await screen.findByText("实际语义样本")).not.toBeNull();
     expect((await screen.findAllByText("前句")).length).toBeGreaterThan(1);
@@ -362,7 +413,9 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
+    await user.click(await screen.findByRole("tab", { name: "跨群浏览" }));
     expect(await screen.findByRole("heading", { name: "群表达学习" })).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "学习范围" })).toBeNull();
     const groupButton = await screen.findByRole("button", { name: /群 40004/ });
     await waitFor(() => expect(fetchLlmPersonaSemanticStyleGroups).toHaveBeenCalledWith({ query: "", limit: 100 }));
     await user.click(groupButton);

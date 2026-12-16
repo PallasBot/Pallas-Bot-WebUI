@@ -1,3 +1,4 @@
+import { groupUsageByTaskPurpose } from "./aiUsageDistribution";
 import { describe, expect, it } from "vitest";
 import type { LlmTaskStatsHistoryRow, LlmTokenMetricsSlice } from "@/api/pallasTypes";
 import { aggregateUsageCost, aggregateUsageRequests } from "./aiUsageDistribution";
@@ -49,4 +50,21 @@ describe("usage metric classification", () => {
     expect(aggregateUsageCost(rows, start, end, "by_task")).toEqual({ currencies: [], groupsWithoutCost: 1 });
     expect(aggregateUsageCost(undefined, start, end, "by_task")).toEqual({ currencies: [], groupsWithoutCost: 0 });
   });
+});
+
+it("groups recorded work by role and does not turn legacy route labels into reply tasks", () => {
+  expect(groupUsageByTaskPurpose([
+    { key: "llm_chat", value: 12 },
+    { key: "drunk", value: 3 },
+    { key: "memory_session_summary", value: 5 },
+    { key: "memory_tool_summary", value: 1 },
+    { key: "turn_decision", value: 9 },
+    { key: "plain_llm_chat", value: 2 },
+  ])).toEqual([
+    { key: "对话回复", value: 15 },
+    { key: "回复决策", value: 9 },
+    { key: "会话摘要", value: 5 },
+    { key: "其他模型任务", value: 2 },
+    { key: "工具结果摘要", value: 1 },
+  ]);
 });

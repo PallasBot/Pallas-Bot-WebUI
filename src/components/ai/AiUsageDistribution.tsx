@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import SegTabs from "@/components/SegTabs";
 import ShareDistribution from "@/components/ai/ShareDistribution";
 import UsageShareBar from "@/components/ai/UsageShareBar";
@@ -7,7 +7,7 @@ import { TabsContent } from "@/components/ui/tabs";
 import type { LlmTaskStatsHistoryRow } from "@/api/pallasTypes";
 import { labelLlmTask } from "@/utils/aiHistoryLabels";
 import { formatCompactNumber, type TokenBreakdownDimension, type TokenRow } from "@/utils/aiTaskStats";
-import { aggregateUsageCost, aggregateUsageRequests } from "@/utils/aiUsageDistribution";
+import { aggregateUsageCost, aggregateUsageRequests, groupUsageByTaskPurpose } from "@/utils/aiUsageDistribution";
 
 const METRICS = [
   { value: "token", label: "Token" },
@@ -25,6 +25,8 @@ const DIMENSIONS = [
 const formatNumber = new Intl.NumberFormat("zh-CN");
 const formatMoney = new Intl.NumberFormat("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 6 });
 const identity = (key: string) => key;
+const identityRows = <T,>(rows: T[]): T[] => rows;
+const TASK_VIEWS = [{ value: "grouped", label: "任务组" }, { value: "detailed", label: "任务明细" }];
 
 export default function AiUsageDistribution({
   history,
@@ -45,8 +47,11 @@ export default function AiUsageDistribution({
   dimension: TokenBreakdownDimension;
   onDimensionChange: (dimension: TokenBreakdownDimension) => void;
 }) {
-  const groupLabel = DIMENSIONS.find(({ value }) => value === dimension)!.label;
-  const labelFor = dimension === "by_task" ? labelLlmTask : identity;
+  const [taskView, setTaskView] = useState<"grouped" | "detailed">("grouped");
+  const groupTasks = dimension === "by_task" && taskView === "grouped";
+  const groupLabel = groupTasks ? "任务组" : DIMENSIONS.find(({ value }) => value === dimension)!.label;
+  const labelFor = dimension === "by_task" && !groupTasks ? labelLlmTask : identity;
+  const displayRows = groupTasks ? groupUsageByTaskPurpose : identityRows;
   const tokens = tokensByDimension[dimension];
   const requests = useMemo(() =>
     metric === "requests" ? aggregateUsageRequests(history, start, end, dimension) : [],
@@ -65,7 +70,7 @@ export default function AiUsageDistribution({
           {currencies.length > 0 ? currencies.map(({ currency, rows }) => (
             <UsageShareBar
               key={currency || "unlabelled"}
-              rows={rows}
+              rows={displayRows(rows)}
               labelFor={labelFor}
               groupLabel={groupLabel}
               totalLabel={`已归类费用（${currency || "币种未标注"}）`}
@@ -76,7 +81,7 @@ export default function AiUsageDistribution({
           <p className="text-xs leading-relaxed text-muted-foreground">
             只计有金额的模型调用费用，不含画画；不同币种分别算占比。
             {cost?.groupsWithoutCost
-              ? ` 有 ${cost.groupsWithoutCost} 个${groupLabel}有用量但没有正费用记录（可能未定价或费用为零），未纳入占比。`
+              ? ` 有 ${cost.groupsWithoutCost} 个${dimension === "by_task" ? "任务" : groupLabel}有用量但没有正费用记录（可能未定价或费用为零），未纳入占比。`
               : " 未定价或费用为零的请求不纳入占比。"}
           </p>
         </div>
@@ -86,7 +91,7 @@ export default function AiUsageDistribution({
       return (
         <div className="space-y-3">
           <UsageShareBar
-            rows={requests}
+            rows={displayRows(requests)}
             labelFor={labelFor}
             groupLabel={groupLabel}
             totalLabel="账本请求次数"
@@ -108,7 +113,7 @@ export default function AiUsageDistribution({
     }
     return (
       <UsageShareBar
-        rows={tokenRows.map(({ key, totalTokens }) => ({ key, value: totalTokens }))}
+        rows={displayRows(tokenRows.map(({ key, totalTokens }) => ({ key, value: totalTokens })))}
         labelFor={labelFor}
         groupLabel={groupLabel}
         totalLabel="已归类 Token"
@@ -123,7 +128,7 @@ export default function AiUsageDistribution({
     <Card>
       <CardHeader className="space-y-1 p-3 sm:p-5">
         <CardTitle className="text-base">用量分布</CardTitle>
-        <CardDescription>先选统计指标，再按任务、模型或提供方拆分。</CardDescription>
+        <CardDescription>模型请求按实际用途归类，工具执行次数不计入模型用量。</CardDescription>
       </CardHeader>
       <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
         <SegTabs
@@ -145,6 +150,16 @@ export default function AiUsageDistribution({
               className="space-y-3"
             >
               <TabsContent value={dimension} className="m-0 border-t border-pallas-border/60 pt-3">
+                {dimension === "by_task" ? (
+                  <SegTabs
+                    ariaLabel="任务显示方式"
+                    value={taskView}
+                    onValueChange={(value) => setTaskView(value as typeof taskView)}
+                    options={TASK_VIEWS}
+                    size="toolbar"
+                    className="mb-3"
+                  />
+                ) : null}
                 {renderContent()}
               </TabsContent>
             </SegTabs>

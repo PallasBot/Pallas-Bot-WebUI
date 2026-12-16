@@ -25,11 +25,14 @@ const ROUTE_CHUNKS: Record<string, RouteLoader[]> = {
   "/media": [() => import("@/pages/media/MediaPage")],
 };
 
+const AI_STATISTICS_CHUNKS = [
+  () => import("@/pages/ai/AiObservationLayout"),
+  () => import("@/pages/ai/AiStatisticsPage"),
+];
+
 const AI_OBSERVATION_CHUNKS: Record<string, RouteLoader[]> = {
-  "/ai/statistics": [
-    () => import("@/pages/ai/AiObservationLayout"),
-    () => import("@/pages/ai/AiStatisticsPage"),
-  ],
+  "/ai/overview": AI_STATISTICS_CHUNKS,
+  "/ai/statistics": AI_STATISTICS_CHUNKS,
   "/ai/session": [() => import("@/pages/ai/AiObservationLayout"), () => import("@/pages/ai/AiHistoryPage")],
   "/ai/tools": [() => import("@/pages/ai/AiObservationLayout"), () => import("@/pages/ai/AiToolsPage")],
   "/ai/tasks": [() => import("@/pages/ai/AiObservationLayout"), () => import("@/pages/ai/AiTasksPage")],
@@ -50,11 +53,14 @@ function chunksForPath(path: string): { key: string; loaders: RouteLoader[] } | 
     const layout: RouteLoader = () => import("@/pages/ai/AiLayout");
     const observation = AI_OBSERVATION_CHUNKS[path];
     if (observation) return { key: path, loaders: [layout, ...observation] };
-    if (path === "/ai/governance") {
+    if (path === "/ai/diagnostics" || path === "/ai/governance") {
       return {
         key: path,
         loaders: [layout, () => import("@/pages/ai/governance/AiGovernancePage")],
       };
+    }
+    if (path === "/ai/learning" || path === "/ai/memory") {
+      return { key: path, loaders: [layout, () => import("@/pages/ai/AiGrowthWorkspace")] };
     }
     if (path === "/ai/config" || path.startsWith("/ai/config/")) {
       return {

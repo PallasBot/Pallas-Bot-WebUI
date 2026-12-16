@@ -1,6 +1,6 @@
 /** AI 观测页分段（工具条 Select，对齐协议连接 / AI 配置） */
 
-export type AiObservationSectionId = "statistics" | "session" | "tasks" | "logs";
+export type AiObservationSectionId = "overview" | "statistics" | "session" | "tasks" | "logs";
 
 /** 顶栏 Bot / 群过滤；未声明则不显示对应输入。 */
 export type AiObservationScopeNeeds = {
@@ -16,13 +16,19 @@ export type AiObservationSectionMeta = {
   scope?: AiObservationScopeNeeds;
 };
 
-export const AI_OBSERVATION_DEFAULT_PATH = "/ai/statistics";
+export const AI_OBSERVATION_DEFAULT_PATH = "/ai/overview";
 
 export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
   {
+    id: "overview",
+    label: "运行概览",
+    lead: "查看 AI 整体运行情况、异步任务和扩展日志。",
+    path: "/ai/overview",
+  },
+  {
     id: "statistics",
-    label: "统计",
-    lead: "用量、费用、检索与调用结果。",
+    label: "用量统计",
+    lead: "按任务、模型和提供方看用量、费用、检索与调用。",
     path: "/ai/statistics",
   },
   {
@@ -54,7 +60,7 @@ export function aiObservationSectionPath(id: AiObservationSectionId): string {
 export function aiObservationSectionFromPath(pathname: string): AiObservationSectionId | null {
   const p = pathname.replace(/\/$/, "") || "/";
   const matches = (base: string) => p === base || p.startsWith(`${base}/`);
-  if (p === "/ai" || matches("/ai/home") || matches("/ai/wizard")) return "statistics";
+  if (p === "/ai" || matches("/ai/home") || matches("/ai/wizard")) return "overview";
   if (matches("/ai/history")) return "session";
   return AI_OBSERVATION_SECTIONS.find(({ path }) => matches(path))?.id ?? null;
 }

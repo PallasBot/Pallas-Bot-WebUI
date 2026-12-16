@@ -13,7 +13,7 @@ const indexCss = readFileSync(fileURLToPath(new URL("../index.css", import.meta.
 it("keeps accent tabs emphasized on glass and compact toolbars horizontally scrollable", () => {
   expect(observationCss).toMatch(/data-surface="glass"\] \.seg-tabs--accent\[role="tablist"\] > \[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
-  expect(governanceCss).toMatch(/\[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
+  expect(governanceCss).toMatch(/\.ai-memory-page__tabs-scroll \.seg-tabs--accent/);
   expect(observationCss).not.toMatch(/ai-observation-layout__tools--statistics \.console-hub-page__chrome-row\s*\{\s*flex-wrap:\s*wrap;/);
   expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent {\n  border-radius: 999px;");
   expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent > [role=\"tab\"] {\n  border-radius: 999px;");
@@ -25,14 +25,9 @@ it("reuses the shared accent tabs for statistics, with a responsive layout only"
   expect(observationCss).not.toMatch(/\.ai-observation-statistics-tabs[^{}]*\{[^}]*\b(?:background(?:-color)?|border-radius|box-shadow)\s*:/);
 });
 
-it("keeps the existing muted rails for governance and plugin modes", () => {
+it("keeps reply diagnostics free of the old governance tabs and preserves plugin modes", () => {
   const rail = "color-mix(in srgb, var(--foreground) 4%, var(--background))";
-  expect(governanceCss).toContain(rail);
-  expect(governanceCss).toContain(".ai-governance-page__tabs .ai-memory-page__tabs-scroll");
-  expect(governancePage).toContain("ai-governance-page__tab-list");
-  expect(governanceCss).toContain("width: max-content;");
-  expect(governanceCss).toContain("max-width: 100%;");
-  expect(governanceCss).toContain("flex: 0 0 auto;");
+  expect(governancePage).not.toContain("ai-governance-page__tab-list");
   expect(parityCss).toMatch(/\.plugin-config-workspace__mode-tabs \.tabs__list\s*\{[^}]*background:/);
   expect(parityCss).toMatch(/\.plugin-config-workspace__mode-tabs \.tabs__list\s*\{[^}]*border-radius:\s*999px;/);
   expect(parityCss).toContain(rail);

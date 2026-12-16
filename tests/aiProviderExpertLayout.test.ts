@@ -14,8 +14,8 @@ describe("AI provider expert layout", () => {
     const form = readSource("src/pages/ai/LlmProvidersForm.tsx");
 
     expect(section).toContain('import LlmProvidersForm from "@/pages/ai/LlmProvidersForm"');
-    expect(section).toContain("<LlmProvidersForm />");
-    expect(form).toContain('type Tab = "upstream" | "tasks" | "runtime" | "routing"');
+    expect(section).toContain("workspaceNavigation />");
+    expect(form).toContain('type Tab = AiProviderPanel');
     expect(form).toContain('id: "upstream"');
     expect(form).toContain('id: "tasks"');
     expect(form).toContain('id: "runtime"');

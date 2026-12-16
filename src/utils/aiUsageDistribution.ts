@@ -76,3 +76,32 @@ export function aggregateUsageCost(
     groupsWithoutCost: [...unchargedGroups].filter((key) => !chargedGroups.has(key)).length,
   };
 }
+
+const TASK_GROUP_LABELS: Record<string, string> = {
+  llm_chat: "对话回复",
+  drunk: "对话回复",
+  turn_decision: "回复决策",
+  memory_session_summary: "会话摘要",
+  memory_tool_summary: "工具结果摘要",
+  memory_episode: "记忆与知识",
+  memory_extract: "记忆与知识",
+  memory_ip_knowledge: "记忆与知识",
+  memory_person_facts: "记忆与知识",
+  memory_embedding: "记忆与知识",
+  sticker_label: "表情与视觉",
+  sticker_vision: "表情与视觉",
+  affect_refine: "风格与人物",
+  "llm.relationship.affinity": "风格与人物",
+  "repeater.semantic_style": "风格与人物",
+  llm_prompt_preview: "调试预览",
+};
+
+/** 只合并账本任务键，不把触发来源或工具执行次数算进模型请求。 */
+export function groupUsageByTaskPurpose(rows: readonly UsageValue[]): UsageValue[] {
+  const bucket = new Map<string, number>();
+  for (const { key, value } of rows) {
+    const label = Object.hasOwn(TASK_GROUP_LABELS, key) ? TASK_GROUP_LABELS[key]! : "其他模型任务";
+    add(bucket, label, value);
+  }
+  return values(bucket);
+}

@@ -121,13 +121,6 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
     hint: "未 @ 时是否因「牛牛」等别名或氛围进智能对话；细调见进阶分组。",
   },
   {
-    title: "联网搜索",
-    tier: "essential",
-    anchorId: "llm-web-search",
-    keys: ["keenable_api_key", "deepseek_search_api_key", "web_search_api_url", "tavily_api_key"],
-    hint: "群友说「搜一下」时用。按需填写 Keenable、DeepSeek 等搜索服务密钥，或填兼容接口地址和密钥；同时配置时按此顺序回退。填法点字段旁「？」。",
-  },
-  {
     title: "学习闭环",
     tier: "essential",
     anchorId: "learning-loop",
@@ -298,8 +291,16 @@ export const LLM_DAILY_BUDGET_DETAIL_KEYS = [
   "llm_memory_auto_ip_daily_budget",
 ] as const;
 
+export const LLM_WEB_SEARCH_KEYS = [
+  "keenable_api_key",
+  "deepseek_search_api_key",
+  "web_search_api_url",
+  "tavily_api_key",
+] as const;
+
 /** 媒体地址已迁到「媒体」分段；会话/记忆/预算细项在专面，策略表单隐藏避免重复。 */
 export const HIDDEN_LLM_STRATEGY_FIELDS = new Set([
+  ...LLM_WEB_SEARCH_KEYS,
   "ai_server_host",
   "ai_server_port",
   "llm_base_url",

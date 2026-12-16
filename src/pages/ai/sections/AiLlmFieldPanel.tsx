@@ -10,6 +10,7 @@ import ProviderGatewayPanel from "@/components/provider/ProviderGatewayPanel";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
@@ -54,6 +55,13 @@ function fieldsByNames(fields: PluginConfigField[], names: readonly string[]): P
   return out;
 }
 
+type FieldGroup = {
+  id: string;
+  title: string;
+  description: string;
+  fields: readonly string[];
+};
+
 /** 对话子面板：总开关 + 左边线从属字段，读写 common-config/llm。 */
 export default function AiLlmFieldPanel({
   icon,
@@ -68,6 +76,8 @@ export default function AiLlmFieldPanel({
   showApplicationFeedback = false,
   onSaveState,
   navigationPanel,
+  saveOnlyChanged = false,
+  fieldGroups,
 }: {
   icon: LucideIcon;
   title: string;
@@ -82,6 +92,8 @@ export default function AiLlmFieldPanel({
   showApplicationFeedback?: boolean;
   onSaveState?: AiConfigSaveStateHandler;
   navigationPanel?: string;
+  saveOnlyChanged?: boolean;
+  fieldGroups?: readonly FieldGroup[];
 }) {
   const qc = useQueryClient();
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
@@ -136,14 +148,8 @@ export default function AiLlmFieldPanel({
     ({ currentLocation, nextLocation }: DraftNavigation) => {
       if (currentLocation.pathname !== nextLocation.pathname) return true;
       if (currentLocation.pathname !== "/ai/config/dialogue" || !navigationPanel) return false;
-      const panelOf = (search: string) => {
-        const panel = new URLSearchParams(search).get("panel") || "form";
-        return ["raw", "session", "memory", "budget", "arknights", "sources", "tools"].includes(panel)
-          ? panel
-          : "form";
-      };
-      const currentPanel = panelOf(currentLocation.search);
-      const nextPanel = panelOf(nextLocation.search);
+      const currentPanel = aiDialoguePanelFromSearch(currentLocation.search);
+      const nextPanel = aiDialoguePanelFromSearch(nextLocation.search);
       return currentPanel === navigationPanel && nextPanel !== navigationPanel;
     },
     [navigationPanel],
@@ -194,7 +200,13 @@ export default function AiLlmFieldPanel({
   const saveMut = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
       const allFields = cfgQ.data?.fields || [];
-      return putCommonConfig("llm", collectFieldValues(allFields, snapshot));
+      const previous = saveOnlyChanged
+        ? JSON.parse(baselineRef.current || "{}") as Record<string, string>
+        : null;
+      const fields = previous
+        ? allFields.filter((field) => snapshot[field.name] !== previous[field.name])
+        : allFields;
+      return putCommonConfig("llm", collectFieldValues(fields, snapshot));
     },
     onMutate: () => {
       setSaveFeedback(null);
@@ -258,6 +270,17 @@ export default function AiLlmFieldPanel({
     return () => onSaveState(null);
   }, [onSaveState]);
 
+  function renderField(field: PluginConfigField) {
+    return (
+      <PluginConfigFieldShell
+        key={field.name}
+        field={field}
+        modelValue={fieldValues[field.name] ?? ""}
+        onValueChange={(value) => setFieldValue(field.name, value)}
+      />
+    );
+  }
+
   return (
     <div className="space-y-5">
       <AiSectionHeader
@@ -304,16 +327,32 @@ export default function AiLlmFieldPanel({
                 busy={saveMut.isPending}
               />
             ))}
-            <div className="plugin-config-form-grid">
-              {detailFields.map((field) => (
-                <PluginConfigFieldShell
-                  key={field.name}
-                  field={field}
-                  modelValue={fieldValues[field.name] ?? ""}
-                  onValueChange={(v) => setFieldValue(field.name, v)}
-                />
-              ))}
-            </div>
+            {fieldGroups ? (
+              <div className="divide-y overflow-hidden rounded-pallas-lg border border-pallas-border">
+                {fieldGroups.map((group, index) => {
+                  const fields = detailFields.filter((field) => group.fields.includes(field.name));
+                  return (
+                    <section aria-label={group.title} key={group.id}
+                      className="grid min-w-0 gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <span className="inline-grid size-7 shrink-0 place-items-center rounded-pallas-sm border text-xs tabular-nums text-muted-foreground" aria-hidden>{index + 1}</span>
+                        <div className="min-w-0">
+                          <h3 className="text-sm font-semibold">{group.title}</h3>
+                          <p className="mt-1 text-xs leading-5 text-muted-foreground">{group.description}</p>
+                        </div>
+                      </div>
+                      {fields.length ? (
+                        <div className="plugin-config-form-grid !grid-cols-1 !gap-y-2.5">{fields.map(renderField)}</div>
+                      ) : (
+                        <p className="self-center text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="plugin-config-form-grid">{detailFields.map(renderField)}</div>
+            )}
           </div>
         )}
 

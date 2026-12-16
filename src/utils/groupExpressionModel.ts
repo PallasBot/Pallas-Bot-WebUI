@@ -54,6 +54,10 @@ const INTENSITY_LABELS: Record<string, string> = {
   sharp: "犀利",
   strong: "强烈",
 };
+export function groupExpressionIntensityLabel(value: string): string {
+  return INTENSITY_LABELS[value] ?? value;
+}
+
 const FORM_LABELS: Record<string, string> = { question: "提问" };
 const LENGTH_PREF_TEXT: Record<string, string> = { short: "偏短促", medium: "适中", long: "偏完整" };
 

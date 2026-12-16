@@ -98,7 +98,12 @@ export function labelLlmRoute(raw?: string | null): string {
 
 /** 用量统计里 by_task 的 LLM 任务显示名（API value 仍为英文 task key）。 */
 const LLM_TASK_LABELS: Record<string, string> = {
-  llm_chat: "对话",
+  llm_chat: "对话回复",
+  memory_session_summary: "会话摘要",
+  memory_tool_summary: "工具结果摘要",
+  memory_episode: "群记忆摘要",
+  memory_ip_knowledge: "作品知识提取",
+  memory_person_facts: "人物事实提炼",
   affect_refine: "情感润色",
   drunk: "酒后聊天",
   "llm.relationship.affinity": "好感度判定",
@@ -107,7 +112,7 @@ const LLM_TASK_LABELS: Record<string, string> = {
   "repeater.semantic_style": "语义风格",
   sticker_label: "表情标签",
   sticker_vision: "表情视觉",
-  turn_decision: "本轮决策",
+  turn_decision: "回复决策",
 };
 
 export function labelLlmTask(raw?: string | null): string {

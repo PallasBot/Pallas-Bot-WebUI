@@ -808,3 +808,117 @@ html[data-theme="dark"] .llm-provider-workspace .llm-provider-workspace__state[d
   margin-inline-start: auto;
   font-size: 0.6875rem;
 }
+
+/* The AI navigation stays in the shell; the inner rail only switches providers. */
+.llm-provider-directory__desktop {
+  display: none;
+}
+
+.llm-provider-directory__compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+}
+
+.llm-provider-workspace--directory .llm-provider-workspace__editor-more {
+  display: inline-flex;
+}
+
+@media (min-width: 1180px) {
+  .llm-provider-workspace--directory[data-has-editor="true"] {
+    grid-template-columns: clamp(12rem, 17vw, 15rem) minmax(0, 1fr);
+  }
+
+  .llm-provider-directory__compact {
+    display: none;
+  }
+
+  .llm-provider-directory__desktop {
+    display: grid;
+    gap: 0.75rem;
+    padding: 0.75rem;
+  }
+
+  .llm-provider-workspace--directory .llm-provider-workspace__editor-actions > .llm-provider-workspace__library-test {
+    display: inline-flex;
+  }
+}
+
+.llm-provider-directory__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-inline-start: 0.25rem;
+}
+
+.llm-provider-directory__head h2 {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.llm-provider-directory__head h2 span {
+  margin-inline-start: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.llm-provider-directory__rows {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.llm-provider-directory__row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 8px);
+  text-align: start;
+}
+
+.llm-provider-directory__row:hover {
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.llm-provider-directory__row[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--accent) 25%, transparent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.llm-provider-directory__row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.llm-provider-directory__status {
+  inline-size: 0.375rem;
+  block-size: 0.375rem;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.llm-provider-directory__status[data-enabled="true"] {
+  background: #679687;
+}
+
+@media (max-width: 560px) {
+  .llm-provider-workspace--directory .llm-provider-workspace__editor-actions {
+    justify-content: flex-start;
+  }
+
+  .llm-provider-workspace--directory .llm-provider-workspace__editor-actions > button {
+    min-width: 0;
+  }
+}

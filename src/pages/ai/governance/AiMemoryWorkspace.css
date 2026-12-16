@@ -1,0 +1,43 @@
+.ai-memory-workbench[data-state="active"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--hub-page-gap, 0.875rem);
+}
+
+.ai-memory-workbench__record {
+  border-radius: var(--radius-control, 8px);
+  overflow-wrap: anywhere;
+}
+
+.ai-memory-workbench__reader p {
+  overflow-wrap: anywhere;
+}
+
+.ai-memory-scope .console-hub-page__chrome-row {
+  flex-wrap: wrap;
+}
+
+@media (min-width: 1130px) {
+  .ai-memory-workbench[data-state="active"] {
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 15rem);
+  }
+}
+
+@media (max-width: 560px) {
+  .ai-memory-scope .chrome-tools__cluster {
+    display: grid;
+    width: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ai-memory-scope .chrome-tools__field {
+    min-width: 0;
+  }
+
+  .ai-memory-scope .chrome-tools__field > :last-child {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}

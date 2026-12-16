@@ -1,6 +1,6 @@
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
-import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Search } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
@@ -15,6 +15,9 @@ import { fetchAiInstallStatus } from "@/api/console";
 import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
 import { MAIN_NAV_ITEMS, buildNavEntries, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
+import {
+  activeAiWorkspaceItem, aiWorkspaceLink, AI_WORKSPACE_BACK, AI_WORKSPACE_ITEMS, isAiWorkspace,
+} from "@/config/aiWorkspaceNav";
 import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice } from "@/utils/pluginStoreNotice";
 import {
   isNavigationNoticeUnseen,
@@ -99,17 +102,22 @@ function NavItemLink({
   child,
   onNavigate,
   notices,
+  workspace = false,
 }: {
   item: MainNavItem;
   linkClass: string;
   child?: boolean;
   onNavigate?: () => void;
   notices?: Partial<Record<string, string | null | undefined>>;
+  workspace?: boolean;
 }) {
   const location = useLocation();
   const Icon = item.icon;
-  const active = isNavActive(location.pathname, item.to);
-  const exact = navExact(location.pathname, item.to);
+  const active = workspace
+    ? activeAiWorkspaceItem(location.pathname, location.search)?.to === item.to
+    : isNavActive(location.pathname, item.to);
+  const exact = workspace ? active : navExact(location.pathname, item.to);
+  const to = workspace ? aiWorkspaceLink(item.to, location.pathname, location.search) : item.to;
   const notice = notices?.[item.to] || null;
   const showNotice = Boolean(notice);
   const linkRef = useRef<HTMLAnchorElement>(null);
@@ -120,10 +128,9 @@ function NavItemLink({
   }, [active, exact, location.pathname]);
   return (
     <div className={cn("shell__nav-item", child && "shell__nav-item--child")}>
-      <NavLink
+      <Link
         ref={linkRef}
-        to={item.to}
-        end={item.to === "/"}
+        to={to}
         onClick={onNavigate}
         onMouseEnter={() => prefetchRouteChunk(item.to)}
         onFocus={() => prefetchRouteChunk(item.to)}
@@ -132,7 +139,7 @@ function NavItemLink({
         className={cn(
           linkClass,
           child && "shell__nav-link--child",
-          item.to === "/" && "shell__nav-link--root",
+          !workspace && item.to === "/" && "shell__nav-link--root",
           active && "is-router-active",
           exact && "is-router-exact",
         )}
@@ -146,7 +153,7 @@ function NavItemLink({
             {showNotice ? <span className="shell__nav-notice-dot" aria-hidden /> : null}
           </span>
         </span>
-      </NavLink>
+      </Link>
     </div>
   );
 }
@@ -167,6 +174,22 @@ function NavTree({
   const entries = useMemo(() => buildNavEntries(MAIN_NAV_ITEMS), []);
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>(() => readCollapsedGroups());
   const linkClass = mobile ? "shell-mobile-nav__link" : "shell__nav-link";
+
+  if (isAiWorkspace(location.pathname)) {
+    return (
+      <div className="shell__ai-nav">
+        <div className="shell__ai-nav-back">
+          <NavItemLink item={AI_WORKSPACE_BACK} workspace linkClass={linkClass} />
+        </div>
+        {buildNavEntries(AI_WORKSPACE_ITEMS).map((entry) => entry.kind === "group" ? (
+          <div key={entry.section} className="shell__ai-nav-group" role="group" aria-label={entry.section}>
+            {!railCollapsed ? <div className="shell__ai-nav-label" aria-hidden>{entry.section}</div> : null}
+            {entry.items.map((item) => <NavItemLink key={item.to} item={item} workspace linkClass={linkClass} />)}
+          </div>
+        ) : null)}
+      </div>
+    );
+  }
 
   function groupContainsActive(items: MainNavItem[]): boolean {
     return items.some((item) => isNavActive(location.pathname, item.to));
@@ -382,7 +405,7 @@ export default function AppShell() {
   useEffect(() => {
     currentPath.current = location.pathname;
     setMobileOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
   useEffect(() => {
     if (!isNarrow) setMobileOpen(false);
   }, [isNarrow]);
@@ -435,9 +458,9 @@ export default function AppShell() {
   }, [location.pathname]);
 
   useEffect(() => {
-    const item = mainNavItemForPath(location.pathname);
+    const item = activeAiWorkspaceItem(location.pathname, location.search) ?? mainNavItemForPath(location.pathname);
     document.title = item ? `${item.label} · 控制台` : "控制台";
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   useEffect(() => {
     void ensureRestartContext();
@@ -618,7 +641,7 @@ export default function AppShell() {
         </div>
 
         <div className="shell__nav-clip">
-          <nav className="shell__nav" aria-label="主导航">
+          <nav className="shell__nav" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
             <NavTree railCollapsed={collapsed && !isNarrow} navNotices={navNotices} />
           </nav>
         </div>
@@ -762,7 +785,7 @@ export default function AppShell() {
                 </button>
               </DialogPrimitive.Close>
             </div>
-            <nav className="shell-mobile-nav__links" aria-label="主导航">
+            <nav className="shell-mobile-nav__links" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
               <NavTree mobile navNotices={navNotices} />
             </nav>
             <div className="shell-mobile-nav__tools">

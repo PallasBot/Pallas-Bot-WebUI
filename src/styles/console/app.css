@@ -15572,6 +15572,17 @@ html[data-layout="hub"] .plugin-config-page__raw-toml.textarea {
   }
 }
 
+/* 将同一服务的地址与密钥放在同一行，窄屏按顺序堆叠。 */
+.plugin-config-form-grid.plugin-config-form-grid--paired {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 560px) {
+  .plugin-config-form-grid.plugin-config-form-grid--paired {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* 配置表单作用域：控件外观由视觉收口样式接管 */
 .plugin-config-form-item .inp,
 .plugin-config-form-item .sel,
@@ -20194,4 +20205,26 @@ html[data-layout="hub"][data-theme="light"] .home-acct-tile--sub {
   .console-toast-host {
     bottom: calc(16px + var(--shell-mobile-tabbar-h));
   }
+}
+
+/* AI 工作区接管原导航位，桌面与抽屉复用同一组链接。 */
+.shell__ai-nav-back {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--shell-chrome-bg);
+  border-bottom: 1px solid var(--pallas-border, var(--border));
+  margin-block-end: 6px;
+  padding-block-end: 5px;
+}
+
+.shell__ai-nav-label {
+  padding: 8px 10px 3px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.shell__ai-nav-group + .shell__ai-nav-group {
+  margin-block-start: 6px;
 }

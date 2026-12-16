@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { lazy, Suspense } from "react";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
@@ -136,11 +136,11 @@ function renderRoute(entry: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { ...view, client };
+  return { ...view, client, router };
 }
 
-const fullScope = "/ai/governance?bot=10001&group=20002&scene=group_chat&tab=memory";
-const botOnlyScope = "/ai/governance?bot=10001&scene=group_chat&tab=memory";
+const fullScope = "/ai/memory?bot=10001&group=20002&scene=group_chat";
+const botOnlyScope = "/ai/memory?bot=10001&scene=group_chat";
 
 describe("GovernanceMemoryTab", () => {
   afterEach(() => {
@@ -149,7 +149,7 @@ describe("GovernanceMemoryTab", () => {
   });
 
   it("asks for a Bot before rendering memory controls", async () => {
-    renderRoute("/ai/governance?scene=group_chat&tab=memory");
+    renderRoute("/ai/memory?scene=group_chat");
 
     expect(await screen.findByText("请先选择 Bot QQ。", {}, { timeout: 5000 })).not.toBeNull();
     expect(fetchMemoryGraphStats).not.toHaveBeenCalled();
@@ -158,28 +158,89 @@ describe("GovernanceMemoryTab", () => {
   it("uses global scope when only Bot is selected", async () => {
     renderRoute(botOnlyScope);
 
-    expect(await screen.findByText("未指定群号时默认使用全局作用域。")).not.toBeNull();
+    expect(await screen.findByText(/^全局作用域/)).not.toBeNull();
     await waitFor(() =>
       expect(fetchMemoryGraphStats).toHaveBeenCalledWith({ botId: 10001, groupId: null }),
     );
   });
 
-  it("loads overview stats for the scoped group", async () => {
+  it("opens the searchable memory list first and only loads the graph on demand", async () => {
+    const user = userEvent.setup();
     renderRoute(fullScope);
 
     expect(await screen.findByRole("heading", { name: "记忆条目" })).not.toBeNull();
-    expect(await screen.findByRole("heading", { name: "实体" })).not.toBeNull();
     await waitFor(() =>
       expect(fetchMemoryGraphStats).toHaveBeenCalledWith({ botId: 10001, groupId: 20002 }),
     );
+    expect(fetchMemoryGraph).not.toHaveBeenCalled();
+
+    await user.type(screen.getByRole("searchbox", { name: "筛选记忆条目" }), "周末");
+    await waitFor(() =>
+      expect(fetchMemoryGraphEpisodes).toHaveBeenLastCalledWith({
+        botId: 10001,
+        groupId: 20002,
+        query: "周末",
+        limit: 50,
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "知识图谱" }));
     expect(await screen.findByTestId("memory-force-graph")).not.toBeNull();
+  });
+
+  it("submits one cross-type search field with Enter", async () => {
+    postMemoryGraphSearch.mockResolvedValueOnce({
+      query: "周末",
+      episodes: [{ id: "7", content: "周末记忆结果" }],
+      entities: [],
+      edges: [],
+      count: 1,
+    });
+    const user = userEvent.setup();
+    const { router } = renderRoute(fullScope);
+
+    const typePicker = await screen.findByRole("combobox", { name: "记录类型" });
+    typePicker.focus();
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("option", { name: "全部记录" }));
+    const input = screen.getByRole("searchbox", { name: "跨类型搜索关键词" });
+    await user.type(input, "周末{Enter}");
+    expect(await screen.findByText("周末记忆结果")).not.toBeNull();
+    expect(postMemoryGraphSearch).toHaveBeenCalledWith(
+      { botId: 10001, groupId: 20002, query: "周末" },
+      expect.anything(),
+    );
+
+    await act(() => router.navigate("/ai/memory?bot=10001&group=20003&scene=group_chat"));
+    expect(await screen.findByRole("button", { name: "记忆查询", pressed: true })).not.toBeNull();
+    expect(screen.queryByText("周末记忆结果")).toBeNull();
+  });
+
+  it("keeps scoped clearing in maintenance and requires confirmation", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    expect(await screen.findByRole("button", { name: "记忆查询", pressed: true })).not.toBeNull();
+    expect(screen.queryByRole("button", { name: "清空记忆条目" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "数据维护" }));
+    await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
+    expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText("清空群 20002的记忆条目？")).not.toBeNull();
+    await user.click(within(dialog).getByRole("button", { name: "确认清空" }));
+    await waitFor(() =>
+      expect(postConversationKernelMemoryClear).toHaveBeenCalledWith(
+        { botId: 10001, groupId: 20002 },
+        expect.anything(),
+      ),
+    );
   });
 
   it("writes a memory episode and clears the draft", async () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "条目" }));
+    await user.click(await screen.findByRole("button", { name: "写入记忆" }));
     await waitFor(() =>
       expect(fetchMemoryGraphEpisodes).toHaveBeenCalledWith({
         botId: 10001,
@@ -189,7 +250,7 @@ describe("GovernanceMemoryTab", () => {
       }),
     );
 
-    await user.type(screen.getByPlaceholderText("新建群内旧事…"), "大家常在周末约饭");
+    await user.type(screen.getByRole("textbox", { name: "记忆内容" }), "大家常在周末约饭");
     await user.click(screen.getByRole("button", { name: "保存" }));
     await waitFor(() =>
       expect(postConversationKernelMemory).toHaveBeenCalledWith(
@@ -203,11 +264,58 @@ describe("GovernanceMemoryTab", () => {
     );
   });
 
+  it("reads a full record without mutating it and keeps the reader scoped to the current group", async () => {
+    fetchMemoryGraphEpisodes.mockResolvedValueOnce({
+      items: [{ id: "42", content: "第一行记忆\n第二行是完整内容", source: "群聊摘要", group_id: 20002, keywords: "周末" }],
+    });
+    const user = userEvent.setup();
+    const { router } = renderRoute(fullScope);
+
+    const overview = await screen.findByRole("complementary", { name: "记忆范围概况" });
+    expect(within(overview).getByText("群 20002")).not.toBeNull();
+    const trigger = await screen.findByRole("button", { name: "查看记忆条目 42" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const reader = await screen.findByRole("dialog", { name: "记忆条目" });
+    expect(within(reader).getByText(/第二行是完整内容/)).not.toBeNull();
+    expect(within(reader).getByText("关键词：周末")).not.toBeNull();
+    expect(postConversationKernelMemoryLifecycle).not.toHaveBeenCalled();
+    expect(postConversationKernelMemoryDelete).not.toHaveBeenCalled();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await user.click(trigger);
+    await screen.findByRole("dialog");
+    await act(() => router.navigate("/ai/memory?bot=10001&group=20003&scene=group_chat"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "查看记忆条目 42" })).toBeNull();
+  });
+
+  it("keeps memory lifecycle actions in the accessible per-row menu", async () => {
+    fetchMemoryGraphEpisodes.mockResolvedValueOnce({
+      items: [{ id: "42", content: "周末一起测试牛牛", source: "群聊", group_id: 20002 }],
+    });
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    const rowActions = await screen.findByRole("button", { name: "条目 42 的操作" });
+    rowActions.focus();
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("menuitem", { name: "冻结" }));
+    await waitFor(() =>
+      expect(postConversationKernelMemoryLifecycle).toHaveBeenCalledWith(
+        { id: 42, action: "freeze" },
+        expect.anything(),
+      ),
+    );
+  });
+
   it("adds and deletes an entity", async () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "实体" }));
+    await user.click(await screen.findByRole("button", { name: "知识图谱" }));
+    await user.click(screen.getByRole("tab", { name: "实体" }));
     expect(await screen.findByText("老周")).not.toBeNull();
 
     await user.type(screen.getByPlaceholderText("实体名称"), "奶茶店");
@@ -241,7 +349,8 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "回收站" }));
+    await user.click(await screen.findByRole("button", { name: "数据维护" }));
+    await user.click(screen.getByRole("tab", { name: "回收站" }));
     expect(await screen.findByText("废弃实体")).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "彻底删除" }));
@@ -272,10 +381,10 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "条目" }));
     expect(await screen.findByText("旧群记忆内容")).not.toBeNull();
-    await user.click(screen.getByRole("button", { name: "编辑" }));
-    const dialog = await screen.findByRole("dialog");
+    await user.click(screen.getByRole("button", { name: "条目 11 的操作" }));
+    await user.click(await screen.findByRole("menuitem", { name: "编辑" }));
+    const dialog = await screen.findByRole("dialog", { name: "编辑记忆条目" });
     const field = within(dialog).getByLabelText("记忆内容");
     await user.clear(field);
     await user.type(field, "新群记忆内容");
@@ -293,7 +402,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "偏好" }));
+    await user.click(await screen.findByRole("button", { name: "偏好与摘要" }));
     await waitFor(() =>
       expect(fetchConversationKernelMemoryPreferences).toHaveBeenCalledWith({
         botId: 10001,

@@ -28,6 +28,7 @@ const UpdatePage = lazy(() => import("@/pages/UpdatePage"));
 const AiConfigPage = lazy(() => import("@/pages/ai/AiConfigPage"));
 const MediaPage = lazy(() => import("@/pages/media/MediaPage"));
 const AiGovernancePage = lazy(() => import("@/pages/ai/governance/AiGovernancePage"));
+const AiGrowthWorkspace = lazy(() => import("@/pages/ai/AiGrowthWorkspace"));
 const AiHistoryPage = lazy(() => import("@/pages/ai/AiHistoryPage"));
 const AiLayout = lazy(() => import("@/pages/ai/AiLayout"));
 const AiLogsPage = lazy(() => import("@/pages/ai/AiLogsPage"));
@@ -49,13 +50,25 @@ function AiHistoryRedirect() {
   return <Navigate to={{ pathname: "/ai/session", search: location.search }} replace />;
 }
 
-/** 已被 AI 治理承接的观测分段：旧 URL 重定向到治理页对应 tab，保留范围 query。 */
-function AiRetiredSectionRedirect({ tab }: { tab: "style" | "people" | "memory" }) {
+/** 旧治理入口按原 tab 迁至各独立页面，保留 Bot 和群范围。 */
+function AiLegacyGovernanceRedirect({ people = false }: { people?: boolean }) {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  params.set("scene", "group_chat");
-  params.set("tab", tab);
-  return <Navigate to={{ pathname: "/ai/governance", search: params.toString() }} replace />;
+  const tab = people ? "people" : params.get("tab");
+  params.delete("tab");
+  if (tab === "people") {
+    if (people) params.set("scene", "group_chat");
+    params.set("view", "people");
+  }
+  const pathname = tab === "people" || tab === "memory" ? "/ai/memory" : tab === "style" ? "/ai/learning" : "/ai/diagnostics";
+  return <Navigate to={{ pathname, search: params.toString() }} replace />;
+}
+
+function AiLegacyLearningRedirect() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  params.delete("tab");
+  return <Navigate to={{ pathname: "/ai/learning", search: params.toString() }} replace />;
 }
 
 export default function App() {
@@ -110,14 +123,17 @@ export default function App() {
         <Route path="update" element={<UpdatePage />} />
         <Route path="media" element={<MediaPage />} />
         <Route path="ai" element={<AiLayout />}>
-          <Route path="governance" element={<AiGovernancePage />} />
-          <Route path="memory" element={<AiRetiredSectionRedirect tab="memory" />} />
-          <Route path="people" element={<AiRetiredSectionRedirect tab="people" />} />
-          <Route path="persona" element={<AiRetiredSectionRedirect tab="style" />} />
+          <Route path="governance" element={<AiLegacyGovernanceRedirect />} />
+          <Route path="diagnostics" element={<AiGovernancePage />} />
+          <Route path="learning" element={<AiGrowthWorkspace kind="learning" />} />
+          <Route path="memory" element={<AiGrowthWorkspace kind="memory" />} />
+          <Route path="people" element={<AiLegacyGovernanceRedirect people />} />
+          <Route path="persona" element={<AiLegacyLearningRedirect />} />
           <Route element={<AiObservationLayout />}>
-            <Route index element={<Navigate to="statistics" replace />} />
+            <Route index element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />
             <Route path="home" element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />
-            <Route path="statistics" element={<AiStatisticsPage />} />
+            <Route path="overview" element={<AiStatisticsPage view="overview" />} />
+            <Route path="statistics" element={<AiStatisticsPage view="usage" />} />
             <Route path="session" element={<AiHistoryPage />} />
             <Route path="history" element={<AiHistoryRedirect />} />
             <Route path="tools" element={<AiToolsPage />} />
@@ -127,7 +143,7 @@ export default function App() {
           <Route path="config" element={<Navigate to="provider" replace />} />
           <Route path="config/:section" element={<AiConfigPage />} />
           <Route path="wizard" element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />
-          <Route path="*" element={<Navigate to="statistics" replace />} />
+          <Route path="*" element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

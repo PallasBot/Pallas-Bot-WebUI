@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, Link, Route, RouterProvider, Routes, useLocation, useSearchParams } from "react-router-dom";
-import { MessagesSquare } from "lucide-react";
+import { MessagesSquare, Search } from "lucide-react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { DraftProtectionProvider } from "@/components/DraftProtection";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
@@ -19,12 +19,23 @@ function LocationOutput() {
 function DialogueRoute() {
   const [params] = useSearchParams();
   const isSession = params.get("panel") === "session";
+  const isSearch = params.get("panel") === "search";
   return (
     <>
       <LocationOutput />
       <Link to="?panel=session&focus=field">keep this panel</Link>
       <Link to="?panel=memory">leave session panel</Link>
-      {isSession ? (
+      {isSearch ? (
+        <AiLlmFieldPanel
+          icon={Search}
+          title="联网搜索"
+          lead="搜索服务"
+          detailKeys={["web_search_api_url"]}
+          savedMessage="saved"
+          navigationPanel="search"
+          saveOnlyChanged
+        />
+      ) : isSession ? (
         <AiLlmFieldPanel
           icon={MessagesSquare}
           title="会话"
@@ -108,9 +119,39 @@ it("shows the returned runtime status for the session config helper", async () =
     </QueryClientProvider>,
   );
   const toggle = await screen.findByRole("checkbox", { name: "启用会话" });
-  await user.click(toggle.closest("label")!);
-  await user.click(screen.getByRole("button", { name: "保存" }));
+  await user.click(toggle);
+  await user.click(await screen.findByRole("button", { name: "保存" }));
   expect(await screen.findByText("saved，重启后生效")).toBeTruthy();
-  await user.click(toggle.closest("label")!);
+  await user.click(toggle);
   expect(screen.queryByText("saved，重启后生效")).toBeNull();
+});
+
+it("protects search drafts and saves only changed search fields", async () => {
+  const user = userEvent.setup();
+  api.fetchCommonConfig.mockResolvedValue({
+    fields: [
+      { name: "web_search_api_url", label: "搜索服务地址", kind: "string", current: "" },
+      { name: "tavily_api_key", kind: "string", secret: true, current: "stored-secret" },
+      { name: "llm_session_enabled", kind: "bool", current: "true" },
+    ],
+  });
+  const router = createMemoryRouter([{ path: "*", element: <TestRoot /> }], {
+    initialEntries: ["/ai/config/dialogue?panel=search"],
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  const address = await screen.findByRole("textbox");
+  await user.type(address, "https://example.test/search");
+  await user.click(screen.getByRole("link", { name: "leave session panel" }));
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "取消" }));
+  expect(router.state.location.search).toBe("?panel=search");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", {
+    web_search_api_url: "https://example.test/search",
+  }));
 });

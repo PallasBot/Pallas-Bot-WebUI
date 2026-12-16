@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, Brain, ClipboardList, FileCode2, Gauge, Layers, Library, MessagesSquare, Wrench, type LucideIcon,
+  BookOpen, Brain, ClipboardList, FileCode2, Gauge, Library, MessagesSquare, Search, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fetchConversationKernelKnowledgeSources, fetchLlmToolsCatalog } from "@/api/console";
 import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
@@ -10,44 +10,33 @@ import CommonConfigForm from "@/components/CommonConfigForm";
 import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
 import AiConfigSectionCard from "@/components/ai/AiConfigSectionCard";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
-import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
-import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import SegTabs from "@/components/SegTabs";
 import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import LlmToolsTable from "@/components/ai/LlmToolsTable";
 import McpServersCard from "@/components/ai/McpServersCard";
 import StateBlock from "@/components/StateBlock";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   LLM_BUDGET_DETAIL_KEYS,
   LLM_MEMORY_DETAIL_KEYS,
   LLM_SESSION_DETAIL_KEYS,
+  LLM_WEB_SEARCH_KEYS,
 } from "@/config/configFieldLabels";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
-import BasePromptGovernanceSection from "@/pages/ai/sections/BasePromptGovernanceSection";
+import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 
-type ContentPanel = "form" | "session" | "memory" | "budget" | "arknights" | "sources" | "tools";
+type ContentPanel = Exclude<AiDialoguePanel, "raw">;
 type EditMode = "form" | "raw";
-/** URL panel：兼容旧 raw；内容分区不含 TOML */
-type Panel = ContentPanel | "raw";
 
 const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIcon; lead: string }> = [
   {
     value: "form",
     label: "策略",
     icon: ClipboardList,
-    lead: "总开关、工具与「搜一下」、过滤与限流。",
+    lead: "总开关、发言触发、过滤与限流。",
   },
   {
     value: "session",
@@ -70,32 +59,33 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
   { value: "arknights", label: "方舟知识库", icon: BookOpen, lead: "明日方舟相关知识的检索与注入。" },
   { value: "sources", label: "语料源", icon: Library, lead: "当前已登记、可供接话选用的语料来源。" },
   {
+    value: "search",
+    label: "联网搜索",
+    icon: Search,
+    lead: "配置牛牛调用的搜索服务。不影响对话模型，也不是模型自带的联网开关。",
+  },
+  {
     value: "tools",
     label: "工具",
     icon: Wrench,
-    lead: "能调哪些能力、怎么触发；联网密钥在「策略 → 联网搜索」。",
+    lead: "查看模型可以调用的工具，以及它们的权限和触发规则。",
   },
 ];
 
-/** 二级下拉轻分组（仅展示；URL panel 不变）。 */
-const SELECT_OPTION_GROUPS: Array<{ label: string; values: ContentPanel[] }> = [
-  { label: "策略", values: ["form"] },
-  { label: "上下文", values: ["session", "memory", "budget"] },
-  { label: "知识与工具", values: ["arknights", "sources", "tools"] },
-];
+const SEARCH_SERVICE_GROUPS = [
+  { id: "keenable", title: "Keenable", description: "配置后优先尝试。", fields: ["keenable_api_key"] },
+  { id: "deepseek", title: "DeepSeek Search API", description: "Keenable 不可用时的下一项。", fields: ["deepseek_search_api_key"] },
+  { id: "tavily", title: "Tavily 或兼容接口", description: "使用自定义接口时，需同时填写地址和密钥。", fields: ["web_search_api_url", "tavily_api_key"] },
+] as const;
 
 const MODE_OPTIONS = [
   { value: "form", label: "表单" },
   { value: "raw", label: "原始 TOML" },
 ];
 
-const PANEL_SET = new Set<string>([...SELECT_OPTIONS.map((p) => p.value), "raw"]);
-const SELECT_BY_VALUE = new Map(SELECT_OPTIONS.map((p) => [p.value, p]));
-
 export default function AiConfigDialogueSection() {
   const [params, setParams] = useSearchParams();
-  const rawParam = params.get("panel") || "";
-  const panel = (PANEL_SET.has(rawParam) ? rawParam : "form") as Panel;
+  const panel = aiDialoguePanelFromSearch(params);
 
   const contentPanel: ContentPanel = panel === "raw" ? "form" : panel;
   const editMode: EditMode = panel === "raw" ? "raw" : "form";
@@ -115,7 +105,7 @@ export default function AiConfigDialogueSection() {
     });
   }, []);
 
-  const setPanel = (next: Panel) => {
+  const setPanel = (next: AiDialoguePanel) => {
     preserveShellMainScroll(() => {
       setParams(
         (prev) => {
@@ -137,53 +127,20 @@ export default function AiConfigDialogueSection() {
   const toolsQ = useQuery({
     queryKey: ["llm-tools-catalog"],
     queryFn: fetchLlmToolsCatalog,
-    enabled: contentPanel === "tools",
+    enabled: contentPanel === "tools" || contentPanel === "search",
   });
 
-  const chromeMiddle = useMemo(
-    () => (
-      <>
-        <ChromeField label="分区" icon={Layers}>
-          <Select
-            value={contentPanel}
-            onValueChange={(v) => {
-              setPanel(v as ContentPanel);
-            }}
-          >
-            <SelectTrigger className={CHROME_SELECT_TRIGGER}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent align="start">
-              {SELECT_OPTION_GROUPS.map((group) => (
-                <SelectGroup key={group.label}>
-                  <SelectLabel>{group.label}</SelectLabel>
-                  {group.values.map((value) => {
-                    const opt = SELECT_BY_VALUE.get(value);
-                    if (!opt) return null;
-                    return (
-                      <SelectItem key={opt.value} value={opt.value}>
-                        <ChromeOptionLabel icon={opt.icon}>{opt.label}</ChromeOptionLabel>
-                      </SelectItem>
-                    );
-                  })}
-                </SelectGroup>
-              ))}
-            </SelectContent>
-          </Select>
-        </ChromeField>
-        {contentPanel === "form" ? (
-          <SegTabs
-            size="toolbar"
-            ariaLabel="策略编辑模式"
-            value={editMode}
-            onValueChange={(v) => setPanel(v === "raw" ? "raw" : "form")}
-            options={MODE_OPTIONS}
-          />
-        ) : null}
-      </>
-    ),
-    [contentPanel, editMode],
-  );
+  const toolsEnabled = toolsQ.data?.policy?.tools_enabled;
+
+  const chromeMiddle = useMemo(() => contentPanel === "form" ? (
+    <SegTabs
+      size="toolbar"
+      ariaLabel="策略编辑模式"
+      value={editMode}
+      onValueChange={(v) => setPanel(v === "raw" ? "raw" : "form")}
+      options={MODE_OPTIONS}
+    />
+  ) : null, [contentPanel, editMode]);
 
   const chromeTrailing = useMemo(() => {
     if (contentPanel === "sources" || contentPanel === "tools") return null;
@@ -198,7 +155,7 @@ export default function AiConfigDialogueSection() {
             ? "保存记忆设置"
             : contentPanel === "budget"
               ? "保存上下文设置"
-              : "保存配置";
+              : contentPanel === "search" ? "保存搜索设置" : "保存配置";
     return (
       <Button
         type="button"
@@ -221,8 +178,8 @@ export default function AiConfigDialogueSection() {
         : SELECT_OPTIONS[0]
       : SELECT_OPTIONS.find((p) => p.value === contentPanel) || SELECT_OPTIONS[0];
 
-  // 会话 / 记忆 / 上下文长度：AiLlmFieldPanel 已有图标段头，外层再写分区名会重复。
-  const fieldPanelIds = new Set<ContentPanel>(["session", "memory", "budget"]);
+  // AiLlmFieldPanel 已有图标段头，外层不重复。
+  const fieldPanelIds = new Set<ContentPanel>(["session", "memory", "budget", "search"]);
   const showCardHeader = !fieldPanelIds.has(contentPanel);
 
   return (
@@ -239,7 +196,6 @@ export default function AiConfigDialogueSection() {
             inlineSave={false}
             onSaveState={onSaveState}
           />
-          {editMode === "form" ? <BasePromptGovernanceSection /> : null}
         </div>
       ) : null}
       {contentPanel === "session" ? (
@@ -308,8 +264,46 @@ export default function AiConfigDialogueSection() {
           <KnowledgeSourcesTable items={sourcesQ.data?.items || []} />
         </StateBlock>
       ) : null}
+      {contentPanel === "search" ? (
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,17rem)]">
+          <aside aria-label="搜索使用条件"
+            className="space-y-3 rounded-pallas-lg border border-pallas-border bg-pallas-muted/20 px-3.5 py-3 lg:col-start-2 lg:row-start-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold">群聊工具权限</h3>
+              <Badge variant={toolsEnabled === true ? "success" : "outline"}>
+                {toolsEnabled === true ? "已开启" : toolsEnabled === false ? "已关闭" : "状态未知"}
+              </Badge>
+            </div>
+            <p className="text-xs leading-5 text-muted-foreground">
+              群聊要能使用搜索，需先在
+              <Link className="mx-0.5 underline underline-offset-2" to={aiConfigSectionPath("dialogue", "form")}>对话策略</Link>
+              中允许调用工具。搜索词会发送给搜索服务。
+            </p>
+            <div className="space-y-1 border-t border-pallas-border pt-3">
+              <h3 className="text-sm font-semibold">回退规则</h3>
+              <p className="text-xs leading-5 text-muted-foreground">Bot 按编号顺序尝试已配置且受当前版本支持的服务。顺序固定；这不会修改模型自带的联网设置。</p>
+            </div>
+          </aside>
+          <div className="min-w-0 lg:col-start-1 lg:row-start-1">
+            <AiLlmFieldPanel
+              icon={Search}
+              title="搜索服务"
+              lead="按顺序配置接入服务，留空的服务不会参与回退。"
+              detailKeys={LLM_WEB_SEARCH_KEYS}
+              fieldGroups={SEARCH_SERVICE_GROUPS}
+              savedMessage="搜索设置已保存"
+              showApplicationFeedback
+              inlineSave={false}
+              navigationPanel="search"
+              saveOnlyChanged
+              onSaveState={onSaveState}
+            />
+          </div>
+        </div>
+      ) : null}
       {contentPanel === "tools" ? (
         <div className="space-y-4">
+          <Link className="text-sm underline underline-offset-2" to={aiConfigSectionPath("dialogue", "search")}>配置联网搜索</Link>
           <McpServersCard policy={toolsQ.data?.policy} />
           <StateBlock
             loading={toolsQ.isLoading}

@@ -1,5 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
+import { aiWorkspaceLink, isAiWorkspace } from "@/config/aiWorkspaceNav";
 import { MAIN_NAV_ITEMS, isNavActive } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
@@ -19,20 +20,21 @@ function tabItem(to: string): MainNavItem {
 const PRIMARY_TABS = PRIMARY_TOS.map((to) => tabItem(to));
 
 export default function MobileTabBar({ navNotices = {} }: MobileTabBarProps) {
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
 
   return (
     <nav className="shell-mobile-tabbar" aria-label="底部导航">
       {PRIMARY_TABS.map((item) => {
-        const active = isNavActive(pathname, item.to);
+        const ai = item.to === AI_OBSERVATION_DEFAULT_PATH;
+        const active = ai ? isAiWorkspace(pathname) : isNavActive(pathname, item.to);
         const notice = navNotices[item.to];
         const Icon = item.icon;
         return (
           <Link
             key={item.to}
-            to={item.to}
+            to={ai ? aiWorkspaceLink(item.to, pathname, search) : item.to}
             className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
-            aria-current={active ? "page" : undefined}
+            aria-current={active ? (ai && pathname !== item.to ? "location" : "page") : undefined}
             onMouseEnter={() => prefetchRouteChunk(item.to)}
             onFocus={() => prefetchRouteChunk(item.to)}
             onTouchStart={() => prefetchRouteChunk(item.to)}

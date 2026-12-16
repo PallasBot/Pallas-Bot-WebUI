@@ -24,10 +24,15 @@ import type {
   SemanticStyleStatusData,
 } from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
+import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
+import "./AiLearningWorkspace.css";
+import ChromeTools from "@/components/ChromeTools";
 import AiScopeHint from "@/components/ai/AiScopeHint";
 import CollapseToggle from "@/components/CollapseToggle";
 import CopyIconButton from "@/components/CopyIconButton";
 import StateBlock from "@/components/StateBlock";
+import SegTabs from "@/components/SegTabs";
+import { TabsContent } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -51,6 +56,7 @@ import { Switch } from "@/components/ui/switch";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import {
+  groupExpressionIntensityLabel,
   groupExpressionView,
   scopedSemanticStyleQuality,
   semanticStyleQualityView,
@@ -130,6 +136,19 @@ function useDebouncedValue<T>(value: T, delayMs = 400): T {
 type SemanticStyleAction = "direct_enabled" | "rebuild" | "quality" | "disable" | "enable" | "set_governance" | "clear" | "rollback_v2";
 type GroupStyleAction = "collection" | "injection" | "clear" | "rebuild";
 type ClearKind = "群风格" | "语义风格";
+const LEARNING_VIEWS = [
+  { value: "results", label: "表达样本" },
+  { value: "profile", label: "回复画像" },
+  { value: "settings", label: "学习设置" },
+  { value: "crossgroup", label: "跨群浏览" },
+  { value: "maintenance", label: "其他维护" },
+] as const;
+type LearningView = (typeof LEARNING_VIEWS)[number]["value"];
+
+function LearningState({ label, enabled }: { label: string; enabled: boolean | undefined }) {
+  return <Badge variant={enabled === true ? "info" : "outline"}>{label} · {enabled === true ? "开启" : enabled === false ? "关闭" : "未确认"}</Badge>;
+}
+
 
 const SEMANTIC_ACTION_TOASTS: Record<SemanticStyleAction, string> = {
   direct_enabled: "直给倾向已更新",
@@ -332,38 +351,52 @@ function SemanticStyleExamplesView({
   error: unknown;
 }) {
   const items = data?.items ?? [];
+  const [source, setSource] = useState<"all" | "observed" | "self_reflection">("all");
+  const [search, setSearch] = useState("");
+  const query = search.trim().toLowerCase();
+  const filtered = items.filter((item) =>
+    (source === "all" || item.learning_type === source)
+    && (!query || [item.trigger_text, item.reply_text].some((value) => value.toLowerCase().includes(query))),
+  );
   return (
-    <div className="space-y-2 border-t pt-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <h4 className="text-sm font-medium">实际语义样本</h4>
-        <Badge variant="outline">{data ? `${num(data.total)} 组` : "生产样本"}</Badge>
+    <section className="min-w-0 space-y-3" aria-label="实际语义样本">
+      <div className="space-y-1">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="font-semibold">实际语义样本</h3>
+          {data ? <Badge variant="outline">{items.length < data.total ? `已载入 ${items.length} / ${data.total} 组` : `${data.total} 组`}</Badge> : null}
+        </div>
+        <p className="text-xs text-muted-foreground">来自本群最近载入的接话样本，最多 20 组。样本存在并不代表某轮回复引用过它。</p>
       </div>
-      <p className="text-xs text-muted-foreground">仅展示已通过语义标注的群聊接话样本。</p>
-      <StateBlock loading={loading} error={error} empty={!items.length} emptyText="暂无已整理的实际语义样本。">
-        <div className="space-y-2">
-          {items.map((item) => {
+      {items.length ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <Input type="search" aria-label="搜索已载入样本" placeholder="搜索前句或接话"
+          value={search} onChange={(event) => setSearch(event.target.value)} />
+        <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar"
+          options={[{ value: "all", label: "全部" }, { value: "observed", label: "真人接话" }, { value: "self_reflection", label: "牛牛复盘" }]}
+          onValueChange={(value) => setSource(value as typeof source)} />
+      </div> : null}
+      <StateBlock loading={loading} error={error} empty={!filtered.length}
+        emptyText={items.length ? "没有匹配的已载入样本。" : "暂无已整理的实际语义样本。"}>
+        <div className="divide-y divide-border overflow-hidden rounded-pallas-lg border border-pallas-border" role="list" aria-label="本群样本">
+          {filtered.map((item) => {
             const strategy = item.behavior_strategy;
             const actions = item.label.interaction_actions ?? [];
             const relations = item.label.semantic_relations ?? [];
             const forms = item.label.forms ?? [];
             return (
-              <article key={item.example_id} className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3">
+              <article role="listitem" key={item.example_id} className="min-w-0 px-3 py-3 sm:px-4">
                 <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                   <Badge variant="secondary">{item.pair_relation === "quoted" ? "引用接话" : "相邻接话"}</Badge>
-                  {item.learning_type === "self_reflection" ? (
-                    <Badge variant="outline">接话复盘</Badge>
-                  ) : (
-                    <Badge variant="outline">真人接话</Badge>
-                  )}
+                  <Badge variant="outline">{item.learning_type === "self_reflection" ? "接话复盘"
+                    : item.learning_type === "observed" ? "真人接话" : "来源未标注"}</Badge>
                   <span className="ml-auto tabular-nums">{fmtTime(item.created_at)}</span>
                 </div>
-                <div className="mt-2 grid gap-2 text-sm">
+                <div className="ai-learning-workspace__sample-pair mt-2 grid gap-2 text-sm">
                   <div className="min-w-0">
-                    <span className="mr-2 text-xs text-muted-foreground">前句</span>
+                    <span className="block text-xs text-muted-foreground">前句</span>
                     <span className="break-words">{item.trigger_text}</span>
                   </div>
                   <div className="min-w-0">
-                    <span className="mr-2 text-xs text-muted-foreground">接话</span>
+                    <span className="block text-xs text-muted-foreground">接话</span>
                     <span className="break-words font-medium text-pallas-foreground">{item.reply_text}</span>
                   </div>
                 </div>
@@ -372,7 +405,7 @@ function SemanticStyleExamplesView({
                     {actions.map((value) => <Badge key={`action-${value}`} variant="outline">动作：{value}</Badge>)}
                     {relations.map((value) => <Badge key={`relation-${value}`} variant="outline">关系：{value}</Badge>)}
                     {forms.map((value) => <Badge key={`form-${value}`} variant="outline">形式：{value}</Badge>)}
-                    <Badge variant="outline">强度：{item.label.intensity}</Badge>
+                    <Badge variant="outline">强度：{groupExpressionIntensityLabel(item.label.intensity)}</Badge>
                   </div>
                 ) : null}
                 {strategy ? (
@@ -388,7 +421,7 @@ function SemanticStyleExamplesView({
           })}
         </div>
       </StateBlock>
-    </div>
+    </section>
   );
 }
 
@@ -671,7 +704,8 @@ export default function GovernanceStyleTab() {
   const { scope } = useAiGovernanceScope();
   const [plainText, setPlainText] = useState("");
   const [semanticQuality, setSemanticQuality] = useState<ScopedSemanticStyleQuality | null>(null);
-  const [clearTarget, setClearTarget] = useState<ClearKind | null>(null);
+  const [view, setView] = useState<LearningView>("results");
+  const [clearTarget, setClearTarget] = useState<{ kind: ClearKind; scopeKey: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const debouncedPlainText = useDebouncedValue(plainText);
 
@@ -680,15 +714,22 @@ export default function GovernanceStyleTab() {
   const botReady = scope != null;
   const groupReady = scope != null && scope.groupId != null;
   const scopeLabel = groupReady ? `Bot ${bot} · 群 ${group}` : `Bot ${bot}`;
+  const scopeKey = semanticStyleScopeKey(bot, group);
+  const activeClear = groupReady && clearTarget?.scopeKey === scopeKey ? clearTarget.kind : null;
+  const maintenance = view === "maintenance";
+
+  useEffect(() => {
+    setClearTarget(null);
+  }, [scopeKey]);
 
   const styleQ = useQuery({
     queryKey: ["llm-persona-group-style", bot, group, "group_chat"],
-    enabled: groupReady,
+    enabled: groupReady && view === "profile",
     queryFn: () => fetchLlmPersonaGroupStyle({ botId: bot, groupId: group as number }),
   });
   const semanticExamplesQ = useQuery({
     queryKey: ["llm-persona-semantic-style-examples", bot, group, "group_chat"],
-    enabled: groupReady,
+    enabled: groupReady && view === "results",
     queryFn: () => fetchLlmPersonaSemanticStyleExamples({ botId: bot, groupId: group as number, scene: "group_chat", limit: 20 }),
   });
   const semanticQ = useQuery({
@@ -698,16 +739,17 @@ export default function GovernanceStyleTab() {
   });
   const groupGovernanceQ = useQuery({
     queryKey: ["llm-group-style-governance", bot, group],
-    enabled: botReady && groupReady,
+    enabled: groupReady && view === "settings",
     queryFn: () => fetchGroupStyleGovernance({ botId: bot, groupId: group as number }),
   });
   const stickerLabelQ = useQuery({
     queryKey: ["llm-sticker-label-overview"],
+    enabled: botReady && maintenance,
     queryFn: () => fetchLlmStickerLabelOverview(),
   });
   const exportQ = useQuery({
     queryKey: ["llm-persona-export", bot, group, debouncedPlainText],
-    enabled: botReady && exportOpen,
+    enabled: botReady && maintenance && exportOpen,
     queryFn: () =>
       fetchLlmPersonaExport({
         botId: bot,
@@ -748,7 +790,13 @@ export default function GovernanceStyleTab() {
         setSemanticQuality({ scopeKey: semanticStyleScopeKey(bot, group), data });
       }
       pushConsoleToast(SEMANTIC_ACTION_TOASTS[variables.action] ?? "群表达已更新", "ok");
-      await qc.invalidateQueries({ queryKey: ["llm-repeater-semantic-style"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["llm-repeater-semantic-style"] }),
+        ...(variables.action === "clear" || variables.action === "rebuild" ? [
+          qc.invalidateQueries({ queryKey: ["llm-persona-semantic-style-examples"] }),
+          qc.invalidateQueries({ queryKey: ["llm-persona-group-style"] }),
+        ] : []),
+      ]);
     },
     onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
   });
@@ -785,131 +833,161 @@ export default function GovernanceStyleTab() {
 
   /** 确认框内二选一：清空后继续学习，或清空并暂停学习。 */
   const runClear = (continueLearning: boolean) => {
-    if (clearTarget == null) return;
-    if (clearTarget === "群风格") groupGovernanceMut.mutate({ action: "clear", value: continueLearning });
+    if (activeClear == null) return;
+    if (activeClear === "群风格") groupGovernanceMut.mutate({ action: "clear", value: continueLearning });
     else semanticMut.mutate({ action: "clear", continueLearning });
     setClearTarget(null);
   };
 
-  if (!botReady) {
-    return <p className="mt-4 text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
-  }
+  const profile = styleQ.data;
+  const completeProfile = profile?.aggregate && profile.reply_shape && profile.examples_summary ? profile : null;
 
   return (
-    <div className="space-y-4">
-      {groupReady ? (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center gap-2">
-              <CardTitle className="text-base">群风格与语义</CardTitle>
-              <Badge variant="outline">{scopeLabel}</Badge>
+    <div className="ai-learning-workspace">
+      {view !== "crossgroup" ? <section aria-label="学习范围">
+        <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
+          <AiGovernanceScopeFields />
+          {groupReady ? (
+            <div className="ai-learning-workspace__status flex flex-wrap gap-1.5" aria-label="本群语义学习状态">
+              <LearningState label="学习新样本" enabled={semanticQ.data?.collection_enabled} />
+              <LearningState label="回复时参考" enabled={semanticQ.data?.injection_enabled} />
             </div>
-            <CardDescription>群范围表达的采集与注入开关，下方为整理出的回复习惯画像。</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-1">
-              <h3 className="text-sm font-medium">群风格画像</h3>
-              <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
-                <GroupStyleControls
-                  data={groupGovernanceQ.data}
-                  busy={groupGovernanceMut.isPending}
-                  onAction={(action, value) => {
-                    if (action !== "clear") groupGovernanceMut.mutate({ action, value });
-                  }}
-                  onClear={() => setClearTarget("群风格")}
+          ) : null}
+        </ChromeTools>
+      </section> : null}
+
+      <SegTabs ariaLabel="表达学习分区" value={view} options={LEARNING_VIEWS}
+        onValueChange={(value) => setView(value as LearningView)} size="toolbar" tone="accent"
+        className="min-w-0" listClassName="ai-learning-workspace__tabs">
+        <TabsContent value="results" className="mt-3">
+          <Card className="shadow-none">
+            <CardContent className="p-3 sm:p-5">
+              {!groupReady ? <AiScopeHint>请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。</AiScopeHint> : (
+                <SemanticStyleExamplesView
+                  key={scopeKey}
+                  data={semanticExamplesQ.data}
+                  loading={semanticExamplesQ.isLoading}
+                  error={semanticExamplesQ.error}
                 />
-              </StateBlock>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="profile" className="mt-3">
+          <Card className="shadow-none">
+            <CardHeader>
+              <CardTitle className="text-base">回复习惯画像</CardTitle>
+              <CardDescription>查看牛牛从所选群聊里归纳出的回复长度、节奏和措辞习惯。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!groupReady ? <AiScopeHint>请选择 Bot 和群号，再查看本群的回复画像。</AiScopeHint> : (
+                <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无完整画像数据。">
+                  {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} /> : null}
+                </StateBlock>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+        <TabsContent value="settings" className="space-y-4 pt-2">
+          {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置。</AiScopeHint> : (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
+                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">统计回复长度、节奏和习惯。</p></div>
+                <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
+                  <GroupStyleControls
+                    data={groupGovernanceQ.data}
+                    busy={groupGovernanceMut.isPending}
+                    onAction={(action, value) => {
+                      if (action !== "clear") groupGovernanceMut.mutate({ action, value });
+                    }}
+                    onClear={() => setClearTarget({ kind: "群风格", scopeKey })}
+                  />
+                </StateBlock>
+              </section>
+              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
+                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">学习不同场景下适合怎么接话。</p></div>
+                <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
+                  <SemanticStyleControls
+                    data={semanticQ.data}
+                    qualityData={scopedSemanticStyleQuality(semanticQuality, bot, group)}
+                    busy={semanticMut.isPending}
+                    onAction={semanticMut.mutate}
+                    onClear={() => setClearTarget({ kind: "语义风格", scopeKey })}
+                    onCloseQuality={() => setSemanticQuality(null)}
+                  />
+                </StateBlock>
+              </section>
             </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-medium">语义风格</h3>
-              <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
-                <SemanticStyleControls
-                  data={semanticQ.data}
-                  qualityData={scopedSemanticStyleQuality(semanticQuality, bot, group)}
-                  busy={semanticMut.isPending}
-                  onAction={semanticMut.mutate}
-                  onClear={() => setClearTarget("语义风格")}
-                  onCloseQuality={() => setSemanticQuality(null)}
-                />
-              </StateBlock>
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-medium">回复习惯画像</h3>
-              <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!styleQ.data} emptyText="暂无画像数据。">
-                {styleQ.data ? <GroupExpressionViewCard data={groupExpressionView(styleQ.data)} /> : null}
-              </StateBlock>
-              <SemanticStyleExamplesView
-                data={semanticExamplesQ.data}
-                loading={semanticExamplesQ.isLoading}
-                error={semanticExamplesQ.error}
-              />
-            </div>
-          </CardContent>
-        </Card>
-      ) : (
-        <AiScopeHint>请在顶部选择群号，以查看群级风格与语义。</AiScopeHint>
-      )}
+          )}
+        </TabsContent>
+        <TabsContent value="crossgroup" className="mt-3">
+          <GroupExpressionLearningCard />
+        </TabsContent>
+        <TabsContent value="maintenance" className="mt-3 space-y-3">
+          <p className="text-sm text-muted-foreground">全局表情标签、Bot 场景例子和人设不属于本群学习成果，在这里单独维护。</p>
+          {!botReady ? <AiScopeHint>请先在顶部工具条选择 Bot。</AiScopeHint> : <>
+            <Card>
+              <CardHeader>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CardTitle className="text-base">全局表情标签</CardTitle>
+                  <Badge variant="outline">全局</Badge>
+                </div>
+                <CardDescription>跨群缓存统计；不随当前 Bot 或群范围变化。</CardDescription>
+              </CardHeader>
+              <CardContent>
+                <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error}>
+                  {stickerLabelQ.data ? (
+                    <StickerLabelCard
+                      data={stickerLabelQ.data}
+                      busy={stickerLabelMut.isPending}
+                      onManage={(action) => void stickerLabelMut.mutate(action)}
+                    />
+                  ) : null}
+                </StateBlock>
+              </CardContent>
+            </Card>
 
-      <GroupExpressionLearningCard />
+            <SceneDialogueExamplesCard botId={botReady ? bot : null} defaultOpen={false} />
 
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-center gap-2">
-            <CardTitle className="text-base">全局表情标签</CardTitle>
-            <Badge variant="outline">全局</Badge>
-          </div>
-          <CardDescription>跨群缓存统计；不随当前 Bot 或群范围变化。</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error}>
-            {stickerLabelQ.data ? (
-              <StickerLabelCard
-                data={stickerLabelQ.data}
-                busy={stickerLabelMut.isPending}
-                onManage={(action) => void stickerLabelMut.mutate(action)}
-              />
-            ) : null}
-          </StateBlock>
-        </CardContent>
-      </Card>
+            <Card>
+              <CardHeader>
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0 space-y-1.5">
+                    <CardTitle className="text-base">人设导出</CardTitle>
+                    <CardDescription>编译后发给模型的人设文本，需填写 Bot QQ。</CardDescription>
+                  </div>
+                  <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
+                </div>
+              </CardHeader>
+              {exportOpen ? (
+                <CardContent>
+                  <StateBlock loading={exportQ.isLoading && botReady} error={exportQ.error}>
+                    <ExportCard
+                      data={asRecord(exportQ.data) ?? undefined}
+                      botReady={botReady}
+                      plainText={plainText}
+                      setPlainText={setPlainText}
+                      loading={exportQ.isFetching}
+                      onReload={() => void exportQ.refetch()}
+                    />
+                  </StateBlock>
+                </CardContent>
+              ) : null}
+            </Card>
 
-      <SceneDialogueExamplesCard botId={botReady ? bot : null} defaultOpen={false} />
-
-      <Card>
-        <CardHeader>
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1.5">
-              <CardTitle className="text-base">人设导出</CardTitle>
-              <CardDescription>编译后发给模型的人设文本，需填写 Bot QQ。</CardDescription>
-            </div>
-            <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
-          </div>
-        </CardHeader>
-        {exportOpen ? (
-          <CardContent>
-            <StateBlock loading={exportQ.isLoading && botReady} error={exportQ.error}>
-              <ExportCard
-                data={asRecord(exportQ.data) ?? undefined}
-                botReady={botReady}
-                plainText={plainText}
-                setPlainText={setPlainText}
-                loading={exportQ.isFetching}
-                onReload={() => void exportQ.refetch()}
-              />
-            </StateBlock>
-          </CardContent>
-        ) : null}
-      </Card>
+          </>}
+        </TabsContent>
+      </SegTabs>
 
       <AlertDialog
-        open={clearTarget != null}
+        open={activeClear != null}
         onOpenChange={(next) => {
           if (!next) setClearTarget(null);
         }}
       >
         <AlertDialogContent className="bg-card">
           <AlertDialogHeader>
-            <AlertDialogTitle>清空{clearTarget ?? ""}</AlertDialogTitle>
+            <AlertDialogTitle>清空{activeClear ?? ""}</AlertDialogTitle>
             <AlertDialogDescription>
               将删除 {scopeLabel} 范围内已整理的数据，此操作不能恢复。请选择清空后的学习模式。
             </AlertDialogDescription>

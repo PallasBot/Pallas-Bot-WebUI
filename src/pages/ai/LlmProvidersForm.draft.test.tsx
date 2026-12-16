@@ -66,29 +66,29 @@ function ChromeControls() {
   );
 }
 
-function EditPage() {
+function EditPage({ workspace = false }: { workspace?: boolean }) {
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
       <ChromeControls />
       <Link to="/away">leave page</Link>
-      <LlmProvidersForm />
+      <LlmProvidersForm workspaceNavigation={workspace} />
     </AiConfigChromeProvider>
   );
 }
 
-function TestRoot() {
+function TestRoot({ workspace = false }: { workspace?: boolean }) {
   return (
     <DraftProtectionProvider>
       <Routes>
-        <Route path="/edit" element={<EditPage />} />
+        <Route path="/edit" element={<EditPage workspace={workspace} />} />
         <Route path="/away" element={<p>away</p>} />
       </Routes>
     </DraftProtectionProvider>
   );
 }
 
-function renderPage() {
-  const router = createMemoryRouter([{ path: "*", element: <TestRoot /> }], {
+function renderPage(workspace = false) {
+  const router = createMemoryRouter([{ path: "*", element: <TestRoot workspace={workspace} /> }], {
     initialEntries: ["/edit"],
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -480,4 +480,39 @@ it("puts the price first and keeps price-rule order and units when editing condi
     ] })],
   })));
   resolveProviderSave?.();
+});
+
+it("opens the first enabled provider in its model list without writing settings or making requests", async () => {
+  const provider = serverConfig.providers[0]!;
+  serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
+  renderPage(true);
+  const list = await screen.findByRole("list", { name: "提供方列表" });
+  const openai = within(list).getByRole("button", { name: /openai/ });
+  expect(openai.getAttribute("aria-pressed")).toBe("true");
+  expect(screen.getByRole("tab", { name: "模型列表" }).getAttribute("aria-selected")).toBe("true");
+  expect((screen.getByRole("button", { name: "保存提供方" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
+  expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
+  expect(api.postLlmProviderTest).not.toHaveBeenCalled();
+  expect(api.fetchLlmProviderModels).not.toHaveBeenCalled();
+});
+
+it("keeps the draft when a provider switch is cancelled and discards it when confirmed", async () => {
+  const user = userEvent.setup();
+  serverConfig.providers.push({ ...serverConfig.providers[0]!, id: "other", base_url: "https://other.example/v1" });
+  renderPage(true);
+  await user.click(await screen.findByRole("tab", { name: "连接与密钥" }));
+  const address = await screen.findByLabelText("API 基础 URL") as HTMLInputElement;
+  await user.clear(address);
+  await user.type(address, "https://draft.example/v1");
+  const list = screen.getByRole("list", { name: "提供方列表" });
+  const other = within(list).getByRole("button", { name: /other/ });
+  await user.click(other);
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "取消" }));
+  expect(address.value).toBe("https://draft.example/v1");
+  await user.click(other);
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "放弃草稿" }));
+  await waitFor(() => expect(address.value).toBe("https://other.example/v1"));
+  expect(other.getAttribute("aria-pressed")).toBe("true");
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
 });

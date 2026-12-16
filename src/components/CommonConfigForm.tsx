@@ -20,6 +20,7 @@ import {
 } from "@/components/configApplicationFeedback";
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
+import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
 import {
   HIDDEN_LLM_STRATEGY_FIELDS,
   llmBotFieldGroupsForMode,
@@ -239,14 +240,8 @@ export default function CommonConfigForm({
     ({ currentLocation, nextLocation }: DraftNavigation) => {
       if (currentLocation.pathname !== nextLocation.pathname) return true;
       if (currentLocation.pathname !== "/ai/config/dialogue") return false;
-      const panelOf = (search: string) => {
-        const panel = new URLSearchParams(search).get("panel") || "form";
-        return ["raw", "session", "memory", "budget", "arknights", "sources", "tools"].includes(panel)
-          ? panel
-          : "form";
-      };
-      const currentPanel = panelOf(currentLocation.search);
-      const nextPanel = panelOf(nextLocation.search);
+      const currentPanel = aiDialoguePanelFromSearch(currentLocation.search);
+      const nextPanel = aiDialoguePanelFromSearch(nextLocation.search);
       const isEditorPanel = (panel: string) => sectionId === "llm"
         ? panel === "form" || panel === "raw"
         : panel === navigationPanel;
