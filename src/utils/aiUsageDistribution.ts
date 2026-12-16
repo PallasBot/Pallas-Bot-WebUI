@@ -77,6 +77,77 @@ export function aggregateUsageCost(
   };
 }
 
+export type GroupUsageMetric = "token" | "requests" | "cost";
+
+type GroupUsageBucket = {
+  groups: Map<string, number>;
+  tasks: Map<string, Map<string, number>>;
+  unassigned: number;
+};
+
+function groupUsageValue(row: LlmTokenMetricBreakdownRow, metric: GroupUsageMetric): number {
+  if (metric === "cost") return row.cost_total ?? 0;
+  if (metric === "requests") return row.requests ?? 0;
+  return row.total_tokens ?? ((row.prompt_tokens ?? 0) + (row.completion_tokens ?? 0));
+}
+
+/** 只按账本的实际群号归属；旧版仅有汇总的日期不能推断群号。 */
+export function aggregateGroupUsage(
+  history: LlmTaskStatsHistoryRow[] | undefined,
+  start: string,
+  end: string,
+  metric: GroupUsageMetric,
+) {
+  const buckets = new Map<string, GroupUsageBucket>();
+  let hasUnsplitHistory = false;
+  for (const day of history ?? []) {
+    if (!inRange(day, start, end)) continue;
+    const tokens = day.ai?.tokens;
+    if (!tokens) continue;
+    if (tokens.source !== "ledger" || !tokens.by_group) {
+      hasUnsplitHistory ||= hasUsage(tokens) || (tokens.cost_total ?? 0) > 0 ||
+        Object.values(tokens.by_task ?? {}).some((row) => hasUsage(row) || (row.cost_total ?? 0) > 0);
+      continue;
+    }
+
+    const currency = metric === "cost" ? billingCurrency(tokens.cost_currency) : "";
+    const bucket = buckets.get(currency) ?? { groups: new Map(), tasks: new Map(), unassigned: 0 };
+    buckets.set(currency, bucket);
+    let totalGrouped = 0;
+    for (const [groupId, row] of Object.entries(tokens.by_group)) {
+      const value = groupUsageValue(row, metric);
+      if (!groupId.trim() || !Number.isFinite(value) || value <= 0) continue;
+      add(bucket.groups, groupId, value);
+      totalGrouped += value;
+      const tasks = bucket.tasks.get(groupId) ?? new Map<string, number>();
+      bucket.tasks.set(groupId, tasks);
+      for (const [key, task] of Object.entries(tokens.by_group_task?.[groupId] ?? {})) {
+        add(tasks, key, groupUsageValue(task, metric));
+      }
+    }
+
+    // 请求次数只在账本任务分桶里有，不使用成功/失败的业务计数。
+    const total = metric === "requests"
+      ? Object.values(tokens.by_task ?? {}).reduce((sum, row) => sum + groupUsageValue(row, metric), 0)
+      : groupUsageValue(tokens, metric);
+    if (Number.isFinite(total)) {
+      const remainder = total - totalGrouped;
+      // 后端账本金额精确到小数点后六位，避免浮点残差显示成一笔费用。
+      bucket.unassigned += Math.max(0, metric === "cost" ? Math.round(remainder * 1e6) / 1e6 : remainder);
+    }
+  }
+  return {
+    buckets: Array.from(buckets, ([currency, bucket]) => ({
+      currency,
+      groups: values(bucket.groups),
+      tasksByGroup: new Map(Array.from(bucket.tasks, ([key, tasks]) => [key, values(tasks)] as const)),
+      unassigned: bucket.unassigned,
+    })).filter(({ groups, unassigned }) => groups.length > 0 || unassigned > 0)
+      .sort((a, b) => a.currency.localeCompare(b.currency, "zh-CN")),
+    hasUnsplitHistory,
+  };
+}
+
 const UNMARKED_CURRENCY = "币种未标注";
 
 export function billingCurrency(raw: string | null | undefined): string {

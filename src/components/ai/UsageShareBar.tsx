@@ -1,3 +1,4 @@
+import { useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import type { UsageValue } from "@/utils/aiUsageDistribution";
 
@@ -11,6 +12,20 @@ function formatShare(value: number, total: number): string {
   return `${Number(share.toFixed(1))}%`;
 }
 
+function ExpandableShareRow({ children, summary, summaryClass }: {
+  children: () => ReactNode;
+  summary: ReactNode;
+  summaryClass: string;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="group/group-row" onToggle={(event) => setOpen(event.currentTarget.open)}>
+      <summary className={summaryClass}>{summary}</summary>
+      {open && <div className="mb-2 rounded-md border border-pallas-border/60 p-2.5 sm:p-3">{children()}</div>}
+    </details>
+  );
+}
+
 export default function UsageShareBar({
   rows,
   labelFor,
@@ -19,6 +34,7 @@ export default function UsageShareBar({
   formatValue,
   formatFullValue = formatValue,
   emptyText,
+  renderRowDetails,
 }: {
   rows: UsageValue[];
   labelFor: (key: string) => string;
@@ -27,6 +43,7 @@ export default function UsageShareBar({
   formatValue: (value: number) => string;
   formatFullValue?: (value: number) => string;
   emptyText: string;
+  renderRowDetails?: (key: string) => ReactNode;
 }) {
   const ranked = rows
     .filter(({ value }) => Number.isFinite(value) && value > 0)
@@ -46,12 +63,12 @@ export default function UsageShareBar({
     ? [...featured, { key: null, label: `其余${groupLabel}`, count: otherTotal, color: COLORS[5] }]
     : featured;
 
-  const rowContent = (label: string, count: number, color?: string, collapsible = false) => (
+  const rowContent = (label: string, count: number, color?: string, collapsible?: "remainder" | "row") => (
     <>
       <span className="flex min-w-0 items-start gap-2 [overflow-wrap:anywhere]">
         {color ? <span className="mt-1.5 size-2 shrink-0 rounded-full" style={{ backgroundColor: color }} aria-hidden /> : null}
         {label}
-        {collapsible ? <ChevronDown className="size-3 shrink-0 self-center text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden /> : null}
+        {collapsible ? <ChevronDown className={`size-3 shrink-0 self-center text-muted-foreground transition-transform ${collapsible === "remainder" ? "group-open/remaining:rotate-180" : "group-open/group-row:rotate-180"} motion-reduce:transition-none`} aria-hidden /> : null}
       </span>
       <span className="text-right tabular-nums text-muted-foreground" title={formatFullValue(count)}>
         <span aria-hidden>{formatValue(count)}</span>
@@ -62,6 +79,14 @@ export default function UsageShareBar({
   );
 
   const rowClass = "grid grid-cols-[minmax(0,1fr)_auto_auto] items-baseline gap-2 py-1.5 text-xs sm:gap-4";
+  const summaryClass = `${rowClass} cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2`;
+  const renderRow = (key: string, label: string, count: number, color?: string) => renderRowDetails ? (
+    <li key={key}>
+      <ExpandableShareRow summaryClass={summaryClass} summary={rowContent(label, count, color, "row")}>
+        {() => renderRowDetails(key)}
+      </ExpandableShareRow>
+    </li>
+  ) : <li key={key} className={rowClass}>{rowContent(label, count, color)}</li>;
 
   return (
     <figure className="min-w-0 space-y-2">
@@ -83,19 +108,15 @@ export default function UsageShareBar({
         ))}
       </div>
       <ul className="m-0 list-none p-0" aria-label={`按${groupLabel}分布`}>
-        {featured.map(({ key, label, count, color }) => (
-          <li key={key} className={rowClass}>{rowContent(label, count, color)}</li>
-        ))}
+        {featured.map(({ key, label, count, color }) => renderRow(key, label, count, color))}
       </ul>
       {remaining.length > 0 ? (
-        <details className="group border-t border-pallas-border/60">
-          <summary className={`${rowClass} cursor-pointer rounded-sm focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2`}>
-            {rowContent(`其余${groupLabel}（${remaining.length} 项）`, otherTotal, COLORS[5], true)}
+        <details className="group/remaining border-t border-pallas-border/60">
+          <summary className={summaryClass}>
+            {rowContent(`其余${groupLabel}（${remaining.length} 项）`, otherTotal, COLORS[5], "remainder")}
           </summary>
           <ul className="m-0 list-none py-1 pl-4" aria-label={`其余${groupLabel}明细`}>
-            {remaining.map(({ key, value }) => (
-              <li key={key} className={rowClass}>{rowContent(labelFor(key), value)}</li>
-            ))}
+            {remaining.map(({ key, value }) => renderRow(key, labelFor(key), value))}
           </ul>
         </details>
       ) : null}

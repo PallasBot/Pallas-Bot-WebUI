@@ -1062,6 +1062,8 @@ export interface LlmTokenMetricsSlice {
   by_task: Record<string, LlmTokenMetricBreakdownRow>;
   by_provider?: Record<string, LlmTokenMetricBreakdownRow>;
   by_model?: Record<string, LlmTokenMetricBreakdownRow>;
+  by_group?: Record<string, LlmTokenMetricBreakdownRow>;
+  by_group_task?: Record<string, Record<string, LlmTokenMetricBreakdownRow>>;
   by_hour?: Record<string, LlmTokenMetricBreakdownRow>;
 }
 

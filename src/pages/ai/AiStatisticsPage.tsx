@@ -37,7 +37,7 @@ import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChr
 import ShareDistribution from "@/components/ai/ShareDistribution";
 import UsageShareBar from "@/components/ai/UsageShareBar";
 import { aggregateOverviewCosts, aggregateUsageRequests, groupBilledTokensByTaskPurpose, groupUsageByTaskPurpose, historyForBillingCurrency } from "@/utils/aiUsageDistribution";
-import AiUsageDistribution, { type UsageMetric } from "@/components/ai/AiUsageDistribution";
+import AiUsageDistribution, { type UsageDimension, type UsageMetric } from "@/components/ai/AiUsageDistribution";
 import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import DateModeFilter from "@/components/DateModeFilter";
 import IconStatCard from "@/components/IconStatCard";
@@ -87,7 +87,6 @@ import {
   toolCallTotal,
   type DimensionRow,
   type ImageRow,
-  type TokenBreakdownDimension,
   type TokenBucket,
   type TokenRow,
 } from "@/utils/aiTaskStats";
@@ -593,7 +592,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const [imageCostDimension, setImageCostDimension] = useState("gateway");
   const [callDimension, setCallDimension] = useState("provider");
   const [usageMetric, setUsageMetric] = useState<UsageMetric>("token");
-  const [tokenDimension, setTokenDimension] = useState<TokenBreakdownDimension>("by_task");
+  const [tokenDimension, setTokenDimension] = useState<UsageDimension>("by_task");
 
   /** 查询窗口至少覆盖近 90 天，便于日历禁空日与 7d/30d。 */
   const queryStart = useMemo(() => {
@@ -1368,6 +1367,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               onMetricChange={setUsageMetric}
               dimension={tokenDimension}
               onDimensionChange={setTokenDimension}
+              loading={taskStatsQ.isLoading}
+              error={taskStatsQ.isError || (!historyRows && Boolean(taskStatsQ.data?.error))}
             />
 
             <ObservationDetailGroup title="缓存详情" description={`${AI_TOKEN_METRIC_LABELS.cacheHitRate} ${rangeCacheHitRate.toFixed(1)}%`}>

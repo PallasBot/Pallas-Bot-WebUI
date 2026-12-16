@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import AiGroupUsage from "@/components/ai/AiGroupUsage";
 import SegTabs from "@/components/SegTabs";
 import ShareDistribution from "@/components/ai/ShareDistribution";
 import UsageShareBar from "@/components/ai/UsageShareBar";
@@ -16,11 +17,13 @@ const METRICS = [
   { value: "cost", label: "费用" },
 ] as const;
 export type UsageMetric = (typeof METRICS)[number]["value"];
+export type UsageDimension = TokenBreakdownDimension | "by_group";
 
 const DIMENSIONS = [
   { value: "by_task", label: "任务" },
   { value: "by_model", label: "模型" },
   { value: "by_provider", label: "提供方" },
+  { value: "by_group", label: "群" },
 ] as const;
 
 const formatNumber = new Intl.NumberFormat("zh-CN");
@@ -38,6 +41,8 @@ export default function AiUsageDistribution({
   onMetricChange,
   dimension,
   onDimensionChange,
+  loading,
+  error,
 }: {
   history?: LlmTaskStatsHistoryRow[];
   start: string;
@@ -45,25 +50,30 @@ export default function AiUsageDistribution({
   tokensByDimension: Record<TokenBreakdownDimension, TokenRow[]>;
   metric: UsageMetric;
   onMetricChange: (metric: UsageMetric) => void;
-  dimension: TokenBreakdownDimension;
-  onDimensionChange: (dimension: TokenBreakdownDimension) => void;
+  dimension: UsageDimension;
+  onDimensionChange: (dimension: UsageDimension) => void;
+  loading?: boolean;
+  error?: boolean;
 }) {
   const [taskView, setTaskView] = useState<"grouped" | "detailed">("grouped");
   const groupTasks = dimension === "by_task" && taskView === "grouped";
   const groupLabel = groupTasks ? "任务组" : DIMENSIONS.find(({ value }) => value === dimension)!.label;
   const labelFor = dimension === "by_task" && !groupTasks ? labelLlmTask : identity;
   const displayRows = groupTasks ? groupUsageByTaskPurpose : identityRows;
-  const tokens = tokensByDimension[dimension];
+
   const requests = useMemo(() =>
-    metric === "requests" ? aggregateUsageRequests(history, start, end, dimension) : [],
+    metric === "requests" && dimension !== "by_group" ? aggregateUsageRequests(history, start, end, dimension) : [],
     [metric, history, start, end, dimension],
   );
   const cost = useMemo(() =>
-    metric === "cost" ? aggregateUsageCost(history, start, end, dimension) : undefined,
+    metric === "cost" && dimension !== "by_group" ? aggregateUsageCost(history, start, end, dimension) : undefined,
     [metric, history, start, end, dimension],
   );
 
   const renderContent = () => {
+    if (dimension === "by_group") {
+      return <AiGroupUsage history={history} start={start} end={end} metric={metric} loading={loading} error={error} />;
+    }
     if (metric === "cost") {
       const currencies = cost?.currencies ?? [];
       return (
@@ -104,7 +114,7 @@ export default function AiUsageDistribution({
         </div>
       );
     }
-    const tokenRows = tokens.filter(({ totalTokens }) => Number.isFinite(totalTokens) && totalTokens > 0);
+    const tokenRows = tokensByDimension[dimension].filter(({ totalTokens }) => Number.isFinite(totalTokens) && totalTokens > 0);
     // 入环的类别较少，且必须全部画出，不能只拿榜单前几项作为分母。
     if (dimension !== "by_task" && tokenRows.length >= 2 && tokenRows.length <= 5) {
       const total = tokenRows.reduce((sum, row) => sum + row.totalTokens, 0);
@@ -146,7 +156,7 @@ export default function AiUsageDistribution({
             <SegTabs
               ariaLabel="用量分布维度"
               value={dimension}
-              onValueChange={(value) => onDimensionChange(value as TokenBreakdownDimension)}
+              onValueChange={(value) => onDimensionChange(value as UsageDimension)}
               options={DIMENSIONS}
               tone="inset"
               size="toolbar"

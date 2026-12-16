@@ -1,7 +1,6 @@
-import { groupUsageByTaskPurpose } from "./aiUsageDistribution";
 import { describe, expect, it } from "vitest";
 import type { LlmTaskStatsHistoryRow, LlmTokenMetricsSlice } from "@/api/pallasTypes";
-import { aggregateOverviewCosts, aggregateUsageCost, aggregateUsageRequests } from "./aiUsageDistribution";
+import { aggregateGroupUsage, aggregateOverviewCosts, aggregateUsageCost, aggregateUsageRequests, groupUsageByTaskPurpose } from "./aiUsageDistribution";
 
 const day = (date: string, tokens: Partial<LlmTokenMetricsSlice>): LlmTaskStatsHistoryRow => ({
   date,
@@ -80,4 +79,75 @@ it("keeps overview costs separate by currency and within the displayed dates", (
   expect(aggregateOverviewCosts(rows, start, end)).toEqual([
     { key: "CNY", value: 5 }, { key: "USD", value: 4 }, { key: "币种未标注", value: 1 },
   ]);
+});
+
+describe("group usage", () => {
+  const largeId = "999999999999999997";
+  const nearbyId = "999999999999999998";
+  it("keeps group IDs intact, totals over the selected dates and reads tasks only from that group", () => {
+    const rows = [
+      day("2026-12-13", { by_group: { outside: { total_tokens: 250 } } }),
+      day(start, {
+        total_tokens: 25,
+        by_group: { [largeId]: { total_tokens: 12 }, [nearbyId]: { total_tokens: 8 } },
+        by_group_task: {
+          [largeId]: { llm_chat: { total_tokens: 12 } },
+          [nearbyId]: { memory_session_summary: { total_tokens: 8 } },
+          orphan: { llm_chat: { total_tokens: 20 } },
+        },
+      }),
+      day(end, {
+        total_tokens: 9,
+        by_group: { [largeId]: { total_tokens: 9 } },
+        by_group_task: { [largeId]: { llm_chat: { total_tokens: 4 }, turn_decision: { total_tokens: 5 } } },
+      }),
+    ];
+    const result = aggregateGroupUsage(rows, start, end, "token");
+    expect(result.hasUnsplitHistory).toBe(false);
+    expect(result.buckets[0]).toEqual({
+      currency: "",
+      groups: [{ key: largeId, value: 21 }, { key: nearbyId, value: 8 }],
+      unassigned: 5,
+      tasksByGroup: new Map([
+        [largeId, [{ key: "llm_chat", value: 16 }, { key: "turn_decision", value: 5 }]],
+        [nearbyId, [{ key: "memory_session_summary", value: 8 }]],
+      ]),
+    });
+  });
+
+  it("does not invent request counts or group attribution from historical snapshots", () => {
+    const rows = [
+      day(start, { source: "bot", by_group: {}, by_task: { llm_chat: { total_tokens: 20 } } }),
+      day(start, { by_task: { llm_chat: { requests: 12 } } }),
+      day(end, { by_group: {}, by_task: { llm_chat: { requests: 4 } } }),
+    ];
+    const { buckets, hasUnsplitHistory } = aggregateGroupUsage(rows, start, end, "requests");
+    expect(hasUnsplitHistory).toBe(true);
+    expect(buckets[0]).toEqual({ currency: "", groups: [], tasksByGroup: new Map(), unassigned: 4 });
+    expect(aggregateGroupUsage(undefined, start, end, "requests")).toEqual({ buckets: [], hasUnsplitHistory: false });
+  });
+
+  it("keeps currency groups and their task details separate and ignores floating-point residue", () => {
+    const rows = [
+      day(start, {
+        cost_currency: "CNY", cost_total: 0.3,
+        by_group: { [largeId]: { cost_total: 0.1 }, [nearbyId]: { cost_total: 0.2 } },
+        by_group_task: { [largeId]: { llm_chat: { cost_total: 0.1 } } },
+      }),
+      day(end, {
+        cost_currency: "usd", cost_total: 0.95,
+        by_group: { [largeId]: { cost_total: 0.7 } },
+        by_group_task: { [largeId]: { turn_decision: { cost_total: 0.7 } } },
+      }),
+      day(end, { cost_total: 0.05, by_group: {} }),
+    ];
+    const { buckets } = aggregateGroupUsage(rows, start, end, "cost");
+    expect(buckets).toHaveLength(3);
+    expect(buckets.find(({ currency }) => currency === "CNY")?.unassigned).toBe(0);
+    expect(buckets.find(({ currency }) => currency === "USD")?.unassigned).toBe(0.25);
+    expect(buckets.find(({ currency }) => currency === "币种未标注")?.unassigned).toBe(0.05);
+    expect(buckets.find(({ currency }) => currency === "USD")?.tasksByGroup.get(largeId)).toEqual([
+      { key: "turn_decision", value: 0.7 },
+    ]);
+  });
 });
