@@ -1,39 +1,68 @@
 export const MEMORY_VIEWS = [
   { id: "records", label: "记忆查询", to: "/ai/memory" },
   { id: "preferences", label: "偏好与摘要", to: "/ai/memory?view=preferences" },
-  { id: "graph", label: "知识图谱", to: "/ai/memory?view=graph" },
   { id: "people", label: "人物与关系", to: "/ai/memory?view=people" },
-  { id: "maintenance", label: "数据维护", to: "/ai/memory?view=maintenance" },
 ] as const;
 
-export type MemoryView = (typeof MEMORY_VIEWS)[number]["id"];
+export const MEMORY_ACTIONS = [
+  { id: "graph", label: "知识图谱", to: "/ai/memory?view=graph" },
+  { id: "maintenance", label: "高级维护", to: "/ai/memory?view=maintenance" },
+] as const;
 
-export const MEMORY_PANELS = {
-  records: [{ id: "episodes", label: "记忆查询" }],
-  preferences: [{ id: "preferences", label: "偏好与摘要" }],
-  graph: [
-    { id: "graph", label: "图谱视图" },
-    { id: "entities", label: "实体" },
-    { id: "edges", label: "关系" },
-    { id: "categories", label: "分类" },
-  ],
-  maintenance: [
-    { id: "overview", label: "分层与抽取" },
-    { id: "trash", label: "回收站" },
-    { id: "import", label: "导入与导出" },
-    { id: "scopes", label: "记忆范围" },
-  ],
+export const MEMORY_MAINTENANCE_PANELS = [
+  { id: "overview", label: "索引与抽取" },
+  { id: "trash", label: "回收站" },
+  { id: "import", label: "导入导出" },
+] as const;
+
+export const MEMORY_GRAPH_PANELS = [
+  { id: "graph", label: "图谱视图" },
+  { id: "categories", label: "分类" },
+] as const;
+
+const PANEL_VIEW = {
+  episodes: "records",
+  entities: "records",
+  edges: "records",
+  preferences: "preferences",
+  graph: "graph",
+  categories: "graph",
+  overview: "maintenance",
+  trash: "maintenance",
+  import: "maintenance",
+  scopes: "maintenance",
 } as const;
 
-export type MemoryDataView = keyof typeof MEMORY_PANELS;
-export type MemoryPanel = (typeof MEMORY_PANELS)[MemoryDataView][number]["id"];
+export type MemoryPanel = keyof typeof PANEL_VIEW;
+export type MemoryView = (typeof PANEL_VIEW)[MemoryPanel] | "people";
 
-export function memoryViewFromSearch(search: string | URLSearchParams): MemoryView {
-  const value = new URLSearchParams(search).get("view");
-  return MEMORY_VIEWS.find(({ id }) => id === value)?.id ?? "records";
+export function memoryPanelFromSearch(params: URLSearchParams): MemoryPanel {
+  const panel = params.get("panel");
+  // Links made by older versions may put the panel under a different view.
+  if (panel && Object.hasOwn(PANEL_VIEW, panel)) return panel as MemoryPanel;
+  switch (params.get("view")) {
+    case "preferences": return "preferences";
+    case "graph": return "graph";
+    case "maintenance": return "overview";
+    default: return "episodes";
+  }
 }
 
-export function memoryPanelFromSearch(view: MemoryDataView, params: URLSearchParams): MemoryPanel {
-  const panels = MEMORY_PANELS[view];
-  return panels.find(({ id }) => params.get("panel") === id)?.id ?? panels[0].id;
+export function memoryViewFromSearch(search: string | URLSearchParams): MemoryView {
+  const params = new URLSearchParams(search);
+  if (params.get("view") === "people") return "people";
+  return PANEL_VIEW[memoryPanelFromSearch(params)];
+}
+
+export function memoryPanelSearch(current: URLSearchParams, panel: MemoryPanel): URLSearchParams {
+  const params = new URLSearchParams(current);
+  const view = PANEL_VIEW[panel];
+  if (view === "records") params.delete("view");
+  else params.set("view", view);
+  if (panel === "episodes" || panel === "overview" || panel === "preferences" || panel === "graph") {
+    params.delete("panel");
+  } else {
+    params.set("panel", panel);
+  }
+  return params;
 }

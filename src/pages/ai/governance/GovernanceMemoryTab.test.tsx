@@ -168,7 +168,8 @@ describe("GovernanceMemoryTab", () => {
   it("warns that clearing episodes without a group removes every group", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
-    await user.click(await screen.findByRole("button", { name: "高级维护" }));
+    await user.click(await screen.findByRole("link", { name: "高级维护" }));
+    await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     const dialog = await screen.findByRole("alertdialog");
     expect(within(dialog).getByText(/包括所有群聊和全局记忆/)).toBeTruthy();
@@ -195,8 +196,7 @@ describe("GovernanceMemoryTab", () => {
       }),
     );
 
-    await user.click(screen.getByRole("button", { name: "高级维护" }));
-    await user.click(screen.getByRole("tab", { name: "图谱视图" }));
+    await user.click(screen.getByRole("link", { name: "知识图谱" }));
     expect(await screen.findByTestId("memory-force-graph")).not.toBeNull();
   });
 
@@ -204,26 +204,67 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     const { router } = renderRoute(fullScope + "&view=maintenance&panel=trash");
 
-    expect(await screen.findByRole("tab", { name: "回收站", selected: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "回收站", current: "page" })).not.toBeNull();
     await waitFor(() =>
       expect(fetchMemoryGraphTrash).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, limit: 100 }),
     );
     await user.click(screen.getByRole("link", { name: "知识图谱" }));
-    expect(await screen.findByRole("tab", { name: "图谱视图", selected: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "图谱视图", current: "page" })).not.toBeNull();
     await act(() => router.navigate(-1));
-    expect(await screen.findByRole("tab", { name: "回收站", selected: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "回收站", current: "page" })).not.toBeNull();
   });
 
   it("returns to the previous maintenance tab after one panel change", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute(fullScope + "&view=maintenance");
 
-    expect(await screen.findByRole("tab", { name: "分层与抽取", selected: true })).not.toBeNull();
-    await user.click(screen.getByRole("tab", { name: "回收站" }));
-    expect(await screen.findByRole("tab", { name: "回收站", selected: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "索引与抽取", current: "page" })).not.toBeNull();
+    await user.click(screen.getByRole("link", { name: "回收站" }));
+    expect(await screen.findByRole("link", { name: "回收站", current: "page" })).not.toBeNull();
 
     await act(() => router.navigate(-1));
-    expect(await screen.findByRole("tab", { name: "分层与抽取", selected: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "索引与抽取", current: "page" })).not.toBeNull();
+  });
+
+  it("keeps only three maintenance tools and folds the scope inventory into transfers", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute(fullScope + "&view=maintenance");
+    const nav = await screen.findByRole("navigation", { name: "维护工具" });
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["索引与抽取", "回收站", "导入导出"]);
+    await user.click(within(nav).getByRole("link", { name: "导入导出" }));
+    expect(fetchMemoryGraphScopes).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "查看范围" }));
+    expect(await screen.findByRole("button", { name: "收起范围", expanded: true })).not.toBeNull();
+    await waitFor(() => expect(fetchMemoryGraphScopes).toHaveBeenCalledWith({ botId: 10001 }));
+    expect(within(nav).getByRole("link", { name: "导入导出", current: "page" })).not.toBeNull();
+    await act(() => router.navigate(-1));
+    expect(await screen.findByRole("button", { name: "查看范围", expanded: false })).not.toBeNull();
+    expect(postMemoryGraphClear).not.toHaveBeenCalled();
+  });
+
+  it("opens old scopes and graph-entity deep links in their new groups without losing scope", async () => {
+    const { router } = renderRoute(fullScope + "&view=maintenance&panel=scopes");
+    expect(await screen.findByRole("button", { name: "收起范围", expanded: true })).not.toBeNull();
+    expect(screen.getByRole("link", { name: "导入导出", current: "page" })).not.toBeNull();
+    await act(() => router.navigate(fullScope + "&view=graph&panel=entities"));
+    expect(await screen.findByText("老周")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expect(fetchMemoryGraphEntities).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, query: "", limit: 80 });
+  });
+
+  it("filters loaded relations without moving them to maintenance", async () => {
+    fetchMemoryGraphEdges.mockResolvedValueOnce({ items: [
+      { id: "edge-one", source_entity_id: "e1", target_entity_id: "e2", fact: "老周喜欢奶茶" },
+      { id: "edge-two", source_entity_id: "e1", target_entity_id: "e3", fact: "老周周末有空" },
+    ] });
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+    await user.click(await screen.findByRole("combobox", { name: "记录类型" }));
+    await user.click(await screen.findByRole("option", { name: "关系" }));
+    expect(await screen.findByText("老周喜欢奶茶")).not.toBeNull();
+    await user.type(screen.getByRole("searchbox", { name: "筛选已加载关系" }), "奶茶");
+    expect(screen.queryByText("老周周末有空")).toBeNull();
+    expect(screen.getByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
   });
 
   it("submits one cross-type search field with Enter", async () => {
@@ -243,14 +284,16 @@ describe("GovernanceMemoryTab", () => {
     await user.click(await screen.findByRole("option", { name: "全部记录" }));
     const input = screen.getByRole("searchbox", { name: "跨类型搜索关键词" });
     await user.type(input, "周末{Enter}");
-    expect(await screen.findByText("周末记忆结果")).not.toBeNull();
+    await user.click(await screen.findByText("周末记忆结果"));
+    expect(within(await screen.findByRole("dialog")).getByRole("button", { name: "更正内容" })).not.toBeNull();
+    await user.keyboard("{Escape}");
     expect(postMemoryGraphSearch).toHaveBeenCalledWith(
       { botId: 10001, groupId: 20002, query: "周末" },
       expect.anything(),
     );
 
     await act(() => router.navigate("/ai/memory?bot=10001&group=20003&scene=group_chat"));
-    expect(await screen.findByRole("button", { name: "记忆查询", pressed: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
     expect(screen.queryByText("周末记忆结果")).toBeNull();
   });
 
@@ -258,9 +301,10 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    expect(await screen.findByRole("button", { name: "记忆查询", pressed: true })).not.toBeNull();
+    expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
     expect(screen.queryByRole("button", { name: "清空记忆条目" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "高级维护" }));
+    await user.click(screen.getByRole("link", { name: "高级维护" }));
+    await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("alertdialog");
@@ -352,10 +396,12 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("button", { name: "高级维护" }));
-    await user.click(screen.getByRole("tab", { name: "实体" }));
+    await user.click(await screen.findByRole("combobox", { name: "记录类型" }));
+    await user.click(await screen.findByRole("option", { name: "实体" }));
     expect(await screen.findByText("老周")).not.toBeNull();
-
+    expect(screen.getByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expect(screen.queryByRole("navigation", { name: "维护工具" })).toBeNull();
+    await user.click(screen.getByText("新建实体"));
     await user.type(screen.getByPlaceholderText("实体名称"), "奶茶店");
     await user.click(screen.getByRole("button", { name: "添加" }));
     await waitFor(() =>
@@ -384,8 +430,8 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("button", { name: "高级维护" }));
-    await user.click(screen.getByRole("tab", { name: "导入与导出" }));
+    await user.click(await screen.findByRole("link", { name: "高级维护" }));
+    await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空当前图谱" }));
 
     expect(postMemoryGraphClear).not.toHaveBeenCalled();
@@ -409,8 +455,8 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("button", { name: "高级维护" }));
-    await user.click(screen.getByRole("tab", { name: "回收站" }));
+    await user.click(await screen.findByRole("link", { name: "高级维护" }));
+    await user.click(screen.getByRole("link", { name: "回收站" }));
     expect(await screen.findByText("废弃实体")).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: "彻底删除" }));
@@ -493,8 +539,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("button", { name: "高级维护" }));
-    await user.click(screen.getByRole("tab", { name: "偏好与摘要" }));
+    await user.click(await screen.findByRole("link", { name: "偏好与摘要" }));
     await waitFor(() =>
       expect(fetchConversationKernelMemoryPreferences).toHaveBeenCalledWith({
         botId: 10001,

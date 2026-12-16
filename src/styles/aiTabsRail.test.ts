@@ -17,8 +17,9 @@ it("keeps accent tabs emphasized on glass and compact toolbars horizontally scro
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
   expect(governanceCss).not.toMatch(/\.ai-memory-page__tabs-scroll/);
   expect(observationCss).not.toMatch(/ai-observation-layout__tools--statistics \.console-hub-page__chrome-row\s*\{\s*flex-wrap:\s*wrap;/);
-  expect(memoryPage).toMatch(/<SegTabs[\s\S]*?tone="inset"[\s\S]*?listClassName="ai-memory-panel-tabs"/);
-  expect(memoryCss).toMatch(/\.ai-memory-panel-tabs\[role="tablist"\]\s*\{[^}]*width:\s*fit-content;[^}]*max-width:\s*100%;/);
+  expect(memoryPage).toContain('className="seg-tabs--routes ai-growth-tabs ai-memory-panel-links"');
+  expect(memoryPage).toMatch(/<Link key=\{id\} to=\{panelHref\(id\)\} aria-current=\{id === activePanel \? "page" : undefined\}/);
+  expect(memoryCss).toMatch(/\.ai-memory-panel-links\s*\{[^}]*width:\s*fit-content;[^}]*max-width:\s*100%;/);
 
 });
 

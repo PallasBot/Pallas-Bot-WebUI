@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Brain, GraduationCap } from "lucide-react";
+import { Brain, GitBranch, GraduationCap, Settings2, Wrench } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
@@ -8,7 +8,7 @@ import PageMasthead from "@/components/PageMasthead";
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import "./governance/AiGovernancePage.css";
 import "./governance/AiMemoryWorkspace.css";
-import { MEMORY_VIEWS, memoryViewFromSearch } from "./governance/memoryNavigation";
+import { MEMORY_ACTIONS, MEMORY_VIEWS, memoryViewFromSearch } from "./governance/memoryNavigation";
 
 const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
 const People = lazy(() => import("./governance/GovernancePeopleTab"));
@@ -54,10 +54,22 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
                     className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">{label}</Link>
                 ))}
               </nav>
-              <Link to={`/ai/config/dialogue?${settingsSearch.toString()}`}
-                className="console-route-link ai-memory-view-row__settings inline-flex min-h-8 items-center px-2 text-xs">
-                记忆与向量设置
-              </Link>
+              <nav aria-label="图谱与维护" className="ai-memory-actions">
+                {MEMORY_ACTIONS.map(({ id, label, to }) => {
+                  const ActionIcon = id === "graph" ? GitBranch : Wrench;
+                  return (
+                    <Link key={id} to={aiWorkspaceLink(to, location.pathname, location.search)}
+                      aria-current={id === memoryView ? "page" : undefined}
+                      className="console-route-link ai-memory-action">
+                      <ActionIcon className="size-3.5 shrink-0" aria-hidden />{label}
+                    </Link>
+                  );
+                })}
+                <Link to={`/ai/config/dialogue?${settingsSearch.toString()}`}
+                  className="console-route-link ai-memory-action ai-memory-view-row__settings">
+                  <Settings2 className="size-3.5 shrink-0" aria-hidden />向量设置
+                </Link>
+              </nav>
             </div>
           </div>
         ) : null}
