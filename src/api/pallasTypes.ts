@@ -1123,6 +1123,7 @@ export interface LlmProviderRequestHour {
 }
 
 export interface LlmTaskMetricsSlice {
+  by_tool?: Record<string, { first_ok?: number; failed?: number; retry_ok?: number; retry_failed?: number }>;
   source: string;
   day_key: string;
   updated_at?: number;

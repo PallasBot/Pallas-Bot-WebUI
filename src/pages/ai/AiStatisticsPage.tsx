@@ -28,6 +28,7 @@ import PanelTitleIcon from "@/components/PanelTitleIcon";
 import ConsoleHint from "@/components/ConsoleHint";
 import AiProgressBar from "@/components/ai/AiProgressBar";
 import AiRuntimeTrend, { formatRuntimeLatency } from "@/components/ai/AiRuntimeTrend";
+import ToolReliability from "@/components/ai/ToolReliability";
 import { averageRuntimeLatency, buildRuntimeOverview, runtimeCount } from "@/utils/aiOverviewRuntime";
 import {
   fetchConversationKernelKnowledgeSources,
@@ -1175,6 +1176,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               </Card>
             </div>
 
+            <ToolReliability rows={historyRows} start={start} end={end} />
             <StatsSectionLabel>请求与响应效率</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2 lg:gap-y-0">
               <Card className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
@@ -1828,6 +1830,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
             </Card>
 
             <ObservationDetailGroup title="工具诊断" description="工具执行成功率，以及会话是否发起工具调用">
+              <ToolReliability rows={historyRows} start={start} end={end} />
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
                 <Card>
                   <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
