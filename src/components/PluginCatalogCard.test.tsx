@@ -14,7 +14,7 @@ vi.mock("@/hooks/useConsoleConfirm", () => ({
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-function renderCard(description?: string, overrides?: Partial<PluginRow>) {
+function renderCard(description?: string, overrides?: Partial<PluginRow>, onSelect = () => {}) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ul>
@@ -23,7 +23,7 @@ function renderCard(description?: string, overrides?: Partial<PluginRow>) {
           globalDisableRevision="rev"
           isFavorite={false}
           onToggleFavorite={() => {}}
-          onSelect={() => {}}
+          onSelect={onSelect}
         />
       </ul>
     </QueryClientProvider>,
@@ -77,4 +77,18 @@ it("keeps the protected control disabled with a reason and preserves exception b
   expect(toggle.disabled).toBe(true);
   expect(screen.getByText("未加载")).toBeTruthy();
   expect(screen.getByText("缺依赖 1")).toBeTruthy();
+});
+
+
+it("opens the editor from the row content or Edit, but not from the toggle or favourite", () => {
+  api.confirm.mockResolvedValue(false);
+  const onSelect = vi.fn();
+  renderCard("说明", undefined, onSelect);
+  fireEvent.click(screen.getByRole("heading", { name: "示例插件" }));
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "收藏「示例插件」" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "全局启用「示例插件」" }));
+  expect(onSelect).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+  expect(onSelect).toHaveBeenCalledTimes(2);
 });

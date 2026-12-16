@@ -709,3 +709,16 @@ it("requires one confirmation before changing plugins and keeps the draft on can
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.putPluginConfig).not.toHaveBeenCalled();
 });
+
+
+it("uses the shared inset accent styling for the form and TOML switch", async () => {
+  const user = userEvent.setup();
+  renderWorkspace("/dialog");
+  await screen.findByLabelText("test_value");
+  const tabs = screen.getByRole("tablist", { name: "配置编辑模式" });
+  expect(tabs.classList.contains("seg-tabs--inset")).toBe(true);
+  expect(tabs.classList.contains("seg-tabs--accent")).toBe(true);
+  const rawTab = screen.getByRole("tab", { name: "Raw TOML" });
+  await user.click(rawTab);
+  expect(rawTab.getAttribute("data-state")).toBe("active");
+});

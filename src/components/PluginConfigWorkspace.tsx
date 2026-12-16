@@ -749,6 +749,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
               <SegTabs
                 className="plugin-config-page__mode-toggle"
                 size="toolbar"
+                tone="inset"
                 ariaLabel="配置编辑模式"
                 value={mode}
                 onValueChange={(v) => setMode(v === "raw" ? "raw" : "form")}

@@ -1,4 +1,4 @@
-import { useId, useState } from "react";
+import { useId, useState, type MouseEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, LockKeyhole, Settings2, Star } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -117,8 +117,19 @@ export default function PluginCatalogCard({
     toggleDisable.mutate(next);
   }
 
+  function openFromRow(event: MouseEvent<HTMLLIElement>) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    const target = event.target;
+    // Portaled menus can still bubble through React; only the row's own passive content opens the editor.
+    if (!(target instanceof Element) || !event.currentTarget.contains(target) ||
+        target.closest(".plugin-manage-row__actions, button, a, label, input, select, textarea")) return;
+    const selection = window.getSelection();
+    if (selection?.type === "Range" && selection.anchorNode && event.currentTarget.contains(selection.anchorNode)) return;
+    onSelect();
+  }
+
   return (
-    <li className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")}>
+    <li className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")} onClick={openFromRow}>
       <button type="button" className="plugin-manage-row__tile-open" aria-label={`打开「${title}」配置`}
         aria-description={`${globallyDisabled ? "已禁用" : "已启用"}${loadBadge ? `，${loadBadge}` : ""}${depsMissing.length ? `，缺少 ${depsMissing.length} 个依赖` : ""}`}
         onClick={onSelect} />
@@ -133,6 +144,12 @@ export default function PluginCatalogCard({
           {subtitle ? <span className="plugin-manage-row__module" title={subtitle}>{subtitle}</span> : null}
         </div>
         {showDescription ? <p className="muted" title={description}>{description}</p> : null}
+        {versionLabel || sourceLabel ? (
+          <div className="plugin-manage-row__compact-meta" title={[versionLabel, sourceLabel].filter(Boolean).join(" · ")}>
+            {versionLabel ? <span className="plugin-manage-row__compact-version">{versionLabel}</span> : null}
+            {sourceLabel ? <span className={cn("plugin-manage-row__compact-source", versionLabel && "has-version")}>{sourceLabel.replace(/插件$/, "")}</span> : null}
+          </div>
+        ) : null}
       </div>
 
       <div className="plugin-manage-row__metadata">
