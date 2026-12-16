@@ -1835,6 +1835,22 @@ export async function postConversationKernelMemoryDelete(body: {
   >("/llm/conversation-kernel/memory/delete", { id: body.id, bot_id: body.botId });
 }
 
+export async function postConversationKernelMemoryCorrect(body: {
+  id: number;
+  botId: number;
+  content: string;
+  dryRun?: boolean;
+}): Promise<Record<string, unknown>> {
+  return consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/correct"]["post"]
+  >("/llm/conversation-kernel/memory/correct", {
+    id: body.id,
+    bot_id: body.botId,
+    content: body.content,
+    ...(body.dryRun ? { dry_run: true } : {}),
+  });
+}
+
 export async function postConversationKernelMemory(body: {
   botId: number;
   groupId?: number | null;

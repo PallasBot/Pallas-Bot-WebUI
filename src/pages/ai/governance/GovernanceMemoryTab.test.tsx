@@ -54,6 +54,7 @@ const postMemoryGraphClear = vi.fn().mockResolvedValue({ entities: 0, edges: 0, 
 const fetchMemoryGraphExport = vi.fn().mockResolvedValue({ nodes: [], edges: [] });
 const postConversationKernelMemory = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryDelete = vi.fn().mockResolvedValue({});
+const postConversationKernelMemoryCorrect = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryClear = vi.fn().mockResolvedValue({ deleted: 2 });
 const postConversationKernelMemoryLifecycle = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryPreference = vi.fn().mockResolvedValue({});
@@ -67,6 +68,7 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   postConversationKernelMemory,
   postConversationKernelMemoryClear,
   postConversationKernelMemoryDelete,
+  postConversationKernelMemoryCorrect,
   postConversationKernelMemoryLifecycle,
   postConversationKernelMemoryPreference,
 }));
@@ -253,6 +255,37 @@ describe("GovernanceMemoryTab", () => {
         { kind: "entity", id: "e1", botId: 10001 },
         expect.anything(),
       ),
+    );
+  });
+
+  it("edits a memory episode through the correction API", async () => {
+    fetchMemoryGraphEpisodes.mockResolvedValueOnce({
+      items: [{
+        id: "11",
+        content: "旧群记忆内容",
+        source: "teach",
+        group_id: 20002,
+        created_at: 1,
+        updated_at: 1,
+      }],
+    });
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    await user.click(await screen.findByRole("tab", { name: "条目" }));
+    expect(await screen.findByText("旧群记忆内容")).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "编辑" }));
+    const dialog = await screen.findByRole("dialog");
+    const field = within(dialog).getByLabelText("记忆内容");
+    await user.clear(field);
+    await user.type(field, "新群记忆内容");
+    await user.click(within(dialog).getByRole("button", { name: "保存" }));
+    await waitFor(() =>
+      expect(postConversationKernelMemoryCorrect).toHaveBeenCalledWith({
+        id: 11,
+        botId: 10001,
+        content: "新群记忆内容",
+      }),
     );
   });
 

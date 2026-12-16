@@ -11,6 +11,7 @@ import {
   ListChecks,
   MessageSquare,
   Network,
+  Pencil,
   Plus,
   Save,
   Search,
@@ -28,6 +29,7 @@ import {
   fetchConversationKernelMidTerm,
   postConversationKernelMemory,
   postConversationKernelMemoryClear,
+  postConversationKernelMemoryCorrect,
   postConversationKernelMemoryDelete,
   postConversationKernelMemoryLifecycle,
   postConversationKernelMemoryPreference,
@@ -58,6 +60,7 @@ import {
   postMemoryGraphTrashPurge,
   postMemoryGraphTrashRestore,
   type MemoryCategory,
+  type MemoryEpisode,
 } from "@/api/memoryGraphApi";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import MemoryForceGraph from "@/components/ai/MemoryForceGraph";
@@ -68,6 +71,14 @@ import TruncatedText from "@/components/TruncatedText";
 import { Button } from "@/components/ui/button";
 import CopyIconButton from "@/components/CopyIconButton";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
@@ -149,6 +160,9 @@ export default function GovernanceMemoryTab() {
   const [tab, setTab] = useState<TabId>("overview");
   const [query, setQuery] = useState("");
   const [draft, setDraft] = useState("");
+  const [editingEpisode, setEditingEpisode] = useState<MemoryEpisode | null>(null);
+  const [episodeDraft, setEpisodeDraft] = useState("");
+  const [episodeEditPending, setEpisodeEditPending] = useState(false);
   const [prefRule, setPrefRule] = useState("");
   const [entityName, setEntityName] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -276,6 +290,24 @@ export default function GovernanceMemoryTab() {
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
+  const correctEpisode = async () => {
+    if (!editingEpisode || !episodeDraft.trim()) return;
+    setEpisodeEditPending(true);
+    try {
+      await postConversationKernelMemoryCorrect({
+        id: Number(editingEpisode.id),
+        botId: bot,
+        content: episodeDraft.trim(),
+      });
+      notifyOk("记忆内容已更正");
+      setEditingEpisode(null);
+      await invalidateGraph();
+    } catch (e) {
+      notifyErr(axiosErrorDetail(e));
+    } finally {
+      setEpisodeEditPending(false);
+    }
+  };
   const clearM = useMutation({
     mutationFn: postConversationKernelMemoryClear,
     onSuccess: async (data) => {
@@ -840,6 +872,18 @@ export default function GovernanceMemoryTab() {
                           onClick={() => lifeM.mutate({ id: Number(item.id), action: "freeze" })}
                         >
                           冻结
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-7 px-2 text-xs"
+                          icon={Pencil}
+                          onClick={() => {
+                            setEditingEpisode(item);
+                            setEpisodeDraft(item.content || "");
+                          }}
+                        >
+                          编辑
                         </Button>
                         <Button
                           size="sm"
@@ -1526,6 +1570,36 @@ export default function GovernanceMemoryTab() {
           </div>
         </TabsContent>
       </Tabs>
+      <Dialog
+        open={editingEpisode != null}
+        onOpenChange={(open) => {
+          if (!open && !episodeEditPending) setEditingEpisode(null);
+        }}
+      >
+        <DialogContent className="bg-card">
+          <DialogHeader>
+            <DialogTitle>编辑记忆条目</DialogTitle>
+            <DialogDescription>
+              更正后会更新关键词并清理旧图谱派生关联，后续检索使用新内容。
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={episodeDraft}
+            onChange={(e) => setEpisodeDraft(e.target.value)}
+            rows={4}
+            aria-label="记忆内容"
+            disabled={episodeEditPending}
+          />
+          <DialogFooter>
+            <Button variant="outline" disabled={episodeEditPending} onClick={() => setEditingEpisode(null)}>
+              取消
+            </Button>
+            <Button disabled={episodeEditPending || !episodeDraft.trim()} onClick={() => void correctEpisode()}>
+              {episodeEditPending ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       {confirmDialog}
     </div>
   );
