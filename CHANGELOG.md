@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [0.9.37] - 2026-12-16
 
 ### 更新公告
 
@@ -41,6 +41,77 @@
 * feat(ai): 新增群表达学习、AI 表情标注、群黑话审核与互通组管理页面
 * feat(plugins): 插件列表按收藏与来源分组并支持紧凑网格切换
 * feat(webui): 统一配置表单样式、主题层级与偏好分区，重整日志、更新、存储与媒体页面
+
+### 提交明细
+
+### Added
+
+* feat(plugins): 将插件切换改为紧凑网格 ([8a406f5](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8a406f5efa80dcffd654967425c7e0b268289b8b))
+* feat(ai): 支持按群查看用量与任务明细 ([58884bf](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/58884bf39f5defa2a5da5057f8937f719e77694b))
+* feat(plugins): 按收藏与来源分组展示插件 ([4bca8ff](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4bca8ff046489f4cec890967989d50bc3afb21c2))
+* feat(community): 整理部署统计、协同与语料页面 ([bb0f2a9](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/bb0f2a972cd16252bf7d6a78ab7e4e144f6e946b))
+* feat(ai): 图形化回复画像并整理学习证据 ([11aa609](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/11aa6095f6c550c7168e584f1c6f548d8e0d5188))
+* feat(ai): 增加表情预览和单条标注清理 ([49666ef](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/49666eff19549e7b8def712e4cda0f09ed1d31bc))
+* feat(ai): 独立表情标注入口并整理回复画像 ([b99434c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b99434cac79a8082cd13c656026c60ce8f7e5799))
+* feat(ai): 集中记忆设置并提供向量回填入口 ([b0e5e72](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b0e5e727127248fe91eb3e00621c4584c5d5b8ea))
+* feat(ai): 收敛记忆与人物入口并移除场景正反例 ([181606e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/181606e129e153fd0e3798535a29a78459f230f5))
+* feat(ai): 重整群记忆与人物关系页面 ([a37055e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/a37055ef4f15fdc2999d0d8425b72c95a5604bcb))
+* feat(ai): 精简表达学习分区与维护入口 ([7dd9c5e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/7dd9c5ed25e228c91f1626c588efec1ebb572ecf))
+* feat(navigation): 增加 AI 工作区入口并统一标签对齐 ([b34295a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b34295ad884d7f7228b21f329178dc5c315fee83))
+* feat(plugins): 优化手机横卡与桌面行点击编辑 ([6a7c55e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6a7c55e58be5fa4c728ee780680000e040948fee))
+* feat(plugins): 手机端使用精简插件方块 ([b5a2538](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b5a25383981e27ff71dd5bc992e9f213fa3b1baf))
+* feat(auth): 优化登录页并支持验证后更换密钥 ([e94118b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e94118b684c1288b0419897fd55e62517326bafc))
+* feat(logs): 从更新和插件配置失败跳转到诊断日志 ([e709898](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e709898fe7335bfeff60a32af35b2799e8d21010))
+* feat(preferences): 重整偏好分区并加入外观即时预览 ([52c9780](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/52c97803981142bb783f60b05df8645f98b728b5))
+* feat(ai): 优化会话列表与对话阅读布局 ([a4ef91b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/a4ef91be14a135a077f32726d9a7ff6881dea243))
+* feat(database): 重整存储分区与备份入口 ([af38341](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/af383415e84d97193c95241fa981c77ae088dc41))
+* feat(media): 增加服务概览与媒体功能入口 ([46c550d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/46c550d7d85f5f70a17e0dd7cb923c08901870bc))
+* feat(charts): 按概览、趋势和诊断组织数据看板 ([b2944c6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b2944c62b468f76bcb52e8e003ae9b5b2d690705))
+* feat(webui): 完善 AI 子页并统一全站文案 ([73affb2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/73affb2d8260a5e364b690a2f0ae1237e7ad9e7e))
+* feat(ai): 优化工具目录与 MCP 管理 ([6cfd2fd](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6cfd2fdc54ae8e5f69a90696e7b8be8d904d40dc))
+* feat(ai): 重整运行概览与用量统计 ([34c66a9](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/34c66a9fe899864835bb82e471d456b6be17c481))
+* feat(ai): 整理记忆与向量设置 ([820b950](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/820b9506a3a0c9a5e2c51f5fea1d4f29f421f9e9))
+* feat(ai): 重整调用限额并展示今日用量 ([7129ac6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/7129ac6a98f71534cd9ab2807b913d2cddf2655f))
+* feat(ai): 重整接话策略与选项卡层级 ([549326a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/549326a7645dd452ac2464c3d6684f562b8366d6))
+* feat(ai): 重整人格配置并支持恢复继承 ([55eadf2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/55eadf2d0b5114d4c50e2487748282b3cea64234))
+* feat(ai): 优化学习快捷开关与移动端布局 ([f6918fb](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/f6918fb135a4b89093192a5f3f0fe3ff8197fd46))
+* feat(ai): 优化学习与记忆工作区交互 ([9cb2536](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/9cb2536ce9b9df9a970ec9989f709e407c51969c))
+* feat(ui): 全站优先使用 MiSans ([10f0cda](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/10f0cdaa457d5f901b2d280f5596a31d2234a202))
+* feat(learning): 新增群黑话审核与互通组管理页 ([52025c4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/52025c43c1487521b449437caf7755eda1241031))
+* feat(ai): 重整 AI 工作区与学习记忆页面 ([4e6e19b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4e6e19b03282fdfc4d21d4236165ba680a883afd))
+* feat(governance): 支持记忆条目内容更正 ([fe300ff](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/fe300ff04f9f4ced6b7c8009c9288356e44b852a))
+* feat(governance): 新增群表达学习浏览与样本编辑 ([83739e8](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/83739e854984f1bfb85bb17502d757ec63034f6e))
+
+### Fixed
+
+* fix(plugins): 修复插件切换滚动并压紧配置弹窗 ([523f223](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/523f223aff08f5cd1e61b9e269e7a7597a572505))
+* fix(community): 在线版本分布统一 v 前缀 ([e36945c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e36945c7e2aa4e9581535927b2e6d375a0bcbac0))
+* fix(ai): 按群回填记忆向量并明确远程数据发送 ([881c17c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/881c17c9ddc8e9a882e2ef752cb48ae62e269ab7))
+* fix(ai): 修正提醒页到期投递文案 ([266861f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/266861f187163f1b5c2275eca9c187bc743a56f6))
+* fix(ai): 恢复工作区页面交互 ([4b937ad](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4b937ad32edd53d2f562590da20c4f542228cd5f))
+* fix(ai): 明确提醒任务观测范围 ([3e60721](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3e6072164797d5bc1d84c78f4dda58d158be579c))
+* fix(navigation): 移除移动端顶栏搜索入口 ([e3c8ba7](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e3c8ba763d742d456086651da9498ccebf6fe007))
+* fix(plugins): 将方块菜单固定在右上角 ([1e49b4a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1e49b4a571e4b33286e4adf4351a382775ce6ec6))
+* fix(plugins): 完善配置保存反馈与草稿保护 ([1385e03](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1385e03406a900b4f739481709134d6807031241))
+* fix(webui): 统一确认反馈与轻动效 ([99980bd](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/99980bd9dfe8fc75a2109f6414c20f13b8bf1f73))
+* fix(plugins): 对齐插件列表操作并优化移动端菜单 ([08f8eb6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/08f8eb6b5b18b08aae1833d694470b0ec4b530b4))
+* fix(webui): 统一侧栏折叠图标并完善偏好提示 ([9a35a92](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/9a35a9241b4943c8fe3c5e651639e622f5619f54))
+* fix(plugins): 简化列表与商店操作并对齐弹窗按钮 ([98bc5b3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/98bc5b3b64aecbf52f3d5f7ad68bf904178bda31))
+* fix(update): 明确更新状态、重启提示和自动更新设置 ([21d20f6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/21d20f60c69a1279aed05a8407d47155c06a604e))
+
+### Changed
+
+* perf(plugins): 优先加载轻量图标并简化手机列表 ([b9b4e95](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b9b4e9533f614ca6c6c6ff0ecd6216122e257c02))
+* refactor(ui): 统一配置表单的章节标题与分隔线 ([bac6db0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/bac6db028103e4e56d802eee117de76184a2b61a))
+* refactor(ai): 精简记忆查询与维护入口 ([11b666b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/11b666b0a0ddc23c7e56544d95f19a70b44a9c2e))
+* style(webui): 统一控制台主题层级与阴影 ([760194d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/760194dc4949d8c8c92682c868f57c42558af4ce))
+* test(logs): 区分普通和诊断入口的日志来源 ([3cd7e0f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3cd7e0f5fa75523509084da50364a2c774e827c4))
+* style(webui): 统一区分状态标签与普通信息 ([fb79381](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/fb793817d30249632d070019f9c02e1767060a4d))
+* chore(api): 同步黑话词条控制台类型 ([d8f1201](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d8f12010005a255e8891b390c6443baadddd2e44))
+* chore(api): 同步相通组控制台类型 ([f26e18d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/f26e18de7afd2e11118e7107ecc3ee3c609ca5d0))
+
+**完整变更**: [`v0.9.36...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.36...HEAD)
+
 
 ## [0.9.36] - 2026-12-15
 
@@ -100,7 +171,6 @@
 * style(ui): 统一共用控件圆角与键盘焦点 ([0d775fe](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0d775fe46bc576faffa0253ae248f1da34617bf2))
 
 **完整变更**: [`v0.9.35...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.35...HEAD)
-
 
 ## [0.9.35] - 2026-12-14
 
