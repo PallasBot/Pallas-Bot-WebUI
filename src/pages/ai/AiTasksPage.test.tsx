@@ -137,13 +137,14 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
 });
 
 it("shows background research progress only for the verified scope", async () => {
-  const row = {task_id: "a", bot_id: 10001, group_id: 0, user_id: 20001, statuses: ["completed", "timeout", "pending"]};
+  const row = {task_id: "a", bot_id: 10001, group_id: 0, user_id: 20001, statuses: ["empty", "timeout", "pending"]};
   api.fetchAgentTasks.mockResolvedValue({
     count: 0, total: 0, open_tasks: 0, task_count: 0, scope: {bot_id: 10001, group_id: 0}, items: [],
     research: [row, {...row, task_id: "b", group_id: 2, user_id: 20002}],
   });
   renderPage();
   expect(await screen.findByText("后台调研")).toBeTruthy();
+  expect(screen.getByText("第 1 步 · 无匹配结果")).toBeTruthy();
   expect(screen.getByText("第 2 步 · 超时")).toBeTruthy();
   expect(screen.getByText("第 3 步 · 查询中")).toBeTruthy();
   expect(screen.queryByText(/20002/)).toBeNull();

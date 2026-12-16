@@ -25,6 +25,7 @@ function traceGroups(trace: LlmHistoryBehaviorAgentTrace | null) {
 }
 
 const errorLabels: Record<string, string> = {
+  no_evidence: "未找到可用依据",
   tool_timeout: "工具超时",
   tool_denied: "无权调用工具",
   invalid_tool_arguments: "参数格式错误",
@@ -51,6 +52,11 @@ function ToolCallRow({ call }: { call: LlmHistoryBehaviorAgentTraceToolCall }) {
       ) : null}
       {call.execution_mode === "background" ? <div className="text-xs">后台执行</div> : null}
       {call.retry_count ? <div className="text-xs">重试 {call.retry_count} 次</div> : null}
+      {call.retry_skipped ? (
+        <p className="mt-1 text-xs text-muted-foreground">
+          {call.retry_skipped === "rate_limited" ? "服务限流" : "近期重试连续失败"}，本次未自动重试
+        </p>
+      ) : null}
       {call.error ? (
         <div className="mt-1 text-xs text-destructive">
           {Object.hasOwn(errorLabels, call.error) ? `${errorLabels[call.error]} · ` : ""}{call.error}

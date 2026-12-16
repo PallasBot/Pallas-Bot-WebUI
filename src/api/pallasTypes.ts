@@ -1299,6 +1299,7 @@ export interface LlmHistoryBehaviorAgentTraceRound {
 }
 
 export interface LlmHistoryBehaviorAgentTraceToolCall {
+  retry_skipped?: "recent_failures" | "rate_limited";
   retry_count?: number;
   execution_mode?: string;
   tool?: string;

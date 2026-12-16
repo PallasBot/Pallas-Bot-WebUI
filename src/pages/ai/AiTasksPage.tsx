@@ -40,6 +40,8 @@ const TASKS_PER_PAGE = 20;
 type TaskRow = Record<string, unknown>;
 const SUPPORTED_TASK_NAMES = new Set(["reminder", "task.wait", "task.schedule"]);
 
+const researchLabels = { completed: "已完成", timeout: "超时", empty: "无匹配结果", pending: "等待中" };
+
 function ResearchProgress({ items }: { items: NonNullable<AgentTasksResult["research"]> }) {
   return (
     <section aria-label="后台调研" className="space-y-2">
@@ -54,7 +56,7 @@ function ResearchProgress({ items }: { items: NonNullable<AgentTasksResult["rese
             <ol className="flex flex-wrap gap-x-4 gap-y-2">
               {item.statuses.map((status, index) => {
                 const active = index === current && !item.queued;
-                const label = status === "completed" ? "已完成" : status === "timeout" ? "超时" : active ? "查询中" : "等待中";
+                const label = active ? "查询中" : researchLabels[status];
                 return (
                   <li key={index} aria-current={active ? "step" : undefined}
                     className={status === "timeout" ? "text-destructive" : active ? "font-medium text-primary" : ""}>

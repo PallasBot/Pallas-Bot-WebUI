@@ -19,6 +19,19 @@ it("keeps round order and explains a retry without marking legacy calls successf
   expect(screen.queryByText("成功")).toBeNull();
 });
 
+it("explains suppressed retries and missing evidence", () => {
+  render(<QueryClientProvider client={new QueryClient()}>
+    <LlmToolTracePanel agentTrace={{ rounds: [{ calls: [
+      { tool: "web.fetch", ok: false, retry_skipped: "recent_failures" },
+      { tool: "web.search", ok: false, retry_skipped: "rate_limited" },
+      { tool: "agent.delegate", ok: false, error: "no_evidence" },
+    ] }] }} />
+  </QueryClientProvider>);
+  expect(screen.getByText(/近期重试连续失败/)).toBeTruthy();
+  expect(screen.getByText(/服务限流/)).toBeTruthy();
+  expect(screen.getByText(/未找到可用依据/)).toBeTruthy();
+});
+
 it("shows stage-only traces with their own latency", () => {
   render(<QueryClientProvider client={new QueryClient()}>
     <LlmToolTracePanel agentTrace={{ stages: [{ stage: "retrieve", latency_ms: 123, tool_calls: [{tool: "memory.search"}] }] }} />

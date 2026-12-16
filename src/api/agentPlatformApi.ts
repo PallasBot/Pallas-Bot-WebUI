@@ -65,7 +65,7 @@ export type AgentTasksResult = {
     group_id: number;
     user_id: number;
     queued: boolean;
-    statuses: Array<"completed" | "timeout" | "pending">;
+    statuses: Array<"completed" | "timeout" | "empty" | "pending">;
   }>;
   pausable_names?: string[];
   items: Array<Record<string, unknown>>;
