@@ -315,9 +315,14 @@ describe("GovernanceStyleTab", () => {
     expect((await screen.findAllByText("前句")).length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText("接话").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText("引用接话")).not.toBeNull();
-    expect(screen.getByRole("list", { name: "本群样本" }).textContent).toContain("真人接话");
-    expect(screen.getByText("学习新样本 · 开启")).not.toBeNull();
-    expect(screen.getByText("回复时参考 · 开启")).not.toBeNull();
+    const sample = within(screen.getByRole("list", { name: "本群样本" })).getByRole("listitem");
+    expect(sample.textContent).toContain("真人接话");
+    expect(sample.querySelector("time")?.dateTime).toBe(new Date(100 * 1000).toISOString());
+    const rowActions = within(sample).getByRole("group", { name: "样本操作" });
+    expect(within(rowActions).getByRole("button", { name: /编辑样本/ })).not.toBeNull();
+    expect(within(rowActions).getByRole("button", { name: /删除样本/ })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "学习新样本", pressed: true })).not.toBeNull();
+    expect(screen.getByRole("button", { name: "回复时参考", pressed: true })).not.toBeNull();
     expect(screen.queryByRole("button", { name: "清空数据…" })).toBeNull();
     expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
     expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledWith({
@@ -326,6 +331,55 @@ describe("GovernanceStyleTab", () => {
       scene: "group_chat",
       limit: 20,
     });
+  });
+
+  it("toggles each learning option for the selected group without changing the other", async () => {
+    const user = userEvent.setup();
+    fetchLlmRepeaterSemanticStyle
+      .mockResolvedValueOnce({ collection_enabled: true, injection_enabled: false })
+      .mockResolvedValueOnce({ collection_enabled: false, injection_enabled: false })
+      .mockResolvedValueOnce({ collection_enabled: false, injection_enabled: true });
+    renderRoute(fullScope);
+
+    const toolbar = await screen.findByRole("group", { name: "本群语义学习开关" }, { timeout: 5000 });
+    const collection = await within(toolbar).findByRole("button", { name: "学习新样本", pressed: true });
+    const injection = within(toolbar).getByRole("button", { name: "回复时参考", pressed: false });
+    collection.focus();
+    await user.keyboard("[Space]");
+    expect(document.activeElement).toBe(collection);
+    await waitFor(() => expect(postLlmRepeaterSemanticStyleManage).toHaveBeenNthCalledWith(1, {
+      action: "set_governance", botId: 10001, groupId: 20002, scene: "group_chat",
+      collectionEnabled: false, injectionEnabled: false,
+    }));
+    await waitFor(() => {
+      expect(collection.getAttribute("aria-pressed")).toBe("false");
+      expect(collection.getAttribute("aria-disabled")).toBe("false");
+    });
+    await user.click(injection);
+    await waitFor(() => expect(postLlmRepeaterSemanticStyleManage).toHaveBeenNthCalledWith(2, {
+      action: "set_governance", botId: 10001, groupId: 20002, scene: "group_chat",
+      collectionEnabled: false, injectionEnabled: true,
+    }));
+
+    await user.click(screen.getByRole("tab", { name: "学习设置" }));
+    const settings = await screen.findByRole("region", { name: "语义风格" });
+    await waitFor(() => {
+      expect((within(settings).getByRole("checkbox", { name: "继续学习" }) as HTMLInputElement).checked).toBe(false);
+      expect((within(settings).getByRole("checkbox", { name: "参与注入" }) as HTMLInputElement).checked).toBe(true);
+    });
+  });
+
+  it("does not write a guess when one learning flag is missing", async () => {
+    const user = userEvent.setup();
+    fetchLlmRepeaterSemanticStyle.mockResolvedValueOnce({ collection_enabled: false });
+    renderRoute(fullScope);
+
+    const collection = await screen.findByRole("button", { name: "学习新样本", pressed: false }, { timeout: 5000 });
+    const injection = screen.getByRole("button", { name: "回复时参考" });
+    expect(collection.getAttribute("aria-disabled")).toBe("true");
+    expect(injection.getAttribute("aria-pressed")).toBeNull();
+    await user.click(collection);
+    expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
   });
 
   it("filters only the already loaded samples without changing Bot or group", async () => {
@@ -516,7 +570,12 @@ describe("GovernanceStyleTab", () => {
       status: undefined,
       query: "",
     }));
-    expect(await screen.findByText("开黑")).not.toBeNull();
+    const term = await screen.findByRole("heading", { name: "开黑" });
+    const time = term.parentElement?.querySelector("time");
+    expect(time?.getAttribute("dateTime")).toBe(new Date(jargonEntry.updated_at * 1000).toISOString());
+    const actions = screen.getByRole("group", { name: "词条编辑与删除" });
+    expect(within(actions).getByRole("button", { name: "编辑" })).not.toBeNull();
+    expect(within(actions).getByRole("button", { name: "删除" })).not.toBeNull();
     expect(screen.getByText("群里组队玩游戏")).not.toBeNull();
     expect(screen.getByText("证据 1 条")).not.toBeNull();
 
@@ -637,8 +696,11 @@ describe("GovernanceStyleTab", () => {
       scene: "group_chat",
       limit: 50,
     }));
-    const editButtons = await screen.findAllByRole("button", { name: /编辑样本/ });
-    await user.click(editButtons[0]);
+    const crossSamples = await screen.findByRole("list", { name: "跨群样本" });
+    const row = within(crossSamples).getByRole("listitem");
+    expect(row.querySelector("time")?.dateTime).toBe(new Date(100 * 1000).toISOString());
+    const rowActions = within(row).getByRole("group", { name: "样本操作" });
+    await user.click(within(rowActions).getByRole("button", { name: /编辑样本/ }));
 
     const editDialog = await screen.findByRole("dialog");
     const triggerField = within(editDialog).getByLabelText("前句");

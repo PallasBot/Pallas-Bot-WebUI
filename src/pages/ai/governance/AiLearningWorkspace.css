@@ -36,7 +36,24 @@
   .ai-learning-workspace__sample-tools > input {
     grid-column: auto;
   }
+}
 
+.ai-learning-example-list {
+  container: expression-samples / inline-size;
+}
+
+.ai-learning-example-header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: 0.5rem;
+}
+
+.ai-learning-example-header > .ai-growth-meta {
+  align-self: center;
+}
+
+@container expression-samples (min-width: 34rem) {
   .ai-learning-workspace__sample-heading {
     display: grid;
   }
@@ -94,6 +111,23 @@
 }
 
 @container (max-width: 338px) {
+  .ai-learning-workspace__sample-tools {
+    gap: 0.375rem;
+  }
+
+  .ai-learning-sample-sources > [role="tab"] {
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+  }
+
+  .ai-learning-workspace__sample-tools > [role="combobox"] {
+    gap: 0.25rem;
+    padding-inline: 0.5rem;
+    font-size: 0.75rem;
+  }
+}
+
+@container (max-width: 248px) {
   .ai-learning-workspace__sample-tools {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -166,4 +200,88 @@
   color: var(--growth-ink, var(--text));
   font-weight: 500;
   font-variant-numeric: tabular-nums;
+}
+
+.ai-learning-workspace__status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.ai-learning-workspace__scope .ai-learning-workspace__quick-toggle {
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 32px;
+  padding-inline: 0.5rem;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.ai-learning-workspace__quick-state {
+  font-size: 0.6875rem;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.ai-learning-workspace__quick-toggle[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--text) 5%, var(--bg-card));
+  color: var(--growth-ink, var(--text));
+}
+
+.ai-learning-workspace__quick-toggle[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .ai-learning-workspace__status {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .ui-surface-dialog.ai-learning-jargon-editor[role="dialog"] {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: max(0px, calc(100dvh - var(--visual-viewport-height, 100dvh)));
+    width: 100%;
+    max-width: none;
+    max-height: min(86dvh, calc(var(--visual-viewport-height, 100dvh) - 0.75rem));
+    transform: none;
+    border-radius: 16px 16px 0 0;
+    padding: 0;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .ai-learning-jargon-editor__header {
+    padding: 1rem 2.75rem 0.875rem 1rem;
+    border-bottom: 1px solid var(--surface-edge, var(--border));
+  }
+
+  .ai-learning-jargon-editor__body {
+    padding: 0.875rem 1rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .ai-learning-jargon-editor__fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .ai-learning-jargon-editor__footer {
+    flex-direction: row;
+    justify-content: flex-end;
+    padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+    border-top: 1px solid var(--surface-edge, var(--border));
+    background: color-mix(in srgb, var(--text) 3%, var(--bg-card));
+  }
+
+  .ai-learning-jargon-editor__footer > button {
+    min-height: 40px;
+  }
 }

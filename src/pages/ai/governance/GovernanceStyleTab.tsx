@@ -68,7 +68,8 @@ import {
 import { personaValueZh } from "@/utils/personaLabels";
 import SceneDialogueExamplesCard, { sceneOptions } from "../SceneDialogueExamplesCard";
 import GroupExpressionLearningCard from "./GroupExpressionLearningCard";
-import { ExpressionSampleActions, ExpressionSampleFacts, ExpressionSampleKind, useExpressionSampleActions, type SampleScope } from "./ExpressionSampleActions";
+import { useExpressionSampleActions, type SampleScope } from "./ExpressionSampleActions";
+import ExpressionSampleList from "./ExpressionSampleList";
 import JargonReviewPanel from "./JargonReviewPanel";
 import SharingGroupsPanel from "./SharingGroupsPanel";
 
@@ -150,12 +151,30 @@ const LEARNING_VIEWS = [
 ] as const;
 type LearningView = (typeof LEARNING_VIEWS)[number]["value"];
 
-function LearningState({ label, enabled }: { label: string; enabled: boolean | undefined }) {
+function LearningQuickToggle({ label, enabled, disabled, pending, onToggle }: {
+  label: string;
+  enabled: boolean | undefined;
+  disabled: boolean;
+  pending: boolean;
+  onToggle: () => void;
+}) {
+  const state = pending ? "保存中…" : enabled === true ? "开启" : enabled === false ? "关闭" : "未确认";
   return (
-    <span className="inline-flex items-center gap-1.5">
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="ai-learning-workspace__quick-toggle"
+      aria-label={label}
+      aria-pressed={enabled}
+      aria-disabled={disabled}
+      aria-busy={pending}
+      onClick={() => { if (!disabled) onToggle(); }}
+    >
       <span className="ai-growth-status-dot" data-tone={enabled ? "positive" : undefined} aria-hidden />
-      {label} · {enabled === true ? "开启" : enabled === false ? "关闭" : "未确认"}
-    </span>
+      <span>{label}</span>
+      <span className="ai-learning-workspace__quick-state" aria-hidden>{state}</span>
+    </Button>
   );
 }
 
@@ -267,6 +286,7 @@ function SemanticStyleControls({
   onClear: () => void;
   onCloseQuality: () => void;
 }) {
+  const governanceUnknown = typeof data?.collection_enabled !== "boolean" || typeof data?.injection_enabled !== "boolean";
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
@@ -283,16 +303,16 @@ function SemanticStyleControls({
           id="gov-sem-tab-collection"
           label="继续学习"
           hint="关闭后不再收集新的语义样例"
-          checked={data?.collection_enabled !== false}
-          disabled={busy}
+          checked={data?.collection_enabled === true}
+          disabled={busy || governanceUnknown}
           onChange={(collectionEnabled) => onAction({ action: "set_governance", collectionEnabled })}
         />
         <ToggleRow
           id="gov-sem-tab-injection"
           label="参与注入"
           hint="关闭后语义参考不进入回复提示词"
-          checked={data?.injection_enabled !== false}
-          disabled={busy}
+          checked={data?.injection_enabled === true}
+          disabled={busy || governanceUnknown}
           onChange={(injectionEnabled) => onAction({ action: "set_governance", injectionEnabled })}
         />
         <ToggleRow
@@ -351,14 +371,6 @@ function SemanticStyleControls({
   );
 }
 
-function HighlightSampleMatch({ text, query }: { text: string; query: string }) {
-  if (!query) return text;
-  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return text.split(new RegExp(`(${escaped})`, "gi")).map((part, index) =>
-    index % 2 === 0 ? part : <mark key={index} className="rounded-sm bg-primary/15 text-inherit">{part}</mark>,
-  );
-}
-
 function SemanticStyleExamplesView({
   scope,
   data,
@@ -394,7 +406,7 @@ function SemanticStyleExamplesView({
             value={search} onChange={(event) => setSearch(event.target.value)} />
           <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar"
             options={[{ value: "all", label: "全部" }, { value: "observed", label: "真人接话" }, { value: "self_reflection", label: "牛牛复盘" }]}
-            listClassName="ai-growth-neutral-tabs"
+            listClassName="ai-growth-neutral-tabs ai-learning-sample-sources"
             onValueChange={(value) => setSource(value as typeof source)} />
           <Select value={sort} onValueChange={(value: typeof sort) => setSort(value)}>
             <SelectTrigger className="w-auto min-w-0" aria-label="样本排序"><SelectValue /></SelectTrigger>
@@ -416,44 +428,10 @@ function SemanticStyleExamplesView({
       ) : null}
       <StateBlock loading={loading} error={error} empty={!filtered.length}
         emptyText={items.length ? "没有匹配的已载入样本。" : "暂无已整理的实际语义样本。"}>
-        <div className="divide-y divide-border overflow-hidden border-y border-pallas-border -mx-3 sm:-mx-4">
-          <div aria-hidden className="ai-learning-workspace__sample-heading ai-learning-workspace__sample-pair bg-pallas-muted/30 px-3 py-2 text-xs font-medium sm:px-4 text-muted-foreground">
-            <span>前句</span><span>接话</span>
-          </div>
-          <div className="divide-y divide-border" role="list" aria-label="本群样本">
-            {filtered.map((item) => {
-              const strategy = item.behavior_strategy;
-              return (
-                <article role="listitem" key={item.example_id} className="min-w-0 px-3 py-3 sm:px-4">
-                  <div className="ai-growth-meta">
-                    <ExpressionSampleKind item={item} />
-                    <span className="ml-auto tabular-nums">{fmtTime(item.created_at)}</span>
-                    <ExpressionSampleActions item={item} scope={scope} actions={sampleActions} />
-                  </div>
-                  <div className="ai-learning-workspace__sample-pair mt-2 grid gap-2 text-sm">
-                    <div className="min-w-0">
-                      <span className="ai-learning-workspace__sample-label block text-xs text-muted-foreground">前句</span>
-                      <span className="ai-growth-primary-text break-words"><HighlightSampleMatch text={item.trigger_text} query={query} /></span>
-                    </div>
-                    <div className="min-w-0">
-                      <span className="ai-learning-workspace__sample-label block text-xs text-muted-foreground">接话</span>
-                      <span className="ai-growth-primary-text break-words font-semibold"><HighlightSampleMatch text={item.reply_text} query={query} /></span>
-                    </div>
-                  </div>
-                  <ExpressionSampleFacts item={item} />
-                  {strategy ? (
-                    <div className="mt-2 break-words border-t pt-2 text-xs leading-5 text-muted-foreground">
-                      <span className="mr-2 font-medium text-pallas-foreground/80">策略</span>
-                      {strategy.scene ? <span>{strategy.scene}</span> : null}
-                      {strategy.action ? <span>：{strategy.action}</span> : null}
-                      {strategy.outcome ? <span>，结果：{strategy.outcome}</span> : null}
-                    </div>
-                  ) : null}
-                </article>
-              );
-            })}
-          </div>
-        </div>
+        <ExpressionSampleList
+          label="本群样本" items={filtered} scope={scope} actions={sampleActions} query={query}
+          className="-mx-3 border-y sm:-mx-4"
+        />
       </StateBlock>
       {sampleActions.dialogs}
     </section>
@@ -796,29 +774,43 @@ export default function GovernanceStyleTab() {
   const semanticMut = useMutation<
     SemanticStyleStatusData | SemanticStyleQualityData,
     Error,
-    { action: SemanticStyleAction; continueLearning?: boolean; directEnabled?: boolean; collectionEnabled?: boolean; injectionEnabled?: boolean }
+    {
+      action: SemanticStyleAction;
+      continueLearning?: boolean;
+      directEnabled?: boolean;
+      collectionEnabled?: boolean;
+      injectionEnabled?: boolean;
+      scope?: { botId: number; groupId: number };
+      quickField?: "collection" | "injection";
+    }
   >({
-    mutationFn: ({ action, continueLearning, directEnabled, collectionEnabled, injectionEnabled }) => {
-      if (!groupReady) throw new Error("需要 Bot 与群号");
+    mutationFn: ({ action, continueLearning, directEnabled, collectionEnabled, injectionEnabled, scope: targetScope }) => {
+      if (!targetScope && !groupReady) throw new Error("需要 Bot 与群号");
       const base = {
-        botId: bot,
-        groupId: group as number,
+        botId: targetScope?.botId ?? bot,
+        groupId: targetScope?.groupId ?? (group as number),
         scene: "group_chat",
       };
       if (action === "quality") {
         return postLlmRepeaterSemanticStyleManage({ ...base, action });
       }
-      const body = {
+      if (action === "set_governance") {
+        const current = qc.getQueryData<SemanticStyleStatusData>(["llm-repeater-semantic-style", base.botId, base.groupId]);
+        const nextCollection = collectionEnabled ?? current?.collection_enabled;
+        const nextInjection = injectionEnabled ?? current?.injection_enabled;
+        if (typeof nextCollection !== "boolean" || typeof nextInjection !== "boolean") {
+          throw new Error("暂时无法确认本群的学习状态，请刷新后重试");
+        }
+        return postLlmRepeaterSemanticStyleManage({
+          action, ...base, collectionEnabled: nextCollection, injectionEnabled: nextInjection,
+        });
+      }
+      return postLlmRepeaterSemanticStyleManage({
         action,
         ...base,
         ...(action === "direct_enabled" ? { directEnabled } : {}),
-        ...(action === "set_governance" ? {
-          collectionEnabled: collectionEnabled ?? semanticQ.data?.collection_enabled ?? true,
-          injectionEnabled: injectionEnabled ?? semanticQ.data?.injection_enabled ?? true,
-        } : {}),
         ...(action === "clear" ? { continueLearning } : {}),
-      };
-      return postLlmRepeaterSemanticStyleManage(body);
+      });
     },
     onSuccess: async (data, variables) => {
       if (variables.action === "quality" && isSemanticStyleQuality(data)) {
@@ -877,14 +869,32 @@ export default function GovernanceStyleTab() {
   const profile = styleQ.data;
   const completeProfile = profile?.aggregate && profile.reply_shape && profile.examples_summary ? profile : null;
 
+  const collectionEnabled = semanticQ.data?.collection_enabled;
+  const injectionEnabled = semanticQ.data?.injection_enabled;
+  const quickToggleDisabled = semanticMut.isPending || semanticQ.isError
+    || typeof collectionEnabled !== "boolean" || typeof injectionEnabled !== "boolean";
+  const quickPending = semanticMut.isPending && semanticMut.variables?.scope?.botId === bot
+    && semanticMut.variables.scope.groupId === group ? semanticMut.variables.quickField : undefined;
+  const runQuickToggle = (quickField: "collection" | "injection") => {
+    if (quickToggleDisabled || group == null) return;
+    semanticMut.mutate({
+      action: "set_governance",
+      scope: { botId: bot, groupId: group },
+      quickField,
+      ...(quickField === "collection" ? { collectionEnabled: !collectionEnabled } : { injectionEnabled: !injectionEnabled }),
+    });
+  };
+
   const scopeToolbar = view !== "crossgroup" && view !== "sharing" ? (
     <section aria-label="学习范围">
       <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
         <AiGovernanceScopeFields />
         {groupReady && view !== "jargon" ? (
-          <div className="ai-learning-workspace__status ai-growth-meta" aria-label="本群语义学习状态">
-            <LearningState label="学习新样本" enabled={semanticQ.data?.collection_enabled} />
-            <LearningState label="回复时参考" enabled={semanticQ.data?.injection_enabled} />
+          <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
+            <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
+              pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
+            <LearningQuickToggle label="回复时参考" enabled={injectionEnabled} disabled={quickToggleDisabled}
+              pending={quickPending === "injection"} onToggle={() => runQuickToggle("injection")} />
           </div>
         ) : null}
       </ChromeTools>

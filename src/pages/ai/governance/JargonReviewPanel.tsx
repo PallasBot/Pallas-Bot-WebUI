@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CircleCheck, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import {
@@ -29,6 +29,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import LearningTimestamp from "./LearningTimestamp";
 
 const STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
   { value: "", label: "全部" },
@@ -50,12 +51,6 @@ function useDebouncedValue<T>(value: T, delayMs = 350): T {
     return () => clearTimeout(timer);
   }, [value, delayMs]);
   return debounced;
-}
-
-function fmtTime(unix: unknown): string {
-  const n = Number(unix);
-  if (!Number.isFinite(n) || n <= 0) return "—";
-  return new Date(n * 1000).toLocaleString();
 }
 
 function parseConfidence(raw: string): number | null {
@@ -99,6 +94,8 @@ export default function JargonReviewPanel() {
   const debouncedSearch = useDebouncedValue(search);
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<JargonEntry | null>(null);
+  const editTrigger = useRef<HTMLButtonElement | null>(null);
+  const editTitle = useRef<HTMLHeadingElement | null>(null);
   const [formError, setFormError] = useState("");
   const [createForm, setCreateForm] = useState({
     groupId: "",
@@ -193,7 +190,8 @@ export default function JargonReviewPanel() {
     setCreating(true);
   };
 
-  const openEdit = (entry: JargonEntry) => {
+  const openEdit = (entry: JargonEntry, trigger: HTMLButtonElement) => {
+    editTrigger.current = trigger;
     setEditForm({
       meaning: entry.meaning || "",
       status: entry.status,
@@ -325,6 +323,7 @@ export default function JargonReviewPanel() {
                 <article role="listitem" key={entry.entry_id} className="min-w-0 px-3 py-3 sm:px-4">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h4 className="min-w-0 break-words text-sm font-semibold">{entry.term}</h4>
+                    <LearningTimestamp value={entry.updated_at} label="更新时间" />
                     <span className="ai-learning-jargon-status" data-status={entry.status}>
                       {entry.status !== "rejected" ? <span className="ai-growth-status-dot"
                         data-tone={entry.status === "active" ? "positive" : "attention"} aria-hidden /> : null}
@@ -364,20 +363,21 @@ export default function JargonReviewPanel() {
                         驳回
                       </Button>
                     ) : null}
-                    <Button size="sm" variant="outline" icon={Pencil} onClick={() => openEdit(entry)}>
-                      编辑
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="text-destructive hover:text-destructive"
-                      icon={Trash2}
-                      disabled={deleteMutation.isPending}
-                      onClick={() => void removeEntry(entry)}
-                    >
-                      删除
-                    </Button>
-                    <span className="ml-auto text-xs text-muted-foreground">{fmtTime(entry.updated_at)}</span>
+                    <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="词条编辑与删除">
+                      <Button size="sm" variant="outline" icon={Pencil} onClick={(event) => openEdit(entry, event.currentTarget)}>
+                        编辑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
+                        icon={Trash2}
+                        disabled={deleteMutation.isPending}
+                        onClick={() => void removeEntry(entry)}
+                      >
+                        删除
+                      </Button>
+                    </div>
                   </div>
                   {entry.evidence?.length ? (
                     <details className="mt-2 border-t pt-2 text-xs text-muted-foreground">
@@ -510,12 +510,27 @@ export default function JargonReviewPanel() {
           }
         }}
       >
-        <DialogContent className="ai-growth-dialog bg-card">
-          <DialogHeader>
-            <DialogTitle>编辑黑话词条</DialogTitle>
+        <DialogContent
+          className="ai-growth-dialog ai-learning-jargon-editor bg-card"
+          onOpenAutoFocus={(event) => {
+            if (editTitle.current && window.matchMedia?.("(max-width: 560px)").matches) {
+              event.preventDefault();
+              editTitle.current.focus({ preventScroll: true });
+            }
+          }}
+          onCloseAutoFocus={(event) => {
+            if (editTrigger.current?.isConnected) {
+              event.preventDefault();
+              editTrigger.current.focus({ preventScroll: true });
+            }
+            editTrigger.current = null;
+          }}
+        >
+          <DialogHeader className="ai-learning-jargon-editor__header">
+            <DialogTitle asChild><h2 ref={editTitle} tabIndex={-1} className="outline-none">编辑黑话词条</h2></DialogTitle>
             <DialogDescription>词条「{editing?.term}」· 群 {editing?.group_id}</DialogDescription>
           </DialogHeader>
-          <div className="space-y-3">
+          <div className="ai-learning-jargon-editor__body min-h-0 space-y-3">
             <div className="space-y-1.5">
               <Label htmlFor="jargon-edit-meaning">释义</Label>
               <Textarea
@@ -527,7 +542,7 @@ export default function JargonReviewPanel() {
                 disabled={updateMutation.isPending}
               />
             </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="ai-learning-jargon-editor__fields grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="jargon-edit-status">状态</Label>
                 <StatusSelect
@@ -563,7 +578,7 @@ export default function JargonReviewPanel() {
               </p>
             ) : null}
           </div>
-          <DialogFooter>
+          <DialogFooter className="ai-learning-jargon-editor__footer">
             <Button variant="outline" disabled={updateMutation.isPending} onClick={() => setEditing(null)}>
               取消
             </Button>

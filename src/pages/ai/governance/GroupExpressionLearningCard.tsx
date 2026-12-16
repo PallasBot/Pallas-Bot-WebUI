@@ -14,7 +14,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { groupExpressionView } from "@/utils/groupExpressionModel";
 import { sceneOptions } from "../SceneDialogueExamplesCard";
-import { ExpressionSampleActions, ExpressionSampleFacts, ExpressionSampleKind, useExpressionSampleActions } from "./ExpressionSampleActions";
+import { useExpressionSampleActions } from "./ExpressionSampleActions";
+import ExpressionSampleList from "./ExpressionSampleList";
 
 function num(value: unknown): number {
   const n = Number(value);
@@ -345,47 +346,11 @@ export default function GroupExpressionLearningCard() {
                       empty={!visibleExamples.length}
                       emptyText="该群暂无已标注的表达样本。"
                     >
-                      <div className="space-y-2">
-                        {visibleExamples.map((item) => {
-                          const strategy = item.behavior_strategy;
-                          return (
-                            <article
-                              key={item.example_id}
-                              className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3"
-                            >
-                              <div className="ai-growth-meta">
-                                <ExpressionSampleKind item={item} />
-                                <span className="tabular-nums">{fmtTime(item.created_at)}</span>
-                                <div className="ml-auto">
-                                  <ExpressionSampleActions item={item} actions={actionsForSamples}
-                                    scope={{ botId: selected.bot_id, groupId: selected.group_id, scene: selectedScene }} />
-                                </div>
-                              </div>
-                              <div className="mt-2 grid gap-2 text-sm">
-                                <div className="min-w-0">
-                                  <span className="mr-2 text-xs text-muted-foreground">前句</span>
-                                  <span className="break-words">{item.trigger_text}</span>
-                                </div>
-                                <div className="min-w-0">
-                                  <span className="mr-2 text-xs text-muted-foreground">接话</span>
-                                  <span className="break-words font-medium text-pallas-foreground">
-                                    {item.reply_text}
-                                  </span>
-                                </div>
-                              </div>
-                              <ExpressionSampleFacts item={item} />
-                              {strategy ? (
-                                <div className="mt-2 break-words border-t pt-2 text-xs leading-5 text-muted-foreground">
-                                  <span className="mr-2 font-medium text-pallas-foreground/80">策略</span>
-                                  {strategy.scene ? <span>{strategy.scene}</span> : null}
-                                  {strategy.action ? <span>：{strategy.action}</span> : null}
-                                  {strategy.outcome ? <span>，结果：{strategy.outcome}</span> : null}
-                                </div>
-                              ) : null}
-                            </article>
-                          );
-                        })}
-                      </div>
+                      <ExpressionSampleList
+                        label="跨群样本" items={visibleExamples} actions={actionsForSamples}
+                        scope={{ botId: selected.bot_id, groupId: selected.group_id, scene: selectedScene }}
+                        query={needle} className="rounded-pallas-md border"
+                      />
                     </StateBlock>
                   </section>
                 </div>
