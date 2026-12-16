@@ -54,4 +54,121 @@
 ) .console-control-label.badge:not(.chip) {
   border-radius: var(--control-foundation-label-radius);
   box-shadow: none;
+  --badge-color: var(--status-label-neutral);
+  --badge-surface: transparent;
+  --badge-border: var(--border);
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .console-control-label.badge:is(.badge--success, .badge--ok, .badge--warning, .badge--warn, .badge--danger, .badge--err, .badge--info, .badge--dev) {
+  --badge-color: var(--status-label-foreground);
+  --badge-surface: color-mix(in srgb, var(--status-label-tint) 9%, transparent);
+  --badge-border: color-mix(in srgb, var(--status-label-tint) 24%, var(--border));
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .console-control-label.badge:is(.badge--muted, .badge--pending) {
+  --badge-border: transparent;
+}
+
+/* Read-only status colors are independent of the user's button accent. */
+:root {
+  --status-label-neutral: #475569;
+  --status-ok-text: #166534;
+  --status-ok-tint: #22c55e;
+  --status-warn-text: #854d0e;
+  --status-warn-tint: #eab308;
+  --status-error-text: #991b1b;
+  --status-error-tint: #ef4444;
+  --status-info-text: #1e40af;
+  --status-info-tint: #3b82f6;
+}
+html[data-theme="dark"] {
+  --status-label-neutral: #cbd5e1;
+  --status-ok-text: #86efac;
+  --status-warn-text: #fde68a;
+  --status-error-text: #fca5a5;
+  --status-info-text: #93c5fd;
+}
+
+:is(.badge--success, .badge--ok, .alert--ok) {
+  --status-label-foreground: var(--status-ok-text);
+  --status-label-tint: var(--status-ok-tint);
+}
+
+:is(.badge--warning, .badge--warn, .alert--warn) {
+  --status-label-foreground: var(--status-warn-text);
+  --status-label-tint: var(--status-warn-tint);
+}
+
+:is(.badge--danger, .badge--err, .alert--err) {
+  --status-label-foreground: var(--status-error-text);
+  --status-label-tint: var(--status-error-tint);
+}
+
+:is(.badge--info, .badge--dev, .alert--info) {
+  --status-label-foreground: var(--status-info-text);
+  --status-label-tint: var(--status-info-tint);
+}
+
+/* Callouts keep their old markup and roles; this is only their visual language. */
+html :where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .alert:is(.alert--ok, .alert--warn, .alert--err, .alert--info) {
+  color: var(--status-label-foreground);
+  background: color-mix(in srgb, var(--status-label-tint) 7%, transparent);
+  border: 1px solid color-mix(in srgb, var(--status-label-tint) 23%, var(--border));
+  border-inline-start: 3px solid color-mix(in srgb, var(--status-label-tint) 64%, var(--status-label-foreground));
+  border-radius: var(--control-foundation-choice-radius);
+  box-shadow: none;
+}
+
+/* Editable/removable tokens are outlined; actual overflow/add controls have a hover state. */
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .tags-input :is(.tags-input__chip, .tags-input__embed-chip) {
+  border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--border));
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  color: var(--text);
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .tags-input :is(.tags-input__chip--stored, .tags-input__embed-chip--stored) {
+  background: transparent;
+  border-color: var(--border);
+  color: var(--text-muted);
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .tags-input :is(.tags-input__more-btn, .tags-input__embed-more-count) {
+  background: transparent;
+  border: 1px solid var(--border);
+  border-radius: var(--control-foundation-choice-radius);
+  color: var(--text);
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .tags-input :is(.tags-input__more-btn, .tags-input__embed-more-count):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 34%, var(--border));
+}
+
+:where(
+  .shell__main-inner:not(.shell__main-inner--home),
+  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
+) .tags-input :is(.tags-input__more-btn, .tags-input__embed-more-count, .tags-input__embed-chip-rm):focus-visible {
+  outline: 2px solid var(--control-foundation-focus);
+  outline-offset: -2px;
 }

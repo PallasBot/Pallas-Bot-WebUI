@@ -90,12 +90,12 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
   const body = (
     <div className="space-y-3 text-sm">
       <StateBlock loading={statusQ.isLoading} error={statusQ.error}>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
           <Badge variant={statusQ.data?.ai_reachable ? "success" : "warn"}>
             AI {statusQ.data?.ai_reachable ? "可达" : "不可达"}
           </Badge>
-          <Badge variant="outline" className="max-w-full whitespace-normal break-all">当前模型：{statusQ.data?.model || "—"}</Badge>
-          <Badge variant="secondary">GPU 层数 {statusQ.data?.num_gpu ?? "—"}</Badge>
+          <span className="max-w-full whitespace-normal break-all">当前模型：{statusQ.data?.model || "—"}</span>
+          <span className="tabular-nums">GPU 层数 {statusQ.data?.num_gpu ?? "—"}</span>
         </div>
         <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           <AiConfigField label="模型名" description="选择或输入本机 Ollama 模型。">

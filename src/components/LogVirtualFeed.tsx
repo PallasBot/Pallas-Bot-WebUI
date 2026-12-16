@@ -12,7 +12,6 @@ import type { LogEntry, LogEntryLevel } from "@/api/pallasTypes";
 import {
   formatLogDisplayTime,
   formatLogScopeBadge,
-  logScopeBadgeColorKey,
   scopeBadgeHue,
   splitLogMessagePrefix,
 } from "@/utils/logDisplay";
@@ -58,21 +57,11 @@ function continuesPinnedRow(snapshot: LogEntry, row: LogEntry): boolean {
   return before ? after.startsWith(`${before}\n`) : Boolean(after);
 }
 
-function LogScopeChips({ scope }: { scope: string }) {
+function LogScopeLabel({ scope }: { scope: string }) {
   const { label, title } = formatLogScopeBadge(scope);
-  const colorKey = logScopeBadgeColorKey(scope);
-  const hue = colorKey ? scopeBadgeHue(colorKey) : 0;
   return (
     <span className="log-line__scope-group" title={title || undefined}>
-      {label ? (
-        <Badge
-          variant="outline"
-          className="log-line__scope-badge"
-          style={{ ["--scope-h" as string]: String(hue) }}
-        >
-          {label}
-        </Badge>
-      ) : null}
+      {label ? <span className="log-line__scope block truncate">{label}</span> : null}
     </span>
   );
 }
@@ -140,7 +129,7 @@ const LogRow = memo(function LogRow({
       >
         {row.level}
       </Badge>
-      <LogScopeChips scope={row.scope} />
+      <LogScopeLabel scope={row.scope} />
       <LogMessageText text={row.message} />
     </div>
   );
@@ -280,7 +269,7 @@ const LogVirtualFeed = forwardRef<LogVirtualFeedHandle, Props>(function LogVirtu
             >
               {pinnedRow.level}
             </Badge>
-            <LogScopeChips scope={pinnedRow.scope} />
+            <LogScopeLabel scope={pinnedRow.scope} />
             <button
               type="button"
               className="ui-btn ui-btn--ghost ui-btn--sm log-virtual-feed__detail-close"

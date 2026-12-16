@@ -12,7 +12,6 @@ import { fetchFriendList } from "@/api/console";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import StateBlock from "@/components/StateBlock";
 import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
@@ -378,7 +377,7 @@ function PeopleForScope() {
                     ) : null}
                     {affinity != null ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <Badge variant="secondary">{affinityLevel(affinity)}</Badge>
+                        <span className="text-xs font-medium text-muted-foreground">{affinityLevel(affinity)}</span>
                         <span className="tabular-nums text-xs text-muted-foreground">
                           好感度 {affinity > 0 ? `+${affinity.toFixed(2)}` : affinity.toFixed(2)}
                         </span>

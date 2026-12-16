@@ -13,7 +13,6 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import CopyIconButton from "@/components/CopyIconButton";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -405,9 +404,9 @@ export default function GovernancePipelineTab() {
                       {activeSection && (
                         <div className="ai-governance-workbench__title-meta">
                           <code>{activeSection.id}</code>
-                          <Badge variant={activeSection.active && included.has(activeSection.id) ? "info" : "muted"}>
+                          <span className="text-xs text-muted-foreground">
                             {!activeSection.active ? "本轮未召回" : included.has(activeSection.id) ? "已加入本地预览" : "已从本地预览移除"}
-                          </Badge>
+                          </span>
                         </div>
                       )}
                     </div>
@@ -434,7 +433,7 @@ export default function GovernancePipelineTab() {
                 <Card className="ai-governance-workbench__dynamic">
                   <CardHeader className="ai-governance-workbench__dynamic-heading">
                     <div><CardTitle>本轮上下文</CardTitle><CardDescription>动态片段只随本轮消息召回，不占用固定阶段。</CardDescription></div>
-                    {previewInputs && <Badge variant="outline">{previewNeedsRefresh ? "上次召回结果" : "已按消息刷新"}</Badge>}
+                    {previewInputs && <span className="text-xs text-muted-foreground">{previewNeedsRefresh ? "上次召回结果" : "已按消息刷新"}</span>}
                   </CardHeader>
                   <CardContent className="ai-governance-workbench__dynamic-list">
                     {dynamicSections.map((section) => (

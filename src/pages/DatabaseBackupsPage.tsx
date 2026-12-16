@@ -15,7 +15,7 @@ import BackupDirPicker from "@/components/BackupDirPicker";
 import BackupTargetTree from "@/components/BackupTargetTree";
 import ConsolePageSkeleton, { SkelValue } from "@/components/ConsolePageSkeleton";
 import PageMasthead from "@/components/PageMasthead";
-import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -49,6 +49,12 @@ function isMongoOverview(o: DbOverviewData | null): o is Extract<DbOverviewData,
 
 function isPostgresOverview(o: DbOverviewData | null): o is Extract<DbOverviewData, { backend: "postgres" }> {
   return o?.backend === "postgres";
+}
+
+function backupBackendLabel(value: string): string {
+  if (value === "postgres" || value === "postgresql") return "PostgreSQL";
+  if (value === "mongodb") return "MongoDB";
+  return value && value !== "unknown" ? value : "后端未知";
 }
 
 function formatModifiedAt(raw: string): string {
@@ -247,18 +253,13 @@ export default function DatabaseBackupsPage() {
     return "completed";
   }
 
-  function runStatusLabel(row: DbBackupRunRow): string {
+  function renderRunStatus(row: DbBackupRunRow) {
     const status = runStatus(row);
-    if (status === "in_progress") return runProgressKind(row) === "restore" ? "恢复中" : "备份中";
-    if (status === "failed") return "失败";
-    return "已完成";
-  }
-
-  function runStatusBadgeVariant(row: DbBackupRunRow): BadgeProps["variant"] {
-    const status = runStatus(row);
-    if (status === "completed") return "success";
-    if (status === "failed") return "warn";
-    return "pending";
+    // The file listing only confirms that recognizable backup artifacts were found.
+    if (status === "completed") return <span className="text-xs text-muted-foreground">已收录</span>;
+    const label = status === "failed" ? "恢复失败"
+      : runProgressKind(row) === "restore" ? "恢复中" : "备份中";
+    return <Badge variant={status === "failed" ? "danger" : "pending"} size="compact" className="database-backups-page__status-badge">{label}</Badge>;
   }
 
   function downloadState(path: string): DownloadState {
@@ -751,16 +752,14 @@ export default function DatabaseBackupsPage() {
                               {row.name}
                             </div>
                             <div className="database-backups-page__card-meta">
-                              <span className="database-backups-page__card-backend">{row.backend}</span>
+                              <span>{backupBackendLabel(row.backend)}</span>
                               <span className="database-backups-page__card-time">{formatModifiedAt(row.modified_at)}</span>
                             </div>
                           </div>
                           <div className="database-backups-page__card-size">{formatBackupBytes(row.size_bytes)}</div>
                         </div>
                         <div className="database-backups-page__card-actions">
-                          <Badge variant={runStatusBadgeVariant(row)} size="compact" className="database-backups-page__status-badge">
-                            {runStatusLabel(row)}
-                          </Badge>
+                          {renderRunStatus(row)}
                           <div className="database-backups-page__row-btns">
                             <button type="button" className="btn btn--primary database-backups-page__restore-btn" disabled={runStatus(row) !== "completed" || anyJobBusy || !restoreToolReady} onClick={() => void restoreRun(row)}>
                               {restoreBusy && restoreJob?.output_dir === row.path ? "恢复中…" : "恢复"}
@@ -810,13 +809,11 @@ export default function DatabaseBackupsPage() {
                             <td style={{ fontWeight: 600 }} className="database-backups-page__path-hover" title={row.path}>
                               {row.name}
                             </td>
-                            <td className="muted">{row.backend}</td>
+                            <td className="muted">{backupBackendLabel(row.backend)}</td>
                             <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatBackupBytes(row.size_bytes)}</td>
                             <td className="muted">{formatModifiedAt(row.modified_at)}</td>
                             <td>
-                              <Badge variant={runStatusBadgeVariant(row)} size="compact" className="database-backups-page__status-badge">
-                                {runStatusLabel(row)}
-                              </Badge>
+                              {renderRunStatus(row)}
                             </td>
                             <td style={{ textAlign: "right" }}>
                               <div className="database-backups-page__row-btns database-backups-page__row-btns--table">

@@ -260,7 +260,7 @@ export default function LogErrorsPage() {
                       ) : null}
                     </span>
                     {tb && isTracebackTruncated(it.traceback) ? (
-                      <Badge variant="muted">落盘时已截断</Badge>
+                      <span className="text-xs text-muted-foreground">落盘时已截断</span>
                     ) : null}
                     <ChevronRight
                       className={cn("log-error-card__chevron", isOpen && "log-error-card__chevron--open")}

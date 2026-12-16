@@ -842,7 +842,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base">记忆条目</CardTitle>
-                  {group == null ? <span className="rounded-pallas-sm border px-1.5 py-0.5 text-xs text-muted-foreground">全部范围</span> : null}
+                  {group == null ? <span className="text-xs text-muted-foreground">全部范围</span> : null}
                 </div>
                 <CardDescription className="mt-1">
                   查关键词，或切换类型查实体和关系。

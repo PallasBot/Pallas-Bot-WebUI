@@ -165,8 +165,8 @@ it("ignores ready, malformed, and already-consumed SSE event IDs", async () => {
   stream.emit(JSON.stringify(row), "42");
   stream.emit(JSON.stringify(row), "42");
 
-  await screen.findByText("+1 实时");
-  expect(screen.queryByText("+2 实时")).toBeNull();
+  await screen.findByText(/实时新增 1(?= ·|$)/);
+  expect(screen.queryByText(/实时新增 2(?= ·|$)/)).toBeNull();
   expect(sessionStorage.getItem(`pallas:logs:last-event-id:all:${source}`)).toBe("42");
 });
 
@@ -190,8 +190,8 @@ it("accepts out-of-order and reused IDs with new content while suppressing exact
   stream.emit(JSON.stringify(row(42, "event 42")), "42");
   stream.emit(JSON.stringify(row(41, "reused event 41")), "41");
 
-  await screen.findByText("+3 实时");
-  expect(screen.queryByText("+4 实时")).toBeNull();
+  await screen.findByText(/实时新增 3(?= ·|$)/);
+  expect(screen.queryByText(/实时新增 4(?= ·|$)/)).toBeNull();
   expect(sessionStorage.getItem(`pallas:logs:last-event-id:all:${source}`)).toBe("41");
 });
 
@@ -264,7 +264,7 @@ it("resumes through a real reconnect after the server resets its event sequence"
     newStream.emit(JSON.stringify({ type: "ready" }));
     expect(sessionStorage.getItem(`pallas:logs:last-event-id:all:${source}`)).toBe("9000");
     newStream.emit(JSON.stringify(oldRow), "9000");
-    await screen.findByText("+1 实时");
+    await screen.findByText(/实时新增 1(?= ·|$)/);
     newStream.emit(JSON.stringify({
       id: 1,
       time: "2026-10-03 12:02:00",

@@ -862,10 +862,9 @@ export default function LogsPage() {
           {payload?.max != null ? (
             <div className="logs-page__status flex flex-wrap items-center gap-2">
               <Badge variant={streamBadgeVariant}>{streamBadgeLabel}</Badge>
-              <Badge variant="outline">历史 {historyEntryCount}</Badge>
-              {liveExtraCount ? <Badge variant="default">+{liveExtraCount} 实时</Badge> : null}
-              <Badge variant="outline">显示 {visibleCount}</Badge>
-              {activeFilterCount ? <Badge variant="muted">筛选中</Badge> : null}
+              <span className="text-xs text-muted-foreground tabular-nums">
+                历史 {historyEntryCount}{liveExtraCount ? ` · 实时新增 ${liveExtraCount}` : ""} · 显示 {visibleCount}
+              </span>
             </div>
           ) : null}
 

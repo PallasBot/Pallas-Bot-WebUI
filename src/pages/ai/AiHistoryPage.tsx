@@ -62,7 +62,6 @@ import { SessionFeedbackCard, SessionTurnFeedbackControls } from "@/components/a
 import SessionLearningStrip from "@/components/ai/SessionLearningStrip";
 import LlmToolTracePanel from "@/components/ai/LlmToolTracePanel";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -767,17 +766,12 @@ function ScopedHistory() {
                     </time>
                   ) : null}
                   {isBot && row.feedbackEntry ? (
-                    <Badge
-                      variant={row.feedbackEntry.eligible_for_bias ? "success" : "secondary"}
-                      className="h-5 px-1.5 text-[10px] font-normal"
-                    >
+                    <span className={row.feedbackEntry.eligible_for_bias ? "text-emerald-700 dark:text-emerald-400" : undefined}>
                       {row.feedbackEntry.eligible_for_bias ? "参与学习" : "已排除"}
-                    </Badge>
+                    </span>
                   ) : null}
                   {isBot && (agentTrace?.tool_call_count ?? 0) > 0 ? (
-                    <Badge variant="outline" className="h-5 px-1.5 text-[10px] font-normal">
-                      工具 {agentTrace?.tool_call_count}
-                    </Badge>
+                    <span className="tabular-nums">工具 {agentTrace?.tool_call_count}</span>
                   ) : null}
                 </div>
                 <div
@@ -1044,9 +1038,8 @@ function ScopedHistory() {
                             {sessionPreview(s)}
                           </p>
                           <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
-                            <span className="rounded-full bg-pallas-muted/80 px-1.5 py-px">
-                              {sessionPlaceLabel(s)}
-                            </span>
+                            <span>{sessionPlaceLabel(s)}</span>
+                            <span aria-hidden>·</span>
                             <span className="tabular-nums">{s.turn_count ?? 0} 轮</span>
                           </div>
                         </div>
@@ -1091,7 +1084,7 @@ function ScopedHistory() {
                       <span className="truncate text-sm font-semibold tracking-tight">
                         {sessionTitle(selected)}
                       </span>
-                      <span className="rounded-full bg-pallas-muted px-1.5 py-px text-[10px] font-medium text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {selected.group_id ? "群聊" : "私聊"}
                       </span>
                     </div>
@@ -1313,7 +1306,7 @@ function ScopedHistory() {
                     onClick={() => openPattern(item)}
                   >
                     <span className="min-w-0 truncate">{item.pattern_id}</span>
-                    <Badge variant={item.disabled ? "secondary" : "outline"}>{labelScene(item.scene)}</Badge>
+                    <span className="shrink-0 text-xs text-muted-foreground">{labelScene(item.scene)}</span>
                   </button>
                 ))}
               </div>

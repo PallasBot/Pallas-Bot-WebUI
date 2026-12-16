@@ -100,13 +100,7 @@ function TraceBody({
         ) : null}
       </div>
       {names.length ? (
-        <div className="flex flex-wrap gap-1">
-          {names.map((name) => (
-            <Badge key={name} variant="outline" className="font-mono text-[10px] font-normal">
-              {name}
-            </Badge>
-          ))}
-        </div>
+        <p className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">{names.join(" · ")}</p>
       ) : null}
       {calls.length ? (
         <ul className="flex flex-col gap-2" aria-label="工具调用明细">

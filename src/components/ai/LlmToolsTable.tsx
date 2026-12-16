@@ -4,7 +4,6 @@ import { Eye, Pencil, Save } from "lucide-react";
 import { patchLlmToolOverride, previewLlmToolIntent } from "@/api/console";
 import type { LlmToolCatalogItem, LlmToolOverridePatch } from "@/api/pallasTypes";
 import SegTabs from "@/components/SegTabs";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -81,9 +80,9 @@ function asTool(row: Record<string, unknown> | LlmToolCatalogItem): LlmToolCatal
   };
 }
 
-function SourceBadge({ source }: { source?: string }) {
+function SourceLabel({ source }: { source?: string }) {
   const key = (source || "").trim();
-  return <Badge variant={key === "builtin" ? "secondary" : "outline"}>{labelOf(SOURCE_LABEL, key)}</Badge>;
+  return <span className="text-xs text-muted-foreground">{labelOf(SOURCE_LABEL, key)}</span>;
 }
 
 export function IntentPreviewBox() {
@@ -294,7 +293,7 @@ export default function LlmToolsTable({
                   <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{row.description}</p>
                 ) : null}
               </div>
-              <SourceBadge source={row.source} />
+              <SourceLabel source={row.source} />
             </div>
             <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span>{(row.domains || []).join(", ") || "—"}</span>
@@ -302,7 +301,7 @@ export default function LlmToolsTable({
               <span>{visibilityShort(row.visibility)}</span>
               <span aria-hidden>·</span>
               {row.eligible ? (
-                <span className="text-emerald-500">可调用</span>
+                <span className="font-medium text-emerald-700 dark:text-emerald-400">可调用</span>
               ) : (
                 <span className="text-amber-600 dark:text-amber-400">
                   {labelOf(DISABLED_REASON_LABEL, row.disabled_reason || undefined, "不可用")}
@@ -358,7 +357,7 @@ export default function LlmToolsTable({
                     ) : null}
                   </TableCell>
                   <TableCell>
-                    <SourceBadge source={row.source} />
+                    <SourceLabel source={row.source} />
                   </TableCell>
                   <TableCell className="max-w-[9rem]">
                     <span className="block truncate" title={(row.domains || []).join(", ")}>
@@ -388,11 +387,11 @@ export default function LlmToolsTable({
                   </TableCell>
                   <TableCell>
                     {row.eligible ? (
-                      <Badge variant="success">可调用</Badge>
+                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">可调用</span>
                     ) : (
-                      <Badge variant="outline">
+                      <span className="text-xs text-amber-700 dark:text-amber-400">
                         {labelOf(DISABLED_REASON_LABEL, row.disabled_reason || undefined, "不可用")}
-                      </Badge>
+                      </span>
                     )}
                   </TableCell>
                   <TableCell>

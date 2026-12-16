@@ -754,7 +754,11 @@ export default function DatabasePage() {
             <p className="text-xs font-medium text-muted-foreground">运行健康</p>
             {health && !healthQ.isError ? (
               <>
-                <Badge variant={healthBadgeVariant(health.status)} size="compact">{healthStatusLabel(health.status)}</Badge>
+                {health.status === "healthy" ? (
+                  <p className="text-sm font-medium">{healthStatusLabel(health.status)}</p>
+                ) : (
+                  <Badge variant={healthBadgeVariant(health.status)} size="compact">{healthStatusLabel(health.status)}</Badge>
+                )}
                 {poolUtil !== "—" ? <p className="text-xs tabular-nums text-muted-foreground">连接池使用率 {poolUtil}</p> : null}
               </>
             ) : (
@@ -1045,9 +1049,9 @@ export default function DatabasePage() {
                           </td>
                           <td>{g.group_id}</td>
                           <td>
-                            <span className={`badge ${g.banned ? "badge--warn" : "badge--ok"}`}>
-                              {g.banned ? "是" : "否"}
-                            </span>
+                            {g.banned === true
+                              ? <Badge variant="warn" size="compact">已封禁</Badge>
+                              : <span className="text-muted-foreground">{g.banned === false ? "否" : "—"}</span>}
                           </td>
                           <td>{rouletteModeLabel(g.roulette_mode)}</td>
                           <td className="muted">{formatDisabledPluginIds(g.disabled_plugins, plugins) || "—"}</td>
@@ -1169,9 +1173,9 @@ export default function DatabasePage() {
                           </td>
                           <td>{u.user_id}</td>
                           <td>
-                            <span className={`badge ${u.banned ? "badge--warn" : "badge--ok"}`}>
-                              {u.banned ? "是" : "否"}
-                            </span>
+                            {u.banned === true
+                              ? <Badge variant="warn" size="compact">已封禁</Badge>
+                              : <span className="text-muted-foreground">{u.banned === false ? "否" : "—"}</span>}
                           </td>
                           <td>
                             {u.banned_by || u.banned_at ? (

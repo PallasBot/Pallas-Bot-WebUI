@@ -709,7 +709,7 @@ export default function ChartsPage() {
                   {ingressAlerts.length ? <CircleAlert className="size-3" aria-hidden /> : null}
                   {ingressStatusLabel}
                 </Badge>
-                <Badge variant="outline">每 15 秒刷新</Badge>
+                <span className="text-xs text-muted-foreground">每 15 秒刷新</span>
                 <select
                   className="charts-page__ingress-window"
                   aria-label="入站历史时间范围"

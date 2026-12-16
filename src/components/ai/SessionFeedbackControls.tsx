@@ -1,7 +1,6 @@
 import type { LlmRepeaterFeedbackEntry } from "@/api/pallasTypes";
 import { formatTs } from "@/api/console";
 import { Ban, Eraser, Save, Trash2, Undo2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { labelLlmRoute, labelScene } from "@/utils/aiHistoryLabels";
@@ -29,12 +28,12 @@ export function SessionTurnFeedbackControls({
 }) {
   return (
     <div className={cn("mt-2 space-y-2 rounded-pallas-xl border bg-pallas-background/70 p-2.5 text-xs", className)}>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <Badge variant={entry?.eligible_for_bias ? "success" : entry ? "secondary" : "outline"}>
+      <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+        <span className={entry?.eligible_for_bias ? "font-medium text-emerald-700 dark:text-emerald-400" : "font-medium"}>
           {!entry ? "未收录纠错" : entry.eligible_for_bias ? "参与学习" : "已排除"}
-        </Badge>
-        {entry?.behavior_scene ? <Badge variant="outline">{labelScene(entry.behavior_scene)}</Badge> : null}
-        {entry?.llm_route ? <Badge variant="muted">{labelLlmRoute(entry.llm_route)}</Badge> : null}
+        </span>
+        {entry?.behavior_scene ? <span><span aria-hidden>· </span>{labelScene(entry.behavior_scene)}</span> : null}
+        {entry?.llm_route ? <span><span aria-hidden>· </span>{labelLlmRoute(entry.llm_route)}</span> : null}
       </div>
 
       {entry ? (
@@ -141,9 +140,9 @@ export function SessionFeedbackCard({
         <p className="min-w-0 flex-1 whitespace-pre-wrap break-words font-medium leading-relaxed">
           {item.reply_text || "—"}
         </p>
-        <Badge variant={item.eligible_for_bias ? "success" : "secondary"}>
+        <span className={cn("shrink-0 text-xs font-medium", item.eligible_for_bias ? "text-emerald-700 dark:text-emerald-400" : "text-muted-foreground")}>
           {item.eligible_for_bias ? "参与学习" : "已排除"}
-        </Badge>
+        </span>
       </div>
       <div className="flex flex-wrap gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span>{labelScene(item.behavior_scene)}</span>

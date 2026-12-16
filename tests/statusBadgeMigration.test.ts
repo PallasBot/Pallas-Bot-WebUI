@@ -18,16 +18,17 @@ describe("状态标签第二批迁移", () => {
     expect(styles).not.toContain(".update-page__status-pill--current,");
   });
 
-  it("将治理、备份与实例状态接入共享 Badge", () => {
+  it("治理保留状态徽标，备份只高亮任务状态，实例复用连接组件", () => {
     const governance = source("src/components/PluginGovernancePanel.tsx");
     const backups = source("src/pages/DatabaseBackupsPage.tsx");
     const instances = source("src/pages/InstancesPage.tsx");
 
     expect(governance).toContain('import { Badge } from "@/components/ui/badge";');
     expect(governance).toContain('<Badge variant="info" size="compact"');
-    expect(backups).toContain('import { Badge, type BadgeProps } from "@/components/ui/badge";');
-    expect(backups).toContain('<Badge variant={runStatusBadgeVariant(row)} size="compact"');
-    expect(instances).toContain('"badge badge--compact badge--success"');
-    expect(instances).toContain('"badge badge--compact badge--neutral"');
+    expect(backups).toContain('import { Badge } from "@/components/ui/badge";');
+    expect(backups).toContain('status === "failed" ? "danger" : "pending"');
+    expect(backups).toContain('text-muted-foreground">已收录</span>');
+    expect(instances).toContain('import StatusTone from "@/components/StatusTone";');
+    expect(instances).toContain('ok={isBotConnected(c.account)}');
   });
 });

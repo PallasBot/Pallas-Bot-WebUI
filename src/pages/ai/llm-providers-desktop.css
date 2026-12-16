@@ -636,25 +636,6 @@ html[data-surface="glass"] .llm-provider-workspace {
   box-shadow: none;
 }
 
-
-/* Read-only status is smaller and quieter than the preset choices. */
-.llm-provider-workspace .llm-provider-workspace__state.badge {
-  --llm-state-accent: #818a93;
-  border-radius: var(--control-foundation-label-radius, 5px);
-  border-color: color-mix(in srgb, var(--llm-state-accent) 27%, transparent);
-  background: color-mix(in srgb, var(--llm-state-accent) 10%, transparent);
-  color: color-mix(in srgb, var(--text) 78%, var(--llm-state-accent));
-  font-weight: 500;
-}
-
-.llm-provider-workspace .llm-provider-workspace__state[data-provider-state="enabled"] {
-  --llm-state-accent: #5f8476;
-}
-
-html[data-theme="dark"] .llm-provider-workspace .llm-provider-workspace__state[data-provider-state="enabled"] {
-  --llm-state-accent: #84ab9b;
-}
-
 /* Use a heading and one lightweight divider instead of nested form cards. */
 .llm-provider-form-group {
   display: grid;

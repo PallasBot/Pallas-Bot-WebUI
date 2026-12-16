@@ -63,7 +63,9 @@ export default function MediaServiceOverview<T extends Feature>({
             {deployment && !error ? <span className="text-xs text-muted-foreground">{deployment}</span> : null}
           </div>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" role="status">
-            <Badge variant={state.tone} className="shrink-0">{state.label}</Badge>
+            {state.tone === "warn" ? (
+              <Badge variant="warn" size="compact" className="shrink-0">{state.label}</Badge>
+            ) : <span className="text-sm font-medium">{state.label}</span>}
             <p className="text-xs leading-relaxed text-muted-foreground">{state.description}</p>
           </div>
         </CardContent>

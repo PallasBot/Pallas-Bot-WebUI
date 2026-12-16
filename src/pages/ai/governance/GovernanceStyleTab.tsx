@@ -684,13 +684,15 @@ function ExportCard({
         <p className="text-sm text-muted-foreground">暂无导出数据。</p>
       ) : (
         <div className="space-y-3">
-          <div className="flex flex-wrap gap-1.5">
-            <Badge variant="secondary">schema v{String(bundle.schema_version ?? "—")}</Badge>
-            <Badge variant="outline">用途 {personaValueZh(bundle.purpose || "chat")}</Badge>
-            <Badge variant="outline">Bot {String(bundle.bot_id ?? "—")}</Badge>
-            {bundle.group_id != null ? <Badge variant="outline">群 {String(bundle.group_id)}</Badge> : null}
-            <Badge variant="outline">导出 {fmtTime(bundle.exported_at)}</Badge>
-          </div>
+          <p className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
+            {[
+              `schema v${String(bundle.schema_version ?? "—")}`,
+              `用途 ${personaValueZh(bundle.purpose || "chat")}`,
+              `Bot ${String(bundle.bot_id ?? "—")}`,
+              ...(bundle.group_id != null ? [`群 ${String(bundle.group_id)}`] : []),
+              `导出 ${fmtTime(bundle.exported_at)}`,
+            ].join(" · ")}
+          </p>
           <PromptSection title="完整 system" body={String(prompt?.system || "")} />
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-stretch">
             <PromptSection title="基座" body={String(sections?.base || "")} />
@@ -995,7 +997,7 @@ export default function GovernanceStyleTab() {
             <CardHeader>
               <div className="flex flex-wrap items-center gap-2">
                 <CardTitle className="text-base">全局表情标签</CardTitle>
-                <Badge variant="outline">不随 Bot 切换</Badge>
+                <span className="text-xs text-muted-foreground">不随 Bot 切换</span>
               </div>
               <CardDescription>查看表情缓存状态，必要时将陈旧标签加入处理队列。</CardDescription>
             </CardHeader>

@@ -246,11 +246,10 @@ export default function ProtocolRuntimeConfigDialog({
               <DialogTitle id="protocol-runtime-config-dialog-title" className="text-left">
                 {title}
               </DialogTitle>
-              <Badge variant={runtime?.process_running ? "info" : "neutral"} size="compact">
-                {runtime?.process_running ? "运行中" : "已停止"}
-              </Badge>
-              {!members.length ? (
-                <Badge variant="neutral" size="compact">空闲</Badge>
+              {typeof runtime?.process_running === "boolean" ? (
+                <Badge variant={runtime.process_running ? "success" : "neutral"} size="compact">
+                  {runtime.process_running ? "运行中" : "已停止"}
+                </Badge>
               ) : null}
             </div>
             <p className="muted break-all text-xs">{runtimeId}</p>
@@ -259,7 +258,7 @@ export default function ProtocolRuntimeConfigDialog({
               {webuiPort ? (
                 webuiHref ? (
                   <a
-                    className="badge badge--compact badge--success protocol-runtime-webui-link"
+                    className="link-quiet text-xs protocol-runtime-webui-link"
                     href={webuiHref}
                     target="_blank"
                     rel="noopener noreferrer"
@@ -268,9 +267,7 @@ export default function ProtocolRuntimeConfigDialog({
                     WebUI :{webuiPort}
                   </a>
                 ) : (
-                  <Badge variant="neutral" size="compact">
-                    WebUI :{webuiPort}
-                  </Badge>
+                  <span className="muted text-xs">WebUI :{webuiPort}</span>
                 )
               ) : null}
             </div>

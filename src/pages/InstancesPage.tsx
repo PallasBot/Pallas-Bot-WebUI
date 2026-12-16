@@ -55,10 +55,6 @@ function parseSelfId(raw: string | undefined | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-function boolPillClass(on: boolean): string {
-  return on ? "badge badge--compact badge--success" : "badge badge--compact badge--neutral";
-}
-
 function sortedAdminsList(admins: number[] | undefined | null): number[] {
   if (!admins?.length) return [];
   return [...admins].sort((a, b) => a - b);
@@ -584,19 +580,19 @@ export default function InstancesPage() {
                         <div className="data-summary-card__body">
                           <div className="data-summary-card__row">
                             <span className="data-summary-card__label">安全模式</span>
-                            <span className={boolPillClass(c.security)}>
+                            <span className="data-summary-card__val">
                               {c.security ? "开启" : "关闭"}
                             </span>
                           </div>
                           <div className="data-summary-card__row">
                             <span className="data-summary-card__label">自动同意好友</span>
-                            <span className={boolPillClass(c.auto_accept_friend)}>
+                            <span className="data-summary-card__val">
                               {c.auto_accept_friend ? "开启" : "关闭"}
                             </span>
                           </div>
                           <div className="data-summary-card__row">
                             <span className="data-summary-card__label">自动同意入群</span>
-                            <span className={boolPillClass(c.auto_accept_group)}>
+                            <span className="data-summary-card__val">
                               {c.auto_accept_group ? "开启" : "关闭"}
                             </span>
                           </div>
@@ -685,9 +681,9 @@ export default function InstancesPage() {
                             <td className="muted">{b.connection_key}</td>
                             <td>
                               {acc != null && accountInDb(acc) ? (
-                                <span className="badge badge--compact badge--success">已入库</span>
+                                <span>已入库</span>
                               ) : acc != null ? (
-                                <span className="badge badge--compact badge--neutral">未入库</span>
+                                <span className="muted">未入库</span>
                               ) : (
                                 <span className="muted">—</span>
                               )}

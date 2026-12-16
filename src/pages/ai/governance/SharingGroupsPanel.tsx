@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
@@ -10,7 +10,6 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import type { SharingGroup, SharingGroupBody, SharingGroupCapability } from "@/api/pallasTypes";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -271,7 +270,7 @@ export default function SharingGroupsPanel() {
                         aria-hidden="true"
                       />
                       <h4 className="min-w-0 break-all text-sm font-semibold">{group.name}</h4>
-                      <Badge variant={group.enabled ? "success" : "muted"}>{group.enabled ? "已启用" : "已停用"}</Badge>
+                      <span className={group.enabled ? "text-xs font-medium text-emerald-700 dark:text-emerald-400" : "text-xs text-muted-foreground"}>{group.enabled ? "已启用" : "已停用"}</span>
                       <span className="ml-auto text-xs text-muted-foreground">更新 {fmtTime(group.updated_at)}</span>
                     </div>
                     {group.note ? (
@@ -279,29 +278,21 @@ export default function SharingGroupsPanel() {
                         {group.note}
                       </p>
                     ) : null}
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">成员群 · {group.member_group_ids.length}</span>
-                      {group.member_group_ids.length ? (
-                        group.member_group_ids.map((member) => (
-                          <Badge key={member} variant="outline">
-                            群 {member}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-muted-foreground">未配置成员群</span>
-                      )}
+                    <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>成员群 · {group.member_group_ids.length}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {group.member_group_ids.length ? group.member_group_ids.map((member, index) => (
+                          <Fragment key={member}>{index > 0 && <span aria-hidden>、</span>}<span>群 {member}</span></Fragment>
+                        )) : "未配置成员群"}
+                      </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">{group.enabled ? "共享内容" : "已配置，当前不共享"}</span>
-                      {enabledCapabilities.length ? (
-                        enabledCapabilities.map((item) => (
-                          <Badge key={item.id} variant="secondary">
-                            {item.label}
-                          </Badge>
-                        ))
-                      ) : (
-                        <span className="text-xs text-muted-foreground">未开启共享能力</span>
-                      )}
+                    <div className="mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                      <span>{group.enabled ? "共享内容" : "已配置，当前不共享"}</span>
+                      <span className="min-w-0 [overflow-wrap:anywhere]">
+                        {enabledCapabilities.length ? enabledCapabilities.map((item, index) => (
+                        <Fragment key={item.id}>{index > 0 && <span aria-hidden>、</span>}<span>{item.label}</span></Fragment>
+                      )) : "未开启共享能力"}
+                      </span>
                     </div>
                     <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`${group.name}操作`}>
                       <Button size="sm" variant="outline" icon={Pencil} onClick={() => openEdit(group)}>

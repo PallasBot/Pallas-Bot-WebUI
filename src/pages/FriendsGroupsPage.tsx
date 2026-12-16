@@ -741,7 +741,7 @@ export default function FriendsGroupsPage() {
                 {reqsBusy ? (
                   <span className="muted text-xs font-normal">审批数据加载中…</span>
                 ) : requestRows.length ? (
-                  <Badge variant="secondary">{requestRows.length} 条</Badge>
+                  <span className="text-xs text-muted-foreground tabular-nums">{requestRows.length} 条</span>
                 ) : null}
               </CardTitle>
             </CardHeader>
@@ -962,7 +962,7 @@ export default function FriendsGroupsPage() {
                 {reqsBusy ? (
                   <span className="muted text-xs font-normal">审批数据加载中…</span>
                 ) : groupRequestRows.length ? (
-                  <Badge variant="secondary">{groupRequestRows.length} 条</Badge>
+                  <span className="text-xs text-muted-foreground tabular-nums">{groupRequestRows.length} 条</span>
                 ) : null}
               </CardTitle>
             </CardHeader>

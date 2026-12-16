@@ -834,14 +834,13 @@ export default function AiConfigMediaSection() {
   const loggedIn = Boolean(payload.success) && Boolean(payload.session);
   const ncmSessionHint = useMemo(() => {
     const session = payload.session;
-    if (session == null) return "";
-    if (typeof session === "string") return session.length > 48 ? `${session.slice(0, 48)}…` : session;
+    if (!loggedIn || session == null || typeof session === "string") return "";
     if (typeof session === "object") {
       const row = session as Record<string, unknown>;
-      const id = row.userId ?? row.user_id ?? row.uid ?? row.nickname ?? row.id;
-      if (id != null && String(id).trim()) return `uid ${String(id)}`;
+      const id = row.userId ?? row.user_id ?? row.uid ?? row.id;
+      if ((typeof id === "number" || typeof id === "string") && String(id).trim()) return `用户 ID ${String(id)}`;
     }
-    return loggedIn ? "会话有效" : "";
+    return "";
   }, [loggedIn, payload.session]);
   const sendMut = useMutation({
     mutationFn: () => postAiNcmSendSms({ phone: phone.trim(), ctcode: Number(ctcode) || AI_NCM_DEFAULTS.countryCode }),
@@ -1338,7 +1337,7 @@ export default function AiConfigMediaSection() {
           >
             {(() => {
               const cb = runtimeQ.data?.callback;
-              const probeOk = cb?.probe?.ok === true;
+              const probeStatus = cb?.probe?.ok;
               const aligned = cb?.aligned === true;
               const hasCallback = cb != null;
               const target =
@@ -1351,18 +1350,17 @@ export default function AiConfigMediaSection() {
                   : "—";
               return (
                 <>
-                  <div className="flex flex-wrap gap-2">
-                    <Badge variant={!hasCallback ? "secondary" : aligned ? "success" : "warn"}>
-                      {!hasCallback ? "对齐未知" : aligned ? "已对齐" : "未对齐"}
-                    </Badge>
-                    <Badge variant={!hasCallback ? "secondary" : probeOk ? "success" : "warn"}>
-                      {!hasCallback ? "探活未知" : probeOk ? "探活可达" : "探活连接失败"}
-                    </Badge>
+                  <div className="space-y-1.5">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {cb?.aligned === false ? <Badge variant="warn" size="compact">地址未对齐</Badge>
+                        : <span className="text-xs text-muted-foreground">{aligned ? "地址已对齐" : "对齐状态未知"}</span>}
+                      {probeStatus === false ? <Badge variant="danger" size="compact">回调探活失败</Badge>
+                        : <span className="text-xs text-muted-foreground">{probeStatus === true ? "回调探活可达" : "探活状态未知"}</span>}
+                    </div>
                     {hasCallback ? (
-                      <>
-                        <Badge variant="outline">当前 {target}</Badge>
-                        <Badge variant="outline">期望 {expected}</Badge>
-                      </>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                        <span>当前 {target}</span><span>期望 {expected}</span>
+                      </div>
                     ) : null}
                   </div>
                   {cb?.error || cb?.probe?.error ? (
@@ -1501,19 +1499,15 @@ export default function AiConfigMediaSection() {
             subtitle="权重与素材是否齐备。"
             bodyClassName="!grid-cols-1 gap-3"
           >
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={mediaQ.data?.all_media_assets_ready ? "success" : "warn"}>
-                {mediaQ.data?.all_media_assets_ready ? "全部就绪" : "未就绪"}
-              </Badge>
-              <Badge variant="outline">{mediaQ.data?.deploy_mode || "—"}</Badge>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               {mediaQ.data?.hints?.includes("ai_unreachable") ? (
-                <Badge variant="warn">媒体服务连接失败，请先启动</Badge>
-              ) : !mediaQ.data?.download_allowed ? (
-                <Badge variant="secondary">当前环境不可下载</Badge>
-              ) : null}
-              {mediaQ.data?.delete_allowed === false ? (
-                <Badge variant="secondary">当前环境不可删除</Badge>
-              ) : null}
+                <Badge variant="danger" size="compact">媒体服务无法连接</Badge>
+              ) : mediaQ.data?.all_media_assets_ready === false ? (
+                <Badge variant="warn" size="compact">素材未就绪</Badge>
+              ) : <span className="text-sm font-medium">{mediaQ.data?.all_media_assets_ready === true ? "全部就绪" : "素材状态未知"}</span>}
+              {mediaQ.data?.deploy_mode ? <span className="text-xs text-muted-foreground">部署方式：{mediaQ.data.deploy_mode}</span> : null}
+              {mediaQ.data?.download_allowed === false ? <span className="text-xs text-muted-foreground">当前环境不可下载</span> : null}
+              {mediaQ.data?.delete_allowed === false ? <span className="text-xs text-muted-foreground">当前环境不可删除</span> : null}
             </div>
           </PluginConfigFormSection>
 
@@ -1536,9 +1530,8 @@ export default function AiConfigMediaSection() {
                     ) : null}
                   </div>
                   <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <Badge variant={asset?.ready ? "success" : "secondary"}>
-                      {asset?.ready ? "就绪" : "缺失"}
-                    </Badge>
+                    {asset?.ready === false ? <Badge variant="warn" size="compact">未就绪</Badge>
+                      : <span className="text-xs text-muted-foreground">{asset?.ready === true ? "就绪" : "状态未知"}</span>}
                     <Button
                       size="sm"
                       variant="outline"
@@ -1622,12 +1615,9 @@ export default function AiConfigMediaSection() {
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">
-                  音色 {singQ.data?.speakers.speakers?.length ?? 0} 个
-                </Badge>
-                <Badge variant="outline">
-                  推理方式 {backendOptions.length} 个
-                </Badge>
+                <p className="text-sm tabular-nums text-muted-foreground">
+                  音色 {singQ.data?.speakers.speakers?.length ?? 0} 个 · 推理方式 {backendOptions.length} 个
+                </p>
               </div>
               <p className="break-all text-[11px] text-muted-foreground">
                 {(singQ.data?.backends.backends || []).length
@@ -1646,9 +1636,8 @@ export default function AiConfigMediaSection() {
                     >
                       <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
                         <span className="font-mono font-medium">{row.id}</span>
-                        <Badge variant={row.ready ? "success" : "secondary"} className="text-[10px]">
-                          {row.ready ? "就绪" : "未就绪"}
-                        </Badge>
+                        {row.ready === false ? <Badge variant="warn" size="compact">未就绪</Badge>
+                          : <span className="text-xs text-muted-foreground">{row.ready === true ? "就绪" : "状态未知"}</span>}
                       </div>
                       {(row.backends || []).length ? (
                         <p className="text-muted-foreground">
@@ -1807,7 +1796,7 @@ export default function AiConfigMediaSection() {
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">音色 {ttsQ.data?.voices?.length ?? 0} 个</Badge>
+                <p className="text-sm tabular-nums text-muted-foreground">音色 {ttsQ.data?.voices?.length ?? 0} 个</p>
               </div>
             </PluginConfigFormSection>
 
@@ -2014,13 +2003,13 @@ export default function AiConfigMediaSection() {
         >
           <StateBlock loading={statusQ.isLoading} error={statusQ.error}>
             <div className="flex flex-wrap items-center gap-2">
-              <Badge variant={loggedIn ? "success" : "secondary"}>
-                {loggedIn ? "已登录" : "未登录"}
-              </Badge>
+              {loggedIn ? <span className="text-sm font-medium">已登录</span>
+                : payload.success === false ? <Badge variant="warn" size="compact">登录未确认</Badge>
+                : <span className="text-sm text-muted-foreground">登录状态未知</span>}
               {ncmSessionHint ? (
-                <Badge variant="outline" className="max-w-full truncate font-mono text-[11px]">
+                <span className="max-w-full truncate font-mono text-xs text-muted-foreground">
                   {ncmSessionHint}
-                </Badge>
+                </span>
               ) : null}
             </div>
             {statusQ.data ? (

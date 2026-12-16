@@ -51,7 +51,8 @@ function AssignmentCard({
       </div>
       <div className="llm-assignment-card__route">
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant={explicit ? "success" : row.skippedPrimary || !preferred ? "warn" : "secondary"}>{status}</Badge>
+          {row.skippedPrimary || !preferred ? <Badge variant="warn">{status}</Badge> : <span className="text-xs font-medium text-muted-foreground">{status}</span>}
+          <span className="text-xs text-muted-foreground" aria-hidden>·</span>
           <span className="text-xs text-muted-foreground">{scopes[meta.kind]}</span>
         </div>
         {preferred ? (

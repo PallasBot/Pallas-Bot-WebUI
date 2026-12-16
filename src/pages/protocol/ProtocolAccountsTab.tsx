@@ -1129,17 +1129,7 @@ export default function ProtocolAccountsTab() {
                             offLabel="未连接"
                           />
                           {managed ? (
-                            <StatusTone
-                              className={
-                                isProcessRunning(a)
-                                  ? "data-conn-capsule data-conn-capsule--run"
-                                  : "data-conn-capsule"
-                              }
-                              ok={isProcessRunning(a)}
-                              pendingLabel="探测中"
-                              okLabel="运行中"
-                              offLabel="未运行"
-                            />
+                            <span className="muted text-xs">进程{isProcessRunning(a) ? "运行中" : "未运行"}</span>
                           ) : null}
                         </div>
                       </div>

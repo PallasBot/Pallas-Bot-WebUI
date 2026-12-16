@@ -8,11 +8,12 @@ function source(path: string) {
 }
 
 describe("状态标签第三批迁移", () => {
-  it("移除插件卡片的旧 data-pill", () => {
+  it("插件只用开关表达启停，保留加载异常徽标", () => {
     const catalogCard = source("src/components/PluginCatalogCard.tsx");
 
     expect(catalogCard).toContain('import { Badge } from "@/components/ui/badge";');
-    expect(catalogCard).toContain('<Badge variant="neutral" size="compact">已禁用</Badge>');
+    expect(catalogCard).toContain("checked={!globallyDisabled}");
+    expect(catalogCard).not.toContain(">已禁用</Badge>");
     expect(catalogCard).toContain('<Badge variant="warn" size="compact" title={loadWhere}>');
   });
 

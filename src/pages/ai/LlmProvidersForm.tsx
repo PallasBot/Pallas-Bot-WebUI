@@ -1814,7 +1814,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   lead="选一个提供方，再配置连接或管理模型。"
                 />
                 <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                  <Badge variant="outline">{doc.providers.length} 个</Badge>
+                  <span className="text-xs tabular-nums text-muted-foreground">{doc.providers.length} 个</span>
                   {dirty ? <Badge variant="warn">未保存</Badge> : null}
                 </div>
               </div>
@@ -1902,31 +1902,25 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   <div className="truncate text-xs text-muted-foreground">
                     {p.base_url || "本地推理端点"}
                   </div>
-                  <div className="mt-2 flex min-w-0 flex-wrap gap-1.5">
-                    <Badge variant="outline" className="max-w-full truncate">
+                  <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                    <span className="max-w-full truncate font-medium text-foreground" title={p.default_model || undefined}>
                       {p.default_model || "无默认模型"}
-                    </Badge>
-                    {(p.capabilities || []).map((cap) => (
-                      <Badge key={cap} variant="secondary">
-                        {LLM_PROVIDER_CAPABILITIES.find((c) => c.id === cap)?.label ?? cap}
-                      </Badge>
-                    ))}
+                    </span>
+                    {p.capabilities?.length ? (
+                      <span>{p.capabilities.map((cap) => LLM_PROVIDER_CAPABILITIES.find((c) => c.id === cap)?.label ?? cap).join("、")}</span>
+                    ) : null}
                     {p.kind !== "local" && !p.api_key_set && !String(p.api_key_env || "").trim() ? (
                       <Badge variant="warn">未配置密钥</Badge>
                     ) : null}
                     {p.api_key_hints?.length ? (
-                      <Badge variant="outline" title={`已保存密钥：${p.api_key_hints.join(" · ")}`}>
+                      <span className="min-w-0 break-all" title={`已保存密钥：${p.api_key_hints.join(" · ")}`}>
                         密钥 {p.api_key_hints.join(" · ")}
-                      </Badge>
+                      </span>
                     ) : null}
                     {testHint[p.id] ? (
-                      <Badge
-                        variant="outline"
-                        title={testHint[p.id]}
-                        className="max-w-full min-w-0 whitespace-normal break-all text-left font-normal leading-snug"
-                      >
+                      <span className="max-w-full min-w-0 whitespace-normal break-all leading-snug" role="status">
                         {testHint[p.id]}
-                      </Badge>
+                      </span>
                     ) : null}
                   </div>
                 </div>
@@ -1981,15 +1975,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       </CardDescription>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <Badge
-                        variant="outline"
-                        className="llm-provider-workspace__state"
-                        data-provider-state={draft.enabled ? "enabled" : "disabled"}
-                      >
+                      <span className={draft.enabled ? "text-xs font-medium text-emerald-700 dark:text-emerald-400" : "text-xs text-muted-foreground"}>
                         {workspaceNavigation && editIndex !== null && draft.enabled !== doc.providers[editIndex]?.enabled
                           ? draft.enabled ? "待启用" : "待停用"
                           : draft.enabled ? "已启用" : "已停用"}
-                      </Badge>
+                      </span>
                       {editIndex !== null ? (
                         <span className="llm-provider-workspace__editor-more">
                           <DropdownMenu>
@@ -2270,7 +2260,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     <TabsContent value="library" className="space-y-4">
                     <div className="space-y-3">
                       <div className="flex flex-wrap items-baseline justify-between gap-1">
-                        <h3 className="font-semibold">已注册模型 <Badge variant="outline">{draft.models?.length ?? 0} 个</Badge></h3>
+                        <h3 className="font-semibold">已注册模型 <span className="text-xs font-normal tabular-nums text-muted-foreground">{draft.models?.length ?? 0} 个</span></h3>
                         <p className="text-xs text-muted-foreground">当前提供方 · {draft.id || "未命名"}</p>
                       </div>
                       <div className="llm-model-library__toolbar">
@@ -2304,7 +2294,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                               <div className="min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
                                   <span className="break-all font-mono text-xs font-medium">{model.name}</span>
-                                  {isDefault && <Badge variant="info">默认</Badge>}
+                                  {isDefault && <span className="text-xs text-muted-foreground">默认</span>}
                                 </div>
                                 <p className="mt-1 text-xs text-muted-foreground">
                                   {(model.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") || "未单独设置能力"}
@@ -2332,7 +2322,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                                       <section aria-label="模型信息与能力" className="llm-model-library__setting-group">
                                         <div className="llm-model-library__dialog-context llm-model-price-sequence__heading">
                                           <h4>模型</h4>
-                                          {isDefault ? <Badge variant="info">默认调用模型</Badge> : (
+                                          {isDefault ? <span className="text-xs font-medium text-muted-foreground">默认调用模型</span> : (
                                             <Button type="button" variant="ghost" size="sm" onClick={() => setDraft((d) => ({ ...d, default_model: model.name }))}>设为默认</Button>
                                           )}
                                         </div>

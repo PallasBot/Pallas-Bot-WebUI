@@ -147,21 +147,15 @@ export default function ProtocolAccountConfigDialog({
                     <StatusTone
                       className="protocol-account-config-dialog__pill data-conn-capsule"
                       pending={headerPending}
-                      ok={headerProfile.processRunning}
-                      showDot
-                      pendingLabel="探测中"
-                      okLabel="运行中"
-                      offLabel="已停止"
-                    />
-                    <StatusTone
-                      className="protocol-account-config-dialog__pill data-conn-capsule"
-                      pending={headerPending}
                       ok={headerProfile.connected}
                       showDot
                       pendingLabel="探测中"
                       okLabel="已连接"
                       offLabel="未连接"
                     />
+                    {!headerPending ? (
+                      <span className="muted text-xs">进程{headerProfile.processRunning ? "运行中" : "已停止"}</span>
+                    ) : null}
                   </div>
                   {statusLine ? (
                     <DialogDescription className="sr-only">{statusLine}</DialogDescription>

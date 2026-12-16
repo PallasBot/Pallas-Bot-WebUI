@@ -1269,7 +1269,7 @@ export default function UpdatePage() {
                 <PanelTitleIcon icon={Cpu} />
                 AI Runtime
                 {!runtimeFailed && !aiInstallQ.isFetching && aiRuntime.state === "external"
-                  ? <Badge className={UPDATE_STATUS_PILL} variant="secondary">外部管理</Badge>
+                  ? <span className="text-xs font-normal text-muted-foreground">外部管理</span>
                   : <ReleaseStatus state={runtimeState} />}
               </CardTitle>
               {aiRuntime.state === "external" ? (

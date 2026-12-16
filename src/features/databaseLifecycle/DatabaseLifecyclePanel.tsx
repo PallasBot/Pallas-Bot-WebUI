@@ -11,6 +11,7 @@ import {
 import type { DbLifecyclePolicy } from "@/api/pallasTypes";
 import { axiosErrorDetail } from "@/api/http";
 import ConsoleConfirmModal from "@/components/ConsoleConfirmModal";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -50,11 +51,15 @@ function formatRows(value: number | null): string {
   return value == null ? "—" : new Intl.NumberFormat("zh-CN").format(value);
 }
 
-function datasetState(dataset: Dataset): { label: string; className: string } {
-  if (dataset.errors.length) return { label: "统计异常", className: "badge badge--err" };
-  return dataset.policy.enabled
-    ? { label: "已启用", className: "badge badge--ok" }
-    : { label: "未启用", className: "badge" };
+function DatasetState({ dataset }: { dataset: Dataset }) {
+  if (dataset.errors.length) return <Badge variant="warn" size="compact">统计异常</Badge>;
+  return <span className="text-xs text-muted-foreground">{dataset.policy.enabled ? "自动维护已启用" : "未启用自动维护"}</span>;
+}
+
+function DatasetRisk({ risk }: { risk: Dataset["risk"] }) {
+  const { label } = lifecycleRiskMeta(risk);
+  if (risk === "low") return <span className="text-xs text-muted-foreground">{label}</span>;
+  return <Badge variant={risk === "high" ? "danger" : "warn"} size="compact">{label}</Badge>;
 }
 
 function policySummary(dataset: Dataset): string {
@@ -192,14 +197,12 @@ export default function DatabaseLifecyclePanel() {
               </thead>
               <tbody>
                 {catalog.datasets.map((dataset) => {
-                  const risk = lifecycleRiskMeta(dataset.risk);
-                  const state = datasetState(dataset);
                   return (
                     <tr key={dataset.dataset_id}>
                       <td>
                         <div className="database-lifecycle__name">
                           <strong>{dataset.label}</strong>
-                          <span className={risk.className}>{risk.label}</span>
+                          <DatasetRisk risk={dataset.risk} />
                         </div>
                       </td>
                       <td className="database-lifecycle__objects">{dataset.present_objects.join("、") || "尚未发现"}</td>
@@ -208,7 +211,7 @@ export default function DatabaseLifecyclePanel() {
                       <td>
                         {policySummary(dataset)}
                       </td>
-                      <td><span className={state.className}>{state.label}</span></td>
+                      <td><DatasetState dataset={dataset} /></td>
                       <td>
                         <Button type="button" size="sm" variant="outline" icon={Settings2} onClick={() => setSelectedId(dataset.dataset_id)}>
                           管理
@@ -223,13 +226,11 @@ export default function DatabaseLifecyclePanel() {
 
           <div className="database-lifecycle__cards">
             {catalog.datasets.map((dataset) => {
-              const risk = lifecycleRiskMeta(dataset.risk);
-              const state = datasetState(dataset);
               return (
                 <article key={dataset.dataset_id} className="database-lifecycle__card">
                   <div className="database-lifecycle__card-title">
                     <strong>{dataset.label}</strong>
-                    <span className={risk.className}>{risk.label}</span>
+                    <DatasetRisk risk={dataset.risk} />
                   </div>
                   <p>{dataset.present_objects.join("、") || "尚未发现物理对象"}</p>
                   <dl>
@@ -237,7 +238,7 @@ export default function DatabaseLifecyclePanel() {
                     <div><dt>存储</dt><dd>{formatLifecycleBytes(dataset.size_bytes)}</dd></div>
                   </dl>
                   <div className="database-lifecycle__card-footer">
-                    <span className={state.className}>{state.label}</span>
+                    <DatasetState dataset={dataset} />
                     <Button type="button" size="sm" variant="outline" icon={Settings2} onClick={() => setSelectedId(dataset.dataset_id)}>管理</Button>
                   </div>
                 </article>
