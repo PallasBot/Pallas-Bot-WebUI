@@ -76,6 +76,15 @@ npm run build
 
 将 **`dist/`** 同步到主仓 **`data/pb_webui/public-react/`**，或将本仓 Release 的 `dist.zip`（zip 根为构建产物内容）解压到 `data/pb_webui/public-react/`。Bot Release 附带的 zip 以 `public-react/` 为根，可解压到 `data/pb_webui/`。更新静态资源后需**重启** Pallas-Bot。
 
+### 界面字体 MiSans
+
+控制台优先用 MiSans，代码、日志等仍用等宽字。安装了 MiSans 的客户端会直接使用本机字体；需要让未安装字体的手机也显示一致时，可在构建前放置 [小米官方下载](https://hyperos.mi.com/font/zh/download/) 的未修改可变字体和原许可文件：
+
+- 将压缩包中的原版 `MiSansVF.ttf` 放到 `public/fonts/misans/MiSans-VF.ttf`；若取得小米原版可变 WOFF2，则优先用 `public/fonts/misans/MiSans-VF.woff2`。
+- `public/fonts/misans/LICENSE.pdf`，保留字体包自带的官方许可协议。
+
+字体文件和协议不提交到源码仓库。构建后从控制台自身域名加载；未配置时直接回退，不访问第三方字体服务。请保留 [MiSans 官方许可协议](https://hyperos.mi.com/font-download/MiSans%E5%AD%97%E4%BD%93%E7%9F%A5%E8%AF%86%E4%BA%A7%E6%9D%83%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE.pdf) 及版权声明。
+
 ## 与后端的约定
 
 | 项 | 值 |

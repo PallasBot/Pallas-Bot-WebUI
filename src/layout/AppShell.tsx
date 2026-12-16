@@ -743,7 +743,9 @@ export default function AppShell() {
                 </Fragment>
               ))}
             </nav>
-            <div className="shell__foot-copy">© PallasBot</div>
+            <div className="shell__foot-copy">
+              © PallasBot · <a className="shell__foot-link" href="https://hyperos.mi.com/font/zh/" target="_blank" rel="noreferrer">字体 MiSans</a>
+            </div>
           </footer>
         </div>
       </aside>

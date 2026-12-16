@@ -107,8 +107,8 @@
   --shell-sidebar-glass-bg: rgb(
     from var(--shell-sidebar-surface) r g b / var(--shell-sidebar-glass-alpha)
   );
-  /* Latin：Poppins；中文优先系统黑体 */
-  --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
+  /* 优先部署提供的原版 MiSans，其次系统已装的 MiSans；缺失时保持现有回退。 */
+  --font-sans: "Pallas MiSans", "MiSans VF", "MiSans", "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "Consolas", monospace;
   /* H1 text-3xl */
@@ -533,8 +533,6 @@ html[data-theme="light"] .update-page__release-notes-body--md pre code {
 
 html[data-theme="light"] {
   color-scheme: light;
-  --font-sans: "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
-    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --ui-btn-font: 14px;
   /*
    * 浅色：近白画布（#fcfcfc）+ 白卡片。

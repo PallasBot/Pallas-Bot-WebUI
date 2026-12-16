@@ -1,5 +1,5 @@
 /// <reference types="vite/client" />
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import os from "node:os";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react-swc";
@@ -28,6 +28,30 @@ const webuiVersion = webuiVersionForDefine(
 
 /** 与现有控件一致 */
 const BASE = "/pallas/";
+
+/** 不把字体仓库化，也不让浏览器向第三方字体服务发请求。 */
+function optionalMiSans() {
+  const directory = new URL("./public/fonts/misans/", import.meta.url);
+  const fonts = [
+    ["MiSans-VF.woff2", "woff2"],
+    ["MiSans-VF.ttf", "truetype"],
+  ] as const;
+  const font = fonts.find(([file]) => existsSync(new URL(file, directory)));
+  if (!font) return null;
+  if (!existsSync(new URL("LICENSE.pdf", directory))) {
+    throw new Error("MiSans 缺少官方许可文件：public/fonts/misans/LICENSE.pdf");
+  }
+  const [filename, format] = font;
+  return {
+    name: "pallas-misans",
+    transformIndexHtml: () => [{
+      tag: "style",
+      injectTo: "head" as const,
+      children: '@font-face{font-family:"Pallas MiSans";src:url("' + BASE + "fonts/misans/" + filename
+        + '") format("' + format + '");font-weight:150 700;font-style:normal;font-display:swap}',
+    }],
+  };
+}
 
 function resolveDevProxyTarget(env: Record<string, string>): string {
   const explicit = (env.VITE_PROXY_TARGET ?? process.env.VITE_PROXY_TARGET ?? "").trim();
@@ -65,6 +89,7 @@ export default defineConfig(({ mode }) => {
       },
       tailwindcss(),
       react(),
+      optionalMiSans(),
     ],
     resolve: {
       alias: {

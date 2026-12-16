@@ -20,3 +20,6 @@ docs/superpowers/
 .slim/worktrees.json
 .slim/deepwork/
 # END oh-my-opencode-slim worktrees
+
+# 管理员从小米官网下载的原版字体及许可，不单独提交字体包。
+/public/fonts/misans/
