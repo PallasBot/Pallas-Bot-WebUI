@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import StateBlock from "@/components/StateBlock";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { groupExpressionView } from "@/utils/groupExpressionModel";
+import { groupExpressionView, type GroupExpressionView } from "@/utils/groupExpressionModel";
 import { sceneLabel } from "@/utils/sceneOptions";
 import { useExpressionSampleActions } from "./ExpressionSampleActions";
 import ExpressionSampleList from "./ExpressionSampleList";
@@ -42,13 +42,40 @@ function useDebouncedValue<T>(value: T, delayMs = 350): T {
   return debounced;
 }
 
-function PairLine({ label, value }: { label: string; value: string }) {
+function EvidenceFacts({ title, facts }: { title: string; facts: readonly [string, string][] }) {
   return (
-    <div className="flex min-w-0 items-baseline gap-2 text-sm">
-      <span className="shrink-0 text-muted-foreground">{label}</span>
-      <span className="min-w-0 truncate text-pallas-foreground/90" title={value}>
-        {value}
-      </span>
+    <section aria-label={title} className="min-w-0">
+      <h6 className="border-b pb-1.5 text-xs font-semibold">{title}</h6>
+      <dl className="divide-y divide-border/70">
+        {facts.map(([label, value]) => (
+          <div key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-baseline gap-x-3 py-1.5 text-xs">
+            <dt className="break-words text-muted-foreground">{label}</dt>
+            <dd className="break-words text-right tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+export function CrossGroupReplyEvidence({ data }: { data: GroupExpressionView }) {
+  return (
+    <div className="min-w-0 space-y-3 rounded-pallas-md border px-3 py-3 sm:px-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-sm font-medium">画像依据</p>
+        <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
+      </div>
+      <dl className="grid gap-2 rounded-pallas-sm bg-pallas-muted/40 px-3 py-2 text-sm min-[480px]:grid-cols-2">
+        <div className="min-w-0"><dt className="text-xs text-muted-foreground">长度倾向</dt><dd className="break-words font-medium">{data.summary.length}</dd></div>
+        <div className="min-w-0"><dt className="text-xs text-muted-foreground">回复节奏</dt><dd className="break-words font-medium">{data.summary.rhythm}</dd></div>
+      </dl>
+      <div className="grid min-w-0 gap-x-5 gap-y-3 xl:grid-cols-2">
+        <EvidenceFacts title="样本规模" facts={data.sampleGroup} />
+        <EvidenceFacts title="回复形态" facts={data.replyShape} />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        {data.summary.sample}{data.lowSample ? <><span aria-hidden> · </span><span>样本较少，画像仅供参考。</span></> : null}
+      </p>
     </div>
   );
 }
@@ -338,37 +365,7 @@ export default function GroupExpressionLearningCard() {
                           empty={!styleView}
                           emptyText="该群暂无回复习惯画像。"
                         >
-                          {styleView ? (
-                            <div className="space-y-2">
-                              <div className="rounded-pallas-md border bg-pallas-muted/20 p-3 text-sm leading-6">
-                                <p>
-                                  当前群的回复倾向<strong>{styleView.summary.length}</strong>，{styleView.summary.rhythm}；
-                                  {styleView.summary.sample}。
-                                </p>
-                                {styleView.lowSample ? (
-                                  <p className="mt-1 text-xs text-muted-foreground">样本较少，画像仅供参考。</p>
-                                ) : null}
-                              </div>
-                              <details className="rounded-pallas-md border px-3 py-2 text-sm">
-                                <summary className="cursor-pointer select-none font-medium">查看回复画像依据</summary>
-                                <p className="mt-2 text-xs text-muted-foreground">
-                                  统计窗口：近 {styleView.meta.windowHours} · 更新于 {styleView.meta.updatedAt}
-                                </p>
-                                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                                  <div className="space-y-1">
-                                    {styleView.sampleGroup.map(([label, value]) => (
-                                      <PairLine key={label} label={label} value={value} />
-                                    ))}
-                                  </div>
-                                  <div className="space-y-1">
-                                    {styleView.replyShape.map(([label, value]) => (
-                                      <PairLine key={label} label={label} value={value} />
-                                    ))}
-                                  </div>
-                                </div>
-                              </details>
-                            </div>
-                          ) : null}
+                          {styleView ? <CrossGroupReplyEvidence data={styleView} /> : null}
                         </StateBlock>
                       </section>
                     </div>

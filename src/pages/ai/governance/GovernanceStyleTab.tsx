@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
+import { Ban, ChevronDown, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
 import {
   fetchGroupStyleGovernance,
   fetchLlmRepeaterSemanticStyle,
@@ -99,22 +99,38 @@ function Kv({ label, title, children }: { label: string; title?: string; childre
   );
 }
 
-/** 迷你分布条：标签 + 占比条 + 数值。 */
-function DistList({ slices }: { slices: DistSlice[] }) {
+function EvidenceRows({ rows }: { rows: Array<[string, string]> }) {
   return (
-    <div className="space-y-1.5">
-      {slices.map((slice) => (
-        <div key={slice.label} className="flex items-center gap-2 text-sm">
-          <span className="w-[min(35%,7rem)] shrink-0 break-words text-muted-foreground">
-            {slice.label}
-          </span>
-          <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-pallas-muted">
-            <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.round(slice.ratio * 100)}%` }} />
-          </div>
-          <span className="shrink-0 tabular-nums">{slice.value}</span>
+    <dl className="ai-profile-evidence__rows">
+      {rows.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd>{value}</dd>
         </div>
       ))}
-    </div>
+    </dl>
+  );
+}
+
+function EvidenceDistribution({ title, slices }: { title: string; slices: DistSlice[] }) {
+  return (
+    <figure aria-label={title} className="ai-profile-evidence__distribution">
+      <figcaption className="text-xs font-medium">{title}</figcaption>
+      <div className="ai-profile-evidence__segments" aria-hidden="true">
+        {slices.map((slice, index) => (
+          <span key={slice.label} style={{ flexGrow: slice.ratio }} data-series={index % 4} />
+        ))}
+      </div>
+      <ul className="ai-profile-evidence__legend">
+        {slices.map((slice, index) => (
+          <li key={slice.label}>
+            <span aria-hidden="true" className="ai-reply-profile__dot" data-series={index % 4} />
+            <span>{slice.label}</span>
+            <strong className="tabular-nums">{slice.value} 次</strong>
+          </li>
+        ))}
+      </ul>
+    </figure>
   );
 }
 
@@ -429,86 +445,143 @@ function SemanticStyleExamplesView({
   );
 }
 
+/** The graphics are decorative; visible text exposes every value without relying on color. */
+function ReplyRhythmChart({ slices }: { slices: DistSlice[] }) {
+  const strongest = slices[0];
+  let offset = 0;
+  return (
+    <figure className="ai-reply-profile__figure" aria-label="回复节奏分布">
+      <figcaption className="space-y-1">
+        <h4 className="text-sm font-semibold">回复节奏</h4>
+        <p className="text-xs text-muted-foreground">样本里单条、多条等回复形态的占比</p>
+      </figcaption>
+      {strongest ? (
+        <div className="ai-reply-profile__rhythm">
+          <div className="ai-reply-profile__ring">
+            <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+              <circle cx="50" cy="50" r="42" fill="none" strokeWidth="9" className="ai-reply-profile__track" />
+              {slices.map((slice, i) => {
+                const start = offset;
+                offset += slice.ratio * 100;
+                return <circle key={slice.label} cx="50" cy="50" r="42" fill="none" strokeWidth="9" pathLength="100"
+                  strokeDasharray={`${slice.ratio * 100} 100`} strokeDashoffset={-start}
+                  transform="rotate(-90 50 50)" data-series={i % 4} className="ai-reply-profile__arc" />;
+              })}
+            </svg>
+            <span className="absolute inset-0 grid place-items-center text-lg font-semibold tabular-nums" aria-hidden="true">{strongest.value}</span>
+          </div>
+          <ul className="grid min-w-0 gap-2 text-sm" aria-label="各节奏占比">
+            {slices.map((slice, i) => (
+              <li key={slice.label} className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2">
+                <span data-series={i % 4} className="ai-reply-profile__dot" aria-hidden="true" />
+                <span className="break-words">{slice.label}</span>
+                <strong className="tabular-nums">{slice.value}</strong>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : <p className="ai-reply-profile__empty">还没有足够的节奏数据。</p>}
+    </figure>
+  );
+}
+
+function ReplyLengthChart({ median, long, preference }: { median: number; long: number; preference: string }) {
+  const rows = [
+    { id: "p50", label: "常见长度（P50）", value: median, series: 0 },
+    { id: "p90", label: "较长片段（P90）", value: long, series: 1 },
+  ].filter(({ value }) => Number.isFinite(value) && value > 0);
+  const max = Math.max(1, ...rows.map(({ value }) => value));
+  return (
+    <figure className="ai-reply-profile__figure" aria-label="回复片段字数">
+      <figcaption className="space-y-1">
+        <h4 className="text-sm font-semibold">回复长度</h4>
+        <p className="text-xs text-muted-foreground">每段回复的字数 · {preference}</p>
+      </figcaption>
+      {rows.length ? (
+        <dl className="grid gap-3 py-1">
+          {rows.map(({ id, label, value, series }) => (
+            <div key={id} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1.5 text-sm">
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="font-semibold tabular-nums">{value.toLocaleString()} 字</dd>
+              <div className="ai-reply-profile__bar col-span-2" aria-hidden="true">
+                <span data-series={series} style={{ width: `${(value / max) * 100}%` }} />
+              </div>
+            </div>
+          ))}
+        </dl>
+      ) : <p className="ai-reply-profile__empty">还没有可展示的片段字数。</p>}
+    </figure>
+  );
+}
+
 function GroupExpressionViewCard({
   data,
+  length,
   onOpenSamples,
 }: {
   data: GroupExpressionView;
+  length: { median: number; long: number };
   onOpenSamples: () => void;
 }) {
   const exampleSceneLabel = data.exampleScene ? sceneLabel(data.exampleScene) : "";
   return (
     <div className="space-y-3">
-      <section aria-label="画像概览" className="space-y-3 rounded-pallas-md border px-3 py-3 sm:px-4">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h3 className="text-sm font-semibold">本群回复倾向</h3>
-          <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
-        </div>
-        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-pallas-sm border bg-pallas-border sm:grid-cols-3">
-          {[
-            ["回复长度", data.summary.length],
-            ["回复节奏", data.summary.rhythm],
-            ["整理进度", data.summary.sample],
-          ].map(([label, value], index) => (
-            <div key={label} className={`min-w-0 bg-card px-3 py-2.5 ${index === 2 ? "col-span-2 sm:col-span-1" : ""}`}>
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-1 break-words text-sm font-semibold">{value}</dd>
-            </div>
-          ))}
-        </dl>
-        {data.rhythm.length > 0 ? (
-          <div className="space-y-1.5 pt-1" aria-label="节奏分布">
-            <h4 className="text-xs font-medium">单条与多条回复</h4>
-            <DistList slices={data.rhythm} />
+      <section aria-label="画像概览" className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <div className="space-y-1">
+            <h3 className="text-sm font-semibold">本群回复倾向</h3>
+            <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
           </div>
-        ) : null}
+          <Button type="button" size="sm" variant="outline" onClick={onOpenSamples}>浏览本群表达样本</Button>
+        </div>
+        <div className="ai-reply-profile__charts">
+          <ReplyRhythmChart slices={data.rhythm} />
+          <ReplyLengthChart {...length} preference={data.summary.length} />
+        </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
           {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论。" : "画像只提供措辞和节奏参考，不会覆盖 Bot 人设和本轮回复策略。"}
         </p>
       </section>
-      <details className="rounded-pallas-md border px-3 py-2 text-sm">
-        <summary className="cursor-pointer select-none font-medium">查看整理依据</summary>
-        <div className="mt-3 grid gap-3 lg:grid-cols-2">
-          <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="样本与活跃">
-            <h4 className="text-sm font-medium">样本与活跃</h4>
-            <div className="grid gap-1">
-              {data.sampleGroup.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
+      <details className="ai-profile-evidence">
+        <summary>
+          <span>查看整理依据</span>
+          <ChevronDown aria-hidden="true" className="size-4 text-muted-foreground" />
+        </summary>
+        <div className="ai-profile-evidence__body">
+          {data.evidenceHighlights.length ? (
+            <dl className="ai-profile-evidence__highlights" aria-label="样本概况">
+              {data.evidenceHighlights.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+          <div className="ai-profile-evidence__groups">
+            <section aria-label="采样范围">
+              <h4>采样范围</h4>
+              <EvidenceRows rows={data.evidenceSampling} />
+            </section>
+            <section aria-label="回复形态">
+              <h4>回复形态</h4>
+              <EvidenceRows rows={data.replyShape} />
+            </section>
+            <section aria-label="质量与过滤">
+              <h4>质量与过滤</h4>
+              <EvidenceRows rows={data.qualityGroup} />
+            </section>
+            <section aria-label="语义样例">
+              <h4>语义样例</h4>
+              <EvidenceRows rows={exampleSceneLabel ? [["场景", exampleSceneLabel], ...data.exampleGroup] : data.exampleGroup} />
+            </section>
+          </div>
+          {data.intensity.length || data.forms.length ? (
+            <div className="ai-profile-evidence__distributions">
+              {data.intensity.length ? <EvidenceDistribution title="语气强度" slices={data.intensity} /> : null}
+              {data.forms.length ? <EvidenceDistribution title="表达形式" slices={data.forms} /> : null}
             </div>
-          </section>
-          <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="回复形态">
-            <h4 className="text-sm font-medium">回复形态</h4>
-            <div className="grid gap-1">
-              {data.replyShape.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
-            </div>
-          </section>
-          <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="质量与过滤">
-            <h4 className="text-sm font-medium">质量与过滤</h4>
-            <div className="grid gap-1">
-              {data.qualityGroup.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
-            </div>
-          </section>
-          <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="语义样例摘要">
-            <div className="flex flex-wrap items-center justify-between gap-1">
-              <h4 className="text-sm font-medium">语义样例摘要</h4>
-              <Button type="button" size="sm" variant="ghost" onClick={onOpenSamples}>查看表达样本</Button>
-            </div>
-            {exampleSceneLabel ? <Kv label="场景">{exampleSceneLabel}</Kv> : null}
-            <div className="grid gap-1">
-              {data.exampleGroup.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
-            </div>
-            {data.intensity.length ? (
-              <div className="space-y-1.5 border-t pt-2" aria-label="语气强度分布">
-                <div className="text-xs text-muted-foreground">语气强度</div>
-                <DistList slices={data.intensity} />
-              </div>
-            ) : null}
-            {data.forms.length ? (
-              <div className="space-y-1.5 border-t pt-2" aria-label="形式分布">
-                <div className="text-xs text-muted-foreground">形式</div>
-                <DistList slices={data.forms} />
-              </div>
-            ) : null}
-          </section>
+          ) : null}
         </div>
       </details>
     </div>
@@ -828,7 +901,9 @@ export default function GovernanceStyleTab() {
                     <Kv label="回复时使用画像">{groupGovernanceQ.data?.injection_enabled === true ? "开启" : groupGovernanceQ.data?.injection_enabled === false ? "关闭" : "未确认"}</Kv>
                   </div>
                   <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="本群暂未形成完整画像，可先到「表达样本」查看已整理的接话。">
-                    {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} onOpenSamples={() => setView("results")} /> : null}
+                    {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)}
+                      length={{ median: completeProfile.reply_shape.segment_char_length_p50, long: completeProfile.reply_shape.segment_char_length_p90 }}
+                      onOpenSamples={() => setView("results")} /> : null}
                   </StateBlock>
                 </div>
               )}

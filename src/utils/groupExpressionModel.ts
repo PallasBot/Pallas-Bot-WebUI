@@ -16,6 +16,8 @@ export interface DistSlice {
 export interface GroupExpressionView {
   meta: { windowHours: string; updatedAt: string };
   sampleGroup: Pair[];
+  evidenceHighlights: Pair[];
+  evidenceSampling: Pair[];
   qualityGroup: Pair[];
   replyShape: Pair[];
   rhythm: DistSlice[];
@@ -106,6 +108,11 @@ function legacyView(legacy: LegacyGroupStyleProfile): GroupExpressionView {
       ["回答率（回复 / 消息）", percent(raw.local_answer_ratio)],
       ["活跃时段每小时消息", shown(raw.msgs_per_hour_active)],
     ],
+    evidenceHighlights: [],
+    evidenceSampling: [
+      ["观察窗口", `${shown(sample.window_hours, 0)} 小时`],
+      ["消息 / 回答", `${shown(sample.message_count, 0)} / ${shown(sample.answer_count, 0)}`],
+    ],
     qualityGroup: [["复读率", percent(raw.repeat_chain_rate)]],
     replyShape: [["平均 / P50 消息长度", `${shown(raw.avg_plain_len, 0)} / ${shown(raw.p50_plain_len, 0)}`]],
     rhythm: [],
@@ -148,6 +155,15 @@ export function groupExpressionView(
       ["活跃小时", shown(aggregate.active_hour_count, 0)],
       ["活跃时段每小时消息", shown(aggregate.messages_per_active_hour)],
     ],
+    evidenceHighlights: [
+      ["纳入样本", shown(aggregate.sample_count, 0)],
+      ["回答率", percent(aggregate.answer_ratio)],
+      ["活跃小时", shown(aggregate.active_hour_count, 0)],
+    ],
+    evidenceSampling: [
+      ["消息 / 回答", `${shown(aggregate.message_count, 0)} / ${shown(aggregate.answer_count, 0)}`],
+      ["每活跃小时消息", shown(aggregate.messages_per_active_hour)],
+    ],
     qualityGroup: [
       ["复读率", percent(aggregate.repetition_rate)],
       [
@@ -165,7 +181,7 @@ export function groupExpressionView(
           ? `约 ${shown(shape.segment_char_length_p50, 0)} 字`
           : `约 ${shown(shape.segment_char_length_p50, 0)} 字，偶尔到 ${shown(shape.segment_char_length_p90, 0)}`,
       ],
-      ["整条消息字数 P50 / P90", `${shown(aggregate.message_length?.p50, 0)} / ${shown(aggregate.message_length?.p90, 0)}`],
+      ["整条字数 P50 / P90", `${shown(aggregate.message_length?.p50, 0)} / ${shown(aggregate.message_length?.p90, 0)}`],
     ],
     rhythm,
     exampleScene: examples.scene || "",

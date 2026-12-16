@@ -8,7 +8,7 @@ import {
   updateJargonEntry,
 } from "@/api/fullConsole";
 import { axiosErrorDetail } from "@/api/http";
-import type { JargonCreateBody, JargonEntry, JargonStatus, JargonUpdateBody } from "@/api/pallasTypes";
+import type { JargonCreateBody, JargonEntry, JargonEvidence, JargonStatus, JargonUpdateBody } from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
@@ -81,6 +81,38 @@ function StatusSelect({
         <SelectItem value="rejected">已驳回</SelectItem>
       </SelectContent>
     </Select>
+  );
+}
+
+const JARGON_EVIDENCE_PREVIEW_COUNT = 5;
+
+export function JargonEvidenceList({ evidence, entryGroup }: { evidence: readonly JargonEvidence[]; entryGroup: number }) {
+  if (!evidence.length) return null;
+  const visibleEvidence = evidence.slice(-JARGON_EVIDENCE_PREVIEW_COUNT);
+  return (
+    <details className="mt-3 min-w-0 border-t pt-2 text-sm">
+      <summary className="cursor-pointer select-none font-medium text-pallas-foreground/90">
+        证据 {evidence.length} 条
+      </summary>
+      <div className="mt-2 space-y-2">
+        {visibleEvidence.length < evidence.length ? (
+          <p className="text-xs text-muted-foreground">显示最近载入的 {visibleEvidence.length} 条。</p>
+        ) : null}
+        <ul className="divide-y overflow-hidden rounded-pallas-md border" aria-label="聊天证据">
+          {visibleEvidence.map((item, index) => (
+            <li key={`${item.message_id}-${index}`} className="min-w-0 px-3 py-2.5">
+              <blockquote className="min-w-0 whitespace-pre-wrap break-words border-l-2 border-primary/50 pl-2.5 leading-relaxed [overflow-wrap:anywhere]">
+                {item.text || "（无文本）"}
+              </blockquote>
+              <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1 pl-3 text-xs text-muted-foreground">
+                <span className="break-all">群 {item.group_id || entryGroup}</span>
+                {item.message_id ? <span className="break-all">消息 {item.message_id}</span> : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </details>
   );
 }
 
@@ -380,24 +412,7 @@ export default function JargonReviewPanel() {
                       </Button>
                     </div>
                   </div>
-                  {entry.evidence?.length ? (
-                    <details className="mt-2 border-t pt-2 text-xs text-muted-foreground">
-                      <summary className="cursor-pointer select-none font-medium text-pallas-foreground/80">
-                        证据 {entry.evidence.length} 条
-                      </summary>
-                      <ul className="mt-2 space-y-1.5">
-                        {entry.evidence.slice(-5).map((evidence, index) => (
-                          <li key={`${evidence.message_id}-${index}`} className="break-words rounded bg-pallas-muted/30 px-2 py-1.5">
-                            {evidence.text || "（无文本）"}
-                            <span className="ml-2 text-muted-foreground/80">
-                              · 群 {evidence.group_id || entry.group_id}
-                              {evidence.message_id ? ` · 消息 ${evidence.message_id}` : ""}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    </details>
-                  ) : null}
+                  <JargonEvidenceList evidence={entry.evidence ?? []} entryGroup={entry.group_id} />
                 </article>
               ))}
             </div>

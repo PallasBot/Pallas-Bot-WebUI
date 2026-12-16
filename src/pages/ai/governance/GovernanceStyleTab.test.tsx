@@ -57,7 +57,7 @@ const fetchLlmPersonaGroupStyle = vi.fn().mockResolvedValue({
     bubble_count_p90: 3,
     segment_char_length_p50: 50,
     segment_char_length_p90: 120,
-    rhythm_distribution: { fast: 2 },
+    rhythm_distribution: { single: 3, multi: 1 },
   },
   examples_summary: {
     profile_ref: "p",
@@ -187,6 +187,10 @@ const createSharingGroup = vi.fn().mockResolvedValue({ ...sharingGroup, group_id
 const updateSharingGroup = vi.fn().mockResolvedValue({ ...sharingGroup, revision: 4 });
 const deleteSharingGroup = vi.fn().mockResolvedValue({ deleted: true, group_id: "sg-1" });
 
+vi.mock("@/api/stickerLabels", () => ({
+  fetchStickerLabelItems: vi.fn().mockResolvedValue({ items: [], has_more: false }),
+  fetchStickerLabelPreview: vi.fn(),
+}));
 vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
   fetchGroupStyleGovernance,
@@ -537,7 +541,15 @@ describe("GovernanceStyleTab", () => {
     await user.click(within(tabs).getByRole("tab", { name: "回复画像" }));
     expect(await screen.findByRole("heading", { name: "回复习惯画像" })).not.toBeNull();
     expect(await screen.findByRole("heading", { name: "本群回复倾向" })).not.toBeNull();
-    expect(screen.getByText("回复节奏")).not.toBeNull();
+    const rhythm = screen.getByRole("figure", { name: "回复节奏分布" });
+    const legend = within(rhythm).getByRole("list", { name: "各节奏占比" });
+    expect(legend.textContent).toContain("单条75%");
+    expect(legend.textContent).toContain("多条25%");
+    expect(rhythm.querySelectorAll(".ai-reply-profile__arc")).toHaveLength(2);
+    const length = screen.getByRole("figure", { name: "回复片段字数" });
+    expect(within(length).getByText("50 字")).not.toBeNull();
+    expect(within(length).getByText("120 字")).not.toBeNull();
+    expect(length.querySelectorAll(".ai-reply-profile__bar > span")[1]?.getAttribute("style")).toContain("100%");
     expect(screen.queryByRole("list", { name: "本群样本" })).toBeNull();
     expect(screen.getByRole("region", { name: "学习范围" })).toBe(scope);
     expect(screen.queryByRole("group", { name: "本群语义学习开关" })).toBeNull();
@@ -545,6 +557,42 @@ describe("GovernanceStyleTab", () => {
     expect(fetchGroupStyleGovernance).toHaveBeenCalledWith({ botId: 10001, groupId: 20002 });
     await user.click(screen.getByRole("button", { name: "调整学习设置" }));
     expect(await screen.findByRole("region", { name: "群风格画像" })).not.toBeNull();
+  });
+
+  it("expands evidence into key numbers, labeled details and sample distributions", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    await user.click(await screen.findByText("查看整理依据"));
+    const highlights = screen.getByLabelText("样本概况");
+    expect(highlights.tagName).toBe("DL");
+    expect(highlights.textContent).toContain("纳入样本10");
+    expect(highlights.textContent).toContain("回答率40.0%");
+    expect(within(screen.getByRole("region", { name: "采样范围" })).getByText("100 / 40")).not.toBeNull();
+    const forms = screen.getByRole("figure", { name: "表达形式" });
+    expect(forms.textContent).toContain("提问2 次");
+    expect(forms.querySelector(".ai-profile-evidence__segments")).not.toBeNull();
+  });
+
+  it("does not draw placeholder distributions and links back to this group's samples", async () => {
+    const user = userEvent.setup();
+    const current = await fetchLlmPersonaGroupStyle.getMockImplementation()?.();
+    fetchLlmPersonaGroupStyle.mockResolvedValueOnce({
+      ...current,
+      reply_shape: { length_pref: "any", segment_char_length_p50: 0, rhythm_distribution: {} },
+    });
+    renderRoute(fullScope);
+    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    expect(await screen.findByText("还没有足够的节奏数据。")).not.toBeNull();
+    expect(screen.getByText("还没有可展示的片段字数。")).not.toBeNull();
+    expect(screen.getByText(/样本较少/)).not.toBeNull();
+    expect(screen.getByRole("figure", { name: "回复节奏分布" }).querySelector("svg")).toBeNull();
+    expect(screen.getByRole("figure", { name: "回复片段字数" }).querySelector(".ai-reply-profile__bar")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "浏览本群表达样本" }));
+    expect(await screen.findByRole("list", { name: "本群样本" })).not.toBeNull();
+    expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledWith({
+      botId: 10001, groupId: 20002, scene: "group_chat", limit: 20,
+    });
   });
 
   it("keeps actual semantic samples visible when the group profile fails", async () => {
