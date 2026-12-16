@@ -37,7 +37,7 @@ import {
   getBotRestartSession,
   subscribeBotRestartSession,
 } from "@/state/botRestartSession";
-import { readSidebarCollapsed, writeSidebarCollapsed } from "@/theme/applyShellTheme";
+import { readSidebarCollapsed, subscribeSidebarCollapsed, writeSidebarCollapsed } from "@/theme/applyShellTheme";
 import { PALLAS_SHELL_EXTERNAL_LINKS } from "@/utils/pallasExternalLinks";
 import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
@@ -281,7 +281,8 @@ export default function AppShell() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const isNarrow = useIsShellNarrow();
-  const [collapsed, setCollapsed] = useState(() => readSidebarCollapsed());
+  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
+  useEffect(() => subscribeSidebarCollapsed(() => setCollapsed(readSidebarCollapsed())), []);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);

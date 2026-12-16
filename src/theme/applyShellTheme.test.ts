@@ -1,0 +1,44 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { PREFS_DEFAULTS, readPrefs, readSidebarCollapsed, subscribeSidebarCollapsed, writePrefs, writeSidebarCollapsed } from "./applyShellTheme";
+
+const storageKey = "pallas_console_prefs_v1";
+
+beforeEach(() => {
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false })));
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  document.documentElement.removeAttribute("style");
+});
+
+it("keeps browser-only settings and unrelated preferences when resetting appearance", () => {
+  localStorage.setItem(storageKey, JSON.stringify({ tablePageSize: 24 }));
+  writePrefs({ theme: "dark", uiPreset: "gs", showUpdateChangelog: false, sidebarCollapsed: true });
+  writePrefs({ theme: PREFS_DEFAULTS.theme, uiPreset: PREFS_DEFAULTS.uiPreset });
+  expect(readPrefs()).toMatchObject({ theme: "system", uiPreset: "shadcn", showUpdateChangelog: false, sidebarCollapsed: true });
+  expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}").tablePageSize).toBe(24);
+});
+
+it("notifies sidebar listeners only after a sidebar preference changes", () => {
+  const onChange = vi.fn(readSidebarCollapsed);
+  const unsubscribe = subscribeSidebarCollapsed(onChange);
+  writePrefs({ theme: "dark" });
+  writeSidebarCollapsed(false);
+  expect(onChange).not.toHaveBeenCalled();
+  writePrefs({ sidebarCollapsed: true });
+  expect(onChange).toHaveBeenCalledTimes(1);
+  expect(onChange.mock.results[0]?.value).toBe(true);
+  unsubscribe();
+  writeSidebarCollapsed(false);
+  expect(onChange).toHaveBeenCalledTimes(1);
+});
+
+it("allows the radius preset to reset a manual value in its own range", () => {
+  writePrefs({ controlRadius: 20 });
+  expect(readPrefs()).toMatchObject({ controlRadius: 20, radius: "round" });
+  writePrefs({ radius: "round" });
+  expect(readPrefs()).toMatchObject({ controlRadius: 16, radius: "round" });
+});

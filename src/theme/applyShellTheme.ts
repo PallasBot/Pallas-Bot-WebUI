@@ -3,6 +3,7 @@
  */
 
 const STORAGE_KEY = "pallas_console_prefs_v1";
+const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type RadiusMode = "tight" | "default" | "round";
@@ -144,6 +145,9 @@ export function writePrefs(patch: Partial<PrefsSlice>): PrefsSlice {
     /* ignore */
   }
   applyShellTheme();
+  if (patch.sidebarCollapsed !== undefined && cur.sidebarCollapsed !== readSidebarCollapsed()) {
+    window.dispatchEvent(new Event(SIDEBAR_PREF_EVENT));
+  }
   return next;
 }
 
@@ -162,6 +166,11 @@ export function readSidebarCollapsed(): boolean {
 
 export function writeSidebarCollapsed(collapsed: boolean): void {
   writePrefs({ sidebarCollapsed: collapsed });
+}
+
+export function subscribeSidebarCollapsed(onChange: () => void): () => void {
+  window.addEventListener(SIDEBAR_PREF_EVENT, onChange);
+  return () => window.removeEventListener(SIDEBAR_PREF_EVENT, onChange);
 }
 
 function applyRadiusCssVars(el: HTMLElement, controlPx: number): void {
