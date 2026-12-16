@@ -1,6 +1,6 @@
 import {
   BookOpen, Brain, ChartNoAxesCombined, ClipboardList, Gauge, GitBranch, GraduationCap,
-  LayoutDashboard, ListTodo, MessagesSquare, Search, Server, UserRound, Wrench,
+  LayoutDashboard, ListTodo, MessagesSquare, Search, Server, Smile, UserRound, Wrench,
 } from "lucide-react";
 import type { MainNavItem } from "@/config/mainNav";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
@@ -17,6 +17,7 @@ export const AI_WORKSPACE_ITEMS: MainNavItem[] = [
   { to: "/ai/config/dialogue?panel=arknights", label: "知识库与语料", section: "能力配置", icon: BookOpen },
   { to: "/ai/learning", label: "学习", section: "学习与记忆", icon: GraduationCap },
   { to: "/ai/memory", label: "记忆", section: "学习与记忆", icon: Brain },
+  { to: "/ai/sticker-labels", label: "表情标注", section: "学习与记忆", icon: Smile },
   { to: "/ai/overview", label: "运行概览", section: "AI 观测", icon: LayoutDashboard },
   { to: "/ai/statistics", label: "用量统计", section: "AI 观测", icon: ChartNoAxesCombined },
   { to: "/ai/session", label: "会话记录", section: "AI 观测", icon: MessagesSquare },
@@ -97,7 +98,7 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
 /** 在学习、记忆、治理与观测间保留实例/群；不带走上个页面的视图筛选。 */
 export function aiWorkspaceLink(to: string, pathname: string, search: string): string {
   const scoped = (path: string) => aiObservationSectionFromPath(path) !== null
-    || ["/ai/governance", "/ai/diagnostics", "/ai/learning", "/ai/memory", "/ai/config/persona"].includes(path.replace(/\/$/, ""));
+    || ["/ai/governance", "/ai/diagnostics", "/ai/learning", "/ai/memory", "/ai/sticker-labels", "/ai/config/persona"].includes(path.replace(/\/$/, ""));
   const [targetPath, targetSearch = ""] = to.split("?", 2);
   if (!scoped(targetPath) || !scoped(pathname)) return to;
   const source = new URLSearchParams(search);

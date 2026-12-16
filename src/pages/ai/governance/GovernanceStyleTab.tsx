@@ -4,10 +4,8 @@ import { Ban, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-
 import {
   fetchGroupStyleGovernance,
   fetchLlmRepeaterSemanticStyle,
-  fetchLlmStickerLabelOverview,
   postGroupStyleGovernanceManage,
   postLlmRepeaterSemanticStyleManage,
-  postLlmStickerLabelManage,
 } from "@/api/console";
 import {
   fetchLlmPersonaExport,
@@ -17,8 +15,6 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import type {
   GroupStyleGovernanceData,
-  LlmStickerLabelManageRequest,
-  LlmStickerLabelOverviewData,
   SemanticStyleExamplesData,
   SemanticStyleQualityData,
   SemanticStyleStatusData,
@@ -79,11 +75,6 @@ function num(value: unknown, fallback = 0): number {
 }
 
 /** 千分位整数，用于统计数字。 */
-function fmtInt(value: unknown): string {
-  const n = Number(value);
-  return Number.isFinite(n) ? n.toLocaleString() : "—";
-}
-
 function fmtTime(unix: unknown): string {
   const n = Number(unix);
   if (!Number.isFinite(n) || n <= 0) return "—";
@@ -440,33 +431,41 @@ function SemanticStyleExamplesView({
 
 function GroupExpressionViewCard({
   data,
+  onOpenSamples,
 }: {
   data: GroupExpressionView;
+  onOpenSamples: () => void;
 }) {
   const exampleSceneLabel = data.exampleScene ? sceneLabel(data.exampleScene) : "";
   return (
     <div className="space-y-3">
-      <div className="rounded-pallas-md border px-3 py-3 sm:px-4">
+      <section aria-label="画像概览" className="space-y-3 rounded-pallas-md border px-3 py-3 sm:px-4">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h4 className="text-sm font-semibold">本群回复倾向</h4>
+          <h3 className="text-sm font-semibold">本群回复倾向</h3>
           <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
         </div>
-        <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+        <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-pallas-sm border bg-pallas-border sm:grid-cols-3">
           {[
             ["回复长度", data.summary.length],
             ["回复节奏", data.summary.rhythm],
             ["整理进度", data.summary.sample],
-          ].map(([label, value]) => (
-            <div key={label} className="min-w-0 rounded-pallas-sm bg-muted/55 px-3 py-2">
+          ].map(([label, value], index) => (
+            <div key={label} className={`min-w-0 bg-card px-3 py-2.5 ${index === 2 ? "col-span-2 sm:col-span-1" : ""}`}>
               <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
+              <dd className="mt-1 break-words text-sm font-semibold">{value}</dd>
             </div>
           ))}
         </dl>
-        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论。" : "这些倾向只作为措辞参考，不会覆盖 Bot 人设和本轮回复策略。"}
+        {data.rhythm.length > 0 ? (
+          <div className="space-y-1.5 pt-1" aria-label="节奏分布">
+            <h4 className="text-xs font-medium">单条与多条回复</h4>
+            <DistList slices={data.rhythm} />
+          </div>
+        ) : null}
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论。" : "画像只提供措辞和节奏参考，不会覆盖 Bot 人设和本轮回复策略。"}
         </p>
-      </div>
+      </section>
       <details className="rounded-pallas-md border px-3 py-2 text-sm">
         <summary className="cursor-pointer select-none font-medium">查看整理依据</summary>
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
@@ -481,12 +480,6 @@ function GroupExpressionViewCard({
             <div className="grid gap-1">
               {data.replyShape.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
             </div>
-            {data.rhythm.length ? (
-              <div className="space-y-1.5 border-t pt-2" aria-label="节奏分布">
-                <div className="text-xs text-muted-foreground">节奏</div>
-                <DistList slices={data.rhythm} />
-              </div>
-            ) : null}
           </section>
           <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="质量与过滤">
             <h4 className="text-sm font-medium">质量与过滤</h4>
@@ -495,7 +488,10 @@ function GroupExpressionViewCard({
             </div>
           </section>
           <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="语义样例摘要">
-            <h4 className="text-sm font-medium">语义样例摘要</h4>
+            <div className="flex flex-wrap items-center justify-between gap-1">
+              <h4 className="text-sm font-medium">语义样例摘要</h4>
+              <Button type="button" size="sm" variant="ghost" onClick={onOpenSamples}>查看表达样本</Button>
+            </div>
             {exampleSceneLabel ? <Kv label="场景">{exampleSceneLabel}</Kv> : null}
             <div className="grid gap-1">
               {data.exampleGroup.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
@@ -515,112 +511,6 @@ function GroupExpressionViewCard({
           </section>
         </div>
       </details>
-    </div>
-  );
-}
-
-function StickerLabelCard({
-  data,
-  busy,
-  onManage,
-}: {
-  data: LlmStickerLabelOverviewData;
-  busy: boolean;
-  onManage: (action: LlmStickerLabelManageRequest) => void;
-}) {
-  const labels = data.labels;
-  const jobs = data.jobs;
-  const total = num(labels.total);
-  const sticker = num(labels.sticker);
-  const notSticker = num(labels.not_sticker);
-  const denom = sticker + notSticker;
-  const stickerPct = denom > 0 ? Math.round((sticker / denom) * 100) : 0;
-  const vlmAvoid = num(data.vlm_refine_avoided);
-  const vlmActual = num(data.vlm_refine_actual);
-  const vlmDenom = vlmAvoid + vlmActual;
-  const vlmAvoidPct = vlmDenom > 0 ? Math.round((vlmAvoid / vlmDenom) * 100) : 0;
-  const hasIssue =
-    num(labels.low_confidence) > 0 || num(jobs.pending) > 0 || num(jobs.failed) > 0 || data.label_circuit_open;
-
-  return (
-    <div className="space-y-3">
-      <div className="space-y-2 rounded-pallas-md border p-3">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-xl font-semibold leading-none tabular-nums">{fmtInt(total)}</span>
-          <span className="text-sm text-muted-foreground">已标注</span>
-          <span className="ml-auto text-sm text-muted-foreground tabular-nums">表情占 {stickerPct}%</span>
-        </div>
-        <div className="flex h-1.5 overflow-hidden rounded-full bg-pallas-muted" aria-hidden="true">
-          <div className="bg-primary" style={{ width: `${stickerPct}%` }} />
-          <div className="bg-muted-foreground/40" style={{ width: `${Math.max(100 - stickerPct, 0)}%` }} />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">表情 {fmtInt(sticker)}</span>
-          <span className="text-xs text-muted-foreground">非表情 {fmtInt(notSticker)}</span>
-          {num(labels.low_confidence) > 0 ? <Badge variant="warn">低置信 {fmtInt(labels.low_confidence)}</Badge> : null}
-          {num(jobs.pending) > 0 ? <Badge variant="pending">待处理 {fmtInt(jobs.pending)}</Badge> : null}
-          {num(jobs.failed) > 0 ? <Badge variant="destructive">失败 {fmtInt(jobs.failed)}</Badge> : null}
-          {data.label_circuit_open ? <Badge variant="warn">标签熔断中</Badge> : null}
-          {data.lazy_labels_paused ? <span className="text-xs text-muted-foreground">按需标注已暂停</span> : null}
-          {!hasIssue ? <span className="text-xs text-muted-foreground">无低置信、待处理与失败任务</span> : null}
-        </div>
-      </div>
-      <details className="rounded-pallas-md border px-3 py-2 text-sm">
-        <summary className="cursor-pointer select-none text-muted-foreground">详细统计</summary>
-        <div className="mt-2 grid gap-x-5 gap-y-3 sm:grid-cols-3">
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">标注质量</div>
-            <Kv label="低置信" title="置信度较低、可能需要复核的标签">{fmtInt(labels.low_confidence)}</Kv>
-            <Kv label="标签版本" title="每次全量重排后递增">v{fmtInt(labels.current_version)}</Kv>
-          </div>
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">任务</div>
-            <Kv label="待处理">{fmtInt(jobs.pending)}</Kv>
-            <Kv label="失败">{fmtInt(jobs.failed)}</Kv>
-          </div>
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">视觉精修</div>
-            <Kv label="避免 / 实际" title="避免 = 本地直接判定，未调用视觉模型；实际 = 真实调用次数">
-              {`${fmtInt(vlmAvoid)} / ${fmtInt(vlmActual)}`}
-            </Kv>
-            {vlmDenom > 0 ? (
-              <>
-                <div className="flex h-1.5 overflow-hidden rounded-full bg-pallas-muted" aria-hidden="true">
-                  <div className="bg-primary" style={{ width: `${vlmAvoidPct}%` }} />
-                  <div className="bg-muted-foreground/40" style={{ width: `${100 - vlmAvoidPct}%` }} />
-                </div>
-                <p className="text-xs text-muted-foreground">避免率 {vlmAvoidPct}%</p>
-              </>
-            ) : null}
-            <Kv label="发送命中" title="带表情标签发送的命中次数">{fmtInt(data.send_hits)}</Kv>
-          </div>
-        </div>
-      </details>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy} onClick={() => onManage({ action: "requeue" })}>
-          重新处理陈旧标签
-        </Button>
-        <Button size="sm" variant={data.lazy_labels_paused ? "default" : "outline"} icon={Ban} disabled={busy} onClick={() => onManage({ action: "pause", paused: !data.lazy_labels_paused })}>
-          {data.lazy_labels_paused ? "恢复按需标注" : "暂停按需标注"}
-        </Button>
-      </div>
-      {jobs.recent_errors?.length ? (
-        <details className="rounded-pallas-md border border-destructive/30 px-3 py-2 text-sm">
-          <summary className="cursor-pointer select-none text-destructive">最近失败：{jobs.recent_errors.length} 条</summary>
-          <div className="mt-2 space-y-1.5">
-            {jobs.recent_errors.slice(0, 3).map((error) => (
-              <div key={error.job_id} className="rounded-pallas-md bg-pallas-muted/30 px-2.5 py-1.5">
-                <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="min-w-0 truncate">{error.job_id}</span>
-                  <span className="shrink-0 tabular-nums">{fmtTime(error.created_at)}</span>
-                </div>
-                <p className="mt-0.5 break-words text-destructive">{error.error}</p>
-                <p className="text-xs text-muted-foreground">状态：{error.state}</p>
-              </div>
-            ))}
-          </div>
-        </details>
-      ) : null}
     </div>
   );
 }
@@ -722,7 +612,7 @@ function ExportCard({
   );
 }
 
-/** 群风格与语义 tab：群级风格治理 + 全局表情标签 / 人设导出。 */
+/** 学习工作区：表达样本、群画像与学习设置。 */
 export default function GovernanceStyleTab() {
   const qc = useQueryClient();
   const { scope } = useAiGovernanceScope();
@@ -730,7 +620,6 @@ export default function GovernanceStyleTab() {
   const [semanticQuality, setSemanticQuality] = useState<ScopedSemanticStyleQuality | null>(null);
   const [view, setView] = useState<LearningView>("results");
   const [clearTarget, setClearTarget] = useState<{ kind: ClearKind; scopeKey: string } | null>(null);
-  const [stickerOpen, setStickerOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const debouncedPlainText = useDebouncedValue(plainText);
 
@@ -759,18 +648,13 @@ export default function GovernanceStyleTab() {
   });
   const semanticQ = useQuery({
     queryKey: ["llm-repeater-semantic-style", bot, group],
-    enabled: groupReady && (view === "results" || view === "profile" || view === "settings"),
+    enabled: groupReady && (view === "results" || view === "settings"),
     queryFn: () => fetchLlmRepeaterSemanticStyle({ botId: bot, groupId: group as number, scene: "group_chat" }),
   });
   const groupGovernanceQ = useQuery({
     queryKey: ["llm-group-style-governance", bot, group],
-    enabled: groupReady && view === "settings",
+    enabled: groupReady && (view === "profile" || view === "settings"),
     queryFn: () => fetchGroupStyleGovernance({ botId: bot, groupId: group as number }),
-  });
-  const stickerLabelQ = useQuery({
-    queryKey: ["llm-sticker-label-overview"],
-    enabled: maintenance && stickerOpen,
-    queryFn: () => fetchLlmStickerLabelOverview(),
   });
   const exportQ = useQuery({
     queryKey: ["llm-persona-export", bot, group, debouncedPlainText],
@@ -861,15 +745,6 @@ export default function GovernanceStyleTab() {
     },
     onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
   });
-  const stickerLabelMut = useMutation({
-    mutationFn: postLlmStickerLabelManage,
-    onSuccess: async () => {
-      pushConsoleToast("表情标签维护已提交", "ok");
-      await qc.invalidateQueries({ queryKey: ["llm-sticker-label-overview"] });
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
-
   /** 确认框内二选一：清空后继续学习，或清空并暂停学习。 */
   const runClear = (continueLearning: boolean) => {
     if (activeClear == null) return;
@@ -901,7 +776,7 @@ export default function GovernanceStyleTab() {
     <section aria-label="学习范围">
       <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
         <AiGovernanceScopeFields />
-        {groupReady && (view === "results" || view === "profile" || view === "settings") ? (
+        {groupReady && view === "results" ? (
           <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
             <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
               pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
@@ -937,14 +812,25 @@ export default function GovernanceStyleTab() {
         <TabsContent value="profile" className="mt-3">
           <Card className="shadow-none">
             <CardHeader>
-              <CardTitle className="text-base">回复习惯画像</CardTitle>
-              <CardDescription>查看牛牛从所选群聊归纳出的回复长度、节奏和措辞习惯。</CardDescription>
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="space-y-1">
+                  <CardTitle className="text-base">回复习惯画像</CardTitle>
+                  <CardDescription>看牛牛学到了怎样接话，以及这份画像是否会被用在回复中。</CardDescription>
+                </div>
+                {groupReady ? <Button type="button" size="sm" variant="outline" onClick={() => setView("settings")}>调整学习设置</Button> : null}
+              </div>
             </CardHeader>
             <CardContent>
               {!groupReady ? <AiScopeHint>请选择 Bot 和群号，再查看本群的回复画像。</AiScopeHint> : (
-                <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="本群暂未形成完整画像，可先到「表达样本」查看已整理的接话。">
-                  {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} /> : null}
-                </StateBlock>
+                <div className="space-y-3">
+                  <div aria-label="画像使用状态" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                    <Kv label="采集样本">{groupGovernanceQ.data?.collection_enabled === true ? "开启" : groupGovernanceQ.data?.collection_enabled === false ? "关闭" : "未确认"}</Kv>
+                    <Kv label="回复时使用画像">{groupGovernanceQ.data?.injection_enabled === true ? "开启" : groupGovernanceQ.data?.injection_enabled === false ? "关闭" : "未确认"}</Kv>
+                  </div>
+                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="本群暂未形成完整画像，可先到「表达样本」查看已整理的接话。">
+                    {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} onOpenSamples={() => setView("results")} /> : null}
+                  </StateBlock>
+                </div>
               )}
             </CardContent>
           </Card>
@@ -991,31 +877,6 @@ export default function GovernanceStyleTab() {
           <SharingGroupsPanel />
         </TabsContent>
         <TabsContent value="maintenance" className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">表情标签全局共用；人设导出按 Bot 管理。</p>
-          <Card>
-            <CardHeader>
-              <div className="flex flex-wrap items-center gap-2">
-                <CardTitle className="text-base">全局表情标签</CardTitle>
-                <span className="text-xs text-muted-foreground">不随 Bot 切换</span>
-                <CollapseToggle open={stickerOpen} onToggle={() => setStickerOpen((v) => !v)} label="全局表情标签" />
-              </div>
-              <CardDescription>查看表情缓存状态，必要时将陈旧标签加入处理队列。</CardDescription>
-            </CardHeader>
-            {stickerOpen ? (
-              <CardContent>
-                <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error} empty={!stickerLabelQ.data}
-                  emptyText="暂无表情标签数据。">
-                  {stickerLabelQ.data ? (
-                    <StickerLabelCard
-                      data={stickerLabelQ.data}
-                      busy={stickerLabelMut.isPending}
-                      onManage={(action) => void stickerLabelMut.mutate(action)}
-                    />
-                  ) : null}
-                </StateBlock>
-              </CardContent>
-            ) : null}
-          </Card>
           {!botReady ? <AiScopeHint>选择 Bot 后可导出人设。</AiScopeHint> : (
             <section className="space-y-3" aria-label="当前 Bot 维护">
               <Card>

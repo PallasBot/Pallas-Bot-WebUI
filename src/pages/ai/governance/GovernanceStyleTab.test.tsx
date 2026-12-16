@@ -251,14 +251,14 @@ describe("GovernanceStyleTab", () => {
     vi.clearAllMocks();
   });
 
-  it("keeps group cards hidden and global cards available when only a Bot is set", async () => {
+  it("keeps group cards hidden and Bot export available when only a Bot is set", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
     expect(await screen.findByText("请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。", {}, { timeout: 5000 })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: "其他维护" }));
-    expect(await screen.findByRole("heading", { name: "全局表情标签" })).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "场景正反例" })).toBeNull();
     expect(screen.getByRole("heading", { name: "人设导出" })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "群风格" })).toBeNull();
@@ -269,28 +269,21 @@ describe("GovernanceStyleTab", () => {
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
   });
 
-  it("loads global maintenance without a Bot while leaving Bot tools unavailable", async () => {
-    const user = userEvent.setup();
-    renderRoute("/ai/learning");
-    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
-    expect(await screen.findByRole("heading", { name: "全局表情标签" })).not.toBeNull();
-    expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("button", { name: "展开全局表情标签" }));
-    await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
-    expect(screen.queryByRole("region", { name: "当前 Bot 维护" })).toBeNull();
+  it("loads global emoji labeling directly without requiring Bot or group", async () => {
+    renderRoute("/ai/sticker-labels");
+    expect(await screen.findByRole("heading", { name: "表情标注" })).not.toBeNull();
+    expect(await screen.findByText("表情占 50%")).not.toBeNull();
+    expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1);
+    expect(fetchGroupStyleGovernance).not.toHaveBeenCalled();
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
   });
 
-  it("does not load global labels until the maintenance disclosure is opened", async () => {
+  it("only loads Bot export when its maintenance disclosure is opened", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
-    await screen.findByText("请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。");
+    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
     expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
-    await user.click(screen.getByRole("tab", { name: "其他维护" }));
-    expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
-    await user.click(await screen.findByRole("button", { name: "展开全局表情标签" }));
-    await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "展开人设导出" }));
@@ -506,20 +499,16 @@ describe("GovernanceStyleTab", () => {
 
   it("submits sticker label requeue and pause actions", async () => {
     const user = userEvent.setup();
-    renderRoute(botOnlyScope);
+    renderRoute("/ai/sticker-labels");
 
-    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
-    await user.click(await screen.findByRole("button", { name: "展开全局表情标签" }));
-    await user.click(await screen.findByRole("button", { name: "重新处理陈旧标签" }));
+    await user.click(await screen.findByRole("button", { name: "重新排队过期标签" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "requeue" },
-      expect.anything(),
     ));
 
     await user.click(await screen.findByRole("button", { name: "暂停按需标注" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "pause", paused: true },
-      expect.anything(),
     ));
   });
 
@@ -551,6 +540,11 @@ describe("GovernanceStyleTab", () => {
     expect(screen.getByText("回复节奏")).not.toBeNull();
     expect(screen.queryByRole("list", { name: "本群样本" })).toBeNull();
     expect(screen.getByRole("region", { name: "学习范围" })).toBe(scope);
+    expect(screen.queryByRole("group", { name: "本群语义学习开关" })).toBeNull();
+    await waitFor(() => expect(screen.getByText("回复时使用画像").parentElement?.textContent).toContain("开启"));
+    expect(fetchGroupStyleGovernance).toHaveBeenCalledWith({ botId: 10001, groupId: 20002 });
+    await user.click(screen.getByRole("button", { name: "调整学习设置" }));
+    expect(await screen.findByRole("region", { name: "群风格画像" })).not.toBeNull();
   });
 
   it("keeps actual semantic samples visible when the group profile fails", async () => {

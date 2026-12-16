@@ -30,3 +30,11 @@ describe("AI workspace sections", () => {
       .toBe("/ai/memory?view=people&bot=10001&group=20002");
   });
 });
+
+it("adds emoji labeling to the AI workspace without losing group context on return", () => {
+  expect(activeAiWorkspaceItem("/ai/sticker-labels", "")?.label).toBe("表情标注");
+  const url = aiWorkspaceLink("/ai/sticker-labels", "/ai/learning", "?bot=10001&group=20002");
+  expect(url).toBe("/ai/sticker-labels?bot=10001&group=20002");
+  expect(aiWorkspaceLink("/ai/learning", "/ai/sticker-labels", new URL(url, "https://example.invalid").search))
+    .toBe("/ai/learning?bot=10001&group=20002");
+});

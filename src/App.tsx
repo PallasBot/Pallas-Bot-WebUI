@@ -28,6 +28,7 @@ const UpdatePage = lazy(() => import("@/pages/UpdatePage"));
 const AiConfigPage = lazy(() => import("@/pages/ai/AiConfigPage"));
 const MediaPage = lazy(() => import("@/pages/media/MediaPage"));
 const AiGovernancePage = lazy(() => import("@/pages/ai/governance/AiGovernancePage"));
+const AiStickerLabelsPage = lazy(() => import("@/pages/ai/AiStickerLabelsPage"));
 const AiGrowthWorkspace = lazy(() => import("@/pages/ai/AiGrowthWorkspace"));
 const AiHistoryPage = lazy(() => import("@/pages/ai/AiHistoryPage"));
 const AiLayout = lazy(() => import("@/pages/ai/AiLayout"));
@@ -125,6 +126,7 @@ export default function App() {
         <Route path="ai" element={<AiLayout />}>
           <Route path="governance" element={<AiLegacyGovernanceRedirect />} />
           <Route path="diagnostics" element={<AiGovernancePage />} />
+          <Route path="sticker-labels" element={<AiStickerLabelsPage />} />
           <Route path="learning" element={<AiGrowthWorkspace kind="learning" />} />
           <Route path="memory" element={<AiGrowthWorkspace kind="memory" />} />
           <Route path="people" element={<AiLegacyGovernanceRedirect people />} />
