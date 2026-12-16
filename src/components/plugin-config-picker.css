@@ -68,3 +68,49 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
     min-width: 44px;
   }
 }
+
+.plugin-config-dialog .plugin-config-dialog__savebar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  justify-content: stretch;
+}
+
+.plugin-config-dialog__save-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.plugin-config-dialog__save-state {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.plugin-config-dialog__save-state:empty {
+  display: none;
+}
+
+.plugin-config-dialog__save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-inline-start: auto;
+}
+
+.plugin-config-dialog__save-feedback > p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.plugin-config-dialog__draft-link {
+  min-height: 30px;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

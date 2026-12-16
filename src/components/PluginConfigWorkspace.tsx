@@ -2,6 +2,7 @@ import {
   forwardRef,
   useEffect,
   useImperativeHandle,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -169,6 +170,7 @@ function collectDrawPluginValues(
 export type PluginConfigWorkspaceHandle = {
   save: () => Promise<void>;
   runConfigCheck: () => Promise<void>;
+  openDraft: (source: "form" | "raw") => void;
   getFieldValue: (fieldName: string) => string;
   setFieldValue: (fieldName: string, value: string) => void;
   dirty: boolean;
@@ -178,11 +180,13 @@ export type PluginConfigWorkspaceHandle = {
   loading: boolean;
   hasData: boolean;
   supportsConfigCheck: boolean;
+  inactiveDraft?: "form" | "raw";
+  feedback?: { message: string; failed: boolean };
 };
 
 export type PluginConfigWorkspaceStatus = Omit<
   PluginConfigWorkspaceHandle,
-  "save" | "runConfigCheck" | "getFieldValue" | "setFieldValue"
+  "save" | "runConfigCheck" | "openDraft" | "getFieldValue" | "setFieldValue"
 >;
 
 type Props = {
@@ -293,6 +297,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const [rawBaseline, setRawBaseline] = useState("");
   const [rawReady, setRawReady] = useState(false);
   const [checking, setChecking] = useState(false);
+  const runningAction = useRef(false);
   const [checkErr, setCheckErr] = useState("");
   const [checkLines, setCheckLines] = useState<string[]>([]);
   const [saveFeedback, setSaveFeedback] = useState<{
@@ -494,7 +499,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     onSuccess: async (response, snapshot) => {
       const result = configApplicationMessage(response, "配置已保存");
       setSaveError(null);
-      pushConsoleToast(result.message, result.failed ? "err" : "ok");
+      if (!isDialog) pushConsoleToast(result.message, result.failed ? "err" : "ok");
       const nextBaseline = JSON.stringify(snapshot);
       formBaselineRef.current = nextBaseline;
       setFormBaseline(nextBaseline);
@@ -521,7 +526,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         snapshot: JSON.stringify(fieldValuesRef.current),
         message: message.includes("草稿仍保留") ? message : `${message}；草稿仍保留`,
       });
-      pushConsoleToast(message, "err");
+      if (!isDialog) pushConsoleToast(message, "err");
     },
   });
 
@@ -555,7 +560,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     onSuccess: async (response, snapshot) => {
       const result = configApplicationMessage(response, "原始配置已保存");
       setSaveError(null);
-      pushConsoleToast(result.message, result.failed ? "err" : "ok");
+      if (!isDialog) pushConsoleToast(result.message, result.failed ? "err" : "ok");
       rawBaselineRef.current = snapshot;
       setRawBaseline(snapshot);
       await Promise.all([
@@ -578,7 +583,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         snapshot: rawRef.current,
         message: message.includes("草稿仍保留") ? message : `${message}；草稿仍保留`,
       });
-      pushConsoleToast(message, "err");
+      if (!isDialog) pushConsoleToast(message, "err");
     },
   });
 
@@ -588,7 +593,16 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const formDirty = formReady && JSON.stringify(fieldValues) !== formBaseline;
   const rawDirty = rawReady && raw !== rawBaseline;
   const dirty = formDirty || (canUseRaw && rawDirty);
-  const saveDirty = editorMode === "raw" ? rawDirty : formDirty;
+  const activeEditor = detailTab === "config";
+  const saveDirty = activeEditor && (editorMode === "raw" ? rawDirty : formDirty);
+  const inactiveDraft: PluginConfigWorkspaceStatus["inactiveDraft"] = dirty && !saveDirty
+    ? rawDirty && (editorMode === "raw" || !formDirty) ? "raw" : "form"
+    : undefined;
+  const feedback = useMemo(() => {
+    if (saveError?.pluginName === name) return { message: saveError.message, failed: true };
+    if (saveFeedback?.pluginName === name) return { message: saveFeedback.message, failed: saveFeedback.failed };
+    return undefined;
+  }, [name, saveError, saveFeedback]);
   useDraftProtection(dirty, shouldBlockNavigation);
   const usesHelpTagOverridesPanel = isHelpPlugin;
   const formFields = (() => {
@@ -603,18 +617,26 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const visibleGatewayWidgets = showGateways ? gatewayWidgets : [];
 
   async function patchFieldValuesAndPersist(patch: Record<string, string>) {
+    if (runningAction.current) throw new Error("配置正在处理，请稍后重试。");
+    runningAction.current = true;
     const snapshot = { ...fieldValuesRef.current, ...patch };
     fieldValuesRef.current = snapshot;
     setFieldValues(snapshot);
-    await saveGatewayPatch.mutateAsync(snapshot);
+    try {
+      await saveGatewayPatch.mutateAsync(snapshot);
+    } finally {
+      runningAction.current = false;
+    }
   }
+
   async function runConfigCheck() {
-    if (!cfgQ.data || !supportsConfigCheck || checking) return;
+    if (!cfgQ.data || !supportsConfigCheck || runningAction.current) return;
+    runningAction.current = true;
     setChecking(true);
     setCheckErr("");
     setCheckLines([]);
     try {
-      const fields = cfgQ.data?.fields || [];
+      const fields = cfgQ.data.fields;
       const values =
         name === "draw"
           ? collectDrawPluginValues(fields, fieldValues)
@@ -624,23 +646,31 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     } catch (e) {
       setCheckErr(axiosErrorDetail(e));
     } finally {
+      runningAction.current = false;
       setChecking(false);
     }
   }
 
   async function save() {
-    if (!cfgQ.data || !saveDirty) return;
+    if (!cfgQ.data || !saveDirty || runningAction.current) return;
+    runningAction.current = true;
     try {
       if (editorMode === "raw") await saveRaw.mutateAsync(rawRef.current);
       else await saveForm.mutateAsync({ ...fieldValuesRef.current });
     } catch {
-      // onError 已 toast；mutateAsync 仍会抛出，此处吞掉避免未处理 Promise
+      // mutation 自己呈现错误并保留草稿。
+    } finally {
+      runningAction.current = false;
     }
   }
 
   useImperativeHandle(ref, () => ({
     save,
     runConfigCheck,
+    openDraft: (source) => {
+      setDetailTab("config");
+      setMode(source);
+    },
     getFieldValue: (fieldName: string) => fieldValues[fieldName] ?? "",
     setFieldValue: (fieldName: string, value: string) => {
       setFieldValues((prev) => {
@@ -657,12 +687,13 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     loading,
     hasData,
     supportsConfigCheck,
+    inactiveDraft,
+    feedback,
   }));
 
-  useEffect(() => {
-    if (!onStatusChange) return;
-    onStatusChange({ dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck });
-  }, [dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, onStatusChange]);
+  useLayoutEffect(() => {
+    onStatusChange?.({ dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback });
+  }, [dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, onStatusChange]);
 
   const tabButtons: Array<{ id: ConfigTab; label: string; show: boolean }> = [
     { id: "governance", label: "治理", show: hasGovernanceTab },
@@ -679,11 +710,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
 
   const configBody = (
     <>
-      {saveFeedback?.pluginName === name ? (
-        <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
-      ) : null}
-      {saveError?.pluginName === name ? (
-        <ConfigApplicationFeedback message={saveError.message} failed />
+      {!isDialog && feedback ? (
+        <ConfigApplicationFeedback message={feedback.message} failed={feedback.failed} />
       ) : null}
       {!compact ? (
         <ChromeTools className="plugin-config-workspace__chrome">

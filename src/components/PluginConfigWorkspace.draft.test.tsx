@@ -644,3 +644,65 @@ it("confirms a route-backed plugin dialog close only once", async () => {
   await waitFor(() => expect(router.state.location.pathname).toBe("/plugins"));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
+
+it("keeps the failed draft and reports the outcome beside Save, then retries with the shortcut", async () => {
+  const user = userEvent.setup();
+  api.putPluginConfig.mockRejectedValueOnce(new Error("模拟保存失败"));
+  renderWorkspace("/dialog");
+  const dialog = screen.getByRole("dialog", { name: "draft-test" });
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  const save = screen.getByRole("button", { name: "保存" }) as HTMLButtonElement;
+  await user.click(field);
+  await user.keyboard("{Control>}s{/Control}");
+  expect(api.putPluginConfig).not.toHaveBeenCalled();
+  await user.clear(field);
+  await user.type(field, "keep this");
+  await user.keyboard("{Control>}s{/Control}");
+  const failure = await screen.findByText("模拟保存失败；草稿仍保留");
+  expect(failure.closest(".plugin-config-dialog__savebar")).not.toBeNull();
+  expect(dialog.contains(failure)).toBe(true);
+  expect(field.value).toBe("keep this");
+  expect(save.disabled).toBe(false);
+  await user.keyboard("{Meta>}s{/Meta}");
+  await screen.findByText("配置已保存，已生效");
+  expect(api.putPluginConfig).toHaveBeenCalledTimes(2);
+  expect(api.putPluginConfig).toHaveBeenLastCalledWith("draft-test", { test_value: "keep this" });
+  expect(save.disabled).toBe(true);
+});
+
+it("links back to an unsaved TOML draft without saving the wrong editor", async () => {
+  const user = userEvent.setup();
+  renderWorkspace("/dialog");
+  await screen.findByLabelText("test_value");
+  await user.click(screen.getByRole("tab", { name: "Raw TOML" }));
+  const toml = await screen.findByRole("textbox") as HTMLTextAreaElement;
+  await user.clear(toml);
+  await user.type(toml, "draft = true");
+  await user.click(screen.getByRole("tab", { name: "表单" }));
+  const showDraft = screen.getByRole("button", { name: "查看TOML草稿" });
+  expect((screen.getByRole("button", { name: "保存" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(api.putPluginConfig).not.toHaveBeenCalled();
+  expect(api.putPluginConfigRaw).not.toHaveBeenCalled();
+  await user.click(showDraft);
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("draft = true");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putPluginConfigRaw).toHaveBeenCalledWith("draft-test", "draft = true"));
+});
+
+it("requires one confirmation before changing plugins and keeps the draft on cancel", async () => {
+  const user = userEvent.setup();
+  const router = renderWorkspace("/plugins/draft-test");
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "leave this here");
+  void router.navigate("/plugins/second", { replace: true });
+  expect(await screen.findByRole("alertdialog", { name: "有未保存的配置草稿" })).not.toBeNull();
+  await user.click(screen.getByRole("button", { name: "取消" }));
+  expect(router.state.location.pathname).toBe("/plugins/draft-test");
+  expect(field.value).toBe("leave this here");
+  void router.navigate("/plugins/second", { replace: true });
+  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/plugins/second"));
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(api.putPluginConfig).not.toHaveBeenCalled();
+});

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PluginConfigWorkspace, {
   type PluginConfigWorkspaceHandle,
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/dialog";
 import { resolvePluginReadmeTarget } from "@/utils/pluginReadmeTarget";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import { ConfigApplicationFeedback } from "@/components/configApplicationFeedback";
 import PluginConfigPicker, { type PluginConfigChoice } from "@/components/PluginConfigPicker";
 import "./plugin-config-picker.css";
 
@@ -63,7 +64,7 @@ export default function PluginConfigDialog({
     supportsConfigCheck: false,
   });
 
-  const onStatusChange = (next: PluginConfigWorkspaceStatus) => {
+  const onStatusChange = useCallback((next: PluginConfigWorkspaceStatus) => {
     setStatus((prev) => {
       if (
         prev.dirty === next.dirty &&
@@ -72,13 +73,15 @@ export default function PluginConfigDialog({
         prev.checking === next.checking &&
         prev.loading === next.loading &&
         prev.hasData === next.hasData &&
-        prev.supportsConfigCheck === next.supportsConfigCheck
+        prev.supportsConfigCheck === next.supportsConfigCheck &&
+        prev.inactiveDraft === next.inactiveDraft &&
+        prev.feedback === next.feedback
       ) {
         return prev;
       }
       return next;
     });
-  };
+  }, []);
 
   const showPicker = closeHandledByNavigation && onSwitchPlugin && (pluginChoices?.length ?? 0) > 1;
   const displayTitle = pluginRow?.metadata?.name || pluginName;
@@ -96,7 +99,7 @@ export default function PluginConfigDialog({
 
   const canCheck = status.hasData && !status.loading && !status.saving && !status.checking;
   const canSave = canCheck && status.saveDirty;
-  const busy = status.saving;
+  const busy = status.saving || status.checking;
 
   async function requestClose() {
     if (busy) return;
@@ -115,32 +118,50 @@ export default function PluginConfigDialog({
     onClose();
   }
 
+  const draftScope = status.inactiveDraft;
+  const draftLabel = draftScope === "raw" ? "TOML" : "表单";
   const footer = (
-    <DialogFooter className="plugin-config-dialog__foot border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 sm:justify-end">
-      <div className="flex flex-wrap items-center gap-2">
-        {status.supportsConfigCheck ? (
+    <DialogFooter className="plugin-config-dialog__foot plugin-config-dialog__savebar border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3">
+      {status.feedback ? (
+        <div className="plugin-config-dialog__save-feedback">
+          <ConfigApplicationFeedback message={status.feedback.message} failed={status.feedback.failed} />
+        </div>
+      ) : null}
+      <div className="plugin-config-dialog__save-row">
+        <div className="plugin-config-dialog__save-state" aria-live="polite">
+          {status.saving ? "正在保存…" : status.checking ? "正在检测…" : draftScope ? (
+            <button type="button" className="plugin-config-dialog__draft-link"
+              onClick={() => workspaceRef.current?.openDraft(draftScope)}>
+              查看{draftLabel}草稿
+            </button>
+          ) : status.saveDirty ? "有未保存的修改" : status.hasData && !status.feedback ? "没有未保存的修改" : null}
+        </div>
+        <div className="plugin-config-dialog__save-actions">
+          {status.supportsConfigCheck ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              icon={ShieldCheck}
+              disabled={!canCheck}
+              onClick={() => void workspaceRef.current?.runConfigCheck()}
+            >
+              {status.checking ? "检测中…" : AI_ENTRY_PLUGIN_CONFIG_CHECK.label}
+            </Button>
+          ) : null}
           <Button
             type="button"
-            variant="outline"
             size="sm"
-            icon={ShieldCheck}
-            disabled={!canCheck}
-            onClick={() => void workspaceRef.current?.runConfigCheck()}
+            icon={Save}
+            iconBusy={status.saving}
+            aria-keyshortcuts="Control+s Meta+s"
+            disabled={!canSave}
+            title="Ctrl / ⌘ + S"
+            onClick={() => void workspaceRef.current?.save()}
           >
-            {status.checking ? "检测中…" : AI_ENTRY_PLUGIN_CONFIG_CHECK.label}
+            {status.saving ? "保存中…" : "保存"}
           </Button>
-        ) : null}
-        <Button
-          type="button"
-          size="sm"
-          icon={Save}
-          iconMotion="scale"
-          disabled={!canSave}
-          title="Ctrl+S"
-          onClick={() => void workspaceRef.current?.save()}
-        >
-          {status.saving ? "保存中…" : "保存"}
-        </Button>
+        </div>
       </div>
     </DialogFooter>
   );
@@ -156,11 +177,18 @@ export default function PluginConfigDialog({
         ref={dialogRef}
         hideClose
         onOpenAutoFocus={(event) => {
-          const title = dialogRef.current?.querySelector<HTMLElement>("#plugin-config-dialog-title");
+          const title = dialogRef.current?.querySelector<HTMLElement>("[data-plugin-config-title]");
           if (title) {
             event.preventDefault();
             title.focus({ preventScroll: true });
           }
+        }}
+        onKeyDown={(event) => {
+          if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey ||
+              event.key.toLowerCase() !== "s" || event.nativeEvent.isComposing ||
+              !event.currentTarget.contains(event.target as Node)) return;
+          event.preventDefault();
+          if (!event.repeat && canSave) void workspaceRef.current?.save();
         }}
         className="plugin-config-dialog flex max-h-[min(960px,calc(100dvh-32px))] w-[min(960px,calc(100vw-32px))] max-w-[min(960px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0"
         onEscapeKeyDown={(e) => {
@@ -173,7 +201,7 @@ export default function PluginConfigDialog({
         <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
           <div className="plugin-config-dialog__heading-row">
             <div className="plugin-config-dialog__head-text min-w-0 space-y-1 text-left">
-              <DialogTitle id="plugin-config-dialog-title" tabIndex={-1} className="break-words text-left focus:outline-none">{displayTitle}</DialogTitle>
+              <DialogTitle data-plugin-config-title tabIndex={-1} className="break-words text-left focus:outline-none">{displayTitle}</DialogTitle>
               <DialogDescription asChild>
                 <p className="break-words font-mono text-xs text-muted-foreground">
                   <code>{pluginResolvedId}</code>
