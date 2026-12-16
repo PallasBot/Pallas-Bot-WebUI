@@ -122,7 +122,7 @@ export default function PluginConfigDialog({
   const draftScope = status.inactiveDraft;
   const draftLabel = draftScope === "raw" ? "TOML" : "表单";
   const footer = (
-    <DialogFooter className="plugin-config-dialog__foot plugin-config-dialog__savebar border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3">
+    <DialogFooter className="plugin-config-dialog__foot plugin-config-dialog__savebar border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-3 py-2.5 sm:px-4">
       {status.feedback ? (
         <div className="plugin-config-dialog__save-feedback">
           <ConfigApplicationFeedback message={status.feedback.message} failed={status.feedback.failed} />
@@ -202,10 +202,10 @@ export default function PluginConfigDialog({
           if (busy) e.preventDefault();
         }}
       >
-        <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
+        <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-3 py-2.5 sm:px-4 text-left sm:text-left">
           <div className="plugin-config-dialog__heading-row">
-            <div className="plugin-config-dialog__head-text min-w-0 space-y-1 text-left">
-              <DialogTitle data-plugin-config-title tabIndex={-1} className="break-words text-left focus:outline-none">{displayTitle}</DialogTitle>
+            <div className="plugin-config-dialog__head-text min-w-0 space-y-0.5 text-left">
+              <DialogTitle data-plugin-config-title tabIndex={-1} className="break-words text-left text-base leading-tight focus:outline-none">{displayTitle}</DialogTitle>
               <DialogDescription asChild>
                 <p className="break-words font-mono text-xs text-muted-foreground">
                   <code>{pluginResolvedId}</code>

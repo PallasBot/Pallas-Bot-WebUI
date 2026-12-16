@@ -5,9 +5,22 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
   -webkit-backdrop-filter: none !important;
 }
 
+/* Only the picker may float outside the editor. The form and footer retain their own bounds. */
+.ui-surface-dialog.plugin-config-dialog:has(.plugin-config-picker[data-state="open"]) {
+  overflow: visible;
+}
+
+.plugin-config-picker {
+  max-height: min(23rem, var(--radix-popover-content-available-height, 23rem));
+  overflow: hidden;
+}
+
 .plugin-config-picker__options {
-  max-height: min(16rem, max(5rem, calc(var(--radix-popover-content-available-height, 26rem) - 7rem)));
+  max-height: 18rem;
   overscroll-behavior: contain;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
 }
 
 .plugin-config-picker__option:hover {
@@ -44,14 +57,14 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
 
 .plugin-config-dialog__heading-actions .plugin-config-dialog__switch-button,
 .plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
-  height: 40px;
-  min-height: 40px;
+  height: 34px;
+  min-height: 34px;
   white-space: nowrap;
 }
 
 .plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
-  width: 40px;
-  min-width: 40px;
+  width: 34px;
+  min-width: 34px;
   color: var(--text-muted);
 }
 
@@ -113,4 +126,60 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+
+/* Open editor only: compact spacing and quieter, flat groups, keeping the shared tabs/controls. */
+.plugin-config-dialog .plugin-config-workspace--dialog .plugin-config-page__card-bd {
+  padding-block: 8px 12px;
+}
+
+html[data-layout][data-surface] .ui-surface-dialog[role="dialog"].plugin-config-dialog
+  .plugin-config-workspace--dialog :is(.plugin-config-group-card, .plugin-governance-panel__group) {
+  background: transparent;
+  box-shadow: none;
+  border-width: 1px 0 0;
+  border-color: color-mix(in srgb, var(--border) 68%, transparent);
+  border-radius: 0;
+  padding: 10px 4px;
+}
+
+.plugin-config-dialog .plugin-config-group-card__hero,
+.plugin-config-dialog .plugin-config-group-card__hero-main {
+  gap: 8px;
+}
+
+.plugin-config-dialog .plugin-config-workspace__chrome .console-hub-page__chrome-row {
+  padding-block: 4px;
+  row-gap: 6px;
+}
+
+
+html[data-layout][data-surface] .plugin-config-dialog .plugin-config-workspace__chrome
+  .console-hub-page__chrome-row > .chrome-tools__trailing {
+  position: static;
+  margin-block: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (max-width: 560px) {
+  .plugin-config-dialog .plugin-config-workspace__chrome .console-hub-page__chrome-row {
+    flex-wrap: wrap;
+    overflow: visible;
+    column-gap: 6px;
+  }
+
+  .plugin-config-dialog .plugin-config-workspace__chrome .chrome-tools__field > label {
+    display: none; /* Select keeps its programmatic 工作区 label on mobile. */
+  }
+
+  .plugin-config-dialog .plugin-config-workspace__chrome .console-hub-page__chrome-row > .chrome-tools__trailing {
+    width: auto;
+    margin-inline-start: auto;
+  }
 }

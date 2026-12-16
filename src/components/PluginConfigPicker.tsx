@@ -38,6 +38,7 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
   const [query, setQuery] = useState("");
   const [activeId, setActiveId] = useState(currentId);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const listId = useId();
 
   useEffect(() => {
@@ -89,7 +90,15 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
     const delta = event.key === "ArrowDown" ? 1 : -1;
     const next = (activeIndex + delta + visibleItems.length) % visibleItems.length;
     setActiveId(visibleItems[next].id);
-    document.getElementById(`${listId}-option-${next}`)?.scrollIntoView?.({ block: "nearest" });
+    const list = listRef.current;
+    const option = document.getElementById(`${listId}-option-${next}`);
+    if (list && option) {
+      // Move only the results; scrollIntoView can also scroll the surrounding editor/dialog.
+      const bounds = list.getBoundingClientRect();
+      const item = option.getBoundingClientRect();
+      if (item.top < bounds.top) list.scrollTop += item.top - bounds.top;
+      else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+    }
   }
 
   function renderGroup(label: string, items: PluginConfigChoice[], offset: number) {
@@ -107,14 +116,14 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
               role="option"
               aria-selected={current}
               data-highlighted={focused || undefined}
-              className="plugin-config-picker__option flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] border border-transparent px-2 py-1.5 text-sm"
+              className="plugin-config-picker__option flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] border border-transparent px-2 py-1 text-sm"
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(item.id)}
             >
-              <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="md" />
+              <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="sm" />
               <span className="min-w-0 flex-1 truncate" title={item.label}>{item.label}</span>
               {item.id !== item.label ? (
-                <span className="max-w-[36%] shrink-0 truncate font-mono text-xs text-muted-foreground" title={item.id}>{item.id}</span>
+                <span className="max-w-[36%] shrink-0 truncate font-mono text-xs text-muted-foreground" title={item.module || item.id}>{item.module || item.id}</span>
               ) : null}
               {current ? <Check className="size-4 shrink-0" aria-label="当前插件" /> : null}
             </div>
@@ -132,14 +141,16 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
           <ChevronDown className="size-3.5" aria-hidden="true" />
         </Button>
       </PopoverTrigger>
+      {/* Keep the scrollable results inside the surrounding modal's scroll lock. */}
       <PopoverContent
+        portalled={false}
         align="end"
         collisionPadding={12}
         aria-label="快速切换插件"
-        className="plugin-config-picker w-[min(360px,calc(100vw-24px))] space-y-2 p-2.5"
+        className="plugin-config-picker flex w-[min(360px,calc(100vw-24px))] flex-col gap-1.5 p-2.5"
         onOpenAutoFocus={(event) => {
           event.preventDefault();
-          inputRef.current?.focus();
+          inputRef.current?.focus({ preventScroll: true });
         }}
       >
         <div className="relative">
@@ -156,16 +167,20 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
             autoComplete="off"
             value={query}
             className="pl-8"
-            onChange={(event) => { setQuery(event.target.value); setActiveId(""); }}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setActiveId("");
+              if (listRef.current) listRef.current.scrollTop = 0;
+            }}
             onKeyDown={onSearchKey}
           />
         </div>
-        <div id={listId} role="listbox" aria-label="可切换插件" className="plugin-config-picker__options space-y-2 overflow-y-auto px-0.5">
+        <div ref={listRef} id={listId} role="listbox" aria-label="可切换插件" className="plugin-config-picker__options min-h-0 space-y-1.5 overflow-y-auto px-0.5">
           {renderGroup("最近打开", recentItems, 0)}
           {renderGroup(needle ? "搜索结果" : recentItems.length ? "其他插件" : "全部插件", otherItems, recentItems.length)}
         </div>
         {!visibleItems.length ? <p role="status" className="px-1 py-2 text-sm text-muted-foreground">没有匹配的插件。</p> : null}
-        <div aria-hidden="true" className="border-t border-[var(--border)] px-0.5 pt-2 text-xs text-muted-foreground">
+        <div aria-hidden="true" className="hidden shrink-0 border-t border-[var(--border)] px-0.5 pt-1.5 text-xs text-muted-foreground sm:block">
           ↑↓ 选择 · Enter 切换 · Esc 关闭
         </div>
       </PopoverContent>

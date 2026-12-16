@@ -527,6 +527,10 @@ it("switches plugin configuration from searchable recents without bypassing dirt
   await user.click(pickerButton);
   const search = await screen.findByRole("combobox", { name: "搜索要切换的插件" });
   expect(document.activeElement).toBe(search);
+  const list = screen.getByRole("listbox", { name: "可切换插件" });
+  expect(list.closest(".plugin-config-dialog")).toBeTruthy();
+  await user.keyboard("{ArrowDown}");
+  expect(document.getElementById(search.getAttribute("aria-activedescendant") || "")?.textContent).toContain("Other");
   await user.type(search, "unique.module");
   expect(screen.getAllByRole("option")).toHaveLength(1);
   await user.keyboard("{Enter}");
@@ -552,10 +556,15 @@ it("switches plugin configuration from searchable recents without bypassing dirt
   const newPicker = screen.getByRole("button", { name: "切换插件" });
   await user.click(newPicker);
   const recents = await screen.findByRole("group", { name: "最近打开" });
-  expect(within(recents).getAllByRole("option").map((option) => option.textContent)).toEqual(["Otherother", "Demodemo"]);
+  expect(within(recents).getAllByRole("option").map((option) => option.textContent)).toEqual(["Otherunique.module", "Demodemo"]);
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(newPicker));
   expect(screen.queryByRole("combobox", { name: "搜索要切换的插件" })).toBeNull();
-  expect(await screen.findByDisplayValue("other baseline")).toBeTruthy();
+  const currentField = await screen.findByDisplayValue("other baseline");
+  await user.click(newPicker);
+  await screen.findByRole("combobox", { name: "搜索要切换的插件" });
+  await user.click(currentField);
+  expect(screen.queryByRole("combobox", { name: "搜索要切换的插件" })).toBeNull();
+  expect(document.activeElement).toBe(currentField);
   expect(network.openapiPut).not.toHaveBeenCalled();
 });
