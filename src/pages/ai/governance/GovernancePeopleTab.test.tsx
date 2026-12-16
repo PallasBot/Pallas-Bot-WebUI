@@ -52,8 +52,8 @@ function renderRoute(entry: string) {
   return { ...view, client };
 }
 
-const fullScope = "/ai/governance?bot=10001&group=20002&scene=group_chat&tab=people";
-const botOnlyScope = "/ai/governance?bot=10001&scene=group_chat&tab=people";
+const fullScope = "/ai/memory?bot=10001&group=20002&scene=group_chat&view=people";
+const botOnlyScope = "/ai/memory?bot=10001&scene=group_chat&view=people";
 
 afterEach(() => {
   cleanup();
@@ -69,51 +69,74 @@ describe("GovernancePeopleTab", () => {
     expect(apiMocks.fetchConversationKernelRelationshipNotes).not.toHaveBeenCalled();
   });
 
-  it("loads person facts with current bot and group", async () => {
+  it("loads person facts with current bot and group and merges them with relationship notes", async () => {
     apiMocks.fetchAgentPersonFacts.mockResolvedValue({
-      items: [{ fact_id: "f1", content: "叫小明", user_id: 90001, scope: "group", status: "active" }],
+      items: [{ fact_id: "f1", content: "叫小明", user_id: 90001, scope: "group", status: "active", source: "conversation" }],
       count: 1,
+    });
+    apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({
+      items: [{ id: 1, user_id: 90001, content: "老朋友", affinity: 0.6 }],
     });
     apiMocks.fetchFriendList.mockResolvedValue({ friends: [{ user_id: 90001, nickname: "友人" }] });
 
     renderRoute(fullScope);
 
-    expect(await screen.findByText("叫小明")).not.toBeNull();
-    expect(apiMocks.fetchAgentPersonFacts).toHaveBeenCalledWith({ botId: 10001, groupId: 20002 });
+    expect(await screen.findByText("友人（QQ 90001）")).not.toBeNull();
+    expect(screen.getByText("老朋友")).not.toBeNull();
+    expect(screen.getByText("叫小明")).not.toBeNull();
+    expect(screen.getByText("朋友")).not.toBeNull();
+    expect(apiMocks.fetchAgentPersonFacts).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, limit: 500 });
+    expect(apiMocks.fetchConversationKernelRelationshipNotes).toHaveBeenCalledWith({
+      botId: 10001,
+      groupId: 20002,
+      limit: 200,
+    });
   });
 
-  it("filters visible people facts without fetching a new scope", async () => {
-    const user = userEvent.setup();
-    apiMocks.fetchAgentPersonFacts.mockResolvedValue({
+  it("hides empty relationship rows and supports search", async () => {
+    apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
+    apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({
       items: [
-        { fact_id: "one", user_id: 90001, content: "叫小明", scope: "group", status: "active" },
-        { fact_id: "two", user_id: 90002, content: "在学排水", scope: "group", status: "active" },
+        { id: 1, user_id: 90001, content: "", affinity: 0 },
+        { id: 2, user_id: 90002, content: "喜欢打篮球", affinity: 0.4 },
       ],
     });
+    apiMocks.fetchFriendList.mockResolvedValue({ friends: [] });
+    const user = userEvent.setup();
+
     renderRoute(fullScope);
-    expect(await screen.findByText("叫小明")).not.toBeNull();
-    await user.type(screen.getByRole("searchbox", { name: "搜索人物资料" }), "90002");
-    expect(screen.queryByText("叫小明")).toBeNull();
-    expect(screen.getByText("在学排水")).not.toBeNull();
-    expect(apiMocks.fetchAgentPersonFacts).toHaveBeenCalledTimes(1);
+
+    expect(await screen.findByText("喜欢打篮球")).not.toBeNull();
+    expect(screen.queryByText("QQ 90001")).toBeNull();
+
+    await user.type(screen.getByRole("searchbox", { name: "搜索人物档案" }), "90003");
+    expect(await screen.findByText("没有匹配的人物档案。")).not.toBeNull();
+    await waitFor(() =>
+      expect(apiMocks.fetchConversationKernelRelationshipNotes).toHaveBeenLastCalledWith({
+        botId: 10001,
+        groupId: 20002,
+        query: "90003",
+        limit: 200,
+      }),
+    );
   });
 
   it("hides the save button when no bot selected", async () => {
-    renderRoute("/ai/governance?scene=group_chat&tab=people");
+    renderRoute("/ai/memory?scene=group_chat&view=people");
     await screen.findByText("请先选择 Bot QQ。");
     expect(apiMocks.fetchAgentPersonFacts).not.toHaveBeenCalled();
   });
 
   it("saves a person fact via the write form with validation", async () => {
     apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
+    apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });
     apiMocks.fetchFriendList.mockResolvedValue({ friends: [] });
     apiMocks.saveAgentPersonFact.mockResolvedValue({ ok: true });
     const user = userEvent.setup();
 
     renderRoute(fullScope);
 
-    await screen.findByText("还没有人物资料。");
-    expect(apiMocks.fetchFriendList).not.toHaveBeenCalled();
+    await screen.findByText("还没有人物资料或关系备注。");
     await user.click(screen.getByRole("button", { name: "新增资料" }));
     await user.click(screen.getByRole("combobox", { name: "用户 QQ" }));
     const searchInput = await screen.findByPlaceholderText("搜索好友昵称 / QQ…");
@@ -133,6 +156,8 @@ describe("GovernancePeopleTab", () => {
   });
 
   it("does not show the disconnected observations queue", async () => {
+    apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
+    apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });
     renderRoute(fullScope);
 
     expect(await screen.findByText("人物资料")).not.toBeNull();
@@ -140,10 +165,12 @@ describe("GovernancePeopleTab", () => {
   });
 
   it("renders relationship notes with editing, affinity save and delete", async () => {
+    apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
     apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({
       items: [{ id: 1, user_id: 90001, content: "老朋友", affinity: 0.6 }],
     });
     apiMocks.postConversationKernelRelationshipNoteSetAffinity.mockResolvedValue({ affinity: 0.6 });
+    apiMocks.postConversationKernelRelationshipNoteSetContent.mockResolvedValue({});
     apiMocks.postConversationKernelRelationshipNoteDelete.mockResolvedValue({ id: 1 });
     const user = userEvent.setup();
 
@@ -159,7 +186,21 @@ describe("GovernancePeopleTab", () => {
       expect(apiMocks.postConversationKernelRelationshipNoteSetAffinity).toHaveBeenCalled();
     });
 
-    await user.click(screen.getByRole("button", { name: /^删除$/ }));
+    await user.click(screen.getByRole("button", { name: "编辑备注" }));
+    const noteInput = await screen.findByRole("textbox", { name: "QQ 90001 的关系备注" });
+    await user.clear(noteInput);
+    await user.type(noteInput, "新备注");
+    await user.click(screen.getByRole("button", { name: "保存备注" }));
+    await waitFor(() => {
+      expect(apiMocks.postConversationKernelRelationshipNoteSetContent).toHaveBeenCalledWith({
+        botId: 10001,
+        groupId: 20002,
+        userId: 90001,
+        content: "新备注",
+      });
+    });
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
     expect(apiMocks.postConversationKernelRelationshipNoteDelete).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "确认删除" }));
     await waitFor(() => {
@@ -168,6 +209,5 @@ describe("GovernancePeopleTab", () => {
         botId: 10001,
       });
     });
-    expect(apiMocks.postConversationKernelRelationshipNoteSetContent).not.toHaveBeenCalled();
   });
 });

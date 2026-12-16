@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, PenLine, Plus, Search, Trash2 } from "lucide-react";
 import { fetchAgentPersonFacts, saveAgentPersonFact } from "@/api/agentPlatformApi";
@@ -9,6 +9,7 @@ import {
   postConversationKernelRelationshipNoteSetContent,
 } from "@/api/console";
 import { fetchFriendList } from "@/api/console";
+import type { ConversationKernelRelationshipNote } from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import StateBlock from "@/components/StateBlock";
 import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
@@ -27,6 +28,8 @@ const AFFINITY_LEVELS: Array<{ max: number; label: string }> = [
   { max: 0.6, label: "熟人" },
   { max: 0.8, label: "朋友" },
 ];
+
+const PROFILE_PAGE_SIZE = 50;
 
 function affinityLevel(affinity: number): string {
   for (const level of AFFINITY_LEVELS) {
@@ -47,6 +50,22 @@ function factScopeLabel(scope: string): string {
   return scope || "—";
 }
 
+type PersonFactItem = {
+  fact_id?: string;
+  content?: string;
+  source?: string;
+  scope?: string;
+  status?: string;
+  updated_at?: number;
+};
+
+type ProfileRow = {
+  userId: number;
+  note?: ConversationKernelRelationshipNote;
+  facts: PersonFactItem[];
+  updatedAt: number;
+};
+
 export default function GovernancePeopleTab() {
   const { scope } = useAiGovernanceScope();
   return <PeopleForScope key={`${scope?.botId ?? ""}:${scope?.groupId ?? ""}`} />;
@@ -62,8 +81,8 @@ function PeopleForScope() {
   const group = scope?.groupId ?? null;
   const [userId, setUserId] = useState("");
   const [content, setContent] = useState("");
-  const [notesSearch, setNotesSearch] = useState("");
-  const [factSearch, setFactSearch] = useState("");
+  const [profileSearch, setProfileSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(PROFILE_PAGE_SIZE);
   const [addingFact, setAddingFact] = useState(false);
 
   const factsQuery = useQuery({
@@ -73,6 +92,7 @@ function PeopleForScope() {
       fetchAgentPersonFacts({
         botId: bot,
         groupId: group,
+        limit: 500,
       }),
   });
   const friendsQuery = useQuery({
@@ -82,18 +102,16 @@ function PeopleForScope() {
   });
 
   const notesQuery = useQuery({
-    queryKey: ["conversation-kernel-notes", bot, group, notesSearch],
+    queryKey: ["conversation-kernel-notes", bot, group, profileSearch],
     enabled: groupReady,
     queryFn: () =>
       fetchConversationKernelRelationshipNotes({
         botId: bot,
         groupId: group,
-        query: notesSearch || undefined,
-        limit: 80,
+        query: profileSearch.trim() || undefined,
+        limit: 200,
       }),
   });
-
-  const notes = useMemo(() => notesQuery.data?.items || [], [notesQuery.data]);
 
   const saveFact = useMutation({
     mutationFn: async () => {
@@ -162,13 +180,7 @@ function PeopleForScope() {
     },
   });
 
-  const facts = useMemo(() => factsQuery.data?.items || [], [factsQuery.data]);
-  const factFilter = factSearch.trim().toLowerCase();
-  const visibleFacts = facts.filter((item) =>
-    !factFilter || `${item.user_id} ${item.content ?? ""}`.toLowerCase().includes(factFilter),
-  );
   const friends = useMemo(() => friendsQuery.data?.friends || [], [friendsQuery.data]);
-
   const friendOptions = useMemo(() => {
     const out: ComboboxOption[] = [];
     const seen = new Set<string>();
@@ -191,6 +203,66 @@ function PeopleForScope() {
     return out;
   }, [friends, userId]);
 
+  const friendNames = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const row of friends) {
+      const id = String(row.user_id ?? "").trim();
+      const name = friendDisplayName(row);
+      if (id && name !== id) map[id] = name;
+    }
+    return map;
+  }, [friends]);
+
+  const profiles = useMemo(() => {
+    const byUser = new Map<number, ProfileRow>();
+    const notes = (notesQuery.data?.items || []) as unknown as ConversationKernelRelationshipNote[];
+    for (const note of notes) {
+      const uid = Number(note.user_id);
+      if (!Number.isFinite(uid) || uid <= 0) continue;
+      const noteContent = String(note.content || "").trim();
+      const affinity = Number(note.affinity ?? 0);
+      if (!noteContent && !affinity) continue;
+      byUser.set(uid, {
+        userId: uid,
+        note,
+        facts: [],
+        updatedAt: Number(note.updated_at || 0),
+      });
+    }
+    const facts = (factsQuery.data?.items || []) as PersonFactItem[];
+    for (const fact of facts) {
+      const uid = Number((fact as PersonFactItem & { user_id?: unknown }).user_id ?? 0);
+      if (!Number.isFinite(uid) || uid <= 0) continue;
+      const row = byUser.get(uid) ?? { userId: uid, facts: [], updatedAt: 0 };
+      row.facts.push(fact);
+      row.updatedAt = Math.max(row.updatedAt, Number(fact.updated_at || 0));
+      byUser.set(uid, row);
+    }
+    return [...byUser.values()].sort((left, right) => right.updatedAt - left.updatedAt || right.userId - left.userId);
+  }, [notesQuery.data, factsQuery.data]);
+
+  const filteredProfiles = useMemo(() => {
+    const needle = profileSearch.trim().toLowerCase();
+    if (!needle) return profiles;
+    return profiles.filter((row) => {
+      const haystack = [
+        String(row.userId),
+        friendNames[String(row.userId)] || "",
+        String(row.note?.content || ""),
+        ...row.facts.map((fact) => String(fact.content || "")),
+      ]
+        .join(" ")
+        .toLowerCase();
+      return haystack.includes(needle);
+    });
+  }, [profiles, profileSearch, friendNames]);
+
+  useEffect(() => {
+    setVisibleCount(PROFILE_PAGE_SIZE);
+  }, [profileSearch, bot, group]);
+
+  const visibleProfiles = filteredProfiles.slice(0, visibleCount);
+
   if (!botReady) {
     return <p className="mt-4 text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
   }
@@ -201,91 +273,14 @@ function PeopleForScope() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0 pb-3">
-          <div className="space-y-1">
-            <CardTitle className="text-base">人物资料</CardTitle>
-            <CardDescription>按 QQ 查找当前群记住的称呼和其他长期信息。</CardDescription>
-          </div>
-          <Button type="button" variant={addingFact ? "outline" : "default"} icon={Plus} size="sm"
-            aria-expanded={addingFact} aria-controls="person-fact-form"
-            onClick={() => setAddingFact(!addingFact)}>
-            {addingFact ? "收起表单" : "新增资料"}
-          </Button>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="relative min-w-[10rem] flex-1 sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input type="search" className={CHROME_SEARCH_INPUT} aria-label="搜索人物资料"
-                placeholder="搜索 QQ 或资料内容…" value={factSearch} onChange={(e) => setFactSearch(e.target.value)} />
-            </div>
-            {!factsQuery.isError && factsQuery.data ? <span className="text-xs text-muted-foreground" role="status">{visibleFacts.length} / {facts.length} 条已载入</span> : null}
-          </div>
-          <div id="person-fact-form" hidden={!addingFact} className="space-y-2 rounded-pallas-md border p-3">
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Combobox
-              value={userId}
-              onValueChange={setUserId}
-              options={friendOptions}
-              placeholder="选择或输入用户 QQ"
-              searchPlaceholder="搜索好友昵称 / QQ…"
-              emptyText={friendsQuery.isLoading ? "好友加载中…" : "无匹配好友"}
-              allowCustom
-              searchThreshold={0}
-              searchCount={friends.length}
-              ariaLabel="用户 QQ"
-              triggerClassName="h-9 w-full min-w-0 sm:max-w-[14rem]"
-              title={userId || undefined}
-            />
-            <Input
-              placeholder="例如：希望被叫作小明"
-              aria-label="人物资料内容"
-              value={content}
-              onChange={(e) => setContent(e.target.value)}
-            />
-            <Button
-              icon={PenLine}
-              disabled={!content.trim() || saveFact.isPending || !userId.trim()}
-              onClick={() => saveFact.mutate()}
-            >
-              添加人物资料
-            </Button>
-          </div>
-          <p className="text-xs text-muted-foreground">
-            {friendsQuery.isError
-              ? "无法读取好友列表，仍可直接输入 QQ。"
-              : friends.length
-                ? `已加载 ${friends.length} 位好友，可搜索或直接输入 QQ。`
-                : "可搜索好友，或直接输入 QQ。"}
-          </p>
-          {saveFact.error ? <p className="text-xs text-destructive">{saveFact.error instanceof Error ? saveFact.error.message : "添加人物资料失败，请重试。"}</p> : null}
-          </div>
-          <StateBlock loading={factsQuery.isLoading} error={factsQuery.error}
-            empty={!visibleFacts.length} emptyText={factFilter ? "没有符合搜索条件的人物资料。" : "还没有人物资料。"}>
-            <ul className="divide-y rounded-pallas-md border" aria-label="人物资料列表">
-              {visibleFacts.map((item) => (
-                <li key={String(item.fact_id)} className="px-3 py-2.5 text-sm">
-                  <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-medium">QQ {String(item.user_id)}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {factScopeLabel(String(item.scope || ""))} · {item.status === "active" ? "生效中" : item.status ? "未生效" : "状态未知"}
-                    </span>
-                  </div>
-                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{String(item.content || "")}</p>
-                </li>
-              ))}
-            </ul>
-          </StateBlock>
-        </CardContent>
-      </Card>
-
-      <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-1.5">
-            <Heart className="size-4 text-muted-foreground" /> 关系笔记
+            <Heart className="size-4 text-muted-foreground" /> 人物档案
           </CardTitle>
           <CardDescription className="flex flex-col gap-2">
-            <span>查看当前群的关系备注。保存好感度后，关系等级会按新数值更新。最多显示 80 条。</span>
+            <span>
+              合并查看关系备注、好感度与人物资料；人物资料仅当前群生效。共 {profiles.length} 位，当前显示 {visibleProfiles.length} 位。
+            </span>
             <span className="relative max-w-xs">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -295,32 +290,86 @@ function PeopleForScope() {
               <Input
                 type="search"
                 className={CHROME_SEARCH_INPUT}
-                placeholder="搜索关系笔记…"
-                aria-label="搜索关系笔记"
+                placeholder="搜索人物档案…"
+                aria-label="搜索人物档案"
                 autoComplete="off"
-                value={notesSearch}
-                onChange={(e) => setNotesSearch(e.target.value)}
+                value={profileSearch}
+                onChange={(e) => setProfileSearch(e.target.value)}
               />
             </span>
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <StateBlock loading={notesQuery.isLoading} error={notesQuery.error} empty={!notes.length}
-            emptyText={notesSearch.trim() ? "没有符合搜索条件的关系笔记。" : "当前群还没有关系笔记。"}>
-            <ul className="divide-y rounded-pallas-md border" aria-label="关系笔记列表">
-              {notes.map((note) => {
-                const id = Number(note.id);
-                const userId = Number(note.user_id);
-                const affinity = typeof note.affinity === "number" ? note.affinity : null;
-                const draft = affinityDrafts[String(userId)];
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-sm font-medium">人物资料</div>
+            <Button type="button" variant={addingFact ? "outline" : "default"} icon={Plus} size="sm"
+              aria-expanded={addingFact} aria-controls="person-fact-form"
+              onClick={() => setAddingFact(!addingFact)}>
+              {addingFact ? "收起表单" : "新增资料"}
+            </Button>
+          </div>
+          <div id="person-fact-form" hidden={!addingFact} className="space-y-2 rounded-pallas-md border p-3">
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Combobox
+                value={userId}
+                onValueChange={setUserId}
+                options={friendOptions}
+                placeholder="选择或输入用户 QQ"
+                searchPlaceholder="搜索好友昵称 / QQ…"
+                emptyText={friendsQuery.isLoading ? "好友加载中…" : "无匹配好友"}
+                allowCustom
+                searchThreshold={0}
+                searchCount={friends.length}
+                ariaLabel="用户 QQ"
+                triggerClassName="h-9 w-full min-w-0 sm:max-w-[14rem]"
+                title={userId || undefined}
+              />
+              <Input
+                placeholder="例如：希望被叫作小明"
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+              />
+              <Button
+                icon={PenLine}
+                disabled={!content.trim() || saveFact.isPending || !userId.trim()}
+                onClick={() => saveFact.mutate()}
+              >
+                添加人物资料
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {friendsQuery.isError
+                ? "无法读取好友列表，仍可直接输入 QQ。"
+                : friends.length
+                  ? `已加载 ${friends.length} 位好友，可搜索或直接输入 QQ。`
+                  : "可搜索好友，或直接输入 QQ。"}
+            </p>
+            {saveFact.error ? <p className="text-xs text-destructive">{saveFact.error instanceof Error ? saveFact.error.message : "添加人物资料失败，请重试。"}</p> : null}
+          </div>
+
+          <StateBlock
+            loading={notesQuery.isLoading || factsQuery.isLoading}
+            error={notesQuery.error || factsQuery.error}
+            empty={!filteredProfiles.length}
+            emptyText={profileSearch.trim() ? "没有匹配的人物档案。" : "还没有人物资料或关系备注。"}
+          >
+            <ul className="max-h-[min(32rem,65vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+              {visibleProfiles.map((profile) => {
+                const id = Number(profile.note?.id ?? 0);
+                const affinity = Number(profile.note?.affinity ?? 0);
+                const draft = affinityDrafts[String(profile.userId)];
+                const displayName = friendNames[String(profile.userId)];
+                const editing = profile.note != null && editingNote === id;
                 return (
                   <li
-                    key={String(note.id)}
-                    className="px-3 py-2.5 text-sm leading-snug"
+                    key={String(profile.userId)}
+                    className="rounded-pallas-md border px-2.5 py-2 text-sm leading-snug"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium">QQ {String(note.user_id)}</span>
-                      {Number.isFinite(id) ? (
+                      <span className="min-w-0 break-words font-medium">
+                        {displayName ? `${displayName}（QQ ${profile.userId}）` : `QQ ${profile.userId}`}
+                      </span>
+                      {profile.note != null && Number.isFinite(id) && id > 0 ? (
                         <div className="flex shrink-0 gap-1">
                           <Button
                             size="sm"
@@ -329,23 +378,23 @@ function PeopleForScope() {
                             icon={PenLine}
                             disabled={deleteNoteMut.isPending}
                             onClick={() => {
-                              if (editingNote === id) {
+                              if (editing) {
                                 setEditingNote(null);
                                 setContentDrafts((prev) => {
                                   const next = { ...prev };
-                                  delete next[String(userId)];
+                                  delete next[String(profile.userId)];
                                   return next;
                                 });
                               } else {
                                 setEditingNote(id);
                                 setContentDrafts((prev) => ({
                                   ...prev,
-                                  [String(userId)]: String(note.content || ""),
+                                  [String(profile.userId)]: String(profile.note?.content || ""),
                                 }));
                               }
                             }}
                           >
-                            {editingNote === id ? "取消" : "编辑"}
+                            {editing ? "取消" : "编辑备注"}
                           </Button>
                           <Button
                             size="sm"
@@ -356,7 +405,7 @@ function PeopleForScope() {
                             onClick={async () => {
                               if (await confirm({
                                 title: "删除关系笔记",
-                                subtitle: `删除群 ${group} 内 QQ ${userId} 的这条关系笔记？`,
+                                subtitle: `删除群 ${group} 内 QQ ${profile.userId} 的这条关系笔记？`,
                                 confirmLabel: "确认删除",
                               })) deleteNoteMut.mutate(id);
                             }}
@@ -366,104 +415,135 @@ function PeopleForScope() {
                         </div>
                       ) : null}
                     </div>
-                    {editingNote === id ? (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <Input
-                          className="h-7 min-w-0 flex-1 text-sm"
-                          placeholder="关系备注（不会修改好感度）"
-                          aria-label={`QQ ${userId} 的关系备注`}
-                          value={contentDrafts[String(userId)] ?? ""}
-                          onChange={(e) =>
-                            setContentDrafts((prev) => ({
-                              ...prev,
-                              [String(userId)]: e.target.value,
-                            }))
-                          }
-                        />
-                        <Button
-                          size="sm"
-                          className="h-7 px-2 text-xs"
-                          disabled={
-                            setContentMut.isPending || !(contentDrafts[String(userId)] ?? "").trim()
-                          }
-                          onClick={() => {
-                            setContentMut.mutate({
-                              userId,
-                              content: (contentDrafts[String(userId)] ?? "").trim(),
-                            });
-                          }}
-                        >
-                          保存备注
-                        </Button>
-                      </div>
-                    ) : note.content ? (
-                      <p className="mt-1 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{String(note.content)}</p>
-                    ) : null}
-                    {affinity != null ? (
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-medium text-muted-foreground">{affinityLevel(affinity)}</span>
-                        <span className="tabular-nums text-xs text-muted-foreground">
-                          好感度 {affinity > 0 ? `+${affinity.toFixed(2)}` : affinity.toFixed(2)}
-                        </span>
-                        <Input
-                          className="h-7 w-24"
-                          type="number"
-                          aria-label={`QQ ${userId} 的好感度`}
-                          min={-1}
-                          max={1}
-                          step={0.05}
-                          placeholder={affinity > 0 ? `+${affinity.toFixed(2)}` : affinity.toFixed(2)}
-                          value={draft ?? ""}
-                          onChange={(e) =>
-                            setAffinityDrafts((prev) => ({ ...prev, [String(userId)]: e.target.value }))
-                          }
-                        />
-                        {draft != null &&
-                        Number.isFinite(Number(draft)) &&
-                        (Number(draft) < -1 || Number(draft) > 1) ? (
-                          <span className="text-xs text-destructive">请输入 −1 到 1 之间的数值</span>
-                        ) : null}
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          disabled={setAffinityMut.isPending || draft == null}
-                          onClick={() =>
-                            setAffinityDrafts((prev) => {
-                              const next = { ...prev };
-                              delete next[String(userId)];
-                              return next;
-                            })
-                          }
-                        >
-                          撤销修改
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          disabled={
-                            setAffinityMut.isPending ||
-                            !draft?.trim() ||
-                            !Number.isFinite(Number(draft)) ||
-                            Number(draft) < -1 ||
-                            Number(draft) > 1
-                          }
-                          onClick={() => {
-                            const value = Number(draft);
-                            if (Number.isFinite(value)) {
-                              setAffinityMut.mutate({ userId, affinity: value });
+                    {profile.note != null ? (
+                      <div className="mt-1.5 space-y-1.5">
+                        {editing ? (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Input
+                              className="h-7 min-w-0 flex-1 text-sm"
+                              placeholder="关系备注（不会修改好感度）"
+                              aria-label={`QQ ${profile.userId} 的关系备注`}
+                              value={contentDrafts[String(profile.userId)] ?? ""}
+                              onChange={(e) =>
+                                setContentDrafts((prev) => ({
+                                  ...prev,
+                                  [String(profile.userId)]: e.target.value,
+                                }))
+                              }
+                            />
+                            <Button
+                              size="sm"
+                              className="h-7 px-2 text-xs"
+                              disabled={
+                                setContentMut.isPending || !(contentDrafts[String(profile.userId)] ?? "").trim()
+                              }
+                              onClick={() => {
+                                setContentMut.mutate({
+                                  userId: profile.userId,
+                                  content: (contentDrafts[String(profile.userId)] ?? "").trim(),
+                                });
+                              }}
+                            >
+                              保存备注
+                            </Button>
+                          </div>
+                        ) : profile.note.content ? (
+                          <p className="text-muted-foreground">{String(profile.note.content)}</p>
+                        ) : (
+                          <p className="text-xs text-muted-foreground">暂无关系备注</p>
+                        )}
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-xs font-medium text-muted-foreground">{affinityLevel(affinity)}</span>
+                          <span className="tabular-nums text-xs text-muted-foreground">
+                            好感度 {affinity > 0 ? `+${affinity.toFixed(2)}` : affinity.toFixed(2)}
+                          </span>
+                          <Input
+                            className="h-7 w-24"
+                            type="number"
+                            aria-label={`QQ ${profile.userId} 的好感度`}
+                            min={-1}
+                            max={1}
+                            step={0.05}
+                            placeholder={affinity > 0 ? `+${affinity.toFixed(2)}` : affinity.toFixed(2)}
+                            value={draft ?? ""}
+                            onChange={(e) =>
+                              setAffinityDrafts((prev) => ({ ...prev, [String(profile.userId)]: e.target.value }))
                             }
-                          }}
-                        >
-                          保存好感度
-                        </Button>
+                          />
+                          {draft != null &&
+                          Number.isFinite(Number(draft)) &&
+                          (Number(draft) < -1 || Number(draft) > 1) ? (
+                            <span className="text-xs text-destructive">请输入 −1 到 1 之间的数值</span>
+                          ) : null}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                            disabled={setAffinityMut.isPending || draft == null}
+                            onClick={() =>
+                              setAffinityDrafts((prev) => {
+                                const next = { ...prev };
+                                delete next[String(profile.userId)];
+                                return next;
+                              })
+                            }
+                          >
+                            撤销修改
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                            disabled={
+                              setAffinityMut.isPending ||
+                              !draft?.trim() ||
+                              !Number.isFinite(Number(draft)) ||
+                              Number(draft) < -1 ||
+                              Number(draft) > 1
+                            }
+                            onClick={() => {
+                              const value = Number(draft);
+                              if (Number.isFinite(value)) {
+                                setAffinityMut.mutate({ userId: profile.userId, affinity: value });
+                              }
+                            }}
+                          >
+                            保存好感度
+                          </Button>
+                        </div>
+                      </div>
+                    ) : null}
+                    {profile.facts.length ? (
+                      <div className="mt-2 space-y-1 border-t pt-1.5">
+                        <div className="text-xs font-medium text-muted-foreground">人物资料</div>
+                        <ul className="space-y-1">
+                          {profile.facts.map((fact, index) => (
+                            <li key={String(fact.fact_id || `${profile.userId}-${index}`)} className="text-sm leading-snug">
+                              <div className="whitespace-pre-wrap break-words">{String(fact.content || "")}</div>
+                              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                                {String(fact.source || "manual")} · {factScopeLabel(String(fact.scope || ""))} ·{" "}
+                                {fact.status === "active" ? "生效中" : fact.status ? "未生效" : "状态未知"}
+                              </div>
+                            </li>
+                          ))}
+                        </ul>
                       </div>
                     ) : null}
                   </li>
                 );
               })}
             </ul>
+            {filteredProfiles.length > visibleProfiles.length ? (
+              <div className="flex justify-center pt-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setVisibleCount((count) => count + PROFILE_PAGE_SIZE)}
+                >
+                  加载更多（剩余 {filteredProfiles.length - visibleProfiles.length} 位）
+                </Button>
+              </div>
+            ) : null}
           </StateBlock>
         </CardContent>
       </Card>

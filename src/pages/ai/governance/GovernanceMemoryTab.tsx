@@ -1,10 +1,10 @@
-import { MEMORY_PANELS, memoryPanelFromSearch, type MemoryDataView, type MemoryPanel } from "./memoryNavigation";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import {
   Brain,
   ChevronRight,
+  Database,
   Download,
   Ellipsis,
   GitBranch,
@@ -23,6 +23,7 @@ import {
   TrendingUp,
   Undo2,
   Upload,
+  Wrench,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -90,8 +91,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import SegTabs from "@/components/SegTabs";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -102,6 +102,57 @@ function num(v: unknown, fallback = 0): number {
   const n = Number(v);
   return Number.isFinite(n) ? n : fallback;
 }
+
+type TabId =
+  | "overview"
+  | "graph"
+  | "episodes"
+  | "entities"
+  | "edges"
+  | "categories"
+  | "trash"
+  | "import"
+  | "scopes"
+  | "preferences";
+
+const MEMORY_TAB_IDS: readonly TabId[] = [
+  "overview", "graph", "episodes", "entities", "edges", "categories", "trash", "import", "scopes", "preferences",
+];
+
+function memoryTabFromParams(params: URLSearchParams): TabId {
+  const panel = params.get("panel");
+  if (MEMORY_TAB_IDS.includes(panel as TabId)) return panel as TabId;
+  const view = params.get("view");
+  if (view === "preferences") return "preferences";
+  if (view === "graph") return "graph";
+  if (view === "maintenance") return "overview";
+  return "episodes";
+}
+
+const MEMORY_SECTIONS = [
+  {
+    label: "记忆查询", icon: Database,
+    tabs: [{ id: "episodes", label: "记忆查询" }],
+  },
+  {
+    label: "高级维护", icon: Wrench,
+    tabs: [
+      { id: "overview", label: "分层与抽取" },
+      { id: "preferences", label: "偏好与摘要" },
+      { id: "graph", label: "图谱视图" },
+      { id: "entities", label: "实体" },
+      { id: "edges", label: "关系" },
+      { id: "categories", label: "分类" },
+      { id: "trash", label: "回收站" },
+      { id: "import", label: "导入与导出" },
+      { id: "scopes", label: "记忆范围" },
+    ],
+  },
+] as const satisfies ReadonlyArray<{
+  label: string;
+  icon: typeof Database;
+  tabs: ReadonlyArray<{ id: TabId; label: string }>;
+}>;
 
 const MEMORY_RECORD_TYPES = [
   { id: "all", label: "全部记录" },
@@ -186,21 +237,25 @@ function notifyErr(message: string) {
 }
 
 /** 无群号时，条目按机器人汇总；图谱仍使用独立的全局范围。 */
-export default function GovernanceMemoryTab({ view }: { view: MemoryDataView }) {
+export default function GovernanceMemoryTab() {
   const { scope } = useAiGovernanceScope();
   const [params, setParams] = useSearchParams();
-  const panel = memoryPanelFromSearch(view, params);
-  const panels = MEMORY_PANELS[view];
-  const pendingPanel = useRef<MemoryPanel | null>(null);
-  useEffect(() => { pendingPanel.current = null; }, [params]);
-  const setPanel = (id: MemoryPanel) => {
-    if (id === panel || id === pendingPanel.current || !panels.some((item) => item.id === id)) return;
-    // A pointer activation can fire the Radix focus and pointer handlers before navigation renders.
-    pendingPanel.current = id;
+  const tab = memoryTabFromParams(params);
+  const setTab = (nextTab: TabId) => {
     setParams((current) => {
       const next = new URLSearchParams(current);
-      if (id === panels[0].id) next.delete("panel");
-      else next.set("panel", id);
+      if (nextTab === "episodes") {
+        next.delete("view");
+        next.delete("panel");
+      } else {
+        const view = nextTab === "preferences" ? "preferences"
+          : nextTab === "graph" || nextTab === "entities" || nextTab === "edges" || nextTab === "categories" ? "graph"
+            : "maintenance";
+        next.set("view", view);
+        if ((view === "graph" && nextTab === "graph") || (view === "preferences" && nextTab === "preferences") ||
+            (view === "maintenance" && nextTab === "overview")) next.delete("panel");
+        else next.set("panel", nextTab);
+      }
       return next;
     });
   };
@@ -211,38 +266,18 @@ export default function GovernanceMemoryTab({ view }: { view: MemoryDataView }) 
     return <p className="text-sm text-muted-foreground">请先选择机器人。</p>;
   }
   // Keep drafts, search results and pending dialogs isolated by Bot and group.
-  return <MemoryWorkspace key={`${bot}:${group ?? "global"}`} bot={bot} group={group} tab={panel} setTab={setPanel} view={view} />;
+  return <MemoryWorkspace key={`${bot}:${group ?? "global"}`} bot={bot} group={group} tab={tab} setTab={setTab} />;
 }
 
-function MemoryPanels({ view, value, onValueChange, children }: {
-  view: MemoryDataView;
-  value: MemoryPanel;
-  onValueChange: (tab: MemoryPanel) => void;
-  children: ReactNode;
-}) {
-  if (view === "records" || view === "preferences") {
-    return <Tabs value={value} className="min-w-0">{children}</Tabs>;
-  }
-  return (
-    <SegTabs ariaLabel={view === "graph" ? "知识图谱" : "数据维护"}
-      tone="inset" size="toolbar" value={value}
-      onValueChange={(panel) => onValueChange(panel as MemoryPanel)}
-      options={MEMORY_PANELS[view].map(({ id, label }) => ({ value: id, label }))}
-      className="min-w-0 space-y-3" listClassName="ai-memory-panel-tabs">
-      {children}
-    </SegTabs>
-  );
-}
-
-function MemoryWorkspace({ bot, group, tab, setTab, view }: {
+function MemoryWorkspace({ bot, group, tab, setTab }: {
   bot: number;
   group: number | null;
-  tab: MemoryPanel;
-  setTab: (tab: MemoryPanel) => void;
-  view: MemoryDataView;
+  tab: TabId;
+  setTab: (tab: TabId) => void;
 }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
+  const section = MEMORY_SECTIONS.find(({ tabs }) => tabs.some(({ id }) => id === tab)) ?? MEMORY_SECTIONS[0];
   const [episodeQuery, setEpisodeQuery] = useState("");
   const [entityQuery, setEntityQuery] = useState("");
   const episodeFilter = useDeferredValue(episodeQuery.trim());
@@ -652,7 +687,34 @@ function MemoryWorkspace({ bot, group, tab, setTab, view }: {
 
   return (
     <div className="min-w-0 space-y-3">
-      <MemoryPanels view={view} value={tab} onValueChange={setTab}>
+      <nav className="seg-tabs--routes grid grid-cols-2 gap-1 p-1 sm:flex sm:flex-wrap" aria-label="记忆工作区">
+        {MEMORY_SECTIONS.map(({ label, icon: Icon, tabs }) => {
+          const selected = label === section.label;
+          return (
+            <Button
+              key={label}
+              id={`memory-section-${tabs[0].id}`}
+              type="button"
+              variant="ghost"
+              className="h-9 min-w-0 justify-center gap-1.5 px-1 sm:justify-start sm:gap-2 sm:px-3"
+              aria-pressed={selected}
+              onClick={() => { if (!selected) setTab(tabs[0].id); }}
+            >
+              <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />
+              {label}
+            </Button>
+          );
+        })}
+      </nav>
+      <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="min-w-0 space-y-3">
+        {section.tabs.length > 1 ? (
+          <TabsList aria-label={section.label} className="seg-tabs--accent seg-tabs--inset flex h-auto w-full flex-wrap justify-start gap-0.5 sm:w-fit">
+            {section.tabs.map(({ id, label }) => (
+              <TabsTrigger key={id} value={id} className="px-2 sm:px-3">{label}</TabsTrigger>
+            ))}
+          </TabsList>
+        ) : null}
+
         <TabsContent value="overview" className="space-y-3">
           <StateBlock loading={statsQ.isLoading} error={statsQ.error}>
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-5">
@@ -785,7 +847,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, view }: {
               <CardDescription>
                 {graphQ.data
                   ? `${graphScopeName} · ${graphQ.data.nodes.length} 个节点 · ${graphLinksOnScreen.length} 条连线`
-                  : graphScopeName}
+                  : scopeName}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1702,24 +1764,29 @@ function MemoryWorkspace({ bot, group, tab, setTab, view }: {
                 <CardDescription>会话变长后生成的简要回顾。</CardDescription>
               </CardHeader>
               <CardContent>
-                <StateBlock loading={midQ.isLoading} error={midQ.error} empty={!midItems.length}
-                  emptyText="当前范围还没有会话摘要。">
-                  <ul aria-label="会话摘要" className="max-h-[min(32rem,60vh)] divide-y overflow-auto overscroll-contain rounded-pallas-md border text-sm">
+                <StateBlock loading={midQ.isLoading} error={midQ.error}>
+                  <div className="max-h-48 space-y-2 overflow-auto text-sm">
                     {midItems.map((item, idx) => (
-                      <li key={`${item.user_id}-${item.created_at}-${idx}`} className="space-y-1 px-3 py-2.5">
+                      <div
+                        key={`${item.user_id}-${item.created_at}-${idx}`}
+                        className="rounded-pallas-md border px-2 py-1.5"
+                      >
                         <p className="text-xs text-muted-foreground">
-                          QQ {String(item.user_id)}{item.group_id ? ` · 群 ${item.group_id}` : ""}
+                          用户 {String(item.user_id)} · 群 {String(item.group_id)}
                         </p>
-                        <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{String(item.summary || "")}</p>
-                      </li>
+                        <p>{String(item.summary || "")}</p>
+                      </div>
                     ))}
-                  </ul>
+                    {!midItems.length ? (
+                      <p className="text-sm text-muted-foreground">暂无会话摘要。</p>
+                    ) : null}
+                  </div>
                 </StateBlock>
               </CardContent>
             </Card>
           </div>
         </TabsContent>
-      </MemoryPanels>
+      </Tabs>
       <Dialog open={openRecord != null} onOpenChange={(open) => {
         if (!open && !correctionM.isPending) {
           if (isEditingEpisode) cancelCorrection();

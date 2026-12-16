@@ -186,10 +186,6 @@ const fetchSharingGroups = vi.fn().mockResolvedValue({
 const createSharingGroup = vi.fn().mockResolvedValue({ ...sharingGroup, group_id: "sg-2" });
 const updateSharingGroup = vi.fn().mockResolvedValue({ ...sharingGroup, revision: 4 });
 const deleteSharingGroup = vi.fn().mockResolvedValue({ deleted: true, group_id: "sg-1" });
-const fetchSceneDialogueExamples = vi.fn().mockResolvedValue({ items: [], count: 0 });
-const postSceneDialogueExample = vi.fn().mockResolvedValue({});
-const putSceneDialogueExample = vi.fn().mockResolvedValue({});
-const deleteSceneDialogueExample = vi.fn().mockResolvedValue({ id: "example-1" });
 
 vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
@@ -208,10 +204,6 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   fetchLlmPersonaExport,
   putLlmPersonaSemanticStyleExample,
   deleteLlmPersonaSemanticStyleExample,
-  fetchSceneDialogueExamples,
-  postSceneDialogueExample,
-  putSceneDialogueExample,
-  deleteSceneDialogueExample,
   fetchJargonEntries,
   createJargonEntry,
   updateJargonEntry,
@@ -267,7 +259,7 @@ describe("GovernanceStyleTab", () => {
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: "其他维护" }));
     expect(await screen.findByRole("heading", { name: "全局表情标签" })).not.toBeNull();
-    expect(screen.getByRole("heading", { name: "场景正反例" })).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "场景正反例" })).toBeNull();
     expect(screen.getByRole("heading", { name: "人设导出" })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "群风格" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "语义风格" })).toBeNull();
@@ -295,12 +287,10 @@ describe("GovernanceStyleTab", () => {
 
     await screen.findByText("请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。");
     expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
-    expect(fetchSceneDialogueExamples).not.toHaveBeenCalled();
     await user.click(screen.getByRole("tab", { name: "其他维护" }));
     expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("button", { name: "全局表情标签" }));
     await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
-    expect(fetchSceneDialogueExamples).toHaveBeenCalledWith(10001);
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: "展开人设导出" }));

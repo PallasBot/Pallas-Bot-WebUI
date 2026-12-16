@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, ChevronDown, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
+import { Ban, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
 import {
   fetchGroupStyleGovernance,
   fetchLlmRepeaterSemanticStyle,
@@ -66,7 +66,7 @@ import {
   type ScopedSemanticStyleQuality,
 } from "@/utils/groupExpressionModel";
 import { personaValueZh } from "@/utils/personaLabels";
-import SceneDialogueExamplesCard, { sceneOptions } from "../SceneDialogueExamplesCard";
+import { sceneLabel } from "@/utils/sceneOptions";
 import GroupExpressionLearningCard from "./GroupExpressionLearningCard";
 import { useExpressionSampleActions, type SampleScope } from "./ExpressionSampleActions";
 import ExpressionSampleList from "./ExpressionSampleList";
@@ -143,55 +143,13 @@ type ClearKind = "群风格" | "语义风格";
 const LEARNING_VIEWS = [
   { value: "results", label: "表达样本" },
   { value: "jargon", label: "群黑话" },
+  { value: "profile", label: "回复画像" },
   { value: "settings", label: "学习设置" },
   { value: "crossgroup", label: "跨群浏览" },
+  { value: "sharing", label: "互通组" },
   { value: "maintenance", label: "其他维护" },
 ] as const;
 type LearningView = (typeof LEARNING_VIEWS)[number]["value"];
-
-function LearningDisclosure({ title, lead, open, onOpenChange, children }: {
-  title: string;
-  lead: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  children: ReactNode;
-}) {
-  const id = useId();
-  return (
-    <Card className="shadow-none">
-      <h3>
-        <button type="button" aria-labelledby={`${id}-title`} aria-describedby={`${id}-lead`}
-          aria-expanded={open} aria-controls={id}
-          className="ai-learning-disclosure flex w-full min-w-0 items-center justify-between gap-3 rounded-pallas-lg px-3 py-2.5 text-left sm:px-4"
-          onClick={() => onOpenChange(!open)}>
-          <span className="min-w-0">
-            <span id={`${id}-title`} className="block text-sm font-semibold">{title}</span>
-            <span id={`${id}-lead`} className="mt-0.5 block text-xs font-normal leading-relaxed text-muted-foreground">{lead}</span>
-          </span>
-          <ChevronDown className={`size-4 shrink-0 text-muted-foreground ${open ? "rotate-180" : ""}`} aria-hidden />
-        </button>
-      </h3>
-      <div id={id} hidden={!open} className="min-w-0 border-t p-3 sm:p-4">
-        {open ? children : null}
-      </div>
-    </Card>
-  );
-}
-
-function LearningAdvanced({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId();
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="border-t pt-2 text-sm">
-      <button type="button" aria-expanded={open} aria-controls={id}
-        className="ai-learning-disclosure inline-flex items-center gap-1.5 rounded-pallas-sm px-1 py-1 font-medium text-muted-foreground"
-        onClick={() => setOpen((current) => !current)}>
-        <ChevronDown className={`size-4 ${open ? "rotate-180" : ""}`} aria-hidden />{title}
-      </button>
-      <div id={id} hidden={!open} className="mt-2 space-y-2">{open ? children : null}</div>
-    </div>
-  );
-}
 
 function LearningQuickToggle({ label, enabled, disabled, pending, onToggle }: {
   label: string;
@@ -262,14 +220,14 @@ function ToggleRow({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex min-h-11 items-center justify-between gap-3 py-1.5 text-sm">
+    <div className="flex min-h-9 items-center justify-between gap-3 py-0.5 text-sm">
       <div className="min-w-0">
         <label htmlFor={id} className="cursor-pointer select-none font-medium">
           {label}
         </label>
         {hint ? <p className="text-xs leading-4 text-muted-foreground">{hint}</p> : null}
       </div>
-      <Switch id={id} className="shrink-0" checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
     </div>
   );
 }
@@ -287,30 +245,28 @@ function GroupStyleControls({
 }) {
   return (
     <div className="space-y-3">
-      <div className="divide-y">
+      <div className="grid gap-x-5 gap-y-1 sm:grid-cols-2">
         <ToggleRow
           id="gov-style-tab-collection"
-          label="采集画像样本"
-          hint="关闭后不再统计新的对话样本。"
+          label="继续采集"
+          hint="关闭后不再从本群收集新的对话样本"
           checked={data?.collection_enabled !== false}
-          disabled={busy || !data}
+          disabled={busy}
           onChange={(value) => onAction("collection", value)}
         />
         <ToggleRow
           id="gov-style-tab-injection"
-          label="回复时参考画像"
-          hint="关闭后保留画像，但回复不会参考它。"
+          label="参与注入"
+          hint="关闭后群风格画像不进入回复提示词"
           checked={data?.injection_enabled !== false}
-          disabled={busy || !data}
+          disabled={busy}
           onChange={(value) => onAction("injection", value)}
         />
       </div>
-      <LearningAdvanced title="画像维护">
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy || !data} onClick={() => onAction("rebuild")}>重建画像</Button>
-          <Button size="sm" variant="destructive" icon={Trash2} disabled={busy || !data} onClick={onClear}>清空数据…</Button>
-        </div>
-      </LearningAdvanced>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy} onClick={() => onAction("rebuild")}>重建</Button>
+        <Button size="sm" variant="destructive" icon={Trash2} disabled={busy} onClick={onClear}>清空数据…</Button>
+      </div>
     </div>
   );
 }
@@ -333,20 +289,28 @@ function SemanticStyleControls({
   const governanceUnknown = typeof data?.collection_enabled !== "boolean" || typeof data?.injection_enabled !== "boolean";
   return (
     <div className="space-y-3">
-      {data?.experiment_governance?.circuit_disabled ? <Badge variant="destructive">实验已熔断</Badge> : null}
-      <div className="divide-y">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs text-muted-foreground">样例 {num(data?.example_count)}</span>
+        <span className="text-xs text-muted-foreground">画像 {num(data?.profile_count)}</span>
+        <span className="text-xs text-muted-foreground">管线 {data?.active_pipeline ?? "v3"}</span>
+        {data?.v2_backup ? <span className="text-xs text-muted-foreground">备份 {data.v2_backup}</span> : null}
+        {data?.experiment_governance?.circuit_disabled ? (
+          <Badge variant="destructive">实验已熔断</Badge>
+        ) : null}
+      </div>
+      <div className="grid gap-x-5 gap-y-1 sm:grid-cols-2">
         <ToggleRow
           id="gov-sem-tab-collection"
-          label="学习新表达"
-          hint="关闭后不再学习新的接话样本。"
+          label="继续学习"
+          hint="关闭后不再收集新的语义样例"
           checked={data?.collection_enabled === true}
           disabled={busy || governanceUnknown}
           onChange={(collectionEnabled) => onAction({ action: "set_governance", collectionEnabled })}
         />
         <ToggleRow
           id="gov-sem-tab-injection"
-          label="回复时参考样本"
-          hint="关闭后保留样本，但回复不会参考它们。"
+          label="参与注入"
+          hint="关闭后语义参考不进入回复提示词"
           checked={data?.injection_enabled === true}
           disabled={busy || governanceUnknown}
           onChange={(injectionEnabled) => onAction({ action: "set_governance", injectionEnabled })}
@@ -354,46 +318,40 @@ function SemanticStyleControls({
         <ToggleRow
           id="gov-sem-tab-direct"
           label="直给倾向"
-          hint="开启后回答更倾向直接给出结论。"
+          hint="开启后回复更倾向直接给出结论"
           checked={data?.direct_enabled !== false}
-          disabled={busy || !data}
+          disabled={busy}
           onChange={(directEnabled) => onAction({ action: "direct_enabled", directEnabled })}
         />
       </div>
-      <LearningAdvanced title="样本维护与诊断">
-        <p className="text-xs text-muted-foreground">
-          样本 {data?.example_count ?? "—"} · 画像 {data?.profile_count ?? "—"} · 当前版本 {data?.active_pipeline ?? "—"}
-          {data?.v2_backup ? ` · 备份 ${data.v2_backup}` : ""}
-        </p>
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy || !data} onClick={() => onAction({ action: "rebuild" })}>重建样本索引</Button>
-          <Button size="sm" variant="destructive" icon={Trash2} disabled={busy} onClick={onClear}>清空数据…</Button>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" icon={Ellipsis} disabled={busy}>更多操作</Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <DropdownMenuItem
-                id="semantic-rollback-v2"
-                textValue="回滚 v2 读管线"
-                disabled={busy}
-                onSelect={() => onAction({ action: "rollback_v2" })}
-              >
-                <RefreshCw className="size-4" /> 回滚 v2 读管线
-              </DropdownMenuItem>
-              <DropdownMenuItem id="semantic-quality" textValue="质量评价" disabled={busy} onSelect={() => onAction({ action: "quality" })}>
-                <Gauge className="size-4" /> 质量评价
-              </DropdownMenuItem>
-              <DropdownMenuItem id="semantic-enable-all" textValue="全部启用" disabled={busy} onSelect={() => onAction({ action: "enable" })}>
-                <CircleCheck className="size-4" /> 全部启用
-              </DropdownMenuItem>
-              <DropdownMenuItem id="semantic-disable-all" textValue="全部停用" disabled={busy} className="text-destructive focus:text-destructive" onSelect={() => onAction({ action: "disable" })}>
-                <Ban className="size-4" /> 全部停用
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </LearningAdvanced>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy} onClick={() => onAction({ action: "rebuild" })}>重建</Button>
+        <Button size="sm" variant="destructive" icon={Trash2} disabled={busy} onClick={onClear}>清空数据…</Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button size="sm" variant="outline" icon={Ellipsis} disabled={busy}>更多操作</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            <DropdownMenuItem
+              id="semantic-rollback-v2"
+              textValue="回滚 v2 读管线"
+              disabled={busy}
+              onSelect={() => onAction({ action: "rollback_v2" })}
+            >
+              <RefreshCw className="size-4" /> 回滚 v2 读管线
+            </DropdownMenuItem>
+            <DropdownMenuItem id="semantic-quality" textValue="质量评价" disabled={busy} onSelect={() => onAction({ action: "quality" })}>
+              <Gauge className="size-4" /> 质量评价
+            </DropdownMenuItem>
+            <DropdownMenuItem id="semantic-enable-all" textValue="全部启用" disabled={busy} onSelect={() => onAction({ action: "enable" })}>
+              <CircleCheck className="size-4" /> 全部启用
+            </DropdownMenuItem>
+            <DropdownMenuItem id="semantic-disable-all" textValue="全部停用" disabled={busy} className="text-destructive focus:text-destructive" onSelect={() => onAction({ action: "disable" })}>
+              <Ban className="size-4" /> 全部停用
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       {qualityData ? (
         <div className="space-y-2 rounded-pallas-md border p-3">
           <div className="flex items-center justify-between gap-2">
@@ -485,9 +443,7 @@ function GroupExpressionViewCard({
 }: {
   data: GroupExpressionView;
 }) {
-  const sceneLabel = data.exampleScene
-    ? sceneOptions.find((option) => option.value === data.exampleScene)?.label ?? data.exampleScene
-    : "";
+  const exampleSceneLabel = data.exampleScene ? sceneLabel(data.exampleScene) : "";
   return (
     <div className="space-y-3">
       <div className="rounded-pallas-md border px-3 py-3 sm:px-4">
@@ -501,7 +457,7 @@ function GroupExpressionViewCard({
             ["回复节奏", data.summary.rhythm],
             ["整理进度", data.summary.sample],
           ].map(([label, value]) => (
-            <div key={label} className="min-w-0 border-b pb-2 sm:border-b-0 sm:border-l sm:pl-3">
+            <div key={label} className="min-w-0 rounded-pallas-sm bg-muted/55 px-3 py-2">
               <dt className="text-xs text-muted-foreground">{label}</dt>
               <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
             </div>
@@ -540,7 +496,7 @@ function GroupExpressionViewCard({
           </section>
           <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="语义样例摘要">
             <h4 className="text-sm font-medium">语义样例摘要</h4>
-            {sceneLabel ? <Kv label="场景">{sceneLabel}</Kv> : null}
+            {exampleSceneLabel ? <Kv label="场景">{exampleSceneLabel}</Kv> : null}
             <div className="grid gap-1">
               {data.exampleGroup.map(([label, value]) => <Kv key={label} label={label}>{value}</Kv>)}
             </div>
@@ -766,7 +722,7 @@ function ExportCard({
   );
 }
 
-/** 群风格与语义 tab：群级风格治理 + 全局表情标签 / 场景正反例 / 人设导出。 */
+/** 群风格与语义 tab：群级风格治理 + 全局表情标签 / 人设导出。 */
 export default function GovernanceStyleTab() {
   const qc = useQueryClient();
   const { scope } = useAiGovernanceScope();
@@ -775,9 +731,6 @@ export default function GovernanceStyleTab() {
   const [view, setView] = useState<LearningView>("results");
   const [clearTarget, setClearTarget] = useState<{ kind: ClearKind; scopeKey: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [sharingOpen, setSharingOpen] = useState(false);
-  const [stickerOpen, setStickerOpen] = useState(false);
   const debouncedPlainText = useDebouncedValue(plainText);
 
   const bot = scope?.botId ?? 0;
@@ -795,7 +748,7 @@ export default function GovernanceStyleTab() {
 
   const styleQ = useQuery({
     queryKey: ["llm-persona-group-style", bot, group, "group_chat"],
-    enabled: groupReady && view === "results" && profileOpen,
+    enabled: groupReady && view === "profile",
     queryFn: () => fetchLlmPersonaGroupStyle({ botId: bot, groupId: group as number }),
   });
   const semanticExamplesQ = useQuery({
@@ -805,7 +758,7 @@ export default function GovernanceStyleTab() {
   });
   const semanticQ = useQuery({
     queryKey: ["llm-repeater-semantic-style", bot, group],
-    enabled: groupReady && (view === "results" || view === "settings"),
+    enabled: groupReady && (view === "results" || view === "profile" || view === "settings"),
     queryFn: () => fetchLlmRepeaterSemanticStyle({ botId: bot, groupId: group as number, scene: "group_chat" }),
   });
   const groupGovernanceQ = useQuery({
@@ -815,7 +768,7 @@ export default function GovernanceStyleTab() {
   });
   const stickerLabelQ = useQuery({
     queryKey: ["llm-sticker-label-overview"],
-    enabled: maintenance && stickerOpen,
+    enabled: maintenance,
     queryFn: () => fetchLlmStickerLabelOverview(),
   });
   const exportQ = useQuery({
@@ -872,10 +825,7 @@ export default function GovernanceStyleTab() {
     },
     onSuccess: async (data, variables) => {
       if (variables.action === "quality" && isSemanticStyleQuality(data)) {
-        setSemanticQuality({
-          scopeKey: semanticStyleScopeKey(variables.scope?.botId ?? bot, variables.scope?.groupId ?? group),
-          data,
-        });
+        setSemanticQuality({ scopeKey: semanticStyleScopeKey(bot, group), data });
       }
       pushConsoleToast(SEMANTIC_ACTION_TOASTS[variables.action] ?? "群表达已更新", "ok");
       await Promise.all([
@@ -923,7 +873,7 @@ export default function GovernanceStyleTab() {
   const runClear = (continueLearning: boolean) => {
     if (activeClear == null) return;
     if (activeClear === "群风格") groupGovernanceMut.mutate({ action: "clear", value: continueLearning });
-    else semanticMut.mutate({ action: "clear", continueLearning, scope: { botId: bot, groupId: group as number } });
+    else semanticMut.mutate({ action: "clear", continueLearning });
     setClearTarget(null);
   };
 
@@ -946,11 +896,11 @@ export default function GovernanceStyleTab() {
     });
   };
 
-  const scopeToolbar = view !== "crossgroup" ? (
+  const scopeToolbar = view !== "crossgroup" && view !== "sharing" ? (
     <section aria-label="学习范围">
       <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
         <AiGovernanceScopeFields />
-        {groupReady && view === "results" ? (
+        {groupReady && (view === "results" || view === "profile" || view === "settings") ? (
           <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
             <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
               pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
@@ -968,15 +918,7 @@ export default function GovernanceStyleTab() {
         onValueChange={(value) => setView(value as LearningView)} size="toolbar" tone="accent"
         className="min-w-0" listClassName="ai-learning-workspace__tabs ai-growth-tabs"
         listHeader={scopeToolbar} listFrameClassName="ai-growth-toolbar">
-        <TabsContent value="results" className="mt-3 space-y-3">
-          {groupReady ? (
-            <LearningDisclosure title="回复画像" lead="查看本群的回复长度、节奏和样本依据。" open={profileOpen} onOpenChange={setProfileOpen}>
-              <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile}
-                emptyText="本群暂未形成完整画像。下方仍可查看已整理的表达样本。">
-                {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} /> : null}
-              </StateBlock>
-            </LearningDisclosure>
-          ) : null}
+        <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">
             <CardContent className="p-3 sm:p-4">
               {!groupReady ? <AiScopeHint>请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。</AiScopeHint> : (
@@ -991,11 +933,26 @@ export default function GovernanceStyleTab() {
             </CardContent>
           </Card>
         </TabsContent>
+        <TabsContent value="profile" className="mt-3">
+          <Card className="shadow-none">
+            <CardHeader>
+              <CardTitle className="text-base">回复习惯画像</CardTitle>
+              <CardDescription>查看牛牛从所选群聊归纳出的回复长度、节奏和措辞习惯。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {!groupReady ? <AiScopeHint>请选择 Bot 和群号，再查看本群的回复画像。</AiScopeHint> : (
+                <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="本群暂未形成完整画像，可先到「表达样本」查看已整理的接话。">
+                  {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} /> : null}
+                </StateBlock>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
         <TabsContent value="settings" className="space-y-4 pt-2">
           {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置。</AiScopeHint> : (
-            <div className="grid gap-3 xl:grid-cols-2">
-              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="回复画像设置">
-                <div><h3 className="text-sm font-semibold">回复画像</h3><p className="mt-1 text-xs text-muted-foreground">从本群对话统计回复长度、节奏等整体习惯。</p></div>
+            <div className="grid gap-4 xl:grid-cols-2">
+              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
+                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">控制是否统计本群回复习惯，以及是否在回复时参考画像。</p></div>
                 <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
                   <GroupStyleControls
                     data={groupGovernanceQ.data}
@@ -1007,14 +964,14 @@ export default function GovernanceStyleTab() {
                   />
                 </StateBlock>
               </section>
-              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="表达样本设置">
-                <div><h3 className="text-sm font-semibold">表达样本</h3><p className="mt-1 text-xs text-muted-foreground">从具体接话里学习措辞，供相似场景参考。</p></div>
+              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
+                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">控制是否学习新的接话样本，以及是否在回复时参考样本。</p></div>
                 <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
                   <SemanticStyleControls
                     data={semanticQ.data}
                     qualityData={scopedSemanticStyleQuality(semanticQuality, bot, group)}
                     busy={semanticMut.isPending}
-                    onAction={(request) => semanticMut.mutate({ ...request, scope: { botId: bot, groupId: group as number } })}
+                    onAction={semanticMut.mutate}
                     onClear={() => setClearTarget({ kind: "语义风格", scopeKey })}
                     onCloseQuality={() => setSemanticQuality(null)}
                   />
@@ -1026,28 +983,37 @@ export default function GovernanceStyleTab() {
         <TabsContent value="jargon" className="mt-3">
           <JargonReviewPanel />
         </TabsContent>
-        <TabsContent value="crossgroup" className="mt-3 space-y-3">
-          <LearningDisclosure title="互通组" lead="配置哪些群可以共享内容。仅查看下方样本不会更改共享规则。"
-            open={sharingOpen} onOpenChange={setSharingOpen}>
-            <SharingGroupsPanel />
-          </LearningDisclosure>
+        <TabsContent value="crossgroup" className="mt-3">
           <GroupExpressionLearningCard />
         </TabsContent>
+        <TabsContent value="sharing" className="mt-3">
+          <SharingGroupsPanel />
+        </TabsContent>
         <TabsContent value="maintenance" className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">表情标签全局共用；对话示例与人设导出按 Bot 管理。</p>
-          <LearningDisclosure title="全局表情标签" lead="查看表情标注进度，处理陈旧标签和失败任务。"
-            open={stickerOpen} onOpenChange={setStickerOpen}>
-            <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error} empty={!stickerLabelQ.data}
-              emptyText="暂无表情标签数据。">
-              {stickerLabelQ.data ? (
-                <StickerLabelCard data={stickerLabelQ.data} busy={stickerLabelMut.isPending}
-                  onManage={(action) => void stickerLabelMut.mutate(action)} />
-              ) : null}
-            </StateBlock>
-          </LearningDisclosure>
-          {!botReady ? <AiScopeHint>选择 Bot 后可编辑对话示例或导出人设。</AiScopeHint> : (
+          <p className="text-sm text-muted-foreground">表情标签全局共用；人设导出按 Bot 管理。</p>
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base">全局表情标签</CardTitle>
+                <span className="text-xs text-muted-foreground">不随 Bot 切换</span>
+              </div>
+              <CardDescription>查看表情缓存状态，必要时将陈旧标签加入处理队列。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error} empty={!stickerLabelQ.data}
+                emptyText="暂无表情标签数据。">
+                {stickerLabelQ.data ? (
+                  <StickerLabelCard
+                    data={stickerLabelQ.data}
+                    busy={stickerLabelMut.isPending}
+                    onManage={(action) => void stickerLabelMut.mutate(action)}
+                  />
+                ) : null}
+              </StateBlock>
+            </CardContent>
+          </Card>
+          {!botReady ? <AiScopeHint>选择 Bot 后可导出人设。</AiScopeHint> : (
             <section className="space-y-3" aria-label="当前 Bot 维护">
-              <SceneDialogueExamplesCard botId={bot} defaultOpen={false} />
               <Card>
                 <CardHeader>
                   <div className="flex items-start justify-between gap-3">

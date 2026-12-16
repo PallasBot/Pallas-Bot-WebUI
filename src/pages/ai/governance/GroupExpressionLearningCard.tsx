@@ -14,7 +14,7 @@ import StateBlock from "@/components/StateBlock";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { groupExpressionView } from "@/utils/groupExpressionModel";
-import { sceneOptions } from "../SceneDialogueExamplesCard";
+import { sceneLabel } from "@/utils/sceneOptions";
 import { useExpressionSampleActions } from "./ExpressionSampleActions";
 import ExpressionSampleList from "./ExpressionSampleList";
 
@@ -27,12 +27,6 @@ function fmtTime(unix: unknown): string {
   const n = Number(unix);
   if (!Number.isFinite(n) || n <= 0) return "—";
   return new Date(n * 1000).toLocaleString();
-}
-
-function sceneLabel(scene: string | undefined): string {
-  const value = String(scene || "group_chat");
-  if (value === "group_chat") return "群聊";
-  return String(sceneOptions.find((option) => option.value === value)?.label ?? value);
 }
 
 function groupScopeKey(item: SemanticStyleGroupLearningData): string {
