@@ -81,6 +81,9 @@ it("requests the selected scope and server-side page/state, and displays server 
   renderPage();
 
   await screen.findByText("私聊提醒");
+  expect(screen.getByRole("heading", { name: "AI 提醒" })).toBeTruthy();
+  expect(screen.getByText(/此处汇总提醒、会话唤醒及历史任务记录/)).toBeTruthy();
+  expect(screen.getByText(/不包含 Bot 的其他后台任务/)).toBeTruthy();
   expect(screen.getByText("Bot 10001 · 私聊")).toBeTruthy();
   expect(api.fetchAgentTasks).toHaveBeenCalledWith({
     botId: 10001,
@@ -96,6 +99,38 @@ it("requests the selected scope and server-side page/state, and displays server 
   expect(screen.getByText("Bot 10001")).toBeTruthy();
   expect(screen.getByText("用户 20001")).toBeTruthy();
   expect(screen.getAllByText(/^计划时间/).some((node) => (node.textContent || "").length > 12)).toBe(true);
+});
+
+it("shows real error and artifacts, distinguishes historical task types, and explains unowned pending reminders", async () => {
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [
+      { task_id: "failed", name: "reminder", status: "failed", error: "执行超时", bot_id: 10001, group_id: 20002, user_id: 20003 },
+      { task_id: "done", name: "reminder", status: "done", artifacts: [{ kind: "text", content: "雨伞已放进包里" }], bot_id: 10001, group_id: 20002, user_id: 20003 },
+      { task_id: "old-reminder", name: "reminder", status: "pending" },
+      { task_id: "old-research", name: "research", status: "pending" },
+      { task_id: "unknown", name: "custom.legacy", status: "pending" },
+      { task_id: "wake", name: "task.wait", status: "pending", bot_id: 10001, group_id: 20002, user_id: 20003 },
+      { task_id: "schedule", name: "task.schedule", status: "pending", bot_id: 10001, group_id: 20002, user_id: 20003 },
+    ],
+    count: 7,
+    total: 7,
+    scope: { bot_id: null, group_id: null },
+    open_tasks: 5,
+    task_count: 7,
+  });
+  renderPage("/ai/tasks");
+
+  expect(await screen.findByText(/失败原因：执行超时/)).toBeTruthy();
+  expect(await screen.findByText("雨伞已放进包里")).toBeTruthy();
+  expect(screen.getByText(/旧提醒 · 缺少有效归属（Bot、群和用户），不会执行/)).toBeTruthy();
+  expect(screen.getAllByText(/其他任务类型 · 执行情况请查看后端/)).toHaveLength(2);
+  const rows = screen.getAllByRole("listitem");
+  expect(within(rows[0]).queryByText(/旧类型/)).toBeNull();
+  expect(within(rows[1]).queryByText(/旧类型/)).toBeNull();
+  const wakeRow = rows[5];
+  const scheduleRow = rows[6];
+  expect(within(wakeRow!).queryByText(/其他任务类型/)).toBeNull();
+  expect(within(scheduleRow!).queryByText(/其他任务类型/)).toBeNull();
 });
 
 it("passes the actual row ownership after an explicit cancel confirmation", async () => {
@@ -266,7 +301,7 @@ it("creates a locally scheduled reminder only for a verified explicit bot and gr
     text: "带伞",
     runAt: Math.floor(new Date(when).getTime() / 1000),
   }));
-  expect(await screen.findByText("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。")).toBeTruthy();
+  expect(await screen.findByText("已创建提醒。到期后可在本页查看状态和结果，不会主动发送消息。")).toBeTruthy();
 });
 
 it("hides reminder creation when bot or group is not explicitly selected", async () => {
@@ -358,10 +393,10 @@ it("clears reminder drafts and success feedback when the scope changes", async (
   await user.type(screen.getByLabelText("提醒内容"), "scope draft");
   await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(60 * 60 * 1000));
   await user.click(screen.getByRole("button", { name: "创建提醒" }));
-  await screen.findByText("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。");
+  await screen.findByText("已创建提醒。到期后可在本页查看状态和结果，不会主动发送消息。");
 
   await user.click(screen.getByRole("button", { name: "切换范围" }));
-  await waitFor(() => expect(screen.queryByText("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("已创建提醒。到期后可在本页查看状态和结果，不会主动发送消息。")).toBeNull());
   await user.click(await screen.findByRole("button", { name: "新建提醒" }));
   expect((screen.getByLabelText("用户 QQ") as HTMLInputElement).value).toBe("");
   expect((screen.getByLabelText("提醒内容") as HTMLTextAreaElement).value).toBe("");

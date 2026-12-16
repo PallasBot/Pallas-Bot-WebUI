@@ -40,8 +40,8 @@ export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
   },
   {
     id: "tasks",
-    label: "任务",
-    lead: "查看异步任务和本地提醒，默认显示未完成的任务。",
+    label: "AI 提醒",
+    lead: "查看提醒、会话唤醒及历史任务记录；Bot 的其他后台任务不在此页。",
     path: "/ai/tasks",
     scope: { bot: true, group: true },
   },

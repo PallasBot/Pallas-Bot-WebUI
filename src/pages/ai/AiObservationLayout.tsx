@@ -54,7 +54,7 @@ export default function AiObservationLayout() {
       <AiObservationChromeProvider>
         <div data-ui-zone="ai-observe" className="console-hub-page w-full">
           <PageMasthead
-            title={section === "session" ? "会话记录" : section === "tasks" ? "异步任务" : section === "logs" ? "运行日志" : meta.label}
+            title={section === "session" ? "会话记录" : section === "tasks" ? "AI 提醒" : section === "logs" ? "运行日志" : meta.label}
             description={meta.lead}
             responsiveActions
             actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
@@ -65,7 +65,7 @@ export default function AiObservationLayout() {
                 <Link key={id} to={aiWorkspaceLink(aiObservationSectionPath(id), location.pathname, location.search)}
                   aria-current={id === section ? "page" : undefined}
                   className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">
-                  {id === "overview" ? "运行概览" : id === "tasks" ? "异步任务" : "运行日志"}
+                  {id === "overview" ? "运行概览" : id === "tasks" ? "AI 提醒" : "运行日志"}
                 </Link>
               ))}
             </nav>

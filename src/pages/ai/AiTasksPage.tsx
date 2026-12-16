@@ -37,6 +37,7 @@ import { copyTextToClipboard } from "@/utils/clipboard";
 const TASKS_PER_PAGE = 20;
 type TaskRow = Record<string, unknown>;
 type CancelTarget = { taskId: string; botId: number; groupId: number; userId: number };
+const SUPPORTED_TASK_NAMES = new Set(["reminder", "task.wait", "task.schedule"]);
 
 function taskStatusLabel(raw: unknown): string {
   const status = String(raw || "");
@@ -68,6 +69,15 @@ function taskNameLabel(name: string): string {
   if (labels[name]) return labels[name];
   if (!name) return "任务";
   return `任务（${name}）`;
+}
+
+function taskArtifacts(item: TaskRow): string[] {
+  if (!Array.isArray(item.artifacts)) return [];
+  return item.artifacts.flatMap((artifact) => {
+    if (!artifact || typeof artifact !== "object") return [];
+    const content = (artifact as Record<string, unknown>).content;
+    return typeof content === "string" && content.trim() ? [content.trim()] : [];
+  });
 }
 
 function taskRunAtLabel(raw: unknown): string | null {
@@ -107,6 +117,12 @@ function taskCancelTarget(item: TaskRow): CancelTarget | null {
   const userId = validId(item.user_id);
   if (!taskId || botId == null || groupId == null || userId == null) return null;
   return { taskId, botId, groupId, userId };
+}
+
+function hasTaskOwner(item: TaskRow): boolean {
+  return validId(item.bot_id) != null
+    && validId(item.group_id, true) != null
+    && validId(item.user_id) != null;
 }
 
 function matchesScope(
@@ -216,7 +232,7 @@ export default function AiTasksPage() {
         setReminderText("");
         setReminderRunAt("");
         setReminderError("");
-        setReminderFeedback("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。");
+        setReminderFeedback("已创建提醒。到期后可在本页查看状态和结果，不会主动发送消息。");
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
@@ -322,7 +338,7 @@ export default function AiTasksPage() {
         <CardHeader className="space-y-3 border-b p-3 sm:px-5">
           <div className="flex flex-wrap items-start justify-between gap-2.5">
             <div className="min-w-0 space-y-1">
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={ListTodo} />任务列表</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={ListTodo} />AI 提醒</CardTitle>
               <CardDescription>{scopeLabel}</CardDescription>
             </div>
               {canCreateReminder ? (
@@ -340,6 +356,9 @@ export default function AiTasksPage() {
               ) : null}
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted-foreground">
+                此处汇总提醒、会话唤醒及历史任务记录；提醒到期后可查询状态和结果，不会主动发送消息。本页不包含 Bot 的其他后台任务。
+              </p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
                   [
@@ -364,9 +383,9 @@ export default function AiTasksPage() {
                   </Button>
                 ))}
               </div>
-              {canCreateReminder
-                ? <p className="text-xs text-muted-foreground">提醒到期后可查询结果，不会主动发送消息。</p>
-                : scopeVerified && <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒。</p>}
+              {!canCreateReminder && scopeVerified
+                ? <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒。</p>
+                : null}
           </div>
         </CardHeader>
         <CardContent className="space-y-3 p-3 sm:p-5">
@@ -402,6 +421,11 @@ export default function AiTasksPage() {
                   const group = validId(item.group_id, true);
                   const taskId = String(item.task_id || "");
                   const runAt = taskRunAtLabel(item.run_at);
+                  const error = typeof item.error === "string" ? item.error.trim() : "";
+                  const artifacts = taskArtifacts(item);
+                  const taskName = String(item.name || "");
+                  const unownedPendingReminder = taskName === "reminder" && status === "pending" && !hasTaskOwner(item);
+                  const otherTaskType = !SUPPORTED_TASK_NAMES.has(taskName);
                   return (
                     <li
                       key={taskId || `${item.name || "task"}-${index}`}
@@ -426,7 +450,30 @@ export default function AiTasksPage() {
                               {legacy ? "归属未知 · 旧版服务" : "归属未知 · 不可取消"}
                             </span>
                           ) : null}
+                          {unownedPendingReminder ? (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              旧提醒 · 缺少有效归属（Bot、群和用户），不会执行
+                            </span>
+                          ) : null}
+                          {otherTaskType ? (
+                            <span className="text-amber-700 dark:text-amber-300">
+                              其他任务类型 · 执行情况请查看后端
+                            </span>
+                          ) : null}
                         </div>
+                        {status === "failed" && error ? (
+                          <p className="mt-2 break-words rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive">
+                            失败原因：{error}
+                          </p>
+                        ) : null}
+                        {artifacts.length ? (
+                          <div className="mt-2 space-y-1 rounded-pallas-md border bg-pallas-muted/20 px-2.5 py-2 text-xs">
+                            <p className="font-medium">执行结果</p>
+                            {artifacts.map((content, artifactIndex) => (
+                              <p key={`${taskId}-artifact-${artifactIndex}`} className="whitespace-pre-wrap break-words">{content}</p>
+                            ))}
+                          </div>
+                        ) : null}
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1">
                         {taskId ? (

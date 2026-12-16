@@ -37,3 +37,22 @@ it("reads observation scope from the deep link without duplicating the shell nav
   expect(await screen.findByText("/ai/session?bot=10001&group=20002&scene=group_chat|10001/20002")).not.toBeNull();
   expect(screen.queryByRole("navigation", { name: "AI 观测导航" })).toBeNull();
 });
+
+it("names the task page consistently in its outer heading, runtime navigation, and description", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/ai/tasks"]}>
+        <Routes>
+          <Route path="/ai" element={<AiObservationLayout />}>
+            <Route path="tasks" element={<div>任务内容</div>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  expect(screen.getByRole("heading", { name: "AI 提醒" })).not.toBeNull();
+  expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("AI 提醒");
+  expect(screen.getByText(/提醒、会话唤醒及历史任务记录/)).not.toBeNull();
+});
