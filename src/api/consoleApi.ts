@@ -128,6 +128,15 @@ import type {
   SceneDialogueExample,
   SceneDialogueExamplesData,
   SemanticStyleExamplesData,
+  JargonCreateBody,
+  JargonEntry,
+  JargonListData,
+  JargonUpdateBody,
+  SharingGroup,
+  SharingGroupBody,
+  SharingGroupListData,
+  SharingGroupResolveData,
+  SharingGroupUpdateBody,
   SemanticStyleExampleData,
   SemanticStyleExampleUpdateBody,
   SemanticStyleGroupsData,
@@ -4536,4 +4545,80 @@ export async function postGitMirrorProbe(
     "/git-mirror/probe",
     body?.mirror_id ? { mirror_id: body.mirror_id } : {},
   )) as GitMirrorProbeResult;
+}
+
+
+export async function fetchJargonEntries(params: {
+  groupId?: number | null;
+  status?: string;
+  query?: string;
+} = {}): Promise<JargonListData> {
+  const { data } = await http.get<ApiOk<JargonListData>>("/jargon", {
+    params: {
+      ...(params.groupId != null && params.groupId > 0 ? { group_id: params.groupId } : {}),
+      ...(params.status?.trim() ? { status: params.status.trim() } : {}),
+      ...(params.query?.trim() ? { query: params.query.trim() } : {}),
+    },
+  });
+  return data.data;
+}
+
+export async function createJargonEntry(body: JargonCreateBody): Promise<JargonEntry> {
+  const { data } = await http.post<ApiOk<JargonEntry>>("/jargon", body);
+  return data.data;
+}
+
+export async function updateJargonEntry(entryId: string, body: JargonUpdateBody): Promise<JargonEntry> {
+  const { data } = await http.put<ApiOk<JargonEntry>>(`/jargon/${encodeURIComponent(entryId)}`, body);
+  return data.data;
+}
+
+export async function deleteJargonEntry(
+  entryId: string,
+  revision: number,
+): Promise<{ deleted: boolean; entry_id: string }> {
+  const { data } = await http.delete<ApiOk<{ deleted: boolean; entry_id: string }>>(
+    `/jargon/${encodeURIComponent(entryId)}`,
+    { params: { revision } },
+  );
+  return data.data;
+}
+
+export async function fetchSharingGroups(): Promise<SharingGroupListData> {
+  const { data } = await http.get<ApiOk<SharingGroupListData>>("/sharing-groups");
+  return data.data;
+}
+
+export async function createSharingGroup(body: SharingGroupBody): Promise<SharingGroup> {
+  const { data } = await http.post<ApiOk<SharingGroup>>("/sharing-groups", body);
+  return data.data;
+}
+
+export async function updateSharingGroup(groupId: string, body: SharingGroupUpdateBody): Promise<SharingGroup> {
+  const { data } = await http.put<ApiOk<SharingGroup>>(
+    `/sharing-groups/${encodeURIComponent(groupId)}`,
+    body,
+  );
+  return data.data;
+}
+
+export async function deleteSharingGroup(
+  groupId: string,
+  revision: number,
+): Promise<{ deleted: boolean; group_id: string }> {
+  const { data } = await http.delete<ApiOk<{ deleted: boolean; group_id: string }>>(
+    `/sharing-groups/${encodeURIComponent(groupId)}`,
+    { params: { revision } },
+  );
+  return data.data;
+}
+
+export async function resolveSharingGroup(
+  groupId: number,
+  capability = "corpus",
+): Promise<SharingGroupResolveData> {
+  const { data } = await http.get<ApiOk<SharingGroupResolveData>>("/sharing-groups/resolve", {
+    params: { group_id: groupId, capability },
+  });
+  return data.data;
 }

@@ -144,6 +144,48 @@ const deleteLlmPersonaSemanticStyleExample = vi.fn().mockResolvedValue({
   deleted: true,
   example_id: "42:100:7",
 });
+const jargonEntry = {
+  entry_id: "j-1",
+  term: "开黑",
+  meaning: "群里组队玩游戏",
+  group_id: 20002,
+  status: "pending",
+  confidence: 0.7,
+  count: 3,
+  evidence: [{ message_id: 101, text: "今晚开黑吗", group_id: 20002 }],
+  allow_update: true,
+  revision: 2,
+  created_at: 100,
+  updated_at: 200,
+};
+const fetchJargonEntries = vi.fn().mockResolvedValue({ count: 1, items: [jargonEntry] });
+const createJargonEntry = vi.fn().mockResolvedValue({ ...jargonEntry, entry_id: "j-2", term: "联动", status: "active" });
+const updateJargonEntry = vi.fn().mockResolvedValue({ ...jargonEntry, status: "active", revision: 3 });
+const deleteJargonEntry = vi.fn().mockResolvedValue({ deleted: true, entry_id: "j-1" });
+const sharingGroup = {
+  group_id: "sg-1",
+  name: "联动组",
+  color: "#39845A",
+  note: "运营与联动群",
+  enabled: true,
+  member_group_ids: [100, 200],
+  capabilities: { corpus: true, jargon: false, memory: false },
+  revision: 3,
+  created_at: 100,
+  updated_at: 200,
+};
+const fetchSharingGroups = vi.fn().mockResolvedValue({
+  count: 1,
+  capabilities: [
+    { id: "corpus", label: "接话语料" },
+    { id: "jargon", label: "黑话" },
+    { id: "memory", label: "群记忆" },
+  ],
+  items: [sharingGroup],
+});
+const createSharingGroup = vi.fn().mockResolvedValue({ ...sharingGroup, group_id: "sg-2" });
+const updateSharingGroup = vi.fn().mockResolvedValue({ ...sharingGroup, revision: 4 });
+const deleteSharingGroup = vi.fn().mockResolvedValue({ deleted: true, group_id: "sg-1" });
 const fetchSceneDialogueExamples = vi.fn().mockResolvedValue({ items: [], count: 0 });
 const postSceneDialogueExample = vi.fn().mockResolvedValue({});
 const putSceneDialogueExample = vi.fn().mockResolvedValue({});
@@ -170,6 +212,14 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   postSceneDialogueExample,
   putSceneDialogueExample,
   deleteSceneDialogueExample,
+  fetchJargonEntries,
+  createJargonEntry,
+  updateJargonEntry,
+  deleteJargonEntry,
+  fetchSharingGroups,
+  createSharingGroup,
+  updateSharingGroup,
+  deleteSharingGroup,
 }));
 
 vi.mock("@/components/ConsoleSetupGuard", () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
@@ -407,6 +457,117 @@ describe("GovernanceStyleTab", () => {
     expect(await screen.findByText("实际语义样本")).not.toBeNull();
     expect((await screen.findAllByText("前句")).length).toBeGreaterThan(1);
     expect((await screen.findAllByText("接话")).length).toBeGreaterThan(1);
+  });
+
+  it("reviews jargon entries and supports approve, edit and delete", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    await user.click(await screen.findByRole("tab", { name: "群黑话" }));
+    await waitFor(() => expect(fetchJargonEntries).toHaveBeenCalledWith({
+      groupId: 20002,
+      status: undefined,
+      query: "",
+    }));
+    expect(await screen.findByText("开黑")).not.toBeNull();
+    expect(screen.getByText("群里组队玩游戏")).not.toBeNull();
+    expect(screen.getByText("证据 1 条")).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "通过" }));
+    await waitFor(() => expect(updateJargonEntry).toHaveBeenCalledWith("j-1", {
+      revision: 2,
+      status: "active",
+    }));
+
+    await user.click(screen.getByRole("button", { name: "编辑" }));
+    const editDialog = await screen.findByRole("dialog");
+    const meaningField = within(editDialog).getByLabelText("释义");
+    await user.clear(meaningField);
+    await user.type(meaningField, "新的群内释义");
+    await user.click(within(editDialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateJargonEntry).toHaveBeenLastCalledWith("j-1", {
+      revision: 2,
+      meaning: "新的群内释义",
+      status: "pending",
+      confidence: 0.7,
+      allow_update: true,
+    }));
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    expect(within(confirmDialog).getByText("删除黑话词条")).not.toBeNull();
+    await user.click(within(confirmDialog).getByRole("button", { name: "删除词条" }));
+    await waitFor(() => expect(deleteJargonEntry).toHaveBeenCalledWith("j-1", 2));
+  });
+
+  it("creates a jargon entry from the review dialog", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    await user.click(await screen.findByRole("tab", { name: "群黑话" }));
+    await screen.findByText("开黑");
+    await user.click(screen.getByRole("button", { name: "新增词条" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByLabelText("群号"));
+    await user.type(within(dialog).getByLabelText("群号"), "30003");
+    await user.type(within(dialog).getByLabelText("词条"), "联动");
+    await user.type(within(dialog).getByLabelText("释义"), "跨群一起玩");
+    await user.click(within(dialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(createJargonEntry).toHaveBeenCalledWith({
+      group_id: 30003,
+      term: "联动",
+      meaning: "跨群一起玩",
+      status: "active",
+      confidence: 1,
+      allow_update: true,
+    }));
+  });
+
+  it("manages sharing groups create, edit and delete", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    await user.click(await screen.findByRole("tab", { name: "互通组" }));
+    expect(await screen.findByText("联动组")).not.toBeNull();
+    expect(screen.getByText("群 100")).not.toBeNull();
+    expect(screen.getByText("接话语料")).not.toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "新建互通组" }));
+    const createDialog = await screen.findByRole("dialog");
+    await user.type(within(createDialog).getByLabelText("名称"), "新互通组");
+    await user.type(within(createDialog).getByLabelText("成员群"), "300, 400");
+    await user.click(within(createDialog).getByRole("checkbox", { name: "黑话" }));
+    await user.click(within(createDialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(createSharingGroup).toHaveBeenCalledWith({
+      name: "新互通组",
+      color: "#39845A",
+      note: "",
+      enabled: true,
+      member_group_ids: [300, 400],
+      capabilities: { corpus: false, jargon: true, memory: false },
+    }));
+
+    await user.click(screen.getByRole("button", { name: "编辑" }));
+    const editDialog = await screen.findByRole("dialog");
+    const nameField = within(editDialog).getByLabelText("名称");
+    await user.clear(nameField);
+    await user.type(nameField, "联动组改");
+    await user.click(within(editDialog).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(updateSharingGroup).toHaveBeenCalledWith("sg-1", {
+      name: "联动组改",
+      color: "#39845A",
+      note: "运营与联动群",
+      enabled: true,
+      member_group_ids: [100, 200],
+      capabilities: { corpus: true, jargon: false, memory: false },
+      revision: 3,
+    }));
+
+    await user.click(screen.getByRole("button", { name: "删除" }));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    expect(within(confirmDialog).getByRole("heading", { name: "删除互通组" })).not.toBeNull();
+    await user.click(within(confirmDialog).getByRole("button", { name: "删除互通组" }));
+    await waitFor(() => expect(deleteSharingGroup).toHaveBeenCalledWith("sg-1", 3));
   });
 
   it("browses group expression learning and edits then deletes a sample", async () => {

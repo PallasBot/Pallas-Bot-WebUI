@@ -1,0 +1,580 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Ban, CircleCheck, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import {
+  createJargonEntry,
+  deleteJargonEntry,
+  fetchJargonEntries,
+  updateJargonEntry,
+} from "@/api/fullConsole";
+import { axiosErrorDetail } from "@/api/http";
+import type { JargonCreateBody, JargonEntry, JargonStatus, JargonUpdateBody } from "@/api/pallasTypes";
+import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
+import SegTabs from "@/components/SegTabs";
+import StateBlock from "@/components/StateBlock";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import { pushConsoleToast } from "@/utils/consoleToast";
+
+const STATUS_OPTIONS: ReadonlyArray<{ value: string; label: string }> = [
+  { value: "", label: "全部" },
+  { value: "pending", label: "待审核" },
+  { value: "active", label: "已生效" },
+  { value: "rejected", label: "已驳回" },
+];
+
+const STATUS_LABELS: Record<JargonStatus, string> = {
+  pending: "待审核",
+  active: "已生效",
+  rejected: "已驳回",
+};
+
+const STATUS_VARIANTS: Record<JargonStatus, "pending" | "success" | "muted"> = {
+  pending: "pending",
+  active: "success",
+  rejected: "muted",
+};
+
+function useDebouncedValue<T>(value: T, delayMs = 350): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebounced(value), delayMs);
+    return () => clearTimeout(timer);
+  }, [value, delayMs]);
+  return debounced;
+}
+
+function fmtTime(unix: unknown): string {
+  const n = Number(unix);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return new Date(n * 1000).toLocaleString();
+}
+
+function parseConfidence(raw: string): number | null {
+  const value = Number(raw);
+  if (!Number.isFinite(value) || value < 0 || value > 1) return null;
+  return value;
+}
+
+function StatusSelect({
+  id,
+  value,
+  disabled,
+  onChange,
+}: {
+  id: string;
+  value: JargonStatus;
+  disabled?: boolean;
+  onChange: (value: JargonStatus) => void;
+}) {
+  return (
+    <Select value={value} onValueChange={(next) => onChange(next as JargonStatus)} disabled={disabled}>
+      <SelectTrigger id={id} aria-label="词条状态">
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value="pending">待审核</SelectItem>
+        <SelectItem value="active">已生效</SelectItem>
+        <SelectItem value="rejected">已驳回</SelectItem>
+      </SelectContent>
+    </Select>
+  );
+}
+
+export default function JargonReviewPanel() {
+  const qc = useQueryClient();
+  const { scope } = useAiGovernanceScope();
+  const { confirm, confirmDialog } = useConsoleConfirm();
+  const groupId = scope?.groupId ?? null;
+  const [status, setStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebouncedValue(search);
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<JargonEntry | null>(null);
+  const [formError, setFormError] = useState("");
+  const [createForm, setCreateForm] = useState({
+    groupId: "",
+    term: "",
+    meaning: "",
+    status: "active" as JargonStatus,
+    confidence: "1",
+    allowUpdate: true,
+  });
+  const [editForm, setEditForm] = useState({
+    meaning: "",
+    status: "pending" as JargonStatus,
+    confidence: "0.7",
+    allowUpdate: true,
+  });
+
+  const entriesQuery = useQuery({
+    queryKey: ["jargon-entries", groupId, status, debouncedSearch],
+    queryFn: () =>
+      fetchJargonEntries({
+        groupId,
+        status: status || undefined,
+        query: debouncedSearch,
+      }),
+  });
+
+  const invalidateEntries = async () => {
+    await qc.invalidateQueries({ queryKey: ["jargon-entries"] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: (body: JargonCreateBody) => createJargonEntry(body),
+    onSuccess: async () => {
+      pushConsoleToast("黑话词条已添加", "ok");
+      setCreating(false);
+      setFormError("");
+      await invalidateEntries();
+    },
+    onError: (error) => {
+      const message = axiosErrorDetail(error);
+      setFormError(message);
+      pushConsoleToast(message, "err");
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (variables: { entryId: string; body: JargonUpdateBody }) =>
+      updateJargonEntry(variables.entryId, variables.body),
+    onSuccess: async () => {
+      pushConsoleToast("黑话词条已更新", "ok");
+      setEditing(null);
+      setFormError("");
+      await invalidateEntries();
+    },
+    onError: (error) => {
+      const message = axiosErrorDetail(error);
+      setFormError(message);
+      pushConsoleToast(message, "err");
+    },
+  });
+
+  const quickUpdateMutation = useMutation({
+    mutationFn: (variables: { entryId: string; body: JargonUpdateBody }) =>
+      updateJargonEntry(variables.entryId, variables.body),
+    onSuccess: async () => {
+      pushConsoleToast("词条状态已更新", "ok");
+      await invalidateEntries();
+    },
+    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (variables: { entryId: string; revision: number }) =>
+      deleteJargonEntry(variables.entryId, variables.revision),
+    onSuccess: async () => {
+      pushConsoleToast("黑话词条已删除", "ok");
+      await invalidateEntries();
+    },
+    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
+  });
+
+  const openCreate = () => {
+    setCreateForm({
+      groupId: groupId ? String(groupId) : "",
+      term: "",
+      meaning: "",
+      status: "active",
+      confidence: "1",
+      allowUpdate: true,
+    });
+    setFormError("");
+    setCreating(true);
+  };
+
+  const openEdit = (entry: JargonEntry) => {
+    setEditForm({
+      meaning: entry.meaning || "",
+      status: entry.status,
+      confidence: String(entry.confidence ?? 0),
+      allowUpdate: entry.allow_update,
+    });
+    setFormError("");
+    setEditing(entry);
+  };
+
+  const submitCreate = () => {
+    const gid = Number(createForm.groupId);
+    const term = createForm.term.trim();
+    const meaning = createForm.meaning.trim();
+    const confidence = parseConfidence(createForm.confidence);
+    if (!Number.isInteger(gid) || gid <= 0) {
+      setFormError("群号必须为正整数");
+      return;
+    }
+    if (!term || !meaning) {
+      setFormError("词条和释义不能为空");
+      return;
+    }
+    if (confidence === null) {
+      setFormError("置信度必须在 0 到 1 之间");
+      return;
+    }
+    createMutation.mutate({
+      group_id: gid,
+      term,
+      meaning,
+      status: createForm.status,
+      confidence,
+      allow_update: createForm.allowUpdate,
+    });
+  };
+
+  const submitEdit = () => {
+    if (!editing) return;
+    const meaning = editForm.meaning.trim();
+    const confidence = parseConfidence(editForm.confidence);
+    if (!meaning) {
+      setFormError("释义不能为空");
+      return;
+    }
+    if (confidence === null) {
+      setFormError("置信度必须在 0 到 1 之间");
+      return;
+    }
+    updateMutation.mutate({
+      entryId: editing.entry_id,
+      body: {
+        revision: editing.revision,
+        meaning,
+        status: editForm.status,
+        confidence,
+        allow_update: editForm.allowUpdate,
+      },
+    });
+  };
+
+  const quickStatus = (entry: JargonEntry, nextStatus: JargonStatus) => {
+    quickUpdateMutation.mutate({
+      entryId: entry.entry_id,
+      body: { revision: entry.revision, status: nextStatus },
+    });
+  };
+
+  const removeEntry = async (entry: JargonEntry) => {
+    const ok = await confirm({
+      title: "删除黑话词条",
+      subtitle: `将删除「${entry.term}」及其证据记录，后续不再作为群黑话参考。此操作不能恢复。`,
+      confirmLabel: "删除词条",
+    });
+    if (!ok) return;
+    deleteMutation.mutate({ entryId: entry.entry_id, revision: entry.revision });
+  };
+
+  const entries = entriesQuery.data?.items ?? [];
+
+  return (
+    <div className="space-y-3">
+      <Card className="shadow-none">
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle className="text-base">群黑话词条</CardTitle>
+              <CardDescription>
+                {groupId ? `当前只看群 ${groupId}。` : "当前查看全部群。"}
+                仅「已生效」词条会在命中时注入【群黑话参考】；读取范围按互通组 `jargon` 能力合并，不传递扩展。
+              </CardDescription>
+            </div>
+            <Button size="sm" icon={Plus} onClick={openCreate}>
+              新增词条
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <SegTabs
+              ariaLabel="黑话状态筛选"
+              value={status}
+              onValueChange={setStatus}
+              options={STATUS_OPTIONS}
+              size="toolbar"
+              tone="accent"
+              className="min-w-0"
+            />
+            <div className="relative min-w-0 flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="搜索词条或释义"
+                aria-label="搜索黑话词条"
+                className="pl-8"
+              />
+            </div>
+          </div>
+          <StateBlock
+            loading={entriesQuery.isLoading}
+            error={entriesQuery.error}
+            empty={!entries.length}
+            emptyText="暂无符合条件的黑话词条。"
+          >
+            <div className="space-y-2">
+              {entries.map((entry) => (
+                <article key={entry.entry_id} className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <h4 className="break-words text-sm font-semibold">{entry.term}</h4>
+                    <Badge variant={STATUS_VARIANTS[entry.status]}>{STATUS_LABELS[entry.status]}</Badge>
+                    <Badge variant="outline">群 {entry.group_id}</Badge>
+                    {!entry.allow_update ? <Badge variant="muted">暂停自动更新</Badge> : null}
+                    <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
+                      置信度 {Math.round(Number(entry.confidence || 0) * 100)}% · 出现 {entry.count} 次
+                    </span>
+                  </div>
+                  <p className="mt-2 break-words text-sm leading-6">
+                    {entry.meaning || "（暂无释义）"}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {entry.status !== "active" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        icon={CircleCheck}
+                        iconMotion="scale"
+                        disabled={quickUpdateMutation.isPending}
+                        onClick={() => quickStatus(entry, "active")}
+                      >
+                        通过
+                      </Button>
+                    ) : null}
+                    {entry.status !== "rejected" ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        icon={Ban}
+                        disabled={quickUpdateMutation.isPending}
+                        onClick={() => quickStatus(entry, "rejected")}
+                      >
+                        驳回
+                      </Button>
+                    ) : null}
+                    <Button size="sm" variant="outline" icon={Pencil} onClick={() => openEdit(entry)}>
+                      编辑
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      icon={Trash2}
+                      disabled={deleteMutation.isPending}
+                      onClick={() => void removeEntry(entry)}
+                    >
+                      删除
+                    </Button>
+                    <span className="ml-auto text-xs text-muted-foreground">{fmtTime(entry.updated_at)}</span>
+                  </div>
+                  {entry.evidence?.length ? (
+                    <details className="mt-2 border-t pt-2 text-xs text-muted-foreground">
+                      <summary className="cursor-pointer select-none font-medium text-pallas-foreground/80">
+                        证据 {entry.evidence.length} 条
+                      </summary>
+                      <ul className="mt-2 space-y-1.5">
+                        {entry.evidence.slice(-5).map((evidence, index) => (
+                          <li key={`${evidence.message_id}-${index}`} className="break-words rounded bg-pallas-muted/30 px-2 py-1.5">
+                            {evidence.text || "（无文本）"}
+                            <span className="ml-2 text-muted-foreground/80">
+                              · 群 {evidence.group_id || entry.group_id}
+                              {evidence.message_id ? ` · 消息 ${evidence.message_id}` : ""}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </details>
+                  ) : null}
+                </article>
+              ))}
+            </div>
+          </StateBlock>
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={creating}
+        onOpenChange={(open) => {
+          if (!open && !createMutation.isPending) {
+            setCreating(false);
+            setFormError("");
+          }
+        }}
+      >
+        <DialogContent className="bg-card">
+          <DialogHeader>
+            <DialogTitle>新增黑话词条</DialogTitle>
+            <DialogDescription>手动补充群内术语；设为已生效后会参与命中注入。</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="jargon-create-group">群号</Label>
+                <Input
+                  id="jargon-create-group"
+                  inputMode="numeric"
+                  value={createForm.groupId}
+                  onChange={(event) => setCreateForm((prev) => ({ ...prev, groupId: event.target.value }))}
+                  disabled={createMutation.isPending}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="jargon-create-status">状态</Label>
+                <StatusSelect
+                  id="jargon-create-status"
+                  value={createForm.status}
+                  disabled={createMutation.isPending}
+                  onChange={(next) => setCreateForm((prev) => ({ ...prev, status: next }))}
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="jargon-create-term">词条</Label>
+              <Input
+                id="jargon-create-term"
+                value={createForm.term}
+                maxLength={40}
+                onChange={(event) => setCreateForm((prev) => ({ ...prev, term: event.target.value }))}
+                disabled={createMutation.isPending}
+                placeholder="例如：开黑"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="jargon-create-meaning">释义</Label>
+              <Textarea
+                id="jargon-create-meaning"
+                rows={3}
+                maxLength={240}
+                value={createForm.meaning}
+                onChange={(event) => setCreateForm((prev) => ({ ...prev, meaning: event.target.value }))}
+                disabled={createMutation.isPending}
+                placeholder="在群里通常指……"
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="jargon-create-confidence">置信度（0-1）</Label>
+                <Input
+                  id="jargon-create-confidence"
+                  inputMode="decimal"
+                  value={createForm.confidence}
+                  onChange={(event) => setCreateForm((prev) => ({ ...prev, confidence: event.target.value }))}
+                  disabled={createMutation.isPending}
+                />
+              </div>
+              <div className="flex items-center gap-2 pb-2">
+                <Switch
+                  id="jargon-create-allow-update"
+                  checked={createForm.allowUpdate}
+                  onCheckedChange={(checked) => setCreateForm((prev) => ({ ...prev, allowUpdate: checked }))}
+                  disabled={createMutation.isPending}
+                />
+                <Label htmlFor="jargon-create-allow-update">允许自动更新</Label>
+              </div>
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {formError}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={createMutation.isPending} onClick={() => setCreating(false)}>
+              取消
+            </Button>
+            <Button disabled={createMutation.isPending} onClick={submitCreate}>
+              {createMutation.isPending ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={editing != null}
+        onOpenChange={(open) => {
+          if (!open && !updateMutation.isPending) {
+            setEditing(null);
+            setFormError("");
+          }
+        }}
+      >
+        <DialogContent className="bg-card">
+          <DialogHeader>
+            <DialogTitle>编辑黑话词条</DialogTitle>
+            <DialogDescription>词条「{editing?.term}」· 群 {editing?.group_id}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="jargon-edit-meaning">释义</Label>
+              <Textarea
+                id="jargon-edit-meaning"
+                rows={3}
+                maxLength={240}
+                value={editForm.meaning}
+                onChange={(event) => setEditForm((prev) => ({ ...prev, meaning: event.target.value }))}
+                disabled={updateMutation.isPending}
+              />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="jargon-edit-status">状态</Label>
+                <StatusSelect
+                  id="jargon-edit-status"
+                  value={editForm.status}
+                  disabled={updateMutation.isPending}
+                  onChange={(next) => setEditForm((prev) => ({ ...prev, status: next }))}
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="jargon-edit-confidence">置信度（0-1）</Label>
+                <Input
+                  id="jargon-edit-confidence"
+                  inputMode="decimal"
+                  value={editForm.confidence}
+                  onChange={(event) => setEditForm((prev) => ({ ...prev, confidence: event.target.value }))}
+                  disabled={updateMutation.isPending}
+                />
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Switch
+                id="jargon-edit-allow-update"
+                checked={editForm.allowUpdate}
+                onCheckedChange={(checked) => setEditForm((prev) => ({ ...prev, allowUpdate: checked }))}
+                disabled={updateMutation.isPending}
+              />
+              <Label htmlFor="jargon-edit-allow-update">允许自动更新</Label>
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {formError}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={updateMutation.isPending} onClick={() => setEditing(null)}>
+              取消
+            </Button>
+            <Button disabled={updateMutation.isPending} onClick={submitEdit}>
+              {updateMutation.isPending ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {confirmDialog}
+    </div>
+  );
+}

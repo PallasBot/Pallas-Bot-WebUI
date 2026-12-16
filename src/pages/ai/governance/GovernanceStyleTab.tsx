@@ -68,6 +68,8 @@ import {
 import { personaValueZh } from "@/utils/personaLabels";
 import SceneDialogueExamplesCard, { sceneOptions } from "../SceneDialogueExamplesCard";
 import GroupExpressionLearningCard from "./GroupExpressionLearningCard";
+import JargonReviewPanel from "./JargonReviewPanel";
+import SharingGroupsPanel from "./SharingGroupsPanel";
 
 function num(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -140,7 +142,9 @@ const LEARNING_VIEWS = [
   { value: "results", label: "表达样本" },
   { value: "profile", label: "回复画像" },
   { value: "settings", label: "学习设置" },
+  { value: "jargon", label: "群黑话" },
   { value: "crossgroup", label: "跨群浏览" },
+  { value: "sharing", label: "互通组" },
   { value: "maintenance", label: "其他维护" },
 ] as const;
 type LearningView = (typeof LEARNING_VIEWS)[number]["value"];
@@ -844,7 +848,7 @@ export default function GovernanceStyleTab() {
 
   return (
     <div className="ai-learning-workspace">
-      {view !== "crossgroup" ? <section aria-label="学习范围">
+      {view !== "crossgroup" && view !== "sharing" ? <section aria-label="学习范围">
         <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
           <AiGovernanceScopeFields />
           {groupReady ? (
@@ -920,8 +924,14 @@ export default function GovernanceStyleTab() {
             </div>
           )}
         </TabsContent>
+        <TabsContent value="jargon" className="mt-3">
+          <JargonReviewPanel />
+        </TabsContent>
         <TabsContent value="crossgroup" className="mt-3">
           <GroupExpressionLearningCard />
+        </TabsContent>
+        <TabsContent value="sharing" className="mt-3">
+          <SharingGroupsPanel />
         </TabsContent>
         <TabsContent value="maintenance" className="mt-3 space-y-3">
           <p className="text-sm text-muted-foreground">全局表情标签、Bot 场景例子和人设不属于本群学习成果，在这里单独维护。</p>

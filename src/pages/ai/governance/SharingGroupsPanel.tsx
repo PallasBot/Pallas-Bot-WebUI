@@ -1,0 +1,452 @@
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Plus, Trash2 } from "lucide-react";
+import {
+  createSharingGroup,
+  deleteSharingGroup,
+  fetchSharingGroups,
+  updateSharingGroup,
+} from "@/api/fullConsole";
+import { axiosErrorDetail } from "@/api/http";
+import type { SharingGroup, SharingGroupBody, SharingGroupCapability } from "@/api/pallasTypes";
+import StateBlock from "@/components/StateBlock";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import { pushConsoleToast } from "@/utils/consoleToast";
+
+const DEFAULT_CAPABILITIES: SharingGroupCapability[] = [
+  { id: "corpus", label: "接话语料" },
+  { id: "jargon", label: "黑话" },
+  { id: "memory", label: "群记忆" },
+];
+
+const CAPABILITY_HINTS: Record<string, string> = {
+  corpus: "互通组模式下，接话答题可合并组内其他群来源的语料。",
+  jargon: "命中时合并组内其他群的黑话词条释义。",
+  memory: "对话检索可合并组内其他群的同 Bot 群级群记忆。",
+};
+
+type GroupFormState = {
+  name: string;
+  color: string;
+  note: string;
+  enabled: boolean;
+  members: string;
+  capabilities: Record<string, boolean>;
+};
+
+function defaultCapabilities() {
+  return Object.fromEntries(DEFAULT_CAPABILITIES.map((item) => [item.id, false]));
+}
+
+function fmtTime(unix: unknown): string {
+  const n = Number(unix);
+  if (!Number.isFinite(n) || n <= 0) return "—";
+  return new Date(n * 1000).toLocaleString();
+}
+
+function parseMemberGroupIds(raw: string): { ids: number[]; error: string } {
+  const tokens = raw
+    .split(/[\s,，;；]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const ids = new Set<number>();
+  for (const token of tokens) {
+    if (!/^\d+$/.test(token)) {
+      return { ids: [], error: `群号「${token}」不是正整数` };
+    }
+    const value = Number(token);
+    if (!Number.isSafeInteger(value) || value <= 0) {
+      return { ids: [], error: `群号「${token}」不是正整数` };
+    }
+    ids.add(value);
+  }
+  return { ids: [...ids].sort((a, b) => a - b), error: "" };
+}
+
+export default function SharingGroupsPanel() {
+  const qc = useQueryClient();
+  const { confirm, confirmDialog } = useConsoleConfirm();
+  const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState<SharingGroup | null>(null);
+  const [formError, setFormError] = useState("");
+  const [form, setForm] = useState<GroupFormState>({
+    name: "",
+    color: "#39845A",
+    note: "",
+    enabled: true,
+    members: "",
+    capabilities: defaultCapabilities(),
+  });
+
+  const groupsQuery = useQuery({
+    queryKey: ["sharing-groups"],
+    queryFn: fetchSharingGroups,
+  });
+  const capabilities = groupsQuery.data?.capabilities?.length
+    ? groupsQuery.data.capabilities
+    : DEFAULT_CAPABILITIES;
+  const groups = groupsQuery.data?.items ?? [];
+
+  useEffect(() => {
+    if (!creating && !editing) return;
+    setForm((prev) => {
+      const next = { ...defaultCapabilities() };
+      for (const item of capabilities) {
+        next[item.id] = prev.capabilities[item.id] ?? false;
+      }
+      return { ...prev, capabilities: next };
+    });
+  }, [capabilities, creating, editing]);
+
+  const invalidateGroups = async () => {
+    await qc.invalidateQueries({ queryKey: ["sharing-groups"] });
+  };
+
+  const createMutation = useMutation({
+    mutationFn: (body: SharingGroupBody) => createSharingGroup(body),
+    onSuccess: async () => {
+      pushConsoleToast("互通组已创建", "ok");
+      setCreating(false);
+      setFormError("");
+      await invalidateGroups();
+    },
+    onError: (error) => {
+      const message = axiosErrorDetail(error);
+      setFormError(message);
+      pushConsoleToast(message, "err");
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: (variables: { groupId: string; body: SharingGroupBody & { revision: number } }) =>
+      updateSharingGroup(variables.groupId, variables.body),
+    onSuccess: async () => {
+      pushConsoleToast("互通组已更新", "ok");
+      setEditing(null);
+      setFormError("");
+      await invalidateGroups();
+    },
+    onError: (error) => {
+      const message = axiosErrorDetail(error);
+      setFormError(message);
+      pushConsoleToast(message, "err");
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (variables: { groupId: string; revision: number }) =>
+      deleteSharingGroup(variables.groupId, variables.revision),
+    onSuccess: async () => {
+      pushConsoleToast("互通组已删除", "ok");
+      await invalidateGroups();
+    },
+    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
+  });
+
+  const openCreate = () => {
+    setForm({
+      name: "",
+      color: "#39845A",
+      note: "",
+      enabled: true,
+      members: "",
+      capabilities: defaultCapabilities(),
+    });
+    setFormError("");
+    setCreating(true);
+  };
+
+  const openEdit = (group: SharingGroup) => {
+    const nextCaps = defaultCapabilities();
+    for (const item of capabilities) {
+      nextCaps[item.id] = Boolean(group.capabilities?.[item.id]);
+    }
+    setForm({
+      name: group.name,
+      color: group.color || "#39845A",
+      note: group.note || "",
+      enabled: group.enabled,
+      members: group.member_group_ids.join(", "),
+      capabilities: nextCaps,
+    });
+    setFormError("");
+    setEditing(group);
+  };
+
+  const buildBody = (): SharingGroupBody | null => {
+    const name = form.name.trim();
+    if (!name) {
+      setFormError("互通组名称不能为空");
+      return null;
+    }
+    const parsed = parseMemberGroupIds(form.members);
+    if (parsed.error) {
+      setFormError(parsed.error);
+      return null;
+    }
+    return {
+      name,
+      color: /^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#39845A",
+      note: form.note.trim(),
+      enabled: form.enabled,
+      member_group_ids: parsed.ids,
+      capabilities: Object.fromEntries(capabilities.map((item) => [item.id, Boolean(form.capabilities[item.id])])),
+    };
+  };
+
+  const submit = () => {
+    const body = buildBody();
+    if (!body) return;
+    if (editing) {
+      updateMutation.mutate({ groupId: editing.group_id, body: { ...body, revision: editing.revision } });
+    } else {
+      createMutation.mutate(body);
+    }
+  };
+
+  const removeGroup = async (group: SharingGroup) => {
+    const ok = await confirm({
+      title: "删除互通组",
+      subtitle: `将删除互通组「${group.name}」。组内原有接话语料、黑话和记忆数据不会被删除，只会停止按该组共享。`,
+      confirmLabel: "删除互通组",
+    });
+    if (!ok) return;
+    deleteMutation.mutate({ groupId: group.group_id, revision: group.revision });
+  };
+
+  const submitting = createMutation.isPending || updateMutation.isPending;
+
+  return (
+    <div className="space-y-3">
+      <Card className="shadow-none">
+        <CardHeader>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0 space-y-1.5">
+              <CardTitle className="text-base">互通组管理</CardTitle>
+              <CardDescription>
+                把多个 QQ 群组成互通组，按能力共享接话语料、黑话或群记忆；只合并当前群直接所属且开启对应能力的成员范围，不沿其他组传递扩展。
+              </CardDescription>
+            </div>
+            <Button size="sm" icon={Plus} onClick={openCreate}>
+              新建互通组
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <StateBlock
+            loading={groupsQuery.isLoading}
+            error={groupsQuery.error}
+            empty={!groups.length}
+            emptyText="暂无互通组。"
+          >
+            <div className="grid gap-3 xl:grid-cols-2">
+              {groups.map((group) => {
+                const enabledCapabilities = capabilities.filter((item) => group.capabilities?.[item.id]);
+                return (
+                  <article key={group.group_id} className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="inline-block size-3 shrink-0 rounded-full border"
+                        style={{ backgroundColor: group.color || "#39845A" }}
+                        aria-hidden="true"
+                      />
+                      <h4 className="min-w-0 break-words text-sm font-semibold">{group.name}</h4>
+                      <Badge variant={group.enabled ? "success" : "muted"}>{group.enabled ? "启用" : "已停用"}</Badge>
+                      <span className="ml-auto text-xs text-muted-foreground">更新 {fmtTime(group.updated_at)}</span>
+                    </div>
+                    {group.note ? (
+                      <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-muted-foreground">
+                        {group.note}
+                      </p>
+                    ) : null}
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">成员群</span>
+                      {group.member_group_ids.length ? (
+                        group.member_group_ids.map((member) => (
+                          <Badge key={member} variant="outline">
+                            群 {member}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">未配置成员群</span>
+                      )}
+                    </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      <span className="text-xs text-muted-foreground">共享能力</span>
+                      {enabledCapabilities.length ? (
+                        enabledCapabilities.map((item) => (
+                          <Badge key={item.id} variant="secondary">
+                            {item.label}
+                          </Badge>
+                        ))
+                      ) : (
+                        <span className="text-xs text-muted-foreground">未开启共享能力</span>
+                      )}
+                    </div>
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      <Button size="sm" variant="outline" icon={Pencil} onClick={() => openEdit(group)}>
+                        编辑
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        icon={Trash2}
+                        disabled={deleteMutation.isPending}
+                        onClick={() => void removeGroup(group)}
+                      >
+                        删除
+                      </Button>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          </StateBlock>
+        </CardContent>
+      </Card>
+
+      <Dialog
+        open={creating || editing != null}
+        onOpenChange={(open) => {
+          if (!open && !submitting) {
+            setCreating(false);
+            setEditing(null);
+            setFormError("");
+          }
+        }}
+      >
+        <DialogContent className="bg-card">
+          <DialogHeader>
+            <DialogTitle>{editing ? "编辑互通组" : "新建互通组"}</DialogTitle>
+            <DialogDescription>
+              成员群必须为正整数 QQ 群号，可用逗号或换行分隔；停用或关闭能力只停止共享读取，不会删除原有数据。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+              <div className="space-y-1.5">
+                <Label htmlFor="sharing-group-name">名称</Label>
+                <Input
+                  id="sharing-group-name"
+                  value={form.name}
+                  maxLength={100}
+                  onChange={(event) => setForm((prev) => ({ ...prev, name: event.target.value }))}
+                  disabled={submitting}
+                  placeholder="例如：联动学习群"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="sharing-group-color">颜色</Label>
+                <Input
+                  id="sharing-group-color"
+                  type="color"
+                  value={/^#[0-9a-fA-F]{6}$/.test(form.color) ? form.color : "#39845A"}
+                  onChange={(event) => setForm((prev) => ({ ...prev, color: event.target.value }))}
+                  disabled={submitting}
+                  className="w-16 px-1"
+                />
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sharing-group-note">备注</Label>
+              <Textarea
+                id="sharing-group-note"
+                rows={2}
+                maxLength={4000}
+                value={form.note}
+                onChange={(event) => setForm((prev) => ({ ...prev, note: event.target.value }))}
+                disabled={submitting}
+                placeholder="可选：说明这个互通组的用途"
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="sharing-group-members">成员群</Label>
+              <Textarea
+                id="sharing-group-members"
+                rows={3}
+                value={form.members}
+                onChange={(event) => setForm((prev) => ({ ...prev, members: event.target.value }))}
+                disabled={submitting}
+                placeholder="10001, 10002"
+              />
+            </div>
+            <div className="flex min-h-9 items-center justify-between gap-3 rounded-pallas-md border px-3 py-2">
+              <div className="min-w-0">
+                <Label htmlFor="sharing-group-enabled">启用互通组</Label>
+                <p className="mt-0.5 text-xs text-muted-foreground">关闭后停止所有能力的跨群读取。</p>
+              </div>
+              <Switch
+                id="sharing-group-enabled"
+                checked={form.enabled}
+                onCheckedChange={(checked) => setForm((prev) => ({ ...prev, enabled: checked }))}
+                disabled={submitting}
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="text-sm font-medium">共享能力</div>
+              {capabilities.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex min-h-9 items-center justify-between gap-3 rounded-pallas-md border px-3 py-2"
+                >
+                  <div className="min-w-0">
+                    <Label htmlFor={`sharing-cap-${item.id}`}>{item.label}</Label>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{CAPABILITY_HINTS[item.id] ?? "允许该互通组共享对应内容。"}</p>
+                  </div>
+                  <Switch
+                    id={`sharing-cap-${item.id}`}
+                    checked={Boolean(form.capabilities[item.id])}
+                    onCheckedChange={(checked) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        capabilities: { ...prev.capabilities, [item.id]: checked },
+                      }))
+                    }
+                    disabled={submitting}
+                  />
+                </div>
+              ))}
+            </div>
+            {formError ? (
+              <p className="text-sm text-destructive" role="alert">
+                {formError}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              disabled={submitting}
+              onClick={() => {
+                setCreating(false);
+                setEditing(null);
+              }}
+            >
+              取消
+            </Button>
+            <Button disabled={submitting} onClick={submit}>
+              {submitting ? "保存中…" : "保存"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {confirmDialog}
+    </div>
+  );
+}

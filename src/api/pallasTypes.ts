@@ -2832,3 +2832,91 @@ export interface FriendListData {
   limit: number;
   error: string | null;
 }
+
+export type JargonStatus = "pending" | "active" | "rejected";
+
+export interface JargonEvidence {
+  message_id: number;
+  text: string;
+  group_id: number;
+}
+
+export interface JargonEntry {
+  entry_id: string;
+  term: string;
+  meaning: string;
+  group_id: number;
+  status: JargonStatus;
+  confidence: number;
+  count: number;
+  evidence: JargonEvidence[];
+  allow_update: boolean;
+  revision: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface JargonListData {
+  items: JargonEntry[];
+  count: number;
+}
+
+export interface JargonCreateBody {
+  group_id: number;
+  term: string;
+  meaning: string;
+  status?: JargonStatus;
+  confidence?: number;
+  allow_update?: boolean;
+}
+
+export interface JargonUpdateBody {
+  revision: number;
+  meaning?: string;
+  status?: JargonStatus;
+  confidence?: number;
+  allow_update?: boolean;
+}
+
+export interface SharingGroupCapability {
+  id: string;
+  label: string;
+}
+
+export interface SharingGroup {
+  group_id: string;
+  name: string;
+  color: string;
+  note: string;
+  enabled: boolean;
+  member_group_ids: number[];
+  capabilities: Record<string, boolean>;
+  revision: number;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface SharingGroupListData {
+  items: SharingGroup[];
+  count: number;
+  capabilities: SharingGroupCapability[];
+}
+
+export interface SharingGroupBody {
+  name: string;
+  color?: string;
+  note?: string;
+  enabled?: boolean;
+  member_group_ids?: number[];
+  capabilities?: Record<string, boolean>;
+}
+
+export interface SharingGroupUpdateBody extends SharingGroupBody {
+  revision: number;
+}
+
+export interface SharingGroupResolveData {
+  group_id: number;
+  capability: string;
+  member_group_ids: number[];
+}
