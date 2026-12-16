@@ -54,6 +54,7 @@ import {
   INGRESS_HISTORY_WINDOWS,
 } from "@/utils/ingressDispatchHistory";
 import type { ReactNode } from "react";
+import "./charts-dashboard.css";
 
 const CHART_PANEL = "charts-page__panel flex flex-col overflow-hidden shadow-none";
 const CHART_PANEL_HD =
@@ -330,7 +331,7 @@ export default function ChartsPage() {
         at: Math.floor(new Date(`${date}T12:00:00`).getTime() / 1000),
         total,
       }));
-    return [{ id: "dag", label: "DAG", points }];
+    return [{ id: "dag", label: "活跃群", points }];
   }, [dailyRowsScoped]);
 
   const matcherTrendSeries = useMemo(() => {
@@ -503,7 +504,7 @@ export default function ChartsPage() {
       <PageMasthead
         className="charts-page__masthead"
         title="数据看板"
-        description="查看消息量、命令使用与群聊活跃度的趋势和排行。"
+        description="查看消息量、插件处理与群聊活跃度的趋势和排行。"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -544,42 +545,152 @@ export default function ChartsPage() {
 
       {selectedAccount != null ? (
         <div className="charts-page__layout" aria-busy={refreshing || undefined}>
-          <StatsSectionLabel>摘要</StatsSectionLabel>
-          <section className="charts-page__kpi home-kpi-bar" aria-label="今日与区间摘要">
-            <MetricTile label="今日消息" value={accountTodayMsg} hint="收 / 发" />
-            <MetricTile label="今日 API" value={accountTodayApi} hint="协议调用" />
-            <MetricTile
-              label="今日 Matcher"
-              value={accountMatcherRuns}
-              hint={`异常 ${accountMatcherErrors}`}
-            />
-            <MetricTile label="DAG" value={dagValue} hint="今日活跃群" />
-            <MetricTile
-              label="MAG"
-              value={magValue}
-              hint={`近 ${groupMetrics?.mag_days ?? 30} 日`}
-            />
-            <MetricTile label="DAG/MAG" value={dagMagRatio} hint="日活 / 月活" />
-            <MetricTile
-              label="区间 Matcher"
-              value={rangeTotalsPending ? <PendingValue pending /> : rangeCommandTotal.toLocaleString()}
-              hint={
-                rangeTotalsPending
-                  ? "加载中"
-                  : `日均 ${Math.round(rangeCommandTotal / rangeDayCount).toLocaleString()}`
-              }
-            />
-            <MetricTile
-              label="区间 API"
-              value={rangeTotalsPending ? <PendingValue pending /> : rangeApiTotal.toLocaleString()}
-              hint={
-                rangeTotalsPending
-                  ? "加载中"
-                  : `日均 ${Math.round(rangeApiTotal / rangeDayCount).toLocaleString()}`
-              }
-            />
+          <StatsSectionLabel>概览</StatsSectionLabel>
+          <div className="charts-dashboard__summary">
+            <section className="charts-dashboard__metric-card" aria-label="群聊活跃">
+              <h2><PanelTitleIcon icon={UsersRound} /> 群聊活跃</h2>
+              <MetricTile label="今日活跃群" value={dagValue} />
+              <div className="charts-dashboard__metric-strip">
+                <MetricTile label={`近 ${groupMetrics?.mag_days ?? 30} 天活跃群`} value={magValue} />
+                <MetricTile label="今日 / 近期活跃比例" value={dagMagRatio} />
+              </div>
+            </section>
+            <section className="charts-dashboard__metric-card" aria-label="今日运行">
+              <h2><PanelTitleIcon icon={Activity} /> 今日运行</h2>
+              <MetricTile label="今日消息" value={accountTodayMsg} hint="收 / 发" />
+              <div className="charts-dashboard__metric-strip">
+                <MetricTile label="今日插件处理" value={accountMatcherRuns} hint={`异常 ${accountMatcherErrors}`} />
+                <MetricTile label="今日 API" value={accountTodayApi} hint="协议调用" />
+              </div>
+            </section>
+            <section className="charts-dashboard__metric-card" aria-label="所选区间">
+              <h2><PanelTitleIcon icon={BarChart3} /> 所选区间</h2>
+              <div className="charts-dashboard__metric-strip">
+                <MetricTile
+                  label="区间插件处理"
+                  value={rangeTotalsPending ? <PendingValue pending /> : rangeCommandTotal.toLocaleString()}
+                  hint={rangeTotalsPending ? "加载中" : `日均 ${Math.round(rangeCommandTotal / rangeDayCount).toLocaleString()}`}
+                />
+                <MetricTile
+                  label="区间 API"
+                  value={rangeTotalsPending ? <PendingValue pending /> : rangeApiTotal.toLocaleString()}
+                  hint={rangeTotalsPending ? "加载中" : `日均 ${Math.round(rangeApiTotal / rangeDayCount).toLocaleString()}`}
+                />
+              </div>
+            </section>
+          </div>
+
+          <StatsSectionLabel>趋势</StatsSectionLabel>
+          <section id="charts-trend" className="charts-page__section charts-page__section--hero">
+            <div className="charts-page__board charts-dashboard__trends">
+              <Card className={cn(CHART_PANEL, "charts-page__panel--hero")}>
+                <CardHeader className={CHART_PANEL_HD}>
+                  <CardTitle className="panel__title flex items-center gap-1.5">
+                    <PanelTitleIcon icon={LineChart} />
+                    区间趋势
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className={CHART_PANEL_BD}>
+                  <p className="muted charts-page__section-lead">按日显示消息、插件处理和 API 调用。插件处理指 Matcher 执行，并不等同于用户命令。</p>
+                  <ChartsMonthlyCommandChart
+                    rows={monthlyDailyRows}
+                    busy={rangeBusy || chartsBusy}
+                    emptyText="所选区间暂无数据"
+                  />
+                </CardContent>
+              </Card>
+              <Card className={cn(CHART_PANEL, "charts-page__panel--hero")}>
+                <CardHeader className={CHART_PANEL_HD}>
+                  <CardTitle className="panel__title flex items-center gap-1.5">
+                    <PanelTitleIcon icon={UsersRound} />
+                    活跃群趋势
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className={CHART_PANEL_BD}>
+                  <p className="muted charts-page__section-lead">所选区间内每日活跃群数</p>
+                  <ChartsNamedSeriesTrend
+                    series={dagTrendSeries}
+                    busy={rangeBusy}
+                    showSummary={false}
+                    axisUnit=""
+                    emptyText="暂无活跃群数据"
+                    compact
+                  />
+                </CardContent>
+              </Card>
+            </div>
           </section>
 
+          <StatsSectionLabel>明细</StatsSectionLabel>
+          <section id="charts-detail" className="charts-page__section charts-page__section--secondary">
+            <div className="charts-page__board charts-dashboard__details">
+              <Card className={cn(CHART_PANEL, "charts-page__panel--secondary")}>
+                <CardHeader className={CHART_PANEL_HD}>
+                  <CardTitle className="panel__title flex items-center gap-1.5">
+                    <PanelTitleIcon icon={BarChart3} />
+                    插件排行
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className={CHART_PANEL_BD}>
+                  <p className="muted charts-page__section-lead mb-0">按插件排行 · 今日处理次数</p>
+                  <ChartsHorizontalRankBars
+                    points={topPluginBars}
+                    unit="次"
+                    accent={PLUGIN_TODAY_BAR_ACCENT}
+                    softScale
+                    emptyText={chartsBusy ? "加载中…" : "暂无今日数据"}
+                  />
+                  <ChartsPluginFilter
+                    embedded
+                    open={rankFilterOpen}
+                    onOpenChange={setRankFilterOpen}
+                    options={pluginCandidates.slice(0, 20)}
+                    selected={rankSelectedSet}
+                    mode={rankFilter.mode}
+                    onToggle={(id, checked) => onTogglePlugin("rank", id, checked)}
+                    onSelectTop={(n) => onSelectTop("rank", n)}
+                    onResetAuto={() => onResetAuto("rank")}
+                  />
+                </CardContent>
+              </Card>
+
+              <Card className={cn(CHART_PANEL, "charts-page__panel--secondary")}>
+                <CardHeader className={CHART_PANEL_HD}>
+                  <CardTitle className="panel__title flex items-center gap-1.5">
+                    <PanelTitleIcon icon={Activity} />
+                    插件处理实时趋势
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className={CHART_PANEL_BD}>
+                  <p className="muted charts-page__section-lead mb-0">时间桶趋势</p>
+                  <ChartsNamedSeriesTrend
+                    series={matcherTrendSeries}
+                    busy={chartsBusy}
+                    chartUid="charts-matcher-bucket"
+                    maxSeries={12}
+                    emptyText="暂无插件处理记录"
+                  />
+                  <ChartsPluginFilter
+                    embedded
+                    open={matcherFilterOpen}
+                    onOpenChange={setMatcherFilterOpen}
+                    options={pluginCandidates.slice(0, 20)}
+                    selected={matcherSelectedSet}
+                    mode={matcherFilter.mode}
+                    onToggle={(id, checked) => onTogglePlugin("matcher", id, checked)}
+                    onSelectTop={(n) => onSelectTop("matcher", n)}
+                    onResetAuto={() => onResetAuto("matcher")}
+                  />
+                </CardContent>
+              </Card>
+            </div>
+            {!chartsBusy && !scopedPluginPlugins.length ? (
+              <p className="muted charts-page__board-note">
+                排行与实时桶需 Bot 运行一段时间；区间趋势依赖按日落盘。
+              </p>
+            ) : null}
+          </section>
+          <StatsSectionLabel>运行诊断</StatsSectionLabel>
           <section
             id="charts-ingress"
             className={cn(
@@ -652,116 +763,6 @@ export default function ChartsPage() {
             ) : null}
           </section>
 
-          <StatsSectionLabel>趋势</StatsSectionLabel>
-          <section id="charts-trend" className="charts-page__section charts-page__section--hero">
-            <div className="charts-page__board charts-page__board--cards">
-              <Card className={cn(CHART_PANEL, "charts-page__panel--hero")}>
-                <CardHeader className={CHART_PANEL_HD}>
-                  <CardTitle className="panel__title flex items-center gap-1.5">
-                    <PanelTitleIcon icon={LineChart} />
-                    区间趋势
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead">消息 · Matcher · API（按日）</p>
-                  <ChartsMonthlyCommandChart
-                    rows={monthlyDailyRows}
-                    busy={rangeBusy || chartsBusy}
-                    emptyText="所选区间暂无数据"
-                  />
-                </CardContent>
-              </Card>
-              <Card className={cn(CHART_PANEL, "charts-page__panel--hero")}>
-                <CardHeader className={CHART_PANEL_HD}>
-                  <CardTitle className="panel__title flex items-center gap-1.5">
-                    <PanelTitleIcon icon={UsersRound} />
-                    活跃群趋势
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead">区间内每日 DAG</p>
-                  <ChartsNamedSeriesTrend
-                    series={dagTrendSeries}
-                    busy={rangeBusy}
-                    showSummary={false}
-                    axisUnit=""
-                    emptyText="暂无活跃群数据"
-                    compact
-                  />
-                </CardContent>
-              </Card>
-            </div>
-          </section>
-
-          <StatsSectionLabel>明细</StatsSectionLabel>
-          <section id="charts-detail" className="charts-page__section charts-page__section--secondary">
-            <div className="charts-page__board flex flex-col gap-[var(--console-panel-gap,18px)]">
-              <Card className={cn(CHART_PANEL, "charts-page__panel--secondary")}>
-                <CardHeader className={CHART_PANEL_HD}>
-                  <CardTitle className="panel__title flex items-center gap-1.5">
-                    <PanelTitleIcon icon={Activity} />
-                    Matcher 实时
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead mb-0">时间桶趋势</p>
-                  <ChartsNamedSeriesTrend
-                    series={matcherTrendSeries}
-                    busy={chartsBusy}
-                    chartUid="charts-matcher-bucket"
-                    maxSeries={12}
-                    emptyText="暂无 Matcher 时序"
-                  />
-                  <ChartsPluginFilter
-                    embedded
-                    open={matcherFilterOpen}
-                    onOpenChange={setMatcherFilterOpen}
-                    options={pluginCandidates.slice(0, 20)}
-                    selected={matcherSelectedSet}
-                    mode={matcherFilter.mode}
-                    onToggle={(id, checked) => onTogglePlugin("matcher", id, checked)}
-                    onSelectTop={(n) => onSelectTop("matcher", n)}
-                    onResetAuto={() => onResetAuto("matcher")}
-                  />
-                </CardContent>
-              </Card>
-
-              <Card className={cn(CHART_PANEL, "charts-page__panel--secondary")}>
-                <CardHeader className={CHART_PANEL_HD}>
-                  <CardTitle className="panel__title flex items-center gap-1.5">
-                    <PanelTitleIcon icon={BarChart3} />
-                    插件排行
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead mb-0">今日 Matcher 次数</p>
-                  <ChartsHorizontalRankBars
-                    points={topPluginBars}
-                    unit="次"
-                    accent={PLUGIN_TODAY_BAR_ACCENT}
-                    softScale
-                    emptyText={chartsBusy ? "加载中…" : "暂无今日数据"}
-                  />
-                  <ChartsPluginFilter
-                    embedded
-                    open={rankFilterOpen}
-                    onOpenChange={setRankFilterOpen}
-                    options={pluginCandidates.slice(0, 20)}
-                    selected={rankSelectedSet}
-                    mode={rankFilter.mode}
-                    onToggle={(id, checked) => onTogglePlugin("rank", id, checked)}
-                    onSelectTop={(n) => onSelectTop("rank", n)}
-                    onResetAuto={() => onResetAuto("rank")}
-                  />
-                </CardContent>
-              </Card>
-            </div>
-            {!chartsBusy && !scopedPluginPlugins.length ? (
-              <p className="muted charts-page__board-note">
-                排行与实时桶需 Bot 运行一段时间；区间趋势依赖按日落盘。
-              </p>
-            ) : null}
-          </section>
         </div>
       ) : null}
     </div>
