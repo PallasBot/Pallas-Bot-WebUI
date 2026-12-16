@@ -7,6 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { useState } from "react";
 import { DraftProtectionProvider, useDraftProtection } from "@/components/DraftProtection";
 import AppShell from "@/layout/AppShell";
+import { writeSidebarCollapsed } from "@/theme/applyShellTheme";
 import { AI_OBSERVATION_SECTIONS } from "@/config/aiObservationSections";
 
 const api = vi.hoisted(() => ({
@@ -447,4 +448,23 @@ it("opens group expression from an observation page without dropping the selecte
   await user.click(nav.getByRole("link", { name: "记忆" }));
   expect(router.state.location.pathname).toBe("/ai/memory");
   expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+});
+
+
+it("keeps desktop sidebar fold and expand actions available with the paired panel icons", async () => {
+  const user = userEvent.setup();
+  setShellNarrow(false);
+  writeSidebarCollapsed(false);
+  renderShell();
+  try {
+    const collapse = await screen.findByRole("button", { name: "收起侧边栏" });
+    expect(collapse.querySelector("svg")).not.toBeNull();
+    await user.click(collapse);
+    const expand = await screen.findByRole("button", { name: "展开侧边栏" });
+    expect(expand.querySelector("svg")).not.toBeNull();
+    await user.click(expand);
+    expect(await screen.findByRole("button", { name: "收起侧边栏" })).not.toBeNull();
+  } finally {
+    writeSidebarCollapsed(false);
+  }
 });

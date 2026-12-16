@@ -2,7 +2,7 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExtern
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
 import { fetchHealth } from "@/api/health";
 import {
@@ -595,16 +595,7 @@ export default function AppShell() {
                   aria-label="展开侧边栏"
                   onClick={toggleCollapsed}
                 >
-                  <svg className="shell__brand-collapse-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden>
-                    <path
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      d="M5 5v14M10 8l4 4-4 4M19 5v14"
-                    />
-                  </svg>
+                  <PanelLeftOpen className="shell__brand-collapse-ico" size={16} aria-hidden />
                 </button>
               </div>
             </>
@@ -631,9 +622,7 @@ export default function AppShell() {
               </div>
               {!isNarrow ? (
                 <button type="button" className="shell__brand-collapse shell__brand-collapse--edge" aria-label="收起侧边栏" onClick={toggleCollapsed}>
-                  <svg className="shell__brand-collapse-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden>
-                    <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M5 5v14M14 8l-4 4 4 4M19 5v14" />
-                  </svg>
+                  <PanelLeftClose className="shell__brand-collapse-ico" size={16} aria-hidden />
                 </button>
               ) : null}
             </div>

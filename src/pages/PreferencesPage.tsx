@@ -182,6 +182,7 @@ export default function PreferencesPage() {
                 key={id}
                 type="button"
                 className={cn("prefs-segment__btn", theme === id && "prefs-segment__btn--active")}
+                aria-pressed={theme === id}
                 onClick={() => patchPrefs({ theme: id })}
               >
                 {label}
@@ -202,6 +203,7 @@ export default function PreferencesPage() {
                 key={id}
                 type="button"
                 className={cn("prefs-segment__btn", uiPreset === id && "prefs-segment__btn--active")}
+                aria-pressed={uiPreset === id}
                 onClick={() => patchPrefs({ uiPreset: id })}
               >
                 {label}
@@ -284,8 +286,8 @@ export default function PreferencesPage() {
                 opacity={cardGlassOpacityDraft}
               />
               <div className="prefs-form-field prefs-form-field--range">
-                <label className="prefs-form-field__label">模糊半径 {glassBlurDraft}px</label>
-                <input
+                <label htmlFor="prefs-glass-blur" className="prefs-form-field__label">模糊半径 {glassBlurDraft}px</label>
+                <input id="prefs-glass-blur"
                   className="inp"
                   type="range"
                   min={8}
@@ -314,10 +316,10 @@ export default function PreferencesPage() {
                 opacity={cardGlassOpacityDraft}
               />
               <div className="prefs-form-field prefs-form-field--range">
-                <label className="prefs-form-field__label">
+                <label htmlFor="prefs-card-opacity" className="prefs-form-field__label">
                   不透明度 {Math.round(cardGlassOpacityDraft * 100)}%
                 </label>
-                <input
+                <input id="prefs-card-opacity"
                   className="inp"
                   type="range"
                   min={8}
@@ -331,7 +333,12 @@ export default function PreferencesPage() {
           </>
         ) : null}
 
-        <PrefsSettingCard title="主题色" lead="影响按钮、链接与选中高亮。">
+        <PrefsSettingCard
+          title="主题色"
+          lead={uiPreset === "shadcn"
+            ? "当前使用黑白配色。选中的主题色会保存，切到彩色配色时才会生效。"
+            : "用于按钮、链接和选中状态。"}
+        >
           <div className="prefs-accent-row">
             {ACCENT_PRESET_OPTIONS.map((opt) => (
               <button
@@ -378,6 +385,7 @@ export default function PreferencesPage() {
                 key={id}
                 type="button"
                 className={cn("prefs-segment__btn", radius === id && "prefs-segment__btn--active")}
+                aria-pressed={radius === id}
                 onClick={() => patchPrefs({ radius: id })}
               >
                 {label}
@@ -385,8 +393,8 @@ export default function PreferencesPage() {
             ))}
           </div>
           <div className="prefs-form-field prefs-form-field--range">
-            <label className="prefs-form-field__label">控件圆角 {controlRadiusDraft}px</label>
-            <input
+            <label htmlFor="prefs-control-radius" className="prefs-form-field__label">控件圆角 {controlRadiusDraft}px</label>
+            <input id="prefs-control-radius"
               className="inp"
               type="range"
               min={CONTROL_RADIUS_MIN}
@@ -411,10 +419,10 @@ export default function PreferencesPage() {
           }
         >
           <div className="prefs-form-field prefs-form-field--range">
-            <label className="prefs-form-field__label">
+            <label htmlFor="prefs-shadow-intensity" className="prefs-form-field__label">
               阴影强度 {Math.round(shadowIntensityDraft * 100)}%
             </label>
-            <input
+            <input id="prefs-shadow-intensity"
               className="inp"
               type="range"
               min={40}
@@ -446,22 +454,22 @@ export default function PreferencesPage() {
 
         <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="用于登录控制台，至少 6 个字符。" wide>
           {pwdErr ? (
-            <div className="alert alert--err" style={{ marginBottom: 12 }}>
+            <div className="alert alert--err" role="alert" style={{ marginBottom: 12 }}>
               {pwdErr}
             </div>
           ) : null}
           {pwdOk ? (
-            <div className="alert alert--ok" style={{ marginBottom: 12 }}>
+            <div className="alert alert--ok" role="status" style={{ marginBottom: 12 }}>
               {pwdOk}
             </div>
           ) : null}
           <div className="prefs-form-field">
-            <label className="prefs-form-field__label">新密钥</label>
-            <input className="inp" type="password" autoComplete="new-password" value={pwd} onChange={(e) => setPwd(e.target.value)} />
+            <label htmlFor="prefs-password" className="prefs-form-field__label">新密钥</label>
+            <input id="prefs-password" className="inp" type="password" autoComplete="new-password" value={pwd} onChange={(e) => setPwd(e.target.value)} />
           </div>
           <div className="prefs-form-field">
-            <label className="prefs-form-field__label">确认密钥</label>
-            <input className="inp" type="password" autoComplete="new-password" value={pwd2} onChange={(e) => setPwd2(e.target.value)} />
+            <label htmlFor="prefs-password-confirm" className="prefs-form-field__label">确认密钥</label>
+            <input id="prefs-password-confirm" className="inp" type="password" autoComplete="new-password" value={pwd2} onChange={(e) => setPwd2(e.target.value)} />
           </div>
           <button type="button" className="btn btn--primary" disabled={pwdBusy} onClick={() => void submitPassword()}>
             {pwdBusy ? "提交中…" : "保存密钥"}
