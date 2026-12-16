@@ -1,7 +1,9 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  ArrowDown,
   Ban,
+  Bot,
   ChevronLeft,
   Eraser,
   MessageSquare,
@@ -13,10 +15,10 @@ import {
   Trash2,
   Undo2,
   User,
+  Users,
   Wrench,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
-import { formatTs } from "@/api/console";
 import {
   fetchConversationKernelStatus,
   fetchLlmBehaviorPatterns,
@@ -84,6 +86,14 @@ import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 
 type SessionDetailTab = "turns" | "annotate" | "feedback";
+type ChatKind = "all" | "group" | "private";
+
+const CHAT_KINDS: { value: ChatKind; label: string }[] = [
+  { value: "all", label: "全部" }, { value: "group", label: "群聊" }, { value: "private", label: "私聊" },
+];
+const DAY_LABEL = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" });
+const TIME_LABEL = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
+
 
 type SessionTurnRow = {
   turn: LlmHistoryTurn;
@@ -216,16 +226,21 @@ function turnMaintKey(row: SessionTurnRow): string {
   return `${row.turn.created_at}-${row.index}`;
 }
 
-function PeerPlaceholderAvatar({ className }: { className?: string }) {
+function PeerPlaceholderAvatar({ className, kind = "private" }: {
+  className?: string;
+  kind?: "group" | "private" | "bot";
+}) {
+  const Icon = kind === "bot" ? Bot : kind === "group" ? Users : User;
   return (
     <div
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-pallas-2xl bg-pallas-muted text-muted-foreground",
+        "flex shrink-0 items-center justify-center rounded-pallas-md border text-muted-foreground",
+        kind === "bot" ? "border-primary/15 bg-primary/10 text-primary" : "bg-muted/55",
         className,
       )}
       aria-hidden
     >
-      <User className="size-[45%] opacity-70" />
+      <Icon className="size-[48%]" />
     </div>
   );
 }
@@ -317,6 +332,13 @@ function ScopedHistory() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<SessionDetailTab>("turns");
   const [listQuery, setListQuery] = useState("");
+  const [chatKind, setChatKind] = useState<ChatKind>("all");
+  const [maintenanceOpen, setMaintenanceOpen] = useState(false);
+  const [showLatest, setShowLatest] = useState(false);
+  const scrollArea = useRef<HTMLDivElement | null>(null);
+  const initialScrollKey = useRef<string | null>(null);
+  const activeRow = useRef<HTMLButtonElement | null>(null);
+  const backButton = useRef<HTMLButtonElement | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [patternEditor, setPatternEditor] = useState<LlmBehaviorPattern>(EMPTY_PATTERN);
   const [annotateBusy, setAnnotateBusy] = useState<Record<string, boolean>>({});
@@ -522,6 +544,19 @@ function ScopedHistory() {
     [detailQ.data?.turns, detailQ.data?.behavior_runs, detailQ.data?.feedback_entries],
   );
 
+  useEffect(() => {
+    if (detailTab !== "turns") {
+      initialScrollKey.current = null;
+      return;
+    }
+    if (!selected || !sessionTurnRows.length || initialScrollKey.current === selected.session_key) return;
+    const viewport = scrollArea.current;
+    if (!viewport) return;
+    viewport.scrollTop = viewport.scrollHeight;
+    initialScrollKey.current = selected.session_key;
+    setShowLatest(false);
+  }, [detailTab, selected, sessionTurnRows.length]);
+
   const onRefresh = useCallback(() => {
     void qc.invalidateQueries({ queryKey: ["llm-history-sessions"] });
     void qc.invalidateQueries({ queryKey: ["llm-history-session"] });
@@ -545,14 +580,26 @@ function ScopedHistory() {
     setSelectedKey(null);
     setDetailTab("turns");
     setInjectDraft("");
-            setExpandedMaintain({});
+    setExpandedMaintain({});
+    setExpandedToolTrace({});
+    setMaintenanceOpen(false);
+    setShowLatest(false);
+    initialScrollKey.current = null;
+    requestAnimationFrame(() => activeRow.current?.focus());
   }
 
-  function selectSession(key: string) {
+  function selectSession(key: string, button: HTMLButtonElement) {
+    activeRow.current = button;
     setDetailTab("turns");
     setSelectedKey(key);
     setInjectDraft("");
-            setExpandedMaintain({});
+    setExpandedMaintain({});
+    setExpandedToolTrace({});
+    setMaintenanceOpen(false);
+    setShowLatest(false);
+    requestAnimationFrame(() => {
+      if (backButton.current?.getClientRects().length) backButton.current.focus();
+    });
   }
 
   function submitInject() {
@@ -577,8 +624,9 @@ function ScopedHistory() {
   const sessionItems = q.data?.items ?? [];
   const filteredSessions = useMemo(() => {
     const needle = listQuery.trim().toLowerCase();
-    if (!needle) return sessionItems;
     return sessionItems.filter((s) => {
+      if (chatKind !== "all" && (chatKind === "group") !== Boolean(s.group_id)) return false;
+      if (!needle) return true;
       const hay = [
         peerId(s),
         sessionTitle(s),
@@ -593,7 +641,9 @@ function ScopedHistory() {
         .toLowerCase();
       return hay.includes(needle);
     });
-  }, [sessionItems, listQuery]);
+  }, [sessionItems, listQuery, chatKind]);
+
+  const hasListFilters = Boolean(listQuery.trim()) || chatKind !== "all";
 
   function correctionDraftFor(key: string, fallback = ""): string {
     if (Object.prototype.hasOwnProperty.call(correctionDrafts, key)) return correctionDrafts[key];
@@ -671,10 +721,14 @@ function ScopedHistory() {
         emptyText="暂无对话记录。"
       >
         {learningStrip}
-        <div className="space-y-2.5">
-          {sessionTurnRows.map((row) => {
+        <ol className="mx-auto w-full max-w-[54rem] space-y-3" aria-label="对话消息">
+          {sessionTurnRows.map((row, index) => {
             const t = row.turn;
             const isBot = t.role === "assistant";
+            const date = toDate(t.created_at);
+            const previousDate = toDate(sessionTurnRows[index - 1]?.turn.created_at);
+            const dateLabel = date ? DAY_LABEL.format(date) : "";
+            const newDay = Boolean(dateLabel && (!previousDate || dateLabel !== DAY_LABEL.format(previousDate)));
             const maintKey = turnMaintKey(row);
             const expanded = Boolean(expandedMaintain[maintKey]);
             const toolExpanded = Boolean(expandedToolTrace[maintKey]);
@@ -689,10 +743,15 @@ function ScopedHistory() {
                     (agentTrace.rounds || []).length > 0)),
             );
             return (
-              <div
-                key={maintKey}
-                className={cn("flex flex-col gap-1", isBot ? "items-end" : "items-start")}
-              >
+              <li key={maintKey} className="min-w-0">
+                {newDay ? (
+                  <div className="mb-3 flex items-center gap-2 text-[11px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                    <span>{dateLabel}</span>
+                  </div>
+                ) : null}
+                <div className={cn("flex min-w-0 items-start gap-2", isBot ? "flex-row-reverse" : "flex-row")}>
+                  <PeerPlaceholderAvatar className="mt-0.5 size-7 sm:size-8" kind={isBot ? "bot" : "private"} />
+                  <div className={cn("flex min-w-0 max-w-[min(calc(100%_-_2.25rem),42rem)] flex-1 flex-col gap-1", isBot ? "items-end" : "items-start")}>
                 <div
                   className={cn(
                     "flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground",
@@ -702,7 +761,11 @@ function ScopedHistory() {
                   <span className={cn("font-medium", isBot ? "text-emerald-600" : "text-pallas-foreground/70")}>
                     {labelRole(t.role)}
                   </span>
-                  <span className="tabular-nums">{formatTs(t.created_at)}</span>
+                  {date ? (
+                    <time dateTime={date.toISOString()} title={`${dateLabel} ${TIME_LABEL.format(date)}`} className="tabular-nums">
+                      {TIME_LABEL.format(date)}
+                    </time>
+                  ) : null}
                   {isBot && row.feedbackEntry ? (
                     <Badge
                       variant={row.feedbackEntry.eligible_for_bias ? "success" : "secondary"}
@@ -719,13 +782,13 @@ function ScopedHistory() {
                 </div>
                 <div
                   className={cn(
-                    "max-w-[min(100%,36rem)] rounded-pallas-2xl px-3 py-2 text-sm leading-relaxed",
+                    "max-w-full rounded-pallas-lg border px-3 py-2 text-sm leading-relaxed",
                     isBot
-                      ? "rounded-tr-pallas-md bg-primary/12 text-pallas-foreground"
-                      : "rounded-tl-pallas-md bg-pallas-muted/60 text-pallas-foreground",
+                      ? "rounded-tr-pallas-sm border-primary/15 bg-primary/10 text-foreground"
+                      : "rounded-tl-pallas-sm bg-card text-foreground",
                   )}
                 >
-                  <p className="whitespace-pre-wrap break-words">{t.content || ""}</p>
+                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{t.content || ""}</p>
                 </div>
                 {isBot ? (
                   <div className={cn("w-full max-w-[min(100%,36rem)]", isBot ? "text-right" : "")}>
@@ -804,10 +867,12 @@ function ScopedHistory() {
                     ) : null}
                   </div>
                 ) : null}
-              </div>
+                  </div>
+                </div>
+              </li>
             );
           })}
-        </div>
+        </ol>
       </StateBlock>
     ) : detailTab === "annotate" ? (
       <div className="space-y-3">
@@ -897,7 +962,7 @@ function ScopedHistory() {
         {/* 左栏：会话列表（窄栏） */}
         <div
           className={cn(
-            "flex min-h-0 w-full shrink-0 flex-col border-pallas-border/40 sm:w-60 sm:border-r md:w-64 lg:w-72",
+            "flex min-h-0 w-full shrink-0 flex-col border-border bg-card sm:w-60 sm:border-r md:w-64 lg:w-72 xl:w-80",
             selected ? "hidden sm:flex" : "flex",
           )}
         >
@@ -906,7 +971,7 @@ function ScopedHistory() {
               <h2 className="text-sm font-semibold">会话列表</h2>
               <span className="text-xs text-muted-foreground">
                 {filteredSessions.length}
-                {listQuery.trim() ? ` / ${sessionItems.length}` : ""} 条{!listQuery.trim() && sessionItems.length >= SESSION_LIST_LIMIT ? "（最近）" : ""}
+                {hasListFilters ? ` / ${sessionItems.length}` : ""} 条{!hasListFilters && sessionItems.length >= SESSION_LIST_LIMIT ? "（最近）" : ""}
               </span>
             </div>
             <div className="relative">
@@ -920,6 +985,16 @@ function ScopedHistory() {
                 className="h-9 pl-8 text-sm"
               />
             </div>
+            {scopeGroupId == null ? (
+              <div className="flex flex-wrap gap-1" role="group" aria-label="会话类型">
+                {CHAT_KINDS.map(({ value, label }) => (
+                  <Button key={value} type="button" size="sm" variant="outline" className="h-7 min-h-7"
+                    aria-pressed={chatKind === value} onClick={() => { setChatKind(value); clearSelection(); }}>
+                    {label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -930,16 +1005,16 @@ function ScopedHistory() {
               {!filteredSessions.length ? (
                 <div className="flex min-h-36 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
                   <MessageSquare className="size-6 text-muted-foreground" aria-hidden />
-                  <p className="text-sm font-medium">{listQuery.trim() ? "没有匹配的会话" : "当前范围没有会话"}</p>
+                  <p className="text-sm font-medium">{hasListFilters ? "没有匹配的会话" : "当前范围没有会话"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {listQuery.trim() ? "当前搜索只筛选已经加载的最近会话。" : "可以切换上方 Bot 或群号，再查看其他范围。"}
+                    {hasListFilters ? "只筛选已经加载的最近会话。" : "可以切换上方 Bot 或群号，再查看其他范围。"}
                   </p>
-                  {listQuery.trim() ? (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setListQuery("")}>清除筛选</Button>
+                  {hasListFilters ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => { setListQuery(""); setChatKind("all"); }}>清除筛选</Button>
                   ) : null}
                 </div>
               ) : null}
-              <div className="divide-y divide-border">
+              <div className="space-y-1 p-1.5">
                 {filteredSessions.map((s) => {
                   const active = s.session_key === selectedKey;
                   return (
@@ -949,13 +1024,13 @@ function ScopedHistory() {
                       title={sessionFullTitle(s)}
                       aria-current={active ? "true" : undefined}
                       className={cn(
-                        "console-control relative w-full border-l-2 px-3 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                        active ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted/60",
+                        "console-control relative w-full rounded-pallas-md border px-2.5 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        active ? "border-primary/25 bg-primary/10" : "border-transparent hover:bg-muted/65",
                       )}
-                      onClick={() => selectSession(s.session_key)}
+                      onClick={(event) => selectSession(s.session_key, event.currentTarget)}
                     >
                       <div className="flex items-start gap-2.5">
-                        <PeerPlaceholderAvatar className="mt-0.5 size-10" />
+                        <PeerPlaceholderAvatar className="mt-0.5 size-8 sm:size-9" kind={s.group_id ? "group" : "private"} />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center gap-2">
                             <span className="min-w-0 truncate text-[13px] font-semibold leading-none tracking-tight">
@@ -1004,12 +1079,13 @@ function ScopedHistory() {
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 shrink-0 sm:hidden"
+                    ref={backButton}
                     onClick={clearSelection}
                     aria-label="返回列表"
                   >
                     <ChevronLeft className="size-5" />
                   </Button>
-                  <PeerPlaceholderAvatar className="size-9 hidden sm:flex" />
+                  <PeerPlaceholderAvatar className="hidden size-8 sm:flex" kind={selected.group_id ? "group" : "private"} />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="truncate text-sm font-semibold tracking-tight">
@@ -1030,6 +1106,7 @@ function ScopedHistory() {
                     </div>
                   </div>
                 </div>
+                <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <TabsList aria-label="会话详情分栏" className="seg-tabs--accent h-auto max-w-full gap-0.5">
                   <TabsTrigger value="turns">对话</TabsTrigger>
                   <TabsTrigger value="annotate" className="gap-1">
@@ -1040,11 +1117,36 @@ function ScopedHistory() {
                   </TabsTrigger>
                   <TabsTrigger value="feedback">纠错</TabsTrigger>
                 </TabsList>
+                {detailTab === "turns" ? (
+                  <Button type="button" size="sm" variant="ghost" icon={Wrench} aria-expanded={maintenanceOpen}
+                    aria-controls="ai-session-context-maintenance" onClick={() => setMaintenanceOpen(!maintenanceOpen)}>
+                    上下文维护
+                  </Button>
+                ) : null}
+                </div>
               </div>
               <TabsContent key={detailTab} value={detailTab} className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
-                <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">{detailBody}</div>
+                <div className="relative flex min-h-0 flex-1 flex-col">
+                  <div ref={scrollArea}
+                    className={cn("min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3 sm:px-4", detailTab === "turns" && "bg-muted/30")}
+                    onScroll={(event) => {
+                      if (detailTab !== "turns") return;
+                      const el = event.currentTarget;
+                      setShowLatest(el.scrollHeight - el.scrollTop - el.clientHeight > 96);
+                    }}>
+                    {detailBody}
+                  </div>
+                  {detailTab === "turns" && showLatest ? (
+                    <Button type="button" size="sm" variant="outline" icon={ArrowDown}
+                      className="absolute bottom-2 right-3 shadow-sm"
+                      onClick={() => { const el = scrollArea.current; if (el) el.scrollTop = el.scrollHeight; }}>
+                      回到最新
+                    </Button>
+                  ) : null}
+                </div>
                 {detailTab === "turns" ? (
-                  <div className="shrink-0 space-y-2 border-t px-3 py-2.5 sm:px-4">
+                  <div id="ai-session-context-maintenance" hidden={!maintenanceOpen} className="shrink-0 space-y-2 border-t px-3 py-2.5 sm:px-4">
+                    <p className="text-xs text-muted-foreground">只影响模型读取的上下文，不会发送群聊或私聊消息。</p>
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <Input
                         value={injectDraft}
@@ -1074,13 +1176,13 @@ function ScopedHistory() {
                         </Button>
                         <Button
                           size="sm"
-                          variant="destructive"
-                          className="h-9 flex-1 sm:flex-none"
+                          variant="ghost"
+                          className="h-9 flex-1 text-destructive hover:text-destructive sm:flex-none"
                           icon={Trash2}
                           disabled={injectMut.isPending || clearMut.isPending}
                           onClick={() => void confirmClearSession()}
                         >
-                          {clearMut.isPending ? "清空中…" : "清空记录"}
+                          {clearMut.isPending ? "清空中…" : "清空上下文"}
                         </Button>
                       </div>
                     </div>

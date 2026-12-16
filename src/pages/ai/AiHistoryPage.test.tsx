@@ -105,6 +105,42 @@ describe("AiHistoryPage", () => {
     expect(screen.getByTitle(/用户 30001/)).toBeTruthy();
   });
 
+  it("filters loaded group and private sessions independently outside an explicit group scope", async () => {
+    const user = userEvent.setup();
+    renderPage([
+      { session_key: "group-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
+      { session_key: "private-1", bot_id: 10001, group_id: 0, user_id: 30002, turn_count: 1 },
+    ], "?bot=10001");
+    const privateButton = await screen.findByRole("button", { name: /^私聊$/ });
+    await user.click(privateButton);
+    expect(privateButton.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTitle(/用户 30001/)).toBeNull();
+    await user.click(screen.getByTitle(/用户 30002/));
+    await user.click(screen.getByRole("tab", { name: "纠错" }));
+    expect(await screen.findByText(/私聊不支持保存期望回复/)).toBeTruthy();
+  });
+
+  it("adds dates and keeps context maintenance closed until requested", async () => {
+    const user = userEvent.setup();
+    fetchLlmHistorySession.mockResolvedValueOnce({
+      turns: [
+        { role: "user", content: "昨天的约定", created_at: 1750000000 },
+        { role: "assistant", content: "今天的补充", created_at: 1750090000 },
+      ],
+      behavior_runs: [],
+      feedback_entries: [],
+    });
+    renderPage([{ session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 2 }]);
+    await user.click(await screen.findByTitle(/用户 30001/));
+    const messages = await screen.findByRole("list", { name: "对话消息" });
+    expect(messages.querySelectorAll("time")).toHaveLength(2);
+    expect(messages.textContent).toMatch(/2025年6月/);
+    expect(screen.queryByRole("textbox", { name: "追加上下文" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "上下文维护" }));
+    expect(screen.getByRole("textbox", { name: "追加上下文" })).toBeTruthy();
+    expect(screen.getByText(/不会发送群聊或私聊消息/)).toBeTruthy();
+  });
+
   it("renders the session list given sessions", async () => {
     renderPage([
       { session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
