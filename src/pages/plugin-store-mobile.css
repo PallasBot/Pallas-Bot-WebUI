@@ -143,3 +143,24 @@
     display: none;
   }
 }
+
+/* Store metadata is read-only. Reserve the button surface for real actions. */
+.plugin-store-card__version-text {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-muted);
+  font-size: 0.6875rem;
+  line-height: 1.4;
+}
+
+.plugin-store-card__update-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUpToLine, Download, ExternalLink, PackageX, type LucideIcon } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import BtnIco from "@/components/BtnIco";
 import NoticeDot from "@/components/NoticeDot";
 import PluginIcon from "@/components/PluginIcon";
@@ -39,6 +40,7 @@ type Props = {
   uninstallLabel?: string;
   updateLabel?: string;
   latestLabel?: string;
+  restartPending?: boolean;
   detailLabel?: string;
   detailIcon?: LucideIcon;
   canOpen?: boolean;
@@ -82,6 +84,7 @@ export default function PluginStoreCard({
   uninstallLabel = "卸载",
   updateLabel = "更新",
   latestLabel = "最新",
+  restartPending = false,
   detailLabel = "详情",
   detailIcon = ExternalLink,
   canOpen = true,
@@ -247,7 +250,7 @@ export default function PluginStoreCard({
                 {versionChips.map((chip) => (
                   <span
                     key={chip.key}
-                    className="plugin-store-card__meta-link plugin-store-card__meta-link--version"
+                    className="plugin-store-card__version-text"
                     title={chip.value}
                   >
                     {chip.label}{versionLabels && (chip.value === "未知" || chip.value.startsWith("提交 "))
@@ -291,15 +294,12 @@ export default function PluginStoreCard({
           <div className="plugin-store-card__foot-main">
             {showUninstall || showUpdate ? (
               <>
-                {showUpdate ? (
+                {showUpdate && (!updateDisabled || updateBusy || updateQueued) ? (
                   <button
                     type="button"
-                    className={cn(
-                      "group btn ui-btn plugin-store-card__foot-btn",
-                      updateDisabled ? "ui-btn--default" : "ui-btn--primary btn--primary",
-                    )}
-                    disabled={footLocked || updateDisabled}
-                    onClick={() => !updateDisabled && onUpdate?.()}
+                    className="group btn ui-btn ui-btn--primary btn--primary plugin-store-card__foot-btn"
+                    disabled={footLocked}
+                    onClick={onUpdate}
                   >
                     <BtnIco
                       icon={ArrowUpToLine}
@@ -308,9 +308,13 @@ export default function PluginStoreCard({
                       className="plugin-store-card__foot-ico"
                     />
                     <span>
-                      {updateBusy ? "更新中…" : updateQueued ? "排队中" : updateDisabled ? latestLabel : updateLabel}
+                      {updateBusy ? "更新中…" : updateQueued ? "排队中" : updateLabel}
                     </span>
                   </button>
+                ) : showUpdate ? (
+                  <div className="plugin-store-card__update-status">
+                    {restartPending ? <Badge variant="warn" size="compact">待重启</Badge> : latestLabel}
+                  </div>
                 ) : null}
                 {showUninstall ? (
                   <button

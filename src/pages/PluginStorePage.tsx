@@ -1588,7 +1588,8 @@ export default function PluginStorePage() {
                   showUpdate={installed}
                   updateDisabled={!officialUpdateEnabled(row, result)}
                   updateLabel={officialUpdateLabel(result)}
-                  latestLabel={resultNeedsRestart(result) ? "待重启" : updateLatestLabel(row)}
+                  latestLabel={updateLatestLabel(row)}
+                  restartPending={resultNeedsRestart(result)}
                   installedVersionLabel={officialInstalledVersionLabel(row, result)}
                   progressPercent={cardProgress?.key === row.package ? cardProgress.percent : null}
                   progressMessage={cardProgress?.key === row.package ? cardProgress.message : ""}
@@ -1651,7 +1652,8 @@ export default function PluginStorePage() {
                   showUpdate={installed}
                   updateDisabled={!communityUpdateEnabled(row, result)}
                   updateLabel={communityUpdateLabel(result)}
-                  latestLabel={resultNeedsRestart(result) ? "待重启" : updateLatestLabel(row)}
+                  latestLabel={updateLatestLabel(row)}
+                  restartPending={resultNeedsRestart(result)}
                   installedVersionLabel={versions.installed}
                   indexVersionLabel={versions.index}
                   versionLabels

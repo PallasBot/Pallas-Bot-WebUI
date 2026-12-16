@@ -1,17 +1,26 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import PluginCatalogCard from "./PluginCatalogCard";
 
-afterEach(cleanup);
+import type { PluginRow } from "@/api/pallasTypes";
 
-function renderCard(description?: string) {
+const api = vi.hoisted(() => ({ confirm: vi.fn(), putGovernance: vi.fn(async () => ({})) }));
+vi.mock("@/api/fullConsole", () => ({ putPluginGovernance: api.putGovernance }));
+vi.mock("@/hooks/useConsoleConfirm", () => ({
+  useConsoleConfirm: () => ({ confirm: api.confirm, confirmDialog: null }),
+}));
+
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+function renderCard(description?: string, overrides?: Partial<PluginRow>) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ul>
         <PluginCatalogCard
-          plugin={{ name: "fixture", module: "fixture", metadata: { name: "示例插件", description } }}
+          plugin={{ name: "fixture", module: "fixture", metadata: { name: "示例插件", description }, ...overrides }}
+          globalDisableRevision="rev"
           isFavorite={false}
           onToggleFavorite={() => {}}
           onSelect={() => {}}
@@ -31,4 +40,41 @@ it("keeps a description that is distinct from the module label", () => {
   renderCard("实际插件说明");
   expect(screen.getByText("实际插件说明")).toBeTruthy();
   expect(screen.getAllByText("fixture")).toHaveLength(1);
+});
+
+it("keeps the enabled state and skips the mutation when disabling is cancelled", async () => {
+  api.confirm.mockResolvedValueOnce(false);
+  renderCard();
+  const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: "全局启用「示例插件」" });
+  expect(toggle.checked).toBe(true);
+  fireEvent.click(toggle);
+  await waitFor(() => expect(api.confirm).toHaveBeenCalledWith(expect.objectContaining({ confirmLabel: "禁用" })));
+  expect(toggle.checked).toBe(true);
+  expect(api.putGovernance).not.toHaveBeenCalled();
+});
+
+it("sends the same guarded intent and revision after disable confirmation", async () => {
+  api.confirm.mockResolvedValueOnce(true);
+  renderCard();
+  fireEvent.click(screen.getByRole("checkbox", { name: "全局启用「示例插件」" }));
+  await waitFor(() => expect(api.putGovernance).toHaveBeenCalledWith("fixture", { global_disable: true, global_disable_revision: "rev" }));
+});
+
+it("re-enables the disabled plugin without a duplicate status label", async () => {
+  renderCard(undefined, { globally_disabled: true });
+  const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: "全局启用「示例插件」" });
+  expect(toggle.checked).toBe(false);
+  expect(screen.queryByText("已禁用")).toBeNull();
+  fireEvent.click(toggle);
+  await waitFor(() => expect(api.putGovernance).toHaveBeenCalledWith("fixture", { global_disable: false, global_disable_revision: "rev" }));
+  expect(api.confirm).not.toHaveBeenCalled();
+});
+
+it("keeps the protected control disabled with a reason and preserves exception badges", () => {
+  renderCard(undefined, { global_disable_protected: true, loaded_in_process: false, deps_missing: ["fixture-extra"] });
+  const toggle = screen.getByRole<HTMLInputElement>("checkbox", { name: "全局启用「示例插件」", description: "此插件不可禁用" });
+  expect(toggle.checked).toBe(true);
+  expect(toggle.disabled).toBe(true);
+  expect(screen.getByText("未加载")).toBeTruthy();
+  expect(screen.getByText("缺依赖 1")).toBeTruthy();
 });

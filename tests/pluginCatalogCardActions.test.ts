@@ -18,7 +18,7 @@ describe("plugin catalog card actions", () => {
 
   it("groups enable/disable and edit in the same row actions", () => {
     const actions = card.split('className="plugin-manage-row__actions"')[1]?.split('className="plugin-manage-row__menu-slot"')[0];
-    expect(actions).toContain('onClick={() => void toggleGlobalDisable()}');
+    expect(actions).toContain('onCheckedChange={(enabled) => void setPluginEnabled(enabled)}');
     expect(actions).toContain('onClick={onSelect}');
   });
 
@@ -42,9 +42,9 @@ describe("plugin catalog card actions", () => {
 describe("plugin store card update button", () => {
   const card = source("src/components/PluginStoreCard.tsx");
 
-  it("keeps an update button for installed plugins and disables it when up to date", () => {
+  it("shows an update action only when available, queued or in progress", () => {
     expect(card).toContain("updateDisabled");
-    expect(card).toContain("disabled={footLocked || updateDisabled}");
-    expect(card).toContain("updateDisabled ? latestLabel : updateLabel");
+    expect(card).toContain("showUpdate && (!updateDisabled || updateBusy || updateQueued)");
+    expect(card).toContain("plugin-store-card__update-status");
   });
 });

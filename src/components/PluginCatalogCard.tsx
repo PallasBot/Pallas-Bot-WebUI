@@ -1,6 +1,6 @@
 import { useEffect, useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Ban, Ellipsis, Settings2, Star } from "lucide-react";
+import { Ellipsis, LockKeyhole, Settings2, Star } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { putPluginGovernance } from "@/api/fullConsole";
 import type { PluginRow } from "@/api/pallasTypes";
@@ -16,13 +16,13 @@ import {
   pluginLoadWhere,
 } from "@/utils/pluginLoadRoleLabel";
 import {
-  pluginSourceBadgeVariant,
   pluginSourceDir,
   pluginSourceLabel,
   pluginVersionLabel,
 } from "@/utils/pluginSourceLabel";
 import PluginIcon from "@/components/PluginIcon";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -63,6 +63,8 @@ export default function PluginCatalogCard({
   onUninstall,
 }: Props) {
   const titleId = useId();
+  const switchNoteId = useId();
+  const [confirmingDisable, setConfirmingDisable] = useState(false);
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [avatarImageFailed, setAvatarImageFailed] = useState(false);
@@ -105,16 +107,17 @@ export default function PluginCatalogCard({
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
 
-  async function toggleGlobalDisable() {
-    const next = !globallyDisabled;
-    if (disableProtected || toggleDisable.isPending) return;
+  async function setPluginEnabled(enabled: boolean) {
+    const next = !enabled;
+    if (disableProtected || toggleDisable.isPending || confirmingDisable || next === globallyDisabled) return;
     if (next) {
+      setConfirmingDisable(true);
       const ok = await confirm({
         title: "禁用此插件",
         subtitle: `确定全局禁用「${title}」？`,
         warnings: ["所有实例、所有群都不会再运行此插件；白名单群除外。"],
         confirmLabel: "禁用",
-      });
+      }).finally(() => setConfirmingDisable(false));
       if (!ok) return;
     }
     toggleDisable.mutate(next);
@@ -143,7 +146,6 @@ export default function PluginCatalogCard({
       </div>
 
       <div className="plugin-manage-row__metadata">
-        {globallyDisabled ? <Badge variant="neutral" size="compact">已禁用</Badge> : null}
         {loadBadge ? <Badge variant="warn" size="compact" title={loadWhere}>{loadBadge}</Badge> : null}
         {depsMissing.length ? (
           <Badge
@@ -155,16 +157,12 @@ export default function PluginCatalogCard({
           </Badge>
         ) : null}
         {sourceLabel ? (
-          <Badge
-            variant={pluginSourceBadgeVariant(plugin.plugin_source)}
-            size="compact"
-            title={pluginSourceDir(plugin) || sourceLabel}
-          >
+          <span className="plugin-manage-row__tag" title={pluginSourceDir(plugin) || sourceLabel}>
             {sourceLabel}
-          </Badge>
+          </span>
         ) : null}
         {versionLabel ? <span className="plugin-manage-row__tag" title={versionLabel}>{versionLabel}</span> : null}
-        {loadProcessTags.map((tag) => <span key={tag} className="plugin-manage-row__tag">{tag}进程</span>)}
+        {loadProcessTags.map((tag) => <span key={tag} className="plugin-manage-row__tag">{tag}</span>)}
       </div>
 
       <div className="plugin-manage-row__actions">
@@ -180,19 +178,26 @@ export default function PluginCatalogCard({
         >
           <Star aria-hidden="true" fill={isFavorite ? "currentColor" : "none"} />
         </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
+        <div
           className="plugin-manage-row__toggle"
-          icon={Ban}
-          iconBusy={toggleDisable.isPending}
-          disabled={disableProtected || toggleDisable.isPending}
-          onClick={() => void toggleGlobalDisable()}
+          title={disableProtected ? "此插件不可禁用" : toggleDisable.isPending ? "正在更新插件状态" : "全局启用"}
+          aria-busy={toggleDisable.isPending || undefined}
         >
-          {toggleDisable.isPending ? "处理中…" : disableProtected ? "不可禁用" : globallyDisabled ? "启用" : "禁用"}
-        </Button>
-        <Button type="button" size="sm" variant="outline" icon={Settings2} onClick={onSelect} aria-describedby={titleId}>
+          <Switch
+            checked={!globallyDisabled}
+            disabled={disableProtected || toggleDisable.isPending}
+            aria-label={`全局启用「${title}」`}
+            aria-describedby={disableProtected ? switchNoteId : undefined}
+            onCheckedChange={(enabled) => void setPluginEnabled(enabled)}
+          />
+          {disableProtected ? (
+            <>
+              <LockKeyhole className="plugin-manage-row__toggle-lock" aria-hidden="true" />
+              <span id={switchNoteId} className="sr-only">此插件不可禁用</span>
+            </>
+          ) : null}
+        </div>
+        <Button type="button" size="sm" variant="outline" className="plugin-manage-row__edit" icon={Settings2} onClick={onSelect} aria-describedby={titleId}>
           编辑
         </Button>
         <div className="plugin-manage-row__menu-slot">
