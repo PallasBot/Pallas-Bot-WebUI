@@ -36,7 +36,7 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
     value: "form",
     label: "策略",
     icon: ClipboardList,
-    lead: "总开关、发言触发、过滤与限流。",
+    lead: "控制牛牛何时接话、怎么回复，以及忙时如何处理消息。",
   },
   {
     value: "session",
@@ -132,16 +132,6 @@ export default function AiConfigDialogueSection() {
 
   const toolsEnabled = toolsQ.data?.policy?.tools_enabled;
 
-  const chromeMiddle = useMemo(() => contentPanel === "form" ? (
-    <SegTabs
-      size="toolbar"
-      ariaLabel="策略编辑模式"
-      value={editMode}
-      onValueChange={(v) => setPanel(v === "raw" ? "raw" : "form")}
-      options={MODE_OPTIONS}
-    />
-  ) : null, [contentPanel, editMode]);
-
   const chromeTrailing = useMemo(() => {
     if (contentPanel === "sources" || contentPanel === "tools") return null;
     const saveLabel =
@@ -169,7 +159,7 @@ export default function AiConfigDialogueSection() {
     );
   }, [contentPanel, editMode, saveState]);
 
-  useRegisterAiConfigChrome({ middle: chromeMiddle, trailing: chromeTrailing });
+  useRegisterAiConfigChrome({ trailing: chromeTrailing });
 
   const panelMeta =
     contentPanel === "form"
@@ -185,7 +175,11 @@ export default function AiConfigDialogueSection() {
   return (
     <AiConfigSectionCard contentClassName={showCardHeader ? "space-y-4" : undefined}>
       {showCardHeader ? (
-        <AiSectionHeader icon={panelMeta.icon} title={panelMeta.label} lead={panelMeta.lead} />
+        <AiSectionHeader icon={panelMeta.icon} title={panelMeta.label} lead={panelMeta.lead}
+          action={contentPanel === "form" ? (
+            <SegTabs size="toolbar" tone="inset" ariaLabel="策略编辑模式" value={editMode}
+              onValueChange={(v) => setPanel(v === "raw" ? "raw" : "form")} options={MODE_OPTIONS} />
+          ) : undefined} />
       ) : null}
       {contentPanel === "form" ? (
         <div className={editMode === "form" ? "space-y-4" : undefined}>

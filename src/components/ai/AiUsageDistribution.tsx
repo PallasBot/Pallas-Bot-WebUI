@@ -137,7 +137,7 @@ export default function AiUsageDistribution({
           onValueChange={(value) => onMetricChange(value as UsageMetric)}
           options={METRICS}
           size="toolbar"
-          tone="accent"
+          tone="inset"
           className="space-y-3"
         >
           <TabsContent value={metric} className="m-0 min-w-0">
@@ -146,6 +146,7 @@ export default function AiUsageDistribution({
               value={dimension}
               onValueChange={(value) => onDimensionChange(value as TokenBreakdownDimension)}
               options={DIMENSIONS}
+              tone="inset"
               size="toolbar"
               className="space-y-3"
             >
@@ -156,6 +157,7 @@ export default function AiUsageDistribution({
                     value={taskView}
                     onValueChange={(value) => setTaskView(value as typeof taskView)}
                     options={TASK_VIEWS}
+                    tone="inset"
                     size="toolbar"
                     className="mb-3"
                   />

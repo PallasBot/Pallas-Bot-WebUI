@@ -404,9 +404,9 @@ function SemanticStyleExamplesView({
         <div className="ai-learning-workspace__sample-tools">
           <Input ref={searchField} type="search" aria-label="搜索已载入样本" placeholder="搜索前句或接话"
             value={search} onChange={(event) => setSearch(event.target.value)} />
-          <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar"
+          <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar" tone="inset"
             options={[{ value: "all", label: "全部" }, { value: "observed", label: "真人接话" }, { value: "self_reflection", label: "牛牛复盘" }]}
-            listClassName="ai-growth-neutral-tabs ai-learning-sample-sources"
+            listClassName="ai-growth-tabs ai-learning-sample-sources"
             onValueChange={(value) => setSource(value as typeof source)} />
           <Select value={sort} onValueChange={(value: typeof sort) => setSort(value)}>
             <SelectTrigger className="w-auto min-w-0" aria-label="样本排序"><SelectValue /></SelectTrigger>
@@ -904,8 +904,8 @@ export default function GovernanceStyleTab() {
   return (
     <div className="ai-learning-workspace">
       <SegTabs ariaLabel="表达学习分区" value={view} options={LEARNING_VIEWS}
-        onValueChange={(value) => setView(value as LearningView)} size="toolbar"
-        className="min-w-0" listClassName="ai-learning-workspace__tabs ai-growth-neutral-tabs"
+        onValueChange={(value) => setView(value as LearningView)} size="toolbar" tone="accent"
+        className="min-w-0" listClassName="ai-learning-workspace__tabs ai-growth-tabs"
         listHeader={scopeToolbar} listFrameClassName="ai-growth-toolbar">
         <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">

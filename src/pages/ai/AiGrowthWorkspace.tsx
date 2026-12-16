@@ -38,7 +38,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
             <ChromeTools wrapOnNarrow className="ai-memory-scope">
               <AiGovernanceScopeFields />
             </ChromeTools>
-            <nav aria-label="记忆分区" className="ai-growth-neutral-tabs ai-memory-scope__tabs">
+            <nav aria-label="记忆分区" className="seg-tabs--routes ai-growth-tabs ai-memory-scope__tabs">
               {[
                 { label: "群记忆", to: "/ai/memory", active: !people },
                 { label: "人物与关系", to: "/ai/memory?view=people", active: people },

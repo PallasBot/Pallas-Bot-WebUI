@@ -35,7 +35,7 @@ html[data-layout="hub"] .ai-growth-toolbar .chrome-tools {
   backdrop-filter: none;
 }
 
-.ai-growth-neutral-tabs {
+.ai-growth-tabs {
   display: inline-flex;
   flex-wrap: wrap;
   justify-content: flex-start;
@@ -45,27 +45,7 @@ html[data-layout="hub"] .ai-growth-toolbar .chrome-tools {
   max-width: 100%;
   height: auto;
   padding: 0.1875rem;
-  border: 0;
   border-radius: var(--radius-control, 8px);
-  background: color-mix(in srgb, var(--text) 6%, var(--bg-card));
-  box-shadow: none;
-  --growth-tab-selected: var(--accent);
-  --growth-tab-selected-text: var(--accent-contrast, #fff);
-}
-
-html[data-ui-preset="shadcn"] .ai-growth-neutral-tabs {
-  --growth-tab-selected: var(--foreground, var(--text));
-  --growth-tab-selected-text: var(--background, var(--bg-card));
-}
-
-.ai-growth-neutral-tabs > .seg-tabs__indicator {
-  background: var(--growth-tab-selected);
-}
-
-.ai-growth-neutral-tabs > [role="tab"][data-state="active"],
-.ai-growth-neutral-tabs > a[aria-current="page"] {
-  color: var(--growth-tab-selected-text);
-  font-weight: 600;
 }
 
 .ai-memory-scope__tabs > a {
@@ -75,14 +55,6 @@ html[data-ui-preset="shadcn"] .ai-growth-neutral-tabs {
   padding-inline: 0.625rem;
   border-radius: calc(var(--radius-control, 8px) - 2px);
   font-size: 0.875rem;
-}
-
-html[data-layout="hub"] [data-growth-workspace] .ai-memory-scope__tabs > a[aria-current="page"] {
-  background: var(--growth-tab-selected);
-  color: var(--growth-tab-selected-text);
-  border-color: transparent;
-  box-shadow: none;
-  font-weight: 600;
 }
 
 .ai-memory-workbench__reader.ui-surface-dialog {
@@ -154,9 +126,9 @@ html[data-theme="light"] :is([data-growth-workspace], .ai-growth-dialog) {
   box-shadow: none;
 }
 
-[data-growth-workspace] .ai-growth-neutral-tabs > [role="tab"][data-state="active"]:focus-visible,
-[data-growth-workspace] .ai-growth-neutral-tabs > a[aria-current="page"]:focus-visible {
-  outline-color: var(--growth-tab-selected-text);
+[data-growth-workspace] .ai-growth-tabs > [role="tab"][data-state="active"]:focus-visible,
+[data-growth-workspace] .ai-growth-tabs > a[aria-current="page"]:focus-visible {
+  outline-color: currentColor;
   outline-offset: -3px;
 }
 

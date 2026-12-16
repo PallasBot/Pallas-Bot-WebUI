@@ -27,10 +27,10 @@ type Props = {
   size?: "default" | "toolbar";
   disabled?: boolean;
   /**
-   * muted：配置/表单分段（默认，中性选中）。
-   * accent：页面内容分段；纯色下选中跟主题色，与表单 Tabs 区分。
+   * muted：兼容旧分段；accent：页面级白底分段；inset：面板内浅灰分段。
+   * accent 和 inset 共用强调色选中态。
    */
-  tone?: "muted" | "accent";
+  tone?: "muted" | "accent" | "inset";
 };
 
 /**
@@ -93,7 +93,8 @@ export default function SegTabs({
       ref={listRef}
       className={cn(
         "seg-tabs__list relative",
-        tone === "accent" && "seg-tabs--accent",
+        tone !== "muted" && "seg-tabs--accent",
+        tone === "inset" && "seg-tabs--inset",
         toolbar && "h-9 p-0.5",
         full && (toolbar ? "flex h-9 w-full" : "flex h-10 w-full"),
         listClassName,

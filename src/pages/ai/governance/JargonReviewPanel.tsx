@@ -294,7 +294,8 @@ export default function JargonReviewPanel() {
               onValueChange={setStatus}
               options={STATUS_OPTIONS}
               size="toolbar"
-              listClassName="ai-growth-neutral-tabs"
+              tone="inset"
+              listClassName="ai-growth-tabs"
               className="min-w-0"
             />
             <div className="relative min-w-0 flex-1 sm:max-w-sm">

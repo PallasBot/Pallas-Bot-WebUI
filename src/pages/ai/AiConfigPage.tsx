@@ -96,7 +96,7 @@ export default function AiConfigPage() {
         />
 
         {panelNav.length ? (
-          <nav aria-label="配置分区" className="flex flex-wrap gap-1 rounded-pallas-lg border border-pallas-border bg-card p-1.5">
+          <nav aria-label="配置分区" className="seg-tabs--routes flex flex-wrap gap-1 p-1.5">
             {panelNav.map((item) => (
               <Link key={item.to} to={item.to} aria-current={item.active ? "page" : undefined}
                 className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">

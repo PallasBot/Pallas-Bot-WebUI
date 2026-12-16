@@ -60,7 +60,7 @@ export default function AiObservationLayout() {
             actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
           />
           {runtimeViews.some((item) => item === section) ? (
-            <nav aria-label="运行分区" className="flex flex-wrap gap-1 rounded-pallas-lg border border-pallas-border bg-card p-1.5">
+            <nav aria-label="运行分区" className="seg-tabs--routes flex flex-wrap gap-1 p-1.5">
               {runtimeViews.map((id) => (
                 <Link key={id} to={aiWorkspaceLink(aiObservationSectionPath(id), location.pathname, location.search)}
                   aria-current={id === section ? "page" : undefined}

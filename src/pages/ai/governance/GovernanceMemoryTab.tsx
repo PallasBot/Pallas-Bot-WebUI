@@ -629,7 +629,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
 
   return (
     <div className="min-w-0 space-y-3">
-      <nav className="grid grid-cols-2 gap-1.5 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap" aria-label="记忆工作区">
+      <nav className="seg-tabs--routes grid grid-cols-2 gap-1 p-1 min-[360px]:grid-cols-4 sm:flex sm:flex-wrap" aria-label="记忆工作区">
         {MEMORY_SECTIONS.map(({ label, icon: Icon, tabs }) => {
           const selected = label === section.label;
           return (
@@ -637,8 +637,8 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
               key={label}
               id={`memory-section-${tabs[0].id}`}
               type="button"
-              variant="outline"
-              className={`h-9 min-w-0 justify-center gap-1.5 px-1 sm:justify-start sm:gap-2 sm:px-3 ${selected ? "border-primary/40 bg-primary/10 text-primary" : "text-muted-foreground"}`}
+              variant="ghost"
+              className="h-9 min-w-0 justify-center gap-1.5 px-1 sm:justify-start sm:gap-2 sm:px-3"
               aria-pressed={selected}
               onClick={() => { if (!selected) setTab(tabs[0].id); }}
             >
@@ -650,7 +650,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
       </nav>
       <Tabs value={tab} onValueChange={(v) => setTab(v as TabId)} className="min-w-0 space-y-3">
         {section.tabs.length > 1 ? (
-          <TabsList aria-label={section.label} className="seg-tabs--accent flex h-auto w-full flex-wrap justify-start gap-0.5 sm:w-fit">
+          <TabsList aria-label={section.label} className="seg-tabs--accent seg-tabs--inset flex h-auto w-full flex-wrap justify-start gap-0.5 sm:w-fit">
             {section.tabs.map(({ id, label }) => (
               <TabsTrigger key={id} value={id} className="px-2 sm:px-3">{label}</TabsTrigger>
             ))}

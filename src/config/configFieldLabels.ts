@@ -89,7 +89,10 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
 
 export type LlmBotFieldGroupTier = "essential" | "advanced";
 
+export type LlmStrategyArea = "service" | "timing" | "reply" | "queue" | "advanced";
+
 export interface LlmBotFieldGroupDef {
+  area: LlmStrategyArea;
   title: string;
   keys: readonly string[];
   tier: LlmBotFieldGroupTier;
@@ -100,16 +103,18 @@ export interface LlmBotFieldGroupDef {
 /** 策略表单：会话/记忆细项已拆到对话子面板，此处只留总开关级入口。 */
 export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
   {
-    title: "功能开关",
+    title: "对话服务",
+    area: "service",
     tier: "essential",
     keys: [
       "llm_chat_enabled",
       "llm_tools_enabled",
     ],
-    hint: "先开「智能对话」。本轮动作决策默认关：关着不额外花钱；若开启，模型在「接入 → 任务编排」里配。",
+    hint: "智能对话负责生成回复；仅在需要时开放工具调用。",
   },
   {
-    title: "发言感知",
+    title: "发言触发",
+    area: "timing",
     tier: "essential",
     anchorId: "llm-speak-perception",
     keys: [
@@ -117,11 +122,13 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
       "llm_speak_mention_enabled",
       "llm_speak_ambient_enabled",
       "llm_speak_followup_enabled",
+      "llm_reply_gate_enabled",
     ],
-    hint: "未 @ 时是否因「牛牛」等别名或氛围进智能对话；细调见进阶分组。",
+    hint: "决定被 @、被喊名字、群聊接话或续聊时，哪些消息可以触发智能对话。",
   },
   {
     title: "学习闭环",
+    area: "advanced",
     tier: "essential",
     anchorId: "learning-loop",
     keys: [
@@ -132,6 +139,7 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
   },
   {
     title: "记忆与知识",
+    area: "advanced",
     tier: "essential",
     anchorId: "llm-memory-knowledge",
     keys: [
@@ -144,7 +152,8 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
     hint: "让牛牛记住群里的共同事件（自动摘要）和聊到的作品设定（IP 知识）。两者都会额外调用一次模型，预算项用于控制每日费用。",
   },
   {
-    title: "策略细调",
+    title: "工具与兼容设置",
+    area: "advanced",
     tier: "advanced",
     keys: [
       "chat_enable", "chat_tts_enable", "drunk_tts_min_chars", "drunk_tts_min_drunkenness",
@@ -156,7 +165,8 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
     hint: "默认无需调整；用于兼容旧通道、工具筛选与维护者策略调优。",
   },
   {
-    title: "发言感知细调",
+    title: "主动发言与续聊",
+    area: "timing",
     tier: "advanced",
     anchorId: "llm-speak-perception-tuning",
     keys: [
@@ -169,10 +179,11 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
       "llm_speak_followup_window_sec",
       "llm_speak_followup_max_total_sec",
     ],
-    hint: "氛围插嘴概率/冷却与续聊软窗时长。",
+    hint: "主动接话可以限制频率；点名后可以设置多长时间内不用再 @。",
   },
   {
     title: "输出过滤",
+    area: "reply",
     tier: "advanced",
     keys: [
       "llm_output_filter_enabled",
@@ -180,10 +191,11 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
       "llm_output_filter_chat_soft_phrases",
       "llm_persona_output_firewall",
     ],
-    hint: "拦住客服腔、乱邀约等怪句；人设防火墙另拦泄提示词、舞台旁白、自称模型。硬拦=直接挡；接话被拦时优先退回语料原文。",
+    hint: "发送前检查客服套话、不合适的邀约等。人设检查是另一道规则，用来拦截自称模型、泄露提示词等回复。",
   },
   {
     title: "对话排队",
+    area: "queue",
     tier: "advanced",
     keys: [
       "llm_chat_queue_enabled",
@@ -191,19 +203,18 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
       "llm_chat_queue_wait_sec",
       "llm_chat_queue_merge",
     ],
-    hint: "高峰并发占满时，显式 @ 对话排队等待的策略：是否排队、最多排几个、等多久；冷却期连发多条 @ 是否合并成一次回复。",
+    hint: "同时处理不过来时，决定 @ 消息要不要排队、等多久，以及是否合并同一个人的连发消息。",
   },
   {
-    title: "并发与限流",
+    title: "并发上限",
+    area: "queue",
     tier: "advanced",
-    keys: [
-      "llm_chat_max_concurrency",
-      "llm_reply_gate_enabled",
-    ],
-    hint: "控制 LLM 对话并发，以及无意义 @ 是否直接忽略。默认偏保守，活跃群可再调严省额度。",
+    keys: ["llm_chat_max_concurrency"],
+    hint: "限制同一时间能处理的智能对话数量。",
   },
   {
     title: "表情图",
+    area: "reply",
     tier: "advanced",
     anchorId: "llm-sticker",
     keys: [
@@ -218,6 +229,7 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
   },
   {
     title: "表达学习",
+    area: "advanced",
     tier: "advanced",
     keys: [
       "llm_expression_inject_enabled",
@@ -228,7 +240,8 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
     hint: "让牛牛从群聊里学习群体表达习惯（黑话、口癖）并在回复中自然使用；自动晋升会把高频表达提升为常用偏好。",
   },
   {
-    title: "回复后处理",
+    title: "回复格式",
+    area: "reply",
     tier: "advanced",
     keys: [
       "llm_reply_postprocess_enabled",
@@ -239,7 +252,7 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
       "llm_sticker_fit_enabled",
       "llm_reply_effect_eval_enabled",
     ],
-    hint: "发出前的可选花样：偶发错别字、拆成多条气泡、表情适配与效果记分。须先开总开关；结果不写回语料学习。",
+    hint: "调整发出的文字和表情，例如把一段话拆成多条。各选项的生效条件见说明。",
   },
 ];
 

@@ -32,3 +32,9 @@ it("keeps reply diagnostics free of the old governance tabs and preserves plugin
   expect(parityCss).toMatch(/\.plugin-config-workspace__mode-tabs \.tabs__list\s*\{[^}]*border-radius:\s*999px;/);
   expect(parityCss).toContain(rail);
 });
+
+it("keeps the plain page strip and inset strip distinct without changing the selected ink", () => {
+  expect(observationCss).toMatch(/\.seg-tabs--routes\s*\{[^}]*background:\s*var\(--bg-card\)/);
+  expect(observationCss).toMatch(/\.seg-tabs--accent\.seg-tabs--inset\[role="tablist"\]\s*\{[^}]*background:\s*color-mix/);
+  expect(observationCss).toMatch(/\.seg-tabs--routes > :is\(a\[aria-current="page"\], button\[aria-pressed="true"\]\)\s*\{[^}]*background:\s*var\(--accent\);[^}]*color:\s*var\(--accent-contrast, #fff\)/);
+});

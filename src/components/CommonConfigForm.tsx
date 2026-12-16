@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
 import { axiosErrorDetail } from "@/api/http";
@@ -7,9 +7,7 @@ import {
   fetchCommonConfigRaw,
   putCommonConfig,
   putCommonConfigRaw,
-  type PluginConfigField,
 } from "@/api/console";
-import type { PluginConfigFieldGroup } from "@/api/pallasTypes";
 import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import DynamicConfigPanel from "@/components/config/DynamicConfigPanel";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
@@ -21,100 +19,9 @@ import {
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
 import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
-import {
-  HIDDEN_LLM_STRATEGY_FIELDS,
-  llmBotFieldGroupsForMode,
-  type LlmBotFieldGroupDef,
-} from "@/config/configFieldLabels";
+import DialogueStrategyForm from "@/pages/ai/sections/DialogueStrategyForm";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { pushConsoleToast } from "@/utils/consoleToast";
-
-function fieldsForDefs(
-  defs: ReadonlyArray<LlmBotFieldGroupDef>,
-  byName: Map<string, PluginConfigField>,
-): PluginConfigField[] {
-  const out: PluginConfigField[] = [];
-  const seen = new Set<string>();
-  for (const group of defs) {
-    for (const key of group.keys) {
-      const field = byName.get(key);
-      if (!field || seen.has(field.name)) continue;
-      seen.add(field.name);
-      out.push(field);
-    }
-  }
-  return out;
-}
-
-function groupsForDefs(defs: ReadonlyArray<LlmBotFieldGroupDef>): PluginConfigFieldGroup[] {
-  return defs.map((group, index) => ({
-    id: group.anchorId || `llm-${group.tier}-${index}`,
-    title: group.title,
-    field_names: [...group.keys],
-    plugin_config_path: "llm",
-    advanced: group.tier === "advanced",
-  }));
-}
-
-function hintByGroupId(defs: ReadonlyArray<LlmBotFieldGroupDef>): Record<string, string> {
-  const out: Record<string, string> = {};
-  defs.forEach((group, index) => {
-    const id = group.anchorId || `llm-${group.tier}-${index}`;
-    if (group.hint) out[id] = group.hint;
-  });
-  return out;
-}
-
-function LlmStrategyGroupedForm({
-  fields,
-  fieldValues,
-  onFieldChange,
-}: {
-  fields: PluginConfigField[];
-  fieldValues: Record<string, string>;
-  onFieldChange: (name: string, value: string) => void;
-}) {
-  const byName = useMemo(() => {
-    const map = new Map<string, PluginConfigField>();
-    for (const f of fields) map.set(f.name, f);
-    return map;
-  }, [fields]);
-
-  const modeGroups = llmBotFieldGroupsForMode(false);
-  const groupedFields = fieldsForDefs(modeGroups, byName);
-  const used = new Set(groupedFields.map((f) => f.name));
-  const restFields = fields.filter(
-    (f) => !used.has(f.name) && !HIDDEN_LLM_STRATEGY_FIELDS.has(f.name),
-  );
-
-  return (
-    <div className="space-y-4">
-      <DynamicConfigPanel
-        fields={groupedFields}
-        fieldGroups={groupsForDefs(modeGroups)}
-        groupSubtitles={hintByGroupId(modeGroups)}
-        fieldValues={fieldValues}
-        onFieldChange={onFieldChange}
-      />
-
-      {restFields.length ? (
-        <DynamicConfigPanel
-          fields={restFields}
-          fieldGroups={[
-            {
-              id: "llm-rest",
-              title: "其他项",
-              field_names: restFields.map((f) => f.name),
-              plugin_config_path: "llm",
-            },
-          ]}
-          fieldValues={fieldValues}
-          onFieldChange={onFieldChange}
-        />
-      ) : null}
-    </div>
-  );
-}
 
 export default function CommonConfigForm({
   sectionId,
@@ -375,7 +282,7 @@ export default function CommonConfigForm({
             <ConfigApplicationFeedback message={saveError.message} failed />
           ) : null}
           {sectionId === "llm" ? (
-            <LlmStrategyGroupedForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
+            <DialogueStrategyForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
           ) : sectionId === "arknights_kb" ? (
             <div className="plugin-config-form-grid">
               {fields.map((f) => (
