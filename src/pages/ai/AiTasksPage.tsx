@@ -232,7 +232,7 @@ export default function AiTasksPage() {
         setReminderText("");
         setReminderRunAt("");
         setReminderError("");
-        setReminderFeedback("已创建提醒。到期后可在本页查看状态和结果，不会主动发送消息。");
+        setReminderFeedback("已创建提醒。到期后会主动发送到所选群聊或私聊。");
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
@@ -357,7 +357,7 @@ export default function AiTasksPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                此处汇总提醒、会话唤醒及历史任务记录；提醒到期后可查询状态和结果，不会主动发送消息。本页不包含 Bot 的其他后台任务。
+                此处汇总提醒、会话唤醒及历史任务记录；提醒到期后会主动发送到原群或私聊，并在此记录状态和结果。本页不包含 Bot 的其他后台任务。
               </p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
@@ -579,9 +579,9 @@ export default function AiTasksPage() {
         <AlertDialogContent>
           <form className="space-y-4" noValidate onSubmit={submitReminder}>
             <AlertDialogHeader>
-              <AlertDialogTitle>新建本地到期提醒</AlertDialogTitle>
+              <AlertDialogTitle>新建到期提醒</AlertDialogTitle>
               <AlertDialogDescription>
-                到期后可查询任务状态和结果，不会主动发送消息。
+                到期后会主动发送到所选群聊或私聊，并在此记录状态和结果。
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="rounded-pallas-md border bg-pallas-muted/20 px-3 py-2 text-sm" aria-live="polite">
@@ -606,7 +606,7 @@ export default function AiTasksPage() {
                 value={reminderText}
                 onChange={(event) => setReminderText(event.target.value)}
                 rows={3}
-                placeholder="输入到期后要查询的提醒内容"
+                placeholder="输入到期后要提醒对方的内容"
                 required
               />
               <p className="text-right text-xs text-muted-foreground">{[...reminderText.trim()].length}/200</p>
