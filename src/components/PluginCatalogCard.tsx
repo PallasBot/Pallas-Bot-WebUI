@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, LockKeyhole, Settings2, Star } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -33,7 +33,7 @@ import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation
 type Props = {
   plugin: PluginRow;
   iconUrl?: string | null;
-  avatarUrl?: string | null;
+  iconLoading?: "eager" | "lazy";
   active?: boolean;
   isFavorite: boolean;
   onToggleFavorite: () => void;
@@ -54,7 +54,7 @@ function notifyErr(message: string) {
 export default function PluginCatalogCard({
   plugin,
   iconUrl,
-  avatarUrl,
+  iconLoading,
   active,
   isFavorite,
   onToggleFavorite,
@@ -67,7 +67,6 @@ export default function PluginCatalogCard({
   const [confirmingDisable, setConfirmingDisable] = useState(false);
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
-  const [avatarImageFailed, setAvatarImageFailed] = useState(false);
 
   const title = pluginDisplayTitle(plugin);
   const subtitle = pluginDisplaySubtitle(plugin);
@@ -83,13 +82,6 @@ export default function PluginCatalogCard({
   const globallyDisabled = Boolean(plugin.globally_disabled);
   const disableProtected = Boolean(plugin.global_disable_protected);
   const uninstallLabel = plugin.uninstall_kind === "dir" || plugin.uninstall_kind === "community" ? "删除" : "卸载";
-
-  const resolvedAvatarUrl =
-    !avatarImageFailed && (avatarUrl || "").trim() ? (avatarUrl || "").trim() : null;
-
-  useEffect(() => {
-    setAvatarImageFailed(false);
-  }, [iconUrl, avatarUrl]);
 
   const toggleDisable = useMutation({
     mutationFn: (next: boolean) =>
@@ -126,15 +118,7 @@ export default function PluginCatalogCard({
   return (
     <li className={cn("plugin-manage-row", active && "is-active")}>
       <div className="plugin-manage-row__icon">
-        <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" />
-        {resolvedAvatarUrl ? (
-          <img
-            src={resolvedAvatarUrl}
-            alt=""
-            loading="lazy"
-            onError={() => setAvatarImageFailed(true)}
-          />
-        ) : null}
+        <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" loading={iconLoading} />
       </div>
 
       <div className="plugin-manage-row__identity">

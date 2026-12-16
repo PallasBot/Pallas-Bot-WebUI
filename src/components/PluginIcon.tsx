@@ -27,11 +27,13 @@ export default function PluginIcon({
   label = "",
   iconUrl,
   size = "md",
+  loading = "eager",
 }: {
   pluginId?: string;
   label?: string;
   iconUrl?: string | null;
   size?: "sm" | "md" | "lg" | "xl";
+  loading?: "eager" | "lazy";
 }) {
   const [imgFailed, setImgFailed] = useState(false);
   const resolvedUrl = (iconUrl || "").trim() || null;
@@ -45,7 +47,7 @@ export default function PluginIcon({
   return (
     <span className={`plugin-icon plugin-icon--${size}`} aria-hidden>
       {resolvedUrl && !imgFailed ? (
-        <img className="plugin-icon__img" src={resolvedUrl} alt={label || pluginId} onError={() => setImgFailed(true)} />
+        <img className="plugin-icon__img" src={resolvedUrl} alt={label || pluginId} loading={loading} decoding="async" onError={() => setImgFailed(true)} />
       ) : (
         <span className="plugin-icon__fallback">
           <PluginDefaultIcon size={defaultSize} />

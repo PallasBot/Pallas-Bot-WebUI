@@ -86,7 +86,7 @@ export function buildPluginIconMap(
 ): Record<string, string> {
   const map: Record<string, string> = {};
   for (const row of official) {
-    const icon = resolveOfficialExtensionIconUrl(row);
+    const icon = row.icon?.trim() || row.avatar?.trim() || row.cover?.trim() || PALLAS_MASCOT_ICON_URL;
     for (const pid of row.plugin_ids || []) {
       const id = (pid || "").trim();
       if (id && icon) map[id] = icon;
@@ -102,22 +102,24 @@ export function buildPluginIconMap(
 }
 
 export function resolvePluginIconForRow(
-  row: Pick<PluginRow, "name" | "icon" | "cover" | "plugin_source" | "extra_package">,
+  row: Pick<PluginRow, "name" | "icon" | "cover" | "avatar" | "plugin_source" | "extra_package">,
   iconMap: Record<string, string>,
 ): string {
   const id = (row.name || "").trim();
   if (!id) return "";
-  const rowIcon = ((row.cover || row.icon) || "").trim();
-  if (rowIcon) return rowIcon;
-  const mappedIcon = (iconMap[id] || "").trim();
-  if ((row.extra_package || "").trim() && mappedIcon) {
-    return mappedIcon;
-  }
-  const pluginSource = row.plugin_source;
-  if (isPallasBrandedPlugin(id, pluginSource)) {
-    return PALLAS_MASCOT_ICON_URL;
-  }
-  return mappedIcon;
+  const rowIcon = row.icon?.trim();
+  const rowAvatar = row.avatar?.trim();
+  const cover = row.cover?.trim();
+  const mappedIcon = iconMap[id]?.trim();
+  // 管理列表头像只有约 40px：先用专用图标，一行只加载一张图，封面只兜底。
+  const localIcon = rowIcon?.startsWith("/") && !rowIcon.startsWith("//");
+  const remoteMap = mappedIcon && /^https?:\/\/|^\/\//i.test(mappedIcon);
+  if (rowIcon && (rowIcon !== cover || (localIcon && remoteMap))) return rowIcon;
+  if (mappedIcon && mappedIcon !== PALLAS_MASCOT_ICON_URL) return mappedIcon;
+  if (rowAvatar) return rowAvatar;
+  if (rowIcon || cover) return rowIcon || cover || "";
+  if (isPallasBrandedPlugin(id, row.plugin_source)) return PALLAS_MASCOT_ICON_URL;
+  return mappedIcon || "";
 }
 
 function normalizeComparableImageUrl(url: string): string {

@@ -36,7 +36,6 @@ import { usePluginFavorites } from "@/hooks/usePluginFavorites";
 import {
   buildPluginIconMap,
   resolvePluginIconForRow,
-  shouldShowPluginAvatar,
 } from "@/utils/pluginIconUrl";
 
 export default function PluginsPage() {
@@ -54,7 +53,6 @@ export default function PluginsPage() {
     rawCategory && categories.has(rawCategory as PluginCategory | "all")
       ? (rawCategory as PluginCategory | "all")
       : "all";
-  const [iconByPlugin, setIconByPlugin] = useState<Record<string, string>>({});
   const [uninstallRow, setUninstallRow] = useState<PluginRow | null>(null);
 
   const pluginsQ = useQuery<PluginRow[]>({
@@ -108,21 +106,10 @@ export default function PluginsPage() {
     );
   }, [location.hash, location.pathname, location.search, navigate]);
 
-  useEffect(() => {
-    const official = officialQ.data || [];
-    const community = communityQ.data?.plugins || [];
-    const storeMeta = (communityQ.data as { meta?: { updated_at?: unknown } } | undefined)?.meta;
-    const indexUpdatedAt =
-      storeMeta && typeof storeMeta === "object"
-        ? String(storeMeta.updated_at ?? "").trim()
-        : "";
-    setIconByPlugin(
-      buildPluginIconMap(
-        official as Parameters<typeof buildPluginIconMap>[0],
-        community as Parameters<typeof buildPluginIconMap>[1],
-        { indexUpdatedAt },
-      ),
-    );
+  const iconByPlugin = useMemo(() => {
+    const meta = (communityQ.data as { meta?: { updated_at?: unknown } } | undefined)?.meta;
+    const indexUpdatedAt = typeof meta?.updated_at === "string" ? meta.updated_at.trim() : undefined;
+    return buildPluginIconMap(officialQ.data || [], communityQ.data?.plugins, { indexUpdatedAt });
   }, [officialQ.data, communityQ.data]);
 
   const sortedPlugins = useMemo(() => {
@@ -171,15 +158,6 @@ export default function PluginsPage() {
     [pluginsQ.data, selectedPluginName],
   );
 
-  function pluginIconUrl(row: PluginRow): string {
-    return resolvePluginIconForRow(row, iconByPlugin);
-  }
-
-  function pluginAvatarUrl(row: PluginRow): string {
-    const avatar = (row.avatar || "").trim();
-    const icon = pluginIconUrl(row);
-    return shouldShowPluginAvatar(icon, avatar) ? avatar : "";
-  }
 
   useEffect(() => {
     if (!selectedPluginName || pluginsQ.isLoading) return;
@@ -314,12 +292,12 @@ export default function PluginsPage() {
             </p>
           ) : (
             <ul className="plugin-manage-list" role="list" aria-label="插件列表">
-              {filtered.map((p) => (
+              {filtered.map((p, index) => (
                 <PluginCatalogCard
                   key={`${p.module}:${p.name}`}
                   plugin={p}
-                  iconUrl={pluginIconUrl(p)}
-                  avatarUrl={pluginAvatarUrl(p)}
+                  iconUrl={resolvePluginIconForRow(p, iconByPlugin)}
+                  iconLoading={index < 4 ? "eager" : "lazy"}
                   active={selectedPluginName === p.name && configDialogOpen}
                   isFavorite={favorites.has(pluginResolvedId(p))}
                   onToggleFavorite={() => toggleFavorite(pluginResolvedId(p))}

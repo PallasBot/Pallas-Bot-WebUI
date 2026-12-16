@@ -74,16 +74,6 @@ html[data-surface="glass"] .plugin-manage-list {
   background: transparent;
 }
 
-.plugin-manage-row__icon > img {
-  position: absolute;
-  inset: auto -2px -2px auto;
-  width: 17px;
-  height: 17px;
-  border: 1px solid var(--surface-elevated, var(--bg-card));
-  border-radius: 50%;
-  object-fit: cover;
-}
-
 .plugin-manage-row__identity {
   min-width: 0;
 }
@@ -223,6 +213,18 @@ html[data-surface="glass"] .plugin-manage-list {
     --plugin-mobile-menu-size: 44px;
     position: relative;
     grid-template-columns: 40px minmax(0, 1fr);
+    padding-block: 12px;
+    border-radius: var(--radius-md, 10px);
+    background: var(--foundation-inset-fill, var(--surface-1));
+  }
+
+  .plugin-manage-row + .plugin-manage-row {
+    border-top: 0;
+    margin-block-start: 8px;
+  }
+
+  .plugin-manage-row.is-active {
+    background: var(--plugin-list-selection);
   }
 
   .plugin-manage-row__icon {
@@ -237,8 +239,7 @@ html[data-surface="glass"] .plugin-manage-list {
     grid-row: 3;
     grid-column: 1 / -1;
     grid-template-columns: 36px 70px 76px;
-    border-top: 1px solid var(--surface-edge, var(--border));
-    padding-top: 4px;
+    padding-top: 2px;
   }
 
   /* Leave the same header space on rows without a menu, so the titles align. */
@@ -253,5 +254,13 @@ html[data-surface="glass"] .plugin-manage-list {
     width: var(--plugin-mobile-menu-size);
     min-width: var(--plugin-mobile-menu-size);
     min-height: var(--plugin-mobile-menu-size);
+  }
+}
+
+@media (max-width: 560px) {
+  .plugin-manage-list,
+  html[data-surface="glass"] .plugin-manage-list {
+    border: 0;
+    background: transparent;
   }
 }

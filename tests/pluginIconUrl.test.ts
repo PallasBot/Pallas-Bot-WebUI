@@ -19,7 +19,7 @@ describe("pluginIconUrl", () => {
     ).toBe("https://raw.githubusercontent.com/acme/duel/main/assets/brand-avatar.png");
   });
 
-  it("builds official icon map from official cover when available", () => {
+  it("uses the official small icon in the management list even when a cover exists", () => {
     const map = buildPluginIconMap(
       [
         {
@@ -32,7 +32,7 @@ describe("pluginIconUrl", () => {
       ] as never,
       [],
     );
-    expect(map.duel).toBe("https://raw.githubusercontent.com/acme/duel/main/assets/brand-avatar.png");
+    expect(map.duel).toBe("/pallas/official-extensions/pallas-plugin-duel.svg");
   });
 
   it("hides avatar bubble when icon and avatar are the same image", () => {
@@ -77,6 +77,15 @@ describe("pluginIconUrl", () => {
         },
       ),
     ).toBe(packageCover);
+  });
+
+  it("prefers the dedicated list icon over a backend icon that is the full-size cover", () => {
+    const cover = "https://example.invalid/full-size.png";
+    const icon = "/pallas/official-extensions/pallas-plugin-duel.svg";
+    expect(resolvePluginIconForRow(
+      { name: "duel", icon: cover, cover, avatar: null, plugin_source: "extra", extra_package: "duel" },
+      { duel: icon },
+    )).toBe(icon);
   });
 
   it("uses the shell brand avatar as the mascot fallback", () => {
