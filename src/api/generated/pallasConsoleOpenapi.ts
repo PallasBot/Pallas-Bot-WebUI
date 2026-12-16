@@ -2705,6 +2705,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/common-config/llm/chat-budget-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Llm Chat Budget Usage Get */
+        get: operations["llm_chat_budget_usage_get_pallas_api_common_config_llm_chat_budget_usage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/llm/embedding-status": {
         parameters: {
             query?: never;
@@ -7372,6 +7389,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[_LlmChatBudgetUsageData] */
+        _ApiOkResponse__LlmChatBudgetUsageData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_LlmChatBudgetUsageData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[_LlmEmbeddingStatusData] */
         _ApiOkResponse__LlmEmbeddingStatusData_: {
             /**
@@ -8068,6 +8097,21 @@ export interface components {
         _HelpMenuVisibilityBody: {
             /** Hidden Plugins */
             hidden_plugins?: string[];
+        };
+        /** _LlmChatBudgetUsageData */
+        _LlmChatBudgetUsageData: {
+            /** Day */
+            day: string;
+            /** Resets At */
+            resets_at: number;
+            /** Calls Used */
+            calls_used: number;
+            /** Calls Limit */
+            calls_limit: number;
+            /** Tokens Used */
+            tokens_used: number;
+            /** Tokens Limit */
+            tokens_limit: number;
         };
         /** _LlmConfigSaveApplication */
         _LlmConfigSaveApplication: {
@@ -16769,6 +16813,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    llm_chat_budget_usage_get_pallas_api_common_config_llm_chat_budget_usage_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmChatBudgetUsageData_"];
                 };
             };
             /** @description Validation Error */

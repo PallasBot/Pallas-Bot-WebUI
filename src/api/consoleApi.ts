@@ -2339,6 +2339,12 @@ export async function fetchLlmModelAdminStatus(): Promise<LlmModelAdminStatus> {
   )) as LlmModelAdminStatus;
 }
 
+export async function fetchLlmChatBudgetUsage() {
+  return consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/common-config/llm/chat-budget-usage"]["get"]>(
+    "/common-config/llm/chat-budget-usage",
+  );
+}
+
 export async function fetchLlmEmbeddingStatus(): Promise<LlmEmbeddingStatus> {
   return (await consoleOpenapiGet<
     ConsoleOpenapiPaths["/pallas/api/common-config/llm/embedding-status"]["get"]

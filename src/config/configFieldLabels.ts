@@ -27,7 +27,7 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
   llm_speak_followup_max_total_sec: "续聊最长总时长（秒）",
   llm_chat_char_budget: "LLM 对话上下文字符预算",
   llm_chat_daily_calls_limit: "智能对话每日调用上限（次数）",
-  llm_chat_daily_tokens_limit: "智能对话每日输入 token 上限（token）",
+  llm_chat_daily_tokens_limit: "智能对话每日总 Token 上限（token）",
   llm_semantic_style_realtime_daily_limit: "语义风格标注每日预算（次数）",
   llm_memory_graph_extract_daily_budget: "图谱抽取每日上限（次数）",
   llm_relationship_affinity_llm_daily_limit: "好感度大模型判定每日上限（次数）",

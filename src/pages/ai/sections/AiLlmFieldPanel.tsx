@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Save, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -60,6 +60,7 @@ type FieldGroup = {
   title: string;
   description: string;
   fields: readonly string[];
+  summary?: ReactNode;
 };
 
 /** 对话子面板：总开关 + 左边线从属字段，读写 common-config/llm。 */
@@ -78,6 +79,8 @@ export default function AiLlmFieldPanel({
   navigationPanel,
   saveOnlyChanged = false,
   fieldGroups,
+  fieldCopy,
+  fieldGroupLayout = "rows",
 }: {
   icon: LucideIcon;
   title: string;
@@ -94,6 +97,8 @@ export default function AiLlmFieldPanel({
   navigationPanel?: string;
   saveOnlyChanged?: boolean;
   fieldGroups?: readonly FieldGroup[];
+  fieldCopy?: Partial<Record<string, Pick<PluginConfigField, "label" | "description">>>;
+  fieldGroupLayout?: "rows" | "grid";
 }) {
   const qc = useQueryClient();
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
@@ -233,6 +238,7 @@ export default function AiLlmFieldPanel({
       await qc.invalidateQueries({ queryKey: ["common-config", "llm"] });
       await qc.invalidateQueries({ queryKey: ["common-config-raw", "llm"] });
       await qc.invalidateQueries({ queryKey: ["llm-embedding-status"] });
+      await qc.invalidateQueries({ queryKey: ["llm-chat-budget-usage"] });
     },
     onError: (e) => {
       const detail = axiosErrorDetail(e) || "保存失败";
@@ -274,7 +280,7 @@ export default function AiLlmFieldPanel({
     return (
       <PluginConfigFieldShell
         key={field.name}
-        field={field}
+        field={fieldCopy?.[field.name] ? { ...field, ...fieldCopy[field.name] } : field}
         modelValue={fieldValues[field.name] ?? ""}
         onValueChange={(value) => setFieldValue(field.name, value)}
       />
@@ -335,17 +341,20 @@ export default function AiLlmFieldPanel({
                     <section aria-label={group.title} key={group.id}
                       className="grid min-w-0 gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
                       <div className="flex min-w-0 items-start gap-2.5">
-                        <span className="inline-grid size-7 shrink-0 place-items-center rounded-pallas-sm border text-xs tabular-nums text-muted-foreground" aria-hidden>{index + 1}</span>
+                        {fieldGroupLayout === "rows" && <span className="inline-grid size-7 shrink-0 place-items-center rounded-pallas-sm border text-xs tabular-nums text-muted-foreground" aria-hidden>{index + 1}</span>}
                         <div className="min-w-0">
                           <h3 className="text-sm font-semibold">{group.title}</h3>
                           <p className="mt-1 text-xs leading-5 text-muted-foreground">{group.description}</p>
                         </div>
                       </div>
-                      {fields.length ? (
-                        <div className="plugin-config-form-grid !grid-cols-1 !gap-y-2.5">{fields.map(renderField)}</div>
-                      ) : (
-                        <p className="self-center text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
-                      )}
+                      <div className="min-w-0 space-y-3">
+                        {group.summary}
+                        {fields.length ? (
+                          <div className={fieldGroupLayout === "grid" ? "plugin-config-form-grid !grid-cols-1 !gap-3 sm:!grid-cols-2" : "plugin-config-form-grid !grid-cols-1 !gap-y-2.5"}>{fields.map(renderField)}</div>
+                        ) : (
+                          <p className="self-center text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
+                        )}
+                      </div>
                     </section>
                   );
                 })}
