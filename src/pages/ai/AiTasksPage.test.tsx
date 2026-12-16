@@ -136,6 +136,20 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
   expect(within(scheduleRow!).queryByText(/其他任务类型/)).toBeNull();
 });
 
+it("shows background research progress only for the verified scope", async () => {
+  const row = {task_id: "a", bot_id: 10001, group_id: 0, user_id: 20001, statuses: ["completed", "timeout", "pending"]};
+  api.fetchAgentTasks.mockResolvedValue({
+    count: 0, total: 0, open_tasks: 0, task_count: 0, scope: {bot_id: 10001, group_id: 0}, items: [],
+    research: [row, {...row, task_id: "b", group_id: 2, user_id: 20002}],
+  });
+  renderPage();
+  expect(await screen.findByText("后台调研")).toBeTruthy();
+  expect(screen.getByText("第 2 步 · 超时")).toBeTruthy();
+  expect(screen.getByText("第 3 步 · 查询中")).toBeTruthy();
+  expect(screen.queryByText(/20002/)).toBeNull();
+  expect(screen.queryByText("当前没有未完成任务。")).toBeNull();
+});
+
 it("pauses and resumes a verified private reminder with its remaining time", async () => {
   const user = userEvent.setup();
   const item = { task_id: "timer", name: "reminder", bot_id: 10001, group_id: 0, user_id: 20001, run_at: 1999999999 };

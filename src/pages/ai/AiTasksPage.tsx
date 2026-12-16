@@ -40,6 +40,37 @@ const TASKS_PER_PAGE = 20;
 type TaskRow = Record<string, unknown>;
 const SUPPORTED_TASK_NAMES = new Set(["reminder", "task.wait", "task.schedule"]);
 
+function ResearchProgress({ items }: { items: NonNullable<AgentTasksResult["research"]> }) {
+  return (
+    <section aria-label="后台调研" className="space-y-2">
+      <h3 className="text-sm font-medium">后台调研</h3>
+      {items.map(item => {
+        const current = item.statuses.indexOf("pending");
+        return (
+          <div key={item.task_id} className="space-y-2 rounded-pallas-md border p-3 text-xs">
+            <p className="break-words text-muted-foreground">
+              Bot {item.bot_id} · {item.group_id ? `群 ${item.group_id}` : "私聊"} · 用户 {item.user_id}
+            </p>
+            <ol className="flex flex-wrap gap-x-4 gap-y-2">
+              {item.statuses.map((status, index) => {
+                const active = index === current && !item.queued;
+                const label = status === "completed" ? "已完成" : status === "timeout" ? "超时" : active ? "查询中" : "等待中";
+                return (
+                  <li key={index} aria-current={active ? "step" : undefined}
+                    className={status === "timeout" ? "text-destructive" : active ? "font-medium text-primary" : ""}>
+                    第 {index + 1} 步 · {label}
+                  </li>
+                );
+              })}
+            </ol>
+            {current < 0 ? <p>正在整理结果…</p> : null}
+          </div>
+        );
+      })}
+    </section>
+  );
+}
+
 function taskStatusLabel(raw: unknown): string {
   const status = String(raw || "");
   if (status === "pending") return "等待中";
@@ -229,6 +260,11 @@ export default function AiTasksPage() {
       state: taskFilter,
     }),
     enabled: scopeIsValid,
+    refetchInterval: query => {
+      const research = query.state.data?.research;
+      if (!research || query.state.error) return false;
+      return research.length ? 2000 : 15000;
+    },
   });
   const refreshTasks = () => Promise.all([
     qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
@@ -274,6 +310,9 @@ export default function AiTasksPage() {
   const tasks = result?.items || [];
   const modern = isModernTaskResult(result);
   const scopeVerified = tasksQuery.isSuccess && modern && matchesScope(result.scope, scopeBot, scopeGroup);
+  const research = scopeVerified && Array.isArray(result.research)
+    ? result.research.filter(item => hasTaskOwner(item) && taskMatchesScope(item, scopeBot, scopeGroup))
+    : [];
   const scopeUnsupported = tasksQuery.isSuccess && scopeIsValid && !modern && (scopeBot != null || scopeGroup != null);
   const scopeMismatch = tasksQuery.isSuccess && modern && !scopeVerified;
   const legacy = tasksQuery.isSuccess && Boolean(result && !modern);
@@ -382,7 +421,7 @@ export default function AiTasksPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                提醒到期后发回原群或私聊。本页不包含 Bot 的其他后台任务。
+                提醒到期后发回原群或私聊。下方计数不含后台调研，也不包含 Bot 的其他后台任务。
               </p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
@@ -438,6 +477,7 @@ export default function AiTasksPage() {
             </p>
           ) : null}
           <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={tasksQuery.error}>
+            {research.length ? <ResearchProgress items={research} /> : null}
             {filteredTasks.length ? (
               <ul className="divide-y rounded-pallas-md border">
                 {filteredTasks.map((item, index) => {
@@ -544,7 +584,7 @@ export default function AiTasksPage() {
                   );
                 })}
               </ul>
-            ) : (
+            ) : research.length ? null : (
               <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
                 {!scopeIsValid
                   ? "修正上方的 Bot QQ 或群号后可查看任务。"
@@ -556,7 +596,7 @@ export default function AiTasksPage() {
               </p>
             )}
           </StateBlock>
-          {modern && scopeVerified && !rowScopeMismatch ? (
+          {modern && scopeVerified && !rowScopeMismatch && (!research.length || total > 0) ? (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>
                 {pageCount ? `第 ${offset + 1}–${offset + pageCount} 条` : "暂无记录"}，共 {total} 条

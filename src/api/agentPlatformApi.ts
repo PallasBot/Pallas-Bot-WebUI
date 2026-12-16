@@ -59,6 +59,14 @@ export async function saveAgentPersonFact(body: {
 export type AgentTaskState = "all" | "open" | "closed";
 
 export type AgentTasksResult = {
+  research?: Array<{
+    task_id: string;
+    bot_id: number;
+    group_id: number;
+    user_id: number;
+    queued: boolean;
+    statuses: Array<"completed" | "timeout" | "pending">;
+  }>;
   pausable_names?: string[];
   items: Array<Record<string, unknown>>;
   count: number;
