@@ -28,7 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,6 +78,18 @@ function taskArtifacts(item: TaskRow): string[] {
     const content = (artifact as Record<string, unknown>).content;
     return typeof content === "string" && content.trim() ? [content.trim()] : [];
   });
+}
+
+function TaskDetail({ label, text }: { label: string; text: string }) {
+  if (text.length <= 120 && text.split("\n").length <= 3) {
+    return <p className="whitespace-pre-wrap">{label}：{text}</p>;
+  }
+  return (
+    <details>
+      <summary className="cursor-pointer py-1 font-medium">{label}</summary>
+      <p className="mt-1 whitespace-pre-wrap">{text}</p>
+    </details>
+  );
 }
 
 function taskRunAtLabel(raw: unknown): string | null {
@@ -337,10 +349,9 @@ export default function AiTasksPage() {
       <Card>
         <CardHeader className="space-y-3 border-b p-3 sm:px-5">
           <div className="flex flex-wrap items-start justify-between gap-2.5">
-            <div className="min-w-0 space-y-1">
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={ListTodo} />AI 提醒</CardTitle>
-              <CardDescription>{scopeLabel}</CardDescription>
-            </div>
+            <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
+              <PanelTitleIcon icon={ListTodo} />{scopeLabel}
+            </CardTitle>
               {canCreateReminder ? (
                 <Button
                   size="sm"
@@ -357,7 +368,7 @@ export default function AiTasksPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                此处汇总提醒、会话唤醒及历史任务记录；提醒到期后会主动发送到原群或私聊，并在此记录状态和结果。本页不包含 Bot 的其他后台任务。
+                提醒到期后发回原群或私聊。本页不包含 Bot 的其他后台任务。
               </p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
@@ -462,16 +473,13 @@ export default function AiTasksPage() {
                           ) : null}
                         </div>
                         {status === "failed" && error ? (
-                          <p className="mt-2 break-words rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive">
-                            失败原因：{error}
-                          </p>
+                          <div className="mt-2 rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
+                            <TaskDetail label="失败原因" text={error} />
+                          </div>
                         ) : null}
                         {artifacts.length ? (
-                          <div className="mt-2 space-y-1 rounded-pallas-md border bg-pallas-muted/20 px-2.5 py-2 text-xs">
-                            <p className="font-medium">执行结果</p>
-                            {artifacts.map((content, artifactIndex) => (
-                              <p key={`${taskId}-artifact-${artifactIndex}`} className="whitespace-pre-wrap break-words">{content}</p>
-                            ))}
+                          <div className="mt-2 rounded-pallas-md border bg-pallas-muted/20 px-2.5 py-2 text-xs [overflow-wrap:anywhere]">
+                            <TaskDetail label="执行结果" text={artifacts.join("\n\n")} />
                           </div>
                         ) : null}
                       </div>

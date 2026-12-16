@@ -81,8 +81,7 @@ it("requests the selected scope and server-side page/state, and displays server 
   renderPage();
 
   await screen.findByText("私聊提醒");
-  expect(screen.getByRole("heading", { name: "AI 提醒" })).toBeTruthy();
-  expect(screen.getByText(/此处汇总提醒、会话唤醒及历史任务记录/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Bot 10001 · 私聊" })).toBeTruthy();
   expect(screen.getByText(/不包含 Bot 的其他后台任务/)).toBeTruthy();
   expect(screen.getByText("Bot 10001 · 私聊")).toBeTruthy();
   expect(api.fetchAgentTasks).toHaveBeenCalledWith({
@@ -105,7 +104,7 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
   api.fetchAgentTasks.mockResolvedValue({
     items: [
       { task_id: "failed", name: "reminder", status: "failed", error: "执行超时", bot_id: 10001, group_id: 20002, user_id: 20003 },
-      { task_id: "done", name: "reminder", status: "done", artifacts: [{ kind: "text", content: "雨伞已放进包里" }], bot_id: 10001, group_id: 20002, user_id: 20003 },
+      { task_id: "done", name: "reminder", status: "done", artifacts: [{ kind: "text", content: "雨伞已放进包里".repeat(40) }], bot_id: 10001, group_id: 20002, user_id: 20003 },
       { task_id: "old-reminder", name: "reminder", status: "pending" },
       { task_id: "old-research", name: "research", status: "pending" },
       { task_id: "unknown", name: "custom.legacy", status: "pending" },
@@ -121,7 +120,10 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
   renderPage("/ai/tasks");
 
   expect(await screen.findByText(/失败原因：执行超时/)).toBeTruthy();
-  expect(await screen.findByText("雨伞已放进包里")).toBeTruthy();
+  const details = screen.getByText("雨伞已放进包里".repeat(40)).closest("details");
+  expect(details?.open).toBe(false);
+  await userEvent.click(screen.getByText("执行结果"));
+  expect(details?.open).toBe(true);
   expect(screen.getByText(/旧提醒 · 缺少有效归属（Bot、群和用户），不会执行/)).toBeTruthy();
   expect(screen.getAllByText(/其他任务类型 · 执行情况请查看后端/)).toHaveLength(2);
   const rows = screen.getAllByRole("listitem");

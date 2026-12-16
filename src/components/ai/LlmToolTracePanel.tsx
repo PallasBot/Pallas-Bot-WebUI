@@ -32,16 +32,18 @@ function collectCalls(trace: LlmHistoryBehaviorAgentTrace | null | undefined): L
 }
 
 function ToolCallRow({ call }: { call: LlmHistoryBehaviorAgentTraceToolCall }) {
-  const ok = call.ok !== false;
+  const ok = call.ok;
   return (
-    <li className="rounded-[var(--radius-control,8px)] border p-2.5 text-left">
+    <li className="min-w-0 rounded-[var(--radius-control,8px)] border p-2.5 text-left [overflow-wrap:anywhere]">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 truncate font-mono text-xs font-medium" title={call.tool}>
+        <div className="min-w-0 font-mono text-xs font-medium">
           {call.tool || "—"}
         </div>
-        <Badge variant={ok ? "success" : "destructive"} className="shrink-0">
-          {ok ? "ok" : "失败"}
-        </Badge>
+        {typeof ok === "boolean" ? (
+          <Badge variant={ok ? "success" : "destructive"} className="shrink-0">
+            {ok ? "成功" : "失败"}
+          </Badge>
+        ) : null}
       </div>
       {(call.args_keys || []).length ? (
         <div className="mt-1 text-[11px] text-muted-foreground">参数：{(call.args_keys || []).join(", ")}</div>
