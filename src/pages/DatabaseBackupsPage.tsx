@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
 import {
   downloadDbBackupRun,
@@ -58,6 +58,13 @@ function formatModifiedAt(raw: string): string {
 }
 
 export default function DatabaseBackupsPage() {
+  const location = useLocation();
+  const returnState = location.state?.databaseReturn as { hash?: string; search?: string } | undefined;
+  const returnTo = {
+    pathname: "/database",
+    hash: typeof returnState?.hash === "string" && returnState.hash.startsWith("#") ? returnState.hash : "",
+    search: typeof returnState?.search === "string" && returnState.search.startsWith("?") ? returnState.search : "",
+  };
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [pageErr, setPageErr] = useState("");
   const [pageOk, setPageOk] = useState("");
@@ -399,7 +406,7 @@ export default function DatabaseBackupsPage() {
         actions={
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button asChild variant="outline" size="sm" className="group">
-              <Link to="/database">
+              <Link to={returnTo}>
                 <BtnIco icon={ArrowLeft} motion="back" />
                 返回数据库
               </Link>

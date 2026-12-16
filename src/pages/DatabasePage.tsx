@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -50,16 +50,9 @@ import {
 } from "@/components/ui/dialog";
 import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
-import { Code2, ChevronDown, Database, DatabaseZap, Eye, Layers, Play, Plus, Search, Table2, Users } from "lucide-react";
+import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, Plus, Search, Table2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
@@ -194,11 +187,11 @@ const SECTION_META: Record<
   DbSectionId,
   { label: string; icon: LucideIcon; panelId: string }
 > = {
-  backend: { label: "后端", icon: Database, panelId: "db-backend-config" },
+  backend: { label: "切库与迁移", icon: Database, panelId: "db-backend-config" },
   group: { label: "群配置", icon: Users, panelId: "db-group-configs" },
   user: { label: "好友配置", icon: Users, panelId: "db-user-configs" },
-  lifecycle: { label: "生命周期", icon: DatabaseZap, panelId: "db-lifecycle" },
-  tables: { label: "存储", icon: Table2, panelId: "db-tables" },
+  lifecycle: { label: "保留与清理", icon: DatabaseZap, panelId: "db-lifecycle" },
+  tables: { label: "浏览表", icon: Table2, panelId: "db-tables" },
   aggregate: { label: "聚合查询", icon: Code2, panelId: "db-aggregate" },
 };
 
@@ -318,12 +311,6 @@ export default function DatabasePage() {
   const pgTables = isPostgres(overview) ? overview.tables : [];
   const showAggregate = isMongo(overview);
 
-  const sectionOptions = useMemo(() => {
-    const ids: DbSectionId[] = ["backend", "group", "user", "lifecycle", "tables"];
-    if (showAggregate) ids.push("aggregate");
-    return ids.map((id) => ({ id, ...SECTION_META[id] }));
-  }, [showAggregate]);
-
   const activeSection = section === "aggregate" && !showAggregate ? "tables" : section;
   const activeMeta = SECTION_META[activeSection];
   const lifecycleNoticeUnseen =
@@ -336,14 +323,16 @@ export default function DatabasePage() {
     }
   }, [activeSection]);
 
-  const backendLabel = !overview
-    ? "—"
-    : overview.backend === "mongodb"
-      ? "MongoDB"
-      : overview.backend === "postgres"
-        ? "PostgreSQL"
-        : overview.backend;
-
+  const backendName = overview?.backend || health?.backend;
+  const backendLabel = backendName === "postgres" || backendName === "postgresql" ? "PostgreSQL"
+    : backendName === "mongodb" ? "MongoDB"
+    : backendName === "sqlite" ? "SQLite"
+    : backendName || (overviewQ.isError ? "未能读取" : "读取中…");
+  const backendNote = overview && "note" in overview ? overview.note : null;
+  const poolUtil = formatPoolUtil(health);
+  const estimatesIncluded = mongoCollections.some((item) => item.count_estimated);
+  const backupTo = { pathname: "/database/backups" };
+  const backupReturnState = { databaseReturn: { search: location.search, hash: location.hash } };
   const totalDocuments = isMongo(overview)
     ? overview.collections.reduce((s, c) => s + (c.count ?? 0), 0)
     : null;
@@ -681,7 +670,6 @@ export default function DatabasePage() {
         : activeSection === "lifecycle"
           ? false
         : dbRefreshBusy || overviewQ.isFetching || tablesQ.isFetching || browseBusy;
-  const showBody = Boolean(overview) && !dbRefreshBusy;
   const browseableTables = tableMeta.filter((t) => t.browseable);
   const browseColumns = useMemo(
     () => browseSummaryColumns(browseRows?.rows ?? [], browseTable),
@@ -712,17 +700,17 @@ export default function DatabasePage() {
 
   const panelTitle =
     activeSection === "backend"
-      ? "后端"
+      ? "切库与迁移"
       : activeSection === "tables"
         ? browseTable
           ? `只读浏览 · ${storageTableLabel(browseTable)}`
           : overview?.backend === "postgres"
             ? "表与行数"
-            : "集合与文档数"
+            : overview?.backend === "mongodb" ? "集合与文档数" : "表与记录数"
       : activeSection === "aggregate"
         ? "聚合查询"
         : activeSection === "lifecycle"
-          ? "生命周期"
+          ? "保留与清理"
         : activeMeta.label;
 
   function selectStorageView(next: string) {
@@ -746,95 +734,76 @@ export default function DatabasePage() {
 
       <PageMasthead
         title="数据库"
-        description="查看数据库用量、切换存储后端，或管理群与好友配置。"
+        description="查看当前存储和连接状态，浏览记录或管理备份。"
         responsiveActions
         actions={
           <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
         }
       />
 
-      {showBody || health ? (
-        <section className="database-page__kpi home-kpi-bar">
-          {showBody && overview ? (
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">当前后端</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">{backendLabel}</span>
-                {"note" in overview && overview.note ? (
-                  <span className="database-page__kpi-hint muted" title={overview.note}>
-                    {overview.note}
-                  </span>
-                ) : null}
-              </div>
+      <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
+        <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center">
+          <div className="min-w-0 space-y-1">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Database size={14} aria-hidden /> 当前后端
+            </p>
+            <p className="break-words text-base font-semibold">{backendLabel}</p>
+            {backendNote ? <p className="break-words text-xs leading-relaxed text-muted-foreground">{backendNote}</p> : null}
+          </div>
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">运行健康</p>
+            {health && !healthQ.isError ? (
+              <>
+                <Badge variant={healthBadgeVariant(health.status)} size="compact">{healthStatusLabel(health.status)}</Badge>
+                {poolUtil !== "—" ? <p className="text-xs tabular-nums text-muted-foreground">连接池使用率 {poolUtil}</p> : null}
+              </>
+            ) : (
+              <p className={cn("text-sm font-medium", healthQ.isError && "text-muted-foreground")}>
+                {healthQ.isError ? "健康状态未更新" : "读取中…"}
+              </p>
+            )}
+          </div>
+          {(totalDocuments != null || totalRows != null) ? (
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">{totalDocuments != null ? "文档合计" : "行数合计"}</p>
+              <p className="break-words text-base font-semibold tabular-nums">{estimatesIncluded ? "≈" : ""}{nf.format(totalDocuments ?? totalRows ?? 0)}</p>
+              <p className="text-xs text-muted-foreground">{totalDocuments != null ? `${mongoCollections.length} 个集合${estimatesIncluded ? " · 含估算" : ""}` : `${pgTables.length} 张表`}</p>
             </div>
-          ) : null}
-          {totalDocuments != null ? (
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">文档合计</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">{nf.format(totalDocuments)}</span>
-                <span className="database-page__kpi-hint muted">{mongoCollections.length} 个集合</span>
-              </div>
-            </div>
-          ) : null}
-          {totalRows != null ? (
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">行数合计</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">{nf.format(totalRows)}</span>
-                <span className="database-page__kpi-hint muted">{pgTables.length} 张表</span>
-              </div>
-            </div>
-          ) : null}
-          {health ? (
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">健康</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <Badge variant={healthBadgeVariant(health.status)} size="compact">
-                  {healthStatusLabel(health.status)}
-                </Badge>
-                <span
-                  className="database-page__kpi-hint muted"
-                  title={health.reason || undefined}
-                >
-                  池利用率 {formatPoolUtil(health)}
-                  {health.reason ? ` · ${health.reason}` : ""}
-                </span>
-              </div>
-            </div>
-          ) : null}
-        </section>
-      ) : null}
+          ) : <div className="hidden lg:block" />}
+          <Button asChild variant="outline" size="sm" className="col-span-2 justify-self-start sm:col-span-1 lg:col-start-4">
+            <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 备份管理</Link>
+          </Button>
+        </div>
+        {health?.reason && !healthQ.isError ? (
+          <p className="border-t border-pallas-border px-3.5 py-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4">{health.reason}</p>
+        ) : null}
+      </section>
 
+      <nav aria-label="数据库分区" className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto]">
+        {([
+          { title: "查看与配置", ids: ["tables", "group", "user", ...(showAggregate ? ["aggregate" as const] : [])] },
+          { title: "存储维护", ids: ["lifecycle", "backend"] },
+        ] as { title: string; ids: DbSectionId[] }[]).map(({ title, ids }) => (
+          <div key={title} className="seg-tabs--routes flex min-w-0 flex-wrap items-center gap-1 px-1.5 py-1.5">
+            <span className="px-2 py-1 text-xs font-medium text-muted-foreground max-[560px]:w-full">{title}</span>
+            {ids.map((id) => {
+              const { label, icon: Icon } = SECTION_META[id];
+              return (
+                <Button type="button" key={id} variant="ghost" size="sm" aria-pressed={activeSection === id}
+                  onClick={() => { if (activeSection !== id) selectSection(id); }}
+                  className="min-h-9 gap-1.5 px-2 text-sm font-medium sm:px-3">
+                  <Icon size={14} className="hidden shrink-0 sm:block" aria-hidden />
+                  {label}
+                  {id === "lifecycle" && lifecycleNoticeUnseen ? <NoticeDot title={DATABASE_LIFECYCLE_NOTICE.label} /> : null}
+                </Button>
+              );
+            })}
+          </div>
+        ))}
+      </nav>
+
+      {activeSection === "tables" || listSearch || activeSection === "aggregate" ? (
       <ChromeTools wrapOnNarrow>
-        <ChromeField label="分区" icon={Layers} className="shrink-0">
-          <Select value={activeSection} onValueChange={(v) => selectSection(v as DbSectionId)}>
-            <SelectTrigger className={CHROME_SELECT_TRIGGER} aria-label="数据库分区">
-              <SelectValue placeholder="选择分区" />
-            </SelectTrigger>
-            <SelectContent align="start">
-              {sectionOptions.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  <ChromeOptionLabel icon={s.icon}>
-                    {s.label}
-                    {s.id === "lifecycle" && lifecycleNoticeUnseen ? (
-                      <NoticeDot title={DATABASE_LIFECYCLE_NOTICE.label} />
-                    ) : null}
-                  </ChromeOptionLabel>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </ChromeField>
-
         {activeSection === "tables" ? (
           <ChromeField label="视图" icon={Table2} className="shrink-0">
             <Combobox
@@ -961,6 +930,7 @@ export default function DatabasePage() {
           </div>
         ) : null}
       </ChromeTools>
+      ) : null}
 
       <Card id={activeMeta.panelId} className={DB_PANEL}>
         <CardHeader className={DB_PANEL_HD}>
@@ -971,21 +941,15 @@ export default function DatabasePage() {
         </CardHeader>
         <CardContent className={DB_PANEL_BD}>
           {activeSection === "backend" ? (
-            <div className="space-y-6">
-              <DatabaseBackendPanel
-                onMessage={(kind, text) => {
-                  if (kind === "ok") {
-                    setOk(text);
-                    setErr("");
-                  } else {
-                    setErr(text);
-                    setOk("");
-                  }
-                }}
-              />
-              <div>
-                <h3 className="mb-2 text-sm font-medium">MongoDB → PostgreSQL 迁移</h3>
-                <DatabaseMigratePanel
+            <div className="min-w-0 space-y-4">
+              <section aria-labelledby="db-connection-heading" className="space-y-3 rounded-pallas-lg border border-pallas-border p-3.5">
+                <header className="space-y-1">
+                  <h3 id="db-connection-heading" className="flex items-center gap-2 text-sm font-semibold">
+                    <Database size={16} aria-hidden /> 后端连接
+                  </h3>
+                  <p className="text-xs leading-relaxed text-muted-foreground">保存只修改连接设置，不会复制现有数据。切库前，请先确认目标库已有所需数据。</p>
+                </header>
+                <DatabaseBackendPanel
                   onMessage={(kind, text) => {
                     if (kind === "ok") {
                       setOk(text);
@@ -996,7 +960,33 @@ export default function DatabasePage() {
                     }
                   }}
                 />
-              </div>
+              </section>
+              <details className="group min-w-0 rounded-pallas-lg border border-pallas-border">
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+                  <ArrowRightLeft size={16} aria-hidden className="shrink-0" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold">MongoDB → PostgreSQL 迁移</span>
+                    <span className="block text-xs text-muted-foreground">先备份，再预演。正式迁移会写入目标库。</span>
+                  </span>
+                  <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180" />
+                </summary>
+                <div className="space-y-3 border-t border-pallas-border p-3.5">
+                  <Button asChild variant="outline" size="sm">
+                    <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 前往备份管理</Link>
+                  </Button>
+                  <DatabaseMigratePanel
+                    onMessage={(kind, text) => {
+                      if (kind === "ok") {
+                        setOk(text);
+                        setErr("");
+                      } else {
+                        setErr(text);
+                        setOk("");
+                      }
+                    }}
+                  />
+                </div>
+              </details>
             </div>
           ) : null}
 
