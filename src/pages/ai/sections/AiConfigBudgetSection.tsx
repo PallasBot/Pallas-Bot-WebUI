@@ -64,6 +64,7 @@ export default function AiConfigBudgetSection() {
           },
         }}
         fieldGroupLayout="grid"
+        fieldGroupHeading="section"
         saveOnlyChanged
         showApplicationFeedback
         savedMessage="调用限额已保存"

@@ -1,4 +1,5 @@
 import "./llm-providers-desktop.css";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import TaskRoutingOverview from "./TaskRoutingOverview";
 import ProviderWorkspaceDirectory from "./ProviderWorkspaceDirectory";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
@@ -374,7 +375,7 @@ function ProviderConnectionSection({ title, children }: { title: string; childre
   const headingId = useId();
   return (
     <section className="llm-provider-form-group" aria-labelledby={headingId}>
-      <h4 id={headingId} className="llm-provider-form-group__heading">{title}</h4>
+      <ConfigSectionHeading as="h4" id={headingId} title={title} />
       {children}
     </section>
   );

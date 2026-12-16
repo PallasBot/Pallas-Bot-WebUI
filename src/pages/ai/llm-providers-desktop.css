@@ -647,7 +647,7 @@ html[data-surface="glass"] .llm-provider-workspace {
   padding: 0.3125rem 0 0;
 }
 
-.llm-provider-form-group__heading {
+summary.llm-provider-form-group__heading {
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -657,7 +657,7 @@ html[data-surface="glass"] .llm-provider-workspace {
   font-weight: 600;
 }
 
-.llm-provider-form-group__heading::after {
+summary.llm-provider-form-group__heading::after {
   content: "";
   flex: 1;
   height: 1px;

@@ -237,6 +237,7 @@ export default function AiConfigDialogueSection() {
             detailKeys={MEMORY_DETAIL_KEYS}
             fieldGroups={MEMORY_FIELD_GROUPS}
             fieldGroupLayout="grid"
+            fieldGroupHeading="section"
             gatewayGroupId="vector"
             saveOnlyChanged
             savedMessage="记忆配置已保存"
@@ -306,6 +307,7 @@ export default function AiConfigDialogueSection() {
               lead="填写要使用的服务配置。未配置的服务会被跳过。"
               detailKeys={LLM_WEB_SEARCH_KEYS}
               fieldGroups={SEARCH_SERVICE_GROUPS}
+              fieldGroupHeading="section"
               savedMessage="搜索设置已保存"
               showApplicationFeedback
               inlineSave={false}

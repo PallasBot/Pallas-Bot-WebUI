@@ -49,6 +49,7 @@ import ConsoleSwitch from "@/components/ConsoleSwitch";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -1322,11 +1323,9 @@ export default function UpdatePage() {
             <div className="update-page__auto" id="console-update-webui-auto">
               {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置。重新加载后再修改。" : "正在读取自动更新设置…"}</p> : null}
               <section className="update-page__auto-section" aria-labelledby="update-auto-targets">
-                <div className="update-page__auto-section-head">
-                  <h3 id="update-auto-targets">更新项目</h3>
-                  {autoReady ? <span className="muted text-xs">{autoTargets.length ? `已开启 ${autoTargets.length} / 3 项` : "全部关闭"}</span> : null}
-                </div>
-                <p className="update-page__auto-section-hint">开关立即保存，只有开启的项目才会自动更新。</p>
+                <ConfigSectionHeading id="update-auto-targets" title="更新项目"
+                  description="开关立即保存，只有开启的项目才会自动更新。"
+                  trailing={autoReady ? <span className="muted text-xs">{autoTargets.length ? `已开启 ${autoTargets.length} / 3 项` : "全部关闭"}</span> : null} />
                 <div className="update-page__auto-toggles">
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
@@ -1381,8 +1380,7 @@ export default function UpdatePage() {
               </section>
               <div className="update-page__auto-settings">
                 <section className="update-page__auto-section" aria-labelledby="update-auto-schedule">
-                  <h3 id="update-auto-schedule">执行时间</h3>
-                  <p className="update-page__auto-section-hint">已开启的更新项目共用这套日程。</p>
+                  <ConfigSectionHeading id="update-auto-schedule" title="执行时间" description="已开启的更新项目共用这套日程。" />
               <div className="update-page__auto-grid">
                 <div className="update-page__auto-field">
                   <span className="update-page__auto-field-label">执行方式</span>
@@ -1484,7 +1482,7 @@ export default function UpdatePage() {
               </div>
                 </section>
                 <section className="update-page__auto-section" aria-labelledby="update-auto-notifications">
-                  <h3 id="update-auto-notifications">更新通知</h3>
+                  <ConfigSectionHeading id="update-auto-notifications" title="更新通知" />
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">通知超级管理员</div>

@@ -1,5 +1,6 @@
-import { useState, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { useId, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
 import { SlidersHorizontal } from "lucide-react";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PanelHdCollapseCaret from "@/components/PanelHdCollapseCaret";
 import { cn } from "@/lib/utils";
 
@@ -14,6 +15,7 @@ export default function PluginConfigFormSection({
   className,
   bodyClassName,
   icon: Icon = SlidersHorizontal,
+  sectionHeading = false,
 }: {
   title?: string;
   subtitle?: ReactNode;
@@ -23,8 +25,26 @@ export default function PluginConfigFormSection({
   /** 默认插件字段三列网格；媒体等自由布局可覆盖 */
   bodyClassName?: string;
   icon?: IconComponent;
+  sectionHeading?: boolean;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const headingId = useId();
+  const toggle = (
+    <PanelHdCollapseCaret
+      className="plugin-config-group-card__collapse"
+      expanded={open}
+      label={title}
+      onToggle={() => setOpen((v) => !v)}
+    />
+  );
+  if (sectionHeading) {
+    return (
+      <section aria-labelledby={headingId} className={cn("min-w-0 space-y-2.5", className)}>
+        <ConfigSectionHeading as="h4" id={headingId} title={title} description={subtitle} trailing={toggle} />
+        {open ? <div className={cn("plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
+      </section>
+    );
+  }
 
   return (
     <section className={cn("plugin-config-group-card", className)}>
@@ -41,12 +61,7 @@ export default function PluginConfigFormSection({
           </div>
         </div>
         <div className="plugin-config-group-card__hero-side">
-          <PanelHdCollapseCaret
-            className="plugin-config-group-card__collapse"
-            expanded={open}
-            label={title}
-            onToggle={() => setOpen((v) => !v)}
-          />
+          {toggle}
         </div>
       </header>
       {open ? <div className={cn("plugin-config-form-grid", bodyClassName)}>{children}</div> : null}

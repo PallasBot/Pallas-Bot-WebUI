@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -49,31 +50,34 @@ export function PersonaPromptLayout({
   const [showPreview, setShowPreview] = useState(false);
 
   return (
-    <div className="ai-persona-prompt-grid" data-mobile-view={showPreview ? "preview" : "editor"}>
-      <div className="ai-persona-mobile-view">
-        <Button size="sm" variant="ghost" icon={Eye} aria-expanded={showPreview}
-          aria-controls={`${id}-preview-pane`} onClick={() => setShowPreview(!showPreview)}>
-          {showPreview ? "返回编辑" : "查看预览"}
-        </Button>
+    <div className="min-w-0 space-y-2.5">
+      <ConfigSectionHeading title="提示词编辑" />
+      <div className="ai-persona-prompt-grid" data-mobile-view={showPreview ? "preview" : "editor"}>
+        <div className="ai-persona-mobile-view">
+          <Button size="sm" variant="ghost" icon={Eye} aria-expanded={showPreview}
+            aria-controls={`${id}-preview-pane`} onClick={() => setShowPreview(!showPreview)}>
+            {showPreview ? "返回编辑" : "查看预览"}
+          </Button>
+        </div>
+        <section className="ai-persona-prompt-pane ai-persona-prompt-pane--editor">
+          <div className="ai-persona-prompt-pane__header">
+            <label htmlFor={id} className="text-sm font-semibold">{fieldLabel}</label>
+            <p id={`${id}-hint`} className="text-xs text-muted-foreground">{fieldHint}</p>
+          </div>
+          <Textarea id={id} aria-describedby={`${id}-hint`} className="ai-persona-prompt-input"
+            value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}
+            placeholder={placeholder} maxLength={maxLength} />
+        </section>
+        <section id={`${id}-preview-pane`} className="ai-persona-prompt-pane ai-persona-prompt-pane--preview" aria-labelledby={`${id}-preview`}>
+          <div className="ai-persona-prompt-pane__header">
+            <h4 id={`${id}-preview`} className="flex items-center gap-2 text-sm font-semibold">
+              <Eye className="size-4" aria-hidden="true" />{previewTitle}
+            </h4>
+            <p className="text-xs text-muted-foreground">{previewHint}</p>
+          </div>
+          <div className="ai-persona-prompt-display">{preview}</div>
+        </section>
       </div>
-      <section className="ai-persona-prompt-pane ai-persona-prompt-pane--editor">
-        <div className="ai-persona-prompt-pane__header">
-          <label htmlFor={id} className="text-sm font-semibold">{fieldLabel}</label>
-          <p id={`${id}-hint`} className="text-xs text-muted-foreground">{fieldHint}</p>
-        </div>
-        <Textarea id={id} aria-describedby={`${id}-hint`} className="ai-persona-prompt-input"
-          value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}
-          placeholder={placeholder} maxLength={maxLength} />
-      </section>
-      <section id={`${id}-preview-pane`} className="ai-persona-prompt-pane ai-persona-prompt-pane--preview" aria-labelledby={`${id}-preview`}>
-        <div className="ai-persona-prompt-pane__header">
-          <h4 id={`${id}-preview`} className="flex items-center gap-2 text-sm font-semibold">
-            <Eye className="size-4" aria-hidden="true" />{previewTitle}
-          </h4>
-          <p className="text-xs text-muted-foreground">{previewHint}</p>
-        </div>
-        <div className="ai-persona-prompt-display">{preview}</div>
-      </section>
     </div>
   );
 }

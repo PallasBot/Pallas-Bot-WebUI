@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Save, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { fetchCommonConfig, putCommonConfig, type PluginConfigField } from "@/api/console";
 import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
 import ProviderGatewayPanel from "@/components/provider/ProviderGatewayPanel";
 import StateBlock from "@/components/StateBlock";
@@ -81,6 +82,7 @@ export default function AiLlmFieldPanel({
   fieldGroups,
   fieldCopy,
   fieldGroupLayout = "rows",
+  fieldGroupHeading = "plain",
   gatewayGroupId,
   showFieldsWhenMasterOff = false,
 }: {
@@ -101,10 +103,13 @@ export default function AiLlmFieldPanel({
   fieldGroups?: readonly FieldGroup[];
   fieldCopy?: Partial<Record<string, Pick<PluginConfigField, "label" | "description">>>;
   fieldGroupLayout?: "rows" | "grid";
+  fieldGroupHeading?: "plain" | "section";
   gatewayGroupId?: string;
   showFieldsWhenMasterOff?: boolean;
 }) {
   const qc = useQueryClient();
+  const groupPrefix = useId();
+  const sectionHeadings = fieldGroupHeading === "section";
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState("");
   const [saveFeedback, setSaveFeedback] = useState<{
@@ -336,19 +341,24 @@ export default function AiLlmFieldPanel({
           <div className="space-y-4">
             {!gatewayGroupId && gateways}
             {fieldGroups ? (
-              <div className="divide-y overflow-hidden rounded-pallas-lg border border-pallas-border">
+              <div className={sectionHeadings ? "space-y-5" : "divide-y overflow-hidden rounded-pallas-lg border border-pallas-border"}>
                 {fieldGroups.map((group, index) => {
                   const fields = detailFields.filter((field) => group.fields.includes(field.name));
+                  const headingId = `${groupPrefix}-${group.id}`;
                   return (
-                    <section aria-label={group.title} key={group.id}
-                      className="grid min-w-0 gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-                      <div className="flex min-w-0 items-start gap-2.5">
+                    <section aria-labelledby={headingId} key={group.id}
+                      className={sectionHeadings
+                        ? "min-w-0 space-y-3"
+                        : "grid min-w-0 gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"}>
+                      {sectionHeadings ? (
+                        <ConfigSectionHeading id={headingId} title={group.title} description={group.description} />
+                      ) : <div className="flex min-w-0 items-start gap-2.5">
                         {fieldGroupLayout === "rows" && <span className="inline-grid size-7 shrink-0 place-items-center rounded-pallas-sm border text-xs tabular-nums text-muted-foreground" aria-hidden>{index + 1}</span>}
                         <div className="min-w-0">
-                          <h3 className="text-sm font-semibold">{group.title}</h3>
+                          <h3 id={headingId} className="text-sm font-semibold">{group.title}</h3>
                           <p className="mt-1 text-xs leading-5 text-muted-foreground">{group.description}</p>
                         </div>
-                      </div>
+                      </div>}
                       <div className="min-w-0 space-y-3">
                         {group.summary}
                         {fields.length ? (

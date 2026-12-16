@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Clock3, ListOrdered, MessageSquareText, SlidersHorizontal } from "lucide-react";
 import type { PluginConfigField } from "@/api/console";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { HIDDEN_LLM_STRATEGY_FIELDS, LLM_BOT_FIELD_GROUPS, type LlmStrategyArea } from "@/config/configFieldLabels";
@@ -49,11 +50,8 @@ export default function DialogueStrategyForm({
   const areas = AREAS.filter((area) => groups.some((group) => group.area === area.id));
   const active = areas.some((area) => area.id === panel) ? panel : areas[0]?.id;
   const renderArea = (area: LlmStrategyArea) => groups.filter((group) => group.area === area).map((group) => (
-    <section key={group.id} id={group.id} className="dialogue-strategy__section">
-      <div className="dialogue-strategy__label">
-        <h4 className="text-sm font-semibold">{group.title}</h4>
-        {group.hint && <p className="text-xs leading-relaxed text-muted-foreground">{group.hint}</p>}
-      </div>
+    <section key={group.id} id={group.id} aria-labelledby={`${group.id}-label`} className="dialogue-strategy__section">
+      <ConfigSectionHeading as="h4" id={`${group.id}-label`} title={group.title} description={group.hint} />
       <div className="plugin-config-form-grid dialogue-strategy__fields">
         {group.fields.map((field) => <PluginConfigFieldShell key={field.name}
           field={{ ...field, ...DIALOGUE_STRATEGY_COPY[field.name] }}

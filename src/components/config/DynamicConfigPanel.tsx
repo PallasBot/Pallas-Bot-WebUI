@@ -46,13 +46,14 @@ export default function DynamicConfigPanel({
   }
 
   return (
-    <div className="space-y-4">
+    <div className={groups.length > 1 ? "space-y-5" : "space-y-4"}>
       {groups.map((group) => (
         <PluginConfigFormSection
           key={group.id}
           title={groupTitles?.[group.id] ?? groupTitles?.[group.title] ?? group.title}
           subtitle={groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
           defaultOpen={defaultOpen && !group.advanced}
+          sectionHeading={groups.length > 1}
         >
           {group.fields.map((f) => (
             <PluginConfigFieldShell

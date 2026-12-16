@@ -1,47 +1,10 @@
-/* hub 风格表单分段：竖条标题 + 分隔线（弹窗/短表单少叠卡） */
+/* 弹窗的章节标题与独立操作区共用表单分段。 */
 .form-section-divider {
   display: flex;
   flex-direction: column;
   gap: 8px;
   min-width: 0;
   max-width: 100%;
-}
-
-.form-section-divider__main {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  max-width: 100%;
-  width: 100%;
-  overflow: hidden;
-}
-
-.form-section-divider__bar {
-  width: 3px;
-  height: 1.05rem;
-  border-radius: 999px;
-  background: var(--accent, var(--primary));
-  flex-shrink: 0;
-}
-
-.form-section-divider__title {
-  margin: 0;
-  font-size: 0.9375rem;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  color: var(--text);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.form-section-divider__line {
-  flex: 1 1 0;
-  min-width: 0;
-  height: 1px;
-  /* 与外部卡片描边同级；白底弹窗用 --border-strong，避免纯 --border 发虚 */
-  background: var(--border-strong, var(--border));
-  border: none;
 }
 
 .form-section-divider__toolbar {
