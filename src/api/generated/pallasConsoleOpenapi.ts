@@ -1338,6 +1338,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/jargon": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jargon List */
+        get: operations["jargon_list_pallas_api_jargon_get"];
+        put?: never;
+        /** Jargon Create */
+        post: operations["jargon_create_pallas_api_jargon_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/jargon/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Jargon Detail */
+        get: operations["jargon_detail_pallas_api_jargon__entry_id__get"];
+        /** Jargon Update */
+        put: operations["jargon_update_pallas_api_jargon__entry_id__put"];
+        post?: never;
+        /** Jargon Delete */
+        delete: operations["jargon_delete_pallas_api_jargon__entry_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/system": {
         parameters: {
             query?: never;
@@ -5837,6 +5874,43 @@ export interface components {
             napcat?: components["schemas"]["PallasProtocolSnapshot"] | null;
         } & {
             [key: string]: unknown;
+        };
+        /** JargonCreateBody */
+        JargonCreateBody: {
+            /** Group Id */
+            group_id: number;
+            /** Term */
+            term: string;
+            /** Meaning */
+            meaning: string;
+            /**
+             * Status
+             * @default active
+             */
+            status: string;
+            /**
+             * Confidence
+             * @default 1
+             */
+            confidence: number;
+            /**
+             * Allow Update
+             * @default true
+             */
+            allow_update: boolean;
+        };
+        /** JargonUpdateBody */
+        JargonUpdateBody: {
+            /** Revision */
+            revision: number;
+            /** Meaning */
+            meaning?: string | null;
+            /** Status */
+            status?: string | null;
+            /** Confidence */
+            confidence?: number | null;
+            /** Allow Update */
+            allow_update?: boolean | null;
         };
         /** LifecycleCatalogModel */
         LifecycleCatalogModel: {
@@ -12940,6 +13014,194 @@ export interface operations {
             };
             path: {
                 group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jargon_list_pallas_api_jargon_get: {
+        parameters: {
+            query?: {
+                group_id?: number | null;
+                status?: string;
+                query?: string;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jargon_create_pallas_api_jargon_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JargonCreateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jargon_detail_pallas_api_jargon__entry_id__get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jargon_update_pallas_api_jargon__entry_id__put: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JargonUpdateBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    jargon_delete_pallas_api_jargon__entry_id__delete: {
+        parameters: {
+            query?: {
+                revision?: number | null;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                entry_id: string;
             };
             cookie?: never;
         };
