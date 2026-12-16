@@ -15,7 +15,7 @@ export const AI_CONFIG_SECTIONS: AiConfigSectionDef[] = [
   {
     id: "provider",
     label: "模型与提供方",
-    lead: "登记云端或本机 Ollama，并在任务编排里指定「谁负责哪种对话」。",
+    lead: "接入云端模型或本机 Ollama，再到「任务编排」为不同任务选择模型。",
     icon: "server",
   },
   {
@@ -33,7 +33,7 @@ export const AI_CONFIG_SECTIONS: AiConfigSectionDef[] = [
   {
     id: "budget",
     label: "调用限额",
-    lead: "各任务每日调用与输入上限，防止成本失控。",
+    lead: "设置每日调用次数、Token 用量和单次上下文长度上限。",
     icon: "sliders",
   },
   ];

@@ -34,7 +34,7 @@ export function configApplicationMessage(response: unknown, savedMessage: string
     case "restart_required":
       return { message: `${savedMessage}，重启后生效`, failed: false };
     case "reload_failed":
-      return { message: `${savedMessage}，但未能应用到运行中配置`, failed: true };
+      return { message: `${savedMessage}，但未能更新当前运行的配置`, failed: true };
     default:
       return { message: `${savedMessage}，运行状态未知`, failed: false };
   }

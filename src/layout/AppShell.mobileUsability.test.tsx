@@ -224,7 +224,7 @@ it("marks stale successful health data as expired after a background failure and
   await within(menu).findByText("已连接");
 
   await queryClient.refetchQueries({ queryKey: ["health"] });
-  await within(menu).findByText("状态过期");
+  await within(menu).findByText("连接状态未知");
   expect(queryClient.getQueryData<{ ok: boolean }>(["health"])?.ok).toBe(true);
 
   await queryClient.refetchQueries({ queryKey: ["health"] });

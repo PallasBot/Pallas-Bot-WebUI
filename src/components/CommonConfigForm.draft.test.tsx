@@ -166,7 +166,7 @@ it("preserves form/raw drafts across mode switches and refetches; failed saves s
 it.each([
   [{ saved: true, runtime_status: "applied" }, "已保存，已生效", "status"],
   [{ saved: true, runtime_status: "restart_required" }, "已保存，重启后生效", "status"],
-  [{ saved: true, runtime_status: "reload_failed" }, "已保存，但未能应用到运行中配置", "alert"],
+  [{ saved: true, runtime_status: "reload_failed" }, "已保存，但未能更新当前运行的配置", "alert"],
   [{ saved: true, runtime_status: "unknown" }, "已保存，运行状态未知", "status"],
   [undefined, "已保存，运行状态未知", "status"],
 ])("announces config application response %# without overstating unknown", async (application, message, role) => {

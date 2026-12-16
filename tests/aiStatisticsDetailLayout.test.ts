@@ -14,25 +14,16 @@ const distribution = readFileSync(
 const compact = (value: string) => value.replace(/\s+/g, " ").trim();
 
 describe("AI 观测明细布局", () => {
-  it("让 Token 和画画的三张明细表按两列换行", () => {
-    const tokenDetails = page.match(
-      /<StatsSectionLabel>Token 明细<\/StatsSectionLabel>[\s\S]*?<\/div>\n\n            \{hasDrawInRange/,
-    )?.[0];
-    const imageDetails = page.match(
-      /<StatsSectionLabel>画画明细<\/StatsSectionLabel>[\s\S]*?<\/div>\n            \) : null}/,
-    )?.[0];
-
-    expect(compact(tokenDetails)).toContain(
-      'className="console-panel-grid grid-cols-1 lg:grid-cols-2"',
-    );
-    expect(compact(imageDetails)).toContain(
-      'className="console-panel-grid grid-cols-1 lg:grid-cols-2"',
-    );
+  it("模型和图片费用分别按维度切换，跟随当前币种", () => {
+    expect(compact(page)).toContain('ariaLabel="模型费用分组" value={costDimension}');
+    expect(compact(page)).toContain('ariaLabel="图片生成费用分组" value={imageCostDimension}');
+    expect(compact(page)).toContain('rows={billedTokenRows} kind="token" currency={selectedCurrency}');
+    expect(compact(page)).toContain('rows={billedImageRows} kind="image" currency={selectedCurrency}');
   });
 
-  it("用一张用量分布卡切指标和维度，保留画画用量两列布局", () => {
+  it("用一张用量分布卡切指标和维度，保留图片生成用量两列布局", () => {
     const imageUsage = page.match(
-      /<StatsSectionLabel>画画用量<\/StatsSectionLabel>[\s\S]*?\{activeTab === "cost"/,
+      /<StatsSectionLabel>图片生成用量<\/StatsSectionLabel>[\s\S]*?\{activeTab === "cost"/,
     )?.[0];
     const tokenUsage = page.match(
       /activeTab === "token"[\s\S]*?\{activeTab === "cost"/,
@@ -51,31 +42,17 @@ describe("AI 观测明细布局", () => {
     expect(distribution).toContain("<UsageShareBar");
   });
 
-  it("让费用按任务通栏展示单位成本，补充 Token 用量排行", () => {
-    expect(page).toContain("每百万 Token");
-    expect(compact(page)).toContain(
-      'title="按任务" rows={rangeTaskCostDisplayRows} kind="token" currency={costCurrency} showUnitCost className="lg:col-span-2"',
-    );
+  it("按任务用途合并费用，并展示每百万 Token 的平均费用", () => {
+    expect(page).toContain("每百万 Token 平均");
+    expect(page).toContain("groupBilledTokensByTaskPurpose(billing.tokenTaskRows)");
+    expect(page).toContain('showUnitCost={costDimension === "task"}');
   });
 
-  it("用量占比条丰富明细，并让费用按任务占满第二行", () => {
-    expect(compact(page)).toContain("const totalVolume = rows.reduce(");
-    expect(compact(page)).toContain(
-      'const volume = kind === "token"',
-    );
-    expect(page).toContain(
-      'import AiProgressBar from "@/components/ai/AiProgressBar";',
-    );
+  it("在窄屏使用单列明细，保留用量占比条", () => {
+    expect(page).toContain("const totalVolume = rows.reduce(");
+    expect(page).toContain('className="divide-y divide-pallas-border/60 sm:hidden"');
+    expect(page).toContain('className="hidden overflow-x-auto sm:block"');
     expect(page).toContain("value={share}");
-    expect(page).toContain(
-      'title="按模型"\n                  rows={rangeCost.tokenModelRows}\n                  kind="token"\n                  currency={costCurrency}',
-    );
-    expect(compact(page)).toContain(
-      'title="按任务" rows={rangeTaskCostDisplayRows} kind="token" currency={costCurrency} showUnitCost className="lg:col-span-2"',
-    );
-    expect(compact(page)).toContain(
-      'title="按模型" rows={rangeCost.imageModelRows} kind="image" currency={costCurrency} className="lg:col-span-2"',
-    );
   });
 
   it("将最近错误作为最近任务面板内的提示", () => {

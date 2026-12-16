@@ -24,7 +24,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
         <PageMasthead
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
-          description={learning ? "看牛牛学到了哪些接话方式，管理它怎么学、怎么用。" : "查牛牛在选定群里记住的事情、偏好与关联。"}
+          description={learning ? "查看牛牛学到的接话方式，并设置它怎样学习和使用这些表达。" : "查看选定群聊的记忆、偏好与人物关系。"}
           responsiveActions
           actions={
             <Link className="console-route-link inline-flex min-h-9 items-center px-2.5 text-sm"

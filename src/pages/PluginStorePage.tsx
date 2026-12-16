@@ -1617,9 +1617,9 @@ export default function PluginStorePage() {
             searchQuery
               ? "没有匹配的插件"
               : activeTab === "installed"
-                ? "暂无已安装"
+                ? "暂无已安装的社区插件"
                 : activeTab === "available"
-                  ? "暂无可安装"
+                  ? "暂无可安装的社区插件"
                   : "列表为空",
           )
         ) : (
@@ -1771,7 +1771,7 @@ export default function PluginStorePage() {
               ) : detailReadmeHtml ? (
                 <ReadmeMarkdown html={detailReadmeHtml} />
               ) : (
-                <p className="muted plugin-store-page__detail-fallback">暂无 README 内容</p>
+                <p className="muted plugin-store-page__detail-fallback">暂无插件说明</p>
               )
             ) : detailChangelogLoading ? (
               <div className="plugin-store-page__detail-skeleton">

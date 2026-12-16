@@ -503,7 +503,7 @@ export default function ChartsPage() {
       <PageMasthead
         className="charts-page__masthead"
         title="数据看板"
-        description="流量、命令与群活跃概览；趋势与排行同屏。"
+        description="查看消息量、命令使用与群聊活跃度的趋势和排行。"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">

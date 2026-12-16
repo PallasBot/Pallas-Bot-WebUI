@@ -116,7 +116,8 @@ describe("AiGovernancePage route", () => {
     await user.type(await screen.findByRole("textbox", { name: "用户 QQ" }), "90003");
     await user.type(screen.getByRole("textbox", { name: "模拟消息" }), "明天一起打游戏吗？");
     await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
-    await user.click(await screen.findByRole("button", { name: "调用模型试答" }));
+    await user.click(await screen.findByRole("button", { name: "打开当前组装结果" }));
+    await user.click(screen.getByRole("button", { name: "调用模型试答" }));
 
     await waitFor(() => expect(tryLlmPrompt).toHaveBeenCalledWith(expect.objectContaining({
       botId: 10001,
@@ -125,7 +126,54 @@ describe("AiGovernancePage route", () => {
       queryText: "明天一起打游戏吗？",
     })));
     expect(await screen.findByText("可以，周末一起玩。")).not.toBeNull();
-    expect(screen.getByText(/测试调用/)).not.toBeNull();
+    expect(screen.getByText("未发送到群聊")).not.toBeNull();
+  });
+
+  it("does not send stale recalled context and keeps the last reply tied to its original inputs", async () => {
+    const user = userEvent.setup();
+    renderRoute("/ai/diagnostics?bot=10001&group=20002");
+    const qq = await screen.findByRole("textbox", { name: "用户 QQ" });
+    const message = screen.getByRole("textbox", { name: "模拟消息" });
+    await user.type(qq, "90003");
+    await user.type(message, "第一条消息");
+    await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
+    await screen.findByText("已按消息召回");
+    await user.type(message, "已修改");
+    const run = screen.getByRole("button", { name: "调用模型试答" });
+    expect((run as HTMLButtonElement).disabled).toBe(true);
+    expect(tryLlmPrompt).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
+    await waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
+    await user.click(run);
+    expect(await screen.findByText("可以，周末一起玩。")).not.toBeNull();
+    await user.type(message, "再次修改");
+    const result = screen.getByLabelText("模型试答结果");
+    expect(within(result).getByText("第一条消息已修改")).not.toBeNull();
+    expect(within(result).getByText(/仍显示上一次试答/)).not.toBeNull();
+  });
+
+  it("shows a readable failure in place and only retries after another click", async () => {
+    const user = userEvent.setup();
+    tryLlmPrompt.mockRejectedValueOnce({ isAxiosError: true, response: { status: 502, data: { detail: "raw-provider-detail" } } });
+    renderRoute("/ai/diagnostics?bot=10001&group=20002");
+    const qq = await screen.findByRole("textbox", { name: "用户 QQ" });
+    await user.type(qq, "1e5");
+    await user.type(screen.getByRole("textbox", { name: "模拟消息" }), "测一下");
+    const run = screen.getByRole("button", { name: "调用模型试答" });
+    expect((run as HTMLButtonElement).disabled).toBe(true);
+    await user.clear(qq);
+    await user.type(qq, "90003");
+    await waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
+    await user.click(run);
+    const failure = await screen.findByRole("alert");
+    expect(failure.textContent).toContain("模型请求失败");
+    expect(failure.textContent).not.toContain("raw-provider-detail");
+    expect(tryLlmPrompt).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("仅使用固定片段")).not.toBeNull();
+    await user.click(run);
+    expect(await screen.findByText("可以，周末一起玩。")).not.toBeNull();
+    expect(tryLlmPrompt).toHaveBeenCalledTimes(2);
+    expect(screen.queryByText("试答失败")).toBeNull();
   });
 
   it("shows one editable pipeline stage at a time and preserves drafts while switching", async () => {
@@ -146,6 +194,24 @@ describe("AiGovernancePage route", () => {
 
     await user.click(screen.getByRole("button", { name: /切换到人设/ }));
     expect((screen.getByRole("textbox", { name: "人设覆盖内容" }) as HTMLTextAreaElement).value).toBe("暂存的人设草稿");
+  });
+
+  it("preserves unsaved drafts across refresh and marks the last snapshot accurately", async () => {
+    const user = userEvent.setup();
+    renderRoute("/ai/diagnostics?bot=10001&group=20002&scene=group_chat");
+
+    const editor = await screen.findByRole("textbox", { name: "人设覆盖内容" });
+    await user.clear(editor);
+    await user.type(editor, "我的草稿");
+    const message = screen.getByRole("textbox", { name: "模拟消息" });
+    await user.type(message, "第一条消息");
+    expect(screen.getByText("固定片段预览")).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
+    expect(await screen.findByText("已按消息召回")).not.toBeNull();
+    expect((editor as HTMLTextAreaElement).value).toBe("我的草稿");
+    await user.type(message, "改动");
+    expect(screen.getByText("消息有变，待重新召回")).not.toBeNull();
+    expect(saveLlmPromptOverrides).not.toHaveBeenCalled();
   });
 
   it("keeps the active stage title in one place", async () => {

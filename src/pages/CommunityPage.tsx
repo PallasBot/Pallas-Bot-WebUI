@@ -509,7 +509,7 @@ export default function CommunityPage() {
     <div className="community-page console-hub-page">
       <PageMasthead
         title="统计与语料"
-        description="社区统计、语料与多机协同。"
+        description="查看社区统计，管理共享语料与多个 Bot 实例间的同步。"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">

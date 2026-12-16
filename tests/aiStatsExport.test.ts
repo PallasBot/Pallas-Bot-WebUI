@@ -144,6 +144,28 @@ describe("AI 计费导出", () => {
     expect(rowCount).toBe(13 + 2 + 2 + 2 + 1 + 3);
   });
 
+  it("同日异币种的 Token 和图片费用分节，不给出合计", () => {
+    const start = "2026-07-26";
+    const historyRows = [{
+      ...rows[0]!,
+      ai: { ...rows[0]!.ai, images: { ...rows[0]!.ai!.images!, cost_currency: "usd" } },
+    }];
+    const { csv } = buildAiBillingCsv({
+      start, end: start, historyRows,
+      rangeTokens: aggregateHistoryTokens(historyRows, start, start),
+      rangeImages: aggregateHistoryImages(historyRows, start, start),
+      rangeCost: buildRangeCostSummary(historyRows, start, start),
+    });
+    expect(csvLines(csv)).toContain("费用,按币种分段，不跨币种合计");
+    expect(csvLines(csv)).toContain("区间汇总（CNY）");
+    expect(csvLines(csv)).toContain("区间汇总（USD）");
+    expect(csvLines(csv)).toContain("合计费用,0.5");
+    expect(csvLines(csv)).toContain("合计费用,0.2");
+    expect(csvLines(csv)).not.toContain("合计费用,0.7");
+    expect(csvLines(csv)).not.toContain("画画按模型（CNY）");
+    expect(csvLines(csv)).not.toContain("Token 按模型（USD）");
+  });
+
   it("单日区间与无画画时省略画画分节", () => {
     const data = buildExportData("2026-07-27", "2026-07-27");
     const { csv } = buildAiBillingCsv(data);

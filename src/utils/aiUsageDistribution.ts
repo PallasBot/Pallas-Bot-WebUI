@@ -1,5 +1,5 @@
 import type { LlmTaskStatsHistoryRow, LlmTokenMetricBreakdownRow } from "@/api/pallasTypes";
-import { imagesFromSlice, tokensFromSlice, type TokenBreakdownDimension } from "@/utils/aiTaskStats";
+import { imagesFromSlice, tokensFromSlice, type TokenBreakdownDimension, type TokenRow } from "@/utils/aiTaskStats";
 
 export type UsageValue = { key: string; value: number };
 export type UsageCurrency = { currency: string; rows: UsageValue[] };
@@ -77,6 +77,25 @@ export function aggregateUsageCost(
   };
 }
 
+const UNMARKED_CURRENCY = "币种未标注";
+
+export function billingCurrency(raw: string | null | undefined): string {
+  return raw?.trim().toUpperCase() || UNMARKED_CURRENCY;
+}
+
+/** 每天的 Token 与图片生成数据各自携带币种，分别保留匹配的记录。 */
+export function historyForBillingCurrency(rows: LlmTaskStatsHistoryRow[] | undefined, currency: string) {
+  return rows?.map((row) => {
+    const ai = row.ai;
+    if (!ai) return row;
+    return { ...row, ai: {
+      ...ai,
+      tokens: billingCurrency(ai.tokens?.cost_currency) === currency ? ai.tokens : undefined,
+      images: billingCurrency(ai.images?.cost_currency) === currency ? ai.images : undefined,
+    } };
+  });
+}
+
 /** 区间费用按账本币种保留；未知币种不混入任何已知币种。 */
 export function aggregateOverviewCosts(
   history: LlmTaskStatsHistoryRow[] | undefined, start: string, end: string,
@@ -85,7 +104,7 @@ export function aggregateOverviewCosts(
   for (const row of history ?? []) {
     if (!inRange(row, start, end)) continue;
     for (const bucket of [tokensFromSlice(row.ai?.tokens), imagesFromSlice(row.ai?.images)]) {
-      add(byCurrency, bucket.costCurrency.toUpperCase() || "币种未标注", bucket.costTotal);
+      add(byCurrency, billingCurrency(bucket.costCurrency), bucket.costTotal);
     }
   }
   return values(byCurrency);
@@ -110,11 +129,33 @@ const TASK_GROUP_LABELS: Record<string, string> = {
   llm_prompt_preview: "调试预览",
 };
 
+function taskPurposeLabel(key: string): string {
+  return Object.hasOwn(TASK_GROUP_LABELS, key) ? TASK_GROUP_LABELS[key]! : "其他模型任务";
+}
+
+export function groupBilledTokensByTaskPurpose(rows: readonly TokenRow[]): TokenRow[] {
+  const grouped = new Map<string, TokenRow>();
+  for (const row of rows) {
+    const key = taskPurposeLabel(row.key);
+    const previous = grouped.get(key);
+    grouped.set(key, previous ? {
+      key,
+      totalTokens: previous.totalTokens + row.totalTokens,
+      promptTokens: previous.promptTokens + row.promptTokens,
+      completionTokens: previous.completionTokens + row.completionTokens,
+      cacheReadTokens: previous.cacheReadTokens + row.cacheReadTokens,
+      cacheWriteTokens: previous.cacheWriteTokens + row.cacheWriteTokens,
+      costTotal: previous.costTotal + row.costTotal,
+    } : { ...row, key });
+  }
+  return [...grouped.values()].sort((a, b) => b.costTotal - a.costTotal);
+}
+
 /** 只合并账本任务键，不把触发来源或工具执行次数算进模型请求。 */
 export function groupUsageByTaskPurpose(rows: readonly UsageValue[]): UsageValue[] {
   const bucket = new Map<string, number>();
   for (const { key, value } of rows) {
-    const label = Object.hasOwn(TASK_GROUP_LABELS, key) ? TASK_GROUP_LABELS[key]! : "其他模型任务";
+    const label = taskPurposeLabel(key);
     add(bucket, label, value);
   }
   return values(bucket);

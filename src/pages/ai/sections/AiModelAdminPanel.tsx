@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -16,6 +16,7 @@ import AiConfigField, { AiModelSelect } from "@/components/ai/AiConfigField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -35,6 +36,8 @@ type Props = {
 
 export default function AiModelAdminPanel({ embedded = false }: Props) {
   const qc = useQueryClient();
+  const gpuId = useId();
+  const pullId = useId();
   const [model, setModel] = useState("");
   const [numGpu, setNumGpu] = useState("");
   const [pull, setPull] = useState(true);
@@ -91,11 +94,11 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
           <Badge variant={statusQ.data?.ai_reachable ? "success" : "warn"}>
             AI {statusQ.data?.ai_reachable ? "可达" : "不可达"}
           </Badge>
-          <Badge variant="outline">当前 {statusQ.data?.model || "—"}</Badge>
+          <Badge variant="outline" className="max-w-full whitespace-normal break-all">当前模型：{statusQ.data?.model || "—"}</Badge>
           <Badge variant="secondary">GPU 层数 {statusQ.data?.num_gpu ?? "—"}</Badge>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <AiConfigField label="模型名" description="本机 Ollama 已发现的模型。">
+        <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+          <AiConfigField label="模型名" description="选择或输入本机 Ollama 模型。">
             <AiModelSelect
               value={model}
               options={[...(statusQ.data?.model ? [statusQ.data.model] : []), ...models]}
@@ -103,13 +106,13 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
               onValueChange={setModel}
             />
           </AiConfigField>
-          <AiConfigField label="GPU 层数" description="加载到 GPU 的层数，越大越吃显存。">
-            <Input value={numGpu} onChange={(e) => setNumGpu(e.target.value)} type="number" />
+          <AiConfigField label="GPU 层数" htmlFor={gpuId} description="层数越高，通常占用的显存越多。">
+            <Input id={gpuId} value={numGpu} onChange={(e) => setNumGpu(e.target.value)} type="number" />
           </AiConfigField>
         </div>
         <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
-          <Switch checked={pull} onCheckedChange={setPull} />
-          <span>切换时尝试拉取模型</span>
+          <Switch id={pullId} checked={pull} onCheckedChange={setPull} />
+          <Label htmlFor={pullId} className="cursor-pointer text-xs font-normal">切换时尝试拉取模型</Label>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button
@@ -118,7 +121,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
             disabled={busy || !model.trim()}
             onClick={() => void switchMut.mutateAsync()}
           >
-            切换
+            切换模型
           </Button>
           <Button
             size="sm"
@@ -129,7 +132,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
             disabled={busy}
             onClick={() => void reloadMut.mutateAsync()}
           >
-            重载
+            重载模型
           </Button>
           <Button
             size="sm"
@@ -138,7 +141,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
             disabled={busy}
             onClick={() => void unloadMut.mutateAsync()}
           >
-            卸载
+            卸载模型
           </Button>
           <Button
             size="sm"
@@ -147,7 +150,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
             disabled={busy}
             onClick={() => void gpuMut.mutateAsync()}
           >
-            应用 GPU
+            应用 GPU 层数
           </Button>
         </div>
       </StateBlock>

@@ -95,7 +95,7 @@ it("requests the selected scope and server-side page/state, and displays server 
   expect(screen.getByText("提醒")).toBeTruthy();
   expect(screen.getByText("Bot 10001")).toBeTruthy();
   expect(screen.getByText("用户 20001")).toBeTruthy();
-  expect(screen.getAllByText(/^到期/).some((node) => (node.textContent || "").length > 12)).toBe(true);
+  expect(screen.getAllByText(/^计划时间/).some((node) => (node.textContent || "").length > 12)).toBe(true);
 });
 
 it("passes the actual row ownership after an explicit cancel confirmation", async () => {
@@ -155,7 +155,7 @@ it("does not show unverified legacy rows under a selected scope", async () => {
   });
   renderPage();
 
-  await screen.findByText(/当前服务不支持范围过滤/);
+  await screen.findByText(/当前服务不支持按 Bot 或群筛选/);
   expect(screen.queryByText("范围未确认")).toBeNull();
 });
 
@@ -266,7 +266,7 @@ it("creates a locally scheduled reminder only for a verified explicit bot and gr
     text: "带伞",
     runAt: Math.floor(new Date(when).getTime() / 1000),
   }));
-  expect(await screen.findByText("提醒已创建；到期后可查询状态和结果，不会主动发送消息。")).toBeTruthy();
+  expect(await screen.findByText("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。")).toBeTruthy();
 });
 
 it("hides reminder creation when bot or group is not explicitly selected", async () => {
@@ -284,7 +284,7 @@ it("rejects empty reminder text and times outside the next seven days", async ()
   await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(8 * 24 * 60 * 60 * 1000));
   await user.click(screen.getByRole("button", { name: "创建提醒" }));
 
-  expect(await screen.findByText("请输入有效用户 QQ、1–200 个有效字符，并选择未来 7 天内的时间。")).toBeTruthy();
+  expect(await screen.findByText("请填写有效的用户 QQ 和 1–200 字的提醒内容，并选择未来 7 天内的时间。")).toBeTruthy();
   expect(api.createAgentReminder).not.toHaveBeenCalled();
 });
 
@@ -358,10 +358,10 @@ it("clears reminder drafts and success feedback when the scope changes", async (
   await user.type(screen.getByLabelText("提醒内容"), "scope draft");
   await user.type(screen.getByLabelText("提醒时间（本地时间）"), localDateTimeAfter(60 * 60 * 1000));
   await user.click(screen.getByRole("button", { name: "创建提醒" }));
-  await screen.findByText("提醒已创建；到期后可查询状态和结果，不会主动发送消息。");
+  await screen.findByText("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。");
 
   await user.click(screen.getByRole("button", { name: "切换范围" }));
-  await waitFor(() => expect(screen.queryByText("提醒已创建；到期后可查询状态和结果，不会主动发送消息。")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。")).toBeNull());
   await user.click(await screen.findByRole("button", { name: "新建提醒" }));
   expect((screen.getByLabelText("用户 QQ") as HTMLInputElement).value).toBe("");
   expect((screen.getByLabelText("提醒内容") as HTMLTextAreaElement).value).toBe("");

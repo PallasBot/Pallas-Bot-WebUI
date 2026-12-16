@@ -67,8 +67,8 @@ export default function SetupWizardPage() {
   return (
     <div className="console-hub-page setup-wizard-page">
       <PageMasthead
-        title="首次 Setup Wizard"
-        description="改密必做；连接与扩展可按需配置。"
+        title="首次设置"
+        description="先更换默认密钥，再按需连接账号和安装插件。"
         actions={
           <Button
             type="button"
@@ -87,19 +87,19 @@ export default function SetupWizardPage() {
 
       {requiresSetup ? (
         <div className="alert alert--warn">
-          当前仍处于首次引导阶段，其他页面会先收口到这里。
-          {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请立即改密。</span> : null}
+          完成首次设置后才能访问其他页面。
+          {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请先更换。</span> : null}
         </div>
       ) : setupCompleted ? (
-        <div className="alert alert--ok">控制台首次引导已完成，可以继续进入其它页面。</div>
+        <div className="alert alert--ok">首次设置已完成，可以继续使用控制台。</div>
       ) : null}
 
       <section className="setup-wizard-page__grid">
         <div className="panel setup-wizard-page__card">
           <div className="setup-wizard-page__card-head">
             <div>
-              <h3 className="setup-wizard-page__title">步骤 1 · 改控制台密钥</h3>
-              <p className="muted setup-wizard-page__lead">密钥至少 6 位；保存后会自动刷新 setup 状态。</p>
+              <h3 className="setup-wizard-page__title">步骤 1 · 更换控制台密钥</h3>
+              <p className="muted setup-wizard-page__lead">新密钥至少 6 个字符。保存后会自动检查是否已完成设置。</p>
             </div>
             <span className={`setup-wizard-page__pill${setupCompleted ? " is-done" : requiresSetup ? " is-warn" : ""}`}>
               {setupCompleted ? "已完成" : "待处理"}
@@ -120,7 +120,7 @@ export default function SetupWizardPage() {
               {pwdBusy ? "提交中…" : "保存密钥"}
             </button>
             <Link to="/preferences#console-password" className="btn">
-              前往偏好页
+              打开密钥设置
             </Link>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function SetupWizardPage() {
               </Link>
             ) : (
               <button type="button" className="btn btn--primary btn--block" disabled>
-                完成改密后可查看实例
+                更换密钥后可查看实例
               </button>
             )}
           </div>
@@ -161,16 +161,16 @@ export default function SetupWizardPage() {
                   打开插件商店
                 </Link>
                 <Link to="/plugins" className="btn btn--block">
-                  查看已加载插件
+                  查看插件列表
                 </Link>
               </>
             ) : (
               <>
                 <button type="button" className="btn" disabled>
-                  完成改密后可安装扩展
+                  更换密钥后可安装扩展
                 </button>
                 <button type="button" className="btn" disabled>
-                  完成改密后可查看插件
+                  更换密钥后可查看插件
                 </button>
               </>
             )}
@@ -181,8 +181,8 @@ export default function SetupWizardPage() {
       <div className="panel setup-wizard-page__card">
         <div className="setup-wizard-page__card-head">
           <div>
-            <h3 className="setup-wizard-page__title">完成后去哪里</h3>
-            <p className="muted setup-wizard-page__lead">如果你是从其他页面被收口过来的，完成后可以直接回去。</p>
+            <h3 className="setup-wizard-page__title">继续使用控制台</h3>
+            <p className="muted setup-wizard-page__lead">设置完成后，可返回刚才尝试打开的页面。</p>
           </div>
         </div>
         <div className="setup-wizard-page__actions">

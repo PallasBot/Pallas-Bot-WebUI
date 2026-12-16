@@ -74,7 +74,7 @@ function AssignmentCard({
               ))}
             </ol>
           </details>
-        ) : <span className="text-xs text-muted-foreground">无后续备用</span>}
+        ) : <span className="text-xs text-muted-foreground">没有备用模型</span>}
         <Dialog>
           <DialogTrigger asChild>
             <Button type="button" size="sm" variant={explicit ? "ghost" : "outline"} icon={explicit ? Pencil : Plus} aria-label={`${action}：${title}`}>
@@ -84,7 +84,7 @@ function AssignmentCard({
           <DialogContent className="llm-assignment-dialog">
             <DialogHeader>
               <DialogTitle>{action}：{title}</DialogTitle>
-              <DialogDescription>{description} 此处只修改草稿，回到页面后点「保存任务编排」才会提交。</DialogDescription>
+              <DialogDescription>{description} 这里修改的是草稿。返回后点「保存任务编排」才会生效。</DialogDescription>
             </DialogHeader>
             <div className="min-h-0 overflow-y-auto px-0.5 py-1">
               {renderEditor(row.task)}
@@ -114,8 +114,8 @@ export default function TaskRoutingOverview({
     <section aria-label="任务分工" className="llm-assignment-board">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
-          <h3 className="text-base font-semibold">常用分工</h3>
-          <p className="mt-1 text-xs text-muted-foreground">按{draft ? "草稿" : "已保存"}配置推算首选和备用，不是调用记录。</p>
+          <h3 className="text-base font-semibold">常用任务</h3>
+          <p className="mt-1 text-xs text-muted-foreground">根据{draft ? "当前草稿" : "已保存的配置"}预览首选和备用模型，不是实际调用记录。</p>
         </div>
         {draft ? <Badge variant="warn">未保存</Badge> : null}
       </div>
@@ -125,7 +125,7 @@ export default function TaskRoutingOverview({
       {advanced.length ? (
         <details className="llm-assignment-board__advanced">
           <summary className="llm-assignment-board__advanced-toggle">
-            <span className="font-medium">进阶任务</span>
+            <span className="font-medium">其他任务</span>
             <span className="text-xs text-muted-foreground">{advanced.length} 项 · 记忆、群情感等</span>
             <ChevronDown className="llm-assignment-board__chevron ml-auto size-4 text-muted-foreground" aria-hidden />
           </summary>

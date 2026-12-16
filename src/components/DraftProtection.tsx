@@ -86,7 +86,7 @@ function DraftProtectionProviderInner({ children }: { children: ReactNode }) {
     let active = true;
     void confirm({
       title: "有未保存的配置草稿",
-      subtitle: "离开将丢弃尚未保存的更改。",
+      subtitle: "离开后，未保存的修改会丢失。",
       confirmLabel: "离开页面",
       confirmVariant: "default",
     }).then((accepted) => {

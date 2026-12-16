@@ -360,10 +360,10 @@ export default function UpdatePage() {
   }, [bot]);
 
   const updateMastheadLead = useMemo(() => {
-    if (!web && !bot && !aiInstallQ.data) return "WebUI、Bot 与 AI Runtime 版本更新。";
+    if (!web && !bot && !aiInstallQ.data) return "检查控制台、Bot 与 AI Runtime 的版本更新。";
     const n = (web?.has_update ? 1 : 0) + (bot?.has_update ? 1 : 0) + (aiRuntime.state === "update_available" ? 1 : 0);
     if (n > 0) return `有 ${n} 项可更新`;
-    return "均已是最新";
+    return "未发现可用更新";
   }, [aiInstallQ.data, aiRuntime.state, bot, web]);
 
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
@@ -1086,9 +1086,9 @@ export default function UpdatePage() {
                 />
               ) : (
                 <p className="update-page__release-notes-empty muted">
-                  GitHub 未提供发行说明正文，请查看{" "}
+                  这里没有发布说明，请查看 GitHub 的{" "}
                   <a className="update-page__link" href={webReleaseHref} target="_blank" rel="noopener noreferrer">
-                    Release 页面
+                    发布页面
                   </a>
                   。
                 </p>
@@ -1132,7 +1132,7 @@ export default function UpdatePage() {
                   <Badge
                     className={UPDATE_STATUS_PILL}
                     variant="secondary"
-                    title="当前 commit 超前于 GitHub 最新发行版，无需执行「应用 Bot 更新」"
+                    title="当前开发版本比 GitHub 最新发布版更新，无需应用 Bot 更新"
                   >
                     开发构建
                   </Badge>
@@ -1210,9 +1210,9 @@ export default function UpdatePage() {
                 />
               ) : (
                 <p className="update-page__release-notes-empty muted">
-                  GitHub 未提供发行说明正文，请查看{" "}
+                  这里没有发布说明，请查看 GitHub 的{" "}
                   <a className="update-page__link" href={botReleaseHref} target="_blank" rel="noopener noreferrer">
-                    Release 页面
+                    发布页面
                   </a>
                   。
                 </p>
@@ -1349,16 +1349,16 @@ export default function UpdatePage() {
                 </div>
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
-                    <div className="update-page__auto-title">成功后私聊超管</div>
+                    <div className="update-page__auto-title">更新成功后私聊超级管理员</div>
                     <p className="update-page__auto-desc muted">
-                      自动更新有目标成功应用时，私聊 SUPERUSERS；失败不通知以免刷屏
+                      任一组件自动更新成功后，向超级管理员发送私聊通知。失败时不发送。
                     </p>
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.notify_superusers}
                     disabled={autoBusy || busy}
                     onCheckedChange={(next) => void saveAutoUpdate({ notify_superusers: next })}
-                    ariaLabel="自动更新成功后私聊超管"
+                    ariaLabel="自动更新更新成功后私聊超级管理员"
                     showLabel={false}
                   />
                 </div>
@@ -1595,7 +1595,7 @@ export default function UpdatePage() {
           <div className="update-page__changelog-body min-h-0 flex-1 overflow-auto px-4 py-3">
             {changelog?.loading ? (
               <p className="muted" role="status">
-                正在拉取 CHANGELOG…
+                正在加载更新日志…
               </p>
             ) : changelog?.error ? (
               <p className="alert alert--err">{changelog.error}</p>
@@ -1606,7 +1606,7 @@ export default function UpdatePage() {
               />
             ) : (
               <p className="muted">
-                暂无 CHANGELOG 正文
+                暂无更新日志正文
                 {changelog?.changelogUrl ? (
                   <>
                     ，可查看{" "}

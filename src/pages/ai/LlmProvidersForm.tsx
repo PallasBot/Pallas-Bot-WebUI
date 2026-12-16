@@ -1280,12 +1280,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         const disabledNote = r.enabled === false ? "（当前已禁用，仅探测）" : "";
         const hint = `可达${r.latency_ms != null ? ` ${Math.round(r.latency_ms)}ms` : ""}${disabledNote}`;
         setTestHint((h) => ({ ...h, [pid]: hint }));
-        if (!quiet) pushConsoleToast(`「${pid}」连通正常${latency}${disabledNote}`, "ok");
+        if (!quiet) pushConsoleToast(`「${pid}」连接成功${latency}${disabledNote}`, "ok");
         return true;
       }
       const detail = String(r.error || "").trim() || "不可达";
       setTestHint((h) => ({ ...h, [pid]: detail }));
-      if (!quiet) pushConsoleToast(`「${pid}」连通失败：${detail}`, "err");
+      if (!quiet) pushConsoleToast(`「${pid}」连接失败：${detail}`, "err");
       return false;
     } catch (e) {
       const detail = axiosErrorDetail(e);
@@ -1364,11 +1364,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     const total = targets.length;
     const failed = total - okCount;
     if (failed === 0) {
-      pushConsoleToast(`全部连通正常（${okCount}/${total}）`, "ok");
+      pushConsoleToast(`全部连接成功（${okCount}/${total}）`, "ok");
     } else if (okCount === 0) {
-      pushConsoleToast(`全部连通失败（0/${total}）`, "err");
+      pushConsoleToast(`全部连接失败（0/${total}）`, "err");
     } else {
-      pushConsoleToast(`连通完成：${okCount} 成功，${failed} 失败`, "warn");
+      pushConsoleToast(`连接测试完成：${okCount} 成功，${failed} 失败`, "warn");
     }
   }
 
@@ -1397,7 +1397,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       const discover = draftDiscoverOpts();
       const r = await fetchLlmProviderModels(id, discover);
       if (!r.ok) {
-        const detail = r.error || "模型发现失败";
+        const detail = r.error || "读取可用模型失败";
         setEditErr(detail);
         setModels([]);
         pushConsoleToast(`刷新模型列表失败：${detail}`, "err");
@@ -1775,7 +1775,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             onClick={() => {
               persistEmbeddingReferenceReviewRequired(false);
               setEmbeddingReferenceReviewRequired(false);
-              setSaveNotice({ message: "Embedding 线路已确认；现在可以继续保存提供方。", failed: false });
+              setSaveNotice({ message: "已确认向量设置所用的提供方，可以继续保存。", failed: false });
             }}
           >
             已核对 Embedding 线路
@@ -2173,7 +2173,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       <p className="text-xs text-muted-foreground">直连本地 Ollama 服务。</p>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        默认会自动补 /v1；如需 /v4、/openai 等版本段，直接填入即可，会按所填拼接。
+                        未填写接口路径时会补 /v1。若提供方要求 /v4 或 /openai 等路径，请填写完整地址。
                       </p>
                     )}
                     {draft.kind !== "local" && baseUrlHasTrailingSlash(draft.base_url) ? (
@@ -2215,7 +2215,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           <p className="text-xs text-muted-foreground">
                             {keepStoredApiKey
                               ? `已保存密钥${draft.api_key_hints?.length ? `（${draft.api_key_hints.join(" · ")}）` : ""}，留空保存不会清空。`
-                              : "可添加多把密钥并拖拽排序；第一位为主用，调用失败时可按序换下一把。"}
+                              : "可以拖动调整密钥顺序。优先使用第一把，失败时按顺序尝试备用密钥。"}
                           </p>
                         </div>
                       ) : null}
@@ -2559,12 +2559,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
-                      控制模型在回答前投入多少推理；具体档位由各厂商 API 解释，不支持时会被忽略。
+                      设置答复前的推理强度。实际效果因提供方而异，不支持的模型会忽略此项。
                     </p>
                     {selectedPreset === "deepseek" ? (
                       <p className="text-xs text-muted-foreground">
-                        DeepSeek：未选档位时默认关思考；选「开启」或具体强度后可与工具调用同开（强制
-                        tool_choice=required 的那一轮仍会关）。
+                        DeepSeek：默认不开启推理，可手动开启并同时使用工具。强制
+                        调用工具（tool_choice=required）的那一轮仍关闭推理。
                       </p>
                     ) : null}
                   </div>
@@ -2575,7 +2575,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
                   {embeddingReferenceReviewRequired ? (
                     <p className="mb-3 w-full rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium">
-                      Embedding 引用仍待核对；此处提供方保存已阻断。
+                      请先核对哪些向量设置引用了这个提供方，再保存。
                     </p>
                   ) : null}
                   <div className="llm-provider-workspace__editor-actions flex flex-wrap justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-3">
@@ -2649,7 +2649,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               tab === "tasks"
                 ? "先查看各任务会选哪个模型，再按档位批量调整或单独指定。"
                 : tab === "runtime"
-                  ? "切换本机 Ollama 模型与 GPU 层数。"
+                  ? "管理当前运行的本机 Ollama 模型，操作立即生效，不会改动分档配置。"
                   : activeTabMeta.lead
             }
             action={
@@ -2771,7 +2771,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {tab === "routing" ? (
             <div className="space-y-4">
               {!localDoc.local_multi_model_enabled ? (
-                <AiConfigField label="默认 Ollama 模型">
+                <AiConfigField label="默认 Ollama 模型" description="关闭多模型时，本机 Ollama 使用这个模型处理所有档位。">
                   <AiModelSelect
                     value={localDoc.llm_model || ""}
                     options={ollamaModels}

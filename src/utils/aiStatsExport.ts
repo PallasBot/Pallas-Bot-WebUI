@@ -3,9 +3,13 @@
  * 纯前端生成（与日志导出同思路），口径与页面各卡片、明细表一致。
  */
 import type { LlmTaskStatsHistoryRow } from "@/api/pallasTypes";
+import { aggregateOverviewCosts, historyForBillingCurrency } from "@/utils/aiUsageDistribution";
 import { labelLlmTask } from "@/utils/aiHistoryLabels";
 import {
   imagesFromSlice,
+  aggregateHistoryImages,
+  aggregateHistoryTokens,
+  buildRangeCostSummary,
   tokensFromSlice,
   type ImageBucket,
   type ImageRow,
@@ -61,7 +65,7 @@ function csvSectionsToText(sections: CsvSection[]): string {
   for (const section of sections) {
     if (!section.rows.length) continue;
     if (lines.length) lines.push("");
-    lines.push(section.title);
+    lines.push(csvCell(section.title));
     lines.push(section.header.map(csvCell).join(","));
     for (const row of section.rows) {
       lines.push(row.map(csvCell).join(","));
@@ -147,14 +151,7 @@ function dailyBillingRows(
   return result.sort((a, b) => String(a[0]).localeCompare(String(b[0])));
 }
 
-/**
- * 生成计费统计 CSV（BOM + CRLF，Excel 可直接打开）。
- * 返回 csv 与数据行数（不含段标题 / 表头）；区间无数据时 csv 为空字符串。
- */
-export function buildAiBillingCsv(
-  data: AiBillingExportData,
-): { csv: string; rowCount: number } {
-  if (!aiBillingHasData(data)) return { csv: "", rowCount: 0 };
+function billingSections(data: AiBillingExportData, currencyOverride?: string): CsvSection[] {
   const { start, end, rangeTokens: tokens, rangeImages: images, rangeCost } = data;
   const currency = rangeCost.currency || tokens.costCurrency || images.costCurrency || "";
   const summary: CsvSection = {
@@ -162,7 +159,7 @@ export function buildAiBillingCsv(
     header: ["指标", "数值"],
     rows: [
       ["统计区间", start === end ? start : `${start} ~ ${end}`],
-      ["费用币种", currency || "未指定"],
+      ["费用币种", currencyOverride || currency || "未指定"],
       ["Token 总量", tokens.totalTokens],
       ["输入 Token", tokens.promptTokens],
       ["输出 Token", tokens.completionTokens],
@@ -208,6 +205,35 @@ export function buildAiBillingCsv(
       imageSection("画画按模型", rangeCost.imageModelRows),
     );
   }
+  return sections;
+}
+
+/** 生成 Excel 可直接打开的计费统计 CSV；混合币种分段，不提供跨币种合计。 */
+export function buildAiBillingCsv(data: AiBillingExportData): { csv: string; rowCount: number } {
+  if (!aiBillingHasData(data)) return { csv: "", rowCount: 0 };
+  const { historyRows, start, end } = data;
+  const currencies = aggregateOverviewCosts(historyRows, start, end);
+  const sections = currencies.length < 2 ? billingSections(data, currencies[0]?.key) : [
+    {
+      title: "区间用量汇总",
+      header: ["指标", "数值"],
+      rows: [
+        ["统计区间", start === end ? start : `${start} ~ ${end}`],
+        ["Token 总量", data.rangeTokens.totalTokens],
+        ["出图张数", data.rangeImages.imageCount],
+        ["费用", "按币种分段，不跨币种合计"],
+      ],
+    } satisfies CsvSection,
+    ...currencies.flatMap(({ key }) => {
+      const rows = historyForBillingCurrency(historyRows, key);
+      return billingSections({
+        start, end, historyRows: rows,
+        rangeTokens: aggregateHistoryTokens(rows, start, end),
+        rangeImages: aggregateHistoryImages(rows, start, end),
+        rangeCost: buildRangeCostSummary(rows, start, end),
+      }, key).map((section) => ({ ...section, title: `${section.title}（${key}）` }));
+    }),
+  ];
   const body = csvSectionsToText(sections);
   if (!body) return { csv: "", rowCount: 0 };
   const rowCount = sections.reduce((sum, section) => sum + section.rows.length, 0);

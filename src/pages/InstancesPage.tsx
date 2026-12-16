@@ -337,7 +337,7 @@ export default function InstancesPage() {
 
       <PageMasthead
         title="数据库实例"
-        description="点击卡片选中；点击昵称进入编辑。"
+        description="查看数据库中的 Bot 账号。点击账号昵称编辑，或选中账号进行批量操作。"
         responsiveActions
         actions={
           q.isLoading && !data ? (
@@ -751,7 +751,7 @@ export default function InstancesPage() {
       <ConsoleDeleteConfirmModal
         open={deleteModalOpen}
         title="删除账号"
-        subtitle={`将删除以下账号（共 ${selectedAccounts.size} 个），数据库 bot_config 行将被移除，操作不可撤销。`}
+        subtitle={`将删除以下账号（共 ${selectedAccounts.size} 个），这些账号的数据库配置将被删除，无法撤销。`}
         items={deleteModalItems}
         warnings={deleteModalWarnings}
         busy={deleteBusy}

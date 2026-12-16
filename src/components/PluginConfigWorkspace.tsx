@@ -397,7 +397,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       try {
         next = fieldValuesFromConfig(cfgQ.data.fields);
       } catch (e) {
-        pushConsoleToast(e instanceof Error ? e.message : "配置字段解析失败", "err");
+        pushConsoleToast(e instanceof Error ? e.message : "无法读取配置内容，请检查格式", "err");
         next = {};
       }
       const nextBaseline = JSON.stringify(next);
@@ -733,7 +733,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       {showDrawAiConfigHint && !isDialog ? (
         <p className="muted plugin-config-dialog__ai-hint">
           推荐在 <Link to="/media?panel=draw">媒体配置 · 画画</Link>
-          管理网关；本页为兼容入口，配置键相同。
+          管理网关，两处修改的是同一份配置。
         </p>
       ) : null}
 
@@ -752,7 +752,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             <div>
               <h3 className="plugin-config-page__panel-title">README</h3>
               <p className="muted plugin-config-page__panel-desc">
-                来自插件仓库说明；配置与运行项请切换其他分栏。
+                以下是插件仓库的说明。要修改设置，请切换到「插件配置」。
               </p>
             </div>
           </header>
@@ -766,7 +766,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             <HelpImagePreview embedded={isDialog} defaultPlugin={name} />
           ) : null}
           {!hasConfigFields && !isHelpPlugin ? (
-            <p className="muted plugin-config-page__fields-lead">该插件未暴露可调参数或未注册 schema。</p>
+            <p className="muted plugin-config-page__fields-lead">没有可用的插件配置表单。</p>
           ) : null}
           {checkErr ? <p className="text-sm text-destructive">{checkErr}</p> : null}
           {checkLines.length ? (
@@ -802,7 +802,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   loading={loading}
                   error={cfgQ.error}
                   empty={false}
-                  emptyText="该插件无可编辑配置字段"
+                  emptyText="此插件没有可编辑的设置"
                 >
                   {visibleGatewayWidgets.map((widget) => (
                     <ProviderGatewayPanel
@@ -838,8 +838,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                           ? undefined
                           : {
                               // 仅单组「配置项」时保留原先说明；多 ui_group 用默认「共 N 项」
-                              "ui:配置项": `共 ${formFields.length} 项参数，保存后按插件热重载策略生效`,
-                              all: `共 ${formFields.length} 项参数，保存后按插件热重载策略生效`,
+                              "ui:配置项": `共 ${formFields.length} 项设置，保存后会显示是否需要重启`,
+                              all: `共 ${formFields.length} 项设置，保存后会显示是否需要重启`,
                             })
                       }
                       hideGroupHeaders={hideGroupHeaders}
@@ -854,7 +854,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   ) : null}
                 </StateBlock>
               ) : isHelpPlugin ? null : (
-                <p className="muted plugin-config-page__fields-lead">该插件无可编辑配置字段</p>
+                <p className="muted plugin-config-page__fields-lead">此插件没有可编辑的设置</p>
               )}
             </>
           ) : (

@@ -478,7 +478,7 @@ export default function AppShell() {
   const healthSettled = querySettled(healthQ);
   const connOk = Boolean(healthQ.data?.ok) && !healthQ.isError;
   const connPending = !healthSettled;
-  const connText = connPending ? "探测中" : healthQ.isError ? "状态过期" : connOk ? "已连接" : "未连接";
+  const connText = connPending ? "检查连接中" : healthQ.isError ? "连接状态未知" : connOk ? "已连接" : "未连接";
   const connCls = connOk
     ? "shell__sidebar-conn--ok"
     : connPending
@@ -564,7 +564,7 @@ export default function AppShell() {
             <img className="shell__mobile-topbar-mark" src={brandMarkUrl} alt="" width={28} height={28} />
             <div className="shell__brand-title-row shell__mobile-topbar-title-row">
               <span className="shell__mobile-topbar-title">Pallas-Bot</span>
-              <span className="shell__brand-badge shell__mobile-topbar-version" title="控制台资源版本">
+              <span className="shell__brand-badge shell__mobile-topbar-version" title="控制台前端版本">
                 {brandVersionDisplay}
               </span>
             </div>
@@ -592,7 +592,7 @@ export default function AppShell() {
                 <button
                   type="button"
                   className="shell__brand-collapse shell__brand-expand"
-                  aria-label="展开菜单栏"
+                  aria-label="展开侧边栏"
                   onClick={toggleCollapsed}
                 >
                   <svg className="shell__brand-collapse-ico" viewBox="0 0 24 24" width="16" height="16" aria-hidden>
@@ -624,13 +624,13 @@ export default function AppShell() {
                     ok={connOk}
                     offLabel={connText}
                   />
-                  <span className="shell__brand-badge" title="控制台资源版本">
+                  <span className="shell__brand-badge" title="控制台前端版本">
                     {brandVersionDisplay}
                   </span>
                 </div>
               </div>
               {!isNarrow ? (
-                <button type="button" className="shell__brand-collapse shell__brand-collapse--edge" aria-label="收起菜单栏" onClick={toggleCollapsed}>
+                <button type="button" className="shell__brand-collapse shell__brand-collapse--edge" aria-label="收起侧边栏" onClick={toggleCollapsed}>
                   <svg className="shell__brand-collapse-ico" viewBox="0 0 24 24" width="18" height="18" aria-hidden>
                     <path fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" d="M5 5v14M14 8l-4 4 4 4M19 5v14" />
                   </svg>
@@ -767,7 +767,7 @@ export default function AppShell() {
                 <div className="shell-mobile-nav__brand-text">
                   <div className="shell__brand-title-row">
                     <span className="shell-mobile-nav__brand">PBWebUI</span>
-                    <span className="shell__brand-badge" title="控制台资源版本">
+                    <span className="shell__brand-badge" title="控制台前端版本">
                       {brandVersionDisplay}
                     </span>
                   </div>

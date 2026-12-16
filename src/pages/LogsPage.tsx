@@ -518,9 +518,9 @@ export default function LogsPage() {
         pushConsoleToast(feedback.message, feedback.failed ? "err" : "ok");
       } catch (err) {
         setRunLevel(prev);
-        const detail = axiosErrorDetail(err) || "切换运行级别失败";
+        const detail = axiosErrorDetail(err) || "修改日志级别失败";
         setRunLevelError(`${detail}；已恢复原设置`);
-        pushConsoleToast(`切换运行级别失败：${detail}`, "warn");
+        pushConsoleToast(`修改日志级别失败：${detail}`, "warn");
       } finally {
         setRunLevelSaving(false);
       }
@@ -687,7 +687,7 @@ export default function LogsPage() {
       <PagePinned>
         <PageMasthead
           title="运行日志"
-          description="结构化 / 原始日志；可筛选与跟随。"
+          description="查看结构化或原始日志，可筛选记录或自动跟随最新日志。"
         />
 
         <ChromeTools
@@ -872,7 +872,7 @@ export default function LogsPage() {
           <div className="logs-page__scroll">
             {view === "feed" ? (
               !filtered.length && !loading ? (
-                <div className="muted">暂无条目（或筛选无结果）。</div>
+                <div className="muted">{entries.length ? "没有符合当前筛选条件的日志。" : "暂无运行日志。"}</div>
               ) : (
                 <LogVirtualFeed
                   ref={logFeedRef}
@@ -882,9 +882,9 @@ export default function LogsPage() {
                 />
               )
             ) : !lines.length && !loading ? (
-              <div className="muted">无原始行数据（后端可能仅返回结构化 entries）。</div>
+              <div className="muted">未收到原始日志，可切换到结构化视图查看。</div>
             ) : !filteredRawLines.length && !loading ? (
-              <div className="muted">暂无行（或级别/关键词筛选无结果）。</div>
+              <div className="muted">没有符合当前筛选条件的原始日志。</div>
             ) : (
               <pre
                 ref={rawScrollElRef}

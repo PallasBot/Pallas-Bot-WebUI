@@ -23,6 +23,9 @@ type Props = {
   compact?: boolean;
   /** 图例与折线最多条数；默认跟 pack 一致（12） */
   maxSeries?: number;
+  maxSlots?: number;
+  dayOnly?: boolean;
+  fixedAxisMax?: number;
   /** 保留全 0 序列（百分比趋势） */
   keepZeroSeries?: boolean;
   /** 自下而上堆叠面积 */
@@ -40,6 +43,9 @@ export default function ChartsNamedSeriesTrend({
   axisUnit = "次",
   compact = false,
   maxSeries = 12,
+  maxSlots,
+  dayOnly = false,
+  fixedAxisMax,
   keepZeroSeries = false,
   stacked = false,
 }: Props) {
@@ -56,10 +62,13 @@ export default function ChartsNamedSeriesTrend({
         axisUnit,
         compact,
         maxSeries,
+        maxSlots,
+        dayOnly,
+        fixedAxisMax,
         keepZeroSeries,
         stacked,
       }),
-    [axisUnit, compact, keepZeroSeries, maxSeries, series, stacked],
+    [axisUnit, compact, dayOnly, fixedAxisMax, keepZeroSeries, maxSeries, maxSlots, series, stacked],
   );
 
   useEffect(() => {
@@ -150,7 +159,7 @@ export default function ChartsNamedSeriesTrend({
               preserveAspectRatio="xMidYMid meet"
               overflow="visible"
               role="img"
-              aria-label={`时序趋势，共 ${pack.timesSec.length} 个时间桶`}
+              aria-label={`趋势图，共 ${pack.timesSec.length} 个数据点`}
             >
               <defs>
                 {pack.series.map((s) => (
@@ -268,7 +277,7 @@ export default function ChartsNamedSeriesTrend({
                 style={{ left: `${pin.tooltipX}px`, top: `${pin.tooltipY}px` }}
                 role="status"
               >
-                <div className="gs-trend-chart__tooltip-date">{fmtNamedSeriesHoverTime(hoverTime)}</div>
+                <div className="gs-trend-chart__tooltip-date">{fmtNamedSeriesHoverTime(hoverTime, dayOnly)}</div>
                 {pack.series
                   .map((s) => ({
                     id: s.def.id,

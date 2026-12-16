@@ -580,7 +580,7 @@ export default function ProtocolAccountsTab() {
     const title = primaryTitle(a, instances);
     const ok = await confirm({
       title: "断开连接",
-      subtitle: `将关闭 Bot 对本机账号 ${title}（${qq}）的 OneBot WS。外置协议端进程不会被停止，可自行重连。`,
+      subtitle: `将断开账号 ${title}（${qq}）与本机 Bot 的 OneBot WebSocket 连接。外部协议程序会继续运行，可重新连接。`,
       confirmLabel: "断开",
       confirmVariant: "destructive",
     });
@@ -668,7 +668,7 @@ export default function ProtocolAccountsTab() {
     }
     if (restartAllBusy) return;
     const ok = await confirm({
-      title: "重启全部账号",
+      title: "重启全部托管账号",
       subtitle: `将按间隔依次重启全部 ${ids.length} 个账号，以降低系统负载。`,
       confirmVariant: "default",
       confirmLabel: "确认重启",
@@ -679,7 +679,7 @@ export default function ProtocolAccountsTab() {
       const job = await runBatch({ action: "restart", account_ids: ids });
       if (job) {
         const failed = (job.results ?? []).filter((r) => !r.ok).length;
-        pushConsoleToast(failed ? `重启完成，${failed} 个失败` : "已重启全部账号", failed ? "warn" : "ok");
+        pushConsoleToast(failed ? `重启完成，${failed} 个失败` : "已重启全部托管账号", failed ? "warn" : "ok");
         await refreshLists();
       }
     } finally {
@@ -1030,7 +1030,7 @@ export default function ProtocolAccountsTab() {
               </p>
             ) : null}
             {!showAccountsLoading && accountsQ.error ? (
-              <p className="alert alert--err">{protocolApiErrorMessage(accountsQ.error, "加载失败")}</p>
+              <p className="alert alert--err">{protocolApiErrorMessage(accountsQ.error, "无法加载协议账号")}</p>
             ) : null}
 
             {!showAccountsLoading && !filteredProtocolAccounts.length ? (
@@ -1355,10 +1355,10 @@ export default function ProtocolAccountsTab() {
         }
         subtitle={
           selectedExternalIds.length && !selectedManagedIds.length
-            ? `将断开以下外置连接（共 ${selectedExternalIds.length} 个）的本机 OneBot WS；外置协议端进程不会被停止。`
+            ? `将断开以下 ${selectedExternalIds.length} 个账号与本机 Bot 的 OneBot WebSocket 连接，不会停止外部协议程序。`
             : selectedExternalIds.length
-              ? `将删除托管账号并断开外置连接（共 ${selected.size} 个）。托管账号数据目录是否保留取决于主仓配置；外置仅断 WS。`
-              : `将删除以下托管账号（共 ${selectedManagedIds.length} 个），协议端账号将被移除，数据目录是否保留取决于主仓配置，操作不可撤销。`
+              ? `将删除选中的托管账号，并断开选中的外部连接（共 ${selected.size} 个）。托管账号的数据目录是否保留由 Bot 的配置决定；外部协议程序不会停止。`
+              : `将从协议端移除以下 ${selectedManagedIds.length} 个托管账号，无法撤销。数据目录是否保留由 Bot 的配置决定。`
         }
         items={deleteModalItems}
         warnings={deleteModalWarnings}

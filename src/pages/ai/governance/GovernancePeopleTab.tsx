@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
 const AFFINITY_LEVELS: Array<{ max: number; label: string }> = [
@@ -35,12 +36,6 @@ function affinityLevel(affinity: number): string {
   return "挚友";
 }
 
-function truncateText(raw: string, max = 72): string {
-  const text = String(raw || "").trim();
-  if (text.length <= max) return text;
-  return `${text.slice(0, max - 1)}…`;
-}
-
 function friendDisplayName(row: { nickname?: string; remark?: string; user_id: number }): string {
   const remark = String(row.remark || "").trim();
   const nick = String(row.nickname || "").trim();
@@ -54,7 +49,13 @@ function factScopeLabel(scope: string): string {
 }
 
 export default function GovernancePeopleTab() {
+  const { scope } = useAiGovernanceScope();
+  return <PeopleForScope key={`${scope?.botId ?? ""}:${scope?.groupId ?? ""}`} />;
+}
+
+function PeopleForScope() {
   const qc = useQueryClient();
+  const { confirm, confirmDialog } = useConsoleConfirm();
   const { scope } = useAiGovernanceScope();
   const botReady = scope != null;
   const groupReady = scope != null && scope.groupId != null;
@@ -95,9 +96,9 @@ export default function GovernancePeopleTab() {
 
   const saveFact = useMutation({
     mutationFn: async () => {
-      if (!botReady || group == null) throw new Error("需要 Bot 与群号");
+      if (!botReady || group == null) throw new Error("请先选择 Bot 和群聊");
       const uid = Number(userId);
-      if (!Number.isFinite(uid) || uid <= 0) throw new Error("用户 ID 无效");
+      if (!/^\d+$/.test(userId.trim()) || !Number.isSafeInteger(uid) || uid <= 0) throw new Error("请输入有效的用户 QQ");
       return saveAgentPersonFact({
         botId: bot,
         groupId: group,
@@ -194,9 +195,9 @@ export default function GovernancePeopleTab() {
     <div className="space-y-4">
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="text-base">人物事实</CardTitle>
+          <CardTitle className="text-base">人物资料</CardTitle>
           <CardDescription>
-            写入希望怎么称呼等稳定信息。默认本群生效，跨群复用需用户同意。
+            保存希望被怎么称呼等长期信息。此处添加的信息只在当前群使用。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -225,17 +226,17 @@ export default function GovernancePeopleTab() {
               disabled={!content.trim() || saveFact.isPending || !userId.trim()}
               onClick={() => saveFact.mutate()}
             >
-              写入
+              添加人物资料
             </Button>
           </div>
           <p className="text-xs text-muted-foreground">
             {friendsQuery.isError
-              ? "好友列表拉取失败，仍可直接输入 QQ。"
+              ? "无法读取好友列表，仍可直接输入 QQ。"
               : friends.length
                 ? `已加载 ${friends.length} 位好友，可搜索或直接输入 QQ。`
                 : "可搜索好友，或直接输入 QQ。"}
           </p>
-          {saveFact.error ? <p className="text-xs text-destructive">{String(saveFact.error)}</p> : null}
+          {saveFact.error ? <p className="text-xs text-destructive">{saveFact.error instanceof Error ? saveFact.error.message : "添加人物资料失败，请重试。"}</p> : null}
           <StateBlock loading={factsQuery.isLoading} error={factsQuery.error}>
             <ul className="max-h-[14rem] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
               {facts.map((item) => (
@@ -243,14 +244,14 @@ export default function GovernancePeopleTab() {
                   key={String(item.fact_id)}
                   className="rounded-pallas-md border px-2.5 py-1.5 text-sm leading-snug"
                 >
-                  <div className="font-medium">{truncateText(String(item.content || ""), 96)}</div>
+                  <div className="whitespace-pre-wrap break-words font-medium">{String(item.content || "")}</div>
                   <div className="mt-0.5 text-[11px] text-muted-foreground">
                     QQ {String(item.user_id)} · {factScopeLabel(String(item.scope || ""))} ·{" "}
-                    {String(item.status || "—")}
+                    {item.status === "active" ? "生效中" : item.status ? "未生效" : "状态未知"}
                   </div>
                 </li>
               ))}
-              {!facts.length ? <li className="text-sm text-muted-foreground">还没有人物事实。</li> : null}
+              {!facts.length ? <li className="text-sm text-muted-foreground">还没有人物资料。</li> : null}
             </ul>
           </StateBlock>
         </CardContent>
@@ -262,7 +263,7 @@ export default function GovernancePeopleTab() {
             <Heart className="size-4 text-muted-foreground" /> 关系笔记
           </CardTitle>
           <CardDescription className="flex flex-col gap-2">
-            <span>与成员的关系备注与好感度。好感度直接改数后保存，档位随数值自动更新。</span>
+            <span>查看当前群的关系备注。保存好感度后，关系等级会按新数值更新。最多显示 80 条。</span>
             <span className="relative max-w-xs">
               <Search
                 className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -326,10 +327,16 @@ export default function GovernancePeopleTab() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs"
+                            className="h-7 px-2 text-xs text-destructive"
                             icon={Trash2}
                             disabled={deleteNoteMut.isPending}
-                            onClick={() => deleteNoteMut.mutate(id)}
+                            onClick={async () => {
+                              if (await confirm({
+                                title: "删除关系笔记",
+                                subtitle: `删除群 ${group} 内 QQ ${userId} 的这条关系笔记？`,
+                                confirmLabel: "确认删除",
+                              })) deleteNoteMut.mutate(id);
+                            }}
                           >
                             删除
                           </Button>
@@ -340,7 +347,8 @@ export default function GovernancePeopleTab() {
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
                         <Input
                           className="h-7 min-w-0 flex-1 text-sm"
-                          placeholder="关系备注（不自动改写好感度）"
+                          placeholder="关系备注（不会修改好感度）"
+                          aria-label={`QQ ${userId} 的关系备注`}
                           value={contentDrafts[String(userId)] ?? ""}
                           onChange={(e) =>
                             setContentDrafts((prev) => ({
@@ -362,7 +370,7 @@ export default function GovernancePeopleTab() {
                             });
                           }}
                         >
-                          保存
+                          保存备注
                         </Button>
                       </div>
                     ) : note.content ? (
@@ -377,6 +385,7 @@ export default function GovernancePeopleTab() {
                         <Input
                           className="h-7 w-24"
                           type="number"
+                          aria-label={`QQ ${userId} 的好感度`}
                           min={-1}
                           max={1}
                           step={0.05}
@@ -389,7 +398,7 @@ export default function GovernancePeopleTab() {
                         {draft != null &&
                         Number.isFinite(Number(draft)) &&
                         (Number(draft) < -1 || Number(draft) > 1) ? (
-                          <span className="text-xs text-destructive">范围 -1 ~ 1</span>
+                          <span className="text-xs text-destructive">请输入 −1 到 1 之间的数值</span>
                         ) : null}
                         <Button
                           size="sm"
@@ -404,7 +413,7 @@ export default function GovernancePeopleTab() {
                             })
                           }
                         >
-                          重置
+                          撤销修改
                         </Button>
                         <Button
                           size="sm"
@@ -424,7 +433,7 @@ export default function GovernancePeopleTab() {
                             }
                           }}
                         >
-                          保存
+                          保存好感度
                         </Button>
                       </div>
                     ) : null}
@@ -432,12 +441,13 @@ export default function GovernancePeopleTab() {
                 );
               })}
               {!notes.length ? (
-                <li className="text-sm text-muted-foreground">还没有关系笔记。</li>
+                <li className="text-sm text-muted-foreground">{notesSearch.trim() ? "没有符合搜索条件的关系笔记。" : "当前群还没有关系笔记。"}</li>
               ) : null}
             </ul>
           </StateBlock>
         </CardContent>
       </Card>
+      {confirmDialog}
     </div>
   );
 }

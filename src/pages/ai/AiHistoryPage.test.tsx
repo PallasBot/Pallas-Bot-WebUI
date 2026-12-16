@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { Link, MemoryRouter } from "react-router-dom";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import AiHistoryPage from "./AiHistoryPage";
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
@@ -40,6 +41,7 @@ function renderPage(sessions: object[], search = "?bot=10001&group=20002") {
       <MemoryRouter initialEntries={[`/ai/history${search}`]}>
         <AiObservationScopeProvider>
           <AiObservationChromeProvider>
+            <Link to="/ai/session?bot=10001&group=20003">换群</Link>
             <AiHistoryPage />
           </AiObservationChromeProvider>
         </AiObservationScopeProvider>
@@ -53,6 +55,54 @@ describe("AiHistoryPage", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+  });
+
+  it("keeps detail navigation keyboard-accessible and returns to the new list when the group changes", async () => {
+    const user = userEvent.setup();
+    renderPage([
+      { session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
+    ]);
+    fetchLlmHistorySessions.mockResolvedValueOnce({ items: [] });
+    await user.click(await screen.findByTitle(/用户 30001/));
+    const turnsTab = screen.getByRole("tab", { name: "对话", selected: true });
+    turnsTab.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.getByRole("tab", { name: "评价", selected: true })).toBeTruthy();
+    expect(screen.getByRole("tabpanel", { name: "评价" })).toBeTruthy();
+    await user.click(screen.getByRole("link", { name: "换群" }));
+    expect(await screen.findByText("当前范围没有会话")).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "评价" })).toBeNull();
+  });
+
+  it("keeps source messages and reply ratings distinct, and explains the group correction entry", async () => {
+    const user = userEvent.setup();
+    fetchLlmHistorySession.mockResolvedValueOnce({
+      turns: [],
+      behavior_runs: [{ request_id: "run-1", user_text: "测试原消息", reply_text: "测试回复", manual_labels: ["像人"] }],
+      feedback_entries: [],
+    });
+    renderPage([{ session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 }]);
+    await user.click(await screen.findByTitle(/用户 30001/));
+    await user.click(screen.getByRole("tab", { name: /^评价/ }));
+    expect(await screen.findByText("测试回复")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "像人" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("combobox", { name: "回复评价结果" })).toBeTruthy();
+    await user.click(screen.getByText("原消息", { exact: true }));
+    expect(screen.getByText("测试原消息").closest("details")?.open).toBe(true);
+    await user.click(screen.getByRole("tab", { name: "纠错" }));
+    expect(await screen.findByText(/当前范围暂无纠错记录/)).toBeTruthy();
+  });
+
+  it("shows the list-only filter and lets the user clear it", async () => {
+    const user = userEvent.setup();
+    renderPage([
+      { session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
+    ]);
+    await screen.findByTitle(/用户 30001/);
+    await user.type(screen.getByRole("searchbox", { name: "筛选会话" }), "不匹配");
+    expect(screen.getByText("没有匹配的会话")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "清除筛选" }));
+    expect(screen.getByTitle(/用户 30001/)).toBeTruthy();
   });
 
   it("renders the session list given sessions", async () => {

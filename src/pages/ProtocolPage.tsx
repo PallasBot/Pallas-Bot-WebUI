@@ -42,7 +42,7 @@ export default function ProtocolPage() {
       <div className="protocol-page console-hub-page">
         <PageMasthead
           title="协议连接"
-          description="消息框架已接入的账号，以及本机协议插件托管的账号；外置连接可查看与断开。"
+          description="查看接入消息框架的账号。可管理本机托管的账号，或查看、断开外部连接。"
           actions={
             <Button
               type="button"

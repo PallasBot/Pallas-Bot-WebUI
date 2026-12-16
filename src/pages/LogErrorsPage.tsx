@@ -127,10 +127,10 @@ export default function LogErrorsPage() {
   async function clearLogErrors() {
     if (clearing || query.isFetching || !entries.length) return;
     if (!(await confirm({
-      title: "清理全部日志报错",
-      subtitle: "确定清空全部日志报错记录？",
-      warnings: ["将删除 log_errors.jsonl 与分片 errors 归档，不可恢复。"],
-      confirmLabel: "清理全部",
+      title: "清空报错记录",
+      subtitle: "将清空全部报错记录，而不只是当前筛选结果。",
+      warnings: ["本机和各分片的报错归档都将删除，无法恢复。"],
+      confirmLabel: "清空记录",
     }))) {
       return;
     }
@@ -155,7 +155,7 @@ export default function LogErrorsPage() {
       <PagePinned>
         <PageMasthead
           title="日志报错"
-          description="运行期报错；可筛选与清理。"
+          description="筛选运行报错、查看堆栈，或清空已记录的报错。"
           responsiveActions
           actions={
             <RefreshIconButton
@@ -213,10 +213,10 @@ export default function LogErrorsPage() {
               className="shrink-0"
               icon={Trash2}
               disabled={clearing || query.isFetching || !entries.length}
-              title={entries.length ? "清空 log_errors 与分片 errors 归档" : "暂无记录可清理"}
+              title={entries.length ? "清空本机和各分片的报错归档" : "暂无记录可清理"}
               onClick={() => void clearLogErrors()}
             >
-              {clearing ? "清理中…" : "清理全部"}
+              {clearing ? "清空中…" : "清空记录"}
             </Button>
           </div>
         </ChromeTools>
@@ -227,7 +227,9 @@ export default function LogErrorsPage() {
           <ConsoleBlockSkeleton lines={5} label="报错记录加载中" className="log-errors-page__empty" />
         ) : !displayEntries.length ? (
           <p className="muted log-errors-page__empty">
-            {entries.length && q ? "无匹配结果。" : "暂无报错记录。"}
+            {query.isError && !entries.length
+              ? `无法加载报错记录：${axiosErrorDetail(query.error)}`
+              : entries.length && q ? "没有符合搜索条件的报错。" : "暂无报错记录。"}
           </p>
         ) : (
           <div className="log-errors-page__list">

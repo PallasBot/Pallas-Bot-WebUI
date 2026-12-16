@@ -7,7 +7,7 @@ type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { className?: strin
 
 /** 插件参数配置分区：图标标题 + 副文案 + 折叠 */
 export default function PluginConfigFormSection({
-  title = "插件参数配置",
+  title = "插件设置",
   subtitle,
   defaultOpen = true,
   children,

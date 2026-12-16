@@ -15,7 +15,6 @@ import SegTabs from "@/components/SegTabs";
 import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import AiToolsWorkspace from "./AiToolsWorkspace";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   LLM_BUDGET_DETAIL_KEYS,
@@ -72,9 +71,9 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
 ];
 
 const SEARCH_SERVICE_GROUPS = [
-  { id: "keenable", title: "Keenable", description: "配置后优先尝试。", fields: ["keenable_api_key"] },
-  { id: "deepseek", title: "DeepSeek Search API", description: "Keenable 不可用时的下一项。", fields: ["deepseek_search_api_key"] },
-  { id: "tavily", title: "Tavily 或兼容接口", description: "使用自定义接口时，需同时填写地址和密钥。", fields: ["web_search_api_url", "tavily_api_key"] },
+  { id: "keenable", title: "1. Keenable", description: "填入搜索密钥后优先尝试。", fields: ["keenable_api_key"] },
+  { id: "deepseek", title: "2. DeepSeek Search API", description: "使用独立的搜索密钥，不是对话模型的密钥。", fields: ["deepseek_search_api_key"] },
+  { id: "tavily", title: "3. Tavily 或兼容接口", description: "地址和密钥都填了才会参与回退。", fields: ["web_search_api_url", "tavily_api_key"] },
 ] as const;
 
 const MEMORY_DETAIL_KEYS = LLM_MEMORY_DETAIL_KEYS.filter((key) => key !== "llm_embedding_api_backends");
@@ -138,6 +137,12 @@ export default function AiConfigDialogueSection() {
   });
 
   const toolsEnabled = toolsQ.data?.policy?.tools_enabled;
+  const searchTool = toolsQ.data?.items?.find((item) => item.name === "web.search");
+  const searchRuleBlocked = searchTool?.disabled_reason === "override_disabled"
+    || searchTool?.disabled_reason === "blacklisted"
+    || toolsQ.data?.policy?.blacklist?.includes("web.search");
+  const searchPolicy = toolsQ.isLoading ? "正在读取" : toolsEnabled === false ? "工具已关闭"
+    : searchRuleBlocked ? "搜索被调用规则禁用" : toolsEnabled === true ? "工具已开启" : "尚未确认";
 
   const chromeTrailing = useMemo(() => {
     if (contentPanel === "sources" || contentPanel === "tools") return null;
@@ -203,10 +208,10 @@ export default function AiConfigDialogueSection() {
         <AiLlmFieldPanel
           icon={MessagesSquare}
           title="会话"
-          lead="多轮上下文、过期与摘要。关闭后每句独立。"
+          lead="设置连续对话保留多少消息、何时过期，以及是否生成摘要。"
           masterKey="llm_session_enabled"
           masterLabel="启用会话"
-          disabledHint="会话已关；开启后可调窗口、TTL 与摘要。"
+          disabledHint="已关闭多轮会话。启用后可设置保留条数、有效时间和摘要。"
           detailKeys={LLM_SESSION_DETAIL_KEYS}
           savedMessage="会话配置已保存"
           showApplicationFeedback
@@ -221,7 +226,7 @@ export default function AiConfigDialogueSection() {
           <AiLlmFieldPanel
             icon={Brain}
             title="记忆检索与维护"
-            lead="向量负责按意思找记忆；自动记录和人物关系是独立配置。"
+            lead="向量检索可按意思找回记忆。自动记录和人物关系可分别开启。"
             masterKey="llm_memory_rag_enabled"
             masterLabel="回复时参考记忆"
             disabledHint="回复时不会通过这项设置检索记忆；已保存的记忆不会删除。"
@@ -243,7 +248,7 @@ export default function AiConfigDialogueSection() {
         <AiLlmFieldPanel
           icon={Gauge}
           title="上下文长度"
-          lead="单次 LLM 对话可注入的字符上限。0 表示不限制。"
+          lead="限制一次模型对话附带的上下文字符数。填 0 表示此项不限。"
           detailKeys={LLM_BUDGET_DETAIL_KEYS}
           savedMessage="上下文长度已保存"
           inlineSave={false}
@@ -273,28 +278,29 @@ export default function AiConfigDialogueSection() {
       {contentPanel === "search" ? (
         <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(13rem,17rem)]">
           <aside aria-label="搜索使用条件"
-            className="space-y-3 rounded-pallas-lg border border-pallas-border bg-pallas-muted/20 px-3.5 py-3 lg:col-start-2 lg:row-start-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-semibold">群聊工具权限</h3>
-              <Badge variant={toolsEnabled === true ? "success" : "outline"}>
-                {toolsEnabled === true ? "已开启" : toolsEnabled === false ? "已关闭" : "状态未知"}
-              </Badge>
+            className="space-y-3 rounded-pallas-lg border border-pallas-border px-3.5 py-3 lg:col-start-2 lg:row-start-1">
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold">群聊何时可以搜索</h3>
+              <p className="inline-flex items-center gap-1.5 text-sm font-medium">
+                <span aria-hidden="true" className={`size-1.5 rounded-full ${toolsEnabled === false || searchRuleBlocked ? "bg-destructive" : toolsEnabled === true ? "bg-emerald-500" : "bg-muted-foreground/55"}`} />
+                {searchPolicy}
+              </p>
+              <p className="text-xs leading-5 text-muted-foreground">
+                工具开启不代表每条消息都会搜索。查看
+                <Link className="mx-0.5 font-medium text-foreground underline underline-offset-2" to={aiConfigSectionPath("dialogue", "tools")}>工具与 MCP</Link>
+                的调用规则。搜索词会发送给外部服务。
+              </p>
             </div>
-            <p className="text-xs leading-5 text-muted-foreground">
-              群聊要能使用搜索，需先在
-              <Link className="mx-0.5 underline underline-offset-2" to={aiConfigSectionPath("dialogue", "form")}>对话策略</Link>
-              中允许调用工具。搜索词会发送给搜索服务。
-            </p>
             <div className="space-y-1 border-t border-pallas-border pt-3">
-              <h3 className="text-sm font-semibold">回退规则</h3>
-              <p className="text-xs leading-5 text-muted-foreground">Bot 按编号顺序尝试已配置且受当前版本支持的服务。顺序固定；这不会修改模型自带的联网设置。</p>
+              <h3 className="text-sm font-semibold">搜索服务顺序</h3>
+              <p className="text-xs leading-5 text-muted-foreground">按固定顺序尝试已配置的服务，失败后换下一项。这里设置的是 Bot 的搜索工具。</p>
             </div>
           </aside>
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
             <AiLlmFieldPanel
               icon={Search}
               title="搜索服务"
-              lead="按顺序配置接入服务，留空的服务不会参与回退。"
+              lead="填写要使用的服务配置。未配置的服务会被跳过。"
               detailKeys={LLM_WEB_SEARCH_KEYS}
               fieldGroups={SEARCH_SERVICE_GROUPS}
               savedMessage="搜索设置已保存"

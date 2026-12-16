@@ -392,7 +392,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                       placeholder="输入工具名，按回车添加"
                       variant="stacked"
                     />
-                    <p className="text-xs text-muted-foreground">留空不按工具名限制。模型最终能否调用，仍由「调用规则」决定。</p>
+                    <p className="text-xs text-muted-foreground">留空表示不限工具名，仍需符合「调用规则」才可调用。</p>
                   </div>
                   <div className="flex justify-end border-t pt-2">
                     <Button
@@ -430,7 +430,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
           placeholder="http://127.0.0.1:8765,http://10.0.0.2:9000"
           className="font-mono text-sm"
         />
-        <p className="text-xs text-muted-foreground">仅限远程传输。输入可信地址前缀，以逗号分隔；留空会拒绝所有 HTTP / SSE MCP。</p>
+        <p className="text-xs text-muted-foreground">只影响远程 MCP。用逗号分隔可信地址前缀；留空将拒绝所有 HTTP 或 SSE 连接。</p>
       </div>
 
     </section>

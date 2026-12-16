@@ -101,6 +101,7 @@ vi.mock("@/api/memoryGraphApi", async (importOriginal) => ({
 }));
 vi.mock("@/components/ai/MemoryForceGraph", () => ({
   default: () => <div data-testid="memory-force-graph" />,
+  memoryNodeKindLabel: (kind: string) => kind,
 }));
 vi.mock("@/components/ConsoleSetupGuard", () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
 vi.mock("@/layout/AppShell", () => ({ default: () => <Outlet /> }));
@@ -151,17 +152,27 @@ describe("GovernanceMemoryTab", () => {
   it("asks for a Bot before rendering memory controls", async () => {
     renderRoute("/ai/memory?scene=group_chat");
 
-    expect(await screen.findByText("请先选择 Bot QQ。", {}, { timeout: 5000 })).not.toBeNull();
+    expect(await screen.findByText("请先选择机器人。", {}, { timeout: 5000 })).not.toBeNull();
     expect(fetchMemoryGraphStats).not.toHaveBeenCalled();
   });
 
   it("uses global scope when only Bot is selected", async () => {
     renderRoute(botOnlyScope);
 
-    expect(await screen.findByText(/^全局作用域/)).not.toBeNull();
+    expect(await screen.findByText(/^全部群聊及全局记忆/)).not.toBeNull();
     await waitFor(() =>
       expect(fetchMemoryGraphStats).toHaveBeenCalledWith({ botId: 10001, groupId: null }),
     );
+  });
+
+  it("warns that clearing episodes without a group removes every group", async () => {
+    const user = userEvent.setup();
+    renderRoute(botOnlyScope);
+    await user.click(await screen.findByRole("button", { name: "数据维护" }));
+    await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(/包括所有群聊和全局记忆/)).toBeTruthy();
+    expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
   });
 
   it("opens the searchable memory list first and only loads the graph on demand", async () => {
@@ -226,7 +237,7 @@ describe("GovernanceMemoryTab", () => {
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText("清空群 20002的记忆条目？")).not.toBeNull();
+    expect(within(dialog).getByText("清空群 20002 的记忆条目？")).not.toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "确认清空" }));
     await waitFor(() =>
       expect(postConversationKernelMemoryClear).toHaveBeenCalledWith(
@@ -332,9 +343,31 @@ describe("GovernanceMemoryTab", () => {
     );
 
     await user.click(screen.getByRole("button", { name: "删除" }));
+    expect(postMemoryGraphEntityDelete).not.toHaveBeenCalled();
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "删除实体" }));
     await waitFor(() =>
       expect(postMemoryGraphEntityDelete).toHaveBeenCalledWith(
         { id: "e1", botId: 10001 },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("moves the current graph to trash only after scope confirmation", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    await user.click(await screen.findByRole("button", { name: "数据维护" }));
+    await user.click(screen.getByRole("tab", { name: "导入与导出" }));
+    await user.click(screen.getByRole("button", { name: "清空当前图谱" }));
+
+    expect(postMemoryGraphClear).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("alertdialog");
+    expect(within(dialog).getByText(/群 20002.*不会删除记忆条目/)).toBeTruthy();
+    await user.click(within(dialog).getByRole("button", { name: "移至回收站" }));
+    await waitFor(() =>
+      expect(postMemoryGraphClear).toHaveBeenCalledWith(
+        { botId: 10001, groupId: 20002, hard: false },
         expect.anything(),
       ),
     );
@@ -441,7 +474,7 @@ describe("GovernanceMemoryTab", () => {
       }),
     );
 
-    await user.type(screen.getByPlaceholderText("例如：少提考试"), "少提考试");
+    await user.type(screen.getByRole("textbox", { name: "不要做什么" }), "少提考试");
     await user.click(screen.getByRole("button", { name: "添加偏好" }));
     await waitFor(() =>
       expect(postConversationKernelMemoryPreference).toHaveBeenCalledWith(

@@ -239,10 +239,10 @@ export default function ConfigFieldRenderer({
             favorites={favorites}
             leadingOption={{
               value: BOT_ID_ANY,
-              label: <ChromeOptionLabel icon={Bot}>任选在线</ChromeOptionLabel>,
+              label: <ChromeOptionLabel icon={Bot}>由在线机器人处理</ChromeOptionLabel>,
               keywords: "任选在线 全部 0",
             }}
-            placeholder="任选在线"
+            placeholder="由在线机器人处理"
             ariaLabel={fieldDisplayTitle(field)}
             ariaDescribedBy={describedBy}
             title={
@@ -285,7 +285,7 @@ export default function ConfigFieldRenderer({
           onChange={(next) =>
             onValueChange(usesIdTags ? idTagsToJsonText(next) : tagsToJsonText(next))
           }
-          placeholder={usesIdTags ? "输入号码后回车添加…" : "添加标签后回车"}
+          placeholder={usesIdTags ? "输入号码后回车添加…" : "输入内容后按回车添加…"}
           inputMode={usesIdTags ? "numeric" : undefined}
           acceptPattern={usesIdTags ? /^\d+$/ : undefined}
         />

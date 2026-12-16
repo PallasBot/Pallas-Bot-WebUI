@@ -519,7 +519,7 @@ export default function FriendsGroupsPage() {
 
       <PageMasthead
         title="好友与群聊"
-        description="好友、群聊与申请审批。"
+        description="查看 Bot 的好友和群聊，处理加好友申请与入群请求。"
         responsiveActions
         actions={
           <>

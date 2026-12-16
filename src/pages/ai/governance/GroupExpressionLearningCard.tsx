@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search } from "lucide-react";
+import { ArrowLeft, Search } from "lucide-react";
 import {
   fetchLlmPersonaGroupStyle,
   fetchLlmPersonaSemanticStyleExamples,
@@ -9,6 +9,7 @@ import {
 import type {
   SemanticStyleGroupLearningData,
 } from "@/api/pallasTypes";
+import { Button } from "@/components/ui/button";
 import StateBlock from "@/components/StateBlock";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -80,9 +81,9 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
           </div>
           <div className="mt-1.5">
             {pattern.injectable ? (
-              <span className="text-xs text-muted-foreground">可注入</span>
+              <span className="text-xs text-muted-foreground">可供回复参考</span>
             ) : (
-              <span className="text-muted-foreground">未达注入门槛</span>
+              <span className="text-muted-foreground">暂不供回复参考</span>
             )}
           </div>
           {pattern.representative_triggers?.length ? (
@@ -106,9 +107,9 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
           </div>
           <div className="mt-1.5">
             {pattern.injectable ? (
-              <span className="text-xs text-muted-foreground">可注入</span>
+              <span className="text-xs text-muted-foreground">可供回复参考</span>
             ) : (
-              <span className="text-muted-foreground">未达注入门槛</span>
+              <span className="text-muted-foreground">暂不供回复参考</span>
             )}
           </div>
           {pattern.representative_triggers?.length ? (
@@ -125,8 +126,10 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
 export default function GroupExpressionLearningCard() {
   const actionsForSamples = useExpressionSampleActions();
   const [search, setSearch] = useState("");
-  const debouncedSearch = useDebouncedValue(search);
+  const debouncedSearch = useDebouncedValue(search.trim());
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const selectedButton = useRef<HTMLButtonElement | null>(null);
+  const backButton = useRef<HTMLButtonElement | null>(null);
 
   const groupsQuery = useQuery({
     queryKey: ["llm-persona-semantic-style-groups", debouncedSearch],
@@ -167,7 +170,8 @@ export default function GroupExpressionLearningCard() {
       )
     : allExamples;
   const visibleExamples = needle && matchedExamples.length ? matchedExamples : allExamples;
-  const styleView = groupStyleQuery.data ? groupExpressionView(groupStyleQuery.data) : null;
+  const profile = groupStyleQuery.data;
+  const styleView = profile?.aggregate && profile.reply_shape && profile.examples_summary ? groupExpressionView(profile) : null;
 
   return (
     <Card>
@@ -177,13 +181,14 @@ export default function GroupExpressionLearningCard() {
           <span className="text-xs text-muted-foreground">{groupsQuery.data ? `${num(groupsQuery.data.total)} 个群` : "跨群"}</span>
         </div>
         <CardDescription>
-          浏览各群已学到的表达策略、回复习惯与语义样本，可按群号、前句或接话搜索；单条样本支持编辑和删除。
+          从群列表进入，查看各群的接话策略、回复画像和表达样本。
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="relative max-w-md">
+        <div className={selected ? "relative hidden max-w-md lg:block" : "relative max-w-md"}>
           <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
+            type="search"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
             placeholder="搜索群号、Bot、前句/接话或策略"
@@ -191,6 +196,9 @@ export default function GroupExpressionLearningCard() {
             className="pl-8"
           />
         </div>
+        {!selected && groups.length > 0 ? (
+          <p className="text-xs text-muted-foreground" role="status">已载入 {groups.length} / {num(groupsQuery.data?.total)} 条群记录，最多 100 条。</p>
+        ) : null}
         <StateBlock
           loading={groupsQuery.isLoading}
           error={groupsQuery.error}
@@ -202,7 +210,7 @@ export default function GroupExpressionLearningCard() {
           }
         >
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-            <div className="space-y-2 lg:max-h-[38rem] lg:overflow-y-auto lg:pr-1" role="group" aria-label="群表达学习列表">
+            <div className={`overflow-hidden rounded-pallas-md border lg:block lg:max-h-[38rem] lg:overflow-y-auto ${selected ? "hidden" : ""}`} role="group" aria-label="群表达学习列表">
               {groups.map((item) => {
                 const key = groupScopeKey(item);
                 const active = key === selectedKey;
@@ -211,22 +219,29 @@ export default function GroupExpressionLearningCard() {
                     key={key}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => setSelectedKey(key)}
-                    className={`console-control w-full min-w-0 rounded-pallas-md border p-3 text-left transition-colors ${
+                    onClick={(event) => {
+                      selectedButton.current = event.currentTarget;
+                      setSelectedKey(key);
+                      requestAnimationFrame(() => {
+                        // The list stays visible on desktop; only hand focus off when it is hidden.
+                        if (backButton.current?.getClientRects().length) backButton.current.focus();
+                      });
+                    }}
+                    className={`console-control block w-full min-w-0 border-b border-l-2 px-3 py-2.5 text-left transition-colors last:border-b-0 ${
                       active
-                        ? "border-primary bg-primary/10"
-                        : "bg-pallas-muted/10 hover:bg-pallas-muted/20"
+                        ? "border-l-primary bg-primary/10"
+                        : "border-l-transparent hover:bg-muted/60"
                     }`}
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium">群 {item.group_id}</span>
-                      <span className="text-xs text-muted-foreground">样例 {num(item.sample_count)}</span>
+                      <span className="text-xs text-muted-foreground">样本 {num(item.sample_count)}</span>
                     </div>
                     <div className="mt-1 break-words text-xs text-muted-foreground">
                       Bot {item.bot_id} · {sceneLabel(item.scene)} · 更新 {fmtTime(item.updated_at)}
                     </div>
                     <div className="ai-growth-meta mt-2">
-                      <span className="text-xs text-muted-foreground">直接对 {num(item.direct_pair_count)}</span>
+                      <span className="text-xs text-muted-foreground">可直接参考 {num(item.direct_pair_count)}</span>
                       <span className="text-xs text-muted-foreground">策略 {item.behavior_strategies?.length ?? 0}</span>
                       <span className="text-xs text-muted-foreground">模式 {(item.behavior_patterns?.length ?? 0) + (item.continuation_patterns?.length ?? 0)}</span>
                     </div>
@@ -237,14 +252,19 @@ export default function GroupExpressionLearningCard() {
             <div className="min-w-0">
               {selected ? (
                 <div className="space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                  <Button size="sm" variant="ghost" icon={ArrowLeft} className="lg:hidden" ref={backButton} onClick={() => {
+                    setSelectedKey(null);
+                    requestAnimationFrame(() => selectedButton.current?.focus());
+                  }}>
+                    返回群列表
+                  </Button>
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-2">
                     <div className="min-w-0">
                       <h4 className="text-sm font-medium">群 {selected.group_id} · Bot {selected.bot_id}</h4>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {sceneLabel(selected.scene)} · 更新于 {fmtTime(selected.updated_at)}
                       </p>
                     </div>
-                    <span className="text-xs text-muted-foreground">{sceneLabel(selected.scene)}</span>
                   </div>
 
                   {selected.style_anchor ? (
@@ -265,7 +285,7 @@ export default function GroupExpressionLearningCard() {
                             <div className="flex flex-wrap items-center gap-1.5">
                               {strategy.scene ? <span className="text-xs text-muted-foreground">{strategy.scene}</span> : null}
                               {strategy.learning_type === "self_reflection" ? (
-                                <span className="text-xs text-muted-foreground">接话复盘</span>
+                                <span className="text-xs text-muted-foreground">牛牛复盘</span>
                               ) : (
                                 <span className="text-xs text-muted-foreground">真人接话</span>
                               )}
@@ -338,6 +358,8 @@ export default function GroupExpressionLearningCard() {
                         <span className="text-xs text-muted-foreground">
                           匹配 {matchedExamples.length} / {allExamples.length}
                         </span>
+                      ) : needle && allExamples.length ? (
+                        <span className="text-xs text-muted-foreground">近期样本未匹配，以下为该群最近样本。</span>
                       ) : null}
                     </div>
                     <StateBlock
@@ -355,9 +377,10 @@ export default function GroupExpressionLearningCard() {
                   </section>
                 </div>
               ) : (
-                <p className="rounded-pallas-md border border-dashed p-4 text-sm text-muted-foreground">
-                  选择左侧群，查看已学到的表达策略、回复习惯与语义样本。
-                </p>
+                <div className="hidden min-h-40 place-content-center rounded-pallas-md border border-dashed px-4 text-center lg:grid">
+                  <p className="text-sm font-medium">选择一个群</p>
+                  <p className="mt-1 text-xs text-muted-foreground">查看这个群的接话策略、回复画像和表达样本。</p>
+                </div>
               )}
             </div>
           </div>

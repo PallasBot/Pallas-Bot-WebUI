@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Clipboard, Eye, EyeOff, Play, RotateCcw, Save } from "lucide-react";
 import {
@@ -9,9 +9,9 @@ import {
   type PromptPreviewData,
   type PromptPreviewSection,
   type PromptSectionOverride,
-  type PromptTryData,
 } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
+import CopyIconButton from "@/components/CopyIconButton";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,9 @@ import { Textarea } from "@/components/ui/textarea";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 
+import PromptTrialResult from "./PromptTrialResult";
+
+const MAX_MESSAGE_LENGTH = 4000;
 const FIXED_SECTION_IDS = new Set(["injection_guard", "persona", "identity", "reply_shape", "turn_policy"]);
 type PipelinePanelId = "pipeline" | "assembled";
 
@@ -159,7 +162,7 @@ function PipelineStageNav({
               <span className="ai-governance-workbench__stage-index">{String(index + 1).padStart(2, "0")}</span>
               <span className="min-w-0 text-left">
                 <strong>{section.title}</strong>
-                <small>{draft?.mode === "disable" ? "已禁用" : included.has(section.id) ? "已注入" : "本地已移除"}</small>
+                <small>{draft?.mode === "disable" ? "已禁用" : !section.active ? "本轮未注入" : included.has(section.id) ? "已注入" : "本地已移除"}</small>
               </span>
             </button>
           );
@@ -176,7 +179,16 @@ export default function GovernancePipelineTab() {
   const [userId, setUserId] = useState("");
   const [queryText, setQueryText] = useState("");
   const [preview, setPreview] = useState<PromptPreviewData | null>(null);
-  const [tryResult, setTryResult] = useState<PromptTryData | null>(null);
+  const [previewInputs, setPreviewInputs] = useState<{ message: string; userId: number } | null>(null);
+  const dirtySections = useRef(new Set<string>());
+  const parsedUserId = Number(userId.trim());
+  const hasUserId = /^\d+$/.test(userId.trim()) && Number.isSafeInteger(parsedUserId) && parsedUserId > 0;
+  const normalizedUserId = hasUserId ? parsedUserId : 0;
+  const message = queryText.trim();
+  const messageLength = [...message].length;
+  const messageTooLong = messageLength > MAX_MESSAGE_LENGTH;
+  const previewNeedsRefresh = previewInputs != null
+    && (previewInputs.message !== message || previewInputs.userId !== normalizedUserId);
   const [included, setIncluded] = useState<Set<string>>(new Set());
   const [drafts, setDrafts] = useState<Record<string, PromptSectionOverride>>({});
   const [activeSectionId, setActiveSectionId] = useState("persona");
@@ -199,28 +211,34 @@ export default function GovernancePipelineTab() {
     if (!staticPreviewQ.data.sections.some((section) => section.id === activeSectionId && FIXED_SECTION_IDS.has(section.id))) {
       setActiveSectionId(staticPreviewQ.data.sections.find((section) => FIXED_SECTION_IDS.has(section.id))?.id ?? "persona");
     }
-    setDrafts(Object.fromEntries(staticPreviewQ.data.sections.map((section) => [
+    const sections = staticPreviewQ.data.sections;
+    setDrafts((current) => Object.fromEntries(sections.map((section) => [
       section.id,
-      overridesQ.data?.[section.id] ?? { mode: "replace", content: section.content },
+      (dirtySections.current.has(section.id) ? current[section.id] : undefined)
+        ?? overridesQ.data?.[section.id] ?? { mode: "replace", content: section.content },
     ])));
   }, [overridesQ.data, preview, staticPreviewQ.data]);
   const previewMut = useMutation({
-    mutationFn: () => {
+    mutationFn: ({ message, userId }: { message: string; userId: number }) => {
       if (!scope || scope.groupId == null) throw new Error("请先选择群号");
-      const parsedUserId = Number(userId);
-       if (!queryText.trim()) throw new Error("请输入一条模拟消息");
-       return fetchLlmPromptPreview({ botId: scope.botId, groupId: scope.groupId, userId: Number.isInteger(parsedUserId) && parsedUserId > 0 ? parsedUserId : 0, queryText: queryText.trim() });
+      if (!message) throw new Error("请输入一条模拟消息");
+      return fetchLlmPromptPreview({ botId: scope.botId, groupId: scope.groupId, userId, queryText: message });
     },
-    onSuccess: (data) => {
-       setPreview(data);
+    onSuccess: (data, inputs) => {
+      setPreview(data);
+      setPreviewInputs(inputs);
        setIncluded(new Set(data.sections.filter((section) => section.active).map((section) => section.id)));
        if (!data.sections.some((section) => section.id === activeSectionId && FIXED_SECTION_IDS.has(section.id))) {
          setActiveSectionId(data.sections.find((section) => FIXED_SECTION_IDS.has(section.id))?.id ?? "persona");
        }
-      setDrafts(Object.fromEntries(data.sections.map((section) => [
-        section.id,
-        overridesQ.data?.[section.id] ?? { mode: "replace", content: section.content },
-      ])));
+      setDrafts((current) => ({
+        ...current,
+        ...Object.fromEntries(data.sections.map((section) => [
+          section.id,
+          (dirtySections.current.has(section.id) ? current[section.id] : undefined)
+            ?? overridesQ.data?.[section.id] ?? { mode: "replace", content: section.content },
+        ])),
+      }));
     },
     onError: (error) => pushConsoleToast(axiosErrorDetail(error) || (error instanceof Error ? error.message : "预览失败"), "err"),
   });
@@ -234,8 +252,12 @@ export default function GovernancePipelineTab() {
         ...(current ?? {}),
         ...(data[variables.id] ? { [variables.id]: data[variables.id] } : { [variables.id]: variables.override }),
       }));
-      setDrafts((current) => ({ ...current, [variables.id]: data[variables.id] ?? variables.override }));
-      pushConsoleToast("Prompt 覆盖已保存", "ok");
+      setDrafts((current) => {
+        if (current[variables.id] !== variables.override && dirtySections.current.has(variables.id)) return current;
+        dirtySections.current.delete(variables.id);
+        return { ...current, [variables.id]: data[variables.id] ?? variables.override };
+      });
+      pushConsoleToast("提示词覆盖已保存", "ok");
     },
     onError: (error) => pushConsoleToast(axiosErrorDetail(error) || "保存覆盖失败", "err"),
   });
@@ -244,53 +266,64 @@ export default function GovernancePipelineTab() {
     [displayPreview, drafts, included],
   );
   const tryMut = useMutation({
-    mutationFn: () => {
+    retry: false,
+    mutationFn: ({ message, userId, prompt }: { message: string; userId: number; prompt: string; recalled: boolean }) => {
       if (!scope || scope.groupId == null) throw new Error("请先选择群号");
-      const parsedUserId = Number(userId);
-      const message = queryText.trim();
-      if (!Number.isInteger(parsedUserId) || parsedUserId < 1) throw new Error("请输入有效的用户 QQ");
-      if (!message) throw new Error("请输入一条消息");
-      if (!assembledPrompt) throw new Error("当前没有可发送的 Prompt 片段");
-      return tryLlmPrompt({
-        botId: scope.botId,
-        groupId: scope.groupId,
-        userId: parsedUserId,
-        systemPrompt: assembledPrompt,
-        queryText: message,
-      });
+      return tryLlmPrompt({ botId: scope.botId, groupId: scope.groupId, userId, systemPrompt: prompt, queryText: message });
     },
-    onSuccess: setTryResult,
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error) || (error instanceof Error ? error.message : "试答失败"), "err"),
   });
+  const trial = tryMut.variables;
+  const disabledReason = !groupReady ? "请先在上方选择群号。"
+    : !message ? "输入模拟消息后可刷新上下文或发起试答。"
+      : messageTooLong ? "模拟消息最多 4,000 个字符。"
+        : !hasUserId ? "试答需要填写纯数字用户 QQ。"
+          : previewMut.isPending ? "正在召回上下文，请稍候。"
+            : previewNeedsRefresh ? "消息或用户已改动，请先刷新上下文再试答。"
+              : !assembledPrompt ? "至少保留一个有内容的组装片段。"
+                : null;
 
   if (!botReady) return <p className="text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
   return (
     <div className="space-y-3">
       <Card className="ai-governance-preview-card">
-        <CardHeader className="ai-governance-preview-strip__heading">
-          <div>
-            <p className="ai-governance-workbench__eyebrow">Prompt inspector</p>
+        <CardHeader>
+          <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <CardTitle>本轮 Prompt 组装</CardTitle>
-            <CardDescription>用一条真实消息检查回复前的上下文和注入顺序。</CardDescription>
+            <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span aria-hidden="true" className={`size-1.5 rounded-full ${previewInputs && !previewNeedsRefresh ? "bg-emerald-500" : "bg-muted-foreground/55"}`} />
+              {!groupReady ? "请先在上方选择群号" : previewNeedsRefresh ? "消息有变，待重新召回" : previewInputs ? "已按消息召回" : "固定片段预览"}
+            </span>
           </div>
-          {!groupReady && <span className="ai-governance-preview-strip__hint">请先在上方选择群号</span>}
+          <CardDescription>先输入模拟消息，可选召回上下文，再调用模型试答。</CardDescription>
         </CardHeader>
         <CardContent className="ai-governance-preview-strip__controls">
           <label className="ai-governance-preview-strip__field ai-governance-preview-strip__field--user">
-            <span>用户 QQ</span>
-            <Input aria-label="用户 QQ" inputMode="numeric" placeholder="输入 QQ 号" value={userId} onChange={(event) => setUserId(event.target.value)} disabled={!groupReady} />
+            <span>用户 QQ <small className="text-muted-foreground">（试答必填）</small></span>
+            <Input aria-label="用户 QQ" inputMode="numeric" autoComplete="off" placeholder="输入 QQ 号" value={userId} onChange={(event) => setUserId(event.target.value)} disabled={!groupReady} aria-invalid={userId.trim() ? !hasUserId : undefined} />
           </label>
           <label className="ai-governance-preview-strip__field ai-governance-preview-strip__field--message">
             <span>模拟消息</span>
-            <Input aria-label="模拟消息" placeholder="例如：明天要不要一起打游戏？" value={queryText} onChange={(event) => setQueryText(event.target.value)} disabled={!groupReady} />
+            <Textarea aria-label="模拟消息" rows={2} className="min-h-14 resize-y" placeholder="例如：明天要不要一起打游戏？" value={queryText} onChange={(event) => setQueryText(event.target.value)} disabled={!groupReady} aria-invalid={messageTooLong || undefined} />
           </label>
           <div className="ai-governance-preview-strip__actions">
-            <Button type="button" aria-label="刷新本轮上下文" icon={RotateCcw} iconBusy={previewMut.isPending} disabled={!groupReady || previewMut.isPending} onClick={() => previewMut.mutate()}>刷新上下文</Button>
-            <Button type="button" aria-label="调用模型试答" variant="outline" icon={Play} iconBusy={tryMut.isPending} disabled={!groupReady || !queryText.trim() || !userId.trim() || !assembledPrompt || tryMut.isPending} onClick={() => tryMut.mutate()}>试答</Button>
-            {preview && <Button type="button" variant="ghost" size="icon" aria-label="清除预览" icon={EyeOff} onClick={() => { setPreview(null); setIncluded(new Set()); }} />}
+            <Button type="button" aria-label="刷新本轮上下文" variant={previewNeedsRefresh ? "default" : "outline"} icon={RotateCcw} iconBusy={previewMut.isPending} disabled={!groupReady || !message || messageTooLong || previewMut.isPending || tryMut.isPending} onClick={() => previewMut.mutate({ message, userId: normalizedUserId })}>刷新上下文</Button>
+            <Button type="button" aria-label="调用模型试答" aria-describedby="ai-prompt-trial-guidance" icon={Play} iconBusy={tryMut.isPending} disabled={disabledReason != null || tryMut.isPending} onClick={() => {
+              if (disabledReason != null || tryMut.isPending) return;
+              tryMut.mutate({ message, userId: normalizedUserId, prompt: assembledPrompt, recalled: previewInputs != null });
+            }}>{tryMut.isPending ? "试答中…" : tryMut.isError ? "重新试答" : "调用模型试答"}</Button>
+            {preview && <Button type="button" variant="ghost" size="icon" aria-label="返回固定片段预览" disabled={previewMut.isPending || tryMut.isPending} title="返回固定片段预览" icon={EyeOff} onClick={() => { setPreview(null); setPreviewInputs(null); setIncluded(new Set()); }} />}
           </div>
+          <p id="ai-prompt-trial-guidance" className="col-span-full text-xs leading-relaxed text-muted-foreground">
+            {disabledReason ?? (previewInputs ? "使用已召回的上下文和当前组装内容。" : "未刷新上下文时，只测试固定片段。")}
+            {" "}试答会调用模型并可能产生费用，不会运行工具或发送到群聊。
+          </p>
         </CardContent>
       </Card>
+      {trial && (
+        <PromptTrialResult message={trial.message} recalled={trial.recalled}
+          outdated={trial.message !== message || trial.userId !== normalizedUserId || trial.prompt !== assembledPrompt || trial.recalled !== (previewInputs != null)}
+          pending={tryMut.isPending} result={tryMut.data} error={tryMut.error} />
+      )}
       {groupReady && !displayPreview && (staticPreviewQ.isLoading || staticPreviewQ.error) && (
         <StateBlock
           loading={staticPreviewQ.isLoading}
@@ -342,8 +375,21 @@ export default function GovernancePipelineTab() {
               <main className="ai-governance-workbench__assembled-panel">
                 <Card className="ai-governance-prompt-result-card ai-governance-inspector">
                   <CardHeader className="ai-governance-inspector__heading">
-                    <div><span>ASSEMBLED PROMPT</span><CardTitle>当前组装结果</CardTitle><CardDescription>移除片段只影响本地预览，不会改变实际配置。</CardDescription></div>
-                    <Button type="button" size="icon" variant="ghost" aria-label="复制组装结果" icon={Clipboard} onClick={async () => { await navigator.clipboard?.writeText(assembledPrompt); pushConsoleToast("已复制组装结果", "ok"); }} />
+                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>移除片段只影响本地预览，不会改变实际配置。</CardDescription></div>
+                    <CopyIconButton
+                      label="复制组装结果"
+                      disabled={!assembledPrompt}
+                      onClick={async () => {
+                        try {
+                          if (!navigator.clipboard) throw new Error("剪贴板不可用");
+                          await navigator.clipboard.writeText(assembledPrompt);
+                          return true;
+                        } catch {
+                          pushConsoleToast("复制失败，可手动选中文字", "err");
+                          return false;
+                        }
+                      }}
+                    />
                   </CardHeader>
                   <CardContent><pre className="ai-governance-prompt-result">{assembledPrompt || "没有选择任何已注入片段。"}</pre></CardContent>
                 </Card>
@@ -374,18 +420,21 @@ export default function GovernancePipelineTab() {
                   included={included.has(activeSection.id)}
                   draft={drafts[activeSection.id] ?? { mode: "replace", content: activeSection.content }}
                   saving={overrideMut.isPending && overrideMut.variables?.id === activeSection.id}
-                  onDraftChange={(draft) => setDrafts((current) => ({ ...current, [activeSection.id]: draft }))}
+                  onDraftChange={(draft) => {
+                    dirtySections.current.add(activeSection.id);
+                    setDrafts((current) => ({ ...current, [activeSection.id]: draft }));
+                  }}
                   onSave={() => overrideMut.mutate({ id: activeSection.id, override: drafts[activeSection.id] ?? { mode: "replace", content: activeSection.content } })}
                   onToggle={() => setIncluded((current) => { const next = new Set(current); if (next.has(activeSection.id)) next.delete(activeSection.id); else next.add(activeSection.id); return next; })}
                   dynamic={false}
                 />
-                ) : <p className="text-sm text-muted-foreground">当前没有可编辑的固定注入片段。</p>}</CardContent>
+                ) : <p className="text-sm text-muted-foreground">当前没有可编辑的固定提示词片段。</p>}</CardContent>
               </Card>
               {dynamicSections.length > 0 && (
                 <Card className="ai-governance-workbench__dynamic">
                   <CardHeader className="ai-governance-workbench__dynamic-heading">
                     <div><CardTitle>本轮上下文</CardTitle><CardDescription>动态片段只随本轮消息召回，不占用固定阶段。</CardDescription></div>
-                    {queryText.trim() && <Badge variant="outline">已按消息刷新</Badge>}
+                    {previewInputs && <Badge variant="outline">{previewNeedsRefresh ? "上次召回结果" : "已按消息刷新"}</Badge>}
                   </CardHeader>
                   <CardContent className="ai-governance-workbench__dynamic-list">
                     {dynamicSections.map((section) => (
@@ -397,19 +446,6 @@ export default function GovernancePipelineTab() {
                   </CardContent>
                 </Card>
               )}
-              {tryResult && <section className="ai-governance-workbench__preview">
-                <div className="ai-governance-workbench__preview-heading">
-                  <div><p className="ai-governance-workbench__eyebrow">Model response</p><h3>模型试答</h3></div>
-                  <p>试答只用于检查当前 Prompt，不会发送到群聊。</p>
-                </div>
-                <Card className="ai-governance-prompt-try-card ai-governance-inspector">
-                  <CardHeader className="ai-governance-inspector__heading"><div><span>MODEL RESPONSE</span><CardTitle>模型试答</CardTitle></div><Badge variant="info">测试调用</Badge></CardHeader>
-                  <CardContent><div className="ai-governance-inspector__meta">{tryResult.model || "未返回模型"} · {tryResult.elapsed_ms} ms</div>
-                    <pre className="ai-governance-prompt-try-result">{tryResult.text || "模型未返回文本。"}</pre>
-                  </CardContent>
-                </Card>
-              </section>
-              }
             </main>
             )}
           </div>

@@ -129,7 +129,7 @@ export function IntentPreviewBox() {
           <p>
             命中域：
             <span className="text-pallas-foreground">
-              {(preview.domains || []).join(", ") || (preview.selective_empty ? "（空，不注入工具）" : "—")}
+              {(preview.domains || []).join(", ") || (preview.selective_empty ? "不向模型提供工具" : "—")}
             </span>
           </p>
           {(preview.structure_domains || []).length ? (
@@ -175,17 +175,17 @@ function ToolOverrideEditor({
   return (
     <div className="mt-2 space-y-2 rounded-[var(--radius-control,8px)] border border-dashed bg-pallas-muted/20 p-2.5">
       <div className="space-y-1">
-        <label className="text-[11px] text-muted-foreground">描述覆盖（留空保持原描述）</label>
+        <label className="text-[11px] text-muted-foreground">自定义工具说明（留空则使用原说明）</label>
         <Input
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="可选：自定义交给模型看的工具说明"
+          placeholder="可选：填写模型应怎样理解这个工具"
           className="h-8 text-xs"
           title={row.description || undefined}
         />
       </div>
       <div className="space-y-1">
-        <label className="text-[11px] text-muted-foreground">触发说法（逗号分隔，留空则恢复声明默认）</label>
+        <label className="text-[11px] text-muted-foreground">触发说法（用逗号分隔，留空则使用工具默认的说法）</label>
         <Input
           value={hintsText}
           onChange={(e) => setHintsText(e.target.value)}
@@ -280,7 +280,7 @@ export default function LlmToolsTable({
         </div>
       </div>
       <p className="text-xs text-muted-foreground">这里显示注册和配置状态。是否能在具体对话中调用，还取决于当轮内容、权限和确认规则。</p>
-      {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源暂无已注册工具。</p>}
+      {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源还没有注册工具。</p>}
 
       <ul className="hidden max-[560px]:flex max-[560px]:flex-col max-[560px]:gap-2.5" aria-label="工具列表">
         {rows.map((row) => (

@@ -35,9 +35,9 @@ const DEFAULT_CAPABILITIES: SharingGroupCapability[] = [
 ];
 
 const CAPABILITY_HINTS: Record<string, string> = {
-  corpus: "互通组模式下，接话答题可合并组内其他群来源的语料。",
-  jargon: "命中时合并组内其他群的黑话词条释义。",
-  memory: "对话检索可合并组内其他群的同 Bot 群级群记忆。",
+  corpus: "接话时可参考组内其他群的语料。",
+  jargon: "匹配黑话时可读取组内其他群的词条。",
+  memory: "同一 Bot 可在组内其他群查找群记忆。",
 };
 
 type GroupFormState = {
@@ -239,7 +239,7 @@ export default function SharingGroupsPanel() {
             <div className="min-w-0 space-y-1.5">
               <CardTitle className="text-base">互通组管理</CardTitle>
               <CardDescription>
-                把多个 QQ 群组成互通组，按能力共享接话语料、黑话或群记忆；只合并当前群直接所属且开启对应能力的成员范围，不沿其他组传递扩展。
+                按项选择哪些内容可被组内其他群读取。共享只在同组成员间生效，不经其他互通组继续传递。
               </CardDescription>
             </div>
             <Button size="sm" icon={Plus} onClick={openCreate}>
@@ -247,26 +247,31 @@ export default function SharingGroupsPanel() {
             </Button>
           </div>
         </CardHeader>
-        <CardContent>
+        <CardContent className="px-3 sm:px-5">
+          {!groupsQuery.isError && groups.length > 0 ? (
+            <p className="mb-2 text-xs text-muted-foreground" role="status">
+              {groups.length} 个互通组 · {groups.filter((group) => group.enabled).length} 个已启用
+            </p>
+          ) : null}
           <StateBlock
             loading={groupsQuery.isLoading}
             error={groupsQuery.error}
             empty={!groups.length}
-            emptyText="暂无互通组。"
+            emptyText="还没有互通组。新建后指定成员群，再按需开启共享内容。"
           >
-            <div className="grid gap-3 xl:grid-cols-2">
+            <div className="divide-y overflow-hidden rounded-pallas-md border" role="list" aria-label="互通组列表">
               {groups.map((group) => {
                 const enabledCapabilities = capabilities.filter((item) => group.capabilities?.[item.id]);
                 return (
-                  <article key={group.group_id} className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3">
+                  <article role="listitem" key={group.group_id} className="min-w-0 px-3 py-3 sm:px-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <span
                         className="inline-block size-3 shrink-0 rounded-full border"
                         style={{ backgroundColor: group.color || "#39845A" }}
                         aria-hidden="true"
                       />
-                      <h4 className="min-w-0 break-words text-sm font-semibold">{group.name}</h4>
-                      <Badge variant={group.enabled ? "success" : "muted"}>{group.enabled ? "启用" : "已停用"}</Badge>
+                      <h4 className="min-w-0 break-all text-sm font-semibold">{group.name}</h4>
+                      <Badge variant={group.enabled ? "success" : "muted"}>{group.enabled ? "已启用" : "已停用"}</Badge>
                       <span className="ml-auto text-xs text-muted-foreground">更新 {fmtTime(group.updated_at)}</span>
                     </div>
                     {group.note ? (
@@ -275,7 +280,7 @@ export default function SharingGroupsPanel() {
                       </p>
                     ) : null}
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">成员群</span>
+                      <span className="text-xs text-muted-foreground">成员群 · {group.member_group_ids.length}</span>
                       {group.member_group_ids.length ? (
                         group.member_group_ids.map((member) => (
                           <Badge key={member} variant="outline">
@@ -287,7 +292,7 @@ export default function SharingGroupsPanel() {
                       )}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs text-muted-foreground">共享能力</span>
+                      <span className="text-xs text-muted-foreground">{group.enabled ? "共享内容" : "已配置，当前不共享"}</span>
                       {enabledCapabilities.length ? (
                         enabledCapabilities.map((item) => (
                           <Badge key={item.id} variant="secondary">
@@ -298,13 +303,14 @@ export default function SharingGroupsPanel() {
                         <span className="text-xs text-muted-foreground">未开启共享能力</span>
                       )}
                     </div>
-                    <div className="mt-3 flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label={`${group.name}操作`}>
                       <Button size="sm" variant="outline" icon={Pencil} onClick={() => openEdit(group)}>
                         编辑
                       </Button>
                       <Button
                         size="sm"
-                        variant="destructive"
+                        variant="ghost"
+                        className="text-destructive hover:text-destructive"
                         icon={Trash2}
                         disabled={deleteMutation.isPending}
                         onClick={() => void removeGroup(group)}
@@ -334,7 +340,7 @@ export default function SharingGroupsPanel() {
           <DialogHeader>
             <DialogTitle>{editing ? "编辑互通组" : "新建互通组"}</DialogTitle>
             <DialogDescription>
-              成员群必须为正整数 QQ 群号，可用逗号或换行分隔；停用或关闭能力只停止共享读取，不会删除原有数据。
+              停用互通组或关闭某项共享只会停止跨群读取，不会删除原有数据。
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -383,7 +389,9 @@ export default function SharingGroupsPanel() {
                 onChange={(event) => setForm((prev) => ({ ...prev, members: event.target.value }))}
                 disabled={submitting}
                 placeholder="10001, 10002"
+                aria-describedby="sharing-group-members-hint"
               />
+              <p id="sharing-group-members-hint" className="text-xs text-muted-foreground">填写 QQ 群号，用逗号或换行分隔。</p>
             </div>
             <div className="flex min-h-9 items-center justify-between gap-3 rounded-pallas-md border px-3 py-2">
               <div className="min-w-0">
@@ -397,8 +405,8 @@ export default function SharingGroupsPanel() {
                 disabled={submitting}
               />
             </div>
-            <div className="space-y-2">
-              <div className="text-sm font-medium">共享能力</div>
+            <fieldset className="space-y-2">
+              <legend className="mb-2 text-sm font-medium">共享内容</legend>
               {capabilities.map((item) => (
                 <div
                   key={item.id}
@@ -421,7 +429,7 @@ export default function SharingGroupsPanel() {
                   />
                 </div>
               ))}
-            </div>
+            </fieldset>
             {formError ? (
               <p className="text-sm text-destructive" role="alert">
                 {formError}

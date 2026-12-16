@@ -96,13 +96,13 @@ describe("GovernancePeopleTab", () => {
 
     renderRoute(fullScope);
 
-    await screen.findByText("还没有人物事实。");
+    await screen.findByText("还没有人物资料。");
     await user.click(screen.getByRole("combobox", { name: "用户 QQ" }));
     const searchInput = await screen.findByPlaceholderText("搜索好友昵称 / QQ…");
     await user.type(searchInput, "90003{Enter}");
     const contentInput = await screen.findByPlaceholderText("例如：希望被叫作小明");
     await user.type(contentInput, "喜欢被叫大佬");
-    await user.click(screen.getByRole("button", { name: "写入" }));
+    await user.click(screen.getByRole("button", { name: "添加人物资料" }));
 
     await waitFor(() => {
       expect(apiMocks.saveAgentPersonFact).toHaveBeenCalledWith({
@@ -117,7 +117,7 @@ describe("GovernancePeopleTab", () => {
   it("does not show the disconnected observations queue", async () => {
     renderRoute(fullScope);
 
-    expect(await screen.findByText("人物事实")).not.toBeNull();
+    expect(await screen.findByText("人物资料")).not.toBeNull();
     expect(screen.queryByText("待整理观察")).toBeNull();
   });
 
@@ -134,14 +134,16 @@ describe("GovernancePeopleTab", () => {
     expect(await screen.findByText("老朋友")).not.toBeNull();
     expect(screen.getByText("朋友")).not.toBeNull();
 
-    const affinityInput = screen.getByRole("spinbutton", { name: "" });
+    const affinityInput = screen.getByRole("spinbutton", { name: "QQ 90001 的好感度" });
     await user.type(affinityInput, "0.8");
-    await user.click(screen.getByRole("button", { name: "保存" }));
+    await user.click(screen.getByRole("button", { name: "保存好感度" }));
     await waitFor(() => {
       expect(apiMocks.postConversationKernelRelationshipNoteSetAffinity).toHaveBeenCalled();
     });
 
-    await user.click(screen.getByRole("button", { name: "删除" }));
+    await user.click(screen.getByRole("button", { name: /^删除$/ }));
+    expect(apiMocks.postConversationKernelRelationshipNoteDelete).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "确认删除" }));
     await waitFor(() => {
       expect(apiMocks.postConversationKernelRelationshipNoteDelete).toHaveBeenCalledWith({
         id: 1,

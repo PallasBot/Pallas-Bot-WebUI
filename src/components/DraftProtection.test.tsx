@@ -102,7 +102,7 @@ it("does not block in-place filters; cancel preserves draft and URL, confirm nav
   await user.click(screen.getByRole("link", { name: "leave" }));
   const confirm = await screen.findByRole("alertdialog");
   expect(confirm.querySelector("h2")?.textContent).toBe("有未保存的配置草稿");
-  expect(confirm.textContent).toContain("离开将丢弃尚未保存的更改。");
+  expect(confirm.textContent).toContain("离开后，未保存的修改会丢失。");
   expect(screen.getByRole("button", { name: "取消" })).not.toBeNull();
   expect(screen.getByRole("button", { name: "离开页面" })).not.toBeNull();
   expect(router.state.location.pathname).toBe("/edit");

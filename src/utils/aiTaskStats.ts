@@ -875,12 +875,13 @@ export function dailyAiSuccessTrend(
   rows: LlmTaskStatsHistoryRow[] | undefined,
   start: string,
   end: string,
+  includeProviderAttempts = true,
 ): DailySuccessPoint[] {
   const out: DailySuccessPoint[] = [];
   for (const row of rows ?? []) {
     const date = String(row.date || "").slice(0, 10);
     if (!date || date < start || date > end) continue;
-    const { ok, fail } = aiOutcomesFromSlice(row.ai ?? null);
+    const { ok, fail } = aiOutcomesFromSlice(row.ai ?? null, includeProviderAttempts);
     const total = ok + fail;
     out.push({
       date,

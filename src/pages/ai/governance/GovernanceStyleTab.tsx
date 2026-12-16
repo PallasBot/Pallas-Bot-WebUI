@@ -114,7 +114,7 @@ function DistList({ slices }: { slices: DistSlice[] }) {
     <div className="space-y-1.5">
       {slices.map((slice) => (
         <div key={slice.label} className="flex items-center gap-2 text-sm">
-          <span className="w-14 shrink-0 truncate text-muted-foreground" title={slice.label}>
+          <span className="w-[min(35%,7rem)] shrink-0 break-words text-muted-foreground">
             {slice.label}
           </span>
           <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-pallas-muted">
@@ -448,18 +448,29 @@ function GroupExpressionViewCard({
     : "";
   return (
     <div className="space-y-3">
-      <div className="rounded-pallas-md border bg-pallas-muted/20 p-3 text-sm leading-6">
-        <p>
-          当前群的回复倾向<strong>{data.summary.length}</strong>，{data.summary.rhythm}；{data.summary.sample}。
-          这些内容会作为措辞参考，不会覆盖 Bot 人设和本轮回复策略。
+      <div className="rounded-pallas-md border px-3 py-3 sm:px-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <h4 className="text-sm font-semibold">本群回复倾向</h4>
+          <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
+        </div>
+        <dl className="mt-2 grid gap-2 sm:grid-cols-3">
+          {[
+            ["回复长度", data.summary.length],
+            ["回复节奏", data.summary.rhythm],
+            ["整理进度", data.summary.sample],
+          ].map(([label, value]) => (
+            <div key={label} className="min-w-0 rounded-pallas-sm bg-muted/55 px-3 py-2">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="mt-1 break-words text-sm font-medium">{value}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论。" : "这些倾向只作为措辞参考，不会覆盖 Bot 人设和本轮回复策略。"}
         </p>
-        {data.lowSample ? <p className="mt-1 text-xs text-muted-foreground">样本较少，画像仅供参考。</p> : null}
       </div>
       <details className="rounded-pallas-md border px-3 py-2 text-sm">
         <summary className="cursor-pointer select-none font-medium">查看整理依据</summary>
-        <p className="mt-2 text-xs text-muted-foreground">
-          统计窗口：近 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}
-        </p>
         <div className="mt-3 grid gap-3 lg:grid-cols-2">
           <section className="space-y-2 rounded-pallas-md bg-pallas-muted/20 p-3" aria-label="样本与活跃">
             <h4 className="text-sm font-medium">样本与活跃</h4>
@@ -552,7 +563,7 @@ function StickerLabelCard({
           {num(jobs.pending) > 0 ? <Badge variant="pending">待处理 {fmtInt(jobs.pending)}</Badge> : null}
           {num(jobs.failed) > 0 ? <Badge variant="destructive">失败 {fmtInt(jobs.failed)}</Badge> : null}
           {data.label_circuit_open ? <Badge variant="warn">标签熔断中</Badge> : null}
-          {data.lazy_labels_paused ? <span className="text-xs text-muted-foreground">懒标注已暂停</span> : null}
+          {data.lazy_labels_paused ? <span className="text-xs text-muted-foreground">按需标注已暂停</span> : null}
           {!hasIssue ? <span className="text-xs text-muted-foreground">无低置信、待处理与失败任务</span> : null}
         </div>
       </div>
@@ -589,10 +600,10 @@ function StickerLabelCard({
       </details>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy} onClick={() => onManage({ action: "requeue" })}>
-          重排陈旧标签
+          重新处理陈旧标签
         </Button>
         <Button size="sm" variant={data.lazy_labels_paused ? "default" : "outline"} icon={Ban} disabled={busy} onClick={() => onManage({ action: "pause", paused: !data.lazy_labels_paused })}>
-          {data.lazy_labels_paused ? "恢复懒标注" : "暂停懒标注"}
+          {data.lazy_labels_paused ? "恢复按需标注" : "暂停按需标注"}
         </Button>
       </div>
       {jobs.recent_errors?.length ? (
@@ -747,7 +758,7 @@ export default function GovernanceStyleTab() {
   });
   const semanticQ = useQuery({
     queryKey: ["llm-repeater-semantic-style", bot, group],
-    enabled: botReady && groupReady,
+    enabled: groupReady && (view === "results" || view === "profile" || view === "settings"),
     queryFn: () => fetchLlmRepeaterSemanticStyle({ botId: bot, groupId: group as number, scene: "group_chat" }),
   });
   const groupGovernanceQ = useQuery({
@@ -757,7 +768,7 @@ export default function GovernanceStyleTab() {
   });
   const stickerLabelQ = useQuery({
     queryKey: ["llm-sticker-label-overview"],
-    enabled: botReady && maintenance,
+    enabled: maintenance,
     queryFn: () => fetchLlmStickerLabelOverview(),
   });
   const exportQ = useQuery({
@@ -889,7 +900,7 @@ export default function GovernanceStyleTab() {
     <section aria-label="学习范围">
       <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
         <AiGovernanceScopeFields />
-        {groupReady && view !== "jargon" ? (
+        {groupReady && (view === "results" || view === "profile" || view === "settings") ? (
           <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
             <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
               pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
@@ -926,11 +937,11 @@ export default function GovernanceStyleTab() {
           <Card className="shadow-none">
             <CardHeader>
               <CardTitle className="text-base">回复习惯画像</CardTitle>
-              <CardDescription>查看牛牛从所选群聊里归纳出的回复长度、节奏和措辞习惯。</CardDescription>
+              <CardDescription>查看牛牛从所选群聊归纳出的回复长度、节奏和措辞习惯。</CardDescription>
             </CardHeader>
             <CardContent>
               {!groupReady ? <AiScopeHint>请选择 Bot 和群号，再查看本群的回复画像。</AiScopeHint> : (
-                <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无完整画像数据。">
+                <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="本群暂未形成完整画像，可先到「表达样本」查看已整理的接话。">
                   {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)} /> : null}
                 </StateBlock>
               )}
@@ -941,7 +952,7 @@ export default function GovernanceStyleTab() {
           {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置。</AiScopeHint> : (
             <div className="grid gap-4 xl:grid-cols-2">
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
-                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">统计回复长度、节奏和习惯。</p></div>
+                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">控制是否统计本群回复习惯，以及是否在回复时参考画像。</p></div>
                 <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
                   <GroupStyleControls
                     data={groupGovernanceQ.data}
@@ -954,7 +965,7 @@ export default function GovernanceStyleTab() {
                 </StateBlock>
               </section>
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
-                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">学习不同场景下适合怎么接话。</p></div>
+                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">控制是否学习新的接话样本，以及是否在回复时参考样本。</p></div>
                 <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
                   <SemanticStyleControls
                     data={semanticQ.data}
@@ -979,58 +990,58 @@ export default function GovernanceStyleTab() {
           <SharingGroupsPanel />
         </TabsContent>
         <TabsContent value="maintenance" className="mt-3 space-y-3">
-          <p className="text-sm text-muted-foreground">全局表情标签、Bot 场景例子和人设不属于本群学习成果，在这里单独维护。</p>
-          {!botReady ? <AiScopeHint>请先在顶部工具条选择 Bot。</AiScopeHint> : <>
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="text-base">全局表情标签</CardTitle>
-                  <Badge variant="outline">全局</Badge>
-                </div>
-                <CardDescription>跨群缓存统计；不随当前 Bot 或群范围变化。</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error}>
-                  {stickerLabelQ.data ? (
-                    <StickerLabelCard
-                      data={stickerLabelQ.data}
-                      busy={stickerLabelMut.isPending}
-                      onManage={(action) => void stickerLabelMut.mutate(action)}
-                    />
-                  ) : null}
-                </StateBlock>
-              </CardContent>
-            </Card>
-
-            <SceneDialogueExamplesCard botId={botReady ? bot : null} defaultOpen={false} />
-
-            <Card>
-              <CardHeader>
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0 space-y-1.5">
-                    <CardTitle className="text-base">人设导出</CardTitle>
-                    <CardDescription>编译后发给模型的人设文本，需填写 Bot QQ。</CardDescription>
+          <p className="text-sm text-muted-foreground">表情标签全局共用；对话示例与人设导出按 Bot 管理。</p>
+          <Card>
+            <CardHeader>
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle className="text-base">全局表情标签</CardTitle>
+                <Badge variant="outline">不随 Bot 切换</Badge>
+              </div>
+              <CardDescription>查看表情缓存状态，必要时将陈旧标签加入处理队列。</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <StateBlock loading={stickerLabelQ.isLoading} error={stickerLabelQ.error} empty={!stickerLabelQ.data}
+                emptyText="暂无表情标签数据。">
+                {stickerLabelQ.data ? (
+                  <StickerLabelCard
+                    data={stickerLabelQ.data}
+                    busy={stickerLabelMut.isPending}
+                    onManage={(action) => void stickerLabelMut.mutate(action)}
+                  />
+                ) : null}
+              </StateBlock>
+            </CardContent>
+          </Card>
+          {!botReady ? <AiScopeHint>选择 Bot 后可编辑对话示例或导出人设。</AiScopeHint> : (
+            <section className="space-y-3" aria-label="当前 Bot 维护">
+              <SceneDialogueExamplesCard botId={bot} defaultOpen={false} />
+              <Card>
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-1.5">
+                      <CardTitle className="text-base">人设导出</CardTitle>
+                      <CardDescription>预览所选 Bot 发给模型的人设文本；指定群号时纳入该群覆盖。</CardDescription>
+                    </div>
+                    <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
                   </div>
-                  <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
-                </div>
-              </CardHeader>
-              {exportOpen ? (
-                <CardContent>
-                  <StateBlock loading={exportQ.isLoading && botReady} error={exportQ.error}>
-                    <ExportCard
-                      data={asRecord(exportQ.data) ?? undefined}
-                      botReady={botReady}
-                      plainText={plainText}
-                      setPlainText={setPlainText}
-                      loading={exportQ.isFetching}
-                      onReload={() => void exportQ.refetch()}
-                    />
-                  </StateBlock>
-                </CardContent>
-              ) : null}
-            </Card>
-
-          </>}
+                </CardHeader>
+                {exportOpen ? (
+                  <CardContent>
+                    <StateBlock loading={exportQ.isLoading} error={exportQ.error}>
+                      <ExportCard
+                        data={asRecord(exportQ.data) ?? undefined}
+                        botReady={botReady}
+                        plainText={plainText}
+                        setPlainText={setPlainText}
+                        loading={exportQ.isFetching}
+                        onReload={() => void exportQ.refetch()}
+                      />
+                    </StateBlock>
+                  </CardContent>
+                ) : null}
+              </Card>
+            </section>
+          )}
         </TabsContent>
       </SegTabs>
 

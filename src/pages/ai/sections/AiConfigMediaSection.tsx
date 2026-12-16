@@ -101,7 +101,7 @@ function AiRuntimeNotReadyBlock({
   return (
     <div className="space-y-3">
       <ConsoleHint>
-        媒体服务还没就绪。请先到「媒体服务」完成安装与启动，确认健康后再回来操作。
+        请先在「媒体服务」完成安装和启动，等服务可用后再回来操作。
       </ConsoleHint>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={ArrowRight} iconMotion="forward" onClick={onGoService}>前往媒体服务</Button>
@@ -124,7 +124,7 @@ const SELECT_OPTIONS: Array<{ value: SelectPanel; label: string; icon: LucideIco
   { value: "assets", label: "媒体资产", icon: HardDrive, lead: "下载唱歌 / 语音所需的模型与素材。" },
   { value: "sing", label: "唱歌", icon: Music2, lead: "默认音色与音频映射。" },
   { value: "tts", label: "牛牛说", icon: AudioLines, lead: "默认音色、语种与中译日。" },
-  { value: "draw", label: "画画", icon: Palette, lead: "画画网关；其它项在插件配置。" },
+  { value: "draw", label: "画画", icon: Palette, lead: "设置画画网关，其他选项在插件配置里。" },
   { value: "ncm", label: "网易云", icon: Cloud, lead: "短信登录与会话状态。" },
 ];
 
@@ -178,7 +178,7 @@ const PANEL_SET = new Set<string>([
 const INSTALL_SWITCHES = [
   {
     label: "使用 GPU",
-    hint: "唱歌/TTS 装 NVIDIA torch；与 Ollama 无关。",
+    hint: "为唱歌和语音合成安装支持 NVIDIA GPU 的 PyTorch，不影响 Ollama。",
     key: "useGpu" as const,
   },
   {
@@ -431,9 +431,9 @@ export default function AiConfigMediaSection() {
     mutationFn: postAiExtensionTest,
     onSuccess: (r) => {
       if (r.ok) {
-        notifyOk(r.status_code != null ? `连通性 OK (HTTP ${r.status_code})` : "连通性 OK");
+        notifyOk(r.status_code != null ? `连接成功 (HTTP ${r.status_code})` : "连接成功");
       } else {
-        notifyErr(r.error || "不可达");
+        notifyErr(r.error || "连接失败");
       }
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -456,10 +456,10 @@ export default function AiConfigMediaSection() {
       const healed = data?.healed === true;
       if (healthy) {
         setAwaitingRuntimeUp(false);
-        notifyOk(healed ? "媒体服务已重启并恢复健康" : "媒体服务已启动");
+        notifyOk(healed ? "媒体服务已重启，可以使用" : "媒体服务已启动");
       } else {
         setAwaitingRuntimeUp(true);
-        notifyOk(healed ? "已重启不健康实例，等待健康就绪…" : "启动已下发，等待服务就绪…");
+        notifyOk(healed ? "已重启异常实例，正在等待服务就绪…" : "已请求启动，正在等待服务就绪…");
       }
       await invalidate();
     },
@@ -499,7 +499,7 @@ export default function AiConfigMediaSection() {
         notifyOk("媒体服务已重启");
       } else {
         setAwaitingRuntimeUp(true);
-        notifyOk("重启已下发，等待健康就绪…");
+        notifyOk("已请求重启，正在等待服务就绪…");
       }
       await invalidate();
     },
@@ -515,7 +515,7 @@ export default function AiConfigMediaSection() {
       }
       if (r.runtime) qc.setQueryData(["ai-runtime"], r.runtime);
       setAwaitingRuntimeUp(true);
-      notifyOk(r.callback?.aligned ? "回调已对齐并重启 media" : "回调已保存并重启 media");
+      notifyOk(r.callback?.aligned ? "已同步回调地址并重启媒体服务" : "已保存回调配置并重启媒体服务");
       await invalidate();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -643,7 +643,7 @@ export default function AiConfigMediaSection() {
       if (job.job_id) pollJob(job.job_id);
       else {
         setAssetDlActive(false);
-        notifyErr("下载任务未返回 job_id");
+        notifyErr("未能获取下载任务编号，无法查看进度");
       }
     },
     onError: (e) => {
@@ -770,7 +770,7 @@ export default function AiConfigMediaSection() {
       song_cache_size: number;
     }) => putSingDefaults(body),
     onSuccess: async () => {
-      notifyOk("唱歌默认已保存");
+      notifyOk("默认唱歌设置已保存");
       await qc.invalidateQueries({ queryKey: ["sing-models"] });
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -807,7 +807,7 @@ export default function AiConfigMediaSection() {
   };
   const ttsMut = useMutation({
     mutationFn: () => putTtsDefaults({ ref_audio_path: ttsRef, prompt_text: ttsPrompt, prompt_lang: ttsPromptLang, text_lang: ttsTextLang }),
-    onSuccess: () => notifyOk("TTS 默认已保存"), onError: (e) => notifyErr(axiosErrorDetail(e)),
+    onSuccess: () => notifyOk("默认语音设置已保存"), onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
   const ttsTranslatorMut = useMutation({
     mutationFn: () => putTtsTranslator({
@@ -819,7 +819,7 @@ export default function AiConfigMediaSection() {
       youdao_app_secret: ttsYoudaoSecret.trim() || undefined,
     }),
     onSuccess: async () => {
-      notifyOk("TTS 翻译配置已保存");
+      notifyOk("语音翻译设置已保存");
       await qc.invalidateQueries({ queryKey: ["tts-translator"] });
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -1109,7 +1109,7 @@ export default function AiConfigMediaSection() {
   const dockerOrRemoteHint =
     (installQ.data?.docker_hint || "").trim()
     || (inDocker || runtimeLayout === "docker" || runtimeLayout === "remote"
-      ? "当前环境无法在此页安装或启停媒体服务，请在宿主机用 compose / 源码管理，本页只负责连接与测通。"
+      ? "当前部署不支持在这里安装或启停。请在宿主机通过 Docker Compose 或源码管理服务，本页仍可配置和测试连接。"
       : "");
   const aiRootPath = String(runtimeQ.data?.ai_root || installQ.data?.ai_root || "").trim();
   const singModelsRel = "resource/sing/models/<音色名>/";
@@ -1260,7 +1260,7 @@ export default function AiConfigMediaSection() {
             </div>
             {runtimeUnhealthy ? (
               <p className="text-xs leading-snug text-amber-700 dark:text-amber-400">
-                进程在跑但健康检查失败（常见于僵死实例）。可点「启动」自动修复，或「重启」强制停再起。
+                进程仍在运行，但健康检查未通过。可尝试「启动（修复）」，也可手动重启。
               </p>
             ) : null}
             <p className="break-all font-mono text-xs text-muted-foreground">
@@ -1332,7 +1332,7 @@ export default function AiConfigMediaSection() {
                       variant={installPrimary.visible === false ? "outline" : "ghost"}
                       icon={Package}
                       disabled={busy || !canBootstrap}
-                      title="只重跑 bootstrap（不 git pull），用于修复依赖或切换 GPU 开关后重装"
+                      title="重新安装依赖，不更新源码。适合修复依赖或切换 GPU 后使用。"
                       onClick={() => installMut.mutate("bootstrap")}
                     >
                       仅重装依赖
@@ -1372,7 +1372,7 @@ export default function AiConfigMediaSection() {
                       {!hasCallback ? "对齐未知" : aligned ? "已对齐" : "未对齐"}
                     </Badge>
                     <Badge variant={!hasCallback ? "secondary" : probeOk ? "success" : "warn"}>
-                      {!hasCallback ? "探活未知" : probeOk ? "探活可达" : "探活不可达"}
+                      {!hasCallback ? "探活未知" : probeOk ? "探活可达" : "探活连接失败"}
                     </Badge>
                     {hasCallback ? (
                       <>
@@ -1523,7 +1523,7 @@ export default function AiConfigMediaSection() {
               </Badge>
               <Badge variant="outline">{mediaQ.data?.deploy_mode || "—"}</Badge>
               {mediaQ.data?.hints?.includes("ai_unreachable") ? (
-                <Badge variant="warn">媒体服务不可达，请先启动</Badge>
+                <Badge variant="warn">媒体服务连接失败，请先启动</Badge>
               ) : !mediaQ.data?.download_allowed ? (
                 <Badge variant="secondary">当前环境不可下载</Badge>
               ) : null}

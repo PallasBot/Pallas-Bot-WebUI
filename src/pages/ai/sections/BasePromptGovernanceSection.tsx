@@ -76,8 +76,8 @@ export default function BasePromptGovernanceSection() {
   const save = async () => {
     if (draft.mode === "replace" && !await confirm({
       title: "替换基础提示词",
-      subtitle: "保存并启用后，所有由基础提示词生成的人设将不再使用内置基线。",
-      warnings: ["可通过历史版本或恢复纯内置撤销。"],
+      subtitle: "启用后，沿用基础提示词的会话会改用下方的自定义内容，不再使用内置文本。",
+      warnings: ["可关闭自定义，或从版本记录恢复旧内容。"],
       confirmLabel: "保存替换文本",
     })) return;
     mutation.mutate({ type: "save", draft });
@@ -88,7 +88,7 @@ export default function BasePromptGovernanceSection() {
       <CardHeader className="ai-persona-card__header">
         <div className="min-w-0 space-y-1">
           <CardTitle className="flex items-center gap-2"><Globe2 className="size-4" aria-hidden="true" />基础提示词</CardTitle>
-          <CardDescription>定义牛牛的默认设定，供没有替换这段人设的对话使用。</CardDescription>
+          <CardDescription>设置默认角色和语气；未另行替换人设的对话会沿用它。</CardDescription>
         </div>
         {data && <span className="ai-persona-status">当前 · {active ? "自定义已启用" : "使用内置"}</span>}
       </CardHeader>
@@ -110,17 +110,17 @@ export default function BasePromptGovernanceSection() {
           <PersonaPromptLayout fieldLabel="自定义基础提示词" fieldHint="在这里写全局都适用的角色设定和语气规则。"
             value={draft.text} onChange={(text) => setLocal({ ...draft, text })} disabled={busy}
             placeholder={draft.mode === "append" ? "例如：先给结论，再用一两句话补充。" : "输入完整的基础提示词。"}
-            previewTitle="草稿组合预览" previewHint="只展示保存后的组合顺序，不是已生效的提示词。"
+            previewTitle="草稿组合预览" previewHint="预览保存后的组合顺序。草稿还未生效。"
             preview={<>
               {draft.mode === "append" && <div className="ai-persona-baseline">
                 <strong className="text-sm">内置基础提示词</strong>
-                <span className="text-xs text-muted-foreground">内置正文不在这里展开</span>
+                <span className="text-xs text-muted-foreground">此处不显示内置正文</span>
               </div>}
               {draft.text.trim() ? <pre>{draft.text}</pre> : <p className="text-muted-foreground">尚未填写自定义内容</p>}
             </>} />
           <div className="ai-persona-footer">
             <span className="text-xs text-muted-foreground" role="status">
-              {dirty ? "更改未保存" : data?.updated_at ? `上次保存 · ${formatUpdatedAt(data.updated_at)}` : "尚未保存自定义"}
+              {dirty ? "更改未保存" : data?.updated_at ? `上次保存 · ${formatUpdatedAt(data.updated_at)}` : "尚未保存自定义内容"}
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {dirty && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setLocal(null)}>放弃草稿</Button>}
@@ -140,14 +140,14 @@ export default function BasePromptGovernanceSection() {
                   </div>
                   <Button size="sm" variant="outline" icon={RotateCcw} disabled={busy} onClick={() => void confirm({
                     title: "恢复历史版本",
-                    subtitle: "将启用当前所选的历史版本，尚未保存的内容会被丢弃。",
+                    subtitle: "将启用选中的历史版本，并放弃当前未保存的草稿。",
                     confirmLabel: "恢复版本",
                   }).then((accepted) => { if (accepted) mutation.mutate({ type: "restore", id: version.id }); })}>恢复</Button>
                 </div>
               ))}
               <Button size="sm" variant="outline" disabled={busy} onClick={() => void confirm({
                 title: "恢复纯内置提示词",
-                subtitle: "将删除自定义文本与历史版本，重新使用内置基础提示词。",
+                subtitle: "将永久删除自定义文本和历史版本，并改用内置基础提示词。",
                 warnings: ["此操作不能撤销。"],
                 confirmLabel: "恢复纯内置",
               }).then((accepted) => { if (accepted) mutation.mutate({ type: "clear" }); })}>恢复纯内置</Button>

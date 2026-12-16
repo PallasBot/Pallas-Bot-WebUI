@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, X } from "lucide-react";
+import { Copy, ListTodo, Plus, X } from "lucide-react";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   cancelAgentTask,
   createAgentReminder,
@@ -16,7 +17,6 @@ import {
   useAiObservationScope,
 } from "@/components/ai/AiObservationScopeContext";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -76,7 +76,7 @@ function taskRunAtLabel(raw: unknown): string | null {
   const date = new Date(timestamp * 1000);
   return Number.isNaN(date.getTime())
     ? null
-    : `到期 ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
+    : `计划时间 ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
 }
 
 function taskPayloadSummary(item: TaskRow): string {
@@ -216,7 +216,7 @@ export default function AiTasksPage() {
         setReminderText("");
         setReminderRunAt("");
         setReminderError("");
-        setReminderFeedback("提醒已创建；到期后可查询状态和结果，不会主动发送消息。");
+        setReminderFeedback("已创建提醒。到期后可以在任务列表查询结果，不会发送消息。");
       }
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
@@ -290,7 +290,7 @@ export default function AiTasksPage() {
       || runAt <= now
       || runAt > now + 7 * 24 * 60 * 60 * 1000
     ) {
-      setReminderError("请输入有效用户 QQ、1–200 个有效字符，并选择未来 7 天内的时间。");
+      setReminderError("请填写有效的用户 QQ 和 1–200 字的提醒内容，并选择未来 7 天内的时间。");
       return;
     }
     setReminderError("");
@@ -319,45 +319,16 @@ export default function AiTasksPage() {
         <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看任务。</p>
       ) : null}
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">范围摘要</CardTitle>
-          <CardDescription>{scopeLabel}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          {counts ? (
-            <div className="grid grid-cols-2 gap-3">
-              {(
-                [
-                  ["任务总数", counts.all],
-                  ["未完成", counts.open],
-                ] as Array<[string, unknown]>
-              ).map(([label, value]) => (
-                <div key={label} className="rounded-pallas-md border p-3">
-                  <div className="text-xs text-muted-foreground">{label}</div>
-                  <div className="mt-1 text-lg font-semibold">{String(value ?? "—")}</div>
-                </div>
-              ))}
+        <CardHeader className="space-y-3 border-b p-3 sm:px-5">
+          <div className="flex flex-wrap items-start justify-between gap-2.5">
+            <div className="min-w-0 space-y-1">
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={ListTodo} />任务列表</CardTitle>
+              <CardDescription>{scopeLabel}</CardDescription>
             </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              {tasksQuery.isLoading ? "正在确认任务范围…" : "任务范围未确认，暂不显示汇总数量。"}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="pb-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-            <div>
-              <CardTitle className="text-base">提醒与任务</CardTitle>
-              <CardDescription>提醒到期后可查询状态和结果，不会主动发送消息。</CardDescription>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
               {canCreateReminder ? (
                 <Button
                   size="sm"
-                  variant="outline"
+                  icon={Plus}
                   onClick={() => {
                     setReminderFeedback("");
                     setReminderError("");
@@ -367,7 +338,9 @@ export default function AiTasksPage() {
                   新建提醒
                 </Button>
               ) : null}
-              <div className="flex flex-wrap gap-1">
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+              <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
                   [
                     ["open", `未完成${counts ? ` ${counts.open}` : ""}`],
@@ -378,8 +351,9 @@ export default function AiTasksPage() {
                   <Button
                     key={key}
                     size="sm"
-                    variant={taskFilter === key ? "secondary" : "ghost"}
-                    className="h-7 px-2 text-xs"
+                    variant={taskFilter === key ? "default" : "ghost"}
+                    aria-pressed={taskFilter === key}
+                    className="min-h-8 whitespace-nowrap px-2 text-xs tabular-nums sm:px-3"
                     onClick={() => {
                       setTaskFilter(key);
                       setOffset(0);
@@ -390,13 +364,15 @@ export default function AiTasksPage() {
                   </Button>
                 ))}
               </div>
-            </div>
+              {canCreateReminder
+                ? <p className="text-xs text-muted-foreground">提醒到期后可查询结果，不会主动发送消息。</p>
+                : scopeVerified && <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒。</p>}
           </div>
         </CardHeader>
-        <CardContent className="space-y-3">
+        <CardContent className="space-y-3 p-3 sm:p-5">
           {reminderFeedback ? <p className="text-sm text-muted-foreground" role="status">{reminderFeedback}</p> : null}
           {scopeUnsupported ? (
-            <p className="alert alert--err" role="alert">当前服务不支持范围过滤；为避免显示错误归属，未展示任务。</p>
+            <p className="alert alert--err" role="alert">当前服务不支持按 Bot 或群筛选，无法确认归属，已隐藏任务。</p>
           ) : null}
           {scopeMismatch ? (
             <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误操作，未展示任务。</p>
@@ -406,7 +382,7 @@ export default function AiTasksPage() {
           ) : null}
           {legacy && !scopeUnsupported ? (
             <p className="text-xs text-muted-foreground" role="status">
-              当前服务未提供分页与范围确认；以下仅为返回记录，任务归属未知时不可取消。
+              当前服务只返回部分记录，且可能未提供任务归属。无法确认归属的任务不能取消。
             </p>
           ) : null}
           {cancelMutation.error ? (
@@ -416,7 +392,7 @@ export default function AiTasksPage() {
           ) : null}
           <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={tasksQuery.error}>
             {filteredTasks.length ? (
-              <ul className="max-h-[min(22rem,50vh)] divide-y overflow-y-auto overscroll-contain rounded-pallas-md border">
+              <ul className="divide-y rounded-pallas-md border">
                 {filteredTasks.map((item, index) => {
                   const status = String(item.status || "");
                   const summary = taskPayloadSummary(item);
@@ -429,19 +405,19 @@ export default function AiTasksPage() {
                   return (
                     <li
                       key={taskId || `${item.name || "task"}-${index}`}
-                      className="flex flex-col gap-1.5 px-2.5 py-2 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3"
+                      className="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="whitespace-pre-wrap break-words font-medium leading-snug">
-                          {summary}
+                        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                          <span className="min-w-0 whitespace-pre-wrap break-words font-medium leading-snug">{summary}</span>
+                          {runAt ? <span className="text-xs tabular-nums text-muted-foreground">{runAt}</span> : null}
                         </div>
-                        <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground">
-                          <Badge variant={isOpenTask(status) ? "default" : "outline"} className="h-5 px-1.5 text-[10px]">
+                        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <span className="inline-flex items-center gap-1.5 font-medium">
+                            <span aria-hidden="true" className={`size-1.5 rounded-full ${status === "failed" ? "bg-destructive" : status === "running" ? "bg-sky-500" : status === "done" ? "bg-emerald-500" : "bg-muted-foreground/55"}`} />
                             {taskStatusLabel(status)}
-                          </Badge>
+                          </span>
                           <span>{taskNameLabel(String(item.name || ""))}</span>
-                          {taskId ? <span className="font-mono">ID {taskId}</span> : null}
-                          {runAt ? <span>{runAt}</span> : null}
                           {validId(item.bot_id) != null ? <span>Bot {validId(item.bot_id)}</span> : null}
                           <span>{group === 0 ? "私聊" : group == null ? "归属未知" : `群 ${group}`}</span>
                           {validId(item.user_id) != null ? <span>用户 {validId(item.user_id)}</span> : null}
@@ -485,9 +461,11 @@ export default function AiTasksPage() {
                 })}
               </ul>
             ) : (
-              <p className="rounded-pallas-md border px-3 py-3 text-sm text-muted-foreground">
-                {scopeUnsupported || scopeMismatch
-                  ? "任务范围尚未确认。"
+              <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                {!scopeIsValid
+                  ? "修正上方的 Bot QQ 或群号后可查看任务。"
+                  : scopeUnsupported || scopeMismatch
+                    ? "任务范围尚未确认。"
                   : taskFilter === "open"
                     ? "当前没有未完成任务。"
                     : "当前筛选下没有任务。"}
@@ -527,7 +505,7 @@ export default function AiTasksPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>取消这项任务？</AlertDialogTitle>
             <AlertDialogDescription>
-              将取消任务 {cancelTarget?.taskId}（Bot {cancelTarget?.botId}，群 {cancelTarget?.groupId}，用户 {cancelTarget?.userId}）。此操作无法撤回。
+              将取消任务 <span className="break-all">{cancelTarget?.taskId}</span>（Bot {cancelTarget?.botId}，{cancelTarget?.groupId === 0 ? "私聊" : `群 ${cancelTarget?.groupId}`}，用户 {cancelTarget?.userId}）。此操作无法撤回。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

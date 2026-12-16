@@ -20,7 +20,7 @@ export function axiosErrorDetail(err: unknown): string {
         const detail = (d as { detail: unknown }).detail;
         if (typeof detail === "string" && detail.trim()) {
           const text = detail.trim();
-          if (text === "Method Not Allowed") return "请求方法不被允许，请重启牛牛并更新控制台静态资源后重试";
+          if (text === "Method Not Allowed") return "当前 Bot 不支持此请求。请确认 Bot 和控制台版本匹配，重启 Bot 后再试。";
           if (text === "Field required") return "缺少必填字段";
           return text;
         }
@@ -60,7 +60,7 @@ export function isCatchAllApiError(err: unknown): boolean {
 }
 
 export function catchAllApiHint(): string {
-  return "接口未注册：请确认访问的是分片部署的主节点控制台入口，并已重启主节点加载最新代码。";
+  return "当前服务没有提供这个接口。分片部署时请使用主节点的控制台；更新 Bot 后请重启主节点。";
 }
 
 export const http = axios.create({

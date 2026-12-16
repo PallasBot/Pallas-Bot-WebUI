@@ -746,7 +746,7 @@ export default function DatabasePage() {
 
       <PageMasthead
         title="数据库"
-        description="切换后端、查看存储概况，并管理群与好友配置。"
+        description="查看数据库用量、切换存储后端，或管理群与好友配置。"
         responsiveActions
         actions={
           <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
@@ -1457,9 +1457,9 @@ export default function DatabasePage() {
         title={deleteTarget?.kind === "user" ? "删除好友配置" : "删除群配置"}
         subtitle={
           deleteTarget?.kind === "user"
-            ? `将移除以下好友的 user_config 记录（共 ${deleteTarget.ids.length} 条，含全局封禁等），操作不可撤销。`
+            ? `将删除以下好友的配置（共 ${deleteTarget.ids.length} 条），包括全局封禁设置，无法撤销。`
             : deleteTarget
-              ? `将移除以下群的 group_config 记录（共 ${deleteTarget.ids.length} 条，含封禁、轮盘、禁用插件、拉黑等），操作不可撤销。`
+              ? `将删除以下群的配置（共 ${deleteTarget.ids.length} 条），包括封禁、轮盘、禁用插件和拉黑设置，无法撤销。`
               : ""
         }
         items={

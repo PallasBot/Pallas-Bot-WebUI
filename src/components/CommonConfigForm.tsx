@@ -19,6 +19,7 @@ import {
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
 import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
+import ArknightsKnowledgeForm from "@/pages/ai/sections/ArknightsKnowledgeForm";
 import DialogueStrategyForm from "@/pages/ai/sections/DialogueStrategyForm";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -180,7 +181,7 @@ export default function CommonConfigForm({
         });
       }
       pushConsoleToast(
-        currentDraftSaved ? feedback.message : `${feedback.message}；有较新的未保存修改`,
+        currentDraftSaved ? feedback.message : `${feedback.message}；之后的修改尚未保存`,
         feedback.failed ? "err" : "ok",
       );
       const nextBaseline = JSON.stringify(snapshot);
@@ -215,7 +216,7 @@ export default function CommonConfigForm({
         });
       }
       pushConsoleToast(
-        currentDraftSaved ? feedback.message : `${feedback.message}；有较新的未保存修改`,
+        currentDraftSaved ? feedback.message : `${feedback.message}；之后的修改尚未保存`,
         feedback.failed ? "err" : "ok",
       );
       rawBaselineRef.current = snapshot;
@@ -274,7 +275,7 @@ export default function CommonConfigForm({
   return (
     <div className="space-y-3">
       {mode === "form" ? (
-        <StateBlock loading={cfgQ.isLoading} error={cfgQ.error} empty={!fields.length} emptyText="该分区无可编辑字段">
+        <StateBlock loading={cfgQ.isLoading} error={cfgQ.error} empty={!fields.length} emptyText="本区没有可编辑的设置">
           {saveFeedback?.sectionId === sectionId ? (
             <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
           ) : null}
@@ -284,16 +285,7 @@ export default function CommonConfigForm({
           {sectionId === "llm" ? (
             <DialogueStrategyForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
           ) : sectionId === "arknights_kb" ? (
-            <div className="plugin-config-form-grid">
-              {fields.map((f) => (
-                <PluginConfigFieldShell
-                  key={f.name}
-                  field={f}
-                  modelValue={fieldValues[f.name] ?? ""}
-                  onValueChange={(v) => setFieldValue(f.name, v)}
-                />
-              ))}
-            </div>
+            <ArknightsKnowledgeForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
           ) : apiFieldGroups?.length ? (
             <DynamicConfigPanel
               fields={fields}
@@ -302,7 +294,7 @@ export default function CommonConfigForm({
               onFieldChange={setFieldValue}
             />
           ) : (
-            <PluginConfigFormSection subtitle={`共 ${fields.length} 项参数，保存后写入运行配置`}>
+            <PluginConfigFormSection subtitle={`共 ${fields.length} 项设置，保存后会显示是否需要重启`}>
               {fields.map((f) => (
                 <PluginConfigFieldShell
                   key={f.name}

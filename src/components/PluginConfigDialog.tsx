@@ -103,7 +103,7 @@ export default function PluginConfigDialog({
       status.dirty &&
       !(await confirm({
         title: "放弃插件配置草稿？",
-        subtitle: "关闭将丢弃尚未保存的表单或 TOML 更改。",
+        subtitle: "关闭后，表单或 TOML 中未保存的修改会丢失。",
         confirmLabel: "放弃草稿",
         confirmVariant: "default",
       }))
@@ -187,7 +187,7 @@ export default function PluginConfigDialog({
           {showDrawAiConfigHint ? (
             <p className="px-4 pt-3 text-sm text-muted-foreground">
               推荐在 <Link to="/media?panel=draw" className="text-primary underline-offset-2 hover:underline">媒体配置 · 画画</Link>
-              管理网关；本页为兼容入口，配置键相同。
+              管理网关，两处修改的是同一份配置。
             </p>
           ) : null}
           {pluginName ? (

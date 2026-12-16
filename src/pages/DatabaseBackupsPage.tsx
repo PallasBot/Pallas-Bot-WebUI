@@ -96,7 +96,7 @@ export default function DatabaseBackupsPage() {
     : "—";
 
   const restoreToolReady = backup.backupInfo?.restore_tool_available === true;
-  const restoreToolName = backup.backupInfo?.restore_tool_name ?? "复原工具";
+  const restoreToolName = backup.backupInfo?.restore_tool_name ?? "恢复工具";
   const anyJobBusy = backup.busy || restoreBusy;
 
   const pgTableOptions = isPostgresOverview(overview) ? overview.tables.map((t) => t.table) : [];
@@ -184,7 +184,7 @@ export default function DatabaseBackupsPage() {
     if (next.status === "completed") {
       setRestoreBusy(false);
       stopRestorePollTimer();
-      setPageOk(next.result?.message || "数据库复原已完成。");
+      setPageOk(next.result?.message || "数据库恢复已完成。");
       setRestoreFailedPaths((prev) => {
         const failed = { ...prev };
         delete failed[next.output_dir];
@@ -193,7 +193,7 @@ export default function DatabaseBackupsPage() {
     } else if (next.status === "failed") {
       setRestoreBusy(false);
       stopRestorePollTimer();
-      const message = next.error || "复原失败。";
+      const message = next.error || "恢复失败。";
       setRestoreFailedPaths((prev) => ({ ...prev, [next.output_dir]: message }));
       setPageErr(message);
     }
@@ -242,7 +242,7 @@ export default function DatabaseBackupsPage() {
 
   function runStatusLabel(row: DbBackupRunRow): string {
     const status = runStatus(row);
-    if (status === "in_progress") return runProgressKind(row) === "restore" ? "复原中" : "备份中";
+    if (status === "in_progress") return runProgressKind(row) === "restore" ? "恢复中" : "备份中";
     if (status === "failed") return "失败";
     return "已完成";
   }
@@ -354,15 +354,15 @@ export default function DatabaseBackupsPage() {
   async function restoreRun(row: DbBackupRunRow) {
     if (runStatus(row) !== "completed") return;
     if (!restoreToolReady) {
-      setPageErr(`未检测到 ${restoreToolName}，无法从 WebUI 复原。`);
+      setPageErr(`未检测到 ${restoreToolName}，无法从控制台恢复。`);
       return;
     }
     if (
       !(await confirm({
-        title: "复原数据库",
+        title: "恢复数据库",
         subtitle: `确定用备份「${row.name}」覆盖当前数据库？`,
-        warnings: ["此操作不可撤销。", "进行中的备份/复原任务期间请勿重复发起。"],
-        confirmLabel: "复原",
+        warnings: ["此操作不可撤销。", "若已有备份或恢复任务在运行，请等待完成后再操作。"],
+        confirmLabel: "恢复",
       }))
     )
       return;
@@ -395,7 +395,7 @@ export default function DatabaseBackupsPage() {
 
       <PageMasthead
         title="备份管理"
-        description="创建、下载与清理数据库备份。"
+        description="创建、下载、删除数据库备份，或从已有备份恢复。"
         actions={
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button asChild variant="outline" size="sm" className="group">
@@ -513,7 +513,7 @@ export default function DatabaseBackupsPage() {
 
               {backup.backupInfo?.restore_tool_name && !backup.backupInfo.restore_tool_available ? (
                 <div className="alert alert--warn database-backups-page__tool-alert">
-                  未检测到 <strong>{backup.backupInfo.restore_tool_name}</strong>，历史备份可下载但无法从 WebUI 复原。
+                  未检测到 <strong>{backup.backupInfo.restore_tool_name}</strong>，历史备份可下载但无法从控制台恢复。
                 </div>
               ) : null}
 
@@ -661,13 +661,13 @@ export default function DatabaseBackupsPage() {
               {restoreBusy ? (
                 <div className="database-backup-progress" role="status" aria-live="polite">
                   <div className="database-backup-progress__head">
-                    <span className="database-backup-progress__label">数据库复原进行中</span>
+                    <span className="database-backup-progress__label">正在恢复数据库</span>
                     <span className="database-backup-progress__elapsed muted">{restoreJob?.output_dir || "—"}</span>
                   </div>
                   <div className="database-backup-progress__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}>
                     <span className="database-backup-progress__fill" />
                   </div>
-                  <p className="muted database-backup-progress__hint">正在将备份写回数据库，请勿关闭页面或重复发起复原。</p>
+                  <p className="muted database-backup-progress__hint">正在将备份写回数据库，请勿关闭页面或再次发起恢复。</p>
                 </div>
               ) : null}
 
@@ -756,7 +756,7 @@ export default function DatabaseBackupsPage() {
                           </Badge>
                           <div className="database-backups-page__row-btns">
                             <button type="button" className="btn btn--primary database-backups-page__restore-btn" disabled={runStatus(row) !== "completed" || anyJobBusy || !restoreToolReady} onClick={() => void restoreRun(row)}>
-                              {restoreBusy && restoreJob?.output_dir === row.path ? "复原中…" : "复原"}
+                              {restoreBusy && restoreJob?.output_dir === row.path ? "恢复中…" : "恢复"}
                             </button>
                             <button type="button" className="btn database-backups-page__download-btn" disabled={runStatus(row) !== "completed" || downloadState(row.path).status === "downloading"} onClick={() => void downloadRun(row)}>
                               {downloadState(row.path).status === "downloading" ? "下载中…" : "下载"}
@@ -814,7 +814,7 @@ export default function DatabaseBackupsPage() {
                             <td style={{ textAlign: "right" }}>
                               <div className="database-backups-page__row-btns database-backups-page__row-btns--table">
                                 <button type="button" className="btn btn--primary database-backups-page__restore-btn" disabled={runStatus(row) !== "completed" || anyJobBusy || !restoreToolReady} onClick={() => void restoreRun(row)}>
-                                  {restoreBusy && restoreJob?.output_dir === row.path ? "复原中…" : "复原"}
+                                  {restoreBusy && restoreJob?.output_dir === row.path ? "恢复中…" : "恢复"}
                                 </button>
                                 <button type="button" className="btn database-backups-page__download-btn" disabled={runStatus(row) !== "completed" || downloadState(row.path).status === "downloading"} onClick={() => void downloadRun(row)}>
                                   {downloadState(row.path).status === "downloading" ? "下载中…" : "下载"}

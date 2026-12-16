@@ -222,7 +222,7 @@ export default function PluginsPage() {
       <div className="plugins-page__body">
         <PageMasthead
           title="插件管理"
-          description="编辑已加载插件的权限、冷却与参数。"
+          description="查看插件状态，管理权限、冷却与参数。"
           responsiveActions
           actions={
             <Button
@@ -310,7 +310,7 @@ export default function PluginsPage() {
 
           {!pluginsQ.isLoading && filtered.length === 0 ? (
             <p className="muted plugins-page__empty">
-              {(pluginsQ.data?.length ?? 0) ? "没有符合搜索条件的插件。" : "暂无插件。"}
+              {(pluginsQ.data?.length ?? 0) ? "没有符合当前筛选条件的插件。" : "暂无插件。"}
             </p>
           ) : (
             <ul className="plugin-manage-list" role="list" aria-label="插件列表">

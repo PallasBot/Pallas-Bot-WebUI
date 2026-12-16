@@ -248,7 +248,7 @@ it("announces reload failure inline after the config refresh", async () => {
 
   await waitFor(() => {
     expect(document.querySelector(".plugin-config-page__card-bd p[role=alert]")?.textContent)
-      .toBe("配置已保存，但未能应用到运行中配置");
+      .toBe("配置已保存，但未能更新当前运行的配置");
   });
 });
 

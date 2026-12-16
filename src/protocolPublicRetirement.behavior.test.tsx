@@ -53,7 +53,7 @@ it("keeps the instances destination disabled while initial setup is required", a
     </QueryClientProvider>,
   );
 
-  expect((await screen.findByRole("button", { name: "完成改密后可查看实例" })).hasAttribute("disabled")).toBe(true);
+  expect((await screen.findByRole("button", { name: "更换密钥后可查看实例" })).hasAttribute("disabled")).toBe(true);
   expect(screen.queryByRole("link", { name: "查看实例与连接" })).toBeNull();
 });
 

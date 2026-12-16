@@ -71,6 +71,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Select,
   SelectContent,
@@ -244,12 +245,13 @@ function BehaviorAnnotateControls({
 
   return (
     <div className="mt-2 space-y-2 border-t pt-2 text-xs">
-      <div className="flex flex-wrap gap-1">
+      <div role="group" aria-label="评价标签" className="flex flex-wrap gap-1">
         {BEHAVIOR_LABEL_OPTIONS.map((label) => (
           <Button
             key={label}
             size="sm"
-            variant={hasLabel(label) ? "default" : "outline"}
+            variant={hasLabel(label) ? "secondary" : "outline"}
+            aria-pressed={hasLabel(label)}
             className="h-7 px-2 text-xs"
             disabled={busy}
             onClick={() =>
@@ -263,13 +265,13 @@ function BehaviorAnnotateControls({
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground">结果</span>
+        <span className="text-muted-foreground">回复评价结果</span>
         <Select
           value={outcomeValue || "__empty__"}
           disabled={busy}
           onValueChange={(v) => onSave({ finalOutcome: v === "__empty__" ? null : v })}
         >
-          <SelectTrigger className="h-8 w-[8.5rem]">
+          <SelectTrigger aria-label="回复评价结果" className="h-8 w-[8.5rem]">
             <SelectValue placeholder="未判定">{labelOutcome(outcomeValue)}</SelectValue>
           </SelectTrigger>
           <SelectContent>
@@ -304,6 +306,11 @@ function notifyErr(message: string) {
 }
 
 export default function AiHistoryPage() {
+  const { botId, groupId } = useAiObservationScope();
+  return <ScopedHistory key={JSON.stringify([botId, groupId])} />;
+}
+
+function ScopedHistory() {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const { botId, groupId } = useAiObservationScope();
@@ -650,7 +657,7 @@ export default function AiHistoryPage() {
   }
 
   const privateLearningHint = (
-    <p className="text-sm text-muted-foreground">纠错与入库仅支持群聊会话。</p>
+    <p className="text-sm text-muted-foreground">私聊不支持保存期望回复或管理学习样本。可在「评价」里给回复加标签。</p>
   );
 
   const learningStrip = <SessionLearningStrip status={kernelQ.data} className="mb-3" />;
@@ -688,7 +695,7 @@ export default function AiHistoryPage() {
               >
                 <div
                   className={cn(
-                    "flex items-center gap-1.5 text-[11px] text-muted-foreground",
+                    "flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground",
                     isBot ? "flex-row-reverse" : "flex-row",
                   )}
                 >
@@ -806,7 +813,7 @@ export default function AiHistoryPage() {
       <div className="space-y-3">
         <div className="rounded-pallas-lg border bg-pallas-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
           <p>
-            评价回复表现，用于优化 LLM 对话；也可管理行为规则。
+            给这次回复加标签、选评价结果，或将它排除在学习之外。改动会自动保存；要填写建议回复，请使用「纠错」。
           </p>
           <Button
             size="sm"
@@ -814,9 +821,7 @@ export default function AiHistoryPage() {
             className="mt-2 h-7"
             icon={SlidersHorizontal}
             iconMotion="settings"
-            onClick={() => {
-                            setRulesOpen(true);
-            }}
+            onClick={() => setRulesOpen(true)}
           >
             管理行为规则（进阶）
           </Button>
@@ -834,7 +839,13 @@ export default function AiHistoryPage() {
                   {labelScene(run.scene)}
                   {run.final_outcome ? ` · ${labelOutcome(run.final_outcome)}` : null}
                 </div>
-                <p className="mt-1 line-clamp-3">{run.reply_text || run.user_text || "—"}</p>
+                {run.user_text ? (
+                  <details className="mt-1 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer">原消息</summary>
+                    <p className="mt-1 whitespace-pre-wrap break-words">{run.user_text}</p>
+                  </details>
+                ) : null}
+                <p className="mt-1 whitespace-pre-wrap break-words">{run.reply_text || "这次没有记录到回复。"}</p>
                 <BehaviorAnnotateControls
                   run={run}
                   busy={Boolean(annotateBusy[run.request_id])}
@@ -853,9 +864,12 @@ export default function AiHistoryPage() {
           loading={feedbackQ.isLoading}
           error={feedbackQ.error}
           empty={!feedbackQ.data?.items?.length}
-          emptyText="暂无纠错数据。"
+          emptyText="当前范围暂无纠错记录。可在群聊「对话」中打开一条回复的「纠错详情」，填写期望回复。"
         >
           {learningStrip}
+          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
+            期望回复仅作学习参考，不会修改或重发原消息。「排除」不删除记录，可随时恢复。
+          </p>
           <div className="space-y-2">
             {(feedbackQ.data?.items || []).map((item) => {
               const key = feedbackEntryKey(item);
@@ -879,41 +893,53 @@ export default function AiHistoryPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex h-[min(72vh,42rem)] min-h-[22rem] overflow-hidden rounded-pallas-lg border bg-card">
+      <div className="flex h-[min(70dvh,42rem)] min-h-[22rem] overflow-hidden rounded-pallas-lg border bg-card">
         {/* 左栏：会话列表（窄栏） */}
         <div
           className={cn(
             "flex min-h-0 w-full shrink-0 flex-col border-pallas-border/40 sm:w-60 sm:border-r md:w-64 lg:w-72",
-            selectedKey ? "hidden sm:flex" : "flex",
+            selected ? "hidden sm:flex" : "flex",
           )}
         >
           <div className="space-y-2 border-b px-3 py-2.5">
             <div className="flex items-baseline justify-between gap-2">
-              <span className="text-sm font-medium">牛牛的会话</span>
+              <h2 className="text-sm font-semibold">会话列表</h2>
               <span className="text-xs text-muted-foreground">
                 {filteredSessions.length}
-                {listQuery.trim() ? ` / ${sessionItems.length}` : ""} 条
+                {listQuery.trim() ? ` / ${sessionItems.length}` : ""} 条{!listQuery.trim() && sessionItems.length >= SESSION_LIST_LIMIT ? "（最近）" : ""}
               </span>
             </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
+                type="search"
+                aria-label="筛选会话"
                 value={listQuery}
                 onChange={(e) => setListQuery(e.target.value)}
-                placeholder="搜索 QQ / 群号 / 内容"
+                placeholder="搜索 QQ、群号或内容"
                 className="h-9 pl-8 text-sm"
               />
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain bg-[color-mix(in_srgb,var(--pallas-muted)_28%,transparent)] p-1.5">
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <StateBlock
               loading={q.isLoading}
               error={q.error}
-              empty={!filteredSessions.length}
-              emptyText={listQuery.trim() ? "无匹配会话" : "暂无会话。"}
             >
-              <div className="space-y-1">
+              {!filteredSessions.length ? (
+                <div className="flex min-h-36 flex-col items-center justify-center gap-2 px-4 py-6 text-center">
+                  <MessageSquare className="size-6 text-muted-foreground" aria-hidden />
+                  <p className="text-sm font-medium">{listQuery.trim() ? "没有匹配的会话" : "当前范围没有会话"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {listQuery.trim() ? "当前搜索只筛选已经加载的最近会话。" : "可以切换上方 Bot 或群号，再查看其他范围。"}
+                  </p>
+                  {listQuery.trim() ? (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setListQuery("")}>清除筛选</Button>
+                  ) : null}
+                </div>
+              ) : null}
+              <div className="divide-y divide-border">
                 {filteredSessions.map((s) => {
                   const active = s.session_key === selectedKey;
                   return (
@@ -921,12 +947,10 @@ export default function AiHistoryPage() {
                       key={s.session_key}
                       type="button"
                       title={sessionFullTitle(s)}
+                      aria-current={active ? "true" : undefined}
                       className={cn(
-                        "relative w-full rounded-pallas-2xl px-2.5 py-2.5 text-left transition-all",
-                        "hover:bg-pallas-background/80",
-                        active
-                          ? "bg-pallas-background shadow-sm ring-1 ring-primary/20"
-                          : "bg-transparent",
+                        "console-control relative w-full border-l-2 px-3 py-3 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+                        active ? "border-primary bg-primary/10" : "border-transparent hover:bg-muted/60",
                       )}
                       onClick={() => selectSession(s.session_key)}
                     >
@@ -964,13 +988,17 @@ export default function AiHistoryPage() {
         <div
           className={cn(
             "min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-            selectedKey ? "flex" : "hidden sm:flex",
+            selected ? "flex" : "hidden sm:flex",
           )}
         >
           {selected ? (
-            <>
-              <div className="shrink-0 border-b">
-                <div className="flex items-center gap-2 px-3 pt-2.5 pb-2">
+            <Tabs
+              value={detailTab}
+              onValueChange={(tab) => setDetailTab(tab as SessionDetailTab)}
+              className="flex min-h-0 flex-1 flex-col"
+            >
+              <div className="shrink-0 space-y-1 border-b px-3 pb-2 sm:px-4">
+                <div className="flex items-center gap-2 pt-2.5">
                   <Button
                     type="button"
                     variant="ghost"
@@ -1002,66 +1030,18 @@ export default function AiHistoryPage() {
                     </div>
                   </div>
                 </div>
-                <div
-                  className="-mb-px flex gap-0.5 overflow-x-auto px-2 sm:px-3"
-                  role="tablist"
-                  aria-label="会话详情分栏"
-                >
-                  {(
-                    [
-                      { value: "turns" as const, label: "对话", count: null as number | null },
-                      {
-                        value: "annotate" as const,
-                        label: "评价",
-                        count: sessionBehaviorRuns.length || null,
-                      },
-                      {
-                        value: "feedback" as const,
-                        label: "纠错",
-                        count:
-                          detailTab === "feedback" && feedbackQ.data?.items?.length
-                            ? feedbackQ.data.items.length
-                            : null,
-                      },
-                    ] as const
-                  ).map((tab) => {
-                    const active = detailTab === tab.value;
-                    return (
-                      <button
-                        key={tab.value}
-                        type="button"
-                        role="tab"
-                        aria-selected={active}
-                        className={cn(
-                          "relative shrink-0 px-2.5 pb-2 pt-1 text-xs font-medium transition-colors",
-                          "after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full after:content-['']",
-                          active
-                            ? "text-pallas-foreground after:bg-primary"
-                            : "text-muted-foreground after:bg-transparent hover:text-pallas-foreground",
-                        )}
-                        onClick={() => {
-                          setDetailTab(tab.value);
-                                                  }}
-                      >
-                        <span className="inline-flex items-center gap-1">
-                          {tab.label}
-                          {tab.count != null ? (
-                            <span
-                              className={cn(
-                                "rounded-pallas-md px-1 py-px text-[10px] tabular-nums",
-                                active ? "bg-primary/12 text-pallas-foreground" : "bg-pallas-muted text-muted-foreground",
-                              )}
-                            >
-                              {tab.count}
-                            </span>
-                          ) : null}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <TabsList aria-label="会话详情分栏" className="seg-tabs--accent h-auto max-w-full gap-0.5">
+                  <TabsTrigger value="turns">对话</TabsTrigger>
+                  <TabsTrigger value="annotate" className="gap-1">
+                    评价
+                    {sessionBehaviorRuns.length ? (
+                      <span className="text-[10px] tabular-nums text-muted-foreground">{sessionBehaviorRuns.length}</span>
+                    ) : null}
+                  </TabsTrigger>
+                  <TabsTrigger value="feedback">纠错</TabsTrigger>
+                </TabsList>
               </div>
-              <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              <TabsContent key={detailTab} value={detailTab} className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div className="min-h-0 flex-1 overflow-y-auto px-3 py-3 sm:px-4">{detailBody}</div>
                 {detailTab === "turns" ? (
                   <div className="shrink-0 space-y-2 border-t px-3 py-2.5 sm:px-4">
@@ -1077,7 +1057,8 @@ export default function AiHistoryPage() {
                             submitInject();
                           }
                         }}
-                        placeholder="输入要注入的上下文消息"
+                        aria-label="追加上下文"
+                        placeholder="输入上下文，不会发到聊天里"
                         className="h-9 min-w-0 flex-1 text-sm"
                         disabled={injectMut.isPending || clearMut.isPending}
                       />
@@ -1089,7 +1070,7 @@ export default function AiHistoryPage() {
                           disabled={!injectDraft.trim() || injectMut.isPending || clearMut.isPending}
                           onClick={submitInject}
                         >
-                          {injectMut.isPending ? "注入中…" : "注入"}
+                          {injectMut.isPending ? "追加中…" : "追加上下文"}
                         </Button>
                         <Button
                           size="sm"
@@ -1099,18 +1080,19 @@ export default function AiHistoryPage() {
                           disabled={injectMut.isPending || clearMut.isPending}
                           onClick={() => void confirmClearSession()}
                         >
-                          {clearMut.isPending ? "清空中…" : "清空"}
+                          {clearMut.isPending ? "清空中…" : "清空记录"}
                         </Button>
                       </div>
                     </div>
                   </div>
                 ) : null}
-              </div>
-            </>
+              </TabsContent>
+            </Tabs>
           ) : (
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
-              <MessageSquare className="size-10 opacity-40" />
-            <p className="text-sm">请选择会话查看聊天记录。</p>
+              <MessageSquare className="size-8 opacity-65" aria-hidden />
+              <p className="text-sm font-medium text-foreground">选择一条会话</p>
+              <p className="text-xs">查看对话、回复评价和纠错记录。</p>
             </div>
           )}
         </div>

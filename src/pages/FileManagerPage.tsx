@@ -298,7 +298,7 @@ export default function FileManagerPage() {
       <PagePinned>
         <PageMasthead
           title="文件管理"
-          description="浏览项目根目录下的文件与数据；文本可直接编辑保存。"
+          description="浏览项目目录，可预览或下载文件，也可直接编辑文本。"
           actions={<RefreshIconButton busy={listQ.isFetching} label="刷新" showLabel onClick={invalidate} />}
         />
         <div className="file-manager__breadcrumb" aria-label="当前路径">
@@ -481,7 +481,7 @@ export default function FileManagerPage() {
       <ConsoleDeleteConfirmModal
         open={Boolean(deleteEntry)}
         title={`删除${deleteEntry?.is_dir ? "文件夹" : "文件"}`}
-        subtitle={deleteEntry?.is_dir ? "文件夹及其全部内容将被永久删除，操作不可逆。" : "文件将被永久删除，操作不可逆。"}
+        subtitle={deleteEntry?.is_dir ? "将永久删除此文件夹及其中的全部内容，无法撤销。" : "将永久删除此文件，无法撤销。"}
         items={[{ key: deleteEntry?.name ?? "", label: deleteEntry?.name ?? "" }]}
         warnings={["删除操作不可撤销，请确认路径无误。"]}
         onClose={() => setDeleteEntry(null)}

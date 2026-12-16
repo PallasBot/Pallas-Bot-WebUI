@@ -148,10 +148,10 @@ export default function LoginPage() {
               </button>
             </div>
             <Button type="submit" className="h-10 w-full font-semibold" icon={LogIn} iconMotion="forward" disabled={busy}>
-              {busy ? "登录中…" : "进入"}
+              {busy ? "登录中…" : "登录"}
             </Button>
             <p className="m-0 text-center text-[0.75rem] leading-snug text-[var(--text-muted)]">
-              忘记密钥？见{" "}
+              忘记密钥？查看{" "}
               <a
                 className="font-medium text-[var(--accent)] underline-offset-2 hover:underline"
                 href={PALLAS_BOT_DOC.faqConsolePassword}

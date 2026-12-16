@@ -28,7 +28,7 @@ import {
 const CONTROL_RADIUS_MIN = 4;
 const CONTROL_RADIUS_MAX = 20;
 
-function PrefsResetButton({ onClick, label = "复原" }: { onClick: () => void; label?: string }) {
+function PrefsResetButton({ onClick, label = "恢复默认" }: { onClick: () => void; label?: string }) {
   return (
     <button type="button" className="prefs-setting-card__reset" onClick={onClick} aria-label={label}>
       <RotateCcw className="size-3.5 shrink-0" aria-hidden />
@@ -156,14 +156,14 @@ export default function PreferencesPage() {
 
   return (
     <div className="console-hub-page prefs-page">
-      <PageMasthead title="偏好与密钥" description="外观与安全设置。" />
+      <PageMasthead title="偏好与密钥" description="调整控制台外观或更换登录密钥。" />
 
       {setupQ.data?.requires_setup ? (
         <div className="alert alert--warn">
-          当前仍处于首次引导阶段，请先完成控制台密钥改密。
-          {setupQ.data.default_password_active ? <span> 默认密钥仍有效，生产环境请勿继续保留。</span> : null}
+          请先完成首次设置，更换控制台密钥。
+          {setupQ.data.default_password_active ? <span> 默认密钥仍有效，请先更换。</span> : null}
           <Link to="/setup" className="prefs-page__setup-link">
-            打开 Setup Wizard
+            打开首次设置
           </Link>
         </div>
       ) : null}
@@ -238,7 +238,7 @@ export default function PreferencesPage() {
 
         <PrefsSettingCard
           title="开发与更新"
-          lead="开发模式仅供本机/内网联调；CHANGELOG 弹窗可随时在更新页手动打开。"
+          lead="开发模式只用于本机或内网调试。也可在更新页随时查看更新日志。"
         >
           <div className="space-y-3">
             <ConsoleDevModePanel
@@ -248,7 +248,7 @@ export default function PreferencesPage() {
               onUpdated={onWebuiDevModeUpdated}
             />
             <div className="prefs-switch-row">
-              <span className="prefs-switch-row__label">应用更新后弹出 CHANGELOG</span>
+              <span className="prefs-switch-row__label">更新后显示更新日志</span>
               <div className="prefs-switch-row__control">
                 <Switch
                   checked={showUpdateChangelog}
@@ -257,7 +257,7 @@ export default function PreferencesPage() {
                     setShowUpdateChangelog(next);
                     patchPrefs({ showUpdateChangelog: next });
                   }}
-                  aria-label="应用更新后弹出 CHANGELOG"
+                  aria-label="更新后显示更新日志"
                 />
                 <span className="prefs-switch-row__state" aria-hidden="true">
                   {showUpdateChangelog ? "开" : "关"}
@@ -444,7 +444,7 @@ export default function PreferencesPage() {
           </div>
         </PrefsSettingCard>
 
-        <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="用于登录 WebUI，至少 6 位。" wide>
+        <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="用于登录控制台，至少 6 个字符。" wide>
           {pwdErr ? (
             <div className="alert alert--err" style={{ marginBottom: 12 }}>
               {pwdErr}

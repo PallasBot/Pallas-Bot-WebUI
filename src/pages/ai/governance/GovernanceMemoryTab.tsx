@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Brain,
@@ -66,7 +66,7 @@ import {
   type MemoryGraphStats,
 } from "@/api/memoryGraphApi";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
-import MemoryForceGraph from "@/components/ai/MemoryForceGraph";
+import MemoryForceGraph, { memoryNodeKindLabel } from "@/components/ai/MemoryForceGraph";
 import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import IconStatCard from "@/components/IconStatCard";
 import StateBlock from "@/components/StateBlock";
@@ -139,7 +139,7 @@ const MEMORY_SECTIONS = [
       { id: "overview", label: "分层与抽取" },
       { id: "trash", label: "回收站" },
       { id: "import", label: "导入与导出" },
-      { id: "scopes", label: "作用域" },
+      { id: "scopes", label: "记忆范围" },
     ],
   },
 ] as const satisfies ReadonlyArray<{
@@ -230,7 +230,7 @@ function notifyErr(message: string) {
   pushConsoleToast(message || "操作失败", "err");
 }
 
-/** 记忆治理：未指定群号时使用全局作用域。 */
+/** 无群号时，条目按机器人汇总；图谱仍使用独立的全局范围。 */
 export default function GovernanceMemoryTab() {
   const { scope } = useAiGovernanceScope();
   const [tab, setTab] = useState<TabId>("episodes");
@@ -238,7 +238,7 @@ export default function GovernanceMemoryTab() {
   const group = scope?.groupId ?? null;
 
   if (bot <= 0) {
-    return <p className="text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
+    return <p className="text-sm text-muted-foreground">请先选择机器人。</p>;
   }
   // Keep drafts, search results and pending dialogs isolated by Bot and group.
   return <MemoryWorkspace key={`${bot}:${group ?? "global"}`} bot={bot} group={group} tab={tab} setTab={setTab} />;
@@ -396,7 +396,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const deleteEpisodeM = useMutation({
     mutationFn: postConversationKernelMemoryDelete,
     onSuccess: async () => {
-      notifyOk("已删除 Episode");
+      notifyOk("已删除记忆条目");
       await invalidateGraph();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -434,7 +434,12 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const clearM = useMutation({
     mutationFn: postConversationKernelMemoryClear,
     onSuccess: async (data) => {
-      notifyOk(`已清空 ${num((data as { deleted?: number }).deleted)} 条`);
+      const result = data as { deleted?: number; available?: boolean };
+      if (result.available === false) {
+        notifyErr("记忆存储不可用，未删除条目。");
+        return;
+      }
+      notifyOk(`已删除 ${num(result.deleted)} 条记忆`);
       await invalidateGraph();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -442,7 +447,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const lifeM = useMutation({
     mutationFn: postConversationKernelMemoryLifecycle,
     onSuccess: async () => {
-      notifyOk("生命周期已更新");
+      notifyOk("记忆状态已更新");
       await invalidateGraph();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -485,7 +490,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const edgeDelM = useMutation({
     mutationFn: postMemoryGraphEdgeDelete,
     onSuccess: async () => {
-      notifyOk("关系已删除（软删，可在「含失效」中恢复）");
+      notifyOk("关系已删除（软删，可在「显示失效关系」中恢复）");
       await invalidateGraph();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -513,9 +518,13 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const extractM = useMutation({
     mutationFn: postMemoryGraphExtract,
     onSuccess: async (data) => {
+      if (data.error) {
+        notifyErr(data.error === "daily budget exhausted" ? "今日抽取额度已用完。" : "图谱抽取未完成，请检查模型和记忆存储状态。");
+        return;
+      }
       notifyOk(
         `抽取完成：实体 ${num(data.entities_upserted)} · 关系 ${num(data.edges_upserted)}${
-          data.episodes != null ? ` · Episode ${num(data.episodes)}` : ""
+          data.episodes != null ? ` · 处理 ${num(data.episodes)} 条记忆` : ""
         }`,
       );
       await invalidateGraph();
@@ -525,6 +534,10 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const hierRebuildM = useMutation({
     mutationFn: postMemoryGraphHierRebuild,
     onSuccess: async (data) => {
+      if (data.ok === false || data.error) {
+        notifyErr("图谱分类未能重建，请检查记忆存储状态。");
+        return;
+      }
       notifyOk(`分层重建完成：层 ${num(data.max_layer)} · 分类 ${num(data.categories)}`);
       await invalidateGraph();
     },
@@ -566,6 +579,10 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const importM = useMutation({
     mutationFn: postMemoryGraphImport,
     onSuccess: async (data) => {
+      if (data.ok === false || data.error) {
+        notifyErr("没有导入图谱，请检查记忆存储状态。");
+        return;
+      }
       notifyOk(
         `导入完成：实体 ${num(data.entities_upserted)} · 关系 ${num(data.edges_upserted)} · 分类 ${num(data.categories_upserted)}`,
       );
@@ -577,7 +594,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
     mutationFn: postMemoryGraphClear,
     onSuccess: async (data) => {
       notifyOk(
-        `已清空图数据：实体 ${num(data.entities)} · 关系 ${num(data.edges)} · 分类 ${num(data.categories)}`,
+        `已移至回收站：实体 ${num(data.entities)} · 关系 ${num(data.edges)} · 分类 ${num(data.categories)}`,
       );
       await invalidateGraph();
     },
@@ -620,7 +637,23 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
     + (recordType === "all" || recordType === "entities" ? matchingSearch.entities.length : 0)
     + (recordType === "all" || recordType === "edges" ? matchingSearch.edges.length : 0)
   ) : 0;
-  const scopeName = group == null ? "全局作用域" : `群 ${group}`;
+  const graphNodes = graphQ.data?.nodes;
+  const graphEdges = graphQ.data?.edges;
+  const graphLinksOnScreen = useMemo(() => {
+    const ids = new Set(graphNodes?.map((node) => node.id));
+    return graphEdges?.filter((link) => ids.has(link.source) && ids.has(link.target)) ?? [];
+  }, [graphNodes, graphEdges]);
+  const scopeName = group == null ? "全部群聊及全局记忆" : `群 ${group}`;
+  const graphScopeName = group == null ? "全局图谱（不含各群图谱）" : `群 ${group}`;
+
+  async function rebuildCategories() {
+    if (await confirm({
+      title: "重建分类层级",
+      subtitle: `范围：${graphScopeName}。`,
+      warnings: ["旧分类会被移入回收站，重建过程可能调用模型。"],
+      confirmLabel: "确认重建",
+    })) hierRebuildM.mutate({ botId: bot, groupId: group });
+  }
 
   function readRecord(record: ReadableRecord, trigger: HTMLButtonElement) {
     recordTrigger.current = trigger;
@@ -664,19 +697,19 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                 title="记忆条目"
                 value={num(statsQ.data?.episode_count)}
                 icon={MessageSquare}
-                subtitle="群内长期记忆片段"
+                subtitle="最多统计最近 200 条"
               />
               <IconStatCard
                 title="实体"
                 value={num(statsQ.data?.entity_count)}
                 icon={Brain}
-                subtitle={`其中发言者 ${num(statsQ.data?.speaker_entity_count)}`}
+                subtitle={`其中人物 ${num(statsQ.data?.speaker_entity_count)}`}
               />
               <IconStatCard
                 title="关系"
                 value={num(statsQ.data?.active_edge_count)}
                 icon={GitBranch}
-                subtitle={`含失效共 ${num(statsQ.data?.edge_count)}`}
+                subtitle="仅有效关系"
               />
               <IconStatCard
                 title="分类"
@@ -685,8 +718,8 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                 subtitle="图谱分层类目"
               />
               <IconStatCard
-                title="作用域"
-                value={num(statsQ.data?.scope_keys?.length)}
+                title="记忆范围"
+                value={statsQ.data?.scope_keys?.length ?? "—"}
                 icon={Globe}
                 subtitle={statsQ.data?.scope_key || "—"}
               />
@@ -696,7 +729,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">分层分类</CardTitle>
-                <CardDescription>按层查看实体分类（HierGraph）。</CardDescription>
+                <CardDescription>从当前范围的记忆中提取人物、概念和关系，再按层组织分类。</CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -705,15 +738,22 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                   icon={Sparkles}
                   iconMotion="scale"
                   disabled={extractM.isPending}
-                  onClick={() => extractM.mutate({ botId: bot, groupId: group, limit: 20 })}
+                  onClick={async () => {
+                    if (await confirm({
+                      title: "从记忆抽取图谱",
+                      subtitle: `从${scopeName}选择最近最多 20 条记忆，抽取结果写回条目所在范围。`,
+                      warnings: ["抽取会把所选记忆文本发给配置的模型，可能消耗额度。"],
+                      confirmLabel: "开始抽取",
+                    })) extractM.mutate({ botId: bot, groupId: group, limit: 20 });
+                  }}
                 >
-                  批量抽取最近条目
+                  抽取最近 20 条
                 </Button>
                 <Button
                   size="sm"
                   icon={Layers}
                   disabled={hierRebuildM.isPending}
-                  onClick={() => hierRebuildM.mutate({ botId: bot, groupId: group })}
+                  onClick={() => void rebuildCategories()}
                 >
                   重建分层
                 </Button>
@@ -723,7 +763,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
               <StateBlock loading={hierQ.isLoading} error={hierQ.error}>
                 <div className="grid gap-2 text-sm sm:grid-cols-3">
                   <div className="rounded-pallas-md border px-3 py-2">
-                    <div className="text-xs text-muted-foreground">最大层</div>
+                    <div className="text-xs text-muted-foreground">当前层数</div>
                     <div className="font-medium">{num(hierQ.data?.max_layer)}</div>
                   </div>
                   <div className="rounded-pallas-md border px-3 py-2">
@@ -731,7 +771,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     <div className="font-medium">{formatTs(hierQ.data?.last_rebuild_at)}</div>
                   </div>
                   <div className="rounded-pallas-md border px-3 py-2 sm:col-span-1">
-                    <div className="text-xs text-muted-foreground">摘要</div>
+                    <div className="text-xs text-muted-foreground">范围摘要</div>
                     <div className="font-medium">
                       {hierQ.data?.group_summary?.trim() || "—"}
                     </div>
@@ -750,7 +790,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
             <CardHeader>
               <CardTitle className="text-base">清空记忆条目</CardTitle>
               <CardDescription>
-                删除{group == null ? "全局作用域" : `群 ${group}`}的记忆条目。图谱有独立清理入口。
+                {group == null ? "删除当前机器人的全部记忆条目，包括每个群和全局。此操作不会清空图谱。" : `仅删除群 ${group} 的记忆条目，不会清空图谱。`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -763,7 +803,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                 onClick={async () => {
                   if (await confirm({
                     title: "清空记忆条目",
-                    subtitle: `清空${group == null ? "全局作用域" : `群 ${group}`}的记忆条目？`,
+                    subtitle: group == null ? "清空当前机器人的全部记忆条目，包括所有群聊和全局记忆？" : `清空群 ${group} 的记忆条目？`,
                     warnings: ["此操作不可恢复。"],
                     confirmLabel: "确认清空",
                   })) clearM.mutate({ botId: bot, groupId: group });
@@ -778,18 +818,18 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
         <TabsContent value="graph">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">知识图谱</CardTitle>
+              <CardTitle className="text-base">图谱视图</CardTitle>
               <CardDescription>
                 {graphQ.data
-                  ? `${graphQ.data.total_nodes} 节点 · ${graphQ.data.total_edges} 边 · ${graphQ.data.scope_key}`
-                  : "加载中"}
+                  ? `${graphScopeName} · ${graphQ.data.nodes.length} 个节点 · ${graphLinksOnScreen.length} 条连线`
+                  : scopeName}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={graphQ.isLoading} error={graphQ.error}>
                 <MemoryForceGraph
                   nodes={graphQ.data?.nodes ?? []}
-                  edges={graphQ.data?.edges ?? []}
+                  edges={graphLinksOnScreen}
                 />
               </StateBlock>
             </CardContent>
@@ -802,7 +842,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base">记忆条目</CardTitle>
-                  {group == null ? <span className="rounded-pallas-sm border px-1.5 py-0.5 text-xs text-muted-foreground">全局</span> : null}
+                  {group == null ? <span className="rounded-pallas-sm border px-1.5 py-0.5 text-xs text-muted-foreground">全部范围</span> : null}
                 </div>
                 <CardDescription className="mt-1">
                   查关键词，或切换类型查实体和关系。
@@ -888,7 +928,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                             <MemorySearchHit key={e.id} record={{ kind: "记忆条目", id: e.id, content: e.content, source: e.source, sourceGroup: e.group_id }} onRead={readRecord} />
                           ))
                         ) : (
-                          <p className="text-muted-foreground">暂无匹配结果。</p>
+                          <p className="p-3 text-muted-foreground">暂无匹配结果。</p>
                         )}
                       </div> : null}
                       {recordType === "all" || recordType === "entities" ? <div className="space-y-1.5">
@@ -898,7 +938,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                             <MemorySearchHit key={e.id} record={{ kind: "实体", id: e.id, title: e.name, content: e.summary || "" }} onRead={readRecord} />
                           ))
                         ) : (
-                          <p className="text-muted-foreground">暂无匹配结果。</p>
+                          <p className="p-3 text-muted-foreground">暂无匹配结果。</p>
                         )}
                       </div> : null}
                       {recordType === "all" || recordType === "edges" ? <div className="space-y-1.5">
@@ -908,7 +948,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                             <MemorySearchHit key={e.id} record={{ kind: "关系", id: e.id, content: e.fact }} onRead={readRecord} />
                           ))
                         ) : (
-                          <p className="text-muted-foreground">暂无匹配结果。</p>
+                          <p className="p-3 text-muted-foreground">暂无匹配结果。</p>
                         )}
                       </div> : null}
                     </div>
@@ -962,7 +1002,14 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                               <DropdownMenuItem
                                 className="gap-2"
                                 disabled={!item.content?.trim() || extractM.isPending}
-                                onSelect={() => extractM.mutate({ botId: bot, groupId: group, text: item.content, episodeId: item.id })}
+                                onSelect={async () => {
+                                  if (await confirm({
+                                    title: "从这条记忆抽取图谱",
+                                    subtitle: `抽取结果写入 ${graphScopeName}。`,
+                                    warnings: ["记忆文本会发送给配置的模型，可能消耗额度。"],
+                                    confirmLabel: "开始抽取",
+                                  })) extractM.mutate({ botId: bot, groupId: group, text: item.content, episodeId: item.id });
+                                }}
                               >
                                 <Sparkles className="size-4" aria-hidden /> 抽取图谱
                               </DropdownMenuItem>
@@ -996,7 +1043,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     </ul>
                   ) : (
                     <p className="p-6 text-center text-sm text-muted-foreground">
-                      {episodeFilter ? "没有匹配的记忆条目。" : "当前作用域还没有记忆条目。"}
+                      {episodeFilter ? "没有匹配的记忆条目。" : "当前范围还没有记忆条目。"}
                     </p>
                   )}
                 </StateBlock>
@@ -1009,15 +1056,15 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
         </TabsContent>
 
         <TabsContent value="entities" className="space-y-3">
-          <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
           <Card>
             <CardHeader>
               <CardTitle className="text-base">新建实体</CardTitle>
-              <CardDescription>在当前作用域下新增图谱实体。</CardDescription>
+              <CardDescription>新增图谱节点，例如人物、地点或概念。</CardDescription>
             </CardHeader>
             <CardContent className="flex flex-wrap gap-2">
               <Input
                 className="min-w-[10rem] flex-1"
+                aria-label="实体名称"
                 placeholder="实体名称"
                 value={entityName}
                 onChange={(e) => setEntityName(e.target.value)}
@@ -1041,29 +1088,40 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">实体</CardTitle>
-              <CardDescription>当前作用域下的图谱实体。</CardDescription>
+              <CardDescription>在当前记忆范围内按名称或摘要筛选。</CardDescription>
             </CardHeader>
-            <CardContent>
+            <CardContent className="space-y-3">
+              <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
               <StateBlock loading={entitiesQ.isLoading} error={entitiesQ.error}>
-                <div className="console-panel-grid grid-cols-2 lg:grid-cols-3">
+                <div className="divide-y rounded-pallas-md border empty:hidden">
                   {entities.map((ent) => (
-                    <div key={ent.id} className="rounded-pallas-md border p-3 text-sm">
-                      <div className="font-medium">{ent.name}</div>
-                      <div className="text-xs text-muted-foreground">
-                        {ent.kind || "concept"}
-                        {ent.is_speaker ? " · speaker" : ""} · id {ent.id}
-                      </div>
-                      {ent.summary ? (
-                        <div className="mt-1 text-xs text-muted-foreground">
-                          <TruncatedText text={ent.summary} lines={2} />
+                    <div key={ent.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
+                      <div className="min-w-0 flex-1 break-words">
+                        <div className="font-medium">{ent.name}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {memoryNodeKindLabel(ent.kind)}
+                          {ent.is_speaker ? " · 发言者" : ""} · ID {ent.id}
                         </div>
-                      ) : null}
+                        {ent.summary ? (
+                          <div className="mt-1 text-xs text-muted-foreground">
+                            <TruncatedText text={ent.summary} lines={2} />
+                          </div>
+                        ) : null}
+                      </div>
                       <Button
                         size="sm"
-                        variant="destructive"
-                        className="mt-2 h-7 px-2 text-xs"
+                        variant="ghost"
+                        className="text-destructive"
                         icon={Trash2}
-                        onClick={() => entityDelM.mutate({ id: ent.id, botId: bot })}
+                        disabled={entityDelM.isPending}
+                        onClick={async () => {
+                          if (await confirm({
+                            title: "删除实体",
+                            subtitle: `将「${ent.name}」移至回收站？`,
+                            warnings: ["关联的关系可能失效。"],
+                            confirmLabel: "删除实体",
+                          })) entityDelM.mutate({ id: ent.id, botId: bot });
+                        }}
                       >
                         删除
                       </Button>
@@ -1082,23 +1140,26 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">新建关系</CardTitle>
-              <CardDescription>在两个实体之间建立连接。</CardDescription>
+              <CardDescription>填写两个实体的 ID，并说明它们之间的关系。</CardDescription>
             </CardHeader>
             <CardContent className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <Input
-                  placeholder="源实体 id"
+                  aria-label="起点实体 ID"
+                placeholder="起点实体 ID"
                   value={edgeSource}
                   onChange={(e) => setEdgeSource(e.target.value)}
                 />
                 <Input
-                  placeholder="目标实体 id"
+                  aria-label="终点实体 ID"
+                placeholder="终点实体 ID"
                   value={edgeTarget}
                   onChange={(e) => setEdgeTarget(e.target.value)}
                 />
               </div>
               <Input
-                placeholder="关系事实"
+                aria-label="关系说明"
+                placeholder="关系说明"
                 value={edgeFact}
                 onChange={(e) => setEdgeFact(e.target.value)}
               />
@@ -1129,7 +1190,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">关系</CardTitle>
-                <CardDescription>已连接的实体对。</CardDescription>
+                <CardDescription>查看实体之间已有的连接。</CardDescription>
               </div>
               <div className="flex items-center gap-2">
                 <Switch
@@ -1138,13 +1199,13 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                   onCheckedChange={setIncludeInvalidEdges}
                 />
                 <Label htmlFor="include-invalid-edges" className="text-xs font-normal">
-                  含失效
+                  显示失效关系
                 </Label>
               </div>
             </CardHeader>
             <CardContent>
               <StateBlock loading={edgesQ.isLoading} error={edgesQ.error}>
-                <div className="max-h-[28rem] space-y-2 overflow-auto">
+                <div className="divide-y rounded-pallas-md border empty:hidden">
                   {edges.map((edge) => {
                     const src = entities.find((e) => e.id === edge.source_entity_id)?.name;
                     const tgt = entities.find((e) => e.id === edge.target_entity_id)?.name;
@@ -1152,14 +1213,16 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     return (
                       <div
                         key={edge.id}
-                        className={`rounded-pallas-md border px-3 py-2 text-sm ${invalid ? "opacity-60" : ""}`}
+                        className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm"
                       >
-                        <div className="text-xs text-muted-foreground">
-                          {src || edge.source_entity_id} → {tgt || edge.target_entity_id}
-                          {invalid ? " · 已失效" : ""}
+                        <div className="min-w-0 flex-1 break-words">
+                          <div className="text-xs text-muted-foreground">
+                            {src || edge.source_entity_id} → {tgt || edge.target_entity_id}
+                            {invalid ? " · 已失效" : ""}
+                          </div>
+                          <TruncatedText text={edge.fact} lines={2} />
                         </div>
-                        <TruncatedText text={edge.fact} lines={2} />
-                        <div className="mt-2 flex flex-wrap gap-1.5">
+                        <div className="flex flex-wrap gap-1.5">
                           {invalid ? (
                             <Button
                               size="sm"
@@ -1175,12 +1238,13 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                           ) : (
                             <Button
                               size="sm"
-                              variant="destructive"
-                              className="h-7 px-2 text-xs"
+                              variant="ghost"
+                              className="text-destructive"
                               icon={Trash2}
+                              disabled={edgeDelM.isPending}
                               onClick={() => edgeDelM.mutate({ id: edge.id, botId: bot })}
                             >
-                              删除
+                              标为失效
                             </Button>
                           )}
                         </div>
@@ -1188,7 +1252,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     );
                   })}
                   {!edges.length ? (
-                    <p className="text-sm text-muted-foreground">暂无关系记录。</p>
+                    <p className="px-3 py-2 text-sm text-muted-foreground">暂无关系记录。</p>
                   ) : null}
                 </div>
               </StateBlock>
@@ -1201,14 +1265,14 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">新建分类</CardTitle>
-                <CardDescription>为实体增加分层类目。</CardDescription>
+                <CardDescription>添加分类，层级范围为 1 到 16。</CardDescription>
               </div>
               <Button
                 size="sm"
                 variant="outline"
                 icon={Layers}
                 disabled={hierRebuildM.isPending}
-                onClick={() => hierRebuildM.mutate({ botId: bot, groupId: group })}
+                onClick={() => void rebuildCategories()}
               >
                 重建分层
               </Button>
@@ -1216,6 +1280,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
             <CardContent className="flex flex-wrap gap-2">
               <Input
                 className="min-w-[10rem] flex-1"
+                aria-label="分类名称"
                 placeholder="分类名称"
                 value={categoryName}
                 onChange={(e) => setCategoryName(e.target.value)}
@@ -1225,7 +1290,8 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                 type="number"
                 min={1}
                 max={16}
-                placeholder="层"
+                aria-label="分类层级"
+                placeholder="层级"
                 value={categoryLayer}
                 onChange={(e) => setCategoryLayer(e.target.value)}
               />
@@ -1249,7 +1315,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">分类</CardTitle>
-              <CardDescription>按层分组的类目。</CardDescription>
+              <CardDescription>按层查看分类、上级分类和成员数量。</CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={categoriesQ.isLoading} error={categoriesQ.error}>
@@ -1257,31 +1323,40 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                   {categoriesByLayer.map(({ layer, items }) => (
                     <div key={layer}>
                       <div className="mb-2 text-xs font-medium text-muted-foreground">
-                        Layer {layer} · {items.length} 个
+                        第 {layer} 层 · {items.length} 个
                       </div>
-                      <div className="space-y-2">
+                      <div className="divide-y rounded-pallas-md border">
                         {items.map((cat) => (
-                          <div key={cat.id} className="rounded-pallas-md border px-3 py-2 text-sm">
-                            <div className="font-medium">{cat.name}</div>
-                            <div className="text-xs text-muted-foreground">
-                              id {cat.id}
-                              {cat.parent_id != null ? ` · parent ${cat.parent_id}` : ""}
-                              {cat.member_entity_ids?.length
-                                ? ` · 成员 ${cat.member_entity_ids.length}`
-                                : ""}
-                              {cat.source ? ` · ${cat.source}` : ""}
-                            </div>
-                            {cat.summary ? (
-                              <div className="mt-1 text-xs text-muted-foreground">
-                                <TruncatedText text={cat.summary} lines={2} />
+                          <div key={cat.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
+                            <div className="min-w-0 flex-1 break-words">
+                              <div className="font-medium">{cat.name}</div>
+                              <div className="text-xs text-muted-foreground">
+                                ID {cat.id}
+                                {cat.parent_id != null ? ` · 上级 ID ${cat.parent_id}` : ""}
+                                {cat.member_entity_ids?.length
+                                  ? ` · 成员 ${cat.member_entity_ids.length}`
+                                  : ""}
+                                {cat.source ? ` · ${cat.source}` : ""}
                               </div>
-                            ) : null}
+                              {cat.summary ? (
+                                <div className="mt-1 text-xs text-muted-foreground">
+                                  <TruncatedText text={cat.summary} lines={2} />
+                                </div>
+                              ) : null}
+                            </div>
                             <Button
                               size="sm"
-                              variant="destructive"
-                              className="mt-2 h-7 px-2 text-xs"
+                              variant="ghost"
+                              className="text-destructive"
                               icon={Trash2}
-                              onClick={() => categoryDelM.mutate({ id: cat.id, botId: bot })}
+                              disabled={categoryDelM.isPending}
+                              onClick={async () => {
+                                if (await confirm({
+                                  title: "删除分类",
+                                  subtitle: `将「${cat.name}」移至回收站？`,
+                                  confirmLabel: "删除分类",
+                                })) categoryDelM.mutate({ id: cat.id, botId: bot });
+                              }}
                             >
                               删除
                             </Button>
@@ -1303,7 +1378,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">回收站</CardTitle>
-              <CardDescription>已删除或失效的实体、关系与分类，可恢复或彻底清除。</CardDescription>
+              <CardDescription>这里仅收录已删除的图谱实体、分类和已失效关系。实体与分类可彻底删除，关系可恢复。</CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={trashQ.isLoading} error={trashQ.error}>
@@ -1312,15 +1387,15 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       实体 · {(trash?.entities ?? []).length}
                     </div>
-                    <div className="max-h-48 space-y-2 overflow-auto">
+                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
                       {(trash?.entities ?? []).map((ent) => (
                         <div
                           key={ent.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
                         >
                           <div className="min-w-0">
                             <div className="font-medium">{ent.name}</div>
-                            <div className="text-xs text-muted-foreground">id {ent.id}</div>
+                            <div className="text-xs text-muted-foreground">ID {ent.id}</div>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
                             <Button
@@ -1350,7 +1425,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                         </div>
                       ))}
                       {!(trash?.entities ?? []).length ? (
-                        <p className="text-muted-foreground">暂无已删除实体。</p>
+                        <p className="p-3 text-muted-foreground">暂无已删除实体。</p>
                       ) : null}
                     </div>
                   </div>
@@ -1358,15 +1433,15 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       关系 · {(trash?.edges ?? []).length}
                     </div>
-                    <div className="max-h-48 space-y-2 overflow-auto">
+                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
                       {(trash?.edges ?? []).map((edge) => (
                         <div
                           key={edge.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
                         >
                           <div className="min-w-0">
                             <TruncatedText text={edge.fact} lines={2} />
-                            <div className="text-xs text-muted-foreground">id {edge.id}</div>
+                            <div className="text-xs text-muted-foreground">ID {edge.id}</div>
                           </div>
                           <Button
                             size="sm"
@@ -1384,7 +1459,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                         </div>
                       ))}
                       {!(trash?.edges ?? []).length ? (
-                        <p className="text-muted-foreground">暂无已删除关系。</p>
+                        <p className="p-3 text-muted-foreground">暂无失效关系。</p>
                       ) : null}
                     </div>
                   </div>
@@ -1392,16 +1467,16 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       分类 · {(trash?.categories ?? []).length}
                     </div>
-                    <div className="max-h-48 space-y-2 overflow-auto">
+                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
                       {(trash?.categories ?? []).map((cat) => (
                         <div
                           key={cat.id}
-                          className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border px-3 py-2"
+                          className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
                         >
                           <div className="min-w-0">
                             <div className="font-medium">{cat.name}</div>
                             <div className="text-xs text-muted-foreground">
-                              Layer {num(cat.layer, 1)} · id {cat.id}
+                              第 {num(cat.layer, 1)} 层 · ID {cat.id}
                             </div>
                           </div>
                           <div className="flex flex-wrap gap-1.5">
@@ -1436,7 +1511,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                         </div>
                       ))}
                       {!(trash?.categories ?? []).length ? (
-                        <p className="text-muted-foreground">暂无已删除分类。</p>
+                        <p className="p-3 text-muted-foreground">暂无已删除分类。</p>
                       ) : null}
                     </div>
                   </div>
@@ -1450,10 +1525,11 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">导入 JSON</CardTitle>
-              <CardDescription>从 JSON 导入实体、关系与分类。</CardDescription>
+              <CardDescription>把实体、关系和分类写入顶部选择的记忆范围；不导入记忆条目。</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Textarea
+                aria-label="要导入的图谱 JSON"
                 value={importJson}
                 onChange={(e) => setImportJson(e.target.value)}
                 placeholder='{"entities":[],"edges":[],"categories":[]}'
@@ -1466,16 +1542,21 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                   icon={Upload}
                   iconMotion="up"
                   disabled={!importJson.trim() || importM.isPending}
-                  onClick={() => {
+                  onClick={async () => {
                     try {
                       const payload = JSON.parse(importJson) as Record<string, unknown>;
                       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-                        notifyErr("JSON 须为对象");
+                        notifyErr("JSON 必须是一个对象。");
                         return;
                       }
+                      if (!(await confirm({
+                        title: "导入图谱数据",
+                        subtitle: `写入 ${graphScopeName}。同名实体等已有记录可能更新，不会导入记忆条目。`,
+                        confirmLabel: "确认导入",
+                      }))) return;
                       importM.mutate({ botId: bot, groupId: group, payload });
                     } catch {
-                      notifyErr("JSON 解析失败");
+                      notifyErr("JSON 格式不正确，请检查后重试。");
                     }
                   }}
                 >
@@ -1486,9 +1567,15 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                   variant="destructive"
                   icon={Trash2}
                   disabled={clearGraphM.isPending}
-                  onClick={() => clearGraphM.mutate({ botId: bot, groupId: group, hard: false })}
+                  onClick={async () => {
+                    if (await confirm({
+                      title: "清空当前图谱",
+                      subtitle: `范围：${graphScopeName}。实体、关系和分类将移入回收站，不会删除记忆条目。`,
+                      confirmLabel: "移至回收站",
+                    })) clearGraphM.mutate({ botId: bot, groupId: group, hard: false });
+                  }}
                 >
-                  清空图数据（软删）
+                  清空当前图谱
                 </Button>
               </div>
             </CardContent>
@@ -1496,7 +1583,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">导出</CardTitle>
-              <CardDescription>导出当前作用域的图谱数据。</CardDescription>
+              <CardDescription>{group == null ? "导出时将包含机器人全部范围内的最近记忆条目，但图谱数据只取全局图谱。" : "导出当前群的记忆和图谱数据。"} 最多 200 条记忆、200 个实体、500 条有效关系和 500 个分类，不是完整备份。</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
@@ -1508,7 +1595,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                   disabled={exportM.isPending}
                   onClick={() => exportM.mutate({ botId: bot, groupId: group })}
                 >
-                  导出当前 scope
+                  生成导出数据
                 </Button>
                 <CopyIconButton
                   label="复制导出 JSON"
@@ -1546,6 +1633,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
               </div>
               {exportJson ? (
                 <Textarea
+                  aria-label="生成的图谱 JSON"
                   value={exportJson}
                   readOnly
                   rows={8}
@@ -1559,8 +1647,8 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
         <TabsContent value="scopes">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">作用域</CardTitle>
-              <CardDescription>本 Bot 下有记忆活动的群 / 会话范围。</CardDescription>
+              <CardTitle className="text-base">记忆范围</CardTitle>
+              <CardDescription>列出当前机器人已有记录的全局或群聊范围。</CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={scopesQ.isLoading} error={scopesQ.error}>
@@ -1571,7 +1659,8 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                       className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border px-3 py-2 text-sm"
                     >
                       <div className="min-w-0">
-                        <div className="font-mono text-xs">{s.scope_key}</div>
+                        <div className="break-words font-medium">{s.group_id ? `群 ${s.group_id}` : "全局记忆"}</div>
+                        <div className="break-all font-mono text-xs text-muted-foreground">{s.scope_key}</div>
                         <div className="mt-1 text-xs text-muted-foreground">
                           条目 {s.episode_count} · 实体 {s.entity_count} · 关系 {s.edge_count}
                         </div>
@@ -1584,9 +1673,9 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                         disabled={clearGraphM.isPending}
                         onClick={async () => {
                           if (await confirm({
-                            title: "清空作用域图谱",
-                            subtitle: `清空「${s.scope_key}」下的图谱数据？`,
-                            confirmLabel: "清空图谱",
+                            title: "清空指定范围图谱",
+                            subtitle: `范围：${s.scope_key}。实体、关系和分类将移入回收站，不会删除记忆条目。`,
+                            confirmLabel: "移至回收站",
                           })) clearGraphM.mutate({ botId: s.bot_id, groupId: s.group_id, hard: false });
                         }}
                       >
@@ -1595,7 +1684,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                     </div>
                   ))}
                   {!(scopesQ.data?.items ?? []).length ? (
-                    <p className="text-sm text-muted-foreground">暂无作用域记录。</p>
+                    <p className="text-sm text-muted-foreground">还没有记忆范围记录。</p>
                   ) : null}
                 </div>
               </StateBlock>
@@ -1608,13 +1697,14 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">偏好规则</CardTitle>
-                <CardDescription>控制助手在本群的行为偏好。</CardDescription>
+                <CardDescription>为当前范围添加「不要做什么」的偏好规则。</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <Input
                   value={prefRule}
                   onChange={(e) => setPrefRule(e.target.value)}
-                  placeholder="例如：少提考试"
+                  aria-label="不要做什么"
+                  placeholder="例如：反复提考试"
                 />
                 <Button
                   size="sm"
@@ -1631,20 +1721,22 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                 >
                   添加偏好
                 </Button>
-                <div className="max-h-48 space-y-2 overflow-auto text-sm">
+                <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有偏好规则。">
+                <div className="divide-y rounded-pallas-md border text-sm">
                   {prefs.map((item) => (
-                    <div key={String(item.id)} className="rounded-pallas-md border px-2 py-1.5">
-                      <span className="text-xs text-muted-foreground">{String(item.polarity)}</span>{" "}
+                    <div key={String(item.id)} className="break-words px-3 py-2">
+                      <span className="text-xs text-muted-foreground">{item.polarity === "dont" ? "避免" : item.polarity === "do" ? "偏好" : "规则"}</span>{" "}
                       {String(item.rule || "")}
                     </div>
                   ))}
                 </div>
+                </StateBlock>
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">中期摘要</CardTitle>
-                <CardDescription>会话过长时压缩得到的摘要。</CardDescription>
+                <CardTitle className="text-base">会话摘要</CardTitle>
+                <CardDescription>会话变长后生成的简要回顾。</CardDescription>
               </CardHeader>
               <CardContent>
                 <StateBlock loading={midQ.isLoading} error={midQ.error}>
@@ -1661,7 +1753,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                       </div>
                     ))}
                     {!midItems.length ? (
-                      <p className="text-sm text-muted-foreground">暂无中期摘要。</p>
+                      <p className="text-sm text-muted-foreground">暂无会话摘要。</p>
                     ) : null}
                   </div>
                 </StateBlock>
@@ -1763,11 +1855,11 @@ function MemoryScopeSummary({ scopeName, stats, error }: {
         {stats ? (
           <dl className="space-y-2.5 text-sm">
             <div className="flex justify-between gap-2"><dt>记忆条目</dt><dd className="tabular-nums">{num(stats.episode_count).toLocaleString()}</dd></div>
-            <div className="flex justify-between gap-2"><dt>图谱实体</dt><dd className="tabular-nums">{num(stats.entity_count).toLocaleString()}</dd></div>
-            <div className="flex justify-between gap-2"><dt>有效关系</dt><dd className="tabular-nums">{num(stats.active_edge_count).toLocaleString()}</dd></div>
+            <div className="flex justify-between gap-2"><dt>{scopeName === "全部群聊及全局记忆" ? "全局图谱实体" : "图谱实体"}</dt><dd className="tabular-nums">{num(stats.entity_count).toLocaleString()}</dd></div>
+            <div className="flex justify-between gap-2"><dt>{scopeName === "全部群聊及全局记忆" ? "全局图谱有效关系" : "有效关系"}</dt><dd className="tabular-nums">{num(stats.active_edge_count).toLocaleString()}</dd></div>
           </dl>
         ) : <p className="text-sm text-muted-foreground">{error ? "暂时无法读取统计。" : "正在读取范围统计…"}</p>}
-        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">这里是顶部所选范围的统计，不随关键词筛选变化。</p>
+        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">此处按接口返回统计（记忆最多 200 条），不随关键词筛选变化。</p>
       </CardContent>
     </Card>
   );

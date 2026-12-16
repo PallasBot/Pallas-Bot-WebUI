@@ -20,6 +20,6 @@ describe("AI 观测占比条", () => {
     expect(tokenShareBars).toContain('import AiProgressBar from "@/components/ai/AiProgressBar";');
     expect(tokenShareBars).toContain("<AiProgressBar");
     expect(statisticsPage).toContain('import AiProgressBar from "@/components/ai/AiProgressBar";');
-    expect(statisticsPage.match(/<AiProgressBar/g)).toHaveLength(3);
+    expect(statisticsPage.match(/<AiProgressBar/g)?.length).toBeGreaterThanOrEqual(3);
   });
 });

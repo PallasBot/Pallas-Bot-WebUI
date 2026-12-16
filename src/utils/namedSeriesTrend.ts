@@ -53,8 +53,9 @@ export type NamedSeriesTrendPack = {
   xAt: (i: number) => number;
 };
 
-function fmtBucketTime(sec: number): string {
+function fmtBucketTime(sec: number, dayOnly = false): string {
   const d = new Date(sec * 1000);
+  if (dayOnly) return `${d.getMonth() + 1}/${d.getDate()}`;
   const hh = d.getHours().toString().padStart(2, "0");
   const mm = d.getMinutes().toString().padStart(2, "0");
   const day0 = new Date();
@@ -102,6 +103,8 @@ export function buildNamedSeriesTrendPack(
   opts?: {
     maxSeries?: number;
     maxSlots?: number;
+    dayOnly?: boolean;
+    fixedAxisMax?: number;
     axisUnit?: string;
     /** 半栏卡片：更接近 2:1，避免宽 viewBox 在窄容器里缩得看不清 */
     compact?: boolean;
@@ -182,7 +185,7 @@ export function buildNamedSeriesTrendPack(
 
   const leftScale = softBucketAxisMax(leftFlat.length ? leftFlat : [0]);
   const rightScale = softBucketAxisMax(rightFlat.length ? rightFlat : [0]);
-  const yMaxLeft = Math.max(1, leftScale.scaleMax);
+  const yMaxLeft = opts?.fixedAxisMax ?? Math.max(1, leftScale.scaleMax);
   const yMaxRight = Math.max(1, rightScale.scaleMax);
 
   const W = compact ? 640 : 960;
@@ -237,7 +240,7 @@ export function buildNamedSeriesTrendPack(
     : [];
   const xTicks = pickTickIndices(n, compact ? 6 : 12).map((i) => ({
     x: xAt(i),
-    t: fmtBucketTime(timesSec[i]!),
+    t: fmtBucketTime(timesSec[i]!, opts?.dayOnly),
   }));
 
   return {
@@ -260,8 +263,8 @@ export function buildNamedSeriesTrendPack(
   };
 }
 
-export function fmtNamedSeriesHoverTime(sec: number): string {
-  return fmtBucketTime(sec);
+export function fmtNamedSeriesHoverTime(sec: number, dayOnly = false): string {
+  return fmtBucketTime(sec, dayOnly);
 }
 
 export { fmtAxisCount };

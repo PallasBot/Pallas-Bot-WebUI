@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AudioLines, Layers, ScrollText, type LucideIcon } from "lucide-react";
+import { AudioLines, Layers, ScrollText, X, type LucideIcon } from "lucide-react";
 import { fetchAiExtensionLogs, openAiExtensionLogsEventSource } from "@/api/console";
 import {
   useAiConfigChromeSearch,
@@ -34,7 +34,7 @@ const LOG_KIND_OPTIONS = AI_EXTENSION_LOG_KINDS.map((k) => ({
   value: k.id,
   label: k.shortLabel,
   icon: LOG_KIND_ICONS[k.id],
-  lead: k.label,
+  lead: k.id === "uvicorn" ? "排查扩展服务的 API、启动与连接异常。" : "排查媒体生成、下载和队列任务。",
 }));
 
 type ChromeHost = "config" | "observation" | "none";
@@ -53,6 +53,10 @@ export default function AiConfigLogsSection({
   const [live, setLive] = useState(false);
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const [streamError, setStreamError] = useState("");
+  const [streamOpen, setStreamOpen] = useState(false);
+  const [nearEnd, setNearEnd] = useState(true);
+  const outputRef = useRef<HTMLPreElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const esRef = useRef<EventSource | null>(null);
 
   const logsQ = useQuery({
@@ -70,11 +74,16 @@ export default function AiConfigLogsSection({
     }
     setLiveLines([]);
     setStreamError("");
+    setStreamOpen(false);
+    setNearEnd(true);
     const es = openAiExtensionLogsEventSource(kind);
     esRef.current = es;
     const isCurrent = () => esRef.current === es;
     es.onopen = () => {
-      if (isCurrent()) setStreamError("");
+      if (isCurrent()) {
+        setStreamOpen(true);
+        setStreamError("");
+      }
     };
     es.onmessage = (ev) => {
       if (!isCurrent() || !ev.data) return;
@@ -86,7 +95,7 @@ export default function AiConfigLogsSection({
           error?: string;
         };
         if (payload.type === "error") {
-          setStreamError(payload.error || "日志流不可用");
+          setStreamError(payload.error || "暂时无法实时读取日志");
           return;
         }
         const line = payload.line || payload.message;
@@ -97,7 +106,8 @@ export default function AiConfigLogsSection({
     };
     es.onerror = () => {
       if (!isCurrent()) return;
-      setStreamError((prev) => prev || "日志流连接中断");
+      setStreamOpen(false);
+      setStreamError((prev) => prev || "日志的实时连接已中断");
       void probeConsoleStreamUnauthorized().then((unauthorized) => {
         if (!unauthorized || !isCurrent()) return;
         es.close();
@@ -111,12 +121,16 @@ export default function AiConfigLogsSection({
   }, [live, kind]);
 
   const payloadError = !live ? (logsQ.data?.error || "").trim() : streamError.trim();
+  const rawLines = live ? liveLines : logsQ.data?.lines;
   const displayLines = useMemo(() => {
-    const raw = live ? liveLines : logsQ.data?.lines || [];
     const q = search.trim().toLowerCase();
-    if (!q) return raw;
-    return raw.filter((line) => line.toLowerCase().includes(q));
-  }, [live, liveLines, logsQ.data?.lines, search]);
+    const raw = rawLines ?? [];
+    return q ? raw.filter((line) => line.toLowerCase().includes(q)) : raw;
+  }, [rawLines, search]);
+  useEffect(() => {
+    const el = outputRef.current;
+    if (el && live && nearEnd) el.scrollTop = el.scrollHeight;
+  }, [displayLines, live, nearEnd]);
 
   const kindMeta = LOG_KIND_OPTIONS.find((k) => k.value === kind) || LOG_KIND_OPTIONS[0];
   const dockerHintVisible =
@@ -131,7 +145,7 @@ export default function AiConfigLogsSection({
     () => (
       <ChromeField label="日志种类" icon={Layers}>
         <Select value={kind} onValueChange={(v) => setKind(v as AiExtensionLogKind)}>
-          <SelectTrigger className={CHROME_SELECT_TRIGGER}>
+          <SelectTrigger aria-label="日志种类" className={CHROME_SELECT_TRIGGER}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent align="start">
@@ -164,31 +178,45 @@ export default function AiConfigLogsSection({
 
   const queryError = !live ? logsQ.error : undefined;
   const empty = !displayLines.length && !payloadError && !queryError;
+  const sourceLabel = logsQ.data?.source === "remote" ? "远端服务" : logsQ.data?.source === "local" ? "本机文件" : "历史快照";
+  const modeLabel = live ? (streamError ? "连接异常" : streamOpen ? "实时接收" : "正在连接") : sourceLabel;
+  const emptyText = search.trim() && rawLines?.length
+    ? "没有匹配的日志。试试缩短关键词，或清空搜索。"
+    : live ? (streamOpen ? "已连接，正在等待新日志。" : "正在连接，准备接收实时日志…") : "当前日志没有记录。";
 
   return (
     <AiConfigSectionCard contentClassName="space-y-3">
-      <AiSectionHeader icon={kindMeta.icon} title={kindMeta.label} lead={kindMeta.lead} />
-      <p className="text-xs text-muted-foreground">
-        查看 AI 扩展落盘日志（本机路径或远端回退），便于排查报错与任务失败。路径在{" "}
-        <Link
-          to="/media?panel=service"
-          className="text-primary underline-offset-2 hover:underline"
-        >
-          媒体配置 · 媒体服务
-        </Link>{" "}
-        中配置。
-      </p>
+      <AiSectionHeader icon={kindMeta.icon} title={kindMeta.label} lead={kindMeta.lead}
+        action={<Button type="button" size="sm" variant={live ? "default" : "outline"}
+          onClick={() => setLive((v) => !v)}>
+          {live ? "停止跟随" : "实时跟随"}
+        </Button>}
+      />
       <div className="flex flex-wrap items-center gap-2">
         {chrome !== "config" ? (
-          <Input
-            value={localSearch}
-            onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="搜索日志…"
-            className="h-9 w-auto min-w-[8rem] max-w-[14rem] shrink-0"
-          />
+          <div className="relative min-w-[8rem] flex-1 sm:max-w-[18rem]">
+            <Input
+              ref={searchInputRef}
+              value={localSearch}
+              onChange={(e) => setLocalSearch(e.target.value)}
+              aria-label="搜索日志"
+              placeholder="搜索当前日志"
+              className="h-9 pr-9"
+            />
+            {localSearch && (
+              <Button type="button" variant="ghost" size="icon" aria-label="清空搜索"
+                className="absolute right-0.5 top-0.5 size-8"
+                onClick={() => {
+                  setLocalSearch("");
+                  searchInputRef.current?.focus();
+                }}>
+                <X className="size-3.5" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
         ) : null}
         <Select value={String(lines)} onValueChange={(v) => setLines(Number(v))} disabled={live}>
-          <SelectTrigger className="h-9 w-auto min-w-[6.5rem] shrink-0">
+          <SelectTrigger aria-label="历史日志行数" className="h-9 w-auto min-w-[6.5rem] shrink-0">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -199,13 +227,16 @@ export default function AiConfigLogsSection({
             ))}
           </SelectContent>
         </Select>
-        <Button size="sm" variant={live ? "default" : "outline"} onClick={() => setLive((v) => !v)}>
-          {live ? "停止跟随" : "实时跟随"}
-        </Button>
-        <span className="text-xs text-muted-foreground">
-          {live ? "实时推送中" : logsQ.data?.path || "历史拉取"}
-          {logsQ.data?.source ? ` · ${logsQ.data.source === "remote" ? "远端" : "本机"}` : ""}
-        </span>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-y border-pallas-border/60 py-2 text-xs text-muted-foreground">
+        <p role="status" className="inline-flex items-center gap-2">
+          <span aria-hidden="true" className={`size-1.5 rounded-full ${live && streamOpen && !streamError ? "bg-emerald-500" : "bg-muted-foreground/55"}`} />
+          {modeLabel}
+          {!search.trim() ? null : <span>匹配 {displayLines.length} / {rawLines?.length ?? 0} 行</span>}
+        </p>
+        {live && !nearEnd && displayLines.length > 0 && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => setNearEnd(true)}>跳到最新</Button>
+        )}
       </div>
       {payloadError ? (
         <p className="text-sm text-destructive">{payloadError}</p>
@@ -221,12 +252,22 @@ export default function AiConfigLogsSection({
         loading={!live && logsQ.isLoading}
         error={queryError}
         empty={empty}
-        emptyText="暂无日志记录。"
+        emptyText={emptyText}
       >
-        <pre className="max-h-[28rem] overflow-auto rounded-[var(--radius-control,8px)] border bg-pallas-muted/30 p-3 font-mono text-[11px] leading-relaxed">
+        <pre ref={outputRef} tabIndex={0} aria-label="日志正文"
+          onScroll={(event) => {
+            if (!live) return;
+            const el = event.currentTarget;
+            setNearEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+          }}
+          className="max-h-[28rem] min-w-0 overflow-auto rounded-[var(--radius-control,8px)] border bg-pallas-muted/25 p-3 font-mono text-xs leading-relaxed">
           {displayLines.join("\n") || "（空）"}
         </pre>
       </StateBlock>
+      {!live && logsQ.data?.path && <p className="break-all text-xs text-muted-foreground">来源：{logsQ.data.path}</p>}
+      <p className="text-xs text-muted-foreground">日志路径可在{" "}
+        <Link to="/media?panel=service" className="text-primary underline-offset-2 hover:underline">媒体服务</Link>{" "}中配置。
+      </p>
     </AiConfigSectionCard>
   );
 }

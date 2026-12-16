@@ -18,7 +18,7 @@ const PERSONA = "persona";
 const GROUP_PERSONA_MODES = [
   { value: "append", label: "补充说明", description: "保留原人设，再加本群规则" },
   { value: "replace", label: "替换人设", description: "本群改用下方文字" },
-  { value: "disable", label: "停用本段", description: "只跳过核心人设段" },
+  { value: "disable", label: "停用本段", description: "只停用这段人设，其他提示词不变" },
 ] as const;
 
 const groupModeLabel = { append: "本群补充", replace: "本群替换", disable: "本群已停用" } as const;
@@ -79,7 +79,7 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
     editing.current = true;
     const accepted = await confirm({
       title: "恢复继承默认人设",
-      subtitle: `移除群 ${groupId} 的核心人设覆盖。本群将使用默认人设，其他提示词和群聊设置不变。`,
+      subtitle: `群 ${groupId} 将重新使用默认人设。其他提示词和群聊设置不变。`,
       warnings: dirty ? ["这个群尚未保存的草稿也会丢弃。"] : undefined,
       confirmLabel: "确认恢复",
     });
@@ -128,7 +128,7 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
                 ) : section?.active ? (
                   <pre>{section.content}</pre>
                 ) : (
-                  <p className="text-muted-foreground">{section ? "当前不会注入核心人设段。" : "Bot 未返回核心人设段。"}</p>
+                  <p className="text-muted-foreground">{section ? "当前设定下，回复不会带上核心人设段。" : "Bot 未返回核心人设段。"}</p>
                 )} />
               <div className="ai-persona-footer">
                 <span className="text-xs text-muted-foreground" role="status">

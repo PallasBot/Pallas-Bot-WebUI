@@ -277,6 +277,16 @@ describe("GovernanceStyleTab", () => {
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
   });
 
+  it("loads global maintenance without a Bot while leaving Bot tools unavailable", async () => {
+    const user = userEvent.setup();
+    renderRoute("/ai/learning");
+    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
+    expect(await screen.findByRole("heading", { name: "全局表情标签" })).not.toBeNull();
+    await waitFor(() => expect(fetchLlmStickerLabelOverview).toHaveBeenCalledTimes(1));
+    expect(screen.queryByRole("region", { name: "当前 Bot 维护" })).toBeNull();
+    expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
+  });
+
   it("does not load global maintenance data until its tab is opened", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
@@ -505,13 +515,13 @@ describe("GovernanceStyleTab", () => {
     renderRoute(botOnlyScope);
 
     await user.click(await screen.findByRole("tab", { name: "其他维护" }));
-    await user.click(await screen.findByRole("button", { name: "重排陈旧标签" }));
+    await user.click(await screen.findByRole("button", { name: "重新处理陈旧标签" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "requeue" },
       expect.anything(),
     ));
 
-    await user.click(await screen.findByRole("button", { name: "暂停懒标注" }));
+    await user.click(await screen.findByRole("button", { name: "暂停按需标注" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "pause", paused: true },
       expect.anything(),
@@ -542,6 +552,8 @@ describe("GovernanceStyleTab", () => {
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
     await user.click(within(tabs).getByRole("tab", { name: "回复画像" }));
     expect(await screen.findByRole("heading", { name: "回复习惯画像" })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "本群回复倾向" })).not.toBeNull();
+    expect(screen.getByText("回复节奏")).not.toBeNull();
     expect(screen.queryByRole("list", { name: "本群样本" })).toBeNull();
     expect(screen.getByRole("region", { name: "学习范围" })).toBe(scope);
   });

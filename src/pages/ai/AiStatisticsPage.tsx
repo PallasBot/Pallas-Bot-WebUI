@@ -36,7 +36,7 @@ import {
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import ShareDistribution from "@/components/ai/ShareDistribution";
 import UsageShareBar from "@/components/ai/UsageShareBar";
-import { aggregateOverviewCosts, aggregateUsageRequests, groupUsageByTaskPurpose } from "@/utils/aiUsageDistribution";
+import { aggregateOverviewCosts, aggregateUsageRequests, groupBilledTokensByTaskPurpose, groupUsageByTaskPurpose, historyForBillingCurrency } from "@/utils/aiUsageDistribution";
 import AiUsageDistribution, { type UsageMetric } from "@/components/ai/AiUsageDistribution";
 import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import DateModeFilter from "@/components/DateModeFilter";
@@ -75,7 +75,6 @@ import {
   dailyRagTrend,
   dailyTokenIoTrend,
   dailyTokenTrend,
-  daysWithTokenActivity,
   formatCompactNumber,
   hourTokenRows,
   hourlyTokenIoTrendSeries,
@@ -104,7 +103,6 @@ import {
 import { fetchLlmUsageLedgerCsv } from "@/api/consoleApi";
 import { fixedChartPalette } from "@/utils/chartTheme";
 import { countShareRows } from "@/utils/shareDistribution";
-import { labelLlmTask } from "@/utils/aiHistoryLabels";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import {
   aiBillingExportFilename,
@@ -200,16 +198,15 @@ function cacheHitRateFromBucket(bucket: TokenBucket): number {
 }
 
 function formatCostAmount(value: number): string {
-  if (value > 0) return value.toFixed(4);
+  if (value >= 0.0001) return value.toFixed(4);
+  if (value > 0) return "<0.0001";
   return "—";
 }
 
 function formatTokenUnitCost(row: TokenRow): string {
   if (row.totalTokens <= 0 || row.costTotal <= 0) return "—";
   const costPerMillion = (row.costTotal * 1_000_000) / row.totalTokens;
-  return costPerMillion >= 1
-    ? costPerMillion.toFixed(2)
-    : costPerMillion.toFixed(4);
+  return costPerMillion >= 1 ? costPerMillion.toFixed(2) : formatCostAmount(costPerMillion);
 }
 
 function CostDetailTable({
@@ -227,7 +224,7 @@ function CostDetailTable({
   showUnitCost?: boolean;
   className?: string;
 }) {
-  if (!rows.length) return null;
+
   const totalVolume = rows.reduce(
     (total, row) =>
       total +
@@ -241,10 +238,30 @@ function CostDetailTable({
     <Card className={className}>
       <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
         <CardTitle className="text-base">{title}</CardTitle>
-        <CardDescription>仅显示有费用的项</CardDescription>
+        <CardDescription>只显示金额大于 0 的记录{currency ? ` · ${currency}` : ""}</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-6">
-        <div className="overflow-x-auto">
+        {rows.length ? <>
+          <ul className="divide-y divide-pallas-border/60 sm:hidden">
+            {rows.map((row, i) => {
+              const volume = kind === "token" ? (row as TokenRow).totalTokens : (row as ImageRow).imageCount;
+              const share = totalVolume > 0 ? 100 * volume / totalVolume : 0;
+              return (
+                <li key={`${row.key}-${i}`} className="space-y-1.5 py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="min-w-0 break-all text-sm font-medium">{row.key}</span>
+                    <span className="shrink-0 text-right text-sm font-medium tabular-nums">{formatCostAmount(row.costTotal)}</span>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
+                    <span>{formatCompactNumber(volume)} {kind === "token" ? "Token" : "张"}</span>
+                    {kind === "token" && showUnitCost ? <span>每百万 Token 平均 {formatTokenUnitCost(row as TokenRow)}</span> : null}
+                  </div>
+                  <AiProgressBar value={share} color={palette[i % palette.length]} ariaLabel={`${row.key} 用量占比`} />
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
           <table
             className={`w-full ${showUnitCost ? "min-w-[31rem]" : "min-w-[22rem]"} text-left text-sm`}
           >
@@ -261,7 +278,7 @@ function CostDetailTable({
                 </th>
                 {kind === "token" && showUnitCost ? (
                   <th className="pb-2 pl-3 font-medium">
-                    每百万 Token{currency ? ` (${currency})` : ""}
+                    每百万 Token 平均费用{currency ? ` (${currency})` : ""}
                   </th>
                 ) : null}
               </tr>
@@ -277,7 +294,7 @@ function CostDetailTable({
                     ? Math.round((volume / totalVolume) * 1000) / 10
                     : 0;
                 return (
-                  <tr key={row.key} className="border-t border-pallas-border/60">
+                  <tr key={`${row.key}-${i}`} className="border-t border-pallas-border/60">
                     <td className="py-2 pr-3">
                       <div
                         className="truncate font-mono text-xs"
@@ -313,7 +330,7 @@ function CostDetailTable({
               })}
             </tbody>
           </table>
-        </div>
+        </div></> : <p className="text-sm text-muted-foreground">这个分组没有费用记录。</p>}
       </CardContent>
     </Card>
   );
@@ -458,11 +475,28 @@ function CallBreakdownTable({
           <PanelTitleIcon icon={Icon} />
           {title}
         </CardTitle>
-        <CardDescription>按维度查看调用次数与耗时</CardDescription>
+        <CardDescription>按请求次数排序，耗时为平均值</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-6">
         {shown.length ? (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-pallas-border/60 sm:hidden">
+            {shown.map((row) => (
+              <li key={row.key} className="space-y-1.5 py-2.5 first:pt-0 last:pb-0">
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 break-all text-sm font-medium">{row.key}</span>
+                  <span className="shrink-0 text-sm tabular-nums">{formatCompactNumber(row.requests)} 次</span>
+                </div>
+                <div className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
+                  <span>成功 {row.succeeded} · 失败 {row.failed}</span>
+                  <span>平均耗时 {formatCallLatency(row.avgLatencyMs)}</span>
+                </div>
+                {row.requests > 0 ? <AiProgressBar value={100 * row.succeeded / row.requests}
+                  fillClassName={okRateBarClass(100 * row.succeeded / row.requests)} ariaLabel={`${row.key} 成功率`} /> : null}
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[20rem] table-fixed text-sm">
               <colgroup>
                 <col className="w-[36%]" />
@@ -479,7 +513,7 @@ function CallBreakdownTable({
                   <th className="pb-2 pr-2 text-right font-medium">次数</th>
                   <th className="pb-2 pr-2 text-right font-medium">成功</th>
                   <th className="pb-2 pr-2 text-right font-medium">失败</th>
-                  <th className="pb-2 text-right font-medium">耗时</th>
+                  <th className="pb-2 text-right font-medium">平均耗时</th>
                 </tr>
               </thead>
               <tbody>
@@ -537,6 +571,7 @@ function CallBreakdownTable({
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">{emptyText}</p>
         )}
@@ -553,6 +588,10 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const location = useLocation();
   const usageLink = aiWorkspaceLink("/ai/statistics", location.pathname, location.search);
   const activeTab = view === "overview" ? "overview" : usageTab;
+  const [requestedCurrency, setRequestedCurrency] = useState("");
+  const [costDimension, setCostDimension] = useState("provider");
+  const [imageCostDimension, setImageCostDimension] = useState("gateway");
+  const [callDimension, setCallDimension] = useState("provider");
   const [usageMetric, setUsageMetric] = useState<UsageMetric>("token");
   const [tokenDimension, setTokenDimension] = useState<TokenBreakdownDimension>("by_task");
 
@@ -584,22 +623,6 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const knowledgeInventory = useMemo(
     () => summarizeKnowledgeInventory(knowledgeSourcesQ.data?.items || []),
     [knowledgeSourcesQ.data?.items],
-  );
-
-  const activeTokenDays = useMemo(
-    () => daysWithTokenActivity(historyRows),
-    [historyRows],
-  );
-  const isCalendarDayDisabled = useCallback(
-    (iso: string) => {
-      const day = String(iso || "").slice(0, 10);
-      if (!day) return false;
-      if (day === todayIso() || day === start || day === end) return false;
-      if (day < queryStart || day > queryEnd) return false;
-      if (activeTokenDays.size === 0) return false;
-      return !activeTokenDays.has(day);
-    },
-    [activeTokenDays, end, queryEnd, queryStart, start],
   );
 
   const selectedRange = useMemo(
@@ -669,10 +692,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const stickerVision = taskStatsQ.data?.ai?.sticker_vision;
   const stickerLabel = taskStatsQ.data?.ai?.sticker_label;
   const stickerVisionData = stickerVision ?? EMPTY_STICKER_VISION;
-  const stickerVisionTokens = useMemo(
-    () => rangeTokenTaskRows.find((row) => row.key === "sticker_vision"),
-    [rangeTokenTaskRows],
-  );
+  const stickerVisionTokens = taskStatsQ.data?.ai?.tokens?.by_task?.sticker_vision;
+  const stickerVisionCurrency = taskStatsQ.data?.ai?.tokens?.cost_currency;
 
   const rangeCacheHitRate = useMemo(
     () => cacheHitRateFromBucket(selectedRange),
@@ -763,70 +784,34 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
       memoryRaw.some((p) => p.queries > 0);
     if (!hasAny || start === end) {
       return [
-        { id: "knowledge", label: "知识库命中率%", points: [] },
-        { id: "memory", label: "记忆命中率%", points: [] },
+        { id: "knowledge", label: "知识库检索", points: [] },
+        { id: "memory", label: "记忆检索", points: [] },
       ];
     }
-    const knowledge = padDailyTrendPoints(
-      dailyFieldToTrendPoints(
-        knowledgeRaw.map((p) => ({ date: p.date, value: p.hitRate })),
+    const series = (id: string, label: string, rows: typeof knowledgeRaw): NamedSeriesInput => ({
+      id,
+      label,
+      points: padDailyTrendPoints(
+        dailyFieldToTrendPoints(rows.map((row) => ({ date: row.date, value: row.queries }))),
+        start, end,
       ),
-      start,
-      end,
-    );
-    const memory = padDailyTrendPoints(
-      dailyFieldToTrendPoints(
-        memoryRaw.map((p) => ({ date: p.date, value: p.hitRate })),
-      ),
-      start,
-      end,
-    );
-    return [
-      { id: "knowledge", label: "知识库命中率%", points: knowledge },
-      { id: "memory", label: "记忆命中率%", points: memory },
-    ];
+    });
+    return [series("knowledge", "知识库检索", knowledgeRaw), series("memory", "记忆检索", memoryRaw)];
   }, [end, historyRows, start]);
 
   const ragTrendEmptyText =
-    start === end ? "请扩大日期查看日趋势" : "本区间暂无检索数据，请扩大日期";
-
-  const costTrendSeries = useMemo((): NamedSeriesInput[] => {
-    const daily = dailyCostTrend(historyRows, start, end);
-    if (start === end) return [];
-    const token = padDailyTrendPoints(
-      dailyFieldToTrendPoints(
-        daily.map((p) => ({ date: p.date, value: p.tokenCost })),
-      ),
-      start,
-      end,
-    );
-    const image = padDailyTrendPoints(
-      dailyFieldToTrendPoints(
-        daily.map((p) => ({ date: p.date, value: p.imageCost })),
-      ),
-      start,
-      end,
-    );
-    if (token.every((p) => p.total <= 0) && image.every((p) => p.total <= 0))
-      return [];
-    return [
-      { id: "token-cost", label: "Token 费用", points: token },
-      { id: "image-cost", label: "画画费用", points: image },
-    ];
-  }, [end, historyRows, start]);
+    start === end ? "选择多天查看趋势" : "所选日期没有检索记录";
 
   const callsSuccessTrendSeries = useMemo((): NamedSeriesInput[] => {
-    const daily = dailyAiSuccessTrend(historyRows, start, end);
+    const daily = dailyAiSuccessTrend(historyRows, start, end, false);
     if (start === end) return [];
-    const rate = padDailyTrendPoints(
-      dailyFieldToTrendPoints(
-        daily.map((p) => ({ date: p.date, value: p.successRate })),
-      ),
-      start,
-      end,
-    );
-    if (daily.every((p) => p.total <= 0)) return [];
-    return [{ id: "success-rate", label: "AI 成功率%", points: rate }];
+    const sampled = daily.filter((p) => p.total > 0);
+    if (sampled.length < 2) return [];
+    return [{
+      id: "success-rate",
+      label: "AI 任务成功率",
+      points: dailyFieldToTrendPoints(sampled.map((p) => ({ date: p.date, value: p.successRate }))),
+    }];
   }, [end, historyRows, start]);
 
   const providerStackSeries = useMemo((): NamedSeriesInput[] => {
@@ -937,10 +922,6 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
     () => buildRangeCostSummary(historyRows, start, end),
     [end, historyRows, start],
   );
-  const rangeTaskCostDisplayRows = useMemo(
-    () => rangeCost.tokenTaskRows.map((row) => ({ ...row, key: labelLlmTask(row.key) })),
-    [rangeCost.tokenTaskRows],
-  );
 
   const rangeImageGatewayRows = useMemo(
     () => aggregateHistoryImageRows(historyRows, start, end, "by_gateway"),
@@ -983,10 +964,9 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
         end={end}
         onStartChange={setStart}
         onEndChange={setEnd}
-        isDayDisabled={isCalendarDayDisabled}
       />
     ),
-    [end, isCalendarDayDisabled, start],
+    [end, start],
   );
 
   const onRefresh = useCallback(() => {
@@ -1006,12 +986,12 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
       rangeCost,
     };
     if (!aiBillingHasData(data)) {
-      pushConsoleToast("当前区间无可导出的计费数据", "warn");
+      pushConsoleToast("所选日期没有可导出的用量记录", "warn");
       return;
     }
     const { csv, rowCount } = buildAiBillingCsv(data);
     downloadCsvFile(aiBillingExportFilename(start, end), csv);
-    pushConsoleToast(`已导出计费统计 ${rowCount} 行`, "ok");
+    pushConsoleToast(`已导出用量汇总 ${rowCount} 行`, "ok");
   }, [end, historyRows, rangeCost, selectedImages, selectedRange, start]);
 
   const [detailExporting, setDetailExporting] = useState(false);
@@ -1090,11 +1070,34 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
   const loading = taskStatsQ.isLoading;
   const rangeLabel = `${start}${start !== end ? ` ~ ${end}` : ""}`;
   const costGroups = useMemo(() => aggregateOverviewCosts(historyRows, start, end), [historyRows, start, end]);
-  const costCurrency = costGroups.length === 1 ? costGroups[0]!.key : "";
-  const combinedCost = rangeCost.totalCost;
-  const comparableCosts = costGroups.length < 2;
   const formattedCosts = costGroups.map(({key, value}) => `${formatCostAmount(value)} ${key}`).join(" · ");
+  const selectedCurrency = costGroups.find((row) => row.key === requestedCurrency)?.key
+    ?? costGroups[0]?.key ?? "";
+  const billingHistory = useMemo(
+    () => selectedCurrency ? historyForBillingCurrency(historyRows, selectedCurrency) : historyRows,
+    [historyRows, selectedCurrency],
+  );
+  const billing = useMemo(() => buildRangeCostSummary(billingHistory, start, end), [billingHistory, start, end]);
+  const billingTrend = useMemo((): NamedSeriesInput[] => {
+    if (start === end) return [];
+    const daily = dailyCostTrend(billingHistory, start, end);
+    return [
+      { id: "token", label: "Token 费用", points: padDailyTrendPoints(dailyFieldToTrendPoints(daily.map((p) => ({ date: p.date, value: p.tokenCost }))), start, end) },
+      { id: "image", label: "图片生成费用", points: padDailyTrendPoints(dailyFieldToTrendPoints(daily.map((p) => ({ date: p.date, value: p.imageCost }))), start, end) },
+    ];
+  }, [billingHistory, start, end]);
+  const billedTokenRows = costDimension === "task"
+    ? groupBilledTokensByTaskPurpose(billing.tokenTaskRows)
+    : costDimension === "model" ? billing.tokenModelRows : billing.tokenProviderRows;
+  const billedImageRows = imageCostDimension === "model" ? billing.imageModelRows
+    : imageCostDimension === "provider" ? billing.imageProviderRows : billing.imageGatewayRows;
+  const knowledgeQueries = selectedRag.hitCount + selectedRag.missCount;
+  const memoryQueries = selectedMemoryRag.hitCount + selectedMemoryRag.missCount;
   const hasDrawInRange = rangeCost.hasImages;
+  const imageCostGroups = useMemo(
+    () => aggregateOverviewCosts(historyRows?.map((row) => ({ ...row, ai: row.ai ? { ...row.ai, tokens: undefined } : row.ai })), start, end),
+    [historyRows, start, end],
+  );
   const classifiedRequests = taskRequestGroups.reduce((sum, row) => sum + row.value, 0);
 
   const content = (
@@ -1396,16 +1399,16 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 <CardHeader className="p-3 sm:p-6">
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     <PanelTitleIcon icon={Cloud} />
-                    Provider 堆叠
+                    服务商用量趋势
                   </CardTitle>
                   <CardDescription>
-                    按日拆分各 Provider 的 Token 总量，缺日补 0
+                    按日比较各服务商的 Token 用量，没有记录的日期按 0 显示。
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
                   <ChartsNamedSeriesTrend
                     series={providerStackSeries}
-                    emptyText="本区间暂无 Provider Token 趋势"
+                    emptyText="所选日期没有服务商用量记录"
                     showSummary={false}
                     axisUnit=""
                     stacked
@@ -1439,7 +1442,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
 
             {hasDrawInRange ? (
               <div className="space-y-3">
-                <StatsSectionLabel>画画用量</StatsSectionLabel>
+                <StatsSectionLabel>图片生成用量</StatsSectionLabel>
                 <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
                   <IconStatCard
                     title="出图成功"
@@ -1495,22 +1498,12 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     subtitle="当前区间生成张数"
                   />
                   <IconStatCard
-                    title={`费用${selectedImages.costCurrency ? ` (${selectedImages.costCurrency})` : ""}`}
-                    value={
-                      loading
-                        ? "…"
-                        : selectedImages.costTotal > 0
-                          ? selectedImages.costTotal.toFixed(4)
-                          : "—"
-                    }
+                    title="图片生成费用"
+                    value={imageCostGroups.length > 1 ? "按币种分别统计" : formatCostAmount(imageCostGroups[0]?.value ?? 0)}
                     icon={Coins}
-                    subtitle={
-                      selectedImages.costTotal > 0
-                        ? rangeLabel
-                        : selectedImages.imageCount > 0
-                          ? "未配置单价"
-                          : "暂无费用"
-                    }
+                    subtitle={imageCostGroups.length > 1
+                      ? imageCostGroups.map(({ key, value }) => `${formatCostAmount(value)} ${key}`).join(" · ")
+                      : imageCostGroups[0]?.key ?? "没有费用记录"}
                   />
                 </div>
                 <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
@@ -1520,9 +1513,9 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     emptyText="暂无网关数据"
                   />
                   <DrawBreakdownTable
-                    title="按 Provider"
+                    title="按服务商"
                     rows={rangeImageProviderRows}
-                    emptyText="暂无 Provider 数据"
+                    emptyText="暂无服务商 数据"
                   />
                   <DrawBreakdownTable
                     title="按模型"
@@ -1538,234 +1531,79 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
 
         {activeTab === "cost" ? (
           <TabsContent value="cost" className="m-0 space-y-3">
-            <StatsSectionLabel>费用摘要</StatsSectionLabel>
-            {!comparableCosts ? (
-              <Card><CardContent className="space-y-2 p-3 sm:p-4">
-                <p className="text-sm font-medium">当前区间含多个币种，不直接相加</p>
-                <p className="text-sm tabular-nums">{formattedCosts}</p>
-                <p className="text-xs text-muted-foreground">缩小日期看单币种趋势，或在「用量 → 费用」按币种查看模型请求的明细。</p>
-              </CardContent></Card>
-            ) : <>
-            <div className="console-panel-grid grid-cols-2 lg:grid-cols-3">
+            {costGroups.length > 1 ? (
               <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <Coins className="size-3.5" />
-                    合计{costCurrency ? ` (${costCurrency})` : ""}
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? "…" : formatCostAmount(combinedCost)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {rangeLabel}
-                  </div>
+                <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
+                  <p className="text-xs text-muted-foreground">按币种查看，不跨币种合计。</p>
+                  <label className="flex min-w-0 items-center gap-2 text-sm font-medium">
+                    币种
+                    <select className="h-8 max-w-44 rounded-md border border-pallas-border bg-background px-2"
+                      value={selectedCurrency} onChange={(event) => setRequestedCurrency(event.target.value)}>
+                      {costGroups.map(({ key }) => <option key={key}>{key}</option>)}
+                    </select>
+                  </label>
                 </CardContent>
               </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    Token 费用
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? "…" : formatCostAmount(rangeCost.tokenCost)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {selectedRange.totalTokens > 0 && rangeCost.tokenCost <= 0
-                      ? "未配置单价"
-                      : "LLM 调用"}
-                  </div>
-                </CardContent>
-              </Card>
-              {hasDrawInRange ? (
-                <Card>
-                  <CardContent className="space-y-1 p-3 sm:p-4">
-                    <div className="text-xs text-muted-foreground">
-                      画画费用
-                    </div>
-                    <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                      {loading ? "…" : formatCostAmount(rangeCost.imageCost)}
-                    </div>
-                    <div className="text-[11px] text-muted-foreground">
-                      {selectedImages.imageCount > 0
-                        ? `${formatCompactNumber(selectedImages.imageCount)} 张`
-                        : "出图"}
-                    </div>
-                  </CardContent>
-                </Card>
-              ) : null}
-            </div>
+            ) : null}
+            <ObservationMetricBand
+              title="费用汇总"
+              description={`${rangeLabel}${selectedCurrency ? ` · ${selectedCurrency}` : ""} · 按已记录的费用统计，不等同于服务商账单`}
+              metrics={[
+                { label: "已记录费用", value: formatCostAmount(billing.totalCost), hint: !selectedCurrency ? "所选日期没有费用记录" : undefined },
+                { label: "Token 费用", value: formatCostAmount(billing.tokenCost), hint: billing.tokenCost <= 0 ? "没有记录到正费用" : undefined },
+                ...(hasDrawInRange ? [{ label: "图片生成费用", value: formatCostAmount(billing.imageCost) }] : []),
+              ]}
+            />
 
-            <StatsSectionLabel>费用趋势</StatsSectionLabel>
-            <Card>
-              <CardHeader className="p-3 sm:p-6">
-                <CardTitle className="flex items-center gap-1.5 text-base">
-                  <PanelTitleIcon icon={LineChart} />
-                  费用日趋势
-                </CardTitle>
-                <CardDescription>
-                  {start === end
-                    ? "单日无日趋势，请扩大日期"
-                    : "按日展示费用，缺日补 0"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                <ChartsNamedSeriesTrend
-                  series={costTrendSeries}
-                  emptyText={
-                    start === end
-                      ? "请扩大日期查看日趋势"
-                      : "本区间暂无费用趋势"
-                  }
-                  showSummary={false}
-                  axisUnit=""
-                />
-              </CardContent>
-            </Card>
+            {start !== end && selectedCurrency ? (
+              <Card>
+                <CardHeader className="p-3 sm:p-4">
+                  <CardTitle className="flex items-center gap-1.5 text-base">
+                    <PanelTitleIcon icon={LineChart} />
+                    每日费用
+                  </CardTitle>
+                  <CardDescription>没有费用记录的日期按 0 显示。</CardDescription>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
+                  <ChartsNamedSeriesTrend series={billingTrend} emptyText="所选日期没有费用记录" showSummary={false} axisUnit="" maxSlots={billingTrend[0]?.points.length} dayOnly />
+                </CardContent>
+              </Card>
+            ) : null}
 
             <div className="space-y-2">
-              <StatsSectionLabel>Token 明细</StatsSectionLabel>
-              <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
-                <CostDetailTable
-                  title="按 Provider"
-                  rows={rangeCost.tokenProviderRows}
-                  kind="token"
-                  currency={costCurrency}
-                />
-                <CostDetailTable
-                  title="按模型"
-                  rows={rangeCost.tokenModelRows}
-                  kind="token"
-                  currency={costCurrency}
-                />
-                <CostDetailTable
-                  title="按任务"
-                  rows={rangeTaskCostDisplayRows}
-                  kind="token"
-                  currency={costCurrency}
-                  showUnitCost
-                  className="lg:col-span-2"
-                />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <StatsSectionLabel>模型费用明细</StatsSectionLabel>
+                <SegTabs ariaLabel="模型费用分组" value={costDimension} onValueChange={setCostDimension} tone="inset" size="toolbar"
+                  options={[{ value: "provider", label: "按服务商" }, { value: "model", label: "按模型" }, { value: "task", label: "按任务" }]} />
               </div>
-              {!rangeCost.tokenProviderRows.length &&
-              !rangeCost.tokenModelRows.length &&
-              !rangeCost.tokenTaskRows.length ? (
-                <p className="text-sm text-muted-foreground">
-                  {selectedRange.totalTokens > 0
-                    ? "当前区间有 Token 用量，但尚未配置模型单价。"
-                    : "当前区间暂无 Token 费用。"}
-                </p>
-              ) : null}
+              <CostDetailTable title="模型费用" rows={billedTokenRows} kind="token"
+                currency={selectedCurrency} showUnitCost={costDimension === "task"} />
             </div>
 
             {hasDrawInRange ? (
               <div className="space-y-2">
-                <StatsSectionLabel>画画明细</StatsSectionLabel>
-                <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
-                  <CostDetailTable
-                    title="按网关"
-                    rows={rangeCost.imageGatewayRows}
-                    kind="image"
-                    currency={costCurrency}
-                  />
-                  <CostDetailTable
-                    title="按 Provider"
-                    rows={rangeCost.imageProviderRows}
-                    kind="image"
-                    currency={costCurrency}
-                  />
-                  <CostDetailTable
-                    title="按模型"
-                    rows={rangeCost.imageModelRows}
-                    kind="image"
-                    currency={costCurrency}
-                    className="lg:col-span-2"
-                  />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatsSectionLabel>图片生成费用明细</StatsSectionLabel>
+                  <SegTabs ariaLabel="图片生成费用分组" value={imageCostDimension} onValueChange={setImageCostDimension} tone="inset" size="toolbar"
+                    options={[{ value: "gateway", label: "按网关" }, { value: "provider", label: "按服务商" }, { value: "model", label: "按模型" }]} />
                 </div>
-                {!rangeCost.imageGatewayRows.length &&
-                !rangeCost.imageProviderRows.length &&
-                !rangeCost.imageModelRows.length ? (
-                  <p className="text-sm text-muted-foreground">
-                    有画画用量，但当前区间无画画费用记录。
-                  </p>
-                ) : null}
+                <CostDetailTable title="图片生成费用" rows={billedImageRows} kind="image" currency={selectedCurrency} />
               </div>
             ) : null}
-            </>}
           </TabsContent>
         ) : null}
 
         {activeTab === "rag" ? (
           <TabsContent value="rag" className="m-0 space-y-3">
-            <StatsSectionLabel>检索摘要</StatsSectionLabel>
-            <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    知识库命中率
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? "…" : `${selectedRag.hitRate.toFixed(1)}%`}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    实际检索 hit {selectedRag.hitCount} · miss{" "}
-                    {selectedRag.missCount}
-                    {selectedRag.skipCount > 0
-                      ? ` · 跳过 ${selectedRag.skipCount}`
-                      : ""}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    知识库检索
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading
-                      ? "…"
-                      : formatCompactNumber(
-                          selectedRag.hitCount + selectedRag.missCount,
-                        )}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {rangeLabel}
-                    {selectedRag.skipCount > 0
-                      ? ` · 另有跳过 ${formatCompactNumber(selectedRag.skipCount)}`
-                      : ""}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    记忆命中率
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading ? "…" : `${selectedMemoryRag.hitRate.toFixed(1)}%`}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    hit {selectedMemoryRag.hitCount} · miss{" "}
-                    {selectedMemoryRag.missCount}
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">记忆查询</div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {loading
-                      ? "…"
-                      : formatCompactNumber(
-                          selectedMemoryRag.hitCount +
-                            selectedMemoryRag.missCount,
-                        )}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    {rangeLabel}
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+            <ObservationMetricBand
+              title="检索概况"
+              description={`${rangeLabel} · 命中率只统计实际发起的检索，不包括跳过`}
+              metrics={[
+                { label: "知识库检索", value: formatCompactNumber(knowledgeQueries), hint: `命中 ${selectedRag.hitCount} · 未命中 ${selectedRag.missCount}` },
+                { label: "记忆检索", value: formatCompactNumber(memoryQueries), hint: `命中 ${selectedMemoryRag.hitCount} · 未命中 ${selectedMemoryRag.missCount}` },
+                { label: "跳过知识库检索", value: formatCompactNumber(selectedRag.skipCount), hint: "未执行检索的记录" },
+              ]}
+            />
 
             <StatsSectionLabel>检索结果</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
@@ -1783,7 +1621,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     emptyText="暂无知识库检索"
                     prefer="donut"
                     centerTitle="命中率"
-                    centerValue={`${selectedRag.hitRate.toFixed(1)}%`}
+                    centerValue={knowledgeQueries > 0 ? `${selectedRag.hitRate.toFixed(1)}%` : "—"}
                   />
                 </CardContent>
               </Card>
@@ -1801,70 +1639,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     emptyText="暂无记忆检索"
                     prefer="donut"
                     centerTitle="命中率"
-                    centerValue={`${selectedMemoryRag.hitRate.toFixed(1)}%`}
+                    centerValue={memoryQueries > 0 ? `${selectedMemoryRag.hitRate.toFixed(1)}%` : "—"}
                   />
-                </CardContent>
-              </Card>
-            </div>
-
-            <StatsSectionLabel>知识库存</StatsSectionLabel>
-            <div className="console-panel-grid grid-cols-1 lg:grid-cols-3">
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    知识源数量
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {knowledgeSourcesQ.isLoading
-                      ? "…"
-                      : formatCompactNumber(knowledgeInventory.sourceCount)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    已启用的知识源
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardContent className="space-y-1 p-3 sm:p-4">
-                  <div className="text-xs text-muted-foreground">
-                    知识片段总量
-                  </div>
-                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
-                    {knowledgeSourcesQ.isLoading
-                      ? "…"
-                      : formatCompactNumber(knowledgeInventory.chunkCount)}
-                  </div>
-                  <div className="text-[11px] text-muted-foreground">
-                    库存口径，与命中率无关
-                  </div>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader className="p-3 sm:p-4 pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
-                    片段最多的知识源
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
-                  {knowledgeInventory.topSources.length ? (
-                    <ul className="space-y-1 text-sm">
-                      {knowledgeInventory.topSources.slice(0, 4).map((row) => (
-                        <li
-                          key={row.id}
-                          className="flex items-center justify-between gap-2"
-                        >
-                          <span className="min-w-0 truncate" title={row.title}>
-                            {row.title}
-                          </span>
-                          <span className="shrink-0 tabular-nums text-muted-foreground">
-                            {row.chunkCount}
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">暂无知识源</p>
-                  )}
                 </CardContent>
               </Card>
             </div>
@@ -1875,9 +1651,9 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 <CardHeader className="p-3 sm:p-4">
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     <PanelTitleIcon icon={Library} />
-                    文档命中 Top 8
+                    命中最多的文档
                   </CardTitle>
-                  <CardDescription>知识库检索命中最多的文档。</CardDescription>
+                  <CardDescription>按命中次数排序，最多显示 8 篇。</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
                   {selectedRagDocs.length ? (
@@ -1920,32 +1696,208 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 <CardHeader className="p-3 sm:p-4">
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     <PanelTitleIcon icon={LineChart} />
-                    命中率趋势
+                    每日检索次数
                   </CardTitle>
                   <CardDescription>
-                    知识库与记忆检索命中率的日趋势。
+                    不含跳过。没有检索记录的日期按 0 显示。
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
                   <ChartsNamedSeriesTrend
                     series={ragTrendSeries}
+                    maxSlots={ragTrendSeries[0]?.points.length}
+                    dayOnly
+                    compact
                     emptyText={ragTrendEmptyText}
                     showSummary={false}
-                    axisUnit="%"
-                    keepZeroSeries
+                    axisUnit="次"
                   />
                 </CardContent>
               </Card>
             </div>
+            <ObservationDetailGroup title="当前知识库" description="展示当前知识源及片段数量，不随日期筛选变化。">
+            <div className="console-panel-grid grid-cols-1 lg:grid-cols-3">
+              <Card>
+                <CardContent className="space-y-1 p-3 sm:p-4">
+                  <div className="text-xs text-muted-foreground">
+                    知识源数量
+                  </div>
+                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
+                    {knowledgeSourcesQ.isLoading
+                      ? "…"
+                      : knowledgeSourcesQ.isError ? "—"
+                      : formatCompactNumber(knowledgeInventory.sourceCount)}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    当前列出的知识源
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardContent className="space-y-1 p-3 sm:p-4">
+                  <div className="text-xs text-muted-foreground">
+                    知识片段总量
+                  </div>
+                  <div className="text-xl font-semibold tabular-nums sm:text-2xl">
+                    {knowledgeSourcesQ.isLoading
+                      ? "…"
+                      : knowledgeSourcesQ.isError ? "—"
+                      : formatCompactNumber(knowledgeInventory.chunkCount)}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground">
+                    当前已记录的片段数
+                  </div>
+                </CardContent>
+              </Card>
+              <Card>
+                <CardHeader className="p-3 sm:p-4 pb-2">
+                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                    片段最多的知识源
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
+                  {knowledgeInventory.topSources.length ? (
+                    <ul className="space-y-1 text-sm">
+                      {knowledgeInventory.topSources.slice(0, 4).map((row) => (
+                        <li
+                          key={row.id}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="min-w-0 truncate" title={row.title}>
+                            {row.title}
+                          </span>
+                          <span className="shrink-0 tabular-nums text-muted-foreground">
+                            {row.chunkCount}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-sm text-muted-foreground">{knowledgeSourcesQ.isLoading ? "正在读取知识源…" : knowledgeSourcesQ.isError ? "无法读取知识源，请刷新后重试。" : "当前没有知识源。"}</p>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+            </ObservationDetailGroup>
           </TabsContent>
         ) : null}
 
         {activeTab === "calls" ? (
           <TabsContent value="calls" className="m-0 space-y-3">
-            <StatsSectionLabel>调用摘要</StatsSectionLabel>
+            <ObservationMetricBand
+              title="所选日期的调用情况"
+              description={`${rangeLabel} · AI 任务与工具执行分别统计`}
+              metrics={[
+                { label: "成功的 AI 任务", value: formatCompactNumber(aiOk), hint: aiOk + aiFail > 0 ? `成功率 ${(100 * aiOk / (aiOk + aiFail)).toFixed(1)}%` : "所选日期没有任务记录" },
+                { label: "失败的 AI 任务", value: formatCompactNumber(aiFail) },
+                { label: "工具执行次数", value: formatCompactNumber(toolCalls), hint: `成功 ${selectedTools.callOk} · 失败 ${selectedTools.callFail}` },
+                { label: "发起工具调用的会话", value: formatCompactNumber(selectedTools.sessionCalled), hint: `具备工具能力的会话共 ${toolSessionTotal} 次` },
+              ]}
+            />
+
+            <StatsSectionLabel>成功率趋势</StatsSectionLabel>
+            <Card>
+              <CardHeader className="p-3 sm:p-6">
+                <CardTitle className="flex items-center gap-1.5 text-base">
+                  <PanelTitleIcon icon={LineChart} />
+                  每日 AI 任务成功率
+                </CardTitle>
+                <CardDescription>
+                  {start === end
+                    ? "此处只展示多日趋势"
+                    : "只展示有任务记录的日期"}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+                <ChartsNamedSeriesTrend
+                  series={callsSuccessTrendSeries}
+                  emptyText={
+                    start === end
+                      ? "选择多天查看趋势"
+                      : "至少需要两天有任务记录才能绘制趋势"
+                  }
+                  showSummary={false}
+                  axisUnit="%"
+                  maxSlots={callsSuccessTrendSeries[0]?.points.length}
+                  dayOnly
+                  fixedAxisMax={100}
+                  keepZeroSeries
+                />
+              </CardContent>
+            </Card>
+
+            <ObservationDetailGroup title="工具诊断" description="工具执行成功率，以及会话是否发起工具调用">
+              <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={Wrench} />
+                      工具调用
+                    </CardTitle>
+                    <CardDescription>单次工具执行成功与失败</CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={toolShareRows}
+                      emptyText="暂无工具调用"
+                      prefer="donut"
+                      centerTitle="成功率"
+                      centerValue={
+                        toolCallSuccessRate != null
+                          ? `${toolCallSuccessRate.toFixed(1)}%`
+                          : "—"
+                      }
+                    />
+                  </CardContent>
+                </Card>
+                <Card>
+                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={Wrench} />
+                      工具会话
+                    </CardTitle>
+                    <CardDescription>
+                      开启工具能力的对话里，是否实际发起了工具调用
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 sm:p-6">
+                    <ShareDistribution
+                      rows={toolSessionShareRows}
+                      emptyText="暂无工具会话"
+                      prefer="donut"
+                      centerTitle="有调用"
+                      centerValue={formatCompactNumber(
+                        selectedTools.sessionCalled,
+                      )}
+                    />
+                  </CardContent>
+                </Card>
+              </div>
+            </ObservationDetailGroup>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <StatsSectionLabel>模型请求明细</StatsSectionLabel>
+              <SegTabs ariaLabel="模型请求分组" value={callDimension} onValueChange={setCallDimension} tone="inset" size="toolbar"
+                options={[{ value: "provider", label: "按服务商" }, { value: "model", label: "按模型" }]} />
+            </div>
+            <CallBreakdownTable title={callDimension === "model" ? "模型请求" : "服务商请求"}
+              nameHeader={callDimension === "model" ? "模型" : "服务商"}
+              rows={callDimension === "model" ? rangeModelRows : rangeProviderRows}
+              emptyText="所选日期没有请求明细"
+              icon={callDimension === "model" ? Boxes : Cloud} />
+            {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
+            <ObservationDetailGroup title="回复触发情况" description="查看所选日期内触发回复和跳过的记录。">
+              <div className="console-panel-grid grid-cols-2">
+                <IconStatCard title="触发回复" value={formatCompactNumber(speakTriggered)} icon={MessageCircle}
+                  subtitle={`提及 ${selectedSpeak.mention} · 主动接话 ${selectedSpeak.ambient} · 续聊 ${selectedSpeak.followup}`} />
+                <IconStatCard title="跳过回复" value={formatCompactNumber(selectedSpeak.skip)} icon={MessageCircle}
+                  subtitle="包括命令、旁观、噪声等情况" />
+              </div>
+            </ObservationDetailGroup>
+            <ObservationDetailGroup title="今日实时记录" description="显示今天的 Bot、AI 和表情任务记录，不随日期筛选变化。">
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
               <IconStatCard
-                title="统计通道"
+                title="统计服务"
                 value={
                   summary.reachable == null
                     ? "…"
@@ -1958,8 +1910,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                   summary.reachable == null
                     ? "正在读取…"
                     : summary.reachable
-                      ? "本地 Token / 任务数据可读"
-                      : "读取失败，仍可看历史趋势"
+                      ? "可读取用量与任务数据"
+                      : "暂时无法读取实时统计"
                 }
                 valueClassName={
                   summary.reachable == null
@@ -1970,13 +1922,13 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 }
               />
               <IconStatCard
-                title="今日 Bot 提交与回调"
+                title="Bot 提交与回调"
                 value={loading ? "…" : formatCompactNumber(summary.botOk)}
                 icon={Send}
                 subtitle="成功提交与成功回调事件相加，不是任务完成数"
               />
               <IconStatCard
-                title="今日 AI 成功记录"
+                title="AI 成功记录"
                 value={loading ? "…" : formatCompactNumber(summary.aiOk)}
                 icon={CheckCircle2}
                 subtitle={
@@ -1986,7 +1938,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 }
               />
               <IconStatCard
-                title="今日 AI 失败记录"
+                title="AI 失败记录"
                 value={loading ? "…" : formatCompactNumber(summary.aiFail)}
                 icon={XCircle}
                 subtitle={
@@ -1998,41 +1950,6 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                   summary.aiFail > 0
                     ? "text-rose-600 dark:text-rose-400"
                     : undefined
-                }
-              />
-            </div>
-
-            <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
-              <IconStatCard
-                title="发言触发"
-                value={loading ? "…" : formatCompactNumber(speakTriggered)}
-                icon={MessageCircle}
-                subtitle={`提及 ${selectedSpeak.mention} · 主动接话 ${selectedSpeak.ambient} · 续聊 ${selectedSpeak.followup}`}
-              />
-              <IconStatCard
-                title="发言未触发"
-                value={loading ? "…" : formatCompactNumber(selectedSpeak.skip)}
-                icon={MessageCircle}
-                subtitle="命令/旁观/噪声等跳过"
-              />
-              <IconStatCard
-                title="工具调用"
-                value={loading ? "…" : formatCompactNumber(toolCalls)}
-                icon={Wrench}
-                subtitle={
-                  toolCallSuccessRate != null
-                    ? `成功 ${selectedTools.callOk} · 失败 ${selectedTools.callFail}`
-                    : "暂无工具执行"
-                }
-              />
-              <IconStatCard
-                title="工具会话"
-                value={loading ? "…" : formatCompactNumber(toolSessionTotal)}
-                icon={Wrench}
-                subtitle={
-                  toolSessionTotal > 0
-                    ? `有调用 ${selectedTools.sessionCalled} · 未调 ${selectedTools.sessionNoCall}`
-                    : "暂无工具会话"
                 }
               />
             </div>
@@ -2166,13 +2083,13 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <IconStatCard
                       title="Token / 费用"
                       value={formatCompactNumber(
-                        stickerVisionTokens?.totalTokens ?? 0,
+                        stickerVisionTokens?.total_tokens ?? 0,
                       )}
                       icon={Coins}
                       subtitle={
-                        stickerVisionTokens?.costTotal
-                          ? `${stickerVisionTokens.costTotal.toFixed(4)} ${costCurrency || ""}`.trim()
-                          : "Provider 未返回 usage 或未配置单价"
+                        stickerVisionTokens?.cost_total
+                          ? `${Number(stickerVisionTokens.cost_total).toFixed(4)} ${stickerVisionCurrency || "（币种未标注）"}`.trim()
+                          : "今日没有表情选图费用记录"
                       }
                     />
                   </div>
@@ -2270,105 +2187,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               </>
             )}
 
-            <StatsSectionLabel>成功率趋势</StatsSectionLabel>
-            <Card>
-              <CardHeader className="p-3 sm:p-6">
-                <CardTitle className="flex items-center gap-1.5 text-base">
-                  <PanelTitleIcon icon={LineChart} />
-                  AI 成功率日趋势
-                </CardTitle>
-                <CardDescription>
-                  {start === end
-                    ? "单日无日趋势，请扩大日期"
-                    : "按日展示 AI 成功率，缺日补 0"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                <ChartsNamedSeriesTrend
-                  series={callsSuccessTrendSeries}
-                  emptyText={
-                    start === end
-                      ? "请扩大日期查看日趋势"
-                      : "本区间暂无成功率趋势"
-                  }
-                  showSummary={false}
-                  axisUnit="%"
-                  keepZeroSeries
-                />
-              </CardContent>
-            </Card>
-
-            <ObservationDetailGroup title="工具诊断" description="工具执行成功率，以及会话是否发起工具调用">
-              <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
-                <Card>
-                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
-                      <PanelTitleIcon icon={Wrench} />
-                      工具调用
-                    </CardTitle>
-                    <CardDescription>单次工具执行成功与失败</CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-3 sm:p-6">
-                    <ShareDistribution
-                      rows={toolShareRows}
-                      emptyText="暂无工具调用"
-                      prefer="donut"
-                      centerTitle="成功率"
-                      centerValue={
-                        toolCallSuccessRate != null
-                          ? `${toolCallSuccessRate.toFixed(1)}%`
-                          : "—"
-                      }
-                    />
-                  </CardContent>
-                </Card>
-                <Card>
-                  <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
-                      <PanelTitleIcon icon={Wrench} />
-                      工具会话
-                    </CardTitle>
-                    <CardDescription>
-                      开启工具能力的对话里，是否实际发起了工具调用
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent className="p-3 sm:p-6">
-                    <ShareDistribution
-                      rows={toolSessionShareRows}
-                      emptyText="暂无工具会话"
-                      prefer="donut"
-                      centerTitle="有调用"
-                      centerValue={formatCompactNumber(
-                        selectedTools.sessionCalled,
-                      )}
-                    />
-                  </CardContent>
-                </Card>
-              </div>
             </ObservationDetailGroup>
-
-            <StatsSectionLabel>调用明细</StatsSectionLabel>
-            <div className="space-y-3">
-              <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
-                <CallBreakdownTable
-                  title="按 Provider"
-                  nameHeader="Provider"
-                  rows={rangeProviderRows}
-                  emptyText="暂无 Provider 调用"
-                  icon={Cloud}
-                />
-                <CallBreakdownTable
-                  title="按模型"
-                  nameHeader="模型"
-                  rows={rangeModelRows}
-                  emptyText="暂无模型调用"
-                  icon={Boxes}
-                />
-              </div>
-              {hint ? (
-                <p className="text-[11px] text-muted-foreground">{hint}</p>
-              ) : null}
-            </div>
           </TabsContent>
         ) : null}
       </StateBlock>

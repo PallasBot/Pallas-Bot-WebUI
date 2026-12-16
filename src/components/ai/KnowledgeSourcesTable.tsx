@@ -1,17 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import type {
   ConversationKernelKnowledgeSource,
   KnowledgeSourceDetail,
   KnowledgeSourceRetrieveData,
 } from "@/api/pallasTypes";
-import { Search } from "lucide-react";
+import { ChevronRight, FileText, Search } from "lucide-react";
 import {
   fetchConversationKernelKnowledgeSourceDetail,
   postConversationKernelKnowledgeSourceRetrieve,
 } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,7 +20,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import StateBlock from "@/components/StateBlock";
 
 const ORIGIN_LABEL: Record<string, string> = {
@@ -36,8 +34,8 @@ const SCOPE_LABEL: Record<string, string> = {
 };
 
 const RETRIEVAL_LABEL: Record<string, string> = {
-  prompt_inject: "注入提示",
-  metadata_only: "仅元数据",
+  prompt_inject: "带入对话",
+  metadata_only: "仅登记信息",
   tool_only: "工具调用",
   tool: "工具调用",
 };
@@ -63,11 +61,6 @@ function asSource(row: Record<string, unknown> | ConversationKernelKnowledgeSour
   };
 }
 
-function OriginBadge({ origin }: { origin?: string }) {
-  const key = (origin || "").trim();
-  return <Badge variant={key === "builtin" ? "secondary" : "outline"}>{labelOf(ORIGIN_LABEL, key)}</Badge>;
-}
-
 function KnowledgeSourceProbe({
   sourceId,
   defaultTopK,
@@ -90,6 +83,7 @@ function KnowledgeSourceProbe({
         sourceId,
         topK: defaultTopK,
       }),
+    onMutate: () => setResult(null),
     onSuccess: (data) => setResult(data),
   });
 
@@ -97,9 +91,9 @@ function KnowledgeSourceProbe({
 
   return (
     <div className="space-y-2 border-t pt-4">
-      <div className="text-sm font-medium">检索试探</div>
+      <h4 className="text-sm font-semibold">检索测试</h4>
       <p className="text-xs text-muted-foreground">
-        用与线上一致的检索逻辑打分；受 min_score / top_k 影响。
+        仅查询这个语料源，结果会受最低分数和返回条数限制。不会发送群聊消息。
       </p>
       <form
         className="flex flex-col gap-2 max-[560px]:gap-2 sm:flex-row sm:items-center"
@@ -112,7 +106,8 @@ function KnowledgeSourceProbe({
         <Input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="输入试探问句，例如：怎么清空会话"
+          aria-label="测试问题"
+          placeholder="输入一个问题"
           className="min-w-0 flex-1"
         />
         <Button
@@ -122,15 +117,15 @@ function KnowledgeSourceProbe({
           icon={Search}
           disabled={!query.trim() || probeM.isPending}
         >
-          {probeM.isPending ? "检索中…" : "试探"}
+          {probeM.isPending ? "检索中…" : "测试检索"}
         </Button>
       </form>
       {probeM.isError ? (
-        <p className="text-xs text-destructive">{axiosErrorDetail(probeM.error)}</p>
+        <p role="alert" className="text-xs text-destructive">{axiosErrorDetail(probeM.error)}</p>
       ) : null}
       {result ? (
         <div className="space-y-2">
-          <div className="text-xs text-muted-foreground">
+          <div role="status" className="text-xs text-muted-foreground">
             {result.enabled === false ? (
               <span>通用语料检索当前未启用。</span>
             ) : (
@@ -139,7 +134,7 @@ function KnowledgeSourceProbe({
                 {result.min_score != null && result.min_score > 0 ? (
                   <>
                     {" "}
-                    · min_score <span className="tabular-nums">{result.min_score}</span>
+                    · 最低分数 <span className="tabular-nums">{result.min_score}</span>
                   </>
                 ) : null}
               </>
@@ -154,12 +149,10 @@ function KnowledgeSourceProbe({
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 font-medium">{hit.title || "未命名"}</div>
-                    <Badge variant="secondary" className="shrink-0 tabular-nums">
-                      {hit.score ?? 0}
-                    </Badge>
+                    {hit.score != null ? <span className="shrink-0 text-xs tabular-nums text-muted-foreground">得分 {hit.score}</span> : null}
                   </div>
                   {hit.content ? (
-                    <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
                       {hit.content}
                     </p>
                   ) : null}
@@ -179,21 +172,20 @@ function KnowledgeSourceDetailBody({ detail }: { detail: KnowledgeSourceDetail }
   const chunks = detail.chunks_preview || [];
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-        <OriginBadge origin={detail.origin} />
-        <span aria-hidden>·</span>
-        <span className="font-mono">{detail.source_id}</span>
-        <span aria-hidden>·</span>
-        <span>{detail.plugin_title || detail.plugin_name || "—"}</span>
-        <span aria-hidden>·</span>
-        <span>{labelOf(SCOPE_LABEL, detail.scope)}</span>
-        <span aria-hidden>·</span>
-        <span>{labelOf(RETRIEVAL_LABEL, detail.retrieval_mode)}</span>
-        <span aria-hidden>·</span>
-        <span className="tabular-nums">top_k {detail.top_k ?? "—"}</span>
-        <span aria-hidden>·</span>
-        <span className="tabular-nums">截断 {detail.max_chunk_len ?? "—"}</span>
-      </div>
+      <dl className="grid grid-cols-2 gap-2.5 rounded-pallas-lg border border-pallas-border px-3 py-2.5 sm:grid-cols-3">
+        {[
+          ["来源", detail.plugin_title || detail.plugin_name || labelOf(ORIGIN_LABEL, detail.origin)],
+          ["范围", labelOf(SCOPE_LABEL, detail.scope)],
+          ["使用方式", labelOf(RETRIEVAL_LABEL, detail.retrieval_mode)],
+          ["最多返回", detail.top_k == null ? "—" : `${detail.top_k} 条`],
+          ["单条截断长度", detail.max_chunk_len == null ? "—" : `${detail.max_chunk_len} 字符`],
+        ].map(([name, value]) => (
+          <div key={name} className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{name}</dt>
+            <dd className="break-words text-sm tabular-nums">{value}</dd>
+          </div>
+        ))}
+      </dl>
       {detail.description ? (
         <p className="text-sm leading-relaxed text-muted-foreground">{detail.description}</p>
       ) : null}
@@ -201,7 +193,8 @@ function KnowledgeSourceDetailBody({ detail }: { detail: KnowledgeSourceDetail }
       <KnowledgeSourceProbe sourceId={detail.source_id} defaultTopK={detail.top_k} />
 
       <div className="space-y-2 border-t pt-4">
-        <div className="text-sm text-muted-foreground">
+        <h4 className="text-sm font-semibold">条目预览</h4>
+        <div className="text-xs text-muted-foreground">
           共 <span className="tabular-nums text-pallas-foreground">{detail.chunk_count ?? 0}</span> 条
           {chunks.length ? (
             <>
@@ -229,7 +222,7 @@ function KnowledgeSourceDetailBody({ detail }: { detail: KnowledgeSourceDetail }
                   <div className="mt-1 text-[11px] text-muted-foreground">关键词：{chunk.keywords}</div>
                 ) : null}
                 {chunk.content_preview ? (
-                  <p className="mt-2 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground">
+                  <p className="mt-2 whitespace-pre-wrap [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground">
                     {chunk.content_preview}
                   </p>
                 ) : null}
@@ -251,6 +244,14 @@ export default function KnowledgeSourcesTable({
 }) {
   const rows = items.map(asSource).filter((row) => row.source_id);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const term = search.trim().toLowerCase();
+  const visible = term ? rows.filter((row) =>
+    [row.title, row.source_id, row.description, row.plugin_title, row.plugin_name,
+      labelOf(ORIGIN_LABEL, row.origin), labelOf(SCOPE_LABEL, row.scope), labelOf(RETRIEVAL_LABEL, row.retrieval_mode)]
+      .some((text) => text?.toLowerCase().includes(term)),
+  ) : rows;
 
   const detailQ = useQuery({
     queryKey: ["conversation-kernel-knowledge-source-detail", selectedId],
@@ -260,112 +261,67 @@ export default function KnowledgeSourcesTable({
 
   return (
     <div className="space-y-3">
-      <div className="text-sm text-muted-foreground">
-        共 <span className="tabular-nums text-pallas-foreground">{rows.length}</span> 个已登记语料源
-        <span className="ml-1 text-xs">· 点击查看条目预览与检索试探</span>
-      </div>
-
-      <ul className="hidden max-[560px]:flex max-[560px]:flex-col max-[560px]:gap-2.5" aria-label="语料源列表">
-        {rows.map((row) => (
-          <li key={row.source_id}>
-            <button
-              type="button"
-              className="w-full rounded-[var(--radius-control,8px)] border p-3 text-left transition-colors hover:bg-pallas-muted/40"
-              onClick={() => setSelectedId(row.source_id)}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="truncate font-medium">{row.title}</div>
-                  <div className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground" title={row.source_id}>
-                    {row.source_id}
-                  </div>
-                </div>
-                <OriginBadge origin={row.origin} />
-              </div>
-              {row.description ? (
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{row.description}</p>
-              ) : null}
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                <span>{row.plugin_title || row.plugin_name || "—"}</span>
-                <span aria-hidden>·</span>
-                <span>{labelOf(SCOPE_LABEL, row.scope)}</span>
-                <span aria-hidden>·</span>
-                <span>{labelOf(RETRIEVAL_LABEL, row.retrieval_mode)}</span>
-                <span aria-hidden>·</span>
-                <span className="tabular-nums">{row.chunk_count ?? 0} 条</span>
-                {row.default ? (
-                  <>
-                    <span aria-hidden>·</span>
-                    <span className="text-emerald-500">默认</span>
-                  </>
-                ) : null}
-              </div>
-            </button>
-          </li>
-        ))}
-      </ul>
-
-      <div className="max-[560px]:hidden">
-        <Table className="min-w-[40rem]">
-          <TableHeader>
-            <TableRow>
-              <TableHead>标题</TableHead>
-              <TableHead>ID</TableHead>
-              <TableHead>来源</TableHead>
-              <TableHead>插件</TableHead>
-              <TableHead>作用域</TableHead>
-              <TableHead>检索</TableHead>
-              <TableHead className="text-right">条目</TableHead>
-              <TableHead>默认</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <TableRow
-                key={row.source_id}
-                className="cursor-pointer"
-                onClick={() => setSelectedId(row.source_id)}
+      <header className="flex flex-wrap items-end justify-between gap-2.5">
+        <div className="min-w-0 space-y-1">
+          <h3 className="text-sm font-semibold">已登记的语料源</h3>
+          <p className="text-xs text-muted-foreground">
+            这里可以查看 Bot 和插件登记的资料，预览条目并试查。
+          </p>
+        </div>
+        <div className="relative w-full sm:w-64">
+          <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input aria-label="筛选语料源" placeholder="按名称、ID 或来源筛选" type="search"
+            className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </header>
+      <p role="status" className="text-xs tabular-nums text-muted-foreground">
+        {term ? `找到 ${visible.length} / ${rows.length} 个语料源` : `共 ${rows.length} 个语料源`}
+      </p>
+      {visible.length ? (
+        <ul aria-label="语料源列表" className="divide-y divide-pallas-border overflow-hidden rounded-pallas-lg border border-pallas-border">
+          {visible.map((row) => (
+            <li key={row.source_id}>
+              <button
+                type="button"
+                onClick={(event) => {
+                  openerRef.current = event.currentTarget;
+                  setSelectedId(row.source_id);
+                }}
+                className="flex min-h-14 w-full min-w-0 items-center gap-2.5 px-3.5 py-2.5 text-left hover:bg-pallas-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <TableCell className="max-w-[12rem]">
-                  <div className="truncate font-medium" title={row.title}>
-                    {row.title}
-                  </div>
-                  {row.description ? (
-                    <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={row.description}>
-                      {row.description}
-                    </div>
-                  ) : null}
-                </TableCell>
-                <TableCell className="max-w-[10rem]">
-                  <span className="block truncate font-mono text-xs text-muted-foreground" title={row.source_id}>
-                    {row.source_id}
+                <FileText size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+                <span className="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                  <span className="min-w-0">
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                      <span className="max-w-full break-words text-sm font-semibold">{row.title}</span>
+                      <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground" title={row.source_id}>{row.source_id}</span>
+                    </span>
+                    {row.description ? <span className="mt-0.5 line-clamp-2 break-words text-xs text-muted-foreground">{row.description}</span> : null}
                   </span>
-                </TableCell>
-                <TableCell>
-                  <OriginBadge origin={row.origin} />
-                </TableCell>
-                <TableCell className="max-w-[8rem]">
-                  <span className="block truncate" title={row.plugin_title || row.plugin_name || undefined}>
-                    {row.plugin_title || row.plugin_name || "—"}
+                  <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-0.5 text-xs tabular-nums text-muted-foreground sm:max-w-[16rem] sm:justify-end">
+                    <span className="max-w-full truncate" title={row.plugin_title || row.plugin_name}>{row.plugin_title || row.plugin_name || labelOf(ORIGIN_LABEL, row.origin)}</span>
+                    {row.scope ? <span>{labelOf(SCOPE_LABEL, row.scope)}</span> : null}
+                    {row.retrieval_mode ? <span>{labelOf(RETRIEVAL_LABEL, row.retrieval_mode)}</span> : null}
+                    <span className="whitespace-nowrap">{row.chunk_count ?? 0} 条</span>
+                    {row.default ? <span className="font-medium text-pallas-foreground">默认</span> : null}
                   </span>
-                </TableCell>
-                <TableCell>{labelOf(SCOPE_LABEL, row.scope)}</TableCell>
-                <TableCell>{labelOf(RETRIEVAL_LABEL, row.retrieval_mode)}</TableCell>
-                <TableCell className="text-right tabular-nums">{row.chunk_count ?? 0}</TableCell>
-                <TableCell>
-                  {row.default ? <Badge variant="success">是</Badge> : <span className="text-muted-foreground">—</span>}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                </span>
+                <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="rounded-pallas-lg border border-dashed border-pallas-border py-7 text-center text-sm text-muted-foreground">{term ? "没有匹配的语料源。" : "暂无已登记的语料源。"}</p>}
 
       <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open && setSelectedId(null)}>
-        <DialogContent className="flex max-h-[min(860px,calc(100dvh-32px))] w-[min(640px,calc(100vw-32px))] max-w-[min(640px,calc(100vw-32px))] flex-col gap-0 overflow-hidden p-0">
+        <DialogContent onCloseAutoFocus={(event) => {
+          if (!openerRef.current?.isConnected) return;
+          event.preventDefault();
+          openerRef.current.focus();
+        }} className="flex max-h-[min(860px,calc(100dvh-32px))] w-[min(640px,calc(100vw-32px))] max-w-[min(640px,calc(100vw-32px))] flex-col gap-0 overflow-hidden p-0">
           <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12 text-left sm:px-5">
             <DialogTitle className="truncate">
-              {detailQ.data?.title || selectedId || "语料源详情"}
+              {detailQ.data?.title || rows.find((row) => row.source_id === selectedId)?.title || selectedId || "语料源详情"}
             </DialogTitle>
             <DialogDescription className="truncate font-mono text-xs">
               {selectedId}
