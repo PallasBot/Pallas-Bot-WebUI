@@ -8,6 +8,7 @@ import PageMasthead from "@/components/PageMasthead";
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import "./governance/AiGovernancePage.css";
 import "./governance/AiMemoryWorkspace.css";
+import { MEMORY_VIEWS, memoryViewFromSearch } from "./governance/memoryNavigation";
 
 const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
 const People = lazy(() => import("./governance/GovernancePeopleTab"));
@@ -16,7 +17,7 @@ const Memory = lazy(() => import("./governance/GovernanceMemoryTab"));
 export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory" }) {
   const location = useLocation();
   const learning = kind === "learning";
-  const people = new URLSearchParams(location.search).get("view") === "people";
+  const memoryView = memoryViewFromSearch(location.search);
   const Icon = learning ? GraduationCap : Brain;
   return (
     <AiGovernanceScope>
@@ -38,20 +39,24 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
             <ChromeTools wrapOnNarrow className="ai-memory-scope">
               <AiGovernanceScopeFields />
             </ChromeTools>
-            <nav aria-label="记忆分区" className="seg-tabs--routes ai-growth-tabs ai-memory-scope__tabs">
-              {[
-                { label: "群记忆", to: "/ai/memory", active: !people },
-                { label: "人物与关系", to: "/ai/memory?view=people", active: people },
-                { label: "记忆与向量设置", to: "/ai/config/dialogue?panel=memory", active: false },
-              ].map(({ label, to, active }) => (
-                <Link key={to} to={aiWorkspaceLink(to, location.pathname, location.search)} aria-current={active ? "page" : undefined}
-                  className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">{label}</Link>
-              ))}
-            </nav>
+            <div className="ai-memory-view-row">
+              <nav aria-label="记忆分区" className="seg-tabs--routes ai-growth-tabs ai-memory-scope__tabs">
+                {MEMORY_VIEWS.map(({ id, label, to }) => (
+                  <Link key={id} id={id === "records" ? "memory-section-episodes" : `memory-section-${id}`}
+                    to={aiWorkspaceLink(to, location.pathname, location.search)}
+                    aria-current={id === memoryView ? "page" : undefined}
+                    className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">{label}</Link>
+                ))}
+              </nav>
+              <Link to="/ai/config/dialogue?panel=memory"
+                className="console-route-link ai-memory-view-row__settings inline-flex min-h-8 items-center px-2 text-xs">
+                记忆与向量设置
+              </Link>
+            </div>
           </div>
         ) : null}
         <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
-          {learning ? <Learning /> : people ? <People /> : <Memory />}
+          {learning ? <Learning /> : memoryView === "people" ? <People /> : <Memory view={memoryView} />}
         </Suspense>
       </div>
     </AiGovernanceScope>

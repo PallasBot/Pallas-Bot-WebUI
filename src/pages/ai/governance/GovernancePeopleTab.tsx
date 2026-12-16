@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Heart, PenLine, Search, Trash2 } from "lucide-react";
+import { Heart, PenLine, Plus, Search, Trash2 } from "lucide-react";
 import { fetchAgentPersonFacts, saveAgentPersonFact } from "@/api/agentPlatformApi";
 import {
   fetchConversationKernelRelationshipNotes,
@@ -63,6 +63,8 @@ function PeopleForScope() {
   const [userId, setUserId] = useState("");
   const [content, setContent] = useState("");
   const [notesSearch, setNotesSearch] = useState("");
+  const [factSearch, setFactSearch] = useState("");
+  const [addingFact, setAddingFact] = useState(false);
 
   const factsQuery = useQuery({
     queryKey: ["agent-person-facts", bot, group],
@@ -75,7 +77,7 @@ function PeopleForScope() {
   });
   const friendsQuery = useQuery({
     queryKey: ["friend-list", bot],
-    enabled: groupReady,
+    enabled: groupReady && addingFact,
     queryFn: () => fetchFriendList(bot),
   });
 
@@ -107,6 +109,8 @@ function PeopleForScope() {
     },
     onSuccess: async () => {
       setContent("");
+      setAddingFact(false);
+      pushConsoleToast("人物资料已添加", "ok");
       await qc.invalidateQueries({ queryKey: ["agent-person-facts"] });
     },
   });
@@ -159,6 +163,10 @@ function PeopleForScope() {
   });
 
   const facts = useMemo(() => factsQuery.data?.items || [], [factsQuery.data]);
+  const factFilter = factSearch.trim().toLowerCase();
+  const visibleFacts = facts.filter((item) =>
+    !factFilter || `${item.user_id} ${item.content ?? ""}`.toLowerCase().includes(factFilter),
+  );
   const friends = useMemo(() => friendsQuery.data?.friends || [], [friendsQuery.data]);
 
   const friendOptions = useMemo(() => {
@@ -193,13 +201,27 @@ function PeopleForScope() {
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="pb-3">
-          <CardTitle className="text-base">人物资料</CardTitle>
-          <CardDescription>
-            保存希望被怎么称呼等长期信息。此处添加的信息只在当前群使用。
-          </CardDescription>
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0 pb-3">
+          <div className="space-y-1">
+            <CardTitle className="text-base">人物资料</CardTitle>
+            <CardDescription>按 QQ 查找当前群记住的称呼和其他长期信息。</CardDescription>
+          </div>
+          <Button type="button" variant={addingFact ? "outline" : "default"} icon={Plus} size="sm"
+            aria-expanded={addingFact} aria-controls="person-fact-form"
+            onClick={() => setAddingFact(!addingFact)}>
+            {addingFact ? "收起表单" : "新增资料"}
+          </Button>
         </CardHeader>
         <CardContent className="space-y-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[10rem] flex-1 sm:max-w-sm">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input type="search" className={CHROME_SEARCH_INPUT} aria-label="搜索人物资料"
+                placeholder="搜索 QQ 或资料内容…" value={factSearch} onChange={(e) => setFactSearch(e.target.value)} />
+            </div>
+            {!factsQuery.isError && factsQuery.data ? <span className="text-xs text-muted-foreground" role="status">{visibleFacts.length} / {facts.length} 条已载入</span> : null}
+          </div>
+          <div id="person-fact-form" hidden={!addingFact} className="space-y-2 rounded-pallas-md border p-3">
           <div className="flex flex-col gap-2 sm:flex-row">
             <Combobox
               value={userId}
@@ -217,6 +239,7 @@ function PeopleForScope() {
             />
             <Input
               placeholder="例如：希望被叫作小明"
+              aria-label="人物资料内容"
               value={content}
               onChange={(e) => setContent(e.target.value)}
             />
@@ -236,21 +259,21 @@ function PeopleForScope() {
                 : "可搜索好友，或直接输入 QQ。"}
           </p>
           {saveFact.error ? <p className="text-xs text-destructive">{saveFact.error instanceof Error ? saveFact.error.message : "添加人物资料失败，请重试。"}</p> : null}
-          <StateBlock loading={factsQuery.isLoading} error={factsQuery.error}>
-            <ul className="max-h-[14rem] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
-              {facts.map((item) => (
-                <li
-                  key={String(item.fact_id)}
-                  className="rounded-pallas-md border px-2.5 py-1.5 text-sm leading-snug"
-                >
-                  <div className="whitespace-pre-wrap break-words font-medium">{String(item.content || "")}</div>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    QQ {String(item.user_id)} · {factScopeLabel(String(item.scope || ""))} ·{" "}
-                    {item.status === "active" ? "生效中" : item.status ? "未生效" : "状态未知"}
+          </div>
+          <StateBlock loading={factsQuery.isLoading} error={factsQuery.error}
+            empty={!visibleFacts.length} emptyText={factFilter ? "没有符合搜索条件的人物资料。" : "还没有人物资料。"}>
+            <ul className="divide-y rounded-pallas-md border" aria-label="人物资料列表">
+              {visibleFacts.map((item) => (
+                <li key={String(item.fact_id)} className="px-3 py-2.5 text-sm">
+                  <div className="mb-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="font-medium">QQ {String(item.user_id)}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {factScopeLabel(String(item.scope || ""))} · {item.status === "active" ? "生效中" : item.status ? "未生效" : "状态未知"}
+                    </span>
                   </div>
+                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{String(item.content || "")}</p>
                 </li>
               ))}
-              {!facts.length ? <li className="text-sm text-muted-foreground">还没有人物资料。</li> : null}
             </ul>
           </StateBlock>
         </CardContent>
@@ -282,8 +305,9 @@ function PeopleForScope() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <StateBlock loading={notesQuery.isLoading} error={notesQuery.error}>
-            <ul className="max-h-[min(24rem,55vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+          <StateBlock loading={notesQuery.isLoading} error={notesQuery.error} empty={!notes.length}
+            emptyText={notesSearch.trim() ? "没有符合搜索条件的关系笔记。" : "当前群还没有关系笔记。"}>
+            <ul className="divide-y rounded-pallas-md border" aria-label="关系笔记列表">
               {notes.map((note) => {
                 const id = Number(note.id);
                 const userId = Number(note.user_id);
@@ -292,7 +316,7 @@ function PeopleForScope() {
                 return (
                   <li
                     key={String(note.id)}
-                    className="rounded-pallas-md border px-2.5 py-2 text-sm leading-snug"
+                    className="px-3 py-2.5 text-sm leading-snug"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-medium">QQ {String(note.user_id)}</span>
@@ -373,7 +397,7 @@ function PeopleForScope() {
                         </Button>
                       </div>
                     ) : note.content ? (
-                      <p className="mt-0.5 text-muted-foreground">{String(note.content)}</p>
+                      <p className="mt-1 whitespace-pre-wrap text-muted-foreground [overflow-wrap:anywhere]">{String(note.content)}</p>
                     ) : null}
                     {affinity != null ? (
                       <div className="mt-1.5 flex flex-wrap items-center gap-2">
@@ -439,9 +463,6 @@ function PeopleForScope() {
                   </li>
                 );
               })}
-              {!notes.length ? (
-                <li className="text-sm text-muted-foreground">{notesSearch.trim() ? "没有符合搜索条件的关系笔记。" : "当前群还没有关系笔记。"}</li>
-              ) : null}
             </ul>
           </StateBlock>
         </CardContent>

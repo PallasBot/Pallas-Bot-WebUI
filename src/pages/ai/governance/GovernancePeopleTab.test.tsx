@@ -82,6 +82,22 @@ describe("GovernancePeopleTab", () => {
     expect(apiMocks.fetchAgentPersonFacts).toHaveBeenCalledWith({ botId: 10001, groupId: 20002 });
   });
 
+  it("filters visible people facts without fetching a new scope", async () => {
+    const user = userEvent.setup();
+    apiMocks.fetchAgentPersonFacts.mockResolvedValue({
+      items: [
+        { fact_id: "one", user_id: 90001, content: "叫小明", scope: "group", status: "active" },
+        { fact_id: "two", user_id: 90002, content: "在学排水", scope: "group", status: "active" },
+      ],
+    });
+    renderRoute(fullScope);
+    expect(await screen.findByText("叫小明")).not.toBeNull();
+    await user.type(screen.getByRole("searchbox", { name: "搜索人物资料" }), "90002");
+    expect(screen.queryByText("叫小明")).toBeNull();
+    expect(screen.getByText("在学排水")).not.toBeNull();
+    expect(apiMocks.fetchAgentPersonFacts).toHaveBeenCalledTimes(1);
+  });
+
   it("hides the save button when no bot selected", async () => {
     renderRoute("/ai/governance?scene=group_chat&tab=people");
     await screen.findByText("请先选择 Bot QQ。");
@@ -97,6 +113,8 @@ describe("GovernancePeopleTab", () => {
     renderRoute(fullScope);
 
     await screen.findByText("还没有人物资料。");
+    expect(apiMocks.fetchFriendList).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "新增资料" }));
     await user.click(screen.getByRole("combobox", { name: "用户 QQ" }));
     const searchInput = await screen.findByPlaceholderText("搜索好友昵称 / QQ…");
     await user.type(searchInput, "90003{Enter}");

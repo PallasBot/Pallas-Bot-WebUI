@@ -5,6 +5,8 @@ import { expect, it } from "vitest";
 
 const observationCss = readFileSync(fileURLToPath(new URL("./console/console-hub.css", import.meta.url)), "utf8");
 const statisticsPage = readFileSync(fileURLToPath(new URL("../pages/ai/AiStatisticsPage.tsx", import.meta.url)), "utf8");
+const memoryCss = readFileSync(fileURLToPath(new URL("../pages/ai/governance/AiMemoryWorkspace.css", import.meta.url)), "utf8");
+const memoryPage = readFileSync(fileURLToPath(new URL("../pages/ai/governance/GovernanceMemoryTab.tsx", import.meta.url)), "utf8");
 const governanceCss = readFileSync(fileURLToPath(new URL("../pages/ai/governance/AiGovernancePage.css", import.meta.url)), "utf8");
 const governancePage = readFileSync(fileURLToPath(new URL("../pages/ai/governance/AiGovernancePage.tsx", import.meta.url)), "utf8");
 const parityCss = readFileSync(fileURLToPath(new URL("./react-parity-pass.css", import.meta.url)), "utf8");
@@ -13,10 +15,11 @@ const indexCss = readFileSync(fileURLToPath(new URL("../index.css", import.meta.
 it("keeps accent tabs emphasized on glass and compact toolbars horizontally scrollable", () => {
   expect(observationCss).toMatch(/data-surface="glass"\] \.seg-tabs--accent\[role="tablist"\] > \[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
-  expect(governanceCss).toMatch(/\.ai-memory-page__tabs-scroll \.seg-tabs--accent/);
+  expect(governanceCss).not.toMatch(/\.ai-memory-page__tabs-scroll/);
   expect(observationCss).not.toMatch(/ai-observation-layout__tools--statistics \.console-hub-page__chrome-row\s*\{\s*flex-wrap:\s*wrap;/);
-  expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent {\n  border-radius: 999px;");
-  expect(governanceCss).toContain(".ai-memory-page__tabs-scroll .seg-tabs--accent > [role=\"tab\"] {\n  border-radius: 999px;");
+  expect(memoryPage).toMatch(/<SegTabs[\s\S]*?tone="inset"[\s\S]*?listClassName="ai-memory-panel-tabs"/);
+  expect(memoryCss).toMatch(/\.ai-memory-panel-tabs\[role="tablist"\]\s*\{[^}]*width:\s*fit-content;[^}]*max-width:\s*100%;/);
+
 });
 
 it("reuses the shared accent tabs for statistics, with a responsive layout only", () => {
