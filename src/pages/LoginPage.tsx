@@ -1,173 +1,163 @@
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Eye, EyeOff, LogIn } from "lucide-react";
-import { postConsoleAuthLogin, sanitizeConsoleNext } from "@/api/consoleAuth";
+import { ArrowLeft, KeyRound, LogIn, Monitor, Moon, Sun } from "lucide-react";
+import { changeConsoleLoginFromSignIn, postConsoleAuthLogin, sanitizeConsoleNext } from "@/api/consoleAuth";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { applyShellTheme, readPrefs, writePrefs, type ThemeMode } from "@/theme/applyShellTheme";
+import PasswordInput from "@/components/ui/password-input";
+import { readPrefs, writePrefs, type ThemeMode } from "@/theme/applyShellTheme";
 import { PALLAS_BOT_DOC } from "@/utils/pallasExternalLinks";
+import "@/styles/login-page.css";
 
-const LOGIN_REASON_MESSAGES: Record<string, string> = {
-  password_changed: "登录密钥已更新，请使用新密钥重新登录。",
-};
+const PASSWORD_CHANGED = "登录密钥已更新，请使用新密钥重新登录。";
+const SESSION_EXPIRED = "登录已失效，请重新登录。";
+const THEMES: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
+  { value: "light", label: "浅色", icon: Sun },
+  { value: "dark", label: "深色", icon: Moon },
+  { value: "system", label: "跟随系统", icon: Monitor },
+];
+
+function initialNotice(reason: string | null): string {
+  if (reason === "password_changed") return PASSWORD_CHANGED;
+  if (reason === "session_expired" || reason === "未登录或会话已失效，请重新登录" ||
+      reason === "控制台登录已失效，请重新登录。" ||
+      reason === "控制台登录已失效或密钥不正确，请重新登录。") return SESSION_EXPIRED;
+  return "";
+}
 
 function brandAvatarSrc(): string {
   const base = ((import.meta.env.BASE_URL as string) || "/pallas/").replace(/\/$/, "");
   return `${base}/assets/brand-avatar.png`;
 }
 
-function resolveReason(raw: string | null): string {
-  const key = (raw || "").trim();
-  if (!key) return "";
-  return LOGIN_REASON_MESSAGES[key] || key;
-}
-
-function cycleTheme(mode: ThemeMode): ThemeMode {
-  if (mode === "light") return "dark";
-  if (mode === "dark") return "system";
-  return "light";
-}
-
-function themeButtonLabel(mode: ThemeMode): string {
-  if (mode === "dark") return "深色";
-  if (mode === "light") return "浅色";
-  return "跟随系统";
-}
-
-/** 控制台登录（SPA）：密码经 /api/auth/login 写入会话 cookie。 */
 export default function LoginPage() {
   const [searchParams] = useSearchParams();
+  const [mode, setMode] = useState<"login" | "change">("login");
   const [password, setPassword] = useState("");
-  const [showPwd, setShowPwd] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmation, setConfirmation] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(() => resolveReason(searchParams.get("reason")));
+  const pending = useRef(false);
+  const currentField = useRef<HTMLDivElement>(null);
+  const focusOnChange = useRef(false);
+  const [notice, setNotice] = useState(() => initialNotice(searchParams.get("reason")));
+  const [error, setError] = useState("");
   const [themeMode, setThemeMode] = useState<ThemeMode>(() => readPrefs().theme);
+  const changing = mode === "change";
 
-  const nextTarget = useMemo(
-    () => sanitizeConsoleNext(searchParams.get("next")),
-    [searchParams],
-  );
+  useEffect(() => {
+    if (focusOnChange.current) currentField.current?.querySelector("input")?.focus();
+  }, [mode]);
 
-  function toggleTheme() {
-    const next = cycleTheme(themeMode);
-    writePrefs({ theme: next });
-    applyShellTheme();
-    setThemeMode(next);
+  function showMode(next: "login" | "change", message = "") {
+    focusOnChange.current = true;
+    setMode(next);
+    setPassword("");
+    setNewPassword("");
+    setConfirmation("");
+    setError("");
+    setNotice(message);
   }
 
-  async function onSubmit(e: FormEvent) {
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy) return;
-    const token = password.trim();
-    if (!token) {
-      setError("请输入控制台密钥。");
+    if (pending.current) return;
+    setNotice("");
+    if (!password.trim()) {
+      setError(changing ? "请输入当前密钥。" : "请输入登录密钥。");
       return;
     }
+    if (changing) {
+      if (newPassword.trim().length < 6) {
+        setError("新密钥至少 6 个字符，首尾空格不计。");
+        return;
+      }
+      if (newPassword !== confirmation) {
+        setError("两次输入的新密钥不一致。");
+        return;
+      }
+      if (newPassword === password) {
+        setError("新密钥不能与当前密钥相同。");
+        return;
+      }
+    }
+    pending.current = true;
     setBusy(true);
     setError("");
     try {
-      await postConsoleAuthLogin(token);
-      window.location.assign(nextTarget);
+      if (changing) {
+        await changeConsoleLoginFromSignIn(password, newPassword);
+        showMode("login", PASSWORD_CHANGED);
+      } else {
+        await postConsoleAuthLogin(password);
+        window.location.assign(sanitizeConsoleNext(searchParams.get("next")));
+        return;
+      }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-      setBusy(false);
+      setError(err instanceof Error ? err.message : "操作失败，请重试。");
     }
+    pending.current = false;
+    setBusy(false);
   }
 
   return (
-    <div className="login-page min-h-dvh bg-[var(--bg-deep)] text-[var(--text)]">
-      <button
-        type="button"
-        className="login-page__theme-btn fixed right-4 top-4 z-10 rounded-full border border-[var(--border)] bg-[var(--bg-card)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] shadow-sm hover:text-[var(--text)]"
-        title="切换浅色/深色"
-        onClick={toggleTheme}
-      >
-        {themeButtonLabel(themeMode)}
-      </button>
-
-      <div className="flex min-h-dvh items-center justify-center p-6">
-        <section
-          className="w-full max-w-[22rem] rounded-[var(--radius-lg,14px)] border border-[var(--border)] bg-[var(--bg-card)] p-6 shadow-sm"
-          aria-labelledby="loginTitle"
-        >
-          <header className="flex items-center gap-3">
-            <div
-              className="size-11 shrink-0 overflow-hidden rounded-full border border-[var(--border)] bg-[var(--bg-deep)]"
-              aria-hidden
-            >
-              <img
-                className="size-full object-cover"
-                src={brandAvatarSrc()}
-                alt=""
-                decoding="async"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="text-[1.15rem] font-bold tracking-tight text-[var(--text)]" id="loginTitle">
-                  Pallas-Bot
-                </span>
-                <span className="text-[0.75rem] font-semibold tracking-wide text-[var(--text-muted)]">
-                  控制台
-                </span>
-              </div>
-              <p className="m-0 mt-0.5 text-[0.8125rem] leading-snug text-[var(--text-muted)]">
-                输入控制台密钥以继续。
-              </p>
-            </div>
-          </header>
-
-          {error ? (
-            <p className="alert alert--err mt-3.5 text-center text-[0.8125rem]" role="alert">
-              {error}
-            </p>
-          ) : null}
-
-          <form className="mt-5 flex flex-col gap-3" onSubmit={(e) => void onSubmit(e)}>
-            <div className="relative">
-              <Input
-                type={showPwd ? "text" : "password"}
-                name="password"
-                autoComplete="current-password"
-                autoFocus
-                placeholder="控制台密钥"
-                aria-label="控制台密钥"
-                value={password}
-                disabled={busy}
-                className="h-10 pr-16"
-                onChange={(e) => setPassword(e.target.value)}
-              />
-              <button
-                type="button"
-                className="absolute right-1.5 top-1/2 inline-flex -translate-y-1/2 items-center gap-1 rounded-pallas-md px-2 py-1 text-xs font-medium text-[var(--text-muted)] hover:bg-[color-mix(in_srgb,var(--text)_6%,transparent)] hover:text-[var(--text)]"
-                onClick={() => setShowPwd((v) => !v)}
-                tabIndex={-1}
-              >
-                {showPwd ? <EyeOff className="size-3.5" aria-hidden /> : <Eye className="size-3.5" aria-hidden />}
-                {showPwd ? "隐藏" : "显示"}
-              </button>
-            </div>
-            <Button type="submit" className="h-10 w-full font-semibold" icon={LogIn} iconMotion="forward" disabled={busy}>
-              {busy ? "登录中…" : "登录"}
-            </Button>
-            <p className="m-0 text-center text-[0.75rem] leading-snug text-[var(--text-muted)]">
-              忘记密钥？查看{" "}
-              <a
-                className="font-medium text-[var(--accent)] underline-offset-2 hover:underline"
-                href={PALLAS_BOT_DOC.faqConsolePassword}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                FAQ
-              </a>
-            </p>
-          </form>
-
-          <p className="mt-5 mb-0 text-center text-[0.75rem] text-[var(--text-muted)]">
-            © {new Date().getFullYear()} Pallas-Bot
-          </p>
-        </section>
+    <main className="login-page">
+      <div className="login-page__theme" role="group" aria-label="主题">
+        {THEMES.map(({ value, label, icon: Icon }) => (
+          <Button key={value} type="button" size="icon" variant={themeMode === value ? "secondary" : "ghost"}
+            aria-label={label} title={label} aria-pressed={themeMode === value}
+            onClick={() => { if (themeMode !== value) setThemeMode(writePrefs({ theme: value }).theme); }}>
+            <Icon aria-hidden />
+          </Button>
+        ))}
       </div>
-    </div>
+
+      <section className="login-page__card panel" aria-labelledby="login-title">
+        <header className="login-page__brand">
+          <img src={brandAvatarSrc()} alt="" width={42} height={42} decoding="async" />
+          <div><strong>Pallas-Bot</strong><span>控制台</span></div>
+        </header>
+        <div className="login-page__heading">
+          <h1 id="login-title">{changing ? "更换登录密钥" : "登录控制台"}</h1>
+          <p>{changing ? "验证当前密钥后即可更换。更换后，已登录的会话会失效。" : "输入登录密钥以继续。"}</p>
+        </div>
+
+        <form key={mode} className="login-page__form" onSubmit={(e) => void onSubmit(e)}>
+          <div className="login-page__field" ref={currentField}>
+            <label htmlFor="console-sign-in-key">{changing ? "当前密钥" : "登录密钥"}</label>
+            <PasswordInput id="console-sign-in-key" fieldLabel={changing ? "当前密钥" : "登录密钥"}
+              name="password" autoComplete="current-password" maxLength={512}
+              value={password} disabled={busy} onChange={(e) => setPassword(e.target.value)} />
+          </div>
+          {changing ? <>
+            <div className="login-page__field">
+              <label htmlFor="console-new-key">新密钥</label>
+              <PasswordInput id="console-new-key" fieldLabel="新密钥" name="new-password" autoComplete="new-password"
+                value={newPassword} maxLength={256} disabled={busy} onChange={(e) => setNewPassword(e.target.value)}
+                aria-describedby="console-new-key-hint" />
+              <p id="console-new-key-hint">至少 6 个字符。</p>
+            </div>
+            <div className="login-page__field">
+              <label htmlFor="console-confirm-key">确认新密钥</label>
+              <PasswordInput id="console-confirm-key" fieldLabel="确认新密钥" name="confirm-password" autoComplete="new-password"
+                value={confirmation} maxLength={256} disabled={busy} onChange={(e) => setConfirmation(e.target.value)} />
+            </div>
+          </> : null}
+          {error ? <p className="alert alert--err m-0" role="alert">{error}</p> : null}
+          {notice ? <p className="alert alert--info m-0" role="status">{notice}</p> : null}
+          <Button type="submit" className="min-h-11 w-full font-semibold" icon={changing ? KeyRound : LogIn}
+            iconBusy={busy} disabled={busy}>
+            {changing ? (busy ? "正在验证并更换…" : "更换密钥") : (busy ? "正在登录…" : "登录")}
+          </Button>
+        </form>
+
+        <footer className="login-page__links">
+          <Button type="button" variant="ghost" icon={changing ? ArrowLeft : KeyRound} disabled={busy}
+            onClick={() => showMode(changing ? "login" : "change")}>
+            {changing ? "返回登录" : "更换登录密钥"}
+          </Button>
+          <a href={PALLAS_BOT_DOC.faqConsolePassword} target="_blank" rel="noopener noreferrer">忘记密钥？</a>
+        </footer>
+      </section>
+    </main>
   );
 }

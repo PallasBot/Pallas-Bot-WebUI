@@ -34,7 +34,7 @@ function protocolHttp(mountUrl: string): AxiosInstance {
     (err) => {
       if (err?.response?.status === 401 && typeof window !== "undefined") {
         if (!isConsoleLoginPath()) {
-          redirectToConsoleLogin("控制台登录已失效，请重新登录。");
+          redirectToConsoleLogin("session_expired");
         }
       }
       return Promise.reject(err);

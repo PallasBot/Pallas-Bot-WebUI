@@ -1,5 +1,6 @@
-/* Shared fields and actions. Leave the home view, chrome and public/login pages unchanged. */
+/* Shared fields and actions. The home view and chrome keep their own rules. */
 :where(
+  .login-page,
   .shell__main-inner:not(.shell__main-inner--home),
   body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
 ) {
@@ -16,6 +17,7 @@
 }
 
 :where(
+  .login-page,
   .shell__main-inner:not(.shell__main-inner--home),
   body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
 ) .console-control:focus-visible {
