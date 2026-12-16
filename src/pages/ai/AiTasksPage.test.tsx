@@ -10,6 +10,7 @@ import AiTasksPage from "./AiTasksPage";
 
 const api = vi.hoisted(() => ({
   cancelAgentTask: vi.fn(),
+  setAgentTaskPaused: vi.fn(),
   createAgentReminder: vi.fn(),
   fetchAgentTasks: vi.fn(),
   copyTextToClipboard: vi.fn(),
@@ -49,7 +50,7 @@ beforeEach(() => {
     items: [{
       task_id: "private-reminder",
       name: "reminder",
-      status: "running",
+      status: "pending",
       payload: { text: "私聊提醒" },
       bot_id: 10001,
       group_id: 0,
@@ -133,6 +134,21 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
   const scheduleRow = rows[6];
   expect(within(wakeRow!).queryByText(/其他任务类型/)).toBeNull();
   expect(within(scheduleRow!).queryByText(/其他任务类型/)).toBeNull();
+});
+
+it("pauses and resumes a verified private reminder with its remaining time", async () => {
+  const user = userEvent.setup();
+  const item = { task_id: "timer", name: "reminder", bot_id: 10001, group_id: 0, user_id: 20001, run_at: 1999999999 };
+  const page = { count: 1, total: 1, open_tasks: 1, task_count: 1, scope: { bot_id: 10001, group_id: 0 }, pausable_names: ["reminder"] };
+  api.fetchAgentTasks.mockResolvedValueOnce({ ...page, items: [{...item, status: "pending"}] })
+    .mockResolvedValue({ ...page, items: [{...item, status: "paused", remaining_sec: 60}] });
+  renderPage();
+  await user.click(await screen.findByRole("button", {name: "暂停"}));
+  const target = { taskId: "timer", botId: 10001, groupId: 0, userId: 20001 };
+  expect(api.setAgentTaskPaused).toHaveBeenCalledWith({...target, paused: true});
+  expect(await screen.findByText("继续后 1 分钟执行")).toBeTruthy();
+  await user.click(screen.getByRole("button", {name: "继续"}));
+  expect(api.setAgentTaskPaused).toHaveBeenCalledWith({...target, paused: false});
 });
 
 it("passes the actual row ownership after an explicit cancel confirmation", async () => {

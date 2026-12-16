@@ -1300,6 +1300,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/agent-platform/tasks/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Tasks Pause */
+        post: operations["tasks_pause_pallas_api_llm_agent_platform_tasks_pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/agent-platform/tasks/cancel": {
         parameters: {
             query?: never;
@@ -5401,6 +5418,19 @@ export interface components {
             user_id: number;
             /** Task Id */
             task_id: string;
+        };
+        /** AgentTaskPause */
+        AgentTaskPause: {
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** User Id */
+            user_id: number;
+            /** Task Id */
+            task_id: string;
+            /** Paused */
+            paused: boolean;
         };
         /** Body__community_gallery_create_pallas_api_community_gallery_post */
         Body__community_gallery_create_pallas_api_community_gallery_post: {
@@ -13246,6 +13276,44 @@ export interface operations {
             };
         };
     };
+    tasks_pause_pallas_api_llm_agent_platform_tasks_pause_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AgentTaskPause"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     tasks_cancel_pallas_api_llm_agent_platform_tasks_cancel_post: {
         parameters: {
             query?: {
@@ -19601,7 +19669,7 @@ export interface operations {
         parameters: {
             query?: {
                 n?: number;
-                /** @description all=全部（合并主进程、分片 worker 与辅进程落盘日志）；message=消息面（OneBot 消息事件 / 复读发送等）；console=控制台（pb_webui / [pallas-webui] / /pallas/ access）；other=其它（含无 facet 的旧日志） */
+                /** @description all=全部（合并主进程与辅进程落盘日志）；message=消息面（OneBot 消息事件 / 复读发送等）；console=控制台（pb_webui / [pallas-webui] / /pallas/ access）；other=其它（含无 facet 的旧日志） */
                 scope?: "all" | "message" | "console" | "other";
                 /** @description 日志来源：all|hub|worker-N|work|embed（默认 all） */
                 source?: string | null;

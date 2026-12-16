@@ -59,6 +59,7 @@ export async function saveAgentPersonFact(body: {
 export type AgentTaskState = "all" | "open" | "closed";
 
 export type AgentTasksResult = {
+  pausable_names?: string[];
   items: Array<Record<string, unknown>>;
   count: number;
   total?: number;
@@ -87,12 +88,26 @@ export async function fetchAgentTasks(params?: {
   ) as Promise<AgentTasksResult>;
 }
 
-export async function cancelAgentTask(body: {
+export type AgentTaskTarget = {
   taskId: string;
   botId: number;
   groupId: number;
   userId: number;
-}) {
+};
+
+export async function setAgentTaskPaused(body: AgentTaskTarget & { paused: boolean }) {
+  return unwrapData(
+    http.post("/llm/agent-platform/tasks/pause", {
+      task_id: body.taskId,
+      bot_id: body.botId,
+      group_id: body.groupId,
+      user_id: body.userId,
+      paused: body.paused,
+    }),
+  );
+}
+
+export async function cancelAgentTask(body: AgentTaskTarget) {
   return unwrapData(
     http.post("/llm/agent-platform/tasks/cancel", {
       task_id: body.taskId,

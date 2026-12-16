@@ -6,6 +6,8 @@ import {
   cancelAgentTask,
   createAgentReminder,
   fetchAgentTasks,
+  setAgentTaskPaused,
+  type AgentTaskTarget,
   type AgentTasksResult,
   type AgentTaskState,
 } from "@/api/agentPlatformApi";
@@ -36,12 +38,12 @@ import { copyTextToClipboard } from "@/utils/clipboard";
 
 const TASKS_PER_PAGE = 20;
 type TaskRow = Record<string, unknown>;
-type CancelTarget = { taskId: string; botId: number; groupId: number; userId: number };
 const SUPPORTED_TASK_NAMES = new Set(["reminder", "task.wait", "task.schedule"]);
 
 function taskStatusLabel(raw: unknown): string {
   const status = String(raw || "");
   if (status === "pending") return "等待中";
+  if (status === "paused") return "已暂停";
   if (status === "running") return "进行中";
   if (status === "done") return "已完成";
   if (status === "cancelled") return "已取消";
@@ -50,7 +52,16 @@ function taskStatusLabel(raw: unknown): string {
 }
 
 function isOpenTask(status: string): boolean {
-  return status === "pending" || status === "running";
+  return status === "pending" || status === "running" || status === "paused";
+}
+
+function remainingLabel(value: unknown) {
+  const seconds = validId(value);
+  if (!seconds) return null;
+  const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+  const units = ["小时", "分钟", "秒"];
+  const duration = parts.map((n, i) => n ? `${n} ${units[i]}` : "").filter(Boolean).join(" ");
+  return `继续后 ${duration}执行`;
 }
 
 function taskNameLabel(name: string): string {
@@ -122,7 +133,7 @@ function validId(value: unknown, allowZero = false): number | null {
   return Number.isSafeInteger(id) && (allowZero ? id >= 0 : id > 0) ? id : null;
 }
 
-function taskCancelTarget(item: TaskRow): CancelTarget | null {
+function taskCancelTarget(item: TaskRow): AgentTaskTarget | null {
   const taskId = String(item.task_id || "").trim();
   const botId = validId(item.bot_id);
   const groupId = validId(item.group_id, true);
@@ -185,7 +196,7 @@ export default function AiTasksPage() {
   const scopeIsValid = (!botId.trim() || scopeBot != null) && (!groupId.trim() || scopeGroup != null);
   const [taskFilter, setTaskFilter] = useState<AgentTaskState>("open");
   const [offset, setOffset] = useState(0);
-  const [cancelTarget, setCancelTarget] = useState<CancelTarget | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<AgentTaskTarget | null>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [reminderUserId, setReminderUserId] = useState("");
   const [reminderText, setReminderText] = useState("");
@@ -219,14 +230,20 @@ export default function AiTasksPage() {
     }),
     enabled: scopeIsValid,
   });
+  const refreshTasks = () => Promise.all([
+    qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
+    qc.invalidateQueries({ queryKey: ["agent-platform-overview"] }),
+  ]);
+  const pauseMutation = useMutation({
+    mutationFn: (target: AgentTaskTarget & { paused: boolean }) => setAgentTaskPaused(target),
+    retry: false,
+    onSettled: () => refreshTasks(),
+  });
   const cancelMutation = useMutation({
-    mutationFn: (target: CancelTarget) => cancelAgentTask(target),
+    mutationFn: (target: AgentTaskTarget) => cancelAgentTask(target),
     onSuccess: async () => {
       setCancelTarget(null);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
-        qc.invalidateQueries({ queryKey: ["agent-platform-overview"] }),
-      ]);
+      await refreshTasks();
     },
   });
   const reminderMutation = useMutation({
@@ -246,10 +263,7 @@ export default function AiTasksPage() {
         setReminderError("");
         setReminderFeedback("已创建提醒。到期后会主动发送到所选群聊或私聊。");
       }
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["agent-tasks"] }),
-        qc.invalidateQueries({ queryKey: ["agent-platform-overview"] }),
-      ]);
+      await refreshTasks();
     },
     onError: (error) => {
       setReminderError(axiosErrorDetail(error) || "创建提醒失败，请稍后重试。");
@@ -415,6 +429,9 @@ export default function AiTasksPage() {
               当前服务只返回部分记录，且可能未提供任务归属。无法确认归属的任务不能取消。
             </p>
           ) : null}
+          {pauseMutation.error ? (
+            <p className="alert alert--err" role="alert">{axiosErrorDetail(pauseMutation.error) || "未能更改任务状态，请刷新后重试。"}</p>
+          ) : null}
           {cancelMutation.error ? (
             <p className="alert alert--err" role="alert">
               取消任务失败：{cancelMutation.error instanceof Error ? cancelMutation.error.message : "请稍后重试"}
@@ -431,7 +448,7 @@ export default function AiTasksPage() {
                     && scopeIsValid && owner != null && isOpenTask(status);
                   const group = validId(item.group_id, true);
                   const taskId = String(item.task_id || "");
-                  const runAt = taskRunAtLabel(item.run_at);
+                  const runAt = status === "paused" ? remainingLabel(item.remaining_sec) : taskRunAtLabel(item.run_at);
                   const error = typeof item.error === "string" ? item.error.trim() : "";
                   const artifacts = taskArtifacts(item);
                   const taskName = String(item.name || "");
@@ -497,14 +514,26 @@ export default function AiTasksPage() {
                             {copiedTaskId === taskId ? "已复制" : "复制 ID"}
                           </Button>
                         ) : null}
-                        {canCancel ? (
+                        {canCancel && owner && result?.pausable_names?.includes(taskName)
+                          && (status === "paused" || (status === "pending" && Number(item.run_at) > Date.now() / 1000)) ? (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2"
+                            disabled={pauseMutation.isPending || cancelMutation.isPending}
+                            onClick={() => pauseMutation.mutate({ ...owner, paused: status === "pending" })}
+                          >
+                            {status === "paused" ? "继续" : "暂停"}
+                          </Button>
+                        ) : null}
+                        {canCancel && !(status === "running" && SUPPORTED_TASK_NAMES.has(taskName)) ? (
                           <Button
                             size="sm"
                             variant="outline"
                             className="h-7 px-2"
                             icon={X}
                             iconMotion="close"
-                            disabled={cancelMutation.isPending}
+                            disabled={cancelMutation.isPending || pauseMutation.isPending}
                             onClick={() => requestCancel(item)}
                           >
                             取消
