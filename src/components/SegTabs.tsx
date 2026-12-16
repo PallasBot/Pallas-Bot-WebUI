@@ -18,6 +18,9 @@ type Props = {
   className?: string;
   /** 透传给 TabsList（宽度 / 布局等） */
   listClassName?: string;
+  /** Optional sibling above the tab strip, inside a shared toolbar frame. */
+  listHeader?: ReactNode;
+  listFrameClassName?: string;
   /** 占满容器宽度，Trigger 均分（原 console-view-toggle--full） */
   full?: boolean;
   /** 与 default 相同；保留以免调用处改动 */
@@ -42,6 +45,8 @@ export default function SegTabs({
   ariaLabel,
   className,
   listClassName,
+  listHeader,
+  listFrameClassName,
   full = false,
   size = "default",
   disabled = false,
@@ -82,35 +87,41 @@ export default function SegTabs({
     };
   }, [options, value]);
 
+  const list = (
+    <TabsList
+      aria-label={ariaLabel}
+      ref={listRef}
+      className={cn(
+        "seg-tabs__list relative",
+        tone === "accent" && "seg-tabs--accent",
+        toolbar && "h-9 p-0.5",
+        full && (toolbar ? "flex h-9 w-full" : "flex h-10 w-full"),
+        listClassName,
+      )}
+    >
+      <span ref={indicatorRef} className="seg-tabs__indicator" aria-hidden />
+      {options.map((opt) => (
+        <TabsTrigger
+          key={opt.value}
+          value={opt.value}
+          disabled={disabled}
+          className={cn("relative z-[1]", full && "flex-1", toolbar && "px-2.5 py-1", opt.className)}
+        >
+          {opt.label}
+        </TabsTrigger>
+      ))}
+    </TabsList>
+  );
+
   return (
     <Tabs
       value={value}
       onValueChange={onValueChange}
       className={cn("shrink-0", full && "w-full max-w-full", className)}
     >
-      <TabsList
-        aria-label={ariaLabel}
-        ref={listRef}
-        className={cn(
-          "seg-tabs__list relative",
-          tone === "accent" && "seg-tabs--accent",
-          toolbar && "h-9 p-0.5",
-          full && (toolbar ? "flex h-9 w-full" : "flex h-10 w-full"),
-          listClassName,
-        )}
-      >
-        <span ref={indicatorRef} className="seg-tabs__indicator" aria-hidden />
-        {options.map((opt) => (
-          <TabsTrigger
-            key={opt.value}
-            value={opt.value}
-            disabled={disabled}
-            className={cn("relative z-[1]", full && "flex-1", toolbar && "px-2.5 py-1", opt.className)}
-          >
-            {opt.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      {listHeader || listFrameClassName ? (
+        <div className={listFrameClassName}>{listHeader}{list}</div>
+      ) : list}
       {children}
     </Tabs>
   );

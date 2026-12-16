@@ -330,7 +330,7 @@ export default function SharingGroupsPanel() {
           }
         }}
       >
-        <DialogContent className="bg-card">
+        <DialogContent className="ai-growth-dialog bg-card">
           <DialogHeader>
             <DialogTitle>{editing ? "编辑互通组" : "新建互通组"}</DialogTitle>
             <DialogDescription>

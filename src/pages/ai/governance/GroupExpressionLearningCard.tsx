@@ -1,46 +1,20 @@
 import { useEffect, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Search, Trash2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { Search } from "lucide-react";
 import {
-  deleteLlmPersonaSemanticStyleExample,
   fetchLlmPersonaGroupStyle,
   fetchLlmPersonaSemanticStyleExamples,
   fetchLlmPersonaSemanticStyleGroups,
-  putLlmPersonaSemanticStyleExample,
 } from "@/api/fullConsole";
-import { axiosErrorDetail } from "@/api/http";
 import type {
-  SemanticStyleExampleData,
-  SemanticStyleExampleUpdateBody,
   SemanticStyleGroupLearningData,
 } from "@/api/pallasTypes";
 import StateBlock from "@/components/StateBlock";
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { pushConsoleToast } from "@/utils/consoleToast";
 import { groupExpressionView } from "@/utils/groupExpressionModel";
 import { sceneOptions } from "../SceneDialogueExamplesCard";
+import { ExpressionSampleActions, ExpressionSampleFacts, ExpressionSampleKind, useExpressionSampleActions } from "./ExpressionSampleActions";
 
 function num(value: unknown): number {
   const n = Number(value);
@@ -97,15 +71,15 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
           className="rounded-pallas-md border bg-pallas-muted/10 p-2.5 text-xs"
         >
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="outline">{pattern.interaction_action}</Badge>
-            <Badge variant="outline">{pattern.semantic_relation}</Badge>
-            <Badge variant="outline">{pattern.form}</Badge>
-            <Badge variant="outline">强度 {pattern.intensity}</Badge>
+            <span className="text-xs text-muted-foreground">{pattern.interaction_action}</span>
+            <span className="text-xs text-muted-foreground">{pattern.semantic_relation}</span>
+            <span className="text-xs text-muted-foreground">{pattern.form}</span>
+            <span className="text-xs text-muted-foreground">强度 {pattern.intensity}</span>
             <span className="ml-auto tabular-nums text-muted-foreground">×{num(pattern.count)}</span>
           </div>
           <div className="mt-1.5">
             {pattern.injectable ? (
-              <Badge variant="secondary">可注入</Badge>
+              <span className="text-xs text-muted-foreground">可注入</span>
             ) : (
               <span className="text-muted-foreground">未达注入门槛</span>
             )}
@@ -123,15 +97,15 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
           className="rounded-pallas-md border bg-pallas-muted/10 p-2.5 text-xs"
         >
           <div className="flex flex-wrap items-center gap-1.5">
-            <Badge variant="secondary">续句</Badge>
-            <Badge variant="outline">{pattern.semantic_relation}</Badge>
-            <Badge variant="outline">{pattern.form}</Badge>
-            <Badge variant="outline">强度 {pattern.intensity}</Badge>
+            <span className="text-xs text-muted-foreground">续句</span>
+            <span className="text-xs text-muted-foreground">{pattern.semantic_relation}</span>
+            <span className="text-xs text-muted-foreground">{pattern.form}</span>
+            <span className="text-xs text-muted-foreground">强度 {pattern.intensity}</span>
             <span className="ml-auto tabular-nums text-muted-foreground">×{num(pattern.count)}</span>
           </div>
           <div className="mt-1.5">
             {pattern.injectable ? (
-              <Badge variant="secondary">可注入</Badge>
+              <span className="text-xs text-muted-foreground">可注入</span>
             ) : (
               <span className="text-muted-foreground">未达注入门槛</span>
             )}
@@ -148,15 +122,10 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
 }
 
 export default function GroupExpressionLearningCard() {
-  const qc = useQueryClient();
+  const actionsForSamples = useExpressionSampleActions();
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebouncedValue(search);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [editing, setEditing] = useState<SemanticStyleExampleData | null>(null);
-  const [editTrigger, setEditTrigger] = useState("");
-  const [editReply, setEditReply] = useState("");
-  const [editError, setEditError] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<SemanticStyleExampleData | null>(null);
 
   const groupsQuery = useQuery({
     queryKey: ["llm-persona-semantic-style-groups", debouncedSearch],
@@ -199,88 +168,12 @@ export default function GroupExpressionLearningCard() {
   const visibleExamples = needle && matchedExamples.length ? matchedExamples : allExamples;
   const styleView = groupStyleQuery.data ? groupExpressionView(groupStyleQuery.data) : null;
 
-  const invalidateLearning = async () => {
-    await Promise.all([
-      qc.invalidateQueries({ queryKey: ["llm-persona-semantic-style-groups"] }),
-      qc.invalidateQueries({ queryKey: ["llm-persona-semantic-style-examples"] }),
-      qc.invalidateQueries({ queryKey: ["llm-persona-group-style"] }),
-      qc.invalidateQueries({ queryKey: ["llm-repeater-semantic-style"] }),
-    ]);
-  };
-
-  const updateMutation = useMutation({
-    mutationFn: (variables: { exampleId: string; body: SemanticStyleExampleUpdateBody }) =>
-      putLlmPersonaSemanticStyleExample(variables.exampleId, variables.body),
-    onSuccess: async () => {
-      pushConsoleToast("表达样本已更新", "ok");
-      setEditing(null);
-      setEditError("");
-      await invalidateLearning();
-    },
-    onError: (error) => {
-      const message = axiosErrorDetail(error);
-      setEditError(message);
-      pushConsoleToast(message, "err");
-    },
-  });
-  const deleteMutation = useMutation({
-    mutationFn: (variables: { exampleId: string; botId: number; groupId: number; scene?: string }) =>
-      deleteLlmPersonaSemanticStyleExample(variables.exampleId, {
-        botId: variables.botId,
-        groupId: variables.groupId,
-        scene: variables.scene,
-      }),
-    onSuccess: async () => {
-      pushConsoleToast("表达样本已删除", "ok");
-      setDeleteTarget(null);
-      await invalidateLearning();
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
-
-  const openEdit = (item: SemanticStyleExampleData) => {
-    setEditing(item);
-    setEditTrigger(item.trigger_text ?? "");
-    setEditReply(item.reply_text ?? "");
-    setEditError("");
-  };
-
-  const saveEdit = () => {
-    if (!editing || !selected) return;
-    const trigger = editTrigger.trim();
-    const reply = editReply.trim();
-    if (!trigger || !reply) {
-      setEditError("前句和接话不能为空");
-      return;
-    }
-    updateMutation.mutate({
-      exampleId: editing.example_id,
-      body: {
-        bot_id: selected.bot_id,
-        group_id: selected.group_id,
-        scene: selectedScene,
-        trigger_text: trigger,
-        reply_text: reply,
-      },
-    });
-  };
-
-  const confirmDelete = () => {
-    if (!deleteTarget || !selected) return;
-    deleteMutation.mutate({
-      exampleId: deleteTarget.example_id,
-      botId: selected.bot_id,
-      groupId: selected.group_id,
-      scene: selectedScene,
-    });
-  };
-
   return (
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
           <CardTitle className="text-base">群表达学习</CardTitle>
-          <Badge variant="outline">{groupsQuery.data ? `${num(groupsQuery.data.total)} 个群` : "跨群"}</Badge>
+          <span className="text-xs text-muted-foreground">{groupsQuery.data ? `${num(groupsQuery.data.total)} 个群` : "跨群"}</span>
         </div>
         <CardDescription>
           浏览各群已学到的表达策略、回复习惯与语义样本，可按群号、前句或接话搜索；单条样本支持编辑和删除。
@@ -318,7 +211,7 @@ export default function GroupExpressionLearningCard() {
                     type="button"
                     aria-pressed={active}
                     onClick={() => setSelectedKey(key)}
-                    className={`w-full min-w-0 rounded-pallas-md border p-3 text-left transition-colors ${
+                    className={`console-control w-full min-w-0 rounded-pallas-md border p-3 text-left transition-colors ${
                       active
                         ? "border-primary bg-primary/10"
                         : "bg-pallas-muted/10 hover:bg-pallas-muted/20"
@@ -326,15 +219,15 @@ export default function GroupExpressionLearningCard() {
                   >
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-medium">群 {item.group_id}</span>
-                      <Badge variant="outline">样例 {num(item.sample_count)}</Badge>
+                      <span className="text-xs text-muted-foreground">样例 {num(item.sample_count)}</span>
                     </div>
                     <div className="mt-1 break-words text-xs text-muted-foreground">
                       Bot {item.bot_id} · {sceneLabel(item.scene)} · 更新 {fmtTime(item.updated_at)}
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-                      <Badge variant="secondary">直接对 {num(item.direct_pair_count)}</Badge>
-                      <Badge variant="secondary">策略 {item.behavior_strategies?.length ?? 0}</Badge>
-                      <Badge variant="secondary">模式 {(item.behavior_patterns?.length ?? 0) + (item.continuation_patterns?.length ?? 0)}</Badge>
+                    <div className="ai-growth-meta mt-2">
+                      <span className="text-xs text-muted-foreground">直接对 {num(item.direct_pair_count)}</span>
+                      <span className="text-xs text-muted-foreground">策略 {item.behavior_strategies?.length ?? 0}</span>
+                      <span className="text-xs text-muted-foreground">模式 {(item.behavior_patterns?.length ?? 0) + (item.continuation_patterns?.length ?? 0)}</span>
                     </div>
                   </button>
                 );
@@ -350,7 +243,7 @@ export default function GroupExpressionLearningCard() {
                         {sceneLabel(selected.scene)} · 更新于 {fmtTime(selected.updated_at)}
                       </p>
                     </div>
-                    <Badge variant="outline">{sceneLabel(selected.scene)}</Badge>
+                    <span className="text-xs text-muted-foreground">{sceneLabel(selected.scene)}</span>
                   </div>
 
                   {selected.style_anchor ? (
@@ -369,11 +262,11 @@ export default function GroupExpressionLearningCard() {
                             className="rounded-pallas-md border bg-pallas-muted/10 p-2.5 text-xs leading-5"
                           >
                             <div className="flex flex-wrap items-center gap-1.5">
-                              {strategy.scene ? <Badge variant="secondary">{strategy.scene}</Badge> : null}
+                              {strategy.scene ? <span className="text-xs text-muted-foreground">{strategy.scene}</span> : null}
                               {strategy.learning_type === "self_reflection" ? (
-                                <Badge variant="outline">接话复盘</Badge>
+                                <span className="text-xs text-muted-foreground">接话复盘</span>
                               ) : (
-                                <Badge variant="outline">真人接话</Badge>
+                                <span className="text-xs text-muted-foreground">真人接话</span>
                               )}
                               <span className="ml-auto tabular-nums text-muted-foreground">×{num(strategy.count)}</span>
                             </div>
@@ -439,7 +332,7 @@ export default function GroupExpressionLearningCard() {
                   <section className="space-y-2 border-t pt-3" aria-label="表达样本">
                     <div className="flex flex-wrap items-center gap-2">
                       <h5 className="text-sm font-medium">表达样本</h5>
-                      <Badge variant="outline">{visibleExamples.length} 条</Badge>
+                      <span className="text-xs text-muted-foreground">{visibleExamples.length} 条</span>
                       {needle && matchedExamples.length ? (
                         <span className="text-xs text-muted-foreground">
                           匹配 {matchedExamples.length} / {allExamples.length}
@@ -455,44 +348,17 @@ export default function GroupExpressionLearningCard() {
                       <div className="space-y-2">
                         {visibleExamples.map((item) => {
                           const strategy = item.behavior_strategy;
-                          const actions = item.label.interaction_actions ?? [];
-                          const relations = item.label.semantic_relations ?? [];
-                          const forms = item.label.forms ?? [];
                           return (
                             <article
                               key={item.example_id}
                               className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3"
                             >
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                                <Badge variant="secondary">
-                                  {item.pair_relation === "quoted" ? "引用接话" : "相邻接话"}
-                                </Badge>
-                                {item.learning_type === "self_reflection" ? (
-                                  <Badge variant="outline">接话复盘</Badge>
-                                ) : (
-                                  <Badge variant="outline">真人接话</Badge>
-                                )}
+                              <div className="ai-growth-meta">
+                                <ExpressionSampleKind item={item} />
                                 <span className="tabular-nums">{fmtTime(item.created_at)}</span>
-                                <div className="ml-auto flex shrink-0 items-center gap-1">
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`编辑样本：${item.trigger_text}`}
-                                    title="编辑样本"
-                                    onClick={() => openEdit(item)}
-                                  >
-                                    <Pencil className="size-4" />
-                                  </Button>
-                                  <Button
-                                    size="icon"
-                                    variant="ghost"
-                                    aria-label={`删除样本：${item.trigger_text}`}
-                                    title="删除样本"
-                                    className="text-destructive hover:text-destructive"
-                                    onClick={() => setDeleteTarget(item)}
-                                  >
-                                    <Trash2 className="size-4" />
-                                  </Button>
+                                <div className="ml-auto">
+                                  <ExpressionSampleActions item={item} actions={actionsForSamples}
+                                    scope={{ botId: selected.bot_id, groupId: selected.group_id, scene: selectedScene }} />
                                 </div>
                               </div>
                               <div className="mt-2 grid gap-2 text-sm">
@@ -507,26 +373,7 @@ export default function GroupExpressionLearningCard() {
                                   </span>
                                 </div>
                               </div>
-                              {actions.length || relations.length || forms.length ? (
-                                <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-                                  {actions.map((value) => (
-                                    <Badge key={`action-${value}`} variant="outline">
-                                      动作：{value}
-                                    </Badge>
-                                  ))}
-                                  {relations.map((value) => (
-                                    <Badge key={`relation-${value}`} variant="outline">
-                                      关系：{value}
-                                    </Badge>
-                                  ))}
-                                  {forms.map((value) => (
-                                    <Badge key={`form-${value}`} variant="outline">
-                                      形式：{value}
-                                    </Badge>
-                                  ))}
-                                  <Badge variant="outline">强度：{item.label.intensity}</Badge>
-                                </div>
-                              ) : null}
+                              <ExpressionSampleFacts item={item} />
                               {strategy ? (
                                 <div className="mt-2 break-words border-t pt-2 text-xs leading-5 text-muted-foreground">
                                   <span className="mr-2 font-medium text-pallas-foreground/80">策略</span>
@@ -552,87 +399,7 @@ export default function GroupExpressionLearningCard() {
         </StateBlock>
       </CardContent>
 
-      <Dialog
-        open={editing != null}
-        onOpenChange={(open) => {
-          if (!open && !updateMutation.isPending) setEditing(null);
-        }}
-      >
-        <DialogContent className="bg-card">
-          <DialogHeader>
-            <DialogTitle>编辑表达样本</DialogTitle>
-            <DialogDescription>
-              修改前句或接话后，会按该群全部样本重新生成表达画像，后续回复参考随之更新。
-            </DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="semantic-style-edit-trigger">前句</Label>
-              <Textarea
-                id="semantic-style-edit-trigger"
-                value={editTrigger}
-                onChange={(event) => setEditTrigger(event.target.value)}
-                rows={3}
-                maxLength={500}
-                disabled={updateMutation.isPending}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="semantic-style-edit-reply">接话</Label>
-              <Textarea
-                id="semantic-style-edit-reply"
-                value={editReply}
-                onChange={(event) => setEditReply(event.target.value)}
-                rows={3}
-                maxLength={500}
-                disabled={updateMutation.isPending}
-              />
-            </div>
-            {editError ? (
-              <p className="text-sm text-destructive" role="alert">
-                {editError}
-              </p>
-            ) : null}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)} disabled={updateMutation.isPending}>
-              取消
-            </Button>
-            <Button onClick={saveEdit} disabled={updateMutation.isPending}>
-              {updateMutation.isPending ? "保存中…" : "保存"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <AlertDialog
-        open={deleteTarget != null}
-        onOpenChange={(open) => {
-          if (!open && !deleteMutation.isPending) setDeleteTarget(null);
-        }}
-      >
-        <AlertDialogContent className="bg-card">
-          <AlertDialogHeader>
-            <AlertDialogTitle>删除表达样本</AlertDialogTitle>
-            <AlertDialogDescription className="break-words">
-              将删除样本「{deleteTarget?.trigger_text}」→「{deleteTarget?.reply_text}」，并重建该群表达画像。此操作不能恢复。
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleteMutation.isPending}>取消</AlertDialogCancel>
-            <Button
-              type="button"
-              variant="destructive"
-              icon={Trash2}
-              iconMotion="scale"
-              disabled={deleteMutation.isPending}
-              onClick={confirmDelete}
-            >
-              {deleteMutation.isPending ? "删除中…" : "删除样本"}
-            </Button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {actionsForSamples.dialogs}
     </Card>
   );
 }

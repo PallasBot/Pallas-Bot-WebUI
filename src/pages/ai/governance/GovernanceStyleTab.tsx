@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
 import {
@@ -52,11 +52,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import {
-  groupExpressionIntensityLabel,
   groupExpressionView,
   scopedSemanticStyleQuality,
   semanticStyleQualityView,
@@ -68,6 +68,7 @@ import {
 import { personaValueZh } from "@/utils/personaLabels";
 import SceneDialogueExamplesCard, { sceneOptions } from "../SceneDialogueExamplesCard";
 import GroupExpressionLearningCard from "./GroupExpressionLearningCard";
+import { ExpressionSampleActions, ExpressionSampleFacts, ExpressionSampleKind, useExpressionSampleActions, type SampleScope } from "./ExpressionSampleActions";
 import JargonReviewPanel from "./JargonReviewPanel";
 import SharingGroupsPanel from "./SharingGroupsPanel";
 
@@ -140,9 +141,9 @@ type GroupStyleAction = "collection" | "injection" | "clear" | "rebuild";
 type ClearKind = "群风格" | "语义风格";
 const LEARNING_VIEWS = [
   { value: "results", label: "表达样本" },
+  { value: "jargon", label: "群黑话" },
   { value: "profile", label: "回复画像" },
   { value: "settings", label: "学习设置" },
-  { value: "jargon", label: "群黑话" },
   { value: "crossgroup", label: "跨群浏览" },
   { value: "sharing", label: "互通组" },
   { value: "maintenance", label: "其他维护" },
@@ -150,7 +151,12 @@ const LEARNING_VIEWS = [
 type LearningView = (typeof LEARNING_VIEWS)[number]["value"];
 
 function LearningState({ label, enabled }: { label: string; enabled: boolean | undefined }) {
-  return <Badge variant={enabled === true ? "info" : "outline"}>{label} · {enabled === true ? "开启" : enabled === false ? "关闭" : "未确认"}</Badge>;
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span className="ai-growth-status-dot" data-tone={enabled ? "positive" : undefined} aria-hidden />
+      {label} · {enabled === true ? "开启" : enabled === false ? "关闭" : "未确认"}
+    </span>
+  );
 }
 
 
@@ -264,10 +270,10 @@ function SemanticStyleControls({
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge variant="outline">样例 {num(data?.example_count)}</Badge>
-        <Badge variant="outline">画像 {num(data?.profile_count)}</Badge>
-        <Badge variant="outline">管线 {data?.active_pipeline ?? "v3"}</Badge>
-        {data?.v2_backup ? <Badge variant="outline">备份 {data.v2_backup}</Badge> : null}
+        <span className="text-xs text-muted-foreground">样例 {num(data?.example_count)}</span>
+        <span className="text-xs text-muted-foreground">画像 {num(data?.profile_count)}</span>
+        <span className="text-xs text-muted-foreground">管线 {data?.active_pipeline ?? "v3"}</span>
+        {data?.v2_backup ? <span className="text-xs text-muted-foreground">备份 {data.v2_backup}</span> : null}
         {data?.experiment_governance?.circuit_disabled ? (
           <Badge variant="destructive">实验已熔断</Badge>
         ) : null}
@@ -345,11 +351,21 @@ function SemanticStyleControls({
   );
 }
 
+function HighlightSampleMatch({ text, query }: { text: string; query: string }) {
+  if (!query) return text;
+  const escaped = query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return text.split(new RegExp(`(${escaped})`, "gi")).map((part, index) =>
+    index % 2 === 0 ? part : <mark key={index} className="rounded-sm bg-primary/15 text-inherit">{part}</mark>,
+  );
+}
+
 function SemanticStyleExamplesView({
+  scope,
   data,
   loading,
   error,
 }: {
+  scope: SampleScope;
   data: SemanticStyleExamplesData | undefined;
   loading: boolean;
   error: unknown;
@@ -357,74 +373,89 @@ function SemanticStyleExamplesView({
   const items = data?.items ?? [];
   const [source, setSource] = useState<"all" | "observed" | "self_reflection">("all");
   const [search, setSearch] = useState("");
+  const searchField = useRef<HTMLInputElement>(null);
+  const sampleActions = useExpressionSampleActions(() => searchField.current);
+  const [sort, setSort] = useState<"newest" | "oldest">("newest");
   const query = search.trim().toLowerCase();
+  const hasFilters = !!query || source !== "all";
   const filtered = items.filter((item) =>
     (source === "all" || item.learning_type === source)
     && (!query || [item.trigger_text, item.reply_text].some((value) => value.toLowerCase().includes(query))),
-  );
+  ).sort((a, b) => (sort === "newest" ? b.created_at - a.created_at : a.created_at - b.created_at));
   return (
-    <section className="min-w-0 space-y-3" aria-label="实际语义样本">
+    <section className="ai-learning-workspace__sample-panel min-w-0 space-y-3" aria-label="实际语义样本">
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">实际语义样本</h3>
-          {data ? <Badge variant="outline">{items.length < data.total ? `已载入 ${items.length} / ${data.total} 组` : `${data.total} 组`}</Badge> : null}
-        </div>
-        <p className="text-xs text-muted-foreground">来自本群最近载入的接话样本，最多 20 组。样本存在并不代表某轮回复引用过它。</p>
+        <h3 className="font-semibold">实际语义样本</h3>
+        <p className="text-xs text-muted-foreground">查看本群最近载入的接话样本，最多 20 组。样本存在并不代表回复时引用过它。</p>
       </div>
-      {items.length ? <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <Input type="search" aria-label="搜索已载入样本" placeholder="搜索前句或接话"
-          value={search} onChange={(event) => setSearch(event.target.value)} />
-        <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar"
-          options={[{ value: "all", label: "全部" }, { value: "observed", label: "真人接话" }, { value: "self_reflection", label: "牛牛复盘" }]}
-          onValueChange={(value) => setSource(value as typeof source)} />
-      </div> : null}
+      {items.length ? (
+        <div className="ai-learning-workspace__sample-tools">
+          <Input ref={searchField} type="search" aria-label="搜索已载入样本" placeholder="搜索前句或接话"
+            value={search} onChange={(event) => setSearch(event.target.value)} />
+          <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar"
+            options={[{ value: "all", label: "全部" }, { value: "observed", label: "真人接话" }, { value: "self_reflection", label: "牛牛复盘" }]}
+            listClassName="ai-growth-neutral-tabs"
+            onValueChange={(value) => setSource(value as typeof source)} />
+          <Select value={sort} onValueChange={(value: typeof sort) => setSort(value)}>
+            <SelectTrigger className="w-auto min-w-0" aria-label="样本排序"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="newest">最新优先</SelectItem>
+              <SelectItem value="oldest">最早优先</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+      ) : null}
+      {data && !error ? (
+        <div className="flex min-h-8 flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+          <span role="status">
+            {hasFilters ? `匹配 ${filtered.length} 组 · ` : ""}已载入 {items.length} / {data.total} 组
+          </span>
+          {hasFilters ? <Button type="button" variant="ghost" size="sm" className="h-8 px-2" icon={X}
+            onClick={() => { setSearch(""); setSource("all"); searchField.current?.focus(); }}>清除筛选</Button> : null}
+        </div>
+      ) : null}
       <StateBlock loading={loading} error={error} empty={!filtered.length}
         emptyText={items.length ? "没有匹配的已载入样本。" : "暂无已整理的实际语义样本。"}>
-        <div className="divide-y divide-border overflow-hidden rounded-pallas-lg border border-pallas-border" role="list" aria-label="本群样本">
-          {filtered.map((item) => {
-            const strategy = item.behavior_strategy;
-            const actions = item.label.interaction_actions ?? [];
-            const relations = item.label.semantic_relations ?? [];
-            const forms = item.label.forms ?? [];
-            return (
-              <article role="listitem" key={item.example_id} className="min-w-0 px-3 py-3 sm:px-4">
-                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                  <Badge variant="secondary">{item.pair_relation === "quoted" ? "引用接话" : "相邻接话"}</Badge>
-                  <Badge variant="outline">{item.learning_type === "self_reflection" ? "接话复盘"
-                    : item.learning_type === "observed" ? "真人接话" : "来源未标注"}</Badge>
-                  <span className="ml-auto tabular-nums">{fmtTime(item.created_at)}</span>
-                </div>
-                <div className="ai-learning-workspace__sample-pair mt-2 grid gap-2 text-sm">
-                  <div className="min-w-0">
-                    <span className="block text-xs text-muted-foreground">前句</span>
-                    <span className="break-words">{item.trigger_text}</span>
+        <div className="divide-y divide-border overflow-hidden border-y border-pallas-border -mx-3 sm:-mx-4">
+          <div aria-hidden className="ai-learning-workspace__sample-heading ai-learning-workspace__sample-pair bg-pallas-muted/30 px-3 py-2 text-xs font-medium sm:px-4 text-muted-foreground">
+            <span>前句</span><span>接话</span>
+          </div>
+          <div className="divide-y divide-border" role="list" aria-label="本群样本">
+            {filtered.map((item) => {
+              const strategy = item.behavior_strategy;
+              return (
+                <article role="listitem" key={item.example_id} className="min-w-0 px-3 py-3 sm:px-4">
+                  <div className="ai-growth-meta">
+                    <ExpressionSampleKind item={item} />
+                    <span className="ml-auto tabular-nums">{fmtTime(item.created_at)}</span>
+                    <ExpressionSampleActions item={item} scope={scope} actions={sampleActions} />
                   </div>
-                  <div className="min-w-0">
-                    <span className="block text-xs text-muted-foreground">接话</span>
-                    <span className="break-words font-medium text-pallas-foreground">{item.reply_text}</span>
+                  <div className="ai-learning-workspace__sample-pair mt-2 grid gap-2 text-sm">
+                    <div className="min-w-0">
+                      <span className="ai-learning-workspace__sample-label block text-xs text-muted-foreground">前句</span>
+                      <span className="ai-growth-primary-text break-words"><HighlightSampleMatch text={item.trigger_text} query={query} /></span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="ai-learning-workspace__sample-label block text-xs text-muted-foreground">接话</span>
+                      <span className="ai-growth-primary-text break-words font-semibold"><HighlightSampleMatch text={item.reply_text} query={query} /></span>
+                    </div>
                   </div>
-                </div>
-                {(actions.length || relations.length || forms.length) ? (
-                  <div className="mt-2 flex flex-wrap gap-1.5 text-xs text-muted-foreground">
-                    {actions.map((value) => <Badge key={`action-${value}`} variant="outline">动作：{value}</Badge>)}
-                    {relations.map((value) => <Badge key={`relation-${value}`} variant="outline">关系：{value}</Badge>)}
-                    {forms.map((value) => <Badge key={`form-${value}`} variant="outline">形式：{value}</Badge>)}
-                    <Badge variant="outline">强度：{groupExpressionIntensityLabel(item.label.intensity)}</Badge>
-                  </div>
-                ) : null}
-                {strategy ? (
-                  <div className="mt-2 break-words border-t pt-2 text-xs leading-5 text-muted-foreground">
-                    <span className="mr-2 font-medium text-pallas-foreground/80">策略</span>
-                    {strategy.scene ? <span>{strategy.scene}</span> : null}
-                    {strategy.action ? <span>：{strategy.action}</span> : null}
-                    {strategy.outcome ? <span>，结果：{strategy.outcome}</span> : null}
-                  </div>
-                ) : null}
-              </article>
-            );
-          })}
+                  <ExpressionSampleFacts item={item} />
+                  {strategy ? (
+                    <div className="mt-2 break-words border-t pt-2 text-xs leading-5 text-muted-foreground">
+                      <span className="mr-2 font-medium text-pallas-foreground/80">策略</span>
+                      {strategy.scene ? <span>{strategy.scene}</span> : null}
+                      {strategy.action ? <span>：{strategy.action}</span> : null}
+                      {strategy.outcome ? <span>，结果：{strategy.outcome}</span> : null}
+                    </div>
+                  ) : null}
+                </article>
+              );
+            })}
+          </div>
         </div>
       </StateBlock>
+      {sampleActions.dialogs}
     </section>
   );
 }
@@ -537,13 +568,13 @@ function StickerLabelCard({
           <div className="bg-muted-foreground/40" style={{ width: `${Math.max(100 - stickerPct, 0)}%` }} />
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          <Badge variant="outline">表情 {fmtInt(sticker)}</Badge>
-          <Badge variant="outline">非表情 {fmtInt(notSticker)}</Badge>
+          <span className="text-xs text-muted-foreground">表情 {fmtInt(sticker)}</span>
+          <span className="text-xs text-muted-foreground">非表情 {fmtInt(notSticker)}</span>
           {num(labels.low_confidence) > 0 ? <Badge variant="warn">低置信 {fmtInt(labels.low_confidence)}</Badge> : null}
           {num(jobs.pending) > 0 ? <Badge variant="pending">待处理 {fmtInt(jobs.pending)}</Badge> : null}
           {num(jobs.failed) > 0 ? <Badge variant="destructive">失败 {fmtInt(jobs.failed)}</Badge> : null}
           {data.label_circuit_open ? <Badge variant="warn">标签熔断中</Badge> : null}
-          {data.lazy_labels_paused ? <Badge variant="muted">懒标注已暂停</Badge> : null}
+          {data.lazy_labels_paused ? <span className="text-xs text-muted-foreground">懒标注已暂停</span> : null}
           {!hasIssue ? <span className="text-xs text-muted-foreground">无低置信、待处理与失败任务</span> : null}
         </div>
       </div>
@@ -846,29 +877,33 @@ export default function GovernanceStyleTab() {
   const profile = styleQ.data;
   const completeProfile = profile?.aggregate && profile.reply_shape && profile.examples_summary ? profile : null;
 
+  const scopeToolbar = view !== "crossgroup" && view !== "sharing" ? (
+    <section aria-label="学习范围">
+      <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
+        <AiGovernanceScopeFields />
+        {groupReady && view !== "jargon" ? (
+          <div className="ai-learning-workspace__status ai-growth-meta" aria-label="本群语义学习状态">
+            <LearningState label="学习新样本" enabled={semanticQ.data?.collection_enabled} />
+            <LearningState label="回复时参考" enabled={semanticQ.data?.injection_enabled} />
+          </div>
+        ) : null}
+      </ChromeTools>
+    </section>
+  ) : null;
+
   return (
     <div className="ai-learning-workspace">
-      {view !== "crossgroup" && view !== "sharing" ? <section aria-label="学习范围">
-        <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
-          <AiGovernanceScopeFields />
-          {groupReady ? (
-            <div className="ai-learning-workspace__status flex flex-wrap gap-1.5" aria-label="本群语义学习状态">
-              <LearningState label="学习新样本" enabled={semanticQ.data?.collection_enabled} />
-              <LearningState label="回复时参考" enabled={semanticQ.data?.injection_enabled} />
-            </div>
-          ) : null}
-        </ChromeTools>
-      </section> : null}
-
       <SegTabs ariaLabel="表达学习分区" value={view} options={LEARNING_VIEWS}
-        onValueChange={(value) => setView(value as LearningView)} size="toolbar" tone="accent"
-        className="min-w-0" listClassName="ai-learning-workspace__tabs">
+        onValueChange={(value) => setView(value as LearningView)} size="toolbar"
+        className="min-w-0" listClassName="ai-learning-workspace__tabs ai-growth-neutral-tabs"
+        listHeader={scopeToolbar} listFrameClassName="ai-growth-toolbar">
         <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">
-            <CardContent className="p-3 sm:p-5">
+            <CardContent className="p-3 sm:p-4">
               {!groupReady ? <AiScopeHint>请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。</AiScopeHint> : (
                 <SemanticStyleExamplesView
                   key={scopeKey}
+                  scope={{ botId: bot, groupId: group as number, scene: "group_chat" }}
                   data={semanticExamplesQ.data}
                   loading={semanticExamplesQ.isLoading}
                   error={semanticExamplesQ.error}

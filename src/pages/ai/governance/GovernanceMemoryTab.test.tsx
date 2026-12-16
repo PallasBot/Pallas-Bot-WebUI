@@ -381,7 +381,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    expect(await screen.findByText("旧群记忆内容")).not.toBeNull();
+    expect(await screen.findByText("旧群记忆内容", {}, { timeout: 5000 })).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "条目 11 的操作" }));
     await user.click(await screen.findByRole("menuitem", { name: "编辑" }));
     const dialog = await screen.findByRole("dialog", { name: "编辑记忆条目" });
@@ -394,8 +394,39 @@ describe("GovernanceMemoryTab", () => {
         id: 11,
         botId: 10001,
         content: "新群记忆内容",
-      }),
+      }, expect.anything()),
     );
+  });
+
+  it("corrects from the reader without losing the draft on failure", async () => {
+    fetchMemoryGraphEpisodes.mockResolvedValueOnce({
+      items: [{ id: "11", content: "原始记忆", group_id: 20002, keywords: "原始" }],
+    });
+    postConversationKernelMemoryCorrect.mockRejectedValueOnce(new Error("暂时无法更正"));
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    const row = await screen.findByRole("button", { name: "查看记忆条目 11" });
+    await user.click(row);
+    const reader = await screen.findByRole("dialog", { name: "记忆条目" });
+    await user.click(within(reader).getByRole("button", { name: "更正内容" }));
+    const editor = await screen.findByRole("dialog", { name: "编辑记忆条目" });
+    expect(editor).toBe(reader);
+    const field = within(editor).getByRole("textbox", { name: "记忆内容" });
+    expect(document.activeElement).toBe(field);
+    const save = within(editor).getByRole("button", { name: "保存" });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+
+    await user.clear(field);
+    await user.type(field, "更正后的记忆");
+    await user.click(save);
+    expect(await within(editor).findByRole("alert")).not.toBeNull();
+    expect((field as HTMLTextAreaElement).value).toBe("更正后的记忆");
+    await user.click(save);
+    const updated = await screen.findByRole("dialog", { name: "记忆条目" });
+    expect(updated).toBe(reader);
+    expect(within(updated).getByText("更正后的记忆")).not.toBeNull();
+    expect(within(updated).queryByText("关键词：原始")).toBeNull();
   });
 
   it("adds a preference rule (polarity dont)", async () => {

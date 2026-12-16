@@ -12,7 +12,6 @@ import type { JargonCreateBody, JargonEntry, JargonStatus, JargonUpdateBody } fr
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -42,12 +41,6 @@ const STATUS_LABELS: Record<JargonStatus, string> = {
   pending: "待审核",
   active: "已生效",
   rejected: "已驳回",
-};
-
-const STATUS_VARIANTS: Record<JargonStatus, "pending" | "success" | "muted"> = {
-  pending: "pending",
-  active: "success",
-  rejected: "muted",
 };
 
 function useDebouncedValue<T>(value: T, delayMs = 350): T {
@@ -284,34 +277,32 @@ export default function JargonReviewPanel() {
   return (
     <div className="space-y-3">
       <Card className="shadow-none">
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0 space-y-1.5">
-              <CardTitle className="text-base">群黑话词条</CardTitle>
-              <CardDescription>
-                {groupId ? `当前只看群 ${groupId}。` : "当前查看全部群。"}
-                仅「已生效」词条会在命中时注入【群黑话参考】；读取范围按互通组 `jargon` 能力合并，不传递扩展。
-              </CardDescription>
-            </div>
+        <CardHeader className="p-3 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="text-base">群黑话词条</CardTitle>
             <Button size="sm" icon={Plus} onClick={openCreate}>
               新增词条
             </Button>
           </div>
+          <CardDescription className="leading-relaxed">
+            {groupId ? `正在查看群 ${groupId}。` : "正在查看全部群。"}只有生效的词条会在对话命中时供牛牛参考。
+          </CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <CardContent className="space-y-3 px-3 pb-3 sm:px-5 sm:pb-5">
+          <div className="flex flex-col-reverse gap-2 sm:flex-row-reverse sm:items-center sm:justify-end">
             <SegTabs
               ariaLabel="黑话状态筛选"
               value={status}
               onValueChange={setStatus}
               options={STATUS_OPTIONS}
               size="toolbar"
-              tone="accent"
+              listClassName="ai-growth-neutral-tabs"
               className="min-w-0"
             />
             <div className="relative min-w-0 flex-1 sm:max-w-sm">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="搜索词条或释义"
@@ -320,27 +311,35 @@ export default function JargonReviewPanel() {
               />
             </div>
           </div>
+          {entriesQuery.data ? <p className="text-xs text-muted-foreground" role="status">
+            {entriesQuery.isFetching ? "正在刷新词条…" : `显示 ${entries.length} 条`}
+          </p> : null}
           <StateBlock
             loading={entriesQuery.isLoading}
             error={entriesQuery.error}
             empty={!entries.length}
             emptyText="暂无符合条件的黑话词条。"
           >
-            <div className="space-y-2">
+            <div className="divide-y divide-border rounded-pallas-lg border border-pallas-border" role="list" aria-label="黑话词条">
               {entries.map((entry) => (
-                <article key={entry.entry_id} className="min-w-0 rounded-pallas-md border bg-pallas-muted/10 p-3">
+                <article role="listitem" key={entry.entry_id} className="min-w-0 px-3 py-3 sm:px-4">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <h4 className="break-words text-sm font-semibold">{entry.term}</h4>
-                    <Badge variant={STATUS_VARIANTS[entry.status]}>{STATUS_LABELS[entry.status]}</Badge>
-                    <Badge variant="outline">群 {entry.group_id}</Badge>
-                    {!entry.allow_update ? <Badge variant="muted">暂停自动更新</Badge> : null}
-                    <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
-                      置信度 {Math.round(Number(entry.confidence || 0) * 100)}% · 出现 {entry.count} 次
+                    <h4 className="min-w-0 break-words text-sm font-semibold">{entry.term}</h4>
+                    <span className="ai-learning-jargon-status" data-status={entry.status}>
+                      {entry.status !== "rejected" ? <span className="ai-growth-status-dot"
+                        data-tone={entry.status === "active" ? "positive" : "attention"} aria-hidden /> : null}
+                      {STATUS_LABELS[entry.status]}
                     </span>
+                    {groupId !== entry.group_id ? <span className="text-xs text-muted-foreground">群 {entry.group_id}</span> : null}
+                    {!entry.allow_update ? <span className="text-xs text-muted-foreground">暂停自动更新</span> : null}
                   </div>
-                  <p className="mt-2 break-words text-sm leading-6">
+                  <p className="ai-growth-primary-text mt-2 break-words text-sm leading-6">
                     {entry.meaning || "（暂无释义）"}
                   </p>
+                  <dl className="ai-learning-facts" aria-label="词条依据">
+                    <div><dt>置信度</dt><dd>{Math.round(Number(entry.confidence || 0) * 100)}%</dd></div>
+                    <div><dt>出现</dt><dd>{entry.count} 次</dd></div>
+                  </dl>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {entry.status !== "active" ? (
                       <Button
@@ -370,7 +369,8 @@ export default function JargonReviewPanel() {
                     </Button>
                     <Button
                       size="sm"
-                      variant="destructive"
+                      variant="ghost"
+                      className="text-destructive hover:text-destructive"
                       icon={Trash2}
                       disabled={deleteMutation.isPending}
                       onClick={() => void removeEntry(entry)}
@@ -413,7 +413,7 @@ export default function JargonReviewPanel() {
           }
         }}
       >
-        <DialogContent className="bg-card">
+        <DialogContent className="ai-growth-dialog bg-card">
           <DialogHeader>
             <DialogTitle>新增黑话词条</DialogTitle>
             <DialogDescription>手动补充群内术语；设为已生效后会参与命中注入。</DialogDescription>
@@ -510,7 +510,7 @@ export default function JargonReviewPanel() {
           }
         }}
       >
-        <DialogContent className="bg-card">
+        <DialogContent className="ai-growth-dialog bg-card">
           <DialogHeader>
             <DialogTitle>编辑黑话词条</DialogTitle>
             <DialogDescription>词条「{editing?.term}」· 群 {editing?.group_id}</DialogDescription>

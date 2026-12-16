@@ -339,8 +339,55 @@ describe("GovernanceStyleTab", () => {
     await user.click(screen.getByRole("tab", { name: "全部" }));
     await user.type(screen.getByRole("searchbox", { name: "搜索已载入样本" }), "不存在");
     expect(await screen.findByText("没有匹配的已载入样本。")).not.toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("匹配 0 组");
+    await user.click(screen.getByRole("button", { name: "清除筛选" }));
+    const search = screen.getByRole("searchbox", { name: "搜索已载入样本" });
+    expect((search as HTMLInputElement).value).toBe("");
+    await user.type(search, "接话");
+    expect(screen.getByRole("status").textContent).toContain("匹配 1 组");
+    expect(screen.getByRole("list", { name: "本群样本" }).querySelector("mark")?.textContent).toBe("接话");
     expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledTimes(count);
     expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
+  });
+
+  it("edits and deletes a sample in the group chosen at the top without opening cross-group browse", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    const list = await screen.findByRole("list", { name: "本群样本" }, { timeout: 5000 });
+    const edit = within(list).getByRole("button", { name: "编辑样本：前句" });
+    await user.click(edit);
+    const editor = await screen.findByRole("dialog", { name: "编辑表达样本" });
+    expect(within(editor).getByText(/群 20002/)).not.toBeNull();
+    const field = within(editor).getByLabelText("接话");
+    await user.clear(field);
+    await user.type(field, "当前群的接话更正");
+    await user.click(within(editor).getByRole("button", { name: "保存" }));
+    await waitFor(() => expect(putLlmPersonaSemanticStyleExample).toHaveBeenCalledWith("42:100:7", {
+      bot_id: 10001,
+      group_id: 20002,
+      scene: "group_chat",
+      trigger_text: "前句",
+      reply_text: "当前群的接话更正",
+    }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(edit));
+
+    const deleteButton = within(list).getByRole("button", { name: "删除样本：前句" });
+    await user.click(deleteButton);
+    const firstConfirm = await screen.findByRole("alertdialog");
+    expect(within(firstConfirm).getByText(/群 20002/)).not.toBeNull();
+    await user.click(within(firstConfirm).getByRole("button", { name: "取消" }));
+    expect(deleteLlmPersonaSemanticStyleExample).not.toHaveBeenCalled();
+    await user.click(deleteButton);
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: "删除样本" }));
+    await waitFor(() => expect(deleteLlmPersonaSemanticStyleExample).toHaveBeenCalledWith("42:100:7", {
+      botId: 10001,
+      groupId: 20002,
+      scene: "group_chat",
+    }));
+    expect(fetchLlmPersonaSemanticStyleGroups).not.toHaveBeenCalled();
   });
 
   it("runs the quality action and renders the quality view", async () => {

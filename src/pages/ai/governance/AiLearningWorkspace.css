@@ -13,7 +13,45 @@
   max-width: 100%;
 }
 
+.ai-learning-workspace__sample-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ai-learning-workspace__sample-tools > input {
+  grid-column: 1 / -1;
+}
+
+.ai-learning-workspace__sample-heading {
+  display: none;
+}
+
 @media (min-width: 760px) {
+  .ai-learning-workspace__sample-tools {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+  }
+
+  .ai-learning-workspace__sample-tools > input {
+    grid-column: auto;
+  }
+
+  .ai-learning-workspace__sample-heading {
+    display: grid;
+  }
+
+  .ai-learning-workspace__sample-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   .ai-learning-workspace__sample-pair {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     column-gap: 1.5rem;
@@ -49,4 +87,83 @@
     padding-inline: clamp(0.25rem, 2vw, 0.625rem);
     white-space: nowrap;
   }
+}
+
+.ai-learning-workspace__sample-panel {
+  container-type: inline-size;
+}
+
+@container (max-width: 338px) {
+  .ai-learning-workspace__sample-tools {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ai-learning-workspace__sample-tools > [role="combobox"] {
+    justify-self: start;
+  }
+}
+
+.ai-learning-example-kind {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem 0.5rem;
+  color: var(--text-muted);
+}
+
+.ai-learning-example-kind__label,
+.ai-learning-jargon-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 1.375rem;
+  padding: 0.0625rem 0.375rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--text);
+  border: 1px solid var(--surface-edge, var(--border));
+  border-radius: calc(var(--radius-control, 8px) - 3px);
+}
+
+.ai-learning-jargon-status[data-status="pending"] {
+  border-color: color-mix(in srgb, var(--text-muted) 35%, transparent);
+}
+
+.ai-learning-jargon-status[data-status="rejected"] {
+  border-color: transparent;
+  color: var(--text-muted);
+}
+
+.ai-learning-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.375rem 1rem;
+  margin-top: 0.625rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--surface-edge, var(--border));
+  font-size: 0.75rem;
+  line-height: 1.4;
+}
+
+.ai-learning-facts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+  min-width: 0;
+}
+
+.ai-learning-facts dt {
+  flex: none;
+  color: var(--text-muted);
+}
+
+.ai-learning-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--growth-ink, var(--text));
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }

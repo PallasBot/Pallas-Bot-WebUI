@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Brain,
@@ -166,7 +166,22 @@ type ReadableRecord = {
   sourceGroup?: number;
   time?: string;
   keywords?: string;
+  editableEpisodeId?: number;
 };
+
+function episodeRecord(item: MemoryEpisode): ReadableRecord {
+  const id = Number(item.id);
+  return {
+    kind: "记忆条目",
+    id: item.id,
+    content: item.content,
+    source: item.source,
+    sourceGroup: item.group_id,
+    time: formatTs(item.updated_at ?? item.created_at),
+    keywords: item.keywords,
+    editableEpisodeId: Number.isSafeInteger(id) && id > 0 ? id : undefined,
+  };
+}
 
 function relativeTimeAgo(raw: string | number | null | undefined): string {
   if (!raw) return "";
@@ -247,9 +262,20 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const [openRecord, setOpenRecord] = useState<ReadableRecord | null>(null);
   const recordTrigger = useRef<HTMLButtonElement | null>(null);
   const [draft, setDraft] = useState("");
-  const [editingEpisode, setEditingEpisode] = useState<MemoryEpisode | null>(null);
-  const [episodeDraft, setEpisodeDraft] = useState("");
-  const [episodeEditPending, setEpisodeEditPending] = useState(false);
+  const [episodeDraft, setEpisodeDraft] = useState<string | null>(null);
+  const [episodeEditError, setEpisodeEditError] = useState("");
+  const editorInput = useRef<HTMLTextAreaElement>(null);
+  const editAction = useRef<HTMLButtonElement>(null);
+  const rowMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
+  const focusReadAction = useRef(false);
+  const isEditingEpisode = episodeDraft != null;
+  useEffect(() => {
+    if (isEditingEpisode) editorInput.current?.focus();
+    else if (focusReadAction.current) {
+      focusReadAction.current = false;
+      editAction.current?.focus();
+    }
+  }, [isEditingEpisode]);
   const [prefRule, setPrefRule] = useState("");
   const [entityName, setEntityName] = useState("");
   const [categoryName, setCategoryName] = useState("");
@@ -375,24 +401,36 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
-  const correctEpisode = async () => {
-    if (!editingEpisode || !episodeDraft.trim()) return;
-    setEpisodeEditPending(true);
-    try {
-      await postConversationKernelMemoryCorrect({
-        id: Number(editingEpisode.id),
-        botId: bot,
-        content: episodeDraft.trim(),
-      });
+  const correctionM = useMutation({
+    mutationFn: postConversationKernelMemoryCorrect,
+    onSuccess: async (_data, input) => {
+      setOpenRecord((record) => record?.editableEpisodeId === input.id
+        ? { ...record, content: input.content, keywords: undefined, time: undefined }
+        : record);
+      setSearchHits(null);
+      focusReadAction.current = true;
+      setEpisodeDraft(null);
       notifyOk("记忆内容已更正");
-      setEditingEpisode(null);
       await invalidateGraph();
-    } catch (e) {
-      notifyErr(axiosErrorDetail(e));
-    } finally {
-      setEpisodeEditPending(false);
-    }
-  };
+    },
+    onError: (error) => setEpisodeEditError(axiosErrorDetail(error) || "更正失败，请重试。"),
+  });
+  const correctionContent = episodeDraft?.trim() ?? "";
+  const canCorrect = !!openRecord?.editableEpisodeId && !!correctionContent
+    && correctionContent !== openRecord.content.trim() && !correctionM.isPending;
+
+  function beginCorrection(record: ReadableRecord) {
+    if (!record.editableEpisodeId || correctionM.isPending) return;
+    setEpisodeEditError("");
+    setEpisodeDraft(record.content);
+  }
+
+  function cancelCorrection() {
+    if (correctionM.isPending) return;
+    focusReadAction.current = true;
+    setEpisodeDraft(null);
+    setEpisodeEditError("");
+  }
   const clearM = useMutation({
     mutationFn: postConversationKernelMemoryClear,
     onSuccess: async (data) => {
@@ -469,7 +507,6 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
         entities: data.entities,
         edges: data.edges,
       });
-      notifyOk(`检索命中 ${data.count} 条`);
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
@@ -578,6 +615,11 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
   const categoriesByLayer = groupCategoriesByLayer(categories);
   const trash = trashQ.data;
   const matchingSearch = searchHits?.query === episodeQuery.trim() ? searchHits : null;
+  const searchResultCount = matchingSearch ? (
+    (recordType === "all" ? matchingSearch.episodes.length : 0)
+    + (recordType === "all" || recordType === "entities" ? matchingSearch.entities.length : 0)
+    + (recordType === "all" || recordType === "edges" ? matchingSearch.edges.length : 0)
+  ) : 0;
   const scopeName = group == null ? "全局作用域" : `群 ${group}`;
 
   function readRecord(record: ReadableRecord, trigger: HTMLButtonElement) {
@@ -828,7 +870,7 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
               <span role="status">
                 {recordType === "episodes"
                   ? episodesQ.isFetching ? "正在读取…" : episodesQ.isError ? "暂时无法读取" : `显示 ${episodes.length} 条 · 单次最多 50 条`
-                  : searchM.isPending ? "正在搜索…" : matchingSearch ? "仅显示所选记录类型" : "输入关键词后查询"}
+                  : searchM.isPending ? "正在搜索…" : matchingSearch ? "显示 " + searchResultCount + " 条" : "输入关键词后查询"}
               </span>
             </div>
             <CardContent className="p-0">
@@ -885,35 +927,34 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
                           </span>
                           <button type="button" className="ai-memory-workbench__record console-route-link min-w-0 flex-1 space-y-1 p-1 text-left"
                             aria-label={`查看记忆条目 ${item.id}`}
-                            onClick={({ currentTarget }) => readRecord({
-                              kind: "记忆条目",
-                              id: item.id,
-                              content: item.content,
-                              source: item.source,
-                              sourceGroup: item.group_id,
-                              time: formatTs(item.updated_at ?? item.created_at),
-                              keywords: item.keywords,
-                            }, currentTarget)}>
-                            <span className="line-clamp-2 break-words text-sm leading-relaxed">{item.content}</span>
+                            onClick={({ currentTarget }) => readRecord(episodeRecord(item), currentTarget)}>
+                            <span className="ai-growth-primary-text line-clamp-2 break-words text-sm font-medium leading-relaxed">{item.content}</span>
                             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                              <span className="break-all rounded-pallas-sm bg-muted px-1.5 py-0.5">{item.source || "记忆"}</span>
+                              <span className="break-words">{item.source || "记忆"}</span>
                               {item.group_id && item.group_id !== group ? <span>群 {item.group_id}</span> : null}
                               <span title={formatTs(item.updated_at ?? item.created_at)}>{relativeTimeAgo(item.updated_at ?? item.created_at)}</span>
                             </span>
                           </button>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button type="button" size="icon" variant="ghost" aria-label={`条目 ${item.id} 的操作`}>
+                              <Button type="button" size="icon" variant="ghost"
+                                ref={(node) => {
+                                  if (node) rowMenuTriggers.current.set(item.id, node);
+                                  else rowMenuTriggers.current.delete(item.id);
+                                }}
+                                aria-label={`条目 ${item.id} 的操作`}>
                                 <Ellipsis className="size-4" aria-hidden />
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuItem
                                 className="gap-2"
-                                disabled={episodeEditPending}
+                                disabled={!episodeRecord(item).editableEpisodeId || correctionM.isPending}
                                 onSelect={() => {
-                                  setEditingEpisode(item);
-                                  setEpisodeDraft(item.content || "");
+                                  const record = episodeRecord(item);
+                                  recordTrigger.current = rowMenuTriggers.current.get(item.id) ?? null;
+                                  setOpenRecord(record);
+                                  beginCorrection(record);
                                 }}
                               >
                                 <Pencil className="size-4" aria-hidden /> 编辑
@@ -1629,63 +1670,77 @@ function MemoryWorkspace({ bot, group, tab, setTab }: {
           </div>
         </TabsContent>
       </Tabs>
-      <Dialog
-        open={editingEpisode != null}
-        onOpenChange={(open) => {
-          if (!open && !episodeEditPending) setEditingEpisode(null);
-        }}
-      >
-        <DialogContent className="bg-card">
-          <DialogHeader>
-            <DialogTitle>编辑记忆条目</DialogTitle>
-            <DialogDescription>
-              更正后会更新关键词并清理旧图谱派生关联，后续检索使用新内容。
-            </DialogDescription>
-          </DialogHeader>
-          <Textarea
-            value={episodeDraft}
-            onChange={(e) => setEpisodeDraft(e.target.value)}
-            rows={4}
-            aria-label="记忆内容"
-            disabled={episodeEditPending}
-          />
-          <DialogFooter>
-            <Button variant="outline" disabled={episodeEditPending} onClick={() => setEditingEpisode(null)}>
-              取消
-            </Button>
-            <Button disabled={episodeEditPending || !episodeDraft.trim()} onClick={() => void correctEpisode()}>
-              {episodeEditPending ? "保存中…" : "保存"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-      <Dialog open={openRecord != null} onOpenChange={(open) => { if (!open) setOpenRecord(null); }}>
+      <Dialog open={openRecord != null} onOpenChange={(open) => {
+        if (!open && !correctionM.isPending) {
+          if (isEditingEpisode) cancelCorrection();
+          else setOpenRecord(null);
+        }
+      }}>
         {openRecord ? (
           <DialogContent
-            className="ai-memory-workbench__reader"
+            className="ai-memory-workbench__reader ai-growth-dialog"
+            onPointerDownOutside={(event) => { if (isEditingEpisode) event.preventDefault(); }}
             onCloseAutoFocus={(event) => {
               if (recordTrigger.current?.isConnected) {
                 event.preventDefault();
                 recordTrigger.current.focus();
               }
             }}>
-            <DialogHeader>
-              <DialogTitle>{openRecord.title || openRecord.kind}</DialogTitle>
-              <DialogDescription>{openRecord.kind} #{openRecord.id} · 查询范围：{scopeName}</DialogDescription>
+            <DialogHeader className="ai-memory-workbench__dialog-header">
+              <DialogTitle>{isEditingEpisode ? "编辑记忆条目" : openRecord.title || openRecord.kind}</DialogTitle>
+              <DialogDescription className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs">
+                <span>#{openRecord.id} · {scopeName}</span>
+                {openRecord.sourceGroup && openRecord.sourceGroup !== group ? <span>来源群 {openRecord.sourceGroup}</span> : null}
+                {openRecord.source ? <span className="break-all">{openRecord.source}</span> : null}
+                {openRecord.time && openRecord.time !== "—" ? <span title="记录时间">{openRecord.time}</span> : null}
+              </DialogDescription>
             </DialogHeader>
-            <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain">
-              {openRecord.source || openRecord.sourceGroup || openRecord.time ? (
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                  {openRecord.source ? <span className="rounded-pallas-sm bg-muted px-1.5 py-1">{openRecord.source}</span> : null}
-                  {openRecord.sourceGroup && openRecord.sourceGroup !== group ? <span>来源群 {openRecord.sourceGroup}</span> : null}
-                  {openRecord.time ? <span title="记录时间">{openRecord.time}</span> : null}
+            {isEditingEpisode ? (
+              <>
+                <form id="memory-correction-form" className="ai-memory-workbench__dialog-body min-h-0 space-y-2" onSubmit={(event) => {
+                  event.preventDefault();
+                  if (!canCorrect || !openRecord.editableEpisodeId) return;
+                  setEpisodeEditError("");
+                  correctionM.mutate({ id: openRecord.editableEpisodeId, botId: bot, content: correctionContent });
+                }}>
+                  <Label htmlFor="memory-correction-content">记忆内容</Label>
+                  <Textarea
+                    id="memory-correction-content"
+                    ref={editorInput}
+                    value={episodeDraft}
+                    onChange={(event) => { setEpisodeDraft(event.target.value); setEpisodeEditError(""); }}
+                    rows={4}
+                    disabled={correctionM.isPending}
+                    aria-describedby={episodeEditError ? "memory-correction-hint memory-correction-error" : "memory-correction-hint"}
+                  />
+                  <p id="memory-correction-hint" className="text-xs leading-relaxed text-muted-foreground">
+                    保存后更新检索关键词，并移除旧内容派生的图谱关联。
+                  </p>
+                  {episodeEditError ? <p id="memory-correction-error" role="alert" className="text-sm text-destructive">{episodeEditError}</p> : null}
+                </form>
+                <DialogFooter className="ai-memory-workbench__dialog-footer">
+                  <Button type="button" size="sm" variant="ghost" disabled={correctionM.isPending} onClick={cancelCorrection}>
+                    取消
+                  </Button>
+                  <Button type="submit" size="sm" form="memory-correction-form" disabled={!canCorrect}>
+                    {correctionM.isPending ? "保存中…" : "保存"}
+                  </Button>
+                </DialogFooter>
+              </>
+            ) : (
+              <>
+                <div className="ai-memory-workbench__dialog-body min-h-0 space-y-2">
+                  <p className="ai-growth-primary-text whitespace-pre-wrap break-words text-sm leading-relaxed">
+                    {openRecord.content || "这条记录没有附加说明。"}
+                  </p>
+                  {openRecord.keywords ? <p className="break-words text-xs text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
                 </div>
-              ) : null}
-              <p className="whitespace-pre-wrap break-words rounded-pallas-md border bg-pallas-muted/20 p-3 text-sm leading-relaxed">
-                {openRecord.content || "这条记录没有附加说明。"}
-              </p>
-              {openRecord.keywords ? <p className="break-words text-xs text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
-            </div>
+                {openRecord.editableEpisodeId ? <DialogFooter className="ai-memory-workbench__dialog-footer">
+                  <Button ref={editAction} type="button" size="sm" variant="outline" icon={Pencil}
+                    onClick={() => beginCorrection(openRecord)}>更正内容</Button>
+                </DialogFooter> : null}
+              </>
+            )}
           </DialogContent>
         ) : null}
       </Dialog>
