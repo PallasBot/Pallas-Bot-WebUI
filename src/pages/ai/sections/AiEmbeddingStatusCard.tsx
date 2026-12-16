@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, CircleAlert } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import type { LlmEmbeddingStatus } from "@/api/pallasTypes";
-import { fetchLlmEmbeddingStatus, postLlmEmbeddingProbe } from "@/api/consoleApi";
+import { fetchLlmEmbeddingStatus, postLlmEmbeddingBackfill, postLlmEmbeddingProbe } from "@/api/consoleApi";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -38,6 +38,23 @@ export default function AiEmbeddingStatusCard() {
     onError: (error) => pushConsoleToast(axiosErrorDetail(error) || "向量测试失败", "err"),
   });
 
+  const backfill = useMutation({
+    mutationFn: () => postLlmEmbeddingBackfill({ limit: 128 }),
+    onSuccess: (data) => {
+      if (!data.available) {
+        pushConsoleToast(data.reason || "当前未启用语义检索，无需回填向量", "err");
+        return;
+      }
+      const errorSuffix = data.error ? `；${data.error}` : "";
+      pushConsoleToast(
+        `已回填 ${data.updated} 条记忆向量，剩余 ${data.remaining} 条${errorSuffix}`,
+        data.error ? "err" : "ok",
+      );
+      void qc.invalidateQueries({ queryKey: ["llm-embedding-status"] });
+    },
+    onError: (error) => pushConsoleToast(axiosErrorDetail(error) || "回填记忆向量失败", "err"),
+  });
+
   const data = statusQ.data;
   const provider = data?.embedding_provider;
   const ready = canUseSemanticVectors(data);
@@ -61,10 +78,16 @@ export default function AiEmbeddingStatusCard() {
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Activity className="size-4" aria-hidden />向量状态</h2>
           <p className="text-xs text-muted-foreground">下方展示已保存的配置和最近一次运行状态。测试会发送一段固定文本，使用远程服务时可能计费。</p>
         </div>
-        <Button size="sm" variant="outline" disabled={probe.isPending || statusQ.isLoading} onClick={() => probe.mutate()}>
-          {probe.isPending ? "测试中…" : "测试向量"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="outline" disabled={probe.isPending || backfill.isPending || statusQ.isLoading} onClick={() => probe.mutate()}>
+            {probe.isPending ? "测试中…" : "测试向量"}
+          </Button>
+          <Button size="sm" variant="outline" disabled={!ready || backfill.isPending || statusQ.isLoading} onClick={() => backfill.mutate()}>
+            {backfill.isPending ? "回填中…" : "回填记忆向量"}
+          </Button>
+        </div>
       </div>
+      <p className="text-xs text-muted-foreground">回填会为缺失或模型不一致的历史记忆补写向量，每次最多处理 128 条；尚未补写的记忆仍会按关键词匹配。</p>
       <StateBlock loading={statusQ.isLoading} error={statusQ.error} empty={!data} emptyText="当前 Bot 未返回向量状态。">
         <p role="status" className={ready ? "text-sm font-medium" : "flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-400"}>
           {!ready && <CircleAlert className="size-4 shrink-0" aria-hidden />}{state}

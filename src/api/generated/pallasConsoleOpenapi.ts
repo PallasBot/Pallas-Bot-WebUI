@@ -2720,6 +2720,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/common-config/llm/embedding-status/backfill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Llm Embedding Status Backfill */
+        post: operations["_llm_embedding_status_backfill_pallas_api_common_config_llm_embedding_status_backfill_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/llm/model-admin/switch": {
         parameters: {
             query?: never;
@@ -7365,6 +7382,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[_LlmEmbeddingBackfillData] */
+        _ApiOkResponse__LlmEmbeddingBackfillData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_LlmEmbeddingBackfillData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[_LlmEmbeddingStatusData] */
         _ApiOkResponse__LlmEmbeddingStatusData_: {
             /**
@@ -8130,6 +8159,58 @@ export interface components {
             /** Error */
             error: string;
             detail: components["schemas"]["_LlmConfigSaveErrorDetail"];
+        };
+        /** _LlmEmbeddingBackfillBody */
+        _LlmEmbeddingBackfillBody: {
+            /** Bot Id */
+            bot_id?: number | null;
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Limit
+             * @default 128
+             */
+            limit: number;
+            /**
+             * Batch Size
+             * @default 24
+             */
+            batch_size: number;
+        };
+        /** _LlmEmbeddingBackfillData */
+        _LlmEmbeddingBackfillData: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Model
+             * @default
+             */
+            model: string;
+            /**
+             * Updated
+             * @default 0
+             */
+            updated: number;
+            /**
+             * Scanned
+             * @default 0
+             */
+            scanned: number;
+            /**
+             * Remaining
+             * @default 0
+             */
+            remaining: number;
+            /**
+             * Reason
+             * @default
+             */
+            reason: string;
+            /** Error */
+            error?: string | null;
         };
         /** _LlmEmbeddingProbeBody */
         _LlmEmbeddingProbeBody: {
@@ -16730,6 +16811,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse__LlmEmbeddingStatusData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_embedding_status_backfill_pallas_api_common_config_llm_embedding_status_backfill_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["_LlmEmbeddingBackfillBody"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmEmbeddingBackfillData_"];
                 };
             };
             /** @description Validation Error */

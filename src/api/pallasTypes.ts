@@ -980,6 +980,16 @@ export interface LlmEmbeddingStatus {
   probe_ms?: number | null;
 }
 
+export interface LlmEmbeddingBackfillData {
+  available: boolean;
+  model: string;
+  updated: number;
+  scanned?: number;
+  remaining: number;
+  reason?: string;
+  error?: string | null;
+}
+
 export type ConsoleLoginChangeResult =
   OpenapiOkData<ConsoleOpenapiPaths["/pallas/api/security/console-login"]["post"]>;
 

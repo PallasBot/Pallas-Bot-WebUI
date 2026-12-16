@@ -95,6 +95,7 @@ import type {
   CommonConfigSectionMeta,
   LlmModelAdminModelResult,
   LlmModelAdminStatus,
+  LlmEmbeddingBackfillData,
   LlmEmbeddingStatus,
   LlmRuntimeOverviewData,
   LlmLocalRoutingConfig,
@@ -2324,6 +2325,26 @@ export async function postLlmEmbeddingProbe(text = "ping"): Promise<LlmEmbedding
   return (await consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/common-config/llm/embedding-status/probe"]["post"]
   >("/common-config/llm/embedding-status/probe", { text }, { timeout: 30_000 })) as LlmEmbeddingStatus;
+}
+
+export async function postLlmEmbeddingBackfill(body: {
+  botId?: number | null;
+  groupId?: number | null;
+  limit?: number;
+  batchSize?: number;
+} = {}): Promise<LlmEmbeddingBackfillData> {
+  return (await consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/common-config/llm/embedding-status/backfill"]["post"]
+  >(
+    "/common-config/llm/embedding-status/backfill",
+    {
+      ...(body.botId != null ? { bot_id: body.botId } : {}),
+      ...(body.groupId != null ? { group_id: body.groupId } : {}),
+      limit: body.limit ?? 128,
+      batch_size: body.batchSize ?? 24,
+    },
+    { timeout: 60_000 },
+  )) as LlmEmbeddingBackfillData;
 }
 
 export async function postLlmModelAdminSwitch(
