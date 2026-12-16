@@ -21,7 +21,6 @@ type Props = {
   busyLabel?: string;
   /** 默认 destructive；重启/停止等用 default */
   confirmVariant?: "destructive" | "default";
-  titleId?: string;
   onCloseAutoFocus?: (event: Event) => void;
   onClose: () => void;
   onConfirm: () => void;
@@ -38,15 +37,11 @@ export default function ConsoleConfirmModal({
   confirmLabel,
   busyLabel,
   confirmVariant = "destructive",
-  titleId,
   onCloseAutoFocus,
   onClose,
   onConfirm,
 }: Props) {
-  const headingId = titleId || "console-confirm-modal-title";
-  const confirmText = busy
-    ? busyLabel || (confirmVariant === "destructive" ? "处理中…" : "处理中…")
-    : confirmLabel || (confirmVariant === "destructive" ? "确认" : "确认");
+  const confirmText = busy ? busyLabel || "处理中…" : confirmLabel || "确认";
 
   return (
     <AlertDialog
@@ -57,16 +52,18 @@ export default function ConsoleConfirmModal({
     >
       <AlertDialogContent className="bg-card" onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
-          <AlertDialogTitle id={headingId}>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{subtitle}</AlertDialogDescription>
+          <AlertDialogTitle>{title}</AlertDialogTitle>
+          <AlertDialogDescription asChild>
+            <div className="space-y-2">
+              <p>{subtitle}</p>
+              {warnings?.map((warning, index) => (
+                <p key={index} className="alert alert--warn m-0">{warning}</p>
+              ))}
+            </div>
+          </AlertDialogDescription>
         </AlertDialogHeader>
 
-        {error ? <p className="alert alert--err m-0">{error}</p> : null}
-        {(warnings ?? []).map((w, wi) => (
-          <p key={`warn-${wi}`} className="alert alert--err m-0">
-            {w}
-          </p>
-        ))}
+        {error ? <p className="alert alert--err m-0" role="alert">{error}</p> : null}
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>

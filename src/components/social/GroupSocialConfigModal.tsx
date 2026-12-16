@@ -476,7 +476,6 @@ export default function GroupSocialConfigModal({
         listLabel="群"
         busy={deleteBusy}
         error={deleteErr}
-        titleId="group-social-config-delete-title"
         onClose={() => {
           if (!deleteBusy) setConfirmDelete(false);
         }}

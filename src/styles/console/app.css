@@ -3358,6 +3358,27 @@ html[data-theme="light"] .console-modal__close:hover {
   }
 }
 
+/* Only fade: transform keyframes replace the centered dialog's positioning transform. */
+@media (prefers-reduced-motion: no-preference) {
+  .ui-dialog-fade[data-state="open"] {
+    animation: ui-dialog-fade-in 150ms ease-out;
+  }
+
+  .ui-dialog-fade[data-state="closed"] {
+    animation: ui-dialog-fade-out 100ms ease-in;
+  }
+}
+
+@keyframes ui-dialog-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes ui-dialog-fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @keyframes shell-main-route-enter {
   from {
     opacity: 0;
@@ -10681,10 +10702,6 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
   border-color: rgba(74, 222, 128, 0.45);
 }
 
-.console-toast--ok.console-toast-enter-active {
-  animation: console-toast-success-pulse 0.9s ease 0.15s;
-}
-
 .console-toast--warn {
   border-color: rgba(251, 191, 36, 0.45);
 }
@@ -10696,6 +10713,7 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
 .console-toast__msg {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .console-toast__close {
@@ -10716,26 +10734,20 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
   background: color-mix(in srgb, var(--text) 8%, transparent);
 }
 
-@keyframes console-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px) scale(0.98);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
+@media (prefers-reduced-motion: no-preference) {
+  .console-toast {
+    animation: console-toast-in 150ms ease-out both;
   }
 }
 
-@keyframes console-toast-success-pulse {
-  0% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.45);
+@keyframes console-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
   }
-  60% {
-    box-shadow: 0 0 0 8px rgba(74, 222, 128, 0);
-  }
-  100% {
-    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0);
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 

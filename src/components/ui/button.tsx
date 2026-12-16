@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
  * - icon / iconMotion / iconBusy：为文案按钮补 Lucide 与悬停动效（asChild 时请在子节点内手写 BtnIco）
  */
 const buttonVariants = cva(
-  "console-control inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-[background,border-color,box-shadow,transform,color] duration-150 focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_12%,transparent)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] active:scale-[0.97]",
+  "console-control inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-[background,border-color,box-shadow,transform,color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_12%,transparent)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] motion-safe:active:scale-[0.98]",
   {
     variants: {
       variant: {

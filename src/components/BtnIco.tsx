@@ -15,16 +15,16 @@ export type BtnIcoMotion =
   | "back";
 
 const MOTION: Record<BtnIcoMotion, string> = {
-  scale: "group-hover:scale-110",
-  spin: "group-hover:rotate-180",
-  up: "group-hover:-translate-y-0.5",
-  down: "group-hover:translate-y-0.5",
-  external: "group-hover:translate-x-0.5 group-hover:-translate-y-0.5",
-  undo: "group-hover:-rotate-12",
-  settings: "group-hover:rotate-45",
-  close: "group-hover:rotate-90",
-  forward: "group-hover:translate-x-0.5",
-  back: "group-hover:-translate-x-0.5",
+  scale: "motion-safe:group-hover:scale-110",
+  spin: "motion-safe:group-hover:rotate-180",
+  up: "motion-safe:group-hover:-translate-y-0.5",
+  down: "motion-safe:group-hover:translate-y-0.5",
+  external: "motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5",
+  undo: "motion-safe:group-hover:-rotate-12",
+  settings: "motion-safe:group-hover:rotate-45",
+  close: "motion-safe:group-hover:rotate-90",
+  forward: "motion-safe:group-hover:translate-x-0.5",
+  back: "motion-safe:group-hover:-translate-x-0.5",
 };
 
 type Props = {
@@ -40,13 +40,13 @@ export default function BtnIco({ icon: Icon, motion = "scale", busy = false, cla
   // 忙碌时勿叠 transition-transform，否则会与 animate-spin 抢插值、看起来发癫
   if (busy) {
     const BusyIcon = motion === "spin" ? Icon : Loader2;
-    return <BusyIcon className={cn("ui-btn__ico size-3.5 shrink-0 animate-spin", className)} aria-hidden />;
+    return <BusyIcon className={cn("ui-btn__ico size-3.5 shrink-0 motion-safe:animate-spin", className)} aria-hidden />;
   }
 
   return (
     <Icon
       className={cn(
-        "ui-btn__ico size-3.5 shrink-0 transition-transform duration-200 ease-out",
+        "ui-btn__ico size-3.5 shrink-0 motion-safe:transition-transform duration-150 ease-out",
         MOTION[motion],
         className,
       )}

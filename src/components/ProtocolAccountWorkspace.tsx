@@ -1715,7 +1715,6 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
         warnings={deleteModalWarnings}
         busy={deleteBusy}
         error={deleteErr}
-        titleId="protocol-account-delete-modal-title"
         onClose={closeDeleteModal}
         onConfirm={() => void confirmDeleteAccount()}
       />

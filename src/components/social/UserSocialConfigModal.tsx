@@ -247,7 +247,6 @@ export default function UserSocialConfigModal({
         listLabel="好友"
         busy={deleteBusy}
         error={deleteErr}
-        titleId="user-social-config-delete-title"
         onClose={() => {
           if (!deleteBusy) setConfirmDelete(false);
         }}

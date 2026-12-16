@@ -41,3 +41,47 @@ it("restores keyboard focus on cancellation without accepting the action", async
   expect(screen.getByText("已取消")).not.toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
+
+it("names the dialog and reads its consequence before the user confirms", async () => {
+  function ExampleWithWarning() {
+    const { confirm, confirmDialog } = useConsoleConfirm();
+    return <>
+      <button onClick={() => void confirm({
+        title: "重启 Bot",
+        subtitle: "重启当前实例？",
+        warnings: ["连接会短暂中断。"],
+      })}>重启</button>
+      {confirmDialog}
+    </>;
+  }
+  const user = userEvent.setup();
+  render(<ExampleWithWarning />);
+  await user.click(screen.getByRole("button", { name: "重启" }));
+  expect(screen.getByRole("alertdialog", { name: "重启 Bot", description: /连接会短暂中断/ })).not.toBeNull();
+});
+
+it("cancels an outstanding promise when its caller leaves", async () => {
+  let result: Promise<boolean> | undefined;
+  function LeavingExample() {
+    const { confirm, confirmDialog } = useConsoleConfirm();
+    return <>
+      <button onClick={() => { result = confirm({ title: "应用更改", subtitle: "继续？" }); }}>打开</button>
+      {confirmDialog}
+    </>;
+  }
+  const user = userEvent.setup();
+  const rendered = render(<LeavingExample />);
+  await user.click(screen.getByRole("button", { name: "打开" }));
+  expect(screen.getByRole("alertdialog")).not.toBeNull();
+  rendered.unmount();
+  await expect(result).resolves.toBe(false);
+});
+
+it("returns keyboard focus to the originating action after accepting, when it is still available", async () => {
+  const user = userEvent.setup();
+  render(<Example />);
+  const trigger = screen.getByRole("button", { name: "打开确认框" });
+  await user.click(trigger);
+  await user.click(screen.getByRole("button", { name: "确定" }));
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+});

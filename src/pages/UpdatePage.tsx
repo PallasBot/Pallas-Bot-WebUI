@@ -20,7 +20,7 @@ import {
 } from "@/api/fullConsole";
 import BotGitUpdatePanel from "@/components/BotGitUpdatePanel";
 import { releaseNotesToSafeHtml } from "@/utils/releaseNotesHtml";
-import { waitForUpdateApplyJob } from "@/utils/updateApplyJobStream";
+import { waitForUpdateApplyJob, type UpdateApplyCompletePayload } from "@/utils/updateApplyJobStream";
 import {
   InstallJobFailedError,
   InstallJobStreamCancelledError,
@@ -186,6 +186,44 @@ function UpdateReleaseNotesTrigger({
   );
 }
 
+type UpdateActionResult = { tone: "ok" | "warn" | "err"; text: string };
+
+function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateActionResult; reload: boolean } {
+  const tick = done.result?.tick;
+  const state = tick?.result;
+  const targets = Object.entries(tick?.targets ?? {});
+  const updated = targets.filter(([, target]) => target.result === "applied" || target.result === "partial");
+  if (state === "applied" || state === "partial" || updated.length) {
+    const targetLabels: Record<string, string> = { webui: "WebUI", bot: "Bot", plugins: "插件" };
+    const partial = state === "partial" || state === "failed" ||
+      targets.some(([, target]) => ["partial", "failed", "error"].includes(target.result ?? ""));
+    const names = updated.map(([kind]) => targetLabels[kind] ?? kind).join("、");
+    return {
+      result: {
+        tone: partial ? "warn" : "ok",
+        text: partial
+          ? `部分更新成功${names ? `：${names}` : ""}。请查看各项目的更新结果。`
+          : (names ? `已更新：${names}` : done.message || "已自动更新"),
+      },
+      reload: updated.some(([kind]) => ["webui", "bot", "plugins"].includes(kind)),
+    };
+  }
+  if (state === "up_to_date") return { result: { tone: "ok", text: done.message || "本轮没有可应用的更新。" }, reload: false };
+  if (state === "skipped") return { result: { tone: "warn", text: done.message || "本轮已跳过：更新未开启或当前不可用。" }, reload: false };
+  return {
+    result: { tone: "err", text: tick?.error || done.result?.last_error || done.message || "自动更新失败，请重试。" },
+    reload: false,
+  };
+}
+
+function UpdateActionFeedback({ result }: { result: UpdateActionResult | null }) {
+  return result ? (
+    <p className={`alert alert--${result.tone} m-0`} role={result.tone === "err" ? "alert" : "status"}>
+      {result.text}
+    </p>
+  ) : null;
+}
+
 function UpdateApplyProgress({
   label,
   percent,
@@ -292,6 +330,8 @@ export default function UpdatePage() {
   const [applyHint, setApplyHint] = useState("");
   const busy = applyKind != null;
   const [msg, setMsg] = useState("");
+  const [webActionResult, setWebActionResult] = useState<UpdateActionResult | null>(null);
+  const [autoActionResult, setAutoActionResult] = useState<UpdateActionResult | null>(null);
   const [err, setErr] = useState("");
   const [gitMirrorOpen, setGitMirrorOpen] = useState(false);
   const [ghTokenInput, setGhTokenInput] = useState("");
@@ -521,30 +561,38 @@ export default function UpdatePage() {
         ]);
         if (cancelled || watcher.signal.aborted) return;
         const resultMsg = done.result?.message || done.message || "更新完成";
-        setMsg(resultMsg);
-        pushConsoleToast(resultMsg, "ok");
         if (kind === "web") {
+          setWebActionResult({ tone: "ok", text: `${resultMsg} · 正在刷新页面以载入新版本…` });
           schedulePageReload(800);
           return;
+        }
+        if (kind === "auto") {
+          const { result, reload } = autoUpdateFeedback(done);
+          setAutoActionResult(result);
+          if (reload) {
+            schedulePageReload(1500);
+            return;
+          }
+        } else {
+          setMsg(resultMsg);
+          pushConsoleToast(resultMsg, "ok");
         }
         setApplyKind(null);
         setApplyPercent(0);
         setApplyHint("");
       } catch (e) {
-        if (cancelled || e instanceof InstallJobStreamCancelledError || e instanceof InstallJobStreamInterruptedError) {
-          if (!cancelled) {
-            setApplyHint((prev) => prev || "更新仍在后台进行，返回本页可续看进度");
-          }
+        if (cancelled || e instanceof InstallJobStreamCancelledError) return;
+        if (e instanceof InstallJobStreamInterruptedError) {
+          setApplyHint("暂时无法读取进度；更新可能仍在后台进行。重新进入本页可恢复查看。");
           return;
         }
-        const detail =
-          e instanceof InstallJobFailedError
-            ? e.message
-            : e instanceof Error
-              ? e.message
-              : axiosErrorDetail(e);
-        setErr(detail);
-        pushConsoleToast(detail, "err");
+        const detail = (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试。";
+        if (kind === "web") setWebActionResult({ tone: "err", text: detail });
+        else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail });
+        else {
+          setErr(detail);
+          pushConsoleToast(detail, "err");
+        }
         setApplyKind(null);
         setApplyPercent(0);
         setApplyHint("");
@@ -769,6 +817,7 @@ export default function UpdatePage() {
     setApplyHint("排队中…");
     setErr("");
     setMsg("");
+    setAutoActionResult(null);
     try {
       const started = await postWebuiAutoUpdateRunOnce();
       if (!started.job_id) throw new Error("未返回更新任务 ID");
@@ -784,60 +833,23 @@ export default function UpdatePage() {
         qc.invalidateQueries({ queryKey: ["update-check-all"] }),
       ]);
       if (watcher.signal.aborted || !mountedRef.current) return;
-      const tick = done.result?.tick;
-      const result = String(tick?.result || "");
-      const targetResults = tick?.targets || {};
-      const appliedKinds = Object.entries(targetResults)
-        .filter(([, v]) => ["applied", "partial"].includes(String(v?.result || "")))
-        .map(([k]) => k);
-      if (result === "applied" || appliedKinds.length) {
-        const label = appliedKinds.length ? `已自动更新：${appliedKinds.join(" / ")}` : done.message || "已自动更新";
-        setMsg(label);
-        pushConsoleToast(label, "ok");
-        if (appliedKinds.includes("webui") || appliedKinds.includes("bot") || appliedKinds.includes("plugins")) {
-          schedulePageReload(1500);
-        } else {
-          setApplyKind(null);
-          setApplyPercent(0);
-          setApplyHint("");
-        }
+      const { result, reload } = autoUpdateFeedback(done);
+      setAutoActionResult(result);
+      if (reload) {
+        schedulePageReload(1500);
         return;
       }
-      if (result === "up_to_date") {
-        setMsg(done.message || "各项均已是最新或无可应用更新");
-        pushConsoleToast("本轮没有可应用的更新", "ok");
-        setApplyKind(null);
-        setApplyPercent(0);
-        setApplyHint("");
-        return;
-      }
-      if (result === "skipped") {
-        setMsg(done.message || "本轮已跳过（未开启或不可用）");
-        setApplyKind(null);
-        setApplyPercent(0);
-        setApplyHint("");
-        return;
-      }
-      const fail = String(tick?.error || done.result?.last_error || done.message || "自动更新失败");
-      setErr(fail);
-      pushConsoleToast(fail, "err");
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
-        setApplyHint((prev) => prev || "更新仍在后台进行，返回本页可续看进度");
+        setApplyHint("暂时无法读取进度；更新可能仍在后台进行。重新进入本页可恢复查看。");
         return;
       }
-      const detail =
-        e instanceof InstallJobFailedError
-          ? e.message
-          : e instanceof Error
-            ? e.message
-            : axiosErrorDetail(e);
-      setErr(detail);
-      pushConsoleToast(detail, "err");
+      const detail = e == null ? "" : axiosErrorDetail(e);
+      setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试。" });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -892,6 +904,7 @@ export default function UpdatePage() {
     setApplyHint("排队中…");
     setErr("");
     setMsg("");
+    setWebActionResult(null);
     try {
       const started = await postUpdateApply();
       if (!started.job_id) throw new Error("未返回更新任务 ID");
@@ -904,21 +917,16 @@ export default function UpdatePage() {
       setApplyPercent(100);
       const resultMsg = done.result?.message || done.message || "更新成功";
       queueChangelogAfterUpdate("web", web.latest_tag);
-      setMsg(`${resultMsg} · 正在刷新页面以载入新版本…`);
+      setWebActionResult({ tone: "ok", text: `${resultMsg} · 正在刷新页面以载入新版本…` });
       schedulePageReload(800);
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
-        setApplyHint((prev) => prev || "更新仍在后台进行，返回本页可续看进度");
+        setApplyHint("暂时无法读取进度；更新可能仍在后台进行。重新进入本页可恢复查看。");
         return;
       }
-      const detail =
-        e instanceof InstallJobFailedError
-          ? e.message
-          : e instanceof Error
-            ? e.message
-            : axiosErrorDetail(e);
-      setErr(detail);
+      const detail = e == null ? "" : axiosErrorDetail(e);
+      setWebActionResult({ tone: "err", text: detail || "WebUI 更新失败，请重试。" });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -1109,6 +1117,7 @@ export default function UpdatePage() {
                 {applyKind === "web" ? (
                   <UpdateApplyProgress label={applyHint || "正在下载并应用 WebUI 更新…"} percent={applyPercent} />
                 ) : null}
+                <UpdateActionFeedback result={webActionResult} />
               </div>
             ) : null}
 
@@ -1542,6 +1551,7 @@ export default function UpdatePage() {
               {applyKind === "auto" ? (
                 <UpdateApplyProgress label={applyHint || "正在检查并应用自动更新…"} percent={applyPercent} />
               ) : null}
+              <UpdateActionFeedback result={autoActionResult} />
             </div>
           </CardContent>
         </Card>

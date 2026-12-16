@@ -15,7 +15,7 @@ const DialogOverlay = React.forwardRef<
   <DialogPrimitive.Overlay
     ref={ref}
     className={cn(
-      "fixed inset-0 z-50 ui-surface-dialog-overlay bg-black/60 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
+      "fixed inset-0 z-50 ui-surface-dialog-overlay bg-black/60 ui-dialog-fade",
       className,
     )}
     {...props}
@@ -41,7 +41,7 @@ const DialogContent = React.forwardRef<
       ref={ref}
       className={cn(
         "ui-surface-dialog fixed left-1/2 top-1/2 z-50 flex max-h-[min(90vh,calc(100dvh-32px),52rem)] w-[min(42rem,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-hidden rounded-[var(--radius-md,12px)] border bg-background p-4 shadow-lg",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
+        "ui-dialog-fade",
         className,
       )}
       onScroll={(e) => {
@@ -56,7 +56,7 @@ const DialogContent = React.forwardRef<
       {...props}
     >
       {children}
-      {!hideClose ? <DialogPrimitive.Close className="ui-surface-dialog__close absolute right-3 top-3 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-70 ring-offset-background transition-[color,background-color,opacity,transform] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)] hover:text-foreground hover:opacity-100 active:scale-95 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring">
+      {!hideClose ? <DialogPrimitive.Close className="ui-surface-dialog__close absolute right-3 top-3 flex size-7 items-center justify-center rounded-md text-muted-foreground opacity-70 ring-offset-background transition-[color,background-color,opacity,transform] hover:bg-[color-mix(in_srgb,var(--text)_8%,transparent)] hover:text-foreground hover:opacity-100 motion-safe:active:scale-95 focus:outline-none focus-visible:ring-1 focus-visible:ring-ring">
         <X className="size-4" />
         <span className="sr-only">关闭</span>
       </DialogPrimitive.Close> : null}
