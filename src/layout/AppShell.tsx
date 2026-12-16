@@ -286,7 +286,6 @@ export default function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
-  const mobileQuickNavTriggerRef = useRef<HTMLButtonElement>(null);
   const desktopQuickNavTriggerRef = useRef<HTMLButtonElement>(null);
   const quickNavReturnFocusRef = useRef<HTMLElement | null>(null);
   const mobileMenuPath = useRef(location.pathname);
@@ -551,16 +550,6 @@ export default function AppShell() {
               </svg>
             </button>
           </DialogPrimitive.Trigger>
-          <button
-            ref={mobileQuickNavTriggerRef}
-            type="button"
-            className="shell__mobile-topbar-btn"
-            aria-label="打开快速导航"
-            title="快速导航 · Ctrl/Cmd+K"
-            onClick={(event) => openQuickNav(event.currentTarget)}
-          >
-            <Search width={19} height={19} aria-hidden />
-          </button>
           <div className="shell__mobile-topbar-brand">
             <img className="shell__mobile-topbar-mark" src={brandMarkUrl} alt="" width={28} height={28} />
             <div className="shell__brand-title-row shell__mobile-topbar-title-row">
@@ -781,6 +770,15 @@ export default function AppShell() {
               <NavTree mobile navNotices={navNotices} />
             </nav>
             <div className="shell-mobile-nav__tools">
+              <button type="button" className="shell__quick-nav-trigger" aria-label="打开快速导航"
+                onClick={() => {
+                  quickNavReturnFocusRef.current = mobileMenuTriggerRef.current;
+                  setMobileOpen(false);
+                  window.requestAnimationFrame(() => setQuickNavOpen(true));
+                }}>
+                <Search className="shell__quick-nav-icon" width={16} height={16} aria-hidden />
+                <span>快速导航</span>
+              </button>
               {restartAvailable ? (
                 <>
                   {shardedRuntime ? (
@@ -854,7 +852,7 @@ export default function AppShell() {
             event.preventDefault();
             window.requestAnimationFrame(() => {
               const target = quickNavReturnFocusRef.current;
-              const fallback = isNarrow ? mobileQuickNavTriggerRef.current : desktopQuickNavTriggerRef.current;
+              const fallback = isNarrow ? mobileMenuTriggerRef.current : desktopQuickNavTriggerRef.current;
               const restoreTo = target?.isConnected ? target : fallback;
               restoreTo?.focus({ preventScroll: true });
             });

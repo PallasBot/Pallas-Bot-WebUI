@@ -236,7 +236,7 @@ it("marks stale successful health data as expired after a background failure and
 it("opens searchable navigation with Ctrl+K and restores the mobile entry after routing", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell();
-  const trigger = screen.getByRole("button", { name: "打开快速导航" });
+  const trigger = screen.getByRole("button", { name: "打开菜单" });
   trigger.focus();
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -294,7 +294,7 @@ it.each(["dialog", "alertdialog"])(
 it.each(["Ctrl+K", "Escape"])("restores the original focus target after quick-nav closes with %s", async (closeKey) => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell();
-  const trigger = screen.getByRole("button", { name: "打开快速导航" });
+  const trigger = screen.getByRole("button", { name: "打开菜单" });
   trigger.focus();
 
   fireEvent.keyDown(trigger, { key: "k", ctrlKey: true });
@@ -314,7 +314,7 @@ it.each(["Ctrl+K", "Escape"])("restores the original focus target after quick-na
 it("uses the current quick-navigation trigger if its original focus target disappears", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell();
-  const mobileTrigger = screen.getByRole("button", { name: "打开快速导航" });
+  const mobileTrigger = screen.getByRole("button", { name: "打开菜单" });
   mobileTrigger.focus();
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
@@ -345,6 +345,20 @@ it("keeps a dirty config draft behind quick-nav route confirmation", async () =>
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(router.state.location.pathname).toBe("/plugins");
   expect(screen.getByText("保留的草稿")).toBeTruthy();
+});
+
+it("keeps mobile quick navigation in the drawer, not in the top bar", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  renderShell();
+  const menuButton = screen.getByRole("button", { name: "打开菜单" });
+  expect(screen.queryByRole("button", { name: "打开快速导航" })).toBeNull();
+  await user.click(menuButton);
+  const menu = await screen.findByRole("dialog", { name: "主导航" });
+  await user.click(within(menu).getByRole("button", { name: "打开快速导航" }));
+  await screen.findByRole("combobox", { name: "搜索页面" });
+  expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(menuButton));
 });
 
 it("offers a visible desktop quick-navigation entry", async () => {
