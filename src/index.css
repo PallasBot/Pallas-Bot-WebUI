@@ -643,6 +643,17 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
   }
 }
 
+.seg-tabs__list > .seg-tabs__trigger {
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+.seg-tabs__label {
+  display: block;
+  line-height: 1.2;
+}
+
 .seg-tabs__list > [role="tab"][data-state="active"] {
   background: transparent !important;
   background-color: transparent !important;

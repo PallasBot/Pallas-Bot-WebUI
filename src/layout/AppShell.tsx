@@ -1,8 +1,8 @@
-import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { Brain, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
 import { fetchHealth } from "@/api/health";
 import {
@@ -16,8 +16,9 @@ import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
 import { MAIN_NAV_ITEMS, buildNavEntries, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
 import {
-  activeAiWorkspaceItem, aiWorkspaceLink, AI_WORKSPACE_BACK, AI_WORKSPACE_ITEMS, isAiWorkspace,
+  activeAiWorkspaceItem, aiWorkspaceLink, AI_WORKSPACE_ITEMS, isAiWorkspace,
 } from "@/config/aiWorkspaceNav";
+import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice } from "@/utils/pluginStoreNotice";
 import {
   isNavigationNoticeUnseen,
@@ -54,6 +55,55 @@ import {
 const brandMarkUrl = String(brandMarkAsset);
 const SIDEBAR_GROUPS_KEY = "pallas.react.sidebar.groups.collapsed";
 const SHELL_NOTICE_DEFER_MS = 1200;
+const SHELL_MAIN_NAV = MAIN_NAV_ITEMS.filter((item) => !isAiWorkspace(item.to));
+const QUICK_NAV_ITEMS = [...SHELL_MAIN_NAV, ...AI_WORKSPACE_ITEMS];
+const AI_WORKSPACE_ENTRY = "/ai/config/provider";
+const QUICK_NAV_ALIASES: Record<string, readonly string[]> = {
+  [AI_OBSERVATION_DEFAULT_PATH]: ["AI 观测", "AI 工作区"],
+  "/ai/config/provider": ["大模型配置"],
+};
+
+function preventCurrentWorkspaceNavigation(event: MouseEvent<HTMLAnchorElement>, current: boolean) {
+  if (current && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+    event.preventDefault();
+  }
+}
+
+function WorkspaceSwitch({
+  aiActive,
+  regularHref,
+  aiHref,
+}: {
+  aiActive: boolean;
+  regularHref: string;
+  aiHref: string;
+}) {
+  return (
+    <div className="shell__workspace-switch seg-tabs--routes" role="group" aria-label="切换工作区">
+      <Link
+        to={regularHref}
+        aria-current={!aiActive ? "location" : undefined}
+        onClick={(event) => preventCurrentWorkspaceNavigation(event, !aiActive)}
+        title="常规"
+      >
+        <LayoutGrid size={16} aria-hidden />
+        <span>常规</span>
+      </Link>
+      <Link
+        to={aiHref}
+        aria-current={aiActive ? "location" : undefined}
+        onClick={(event) => preventCurrentWorkspaceNavigation(event, aiActive)}
+        onMouseEnter={() => prefetchRouteChunk(aiHref.split("?")[0])}
+        onFocus={() => prefetchRouteChunk(aiHref.split("?")[0])}
+        title="AI 工作区"
+      >
+        <Brain size={16} aria-hidden />
+        <span>AI 工作区</span>
+      </Link>
+    </div>
+  );
+}
+
 
 function logout() {
   const root = ((import.meta.env.BASE_URL as string) || "/pallas/").replace(/\/$/, "");
@@ -171,16 +221,13 @@ function NavTree({
   navNotices?: Partial<Record<string, string | null | undefined>>;
 }) {
   const location = useLocation();
-  const entries = useMemo(() => buildNavEntries(MAIN_NAV_ITEMS), []);
+  const entries = useMemo(() => buildNavEntries(SHELL_MAIN_NAV), []);
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>(() => readCollapsedGroups());
   const linkClass = mobile ? "shell-mobile-nav__link" : "shell__nav-link";
 
   if (isAiWorkspace(location.pathname)) {
     return (
       <div className="shell__ai-nav">
-        <div className="shell__ai-nav-back">
-          <NavItemLink item={AI_WORKSPACE_BACK} workspace linkClass={linkClass} />
-        </div>
         {buildNavEntries(AI_WORKSPACE_ITEMS).map((entry) => entry.kind === "group" ? (
           <div key={entry.section} className="shell__ai-nav-group" role="group" aria-label={entry.section}>
             {!railCollapsed ? <div className="shell__ai-nav-label" aria-hidden>{entry.section}</div> : null}
@@ -290,6 +337,21 @@ export default function AppShell() {
   const quickNavReturnFocusRef = useRef<HTMLElement | null>(null);
   const mobileMenuPath = useRef(location.pathname);
   const currentPath = useRef(location.pathname);
+  const aiActive = isAiWorkspace(location.pathname);
+  const currentHref = location.pathname + location.search + location.hash;
+  const lastRegularHref = useRef("/");
+  const lastAiHref = useRef(AI_WORKSPACE_ENTRY);
+  useEffect(() => {
+    if (aiActive) lastAiHref.current = currentHref;
+    else lastRegularHref.current = currentHref;
+  }, [aiActive, currentHref]);
+  const workspaceSwitch = (
+    <WorkspaceSwitch
+      aiActive={aiActive}
+      regularHref={aiActive ? lastRegularHref.current : currentHref}
+      aiHref={aiActive ? currentHref : lastAiHref.current}
+    />
+  );
   const [pluginStoreSeenRev, setPluginStoreSeenRev] = useState(0);
   const [navigationNoticeSeenRev, setNavigationNoticeSeenRev] = useState(0);
   const [deferred, setDeferred] = useState(false);
@@ -504,7 +566,7 @@ export default function AppShell() {
   }
 
   function selectQuickNavItem(to: string) {
-    navigate(to);
+    navigate(aiWorkspaceLink(to, location.pathname, location.search));
     setQuickNavOpen(false);
   }
 
@@ -619,6 +681,7 @@ export default function AppShell() {
           )}
         </div>
 
+        <div className="shell__workspace-switch-slot">{workspaceSwitch}</div>
         <div className="shell__nav-clip">
           <nav className="shell__nav" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
             <NavTree railCollapsed={collapsed && !isNarrow} navNotices={navNotices} />
@@ -766,6 +829,7 @@ export default function AppShell() {
                 </button>
               </DialogPrimitive.Close>
             </div>
+            <div className="shell__workspace-switch-slot shell__workspace-switch-slot--mobile">{workspaceSwitch}</div>
             <nav className="shell-mobile-nav__links" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
               <NavTree mobile navNotices={navNotices} />
             </nav>
@@ -864,13 +928,13 @@ export default function AppShell() {
             <CommandInput placeholder="搜索页面或分组…" autoFocus />
             <CommandList className="shell-command-nav__list">
               <CommandEmpty>没有匹配的页面</CommandEmpty>
-              {MAIN_NAV_ITEMS.map((item) => {
+              {QUICK_NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
                   <CommandItem
                     key={item.to}
                     value={`${item.label} ${item.section} ${item.to}`}
-                    keywords={[item.section, item.to]}
+                    keywords={[item.section, item.to, ...(QUICK_NAV_ALIASES[item.to] ?? [])]}
                     onSelect={() => selectQuickNavItem(item.to)}
                   >
                     <Icon className="shell-command-nav__item-icon" aria-hidden />

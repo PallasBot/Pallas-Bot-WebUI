@@ -402,7 +402,7 @@ it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in 
   const mobile = within(await screen.findByRole("dialog", { name: "主导航" }));
   const ai = within(mobile.getByRole("navigation", { name: "AI 工作区" }));
   expect(ai.getByRole("link", { name: linkLabel }).getAttribute("aria-current")).toBe("page");
-  expect(ai.getByRole("link", { name: "返回控制台" })).toBeTruthy();
+  expect(mobile.getByRole("link", { name: "常规" })).toBeTruthy();
   expect(ai.queryByRole("link", { name: "插件列表" })).toBeNull();
 
   act(() => setShellNarrow(false));
@@ -427,7 +427,7 @@ it("switches a query-based AI section and returns to the normal menu", async () 
   expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
   ai = await open();
   expect(ai.getByRole("link", { name: "对话策略" }).getAttribute("aria-current")).toBe("page");
-  await user.click(ai.getByRole("link", { name: "返回控制台" }));
+  await user.click(screen.getByRole("link", { name: "常规" }));
   await screen.findByRole("heading", { name: "Dashboard route" });
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
@@ -481,4 +481,45 @@ it("keeps desktop sidebar fold and expand actions available with the paired pane
   } finally {
     writeSidebarCollapsed(false);
   }
+});
+
+it("always exposes one AI workspace entry in the drawer and restores the previous page in each workspace", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/plugins?filter=saved");
+  const open = async () => {
+    await user.click(screen.getByRole("button", { name: "打开菜单" }));
+    return within(await screen.findByRole("dialog", { name: "主导航" }));
+  };
+  let drawer = await open();
+  let mode = within(drawer.getByRole("group", { name: "切换工作区" }));
+  expect(mode.getByRole("link", { name: "常规" }).getAttribute("aria-current")).toBe("location");
+  expect(drawer.queryByRole("link", { name: "AI 观测" })).toBeNull();
+  expect(drawer.getByRole("link", { name: "媒体" })).toBeTruthy();
+  await user.click(mode.getByRole("link", { name: "AI 工作区" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/config/provider"));
+  drawer = await open();
+  mode = within(drawer.getByRole("group", { name: "切换工作区" }));
+  expect(mode.getByRole("link", { name: "AI 工作区" }).getAttribute("aria-current")).toBe("location");
+  await user.click(drawer.getByRole("link", { name: "学习" }));
+  drawer = await open();
+  await user.click(drawer.getByRole("link", { name: "常规" }));
+  await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/plugins?filter=saved"));
+  drawer = await open();
+  await user.click(drawer.getByRole("link", { name: "AI 工作区" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/learning"));
+});
+
+it("finds AI workspace pages and existing model names from quick navigation", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/ai/session?bot=10001&group=20002&scene=group_chat");
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  const dialog = within(await screen.findByRole("dialog", { name: "快速导航" }));
+  const search = dialog.getByRole("combobox", { name: "搜索页面" });
+  await user.type(search, "大模型配置");
+  expect(dialog.getByRole("option", { name: /模型与提供方/ })).toBeTruthy();
+  await user.clear(search);
+  await user.type(search, "学习");
+  await user.click(dialog.getByRole("option", { name: /^学习 / }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/learning"));
+  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
 });

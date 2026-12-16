@@ -69,8 +69,9 @@ export default function SegTabs({
       }
       const listRect = list.getBoundingClientRect();
       const activeRect = active.getBoundingClientRect();
-      indicator.style.left = `${activeRect.left - listRect.left}px`;
-      indicator.style.top = `${activeRect.top - listRect.top}px`;
+      // Absolute coordinates are anchored inside the tablist border and scroll with its content.
+      indicator.style.left = `${activeRect.left - listRect.left - list.clientLeft + list.scrollLeft}px`;
+      indicator.style.top = `${activeRect.top - listRect.top - list.clientTop + list.scrollTop}px`;
       indicator.style.width = `${activeRect.width}px`;
       indicator.style.height = `${activeRect.height}px`;
       indicator.dataset.ready = "true";
@@ -106,9 +107,9 @@ export default function SegTabs({
           key={opt.value}
           value={opt.value}
           disabled={disabled}
-          className={cn("relative z-[1]", full && "flex-1", toolbar && "px-2.5 py-1", opt.className)}
+          className={cn("seg-tabs__trigger relative z-[1]", full && "flex-1", toolbar && "px-2.5 py-1", opt.className)}
         >
-          {opt.label}
+          <span className="seg-tabs__label">{opt.label}</span>
         </TabsTrigger>
       ))}
     </TabsList>

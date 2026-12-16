@@ -24,6 +24,9 @@ afterEach(() => {
 it("slides one indicator to the active tab and recalculates after resize", async () => {
   vi.stubGlobal("ResizeObserver", ResizeObserverMock);
   let rawWidth = 96;
+  vi.spyOn(HTMLElement.prototype, "clientLeft", "get").mockReturnValue(1);
+  vi.spyOn(HTMLElement.prototype, "clientTop", "get").mockReturnValue(1);
+  vi.spyOn(HTMLElement.prototype, "scrollLeft", "get").mockReturnValue(16);
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
     if (this.getAttribute("role") === "tablist") return rect(100, 20, 240, 40);
     if (this.textContent === "表单") return rect(108, 24, 84, 32);
@@ -45,7 +48,9 @@ it("slides one indicator to the active tab and recalculates after resize", async
   expect(indicator).not.toBeNull();
   expect(container.querySelectorAll(".seg-tabs__indicator")).toHaveLength(1);
   await screen.findByRole("tab", { name: "表单" });
-  expect(indicator?.style.left).toBe("8px");
+  expect(indicator?.style.left).toBe("23px");
+  expect(indicator?.style.top).toBe("3px");
+  expect(screen.getByRole("tab", { name: "表单" }).querySelector(".seg-tabs__label")?.textContent).toBe("表单");
   expect(indicator?.style.width).toBe("84px");
 
   await user.click(screen.getByRole("tab", { name: "Raw TOML" }));
@@ -58,7 +63,7 @@ it("slides one indicator to the active tab and recalculates after resize", async
       ariaLabel="编辑模式"
     />,
   );
-  await waitFor(() => expect(indicator?.style.left).toBe("96px"));
+  await waitFor(() => expect(indicator?.style.left).toBe("111px"));
   expect(screen.getByRole("tab", { name: "Raw TOML" }).getAttribute("data-state")).toBe("active");
   expect(indicator?.style.width).toBe("96px");
 

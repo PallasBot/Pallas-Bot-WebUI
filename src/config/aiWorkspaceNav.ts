@@ -1,14 +1,10 @@
 import {
-  ArrowLeft, BookOpen, Brain, ChartNoAxesCombined, ClipboardList, Gauge, GitBranch, GraduationCap,
+  BookOpen, Brain, ChartNoAxesCombined, ClipboardList, Gauge, GitBranch, GraduationCap,
   LayoutDashboard, ListTodo, MessagesSquare, Search, Server, UserRound, Wrench,
 } from "lucide-react";
 import type { MainNavItem } from "@/config/mainNav";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 import { aiObservationSectionFromPath } from "@/config/aiObservationSections";
-
-export const AI_WORKSPACE_BACK: MainNavItem = {
-  label: "返回控制台", icon: ArrowLeft, section: "", to: "/",
-};
 
 export const AI_WORKSPACE_ITEMS: MainNavItem[] = [
   { to: "/ai/config/provider", label: "模型与提供方", section: "基础配置", icon: Server },

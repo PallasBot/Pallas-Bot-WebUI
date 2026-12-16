@@ -20219,15 +20219,63 @@ html[data-layout="hub"][data-theme="light"] .home-acct-tile--sub {
   }
 }
 
-/* AI 工作区接管原导航位，桌面与抽屉复用同一组链接。 */
-.shell__ai-nav-back {
-  position: sticky;
-  inset-block-start: 0;
-  z-index: 1;
-  background: var(--shell-chrome-bg);
-  border-bottom: 1px solid var(--pallas-border, var(--border));
-  margin-block-end: 6px;
-  padding-block-end: 5px;
+/* 固定在菜单滚动区外，常规与 AI 共用同一个工作区入口。 */
+.shell__workspace-switch-slot {
+  flex: 0 0 auto;
+  padding-inline: 4px;
+  margin-block-end: 10px;
+}
+
+.shell__workspace-switch-slot--mobile {
+  padding-inline: 12px;
+  margin-block: 4px 0;
+}
+
+.shell__workspace-switch {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2px;
+  padding: 3px;
+}
+
+.shell__workspace-switch > a {
+  display: flex;
+  min-width: 0;
+  min-height: 36px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-inline: 4px;
+  border-radius: max(0px, calc(var(--radius-control, 8px) - 2px));
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+
+.shell__workspace-switch > a > svg { flex: 0 0 auto; }
+.shell__workspace-switch > a:hover:not([aria-current]) {
+  background: color-mix(in srgb, var(--foreground) 7%, transparent);
+  color: var(--text);
+}
+.shell__workspace-switch > a[aria-current] {
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+}
+
+.shell-mobile-nav__panel .shell__workspace-switch > a { min-height: 44px; }
+
+.shell--sidebar-collapsed .shell__workspace-switch {
+  grid-template-columns: minmax(0, 1fr);
+}
+.shell--sidebar-collapsed .shell__workspace-switch > a > span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .shell__ai-nav-label {
