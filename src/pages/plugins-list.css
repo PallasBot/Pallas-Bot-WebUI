@@ -314,6 +314,7 @@ html[data-surface="glass"] .plugin-manage-list {
   }
 
   .plugin-manage-row__actions {
+    grid-area: auto;
     display: block;
     position: absolute;
     inset-block-start: 2px;
