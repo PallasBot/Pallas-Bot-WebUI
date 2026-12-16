@@ -96,6 +96,6 @@ NSIS 安装器只安装桌面应用。首次打开时，如果默认本机控制
 
 点击「准备并启动」后，应用才会联网从 GitHub 获取 Pallas-Bot 和 uv，执行 `uv sync --extra perf` 准备 Python 和依赖，随后启动本地后端。SQLite 需要所用的 Pallas-Bot Release 已包含单机 SQLite 支持。应用不会安装 PostgreSQL 或 MongoDB 服务，也不会替用户接入协议端。
 
-后端和运行工具位于 `%LOCALAPPDATA%\PallasBot`。首次准备会生成安装清单及缺失的 `backend/config/pallas.toml`（监听 `127.0.0.1:8088`），不会覆盖已有配置或数据。若准备失败，可从「打开日志」查看 `install.log`，修复后在应用内重试，无需重装。卸载桌面应用不会删除后端、配置或数据。
+后端和运行工具位于 `%LOCALAPPDATA%\PallasBot`。首次准备会生成安装清单及缺失的 `backend/config/pallas.toml`（监听 `127.0.0.1:8088`），不会覆盖已有配置或数据。准备时会显示当前步骤。若失败，按该步骤的提示处理，也可从「打开日志」查看 `install.log`，修复后在应用内重试，无需重装。切换数据库类型会恢复各自未保存的连接字段，不会沿用另一个类型的密码。卸载桌面应用不会删除后端、配置或数据。
 
 可用环境变量 `PALLAS_BOT_VERSION`、`PALLAS_BOT_SHA256`、`PALLAS_UV_VERSION` 固定下载版本或校验值，`UV_DEFAULT_INDEX` 指定 Python 包索引。
