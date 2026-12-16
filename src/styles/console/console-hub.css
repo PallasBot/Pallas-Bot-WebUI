@@ -169,7 +169,7 @@ html[data-layout="hub"] .console-hub-page--fill {
   margin-bottom: 0;
 }
 
-html[data-layout="hub"][data-surface="glass"] .panel:not(.console-hub-page__search-card):not(.plugin-store-page__search-card) {
+html[data-layout="hub"][data-surface="glass"] .panel:not(.console-hub-page__search-card):not(.plugin-store-page__search-card):where(:not(.surface-foundation-page *, body:has(.surface-foundation-page) .ui-surface-dialog *)) {
   background: var(--surface-glass-fill);
   backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
   -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
@@ -177,26 +177,11 @@ html[data-layout="hub"][data-surface="glass"] .panel:not(.console-hub-page__sear
   box-shadow: var(--glass-elev-shadow), var(--glass-inset-highlight);
 }
 
-html[data-layout="hub"][data-theme="light"][data-surface="glass"] .panel:not(.console-hub-page__search-card):not(.plugin-store-page__search-card) {
+html[data-layout="hub"][data-theme="light"][data-surface="glass"] .panel:not(.console-hub-page__search-card):not(.plugin-store-page__search-card):where(:not(.surface-foundation-page *, body:has(.surface-foundation-page) .ui-surface-dialog *)) {
   background: var(--surface-glass-fill);
   border-color: var(--surface-edge-glass, var(--border));
   box-shadow: 0 2px 6px rgb(15 23 42 / calc(0.04 * var(--shadow-intensity, 1))),
     0 8px 24px -4px rgb(15 23 42 / calc(0.08 * var(--shadow-intensity, 1))), var(--glass-inset-highlight);
-}
-
-html[data-layout="hub"][data-surface="glass"] .prefs-setting-card.panel {
-  backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12)) !important;
-  -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12)) !important;
-  background: var(--surface-glass-fill) !important;
-  border-color: var(--surface-edge-glass, var(--border)) !important;
-  box-shadow: var(--glass-elev-shadow), var(--glass-inset-highlight) !important;
-}
-
-html[data-layout="hub"][data-theme="light"][data-surface="glass"] .prefs-setting-card.panel {
-  background: var(--surface-glass-fill) !important;
-  border-color: var(--surface-edge-glass, var(--border)) !important;
-  box-shadow: 0 2px 6px rgb(15 23 42 / calc(0.04 * var(--shadow-intensity, 1))),
-    0 8px 24px -4px rgb(15 23 42 / calc(0.08 * var(--shadow-intensity, 1))), var(--glass-inset-highlight) !important;
 }
 
 html[data-layout="hub"][data-ui-preset="gs"][data-surface="glass"] .shell__main-inner {
@@ -2538,16 +2523,12 @@ html[data-layout="hub"][data-radius="round"] code:not(pre code):not(.pre-block c
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   min-width: 0;
-  border: 1px solid var(--border);
+  border: 1px solid var(--foundation-panel-edge, var(--border));
   border-radius: var(--radius-md);
-  background: var(--bg-card);
-  box-shadow: 0 3px 12px color-mix(in srgb, #000 calc(var(--shadow-intensity, .55) * 22%), transparent);
-}
-
-.prefs-appearance-preview__stage--glass .prefs-appearance-preview__app {
-  background: rgb(from var(--bg-card) r g b / var(--card-glass-opacity, 0.25));
-  backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate));
+  background: var(--foundation-panel-fill, var(--bg-card));
+  box-shadow: var(--foundation-panel-shadow, var(--hub-shadow));
+  backdrop-filter: var(--foundation-panel-filter, none);
+  -webkit-backdrop-filter: var(--foundation-panel-filter, none);
 }
 
 .prefs-appearance-preview__nav {
@@ -4292,10 +4273,9 @@ html[data-layout="hub"][data-surface="glass"] .console-page-skel__panel {
 }
 
 /* 弹层 / 菜单保持实色，避免半透明叠在遮罩上发脏 */
-html[data-layout="hub"][data-surface="glass"] [data-radix-popper-content-wrapper] .bg-card,
-html[data-layout="hub"][data-surface="glass"] [role="menu"].bg-card,
-html[data-layout="hub"][data-surface="glass"] [role="listbox"].bg-card,
-html[data-layout="hub"][data-surface="glass"] [role="dialog"].bg-card {
+html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foundation-page)))
+  :is([data-radix-popper-content-wrapper] .bg-card, [role="menu"].bg-card,
+    [role="listbox"].bg-card, [role="dialog"].bg-card) {
   background: hsl(var(--ui-card));
   background-color: hsl(var(--ui-card));
   backdrop-filter: none;

@@ -433,10 +433,10 @@ html[data-theme="light"] .plugin-icon__fallback {
 
 html[data-surface="solid"] .ui-surface-popover,
 html[data-surface="solid"] [data-radix-select-content] {
-  background: hsl(var(--ui-popover)) !important;
+  background: var(--console-floating-bg, hsl(var(--ui-popover))) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
-  border-color: color-mix(in srgb, var(--border) 55%, transparent) !important;
+  border-color: var(--console-floating-edge, color-mix(in srgb, var(--border) 55%, transparent)) !important;
   box-shadow:
     0 2px 6px color-mix(in srgb, var(--text) 5%, transparent),
     0 8px 20px -4px color-mix(in srgb, var(--text) 8%, transparent);
@@ -445,10 +445,10 @@ html[data-surface="solid"] [data-radix-select-content] {
 html[data-surface="glass"] .ui-surface-popover,
 html[data-surface="glass"] [data-radix-select-content] {
   /* 高不透明：菜单要清晰；轻 blur 即可，勿叠 inset+强阴影 */
-  background: hsl(var(--ui-popover) / 0.94) !important;
-  backdrop-filter: blur(8px) saturate(1.06) !important;
-  -webkit-backdrop-filter: blur(8px) saturate(1.06) !important;
-  border-color: color-mix(in srgb, var(--border) 45%, transparent) !important;
+  background: var(--console-floating-bg, hsl(var(--ui-popover) / 0.94)) !important;
+  backdrop-filter: var(--console-floating-filter, blur(8px) saturate(1.06)) !important;
+  -webkit-backdrop-filter: var(--console-floating-filter, blur(8px) saturate(1.06)) !important;
+  border-color: var(--console-floating-edge, color-mix(in srgb, var(--border) 45%, transparent)) !important;
   box-shadow:
     0 2px 6px color-mix(in srgb, var(--text) 4%, transparent),
     0 10px 28px -6px color-mix(in srgb, var(--text) 12%, transparent);
@@ -456,8 +456,8 @@ html[data-surface="glass"] [data-radix-select-content] {
 
 html[data-theme="dark"][data-surface="glass"] .ui-surface-popover,
 html[data-theme="dark"][data-surface="glass"] [data-radix-select-content] {
-  background: hsl(var(--ui-popover) / 0.92) !important;
-  border-color: color-mix(in srgb, var(--border) 40%, transparent) !important;
+  background: var(--console-floating-bg, hsl(var(--ui-popover) / 0.92)) !important;
+  border-color: var(--console-floating-edge, color-mix(in srgb, var(--border) 40%, transparent)) !important;
   box-shadow:
     0 2px 8px rgba(0, 0, 0, 0.2),
     0 12px 32px -6px rgba(0, 0, 0, 0.32);
@@ -465,13 +465,13 @@ html[data-theme="dark"][data-surface="glass"] [data-radix-select-content] {
 
 html[data-theme="light"][data-surface="glass"] .ui-surface-popover,
 html[data-theme="light"][data-surface="glass"] [data-radix-select-content] {
-  background: hsl(var(--ui-popover) / 0.97) !important;
+  background: var(--console-floating-bg, hsl(var(--ui-popover) / 0.97)) !important;
 }
 
 /* Dialog / AlertDialog：配置类弹窗用实心底 */
 .ui-surface-dialog {
   border: 1px solid color-mix(in srgb, var(--border) 50%, transparent);
-  background: var(--bg-card) !important;
+  background: var(--console-floating-bg, var(--bg-card)) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   box-shadow:

@@ -1,0 +1,131 @@
+/* Shared surface roles, scoped by the console shell. Home and public pages keep their own styling. */
+:root {
+  --foundation-shadow-rgb: 15 23 42;
+  --foundation-shadow-near: 0.055;
+  --foundation-shadow-far: 0.085;
+  --foundation-panel-shadow:
+    0 2px 6px rgb(var(--foundation-shadow-rgb) / calc(var(--foundation-shadow-near) * var(--shadow-intensity, 0.55))),
+    0 8px 24px -6px rgb(var(--foundation-shadow-rgb) / calc(var(--foundation-shadow-far) * var(--shadow-intensity, 0.55)));
+  --foundation-floating-shadow:
+    0 4px 12px rgb(var(--foundation-shadow-rgb) / calc(0.17 * var(--shadow-intensity, 0.55))),
+    0 18px 42px -10px rgb(var(--foundation-shadow-rgb) / calc(0.27 * var(--shadow-intensity, 0.55)));
+  --foundation-panel-fill: var(--bg-card);
+  --foundation-panel-edge: var(--surface-edge, var(--border));
+  --foundation-panel-filter: none;
+  --foundation-inset-fill: color-mix(in srgb, var(--text) 3%, var(--bg-card));
+  --foundation-field-fill: var(--bg-card);
+  --foundation-toolbar-fill: var(--foundation-panel-fill);
+  --foundation-chrome-fill: var(--shell-sidebar-surface, var(--bg-card));
+  --foundation-floating-fill: var(--bg-card);
+  --foundation-floating-edge: var(--surface-edge, var(--border));
+  --foundation-scrim: rgb(15 23 42 / 0.31);
+}
+
+html[data-theme="dark"] {
+  --foundation-shadow-rgb: 0 0 0;
+  --foundation-shadow-near: 0.17;
+  --foundation-shadow-far: 0.26;
+  --foundation-scrim: rgb(0 0 0 / 0.56);
+}
+
+html[data-surface="glass"] {
+  --foundation-panel-fill: var(--surface-glass-fill);
+  --foundation-panel-edge: color-mix(in srgb, var(--surface-edge, var(--border)) 57%, transparent);
+  --foundation-panel-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
+  --foundation-inset-fill: color-mix(in srgb, var(--text) 4%, transparent);
+  --foundation-field-fill: rgb(from var(--bg-card) r g b / max(0.69, var(--card-glass-opacity, 0.25)));
+  --foundation-toolbar-fill: rgb(from var(--bg-card) r g b / max(0.48, var(--card-glass-opacity, 0.25)));
+  --foundation-chrome-fill: rgb(from var(--shell-sidebar-surface, var(--bg-card)) r g b / max(0.68, var(--card-glass-opacity, 0.25)));
+  --foundation-floating-fill: color-mix(in srgb, var(--bg-card) 97%, var(--bg-deep));
+}
+
+html[data-layout="hub"][data-surface] .surface-foundation-page :is(.panel, .ui-surface-card.bg-card, .ui-card, .console-page-skel__panel),
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog :is(.panel, .ui-surface-card.bg-card, .ui-card) {
+  background: var(--foundation-panel-fill);
+  border-color: var(--foundation-panel-edge);
+  box-shadow: var(--foundation-panel-shadow);
+  backdrop-filter: var(--foundation-panel-filter);
+  -webkit-backdrop-filter: var(--foundation-panel-filter);
+}
+
+html[data-layout="hub"][data-surface] .surface-foundation-page :is(.panel, .ui-surface-card.bg-card, .ui-card) :is(.panel, .ui-surface-card.bg-card, .ui-card),
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog :is(.panel, .ui-surface-card.bg-card, .ui-card, .plugin-config-group-card, .plugin-governance-panel__group) {
+  background: var(--foundation-inset-fill);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-layout="hub"][data-surface] .surface-foundation-page .chrome-tools,
+html[data-layout="hub"][data-surface] .surface-foundation-page :is(.panel, .ui-surface-card.bg-card, .ui-card) .chrome-tools,
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog .chrome-tools {
+  background: var(--foundation-toolbar-fill);
+  border-color: var(--foundation-panel-edge);
+  box-shadow: var(--foundation-panel-shadow);
+  backdrop-filter: var(--foundation-panel-filter);
+  -webkit-backdrop-filter: var(--foundation-panel-filter);
+}
+
+html[data-layout="hub"][data-surface] .surface-foundation-page :is(.panel, .ui-surface-card.bg-card, .ui-card) .chrome-tools,
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog .chrome-tools {
+  background: var(--foundation-inset-fill);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-layout="hub"][data-surface] .surface-foundation-page .chrome-tools .chrome-tools__trailing,
+html[data-layout="hub"][data-surface] .surface-foundation-page .chrome-tools .console-hub-page__chrome-row > .chrome-tools__trailing {
+  /* A sticky action group must cover controls that scroll underneath it. */
+  background: var(--foundation-floating-fill);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-layout="hub"][data-surface] :is(.surface-foundation-page,
+    body:has(.surface-foundation-page) :is(.ui-surface-dialog, .ui-surface-popover)) {
+  --control-bg: var(--foundation-field-fill);
+}
+
+html[data-layout="hub"][data-surface] :is(.surface-foundation-page,
+    body:has(.surface-foundation-page) :is(.ui-surface-dialog, .ui-surface-popover))
+  :is(input.console-control:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+      textarea.console-control, button.console-control[role="combobox"], .inp:not([type="range"], [type="file"]), .sel, .textarea) {
+  background: var(--foundation-field-fill);
+  border-color: var(--control-edge, var(--control-border));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) :is(.ui-surface-dialog, .ui-surface-popover) {
+  --console-floating-bg: var(--foundation-floating-fill);
+  --console-floating-edge: var(--foundation-floating-edge);
+  --console-floating-filter: none;
+  background: var(--foundation-floating-fill);
+  border-color: var(--foundation-floating-edge);
+  box-shadow: var(--foundation-floating-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog-overlay {
+  background: var(--foundation-scrim);
+}
+
+/* The same navigation surface across ordinary and AI workspaces, without moving controls. */
+html[data-layout="hub"][data-surface] .shell:has(.surface-foundation-page)
+  :is(.shell__sidebar, .shell__topbar, .shell__mobile-topbar) {
+  background: var(--foundation-chrome-fill);
+  border-color: var(--foundation-panel-edge);
+  backdrop-filter: var(--foundation-panel-filter);
+  -webkit-backdrop-filter: var(--foundation-panel-filter);
+}
+
+html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .shell-mobile-nav__panel {
+  background: var(--foundation-floating-fill);
+  border-color: var(--foundation-floating-edge);
+  box-shadow: var(--foundation-floating-shadow);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}

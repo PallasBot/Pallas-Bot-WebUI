@@ -42,3 +42,11 @@ it("allows the radius preset to reset a manual value in its own range", () => {
   writePrefs({ radius: "round" });
   expect(readPrefs()).toMatchObject({ controlRadius: 16, radius: "round" });
 });
+
+it("allows completely disabling shadows and retains the configured maximum", () => {
+  writePrefs({ shadowIntensity: 0 });
+  expect(readPrefs().shadowIntensity).toBe(0);
+  expect(document.documentElement.style.getPropertyValue("--shadow-intensity")).toBe("0");
+  writePrefs({ shadowIntensity: 10 });
+  expect(readPrefs().shadowIntensity).toBe(1.8);
+});

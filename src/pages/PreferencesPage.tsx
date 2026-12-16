@@ -210,7 +210,7 @@ export default function PreferencesPage() {
                   <PrefsRange id="prefs-control-radius" label="控件圆角" value={prefs.controlRadius} min={4} max={20} unit="px"
                     onChange={(controlRadius) => patchPrefs({ controlRadius })} />
                 </div>
-                <PrefsRange id="prefs-shadow-intensity" label="卡片阴影" value={Math.round(prefs.shadowIntensity * 100)} min={40} max={180} step={5} unit="%"
+                <PrefsRange id="prefs-shadow-intensity" label="卡片阴影（0% 为关闭）" value={Math.round(prefs.shadowIntensity * 100)} min={0} max={180} step={5} unit="%"
                   onChange={(value) => patchPrefs({ shadowIntensity: value / 100 })} />
                 {prefs.surfaceStyle === "glass" ? <>
                   <PrefsRange id="prefs-glass-blur" label="背景模糊" value={prefs.glassBlur} min={8} max={40} unit="px"

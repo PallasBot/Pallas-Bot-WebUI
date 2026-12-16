@@ -1,6 +1,6 @@
 /* A picker over an active editor should never let labels underneath show through. */
 html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker {
-  background: hsl(var(--ui-popover)) !important;
+  background: var(--console-floating-bg, hsl(var(--ui-popover))) !important;
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }

@@ -833,7 +833,7 @@ export default function AppShell() {
       ) : null}
 
       <div className="shell__main">
-        <div className={cn("shell__main-inner", mainMod)}>
+        <div className={cn("shell__main-inner", mainMod, location.pathname !== "/" && "surface-foundation-page")}>
           <DraftProtectionProvider>
             <Suspense fallback={<ConsolePageSkeleton panels={3} />}>
               <Outlet />

@@ -328,16 +328,14 @@ html[data-surface="solid"] .shell__topbar {
 }
 
 html[data-surface="solid"] .ui-card--glass,
-html[data-surface="solid"] .panel.ui-card--glass,
-html[data-surface="solid"] .prefs-setting-card.panel {
+html[data-surface="solid"] .panel.ui-card--glass {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
   background: var(--card) !important;
 }
 
 html[data-theme="light"][data-surface="solid"] .ui-card--glass,
-html[data-theme="light"][data-surface="solid"] .panel.ui-card--glass,
-html[data-theme="light"][data-surface="solid"] .prefs-setting-card.panel {
+html[data-theme="light"][data-surface="solid"] .panel.ui-card--glass {
   background: var(--surface-elevated) !important;
 }
 

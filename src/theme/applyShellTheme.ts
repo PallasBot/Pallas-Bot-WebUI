@@ -23,7 +23,7 @@ export type PrefsSlice = {
   sidebarCollapsed: boolean;
   glassBlur: number;
   cardGlassOpacity: number;
-  /** 卡片/壳层阴影强度倍率（0.4–1.8，默认 1） */
+  /** 卡片/壳层阴影强度倍率（0–1.8，默认 0.55） */
   shadowIntensity: number;
   /** 应用 WebUI/Bot 更新后是否自动弹出 CHANGELOG（默认开） */
   showUpdateChangelog: boolean;
@@ -73,7 +73,7 @@ function clampControlRadius(px: number): number {
 
 function clampShadowIntensity(v: number): number {
   const n = Number.isFinite(v) ? v : DEFAULTS.shadowIntensity;
-  return Math.min(1.8, Math.max(0.4, Math.round(n * 100) / 100));
+  return Math.min(1.8, Math.max(0, Math.round(n * 100) / 100));
 }
 
 function radiusModeFromControlPx(px: number): RadiusMode {
