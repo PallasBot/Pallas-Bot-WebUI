@@ -1,16 +1,11 @@
 import type { CommunityVersionCountData } from "@/api/pallasTypes";
 import UsageShareBar from "@/components/ai/UsageShareBar";
 import PendingValue from "@/components/PendingValue";
+import { mergeCommunityVersionRows } from "@/utils/versionDisplay";
 import "./CommunityDeploymentVersions.css";
 
 function versionDistribution(rows: readonly CommunityVersionCountData[]) {
-  const counts = new Map<string, number>();
-  for (const row of rows) {
-    if (!Number.isFinite(row.count) || row.count <= 0) continue;
-    const key = typeof row.version === "string" ? row.version.trim() : "";
-    counts.set(key, (counts.get(key) ?? 0) + row.count);
-  }
-  return Array.from(counts, ([key, value]) => ({ key, value }));
+  return mergeCommunityVersionRows(rows).map(({ version, count }) => ({ key: version, value: count }));
 }
 
 const formatInstallCount = (count: number) => `${count.toLocaleString()} 套`;

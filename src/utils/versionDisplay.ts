@@ -1,4 +1,4 @@
-import type { BotUpdateCheckData, UpdateCheckData } from "@/api/pallasTypes";
+import type { BotUpdateCheckData, CommunityVersionCountData, UpdateCheckData } from "@/api/pallasTypes";
 import type { HealthResponse } from "@/api/health";
 
 /** 运行环境展示用：去掉常见 git 哈希片段（短/长 hex、+g…、尾段 ` · abcd123` 等） */
@@ -58,6 +58,24 @@ export function consoleResourceVersionLabel(
   if (fromWeb) return withVersionVPrefix(fromWeb);
 
   return "—";
+}
+
+/** 统计与语料「在线版本分布」：统一 v 前缀并合并同版本套数 */
+export function mergeCommunityVersionRows(
+  rows: readonly CommunityVersionCountData[] | null | undefined,
+): CommunityVersionCountData[] {
+  if (!Array.isArray(rows) || rows.length === 0) return [];
+  const merged = new Map<string, number>();
+  for (const row of rows) {
+    if (!Number.isFinite(row.count) || row.count <= 0) continue;
+    const raw = (row.version ?? "").trim();
+    const cleaned = raw ? displayVersionWithoutSha(raw) || raw : "";
+    const version = withVersionVPrefix(cleaned);
+    merged.set(version, (merged.get(version) ?? 0) + row.count);
+  }
+  return [...merged.entries()]
+    .map(([version, count]) => ({ version, count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 /** 更新页「当前」展示：与检查接口 current_tag 对齐并统一清洗 */
