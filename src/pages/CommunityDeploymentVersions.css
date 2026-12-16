@@ -1,0 +1,19 @@
+.community-page__section--deploy .community-page__deploy-grid.home-kpi-bar {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.community-page__section--deploy .community-page__kpi-hint {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 899px) {
+  .community-page__section--deploy .community-page__deploy-grid.home-kpi-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .community-page__section--deploy .community-page__deploy-grid > :last-child {
+    grid-column: 1 / -1;
+  }
+}

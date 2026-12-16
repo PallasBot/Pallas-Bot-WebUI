@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import * as SelectPrimitive from "@radix-ui/react-select";
 import { fetchPluginConfig, putPluginConfig } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -16,43 +15,39 @@ import type {
   CommunityConnectivityCheckData,
   CommunityHotTab,
   CommunityStatsData,
-  CommunityVersionCountData,
   CorpusSourceStatusData,
   HomeOverviewData,
 } from "@/api/pallasTypes";
 import { PALLAS_COMMUNITY_HUB } from "@/utils/pallasExternalLinks";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import { copyTextToClipboard } from "@/utils/clipboard";
+import CommunityDeploymentVersions from "./CommunityDeploymentVersions";
 import CorpusWordCloud, { COMMUNITY_HOT_TAB_OPTIONS } from "@/components/CorpusWordCloud";
 import ConsoleHint from "@/components/ConsoleHint";
 import PageMasthead from "@/components/PageMasthead";
 import PendingValue from "@/components/PendingValue";
 import StatusTone from "@/components/StatusTone";
-import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
-import ChromeTools, { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import CopyIconButton from "@/components/CopyIconButton";
 import SegTabs from "@/components/SegTabs";
-import UiBadge from "@/components/ui/UiBadge";
 import UiButton from "@/components/ui/UiButton";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { freezeShellMainScroll, preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import { querySettled } from "@/utils/querySettled";
 import { deploymentNameFromPluginConfig } from "@/utils/deploymentName";
 import type { ReactNode } from "react";
 import {
   Activity,
   Bot,
-  Check,
   ChevronDown,
+  Eye,
+  EyeOff,
   Database,
   ExternalLink,
   Flame,
   Globe2,
   HardDrive,
-  Layers,
   Library,
   List,
   Network,
@@ -63,8 +58,8 @@ import {
 } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import BtnIco from "@/components/BtnIco";
-import { cn } from "@/lib/utils";
 import NoticeDot from "@/components/NoticeDot";
+import "./CommunityWorkspace.css";
 import { COMMUNITY_FEDERATION_NOTICE } from "@/config/navigationNotices";
 import {
   isNavigationNoticeUnseen,
@@ -182,9 +177,8 @@ function matrixCellState(
 ): "on" | "off" | "na" {
   if (sourceKey === "local" && localMatrixNaRows.has(rowKey)) return "na";
   if (!source) return "na";
-  if (rowKey === "enabled") return source.enabled ? "on" : "off";
-  if (!source.enabled) return "na";
-  return source[rowKey] ? "on" : "off";
+  if (rowKey !== "enabled" && source.enabled !== true) return "na";
+  return source[rowKey] === true ? "on" : source[rowKey] === false ? "off" : "na";
 }
 
 function matrixCellText(state: "on" | "off" | "na"): string {
@@ -202,12 +196,9 @@ function ingressEnabledLabel(raw: string | undefined): string {
 
 export default function CommunityPage() {
   const location = useLocation();
-  const navigate = useNavigate();
   const qc = useQueryClient();
   const redirectToGallery = location.hash.replace(/^#/, "").trim() === "community-gallery";
-  const [section, setSection] = useState<CommunitySectionId>(
-    () => communitySectionFromHash(typeof window !== "undefined" ? window.location.hash : "") ?? "deploy",
-  );
+  const section = communitySectionFromHash(location.hash) ?? "deploy";
   const [hotTab, setHotTab] = useState<CommunityHotTab>("fleet");
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [hotReloadToken, setHotReloadToken] = useState(0);
@@ -239,6 +230,7 @@ export default function CommunityPage() {
   const federationQ = useQuery({
     queryKey: ["federation-onboarding"],
     queryFn: fetchFederationOnboarding,
+    enabled: section === "federation",
     retry: false,
     staleTime: 60_000,
   });
@@ -275,13 +267,6 @@ export default function CommunityPage() {
     return "各安装向社区中心上报的在线牛牛总数";
   }, [communityStats]);
 
-  const activeRecentHint = useMemo(() => {
-    const parts: string[] = [];
-    if (communityStats?.deployments_total != null) parts.push(`历史累计 ${formatCommunityStatNum(communityStats.deployments_total)} 套`);
-    if (communityStats?.catalog_bots_online_sum != null) parts.push(`当前在线名册 ${formatCommunityStatNum(communityStats.catalog_bots_online_sum)} 只牛牛`);
-    return parts.length ? parts.join(" · ") : "近 24 小时内有统计上报的安装数";
-  }, [communityStats]);
-
   const corpusPoolValue = useMemo(() => {
     const ctx = formatCommunityStatNum(communityStats?.corpus?.contexts_total);
     const ans = formatCommunityStatNum(communityStats?.corpus?.answers_total);
@@ -311,16 +296,6 @@ export default function CommunityPage() {
     return parts.join(" · ");
   }, [communityStats]);
 
-  const onlineVersions = useMemo((): CommunityVersionCountData[] => {
-    const rows = communityStats?.online_versions;
-    if (!Array.isArray(rows)) return [];
-    return [...rows].sort((a, b) => b.count - a.count);
-  }, [communityStats]);
-
-  const onlineVersionsTotal = useMemo(
-    () => onlineVersions.reduce((sum, row) => sum + (row.count || 0), 0),
-    [onlineVersions],
-  );
   const hubCorpusTone = useMemo(
     () => (communityStats ? hubCorpusEnabled(communityStats) : null),
     [communityStats],
@@ -433,7 +408,7 @@ export default function CommunityPage() {
     if (!corpusStatus) return { label: "多源接话未启用", ok: false };
     const community = corpusStatus.sources?.community;
     if (corpusStatus.composite_active) {
-      if (community?.wanted && !community?.readable) return { label: "多源接话已启用（待接入）", ok: true };
+      if (community?.wanted && !community?.readable) return { label: "多源接话已启用，社区共享池待接入", ok: false };
       return { label: "多源接话已启用", ok: true };
     }
     if (community?.wanted) return { label: "多源接话已开启（待就绪）", ok: false };
@@ -465,32 +440,21 @@ export default function CommunityPage() {
   const refresh = useCallback(async () => {
     setRefreshBusy(true);
     try {
-      await Promise.all([statsQ.refetch(), corpusStatusQ.refetch(), federationQ.refetch()]);
+      await Promise.all([
+        qc.fetchQuery({ queryKey: ["community-stats"], queryFn: () => fetchCommunityStats({ bypassCache: true }), staleTime: 0 }),
+        corpusStatusQ.refetch(),
+        ...(section === "federation" ? [federationQ.refetch()] : []),
+      ]);
       setHotReloadToken((t) => t + 1);
     } finally {
       setRefreshBusy(false);
     }
-  }, [corpusStatusQ, federationQ, statsQ]);
-
-  useEffect(() => {
-    const fromHash = communitySectionFromHash(location.hash);
-    if (fromHash && fromHash !== section) setSection(fromHash);
-  }, [location.hash, section]);
-
-  function selectSection(id: CommunitySectionId) {
-    preserveShellMainScroll(() => {
-      setSection(id);
-      const meta = COMMUNITY_SECTIONS.find((s) => s.id === id) ?? COMMUNITY_SECTIONS[0];
-      const nextHash = `#${meta.hash}`;
-      if (location.hash !== nextHash) {
-        navigate({ pathname: location.pathname, search: location.search, hash: nextHash }, { replace: true });
-      }
-    });
-  }
+  }, [corpusStatusQ, federationQ, qc, section]);
 
   async function runConnectivityCheck() {
     if (connectivityBusy) return;
     setConnectivityBusy(true);
+    setErr("");
     try {
       setConnectivityResult(await probeCommunityConnectivity());
     } catch (e) {
@@ -509,14 +473,15 @@ export default function CommunityPage() {
     <div className="community-page console-hub-page">
       <PageMasthead
         title="统计与语料"
+        className="community-workspace__masthead"
         description="查看社区统计，管理共享语料与多个 Bot 实例间的同步。"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Button type="button" variant="outline" size="sm" asChild className="group">
-              <a href={communityHubUrl} target="_blank" rel="noopener noreferrer">
+              <a href={communityHubUrl} target="_blank" rel="noopener noreferrer" aria-label="社区主站" title="社区主站">
                 <BtnIco icon={ExternalLink} motion="external" />
-                社区主站
+                <span className="hidden sm:inline">社区主站</span>
               </a>
             </Button>
             <RefreshIconButton
@@ -529,67 +494,24 @@ export default function CommunityPage() {
         }
       />
 
-      <ChromeTools wrapOnNarrow>
-        <ChromeField label="选择" icon={Layers} className="shrink-0">
-          <SelectPrimitive.Root
-            value={section}
-            onValueChange={(v) => selectSection(v as CommunitySectionId)}
-            onOpenChange={(open) => {
-              if (open) freezeShellMainScroll(160);
-            }}
-          >
-            <SelectPrimitive.Trigger
-              className={cn(
-                "flex h-9 min-h-[var(--ui-ctrl-height,36px)] w-full min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[var(--radius-control,8px)] border border-[var(--control-edge)] bg-[var(--control-bg,hsl(var(--ui-background)))] px-3 py-0 text-[length:var(--console-control-font-size,14px)] font-normal leading-none text-[var(--text)] shadow-[var(--control-shadow)] placeholder:text-[length:var(--console-control-font-size,14px)] placeholder:font-normal placeholder:text-[var(--console-placeholder-color)] data-[placeholder]:text-[length:var(--console-control-font-size,14px)] data-[placeholder]:font-normal data-[placeholder]:text-[var(--console-placeholder-color)] focus:outline-none focus:border-[color-mix(in_srgb,var(--accent)_16%,var(--control-border))] focus:ring-0 focus:ring-offset-0 focus:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_8%,transparent)] data-[state=open]:border-[color-mix(in_srgb,var(--accent)_16%,var(--control-border))] data-[state=open]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_8%,transparent)] disabled:cursor-not-allowed disabled:opacity-50 [&>span]:flex [&>span]:h-full [&>span]:min-w-0 [&>span]:flex-1 [&>span]:items-center [&>span]:overflow-x-hidden [&>span]:overflow-y-visible [&>span]:text-left [&>span]:leading-[1.25] [&>span]:whitespace-nowrap [&>span]:text-ellipsis [&>span>*]:min-w-0 [&>span>*]:overflow-x-hidden [&>span>*]:overflow-y-visible [&>span>*]:text-ellipsis [&>span>*]:whitespace-nowrap [&>svg]:shrink-0 [&>svg]:self-center",
-                CHROME_SELECT_TRIGGER,
-              )}
-              aria-label="面板分类"
-            >
-              <SelectPrimitive.Value placeholder="选择面板" />
-              <SelectPrimitive.Icon asChild><ChevronDown className="h-4 w-4 opacity-50" /></SelectPrimitive.Icon>
-            </SelectPrimitive.Trigger>
-            <SelectPrimitive.Portal>
-              <SelectPrimitive.Content
-                position="popper"
-                align="start"
-                sideOffset={4}
-                onCloseAutoFocus={(event) => event.preventDefault()}
-                className="ui-surface-popover relative z-[500] max-h-96 min-w-[8rem] overflow-hidden rounded-[var(--radius-control,8px)] border bg-popover text-popover-foreground shadow-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1"
-              >
-                <SelectPrimitive.Viewport className="h-[var(--radix-select-trigger-height)] max-h-96 w-full min-w-[var(--radix-select-trigger-width)] p-1">
-                  {COMMUNITY_SECTIONS.map((s) => (
-                    <SelectPrimitive.Item
-                      key={s.id}
-                      value={s.id}
-                      className="relative flex w-full cursor-default select-none items-center rounded-[calc(var(--radius-control,8px)-2px)] py-1.5 pl-8 pr-2 text-xs outline-none data-[disabled]:pointer-events-none data-[disabled]:opacity-50 focus:bg-[color-mix(in_srgb,var(--text)_6%,transparent)] focus:text-foreground data-[highlighted]:bg-[color-mix(in_srgb,var(--text)_6%,transparent)] data-[highlighted]:text-foreground"
-                    >
-                      <span className="absolute left-2 flex h-3.5 w-3.5 items-center justify-center">
-                        <SelectPrimitive.ItemIndicator><Check className="h-4 w-4 text-[var(--accent)]" /></SelectPrimitive.ItemIndicator>
-                      </span>
-                      <SelectPrimitive.ItemText>
-                        <span className="inline-flex min-w-0 items-center">
-                          <ChromeOptionLabel icon={s.icon}>{s.label}</ChromeOptionLabel>
-                          {s.id === "federation" && federationNoticeUnseen ? <NoticeDot title={COMMUNITY_FEDERATION_NOTICE.label} /> : null}
-                        </span>
-                      </SelectPrimitive.ItemText>
-                    </SelectPrimitive.Item>
-                  ))}
-                </SelectPrimitive.Viewport>
-              </SelectPrimitive.Content>
-            </SelectPrimitive.Portal>
-          </SelectPrimitive.Root>
-        </ChromeField>
-
+      <div className="community-workspace__toolbar">
+        <nav className="seg-tabs--routes community-workspace__nav" aria-label="统计与语料分区">
+          {COMMUNITY_SECTIONS.map(({ id, label, hash, icon: Icon }) => (
+            <Link key={id}
+              to={{ pathname: location.pathname, search: location.search, hash: `#${hash}` }}
+              aria-current={section === id ? "page" : undefined}
+              className="console-route-link community-workspace__nav-link">
+              <Icon className="size-4 shrink-0" aria-hidden />
+              <span>{label}</span>
+              {id === "federation" && federationNoticeUnseen ? <NoticeDot title={COMMUNITY_FEDERATION_NOTICE.label} /> : null}
+            </Link>
+          ))}
+        </nav>
         {section === "hot" ? (
-          <SegTabs
-            size="toolbar"
-            ariaLabel="共享热词统计范围"
-            value={hotTab}
-            onValueChange={(v) => setHotTab(v as CommunityHotTab)}
-            options={COMMUNITY_HOT_TAB_OPTIONS}
-          />
+          <SegTabs size="toolbar" tone="inset" ariaLabel="共享热词统计范围"
+            value={hotTab} onValueChange={(v) => setHotTab(v as CommunityHotTab)} options={COMMUNITY_HOT_TAB_OPTIONS} />
         ) : null}
-      </ChromeTools>
+      </div>
 
       {err ? <p className="alert alert--err community-page__alert">{err}</p> : null}
 
@@ -678,298 +600,270 @@ export default function CommunityPage() {
                 hint={botsOnlineHint}
               />
               <MetricTile
-                icon={Layers}
-                label="分片安装"
-                value={
-                  statsPending ? (
-                    <PendingValue pending />
-                  ) : (
-                    `${formatCommunityStatNum(communityStats?.deployments_online_sharded)} / ${formatCommunityStatNum(communityStats?.shard_workers_online_sum)}`
-                  )
-                }
-                hint="采用分片架构的安装数 / 在线工作进程数"
-              />
-              <MetricTile
                 icon={Activity}
-                label="近 24 小时"
+                label="近 24 小时上报"
                 value={statsPending ? <PendingValue pending /> : formatCommunityStatNum(communityStats?.active_recent_24h)}
-                hint={activeRecentHint}
+                hint="近 24 小时内有统计上报的安装数"
               />
             </div>
 
-            <dl className="home-dl community-page__detail-dl community-page__meta-dl">
-              <dt>历史安装</dt>
-              <dd>
-                {statsPending ? <PendingValue pending /> : <>{formatCommunityStatNum(communityStats?.deployments_total)} 套</>}
-              </dd>
-              <dt>在线名册</dt>
-              <dd>
-                {statsPending ? (
-                  <PendingValue pending />
-                ) : (
-                  <>{formatCommunityStatNum(communityStats?.catalog_bots_online_sum)} 只牛牛</>
-                )}
-              </dd>
-              <dt>共享语料</dt>
-              <dd>
-                {statsPending ? (
-                  <StatusTone pending pendingLabel="加载中" okLabel="已接入" offLabel="未接入" />
-                ) : hubCorpusTone == null ? (
-                  "—"
-                ) : (
-                  <StatusTone
-                    ok={hubCorpusTone}
-                    pendingLabel="加载中"
-                    okLabel="已接入"
-                    offLabel="未接入"
-                  />
-                )}
-              </dd>
-              {statsAsOfText || statsUrl ? (
-                <>
-                  <dt>数据来源</dt>
-                  <dd className="community-page__meta-stack">
-                    {statsAsOfText ? <span className="community-page__meta-line">{statsAsOfText}</span> : null}
-                    {statsUrl ? (
-                      <a className="community-page__ext-link community-page__meta-line community-page__mono" href={statsUrl} target="_blank" rel="noopener noreferrer">
-                        {statsUrl}
-                      </a>
-                    ) : null}
-                  </dd>
-                </>
-              ) : null}
-            </dl>
-
-            {onlineVersions.length ? (
-              <div className="community-page__versions">
-                <h3 className="community-page__subhd">在线版本分布</h3>
-                <ul className="community-page__version-list">
-                  {onlineVersions.map((row, index) => {
-                    const count = row.count || 0;
-                    const share =
-                      onlineVersionsTotal > 0 ? Math.min(100, (count / onlineVersionsTotal) * 100) : 0;
-                    const isTop = index === 0 && count > 0;
-                    return (
-                      <li
-                        key={row.version}
-                        className={`community-page__version-row${isTop ? " community-page__version-row--top" : ""}`}
-                      >
-                        <div className="community-page__version-head">
-                          <span className="community-page__version-name community-page__mono">
-                            {row.version || "—"}
-                          </span>
-                          <span className="community-page__version-count">
-                            {formatCommunityStatNum(count)} 套
-                          </span>
-                        </div>
-                        <div
-                          className="community-page__version-track"
-                          role="meter"
-                          aria-valuemin={0}
-                          aria-valuemax={100}
-                          aria-valuenow={Math.round(share)}
-                          aria-label={`${row.version || "未知"} 占比 ${Math.round(share)}%`}
-                        >
-                          <span
-                            className="community-page__version-fill"
-                            style={{ width: `${share}%` }}
-                          />
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            ) : null}
+            <div className="mt-3 grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+              <CommunityDeploymentVersions
+                rows={communityStats?.online_versions}
+                pending={statsPending}
+                unavailable={statsQ.isError && !communityStats}
+              />
+              <section aria-label="统计快照" className="min-w-0 rounded-pallas-md border p-3 sm:px-4">
+                <h3 className="text-sm font-semibold">统计快照</h3>
+                <dl className="mt-2 divide-y divide-border/70 text-sm">
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
+                    <dt className="text-muted-foreground">历史安装</dt>
+                    <dd className="font-medium tabular-nums">
+                      {statsPending ? <PendingValue pending /> : communityStats?.deployments_total == null ? "—" : `${formatCommunityStatNum(communityStats.deployments_total)} 套`}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
+                    <dt className="text-muted-foreground">在线名册</dt>
+                    <dd className="font-medium tabular-nums">
+                      {statsPending ? <PendingValue pending /> : communityStats?.catalog_bots_online_sum == null ? "—" : `${formatCommunityStatNum(communityStats.catalog_bots_online_sum)} 只牛牛`}
+                    </dd>
+                  </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
+                    <dt className="text-muted-foreground">共享语料</dt>
+                    <dd>
+                      {statsPending ? <StatusTone pending pendingLabel="加载中" okLabel="已接入" offLabel="未接入" />
+                        : hubCorpusTone == null ? "—"
+                        : <StatusTone ok={hubCorpusTone} pendingLabel="加载中" okLabel="已接入" offLabel="未接入" />}
+                    </dd>
+                  </div>
+                </dl>
+                {statsAsOfText || statsUrl || communityStats?.deployments_online_sharded != null || communityStats?.shard_workers_online_sum != null ? (
+                  <details className="border-t pt-2 text-xs text-muted-foreground">
+                    <summary className="cursor-pointer rounded-sm py-1 font-medium outline-offset-2">统计来源与其他计数</summary>
+                    <dl className="space-y-2 pt-1">
+                      {statsAsOfText ? <div><dt className="font-medium">快照时间</dt><dd className="break-words">{communityStats?.as_of}</dd></div> : null}
+                      {statsUrl ? <div><dt className="font-medium">来源</dt><dd><a className="community-page__ext-link [overflow-wrap:anywhere]" href={statsUrl} target="_blank" rel="noopener noreferrer">{statsUrl}</a></dd></div> : null}
+                      {communityStats?.deployments_online_sharded != null || communityStats?.shard_workers_online_sum != null ? (
+                        <div><dt className="font-medium">分片安装 / 在线工作进程</dt><dd className="tabular-nums">
+                          {formatCommunityStatNum(communityStats?.deployments_online_sharded)} / {formatCommunityStatNum(communityStats?.shard_workers_online_sum)}
+                        </dd></div>
+                      ) : null}
+                    </dl>
+                  </details>
+                ) : null}
+              </section>
+            </div>
           </div>
         </div>
       </section>
       ) : null}
 
       {section === "federation" ? (
-      <section className="community-page__section community-page__section--federation">
-        <div className="panel community-page__panel community-page__federation-panel">
-          <div className="panel__hd panel__hd--split community-page__panel-hd">
-            <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
-              <PanelTitleIcon icon={Network} />
-              {federationOnboarding?.title || "多机协同"}
-            </h2>
-            <div className="row-actions community-page__hd-actions">
-              <Link to="/plugins/pb_core" className="btn">
-                完整配置
-              </Link>
+        <section aria-label="多机协同" className="community-page__section community-workspace__federation">
+          <div className="panel community-page__panel">
+            <div className="panel__hd panel__hd--split community-page__panel-hd">
+              <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
+                <PanelTitleIcon icon={Network} />本机协同状态
+              </h2>
+              <Button type="button" variant="outline" size="sm" asChild><Link to="/plugins/pb_core">完整配置</Link></Button>
             </div>
-          </div>
-          <div className="panel__bd community-page__federation-bd">
-            {federationOnboarding?.summary ? (
-              <p className="community-page__federation-summary">{federationOnboarding.summary}</p>
-            ) : federationOnboardingUnavailable ? (
-              <p className="muted community-page__federation-summary">
-                社区中心暂未提供入池说明；多机协同默认开启时，较新版本会在启动时自动写入密钥并拉取配置，也可在「多机协同」里手动填写。
-              </p>
-            ) : null}
-            {federationOnboarding ? (
-              <p className="muted community-page__federation-summary">
-                较新版本 Bot：多机协同开启且密钥为空时，启动会从中心自动写入入池密钥并拉取池编号 / 去重地址；下方步骤仍适用于手动核对或旧版本。
-              </p>
-            ) : null}
-            {federationOnboarding?.ingress_note ? (
-              <p className="community-page__federation-ingress-note muted">{federationOnboarding.ingress_note}</p>
-            ) : null}
-            <p className="muted community-page__federation-pool-note">
-              左两列为已登记协同配置且近期上报在线统计的安装；右列为去重服务上仍有活跃标记的安装。
-            </p>
-            <div className="community-page__federation-deployment-name">
-              <div className="community-page__federation-deployment-name-copy">
-                <label htmlFor="federation-deployment-name">部署显示名</label>
-                <p className="muted">用于“牛牛在吗”等协同命令中的本部署标识。</p>
-              </div>
-              <div className="community-page__federation-deployment-name-controls">
-                <Input
-                  id="federation-deployment-name"
-                  value={deploymentNameDraft}
-                  onChange={(event) => setDeploymentNameDraft(event.target.value)}
-                  disabled={!deploymentNameQ.data || saveDeploymentName.isPending}
-                  autoComplete="off"
-                />
-                <Button
-                  type="button"
-                  icon={Save}
-                  iconBusy={saveDeploymentName.isPending}
-                  disabled={!deploymentNameQ.data || saveDeploymentName.isPending}
-                  onClick={() => saveDeploymentName.mutate()}
-                >
-                  {saveDeploymentName.isPending ? "保存中" : "保存"}
-                </Button>
-              </div>
-            </div>
-            <div className="community-page__kpi-bar home-kpi-bar community-page__federation-pool-grid">
-              <MetricTile icon={Users} label="累计入池" value={formatCommunityStatNum(federationPoolStats?.members_total)} hint="曾成功从社区中心领取协同配置的安装套数" />
-              <MetricTile icon={Network} label="在线入池" value={formatCommunityStatNum(federationPoolStats?.members_online)} hint="已入池且近期有在线统计上报的安装套数" />
-              <MetricTile icon={Activity} label="去重活跃" value={federationCoordActiveLabel} hint="去重服务上仍有活跃标记的安装数，表示近期有牛牛在处理群消息" />
-            </div>
-
-            {federationSecret ? (
-              <div className="community-page__federation-secret">
-                <div className="community-page__federation-secret-hd">
-                  <span className="community-page__federation-secret-label">
-                    {federationOnboarding?.instance_secret_label || "入池密钥"}
-                  </span>
-                  <CopyIconButton
-                    label="复制入池密钥"
-                    onClick={() => copyFederationSecret()}
-                  />
-                </div>
-                <code className="community-page__federation-secret-value community-page__mono">{federationSecret}</code>
-                {federationOnboarding?.instance_secret_hint ? (
-                  <p className="community-page__federation-secret-hint muted">{federationOnboarding.instance_secret_hint}</p>
-                ) : null}
-              </div>
-            ) : null}
-
-            {federationOnboarding ? (
-              <dl className="home-dl community-page__detail-dl community-page__federation-meta">
-                <dt>协同池</dt>
-                <dd className="community-page__mono">{federationOnboarding.federate_id || "—"}</dd>
-                <dt>自动拉取配置</dt>
-                <dd>
-                  <UiBadge variant={federationOnboarding.bootstrap_enabled ? "ok" : "secondary"}>
-                    {federationOnboarding.bootstrap_enabled ? "已开启" : "已关闭"}
-                  </UiBadge>
-                </dd>
-                <dt>去重服务器</dt>
-                <dd className="community-page__federation-coord-dd">
-                  {federationCoordDisplay || federationCoordEndpoint ? (
-                    <div className="community-page__federation-coord-row">
-                      <code className="community-page__federation-coord-value community-page__mono">
-                        {federationCoordDisplay || federationCoordEndpoint}
-                      </code>
-                      <CopyIconButton
-                        label="复制去重服务器地址"
-                        onClick={() => copyCoordAddress()}
-                      />
-                    </div>
-                  ) : (
-                    <span className="muted">—</span>
-                  )}
-                  {federationOnboarding.coord_redis_hint ? (
-                    <p className="community-page__federation-coord-hint muted">{federationOnboarding.coord_redis_hint}</p>
-                  ) : null}
-                </dd>
-              </dl>
-            ) : null}
-
-            {controlPlane ? (
-              <div className="community-page__federation-local">
-                <h3 className="community-page__subhd">本部署状态</h3>
-                <div className="community-page__corpus-meta-bar">
-                  <span className="community-page__corpus-meta-item">
-                    <span className="community-page__corpus-meta-k">多机协同</span>
-                    <span className={`community-page__corpus-meta-v ${controlPlane.enabled ? "is-ok" : "is-off"}`}>
-                      {controlPlane.enabled ? "已开启" : "已关闭"}
-                    </span>
-                  </span>
-                  <span className="community-page__corpus-meta-item">
-                    <span className="community-page__corpus-meta-k">入池密钥</span>
-                    <span className={`community-page__corpus-meta-v ${controlPlane.instance_secret_configured ? "is-ok" : "is-off"}`}>
-                      {controlPlane.instance_secret_configured ? "已配置" : "未配置（可自动写入）"}
-                    </span>
-                  </span>
-                  <span className="community-page__corpus-meta-item">
-                    <span className="community-page__corpus-meta-k">中心配置</span>
-                    <span className={`community-page__corpus-meta-v ${controlPlane.bootstrap_valid ? "is-ok" : "is-off"}`}>
-                      {controlPlane.bootstrap_valid ? "已获取" : "待拉取或过期"}
-                    </span>
-                  </span>
-                  <span className="community-page__corpus-meta-item">
-                    <span className="community-page__corpus-meta-k">消息去重</span>
-                    <span className="community-page__corpus-meta-v">{ingressEnabledLabel(controlPlane.federate_ingress_enabled)}</span>
-                  </span>
+            <div className="panel__bd community-workspace__federation-body">
+              {controlPlane ? (
+                <dl className="community-workspace__local-states">
+                  <div><dt>多机协同</dt><dd>{typeof controlPlane.enabled === "boolean" ? <StatusTone ok={controlPlane.enabled} okLabel="已开启" offLabel="已关闭" size="compact" /> : <span className="muted">未上报</span>}</dd></div>
+                  <div><dt>本机密钥</dt><dd>{typeof controlPlane.instance_secret_configured === "boolean" ? <StatusTone ok={controlPlane.instance_secret_configured} okLabel="已配置" offLabel="未配置" size="compact" /> : <span className="muted">未上报</span>}</dd></div>
+                  <div><dt>中心配置</dt><dd>{typeof controlPlane.bootstrap_valid === "boolean" ? <StatusTone ok={controlPlane.bootstrap_valid} okLabel="已获取" offLabel="待拉取或已过期" size="compact" /> : <span className="muted">未上报</span>}</dd></div>
+                  <div><dt>消息去重</dt><dd>{controlPlane.federate_ingress_enabled == null ? "未上报" : ingressEnabledLabel(controlPlane.federate_ingress_enabled)}</dd></div>
                   {controlPlane.federate_id ? (
-                    <span className="community-page__corpus-meta-item community-page__corpus-meta-item--grow">
-                      <span className="community-page__corpus-meta-k">池编号</span>
-                      <span className="community-page__corpus-meta-v community-page__mono">{controlPlane.federate_id}</span>
-                    </span>
+                    <div><dt>本机池编号</dt><dd className="community-page__mono">{controlPlane.federate_id}</dd></div>
                   ) : null}
+                </dl>
+              ) : <p className="muted text-sm">{corpusStatusQ.isFetching ? "正在读取本机状态…" : "暂未取得本机协同状态。"}</p>}
+              <form className="community-workspace__deployment-name" onSubmit={(event) => {
+                event.preventDefault();
+                if (deploymentNameQ.data && !saveDeploymentName.isPending && deploymentNameDraft.trim() !== configuredDeploymentName) {
+                  saveDeploymentName.mutate();
+                }
+              }}>
+                <div>
+                  <label htmlFor="federation-deployment-name" className="text-sm font-semibold">部署显示名</label>
+                  <p className="text-xs muted">用于「牛牛在吗」等命令识别这台部署。</p>
                 </div>
-              </div>
-            ) : null}
-
-            {federationOnboarding?.steps?.length ? (
-              <ol className="community-page__federation-steps">
-                {federationOnboarding.steps.map((step) => (
-                  <li key={step.order} className="community-page__federation-step">
-                    <span className="community-page__federation-step-title">{step.title}</span>
-                    <span className="community-page__federation-step-detail">{step.detail}</span>
-                  </li>
-                ))}
-              </ol>
-            ) : null}
+                <div className="flex min-w-0 items-center gap-2">
+                  <Input id="federation-deployment-name" value={deploymentNameDraft}
+                    onChange={(event) => setDeploymentNameDraft(event.target.value)}
+                    disabled={!deploymentNameQ.data || saveDeploymentName.isPending} autoComplete="off" />
+                  <Button type="submit" size="sm" icon={Save} iconBusy={saveDeploymentName.isPending}
+                    disabled={!deploymentNameQ.data || saveDeploymentName.isPending || deploymentNameDraft.trim() === configuredDeploymentName}>
+                    {saveDeploymentName.isPending ? "保存中" : "保存"}
+                  </Button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      </section>
+          <div className="panel community-page__panel">
+            <div className="panel__hd community-page__panel-hd">
+              <h2 className="panel__title community-page__section-title">共享池状态</h2>
+            </div>
+            <div className="panel__bd community-workspace__federation-body">
+              <dl className="community-workspace__pool-counts">
+                <div><dt>累计入池</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_total)}</dd></div>
+                <div><dt>近期在线</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_online)}</dd></div>
+                <div><dt>去重活跃</dt><dd>{federationCoordActiveLabel}</dd></div>
+              </dl>
+              <p className="text-xs muted">前两项来自社区中心的登记与上报；去重活跃来自去重服务，不等同在线部署数。</p>
+            </div>
+          </div>
+          <details className="panel community-page__panel community-workspace__setup">
+            <summary><span>接入信息与排查</span><ChevronDown className="size-4 muted" aria-hidden /></summary>
+            <div className="panel__bd community-workspace__federation-body">
+              {federationOnboarding?.summary ? <p className="text-sm">{federationOnboarding.summary}</p> : null}
+              {federationOnboardingUnavailable ? <p className="muted text-sm">暂未取得社区中心的接入信息，可在完整配置中检查或手动填写。</p> : null}
+              {federationOnboarding ? (
+                <>
+                  <dl className="community-workspace__local-states">
+                    <div><dt>中心下发的协同池</dt><dd className="community-page__mono">{federationOnboarding.federate_id || "—"}</dd></div>
+                    <div><dt>自动拉取配置</dt><dd>{federationOnboarding.bootstrap_enabled == null ? "未上报" : federationOnboarding.bootstrap_enabled ? "已开启" : "已关闭"}</dd></div>
+                  </dl>
+                  {federationSecret ? (
+                    <FederationSecretField key={federationSecret} label={federationOnboarding.instance_secret_label || "入池密钥"}
+                      secret={federationSecret} hint={federationOnboarding.instance_secret_hint ?? undefined} onCopy={copyFederationSecret} />
+                  ) : null}
+                  <div className="community-workspace__credential">
+                    <div className="community-workspace__credential-heading">
+                      <h3 className="text-sm font-semibold">去重服务器</h3>
+                      {federationCoordDisplay || federationCoordEndpoint ? <CopyIconButton label="复制去重服务器地址" onClick={copyCoordAddress} /> : null}
+                    </div>
+                    <code className="community-page__mono break-all text-sm">{federationCoordDisplay || federationCoordEndpoint || "—"}</code>
+                    {federationOnboarding.coord_redis_hint ? <p className="text-xs muted">{federationOnboarding.coord_redis_hint}</p> : null}
+                  </div>
+                  {federationOnboarding.ingress_note ? <p className="text-xs muted">{federationOnboarding.ingress_note}</p> : null}
+                  {federationOnboarding.steps?.length ? (
+                    <ol className="community-workspace__setup-steps">
+                      {federationOnboarding.steps.map((step) => (
+                        <li key={step.order}><strong>{step.title}</strong><p className="text-xs muted">{step.detail}</p></li>
+                      ))}
+                    </ol>
+                  ) : null}
+                </>
+              ) : null}
+            </div>
+          </details>
+        </section>
       ) : null}
 
       {section === "corpus" ? (
         <>
+          <section className="community-page__section community-page__section--local">
+            <div className="panel community-page__panel">
+              <div className="panel__hd panel__hd--split community-page__panel-hd">
+                <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
+                  <PanelTitleIcon icon={HardDrive} />
+                  接话语料来源
+                </h2>
+                <div className="row-actions community-page__hd-actions">
+                  <Link to="/plugins/pb_core" className="btn">
+                    本机语料设置
+                  </Link>
+                </div>
+              </div>
+              {corpusStatusPending && !corpusStatus ? (
+                <div className="panel__bd muted community-page__empty">
+                  <PendingValue pending narrow={false} />
+                </div>
+              ) : corpusStatus ? (
+                <div className="panel__bd community-page__local-bd">
+                  <div className="community-page__corpus-board">
+                    <div className="community-page__corpus-summary">
+                      <div className="community-page__corpus-summary-main">
+                        <span className={corpusMultiSourceBadge.ok ? "text-sm font-semibold text-emerald-700 dark:text-emerald-400" : "text-sm font-semibold"}>
+                          {corpusMultiSourceBadge.label}
+                        </span>
+                        {corpusSummaryFlow ? <span className="community-page__corpus-summary-flow">查找顺序：{corpusSummaryFlow}</span> : null}
+                      </div>
+                      <div className="community-page__corpus-summary-meta">
+                        <span>{mergeStrategyLabel(corpusStatus.merge_strategy)}</span>
+                        <span className="community-page__corpus-summary-sep">·</span>
+                        <span>远端失败时 {remoteFailureLabel(corpusStatus.on_remote_failure)}</span>
+                        <span className="community-page__corpus-summary-sep">·</span>
+                        <span>快照 {formatUnixSec(corpusStatus.as_of)}</span>
+                      </div>
+                    </div>
+
+                    <div className="overflow-hidden rounded-pallas-lg border divide-y" aria-label="语料来源状态">
+                      {visibleSourceKeys.map((key) => {
+                        const source = corpusStatus.sources?.[key];
+                        const endpoint = sourceApiEntries.find((entry) => entry.key === key)?.url;
+                        return (
+                          <article key={key} className="grid min-w-0 gap-2 px-3 py-2.5 sm:grid-cols-[minmax(7rem,1fr)_minmax(0,3fr)] sm:items-center sm:px-4">
+                            <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                              <h3 className="text-sm font-semibold">{sourceLabel(key)}</h3>
+                              <span className={source?.enabled === true ? "text-xs text-emerald-700 dark:text-emerald-400" : "text-xs text-muted-foreground"}>
+                                {source?.enabled === true ? "已启用" : source?.enabled === false ? "未启用" : "状态未知"}
+                              </span>
+                            </div>
+                            <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+                              {sourceMatrixRows.filter((row) => row.key !== "enabled" && !(key === "local" && localMatrixNaRows.has(row.key))).map((row) => {
+                                const state = matrixCellState(key, source, row.key);
+                                return (
+                                  <div key={row.key} className="flex items-baseline gap-1.5">
+                                    <dt className="text-muted-foreground">{row.label}</dt>
+                                    <dd className={state === "on" ? "font-medium text-foreground" : "text-muted-foreground"}>{matrixCellText(state)}</dd>
+                                  </div>
+                                );
+                              })}
+                            </dl>
+                            {endpoint ? (
+                              <details className="min-w-0 text-xs text-muted-foreground sm:col-start-2">
+                                <summary className="cursor-pointer">接口地址</summary>
+                                <code className="mt-1 block [overflow-wrap:anywhere]">{endpoint}</code>
+                              </details>
+                            ) : null}
+                          </article>
+                        );
+                      })}
+                    </div>
+
+                    <div className="community-page__corpus-meta-bar">
+                      <span className="community-page__corpus-meta-item">
+                        <span className="community-page__corpus-meta-k">多机协同</span>
+                        <span className={`community-page__corpus-meta-v ${controlPlane?.enabled ? "is-ok" : "is-off"}`}>
+                          {controlPlane?.enabled === true ? "已开启" : controlPlane?.enabled === false ? "已关闭" : "未报告"}
+                        </span>
+                      </span>
+                      <span className="community-page__corpus-meta-item">
+                        <span className="community-page__corpus-meta-k">在线统计</span>
+                        <span className={`community-page__corpus-meta-v ${corpusStatus.deployment?.community_stats_enabled ? "is-ok" : "is-off"}`}>
+                          {corpusStatus.deployment?.community_stats_enabled === true ? "已开启" : corpusStatus.deployment?.community_stats_enabled === false ? "已关闭" : "未报告"}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="panel__bd muted community-page__empty">无法读取本机语料状态。</div>
+              )}
+            </div>
+          </section>
           <section className="community-page__section community-page__section--corpus">
             <div className="panel community-page__panel">
               <div className="panel__hd panel__hd--split community-page__panel-hd">
                 <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
                   <PanelTitleIcon icon={Library} />
-                  共享语料
+                  共享池统计
                 </h2>
                 <div className="row-actions community-page__hd-actions">
                   <Link to="/corpus-config" className="btn">
-                    语料设置
+                    共享池设置
                   </Link>
                 </div>
               </div>
-              <div className="panel__bd">
+              <div className="panel__bd space-y-3">
+                <p className="text-xs text-muted-foreground">以下为社区中心汇总，不含仅存于各安装本机的语料。</p>
                 <div className="community-page__kpi-bar home-kpi-bar community-page__corpus-grid">
                   <MetricTile
                     icon={List}
-                    label="词条规模"
+                    label="触发词与回复"
                     value={statsPending ? <PendingValue pending /> : corpusPoolValue}
                     hint={corpusPoolHint}
                   />
@@ -999,7 +893,7 @@ export default function CommunityPage() {
                   />
                   <MetricTile
                     icon={Activity}
-                    label="允许上传"
+                    label="允许贡献"
                     value={
                       statsPending ? (
                         <PendingValue pending />
@@ -1038,108 +932,6 @@ export default function CommunityPage() {
             </div>
           </section>
 
-          <section className="community-page__section community-page__section--local">
-            <div className="panel community-page__panel">
-              <div className="panel__hd panel__hd--split community-page__panel-hd">
-                <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
-                  <PanelTitleIcon icon={HardDrive} />
-                  本机语料
-                </h2>
-                <div className="row-actions community-page__hd-actions">
-                  <Link to="/plugins/pb_core" className="btn">
-                    语料设置
-                  </Link>
-                </div>
-              </div>
-              {corpusStatusPending && !corpusStatus ? (
-                <div className="panel__bd muted community-page__empty">
-                  <PendingValue pending narrow={false} />
-                </div>
-              ) : corpusStatus ? (
-                <div className="panel__bd community-page__local-bd">
-                  <div className="community-page__corpus-board">
-                    <div className="community-page__corpus-summary">
-                      <div className="community-page__corpus-summary-main">
-                        <span className={`badge community-page__status-badge ${corpusMultiSourceBadge.ok ? "badge--ok" : ""}`}>
-                          {corpusMultiSourceBadge.label}
-                        </span>
-                        {corpusSummaryFlow ? <span className="community-page__corpus-summary-flow">查找顺序：{corpusSummaryFlow}</span> : null}
-                      </div>
-                      <div className="community-page__corpus-summary-meta">
-                        <span>{mergeStrategyLabel(corpusStatus.merge_strategy)}</span>
-                        <span className="community-page__corpus-summary-sep">·</span>
-                        <span>远端失败时 {remoteFailureLabel(corpusStatus.on_remote_failure)}</span>
-                        <span className="community-page__corpus-summary-sep">·</span>
-                        <span>快照 {formatUnixSec(corpusStatus.as_of)}</span>
-                      </div>
-                    </div>
-
-                    <div className="table-wrap community-page__matrix-wrap">
-                      <table className="tbl community-page__source-matrix">
-                        <thead>
-                          <tr>
-                            <th scope="col">能力</th>
-                            {visibleSourceKeys.map((key) => (
-                              <th key={key} scope="col" className="community-page__matrix-src-th">
-                                <span className={`community-page__matrix-src ${corpusStatus.sources?.[key]?.enabled ? "is-on" : "is-off"}`}>
-                                  {sourceLabel(key)}
-                                </span>
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {sourceMatrixRows.map((row) => (
-                            <tr key={row.key}>
-                              <th scope="row">{row.label}</th>
-                              {visibleSourceKeys.map((key) => {
-                                const state = matrixCellState(key, corpusStatus.sources?.[key], row.key);
-                                return (
-                                  <td key={`${row.key}-${key}`}>
-                                    <span className={`community-page__matrix-cell community-page__matrix-cell--${state}`}>
-                                      {matrixCellText(state)}
-                                    </span>
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-
-                    {sourceApiEntries.length ? (
-                      <ul className="community-page__api-list">
-                        {sourceApiEntries.map((entry) => (
-                          <li key={entry.key} className="community-page__api-list-item">
-                            <span className="community-page__api-list-k">{sourceLabel(entry.key)}</span>
-                            <code className="community-page__api-list-v">{entry.url}</code>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-
-                    <div className="community-page__corpus-meta-bar">
-                      <span className="community-page__corpus-meta-item">
-                        <span className="community-page__corpus-meta-k">多机协同</span>
-                        <span className={`community-page__corpus-meta-v ${controlPlane?.enabled ? "is-ok" : "is-off"}`}>
-                          {controlPlane?.enabled ? "已开启" : "已关闭"}
-                        </span>
-                      </span>
-                      <span className="community-page__corpus-meta-item">
-                        <span className="community-page__corpus-meta-k">在线统计</span>
-                        <span className={`community-page__corpus-meta-v ${corpusStatus.deployment?.community_stats_enabled ? "is-ok" : "is-off"}`}>
-                          {corpusStatus.deployment?.community_stats_enabled ? "已开启" : "已关闭"}
-                        </span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="panel__bd muted community-page__empty">无法读取本机语料状态。</div>
-              )}
-            </div>
-          </section>
         </>
       ) : null}
 
@@ -1154,7 +946,7 @@ export default function CommunityPage() {
                 </h2>
               </div>
               <div className="panel__bd">
-                <p className="muted community-page__hot-lead">机群：近24h叠加 · 高频池：共享累计 · 本月：近期活跃</p>
+                <p className="muted community-page__hot-lead">按上方范围查看社区榜单。选择一个热词可查看详情。</p>
                 <CorpusWordCloud
                   source="community"
                   tab={hotTab}
@@ -1175,13 +967,38 @@ export default function CommunityPage() {
                 </h2>
               </div>
               <div className="panel__bd">
-                <p className="muted community-page__hot-lead">本机全部群的学习语料累计热度，与共享池独立统计。</p>
+                <p className="muted community-page__hot-lead">本机各群的累计热度，与社区榜单分开统计。</p>
                 <CorpusWordCloud source="local" reloadToken={hotReloadToken} />
               </div>
             </div>
           </section>
         </>
       ) : null}
+    </div>
+  );
+}
+
+function FederationSecretField({ label, secret, hint, onCopy }: {
+  label: string;
+  secret: string;
+  hint?: string;
+  onCopy: () => Promise<boolean>;
+}) {
+  const [revealed, setRevealed] = useState(false);
+  return (
+    <div className="community-workspace__credential">
+      <div className="community-workspace__credential-heading">
+        <h3 className="text-sm font-semibold">{label}</h3>
+        <div className="flex items-center gap-1">
+          <Button type="button" variant="ghost" size="sm" icon={revealed ? EyeOff : Eye}
+            onClick={() => setRevealed((value) => !value)}>{revealed ? "隐藏密钥" : "显示密钥"}</Button>
+          <CopyIconButton label="复制入池密钥" onClick={onCopy} />
+        </div>
+      </div>
+      {revealed
+        ? <code className="community-page__mono break-all text-sm">{secret}</code>
+        : <p className="text-xs muted">默认隐藏，可直接复制。</p>}
+      {hint ? <p className="text-xs muted">{hint}</p> : null}
     </div>
   );
 }
