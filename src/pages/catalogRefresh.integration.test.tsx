@@ -262,7 +262,7 @@ it("restores plugin filters from the URL and leaves a dirty editor alone on same
 
   await screen.findByRole("heading", { name: "Demo" });
   expect((screen.getByRole("searchbox", { name: "搜索插件" }) as HTMLInputElement).value).toBe("demo");
-  expect(screen.getByRole("combobox", { name: "插件分类" }).textContent).toContain("内核");
+  expect(screen.getByRole("combobox", { name: "插件分类" }).textContent).toContain("内置");
 
   await user.clear(screen.getByRole("searchbox", { name: "搜索插件" }));
   await user.type(screen.getByRole("searchbox", { name: "搜索插件" }), "dem");
@@ -567,4 +567,48 @@ it("switches plugin configuration from searchable recents without bypassing dirt
   expect(screen.queryByRole("combobox", { name: "搜索要切换的插件" })).toBeNull();
   expect(document.activeElement).toBe(currentField);
   expect(network.openapiPut).not.toHaveBeenCalled();
+});
+
+it("groups visible plugins by source, moves favorites to the first group once, and keeps the source filter", async () => {
+  const user = userEvent.setup();
+  const favoriteKey = "pallas_fav_plugin_names_v1";
+  localStorage.setItem(favoriteKey, '["official_a"]');
+  try {
+    pluginRows = [
+      { ...catalogRow("local_a", { name: "本地样例" }), plugin_source: "local" },
+      { ...catalogRow("built_in", { name: "内置样例" }), plugin_source: "bundled" },
+      { ...catalogRow("official_a", { name: "官方收藏" }), plugin_source: "official" },
+      { ...catalogRow("official_b", { name: "另一个官方插件" }), plugin_source: "extra" },
+      { ...catalogRow("community_a", { name: "社区样例" }), plugin_source: "community" },
+    ];
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter([{ path: "/plugins", element: <PluginsPage /> }], {
+      initialEntries: ["/plugins"],
+    });
+    render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+
+    const catalog = await screen.findByRole("region", { name: "插件列表" });
+    await within(catalog).findByRole("list", { name: "收藏" });
+    const listNames = () => within(catalog).getAllByRole("list").map((list) =>
+      document.getElementById(list.getAttribute("aria-labelledby")!)?.textContent);
+    expect(listNames()).toEqual(["收藏", "内置", "官方", "社区", "本地"]);
+    expect(within(catalog).getAllByRole("heading", { name: "官方收藏" })).toHaveLength(1);
+
+    const original = screen.getByRole("button", { name: "取消收藏「官方收藏」" });
+    original.focus();
+    await user.keyboard("{Enter}");
+    expect(within(catalog).queryByRole("list", { name: "收藏" })).toBeNull();
+    const moved = within(within(catalog).getByRole("list", { name: "官方" }))
+      .getByRole("button", { name: "收藏「官方收藏」" });
+    expect(document.activeElement).toBe(moved);
+    await user.keyboard("{Enter}");
+    await within(catalog).findByRole("list", { name: "收藏" });
+
+    await user.click(screen.getByRole("combobox", { name: "插件分类" }));
+    await user.click(screen.getByRole("option", { name: "社区" }));
+    expect(listNames()).toEqual(["社区"]);
+    expect(router.state.location.search).toBe("?category=community");
+  } finally {
+    localStorage.removeItem(favoriteKey);
+  }
 });

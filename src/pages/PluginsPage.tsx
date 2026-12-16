@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Boxes, Cpu, FolderOpen, Globe, Puzzle, RefreshCw, Search, Tags, Users } from "lucide-react";
@@ -11,6 +11,7 @@ import { fetchPluginsGlobalDisable } from "@/api/fullConsole";
 import type { OfficialExtensionRow, PluginRow } from "@/api/console";
 import {
   PLUGIN_LIST_CATEGORY_TABS,
+  groupPluginsBySource,
   pluginCategory,
   type PluginCategory,
 } from "@/utils/pluginCategory";
@@ -45,6 +46,8 @@ export default function PluginsPage() {
   const { favorites, toggleFavorite } = usePluginFavorites();
   const queryClient = useQueryClient();
   const forcePluginFetch = useRef(false);
+  const catalogRef = useRef<HTMLElement>(null);
+  const favoriteFocus = useRef<{ name: string; origin: "favorite" | "menu"; keyboard: boolean } | null>(null);
   const searchParams = new URLSearchParams(location.search);
   const q = searchParams.get("q") || "";
   const rawCategory = searchParams.get("category");
@@ -152,6 +155,25 @@ export default function PluginsPage() {
         .some((value) => value?.toLowerCase().includes(s));
     });
   }, [sortedPlugins, officialQ.data, q, activeCategory]);
+
+  const groupedPlugins = useMemo(
+    () => groupPluginsBySource(filtered, favorites, officialQ.data),
+    [filtered, favorites, officialQ.data],
+  );
+
+  const eagerIcons = new Set(groupedPlugins.flatMap(({ rows }) => rows.slice(0, 4)).slice(0, 4).map(({ name }) => name));
+
+  useLayoutEffect(() => {
+    const restore = favoriteFocus.current;
+    favoriteFocus.current = null;
+    if (!restore) return;
+    const row = Array.from(catalogRef.current?.querySelectorAll<HTMLElement>("[data-plugin-route-name]") ?? [])
+      .find((candidate) => candidate.dataset.pluginRouteName === restore.name);
+    const control = row?.querySelector<HTMLButtonElement>(
+      restore.origin === "favorite" ? ".plugin-manage-row__favorite" : ".plugin-manage-row__menu-slot button",
+    );
+    control?.focus({ preventScroll: !restore.keyboard });
+  }, [favorites]);
 
   const selectedPluginRow = useMemo(
     () => (pluginsQ.data || []).find((p) => p.name === selectedPluginName) ?? null,
@@ -275,7 +297,7 @@ export default function PluginsPage() {
           <p className="alert alert--err text-sm">加载失败：{(pluginsQ.error as Error).message}</p>
         ) : null}
 
-        <section className="plugins-page__catalog" aria-labelledby="plugin-list-heading">
+        <section ref={catalogRef} className="plugins-page__catalog" aria-labelledby="plugin-list-heading">
           <div className="plugins-page__catalog-hd">
             <h2 id="plugin-list-heading" className="plugins-page__catalog-title">插件列表</h2>
             {pluginsQ.data ? <span className="muted plugins-page__catalog-count">
@@ -291,22 +313,35 @@ export default function PluginsPage() {
               {(pluginsQ.data?.length ?? 0) ? "没有符合当前筛选条件的插件。" : "暂无插件。"}
             </p>
           ) : (
-            <ul className="plugin-manage-list" role="list" aria-label="插件列表">
-              {filtered.map((p, index) => (
-                <PluginCatalogCard
-                  key={`${p.module}:${p.name}`}
-                  plugin={p}
-                  iconUrl={resolvePluginIconForRow(p, iconByPlugin)}
-                  iconLoading={index < 4 ? "eager" : "lazy"}
-                  active={selectedPluginName === p.name && configDialogOpen}
-                  isFavorite={favorites.has(pluginResolvedId(p))}
-                  onToggleFavorite={() => toggleFavorite(pluginResolvedId(p))}
-                  globalDisableRevision={globalDisableQ.data?.revision}
-                  onSelect={() => selectPlugin(p.name)}
-                  onUninstall={() => setUninstallRow(p)}
-                />
+            <div className="plugin-manage-groups">
+              {groupedPlugins.map(({ id, label, rows }) => (
+                <section className="plugin-manage-group" key={id} aria-labelledby={`plugin-group-${id}`}>
+                  <header className="plugin-manage-group__header">
+                    <h3 id={`plugin-group-${id}`}>{label}</h3>
+                    <span className="plugin-manage-group__count">{rows.length} 个</span>
+                  </header>
+                  <ul className="plugin-manage-list" role="list" aria-labelledby={`plugin-group-${id}`}>
+                    {rows.map((p) => (
+                      <PluginCatalogCard
+                        key={`${p.module}:${p.name}`}
+                        plugin={p}
+                        iconUrl={resolvePluginIconForRow(p, iconByPlugin)}
+                        iconLoading={eagerIcons.has(p.name) ? "eager" : "lazy"}
+                        active={selectedPluginName === p.name && configDialogOpen}
+                        isFavorite={favorites.has(pluginResolvedId(p))}
+                        onToggleFavorite={(origin) => {
+                          favoriteFocus.current = { name: p.name, origin, keyboard: Boolean(document.activeElement?.matches(":focus-visible")) };
+                          toggleFavorite(pluginResolvedId(p));
+                        }}
+                        globalDisableRevision={globalDisableQ.data?.revision}
+                        onSelect={() => selectPlugin(p.name)}
+                        onUninstall={() => setUninstallRow(p)}
+                      />
+                    ))}
+                  </ul>
+                </section>
               ))}
-            </ul>
+            </div>
           )}
         </section>
       </div>

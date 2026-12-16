@@ -36,7 +36,7 @@ type Props = {
   iconLoading?: "eager" | "lazy";
   active?: boolean;
   isFavorite: boolean;
-  onToggleFavorite: () => void;
+  onToggleFavorite: (origin: "favorite" | "menu") => void;
   /** 全局禁用名单 revision，用于乐观并发控制 */
   globalDisableRevision?: string;
   onSelect: () => void;
@@ -129,7 +129,7 @@ export default function PluginCatalogCard({
   }
 
   return (
-    <li className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")} onClick={openFromRow}>
+    <li data-plugin-route-name={plugin.name} className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")} onClick={openFromRow}>
       <button type="button" className="plugin-manage-row__tile-open" aria-label={`打开「${title}」配置`}
         aria-description={`${globallyDisabled ? "已禁用" : "已启用"}${loadBadge ? `，${loadBadge}` : ""}${depsMissing.length ? `，缺少 ${depsMissing.length} 个依赖` : ""}`}
         onClick={onSelect} />
@@ -140,7 +140,7 @@ export default function PluginCatalogCard({
 
       <div className="plugin-manage-row__identity">
         <div className="plugin-manage-row__name-line">
-          <h3 id={titleId} title={title}>{title}</h3>
+          <h4 id={titleId} title={title}>{title}</h4>
           {subtitle ? <span className="plugin-manage-row__module" title={subtitle}>{subtitle}</span> : null}
         </div>
         {showDescription ? <p className="muted" title={description}>{description}</p> : null}
@@ -181,7 +181,7 @@ export default function PluginCatalogCard({
           aria-pressed={isFavorite}
           title={isFavorite ? "取消收藏" : "收藏"}
           aria-label={isFavorite ? `取消收藏「${title}」` : `收藏「${title}」`}
-          onClick={onToggleFavorite}
+          onClick={() => onToggleFavorite("favorite")}
         >
           <Star aria-hidden="true" fill={isFavorite ? "currentColor" : "none"} />
         </Button>
@@ -221,7 +221,7 @@ export default function PluginCatalogCard({
                 onCheckedChange={(enabled) => void setPluginEnabled(enabled)}>
                 全局启用
               </DropdownMenuCheckboxItem>
-              <DropdownMenuItem onSelect={onToggleFavorite}>{isFavorite ? "取消收藏" : "收藏"}</DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => onToggleFavorite("menu")}>{isFavorite ? "取消收藏" : "收藏"}</DropdownMenuItem>
               {hasUninstall ? <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem className="text-[var(--danger,#d54848)]" onSelect={onUninstall}>{uninstallLabel}</DropdownMenuItem>
