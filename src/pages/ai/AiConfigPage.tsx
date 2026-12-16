@@ -34,6 +34,7 @@ const SECTION_REFRESH_KEYS: Record<string, string[][]> = {
     ["common-config", "llm"],
     ["common-config-raw", "llm"],
     ["conversation-kernel-knowledge-sources"],
+    ["llm-tools-catalog"],
   ],
   budget: [
     ["llm-chat-budget-usage"],

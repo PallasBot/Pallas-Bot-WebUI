@@ -38,14 +38,14 @@ it("shows the application result returned by the llm common-config API", async (
       <McpServersCard />
     </QueryClientProvider>,
   );
-  await user.click(await screen.findByRole("button", { name: "添加" }));
+  await user.click(await screen.findByRole("button", { name: "添加服务器" }));
   await user.click(screen.getByRole("button", { name: "保存 MCP" }));
 
   expect(await screen.findByText("MCP 配置已保存，运行状态未知")).toBeTruthy();
   expect(screen.queryByText(/fixture-secret/)).toBeNull();
   expect(api.toast).toHaveBeenCalledWith("MCP 配置已保存，运行状态未知", "ok");
 
-  await user.type(screen.getByLabelText("HTTP 允许前缀"), "http://example.invalid");
+  await user.type(screen.getByLabelText("HTTP / SSE 允许地址前缀"), "http://example.invalid");
   expect(screen.queryByText("MCP 配置已保存，运行状态未知")).toBeNull();
 });
 
@@ -66,7 +66,7 @@ it("clears MCP feedback when a refresh returns a newer saved config", async () =
       <McpServersCard />
     </QueryClientProvider>,
   );
-  await user.click(await screen.findByRole("button", { name: "添加" }));
+  await user.click(await screen.findByRole("button", { name: "添加服务器" }));
   await user.click(screen.getByRole("button", { name: "保存 MCP" }));
   expect(await screen.findByText("MCP 配置已保存，运行状态未知")).toBeTruthy();
 

@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus, Save, Trash2 } from "lucide-react";
+import { ChevronDown, Globe, Plus, Save, Terminal, Trash2 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { fetchCommonConfig, putCommonConfig } from "@/api/console";
 import type { LlmToolCatalogPolicy } from "@/api/pallasTypes";
@@ -104,13 +104,9 @@ function McpStatusNote({ policy }: { policy?: LlmToolCatalogPolicy | null }) {
         ) : null}
       </p>
       {errors.length ? (
-        <ul className="list-disc space-y-0.5 pl-4 text-destructive">
-          {errors.map((err) => (
-            <li key={`${err.server_id}-${err.error}`}>
-              {err.server_id || "(无 id)"}：{err.error}
-            </li>
-          ))}
-        </ul>
+        <p role="status" className="text-destructive">
+          本次状态记录有 {errors.length} 条注册错误。连接情况以运行端返回为准。
+        </p>
       ) : null}
     </div>
   );
@@ -124,6 +120,9 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   });
 
   const [servers, setServers] = useState<McpServerDraft[]>([]);
+  const rowKeys = useRef<number[]>([]);
+  const nextRowKey = useRef(0);
+  const [expanded, setExpanded] = useState<number | null>(null);
   const [allowlist, setAllowlist] = useState("");
   const [baseline, setBaseline] = useState("");
   const [saveFeedback, setSaveFeedback] = useState<{
@@ -150,6 +149,10 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
       setSaveError(null);
     }
     if (!baseline || currentSnapshot === baseline) {
+      if (nextSnapshot !== currentSnapshot) {
+        rowKeys.current = nextServers.map(() => nextRowKey.current++);
+        setExpanded(null);
+      }
       setServers(nextServers);
       setAllowlist(nextAllow);
       setBaseline(nextSnapshot);
@@ -159,6 +162,12 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   const dirty = useMemo(
     () => JSON.stringify({ servers, allowlist }) !== baseline,
     [servers, allowlist, baseline],
+  );
+
+  const runtime = policy?.mcp;
+  const runtimeConfigById = useMemo(
+    () => new Map(asServers(runtime?.servers).map((server) => [server.id, JSON.stringify(server)])),
+    [runtime?.servers],
   );
 
   const saveMut = useMutation({
@@ -178,10 +187,15 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
       const normalized = normalizeForSave(draft.servers);
       const nextAllow = draft.allowlist.trim();
       const nextSnapshot = JSON.stringify({ servers: normalized, allowlist: nextAllow });
-      const currentSnapshot = JSON.stringify({
-        servers: normalizeForSave(servers),
-        allowlist: allowlist.trim(),
-      });
+      let currentSnapshot = "";
+      try {
+        currentSnapshot = JSON.stringify({
+          servers: normalizeForSave(servers),
+          allowlist: allowlist.trim(),
+        });
+      } catch {
+        // A later, incomplete edit is a separate draft, not a failed save.
+      }
       setSaveFeedback(
         currentSnapshot === nextSnapshot
           ? { ...feedback, snapshot: nextSnapshot, sourceData: cfgQ.data }
@@ -194,6 +208,10 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
         feedback.failed ? "err" : "ok",
       );
       if (currentSnapshot === nextSnapshot) {
+        if (normalized.length !== draft.servers.length) {
+          rowKeys.current = rowKeys.current.filter((_, index) => draft.servers[index]?.id.trim());
+          setExpanded(null);
+        }
         setServers(normalized);
         setAllowlist(nextAllow);
       }
@@ -219,13 +237,20 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
     setServers((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
 
+  if (cfgQ.isLoading && !cfgQ.data) return <p role="status" className="text-sm text-muted-foreground">正在读取 MCP 配置…</p>;
+  if (cfgQ.isError && !cfgQ.data) return <p role="alert" className="text-sm text-destructive">无法读取 MCP 配置：{axiosErrorDetail(cfgQ.error)}</p>;
+  if (!cfgQ.data?.fields?.some((field) => field.name === "mcp_servers")
+    || !cfgQ.data?.fields?.some((field) => field.name === "llm_mcp_http_allowlist")) {
+    return <p className="text-sm text-muted-foreground">当前 Bot 未提供完整的 MCP 配置字段。</p>;
+  }
+
   return (
     <section className="space-y-3 rounded-[var(--radius-control,8px)] border p-3 max-[560px]:p-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm font-medium">MCP 服务器</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            接入外部 MCP（如 prts-mcp）。stdio 填启动命令；HTTP 须同时配置允许的 URL 前缀。保存后刷新下方工具目录。
+            管理外部工具源。这里只保存接入配置；已注册的工具在「工具目录」查看。
           </p>
           <McpStatusNote policy={policy} />
         </div>
@@ -237,10 +262,12 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
             icon={Plus}
             onClick={() => {
               clearSaveFeedback();
+              rowKeys.current.push(nextRowKey.current++);
+              setExpanded(servers.length);
               setServers((prev) => [...prev, blankServer()]);
             }}
           >
-            添加
+            添加服务器
           </Button>
           <Button
             type="button"
@@ -249,7 +276,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
             iconMotion="scale"
             iconBusy={saveMut.isPending}
             disabled={!dirty || saveMut.isPending}
-            onClick={() => void saveMut.mutateAsync({ servers, allowlist })}
+            onClick={() => saveMut.mutate({ servers, allowlist })}
           >
             {saveMut.isPending ? "保存中…" : "保存 MCP"}
           </Button>
@@ -260,8 +287,139 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
       ) : null}
       {saveError ? <ConfigApplicationFeedback message={saveError.message} failed /> : null}
 
-      <div className="space-y-1.5">
-        <Label htmlFor="mcp-http-allowlist">HTTP 允许前缀</Label>
+      {!servers.length ? (
+        <p className="text-xs text-muted-foreground">尚未配置 MCP 服务器。可点「添加服务器」接入。</p>
+      ) : (
+        <ul aria-label="已配置的 MCP 服务器" className="divide-y overflow-hidden rounded-[var(--radius-control,8px)] border">
+          {servers.map((server, index) => {
+            const isOpen = expanded === index;
+            const name = server.id.trim() || "新服务器";
+            const local = server.transport === "stdio";
+            const TransportIcon = local ? Terminal : Globe;
+            const savedMatchesDraft = runtimeConfigById.get(server.id) === JSON.stringify(server);
+            const session = savedMatchesDraft ? runtime?.sessions?.find((entry) => entry.id === server.id) : undefined;
+            const hasError = savedMatchesDraft && runtime?.errors?.some((error) => error.server_id === server.id);
+            const status = hasError ? "注册异常" : session?.alive ? "连接在线" : session ? "连接离线" : null;
+            return (
+              <li key={rowKeys.current[index] ?? `mcp-${index}`}>
+                <button
+                  type="button"
+                  id={`mcp-toggle-${index}`}
+                  aria-expanded={isOpen}
+                  aria-controls={`mcp-edit-${index}`}
+                  onClick={() => setExpanded(isOpen ? null : index)}
+                  className="flex min-h-14 w-full min-w-0 items-center gap-2 px-3 py-2 text-left hover:bg-pallas-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3"
+                >
+                  <TransportIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="grid min-w-0 flex-1 gap-0.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                    <span className="truncate text-sm font-semibold" title={name}>{name}</span>
+                    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                      <span>{local ? "本地进程 · stdio" : "远程 · HTTP / SSE"}</span>
+                      <span>{server.enabled_tools.length ? `指定 ${server.enabled_tools.length} 个工具` : "不限制工具名"}</span>
+                      {status ? <span className={hasError ? "text-destructive" : undefined}>{status}</span> : null}
+                    </span>
+                  </span>
+                  <ChevronDown className={`size-4 shrink-0 text-muted-foreground ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                </button>
+                <div
+                  id={`mcp-edit-${index}`}
+                  aria-labelledby={`mcp-toggle-${index}`}
+                  role="region"
+                  hidden={!isOpen}
+                  className="space-y-3 border-t bg-pallas-muted/10 p-3"
+                >
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`mcp-id-${index}`}>服务器 ID</Label>
+                      <Input
+                        id={`mcp-id-${index}`}
+                        value={server.id}
+                        onChange={(e) => updateServer(index, { id: e.target.value })}
+                        placeholder="prts"
+                        className="font-mono text-sm"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`mcp-transport-${index}`}>连接方式</Label>
+                      <Select
+                        value={server.transport}
+                        onValueChange={(value) =>
+                          updateServer(index, { transport: value === "http" ? "http" : "stdio" })
+                        }
+                      >
+                        <SelectTrigger id={`mcp-transport-${index}`} className="w-full">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="stdio">stdio（本地进程）</SelectItem>
+                          <SelectItem value="http">HTTP / SSE</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+
+                  {server.transport === "stdio" ? (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`mcp-command-${index}`}>启动命令</Label>
+                      <TagsInput
+                        id={`mcp-command-${index}`}
+                        value={server.command}
+                        onChange={(command) => updateServer(index, { command })}
+                        placeholder="逐段输入，按回车添加"
+                        variant="stacked"
+                      />
+                      <p className="text-xs text-muted-foreground">Bot 会在所在系统运行此命令。请只填写你信任的程序和参数。</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label htmlFor={`mcp-url-${index}`}>服务地址</Label>
+                      <Input
+                        id={`mcp-url-${index}`}
+                        value={server.url}
+                        onChange={(e) => updateServer(index, { url: e.target.value })}
+                        placeholder="http://127.0.0.1:8765/mcp"
+                        className="font-mono text-sm"
+                      />
+                    </div>
+                  )}
+
+                  <div className="space-y-1.5">
+                    <Label htmlFor={`mcp-tools-${index}`}>允许注册的工具名（可选）</Label>
+                    <TagsInput
+                      id={`mcp-tools-${index}`}
+                      value={server.enabled_tools}
+                      onChange={(enabled_tools) => updateServer(index, { enabled_tools })}
+                      placeholder="输入工具名，按回车添加"
+                      variant="stacked"
+                    />
+                    <p className="text-xs text-muted-foreground">留空不按工具名限制。模型最终能否调用，仍由「调用规则」决定。</p>
+                  </div>
+                  <div className="flex justify-end border-t pt-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-destructive"
+                      icon={Trash2}
+                      onClick={() => {
+                        clearSaveFeedback();
+                        rowKeys.current.splice(index, 1);
+                        setExpanded(null);
+                        setServers((prev) => prev.filter((_, i) => i !== index));
+                      }}
+                    >
+                      移除服务器
+                    </Button>
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="space-y-2 border-t pt-3">
+        <h4 className="text-sm font-medium">远程接入限制</h4>
+        <Label htmlFor="mcp-http-allowlist">HTTP / SSE 允许地址前缀</Label>
         <Input
           id="mcp-http-allowlist"
           value={allowlist}
@@ -272,101 +430,9 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
           placeholder="http://127.0.0.1:8765,http://10.0.0.2:9000"
           className="font-mono text-sm"
         />
-        <p className="text-xs text-muted-foreground">逗号分隔；仅 HTTP/SSE 传输需要。留空则拒绝所有 HTTP MCP。</p>
+        <p className="text-xs text-muted-foreground">仅限远程传输。输入可信地址前缀，以逗号分隔；留空会拒绝所有 HTTP / SSE MCP。</p>
       </div>
 
-      {!servers.length ? (
-        <p className="text-xs text-muted-foreground">尚未配置 MCP 服务器。可点「添加」接入。</p>
-      ) : (
-        <ul className="space-y-3">
-          {servers.map((server, index) => (
-            <li
-              key={`mcp-${index}`}
-              className="space-y-3 rounded-[var(--radius-control,8px)] border bg-pallas-muted/20 p-3 max-[560px]:p-2.5"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium text-muted-foreground">服务器 {index + 1}</span>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  className="text-destructive"
-                  icon={Trash2}
-                  onClick={() => {
-                    clearSaveFeedback();
-                    setServers((prev) => prev.filter((_, i) => i !== index));
-                  }}
-                >
-                  删除
-                </Button>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor={`mcp-id-${index}`}>ID</Label>
-                  <Input
-                    id={`mcp-id-${index}`}
-                    value={server.id}
-                    onChange={(e) => updateServer(index, { id: e.target.value })}
-                    placeholder="prts"
-                    className="font-mono text-sm"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label>传输</Label>
-                  <Select
-                    value={server.transport}
-                    onValueChange={(value) =>
-                      updateServer(index, { transport: value === "http" ? "http" : "stdio" })
-                    }
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="stdio">stdio（本地进程）</SelectItem>
-                      <SelectItem value="http">HTTP</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              {server.transport === "stdio" ? (
-                <div className="space-y-1.5">
-                  <Label>启动命令</Label>
-                  <TagsInput
-                    value={server.command}
-                    onChange={(command) => updateServer(index, { command })}
-                    placeholder="回车添加一段，如 uvx / prts-mcp"
-                    variant="stacked"
-                  />
-                </div>
-              ) : (
-                <div className="space-y-1.5">
-                  <Label htmlFor={`mcp-url-${index}`}>URL</Label>
-                  <Input
-                    id={`mcp-url-${index}`}
-                    value={server.url}
-                    onChange={(e) => updateServer(index, { url: e.target.value })}
-                    placeholder="http://127.0.0.1:8765/mcp"
-                    className="font-mono text-sm"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <Label>启用的工具名（可选）</Label>
-                <TagsInput
-                  value={server.enabled_tools}
-                  onChange={(enabled_tools) => updateServer(index, { enabled_tools })}
-                  placeholder="留空=全部；回车添加工具名"
-                  variant="stacked"
-                />
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

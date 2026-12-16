@@ -13,8 +13,7 @@ import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import SegTabs from "@/components/SegTabs";
 import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
-import LlmToolsTable from "@/components/ai/LlmToolsTable";
-import McpServersCard from "@/components/ai/McpServersCard";
+import AiToolsWorkspace from "./AiToolsWorkspace";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -308,20 +307,7 @@ export default function AiConfigDialogueSection() {
           </div>
         </div>
       ) : null}
-      {contentPanel === "tools" ? (
-        <div className="space-y-4">
-          <Link className="text-sm underline underline-offset-2" to={aiConfigSectionPath("dialogue", "search")}>配置联网搜索</Link>
-          <McpServersCard policy={toolsQ.data?.policy} />
-          <StateBlock
-            loading={toolsQ.isLoading}
-            error={toolsQ.error}
-            empty={!toolsQ.data?.items?.length}
-            emptyText="暂无已注册的 LLM 工具。"
-          >
-            <LlmToolsTable items={toolsQ.data?.items || []} policy={toolsQ.data?.policy} />
-          </StateBlock>
-        </div>
-      ) : null}
+      {contentPanel === "tools" && <AiToolsWorkspace loading={toolsQ.isLoading} error={toolsQ.error} data={toolsQ.data} />}
     </AiConfigSectionCard>
   );
 }

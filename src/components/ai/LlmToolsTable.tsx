@@ -2,7 +2,8 @@ import { Fragment, useMemo, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Eye, Pencil, Save } from "lucide-react";
 import { patchLlmToolOverride, previewLlmToolIntent } from "@/api/console";
-import type { LlmToolCatalogItem, LlmToolCatalogPolicy, LlmToolOverridePatch } from "@/api/pallasTypes";
+import type { LlmToolCatalogItem, LlmToolOverridePatch } from "@/api/pallasTypes";
+import SegTabs from "@/components/SegTabs";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,34 +86,7 @@ function SourceBadge({ source }: { source?: string }) {
   return <Badge variant={key === "builtin" ? "secondary" : "outline"}>{labelOf(SOURCE_LABEL, key)}</Badge>;
 }
 
-function PolicySummary({ policy }: { policy?: LlmToolCatalogPolicy | null }) {
-  if (!policy) return null;
-  const mcpRegistered = Number(policy.mcp?.registered_count || 0);
-  const mcpErrors = policy.mcp?.errors?.length || 0;
-  const bits = [
-    policy.tools_enabled ? "工具已启用" : "工具已关闭",
-    policy.selective_enabled ? "按意图筛选" : "全量暴露",
-    `最多 ${policy.max_rounds ?? "—"} 轮`,
-    policy.arknights_kb_enabled ? "方舟知识库开" : "方舟知识库关",
-    mcpRegistered || mcpErrors ? `MCP 工具 ${mcpRegistered}${mcpErrors ? `（失败 ${mcpErrors}）` : ""}` : null,
-  ].filter(Boolean);
-  if ((policy.blacklist || []).length) {
-    bits.push(`黑名单 ${policy.blacklist!.length} 项`);
-  }
-  return (
-    <p className="text-xs leading-relaxed text-muted-foreground">
-      {bits.join(" · ")}
-      <span className="mt-1 block">
-        策略开关在「对话 · 策略」修改；MCP 服务器在本页上方配置。下方可预览口语会带上哪些工具，也可覆盖单工具的触发说法。
-      </span>
-      <span className="mt-1 block">
-        「相关即带」：话题沾边就把工具交给模型；「触发才带」：平时不带，只有说到触发说法（或模型主动找工具）后才出现，更省上下文。
-      </span>
-    </p>
-  );
-}
-
-function IntentPreviewBox() {
+export function IntentPreviewBox() {
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
   const mutation = useMutation({
@@ -126,12 +100,13 @@ function IntentPreviewBox() {
 
   return (
     <div className="space-y-2 rounded-[var(--radius-control,8px)] border p-3">
-      <div className="text-sm font-medium">口语选型预览</div>
+      <div className="text-sm font-medium">工具匹配预览</div><p className="text-xs text-muted-foreground">只查看这句话可能匹配哪些工具，不会运行工具，也不等于授权。</p>
       <div className="flex flex-col gap-2 min-[561px]:flex-row min-[561px]:items-center">
         <Input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="例如：放首铁花飞 / 来杯酒 / 怎么用"
+          aria-label="输入要检查的消息"
+          placeholder="例如：怎么查活动时间？"
           className="h-8 text-xs min-[561px]:flex-1"
           onKeyDown={(e) => {
             if (e.key === "Enter" && text.trim()) mutation.mutate(text.trim());
@@ -275,13 +250,13 @@ function ToolOverrideEditor({
 
 export default function LlmToolsTable({
   items,
-  policy,
 }: {
   items: Array<Record<string, unknown> | LlmToolCatalogItem>;
-  policy?: LlmToolCatalogPolicy | null;
 }) {
   const queryClient = useQueryClient();
-  const rows = useMemo(() => items.map(asTool).filter((row) => row.name), [items]);
+  const allRows = useMemo(() => items.map(asTool).filter((row) => row.name), [items]);
+  const [source, setSource] = useState("all");
+  const rows = allRows.filter((row) => source === "all" || row.source === source);
   const eligibleCount = rows.filter((row) => row.eligible).length;
   const [editing, setEditing] = useState<string | null>(null);
 
@@ -292,19 +267,20 @@ export default function LlmToolsTable({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SegTabs size="toolbar" tone="inset" ariaLabel="工具来源" value={source} onValueChange={setSource}
+          options={[{value:"all",label:"全部"}, {value:"builtin",label:"内置"}, {value:"plugin_command",label:"插件命令"}, {value:"mcp",label:"外部 MCP"}]} />
         <div className="text-sm text-muted-foreground">
-          共 <span className="tabular-nums text-pallas-foreground">{rows.length}</span> 个已注册工具
+          共 <span className="tabular-nums text-pallas-foreground">{rows.length}</span> 个工具
           {rows.length ? (
             <>
-              ，其中 <span className="tabular-nums text-pallas-foreground">{eligibleCount}</span> 个当前可调用
+              ，其中 <span className="tabular-nums text-pallas-foreground">{eligibleCount}</span> 个符合当前配置
             </>
           ) : null}
         </div>
-        <PolicySummary policy={policy} />
       </div>
-
-      <IntentPreviewBox />
+      <p className="text-xs text-muted-foreground">这里显示注册和配置状态。是否能在具体对话中调用，还取决于当轮内容、权限和确认规则。</p>
+      {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源暂无已注册工具。</p>}
 
       <ul className="hidden max-[560px]:flex max-[560px]:flex-col max-[560px]:gap-2.5" aria-label="工具列表">
         {rows.map((row) => (
