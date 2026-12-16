@@ -18,6 +18,12 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
   const location = useLocation();
   const learning = kind === "learning";
   const memoryView = memoryViewFromSearch(location.search);
+  const settingsSearch = new URLSearchParams({ panel: "memory" });
+  const currentSearch = new URLSearchParams(location.search);
+  for (const key of ["bot", "group"]) {
+    const value = currentSearch.get(key);
+    if (value) settingsSearch.set(key, value);
+  }
   const Icon = learning ? GraduationCap : Brain;
   return (
     <AiGovernanceScope>
@@ -48,7 +54,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
                     className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">{label}</Link>
                 ))}
               </nav>
-              <Link to="/ai/config/dialogue?panel=memory"
+              <Link to={`/ai/config/dialogue?${settingsSearch.toString()}`}
                 className="console-route-link ai-memory-view-row__settings inline-flex min-h-8 items-center px-2 text-xs">
                 记忆与向量设置
               </Link>

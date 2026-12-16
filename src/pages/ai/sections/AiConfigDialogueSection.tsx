@@ -23,6 +23,7 @@ import {
   LLM_WEB_SEARCH_KEYS,
 } from "@/config/configFieldLabels";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
+import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 
@@ -224,7 +225,7 @@ export default function AiConfigDialogueSection() {
       ) : null}
       {contentPanel === "memory" ? (
         <div className="space-y-4">
-          <AiEmbeddingStatusCard />
+          <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
           <AiLlmFieldPanel
             icon={Brain}
             title="记忆检索与维护"

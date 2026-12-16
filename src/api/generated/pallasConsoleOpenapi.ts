@@ -8163,9 +8163,9 @@ export interface components {
         /** _LlmEmbeddingBackfillBody */
         _LlmEmbeddingBackfillBody: {
             /** Bot Id */
-            bot_id?: number | null;
+            bot_id: number;
             /** Group Id */
-            group_id?: number | null;
+            group_id: number;
             /**
              * Limit
              * @default 128
@@ -16836,9 +16836,9 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: {
+        requestBody: {
             content: {
-                "application/json": components["schemas"]["_LlmEmbeddingBackfillBody"] | null;
+                "application/json": components["schemas"]["_LlmEmbeddingBackfillBody"];
             };
         };
         responses: {

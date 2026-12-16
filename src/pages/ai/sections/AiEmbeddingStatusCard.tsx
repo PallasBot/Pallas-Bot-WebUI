@@ -3,9 +3,16 @@ import { Activity, CircleAlert } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import type { LlmEmbeddingStatus } from "@/api/pallasTypes";
 import { fetchLlmEmbeddingStatus, postLlmEmbeddingBackfill, postLlmEmbeddingProbe } from "@/api/consoleApi";
+import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
+import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import { pushConsoleToast } from "@/utils/consoleToast";
+
+const BACKFILL_BATCH = 32;
+
+type BackfillScope = { botId: number; groupId: number };
 
 const PROVIDER_LABEL: Record<string, string> = {
   stub: "占位向量",
@@ -22,6 +29,8 @@ function canUseSemanticVectors(data: LlmEmbeddingStatus | undefined): boolean {
 
 export default function AiEmbeddingStatusCard() {
   const qc = useQueryClient();
+  const { scope } = useAiGovernanceScope();
+  const { confirm, confirmDialog } = useConsoleConfirm();
   const statusQ = useQuery({
     queryKey: ["llm-embedding-status"],
     queryFn: fetchLlmEmbeddingStatus,
@@ -39,15 +48,17 @@ export default function AiEmbeddingStatusCard() {
   });
 
   const backfill = useMutation({
-    mutationFn: () => postLlmEmbeddingBackfill({ limit: 128 }),
-    onSuccess: (data) => {
+    mutationFn: (target: BackfillScope) => postLlmEmbeddingBackfill({
+      ...target, limit: BACKFILL_BATCH, batchSize: BACKFILL_BATCH,
+    }),
+    onSuccess: (data, target) => {
       if (!data.available) {
         pushConsoleToast(data.reason || "当前未启用语义检索，无需回填向量", "err");
         return;
       }
       const errorSuffix = data.error ? `；${data.error}` : "";
       pushConsoleToast(
-        `已回填 ${data.updated} 条记忆向量，剩余 ${data.remaining} 条${errorSuffix}`,
+        `群 ${target.groupId}：已回填 ${data.updated} 条，剩余 ${data.remaining} 条${errorSuffix}`,
         data.error ? "err" : "ok",
       );
       void qc.invalidateQueries({ queryKey: ["llm-embedding-status"] });
@@ -58,6 +69,25 @@ export default function AiEmbeddingStatusCard() {
   const data = statusQ.data;
   const provider = data?.embedding_provider;
   const ready = canUseSemanticVectors(data);
+  const selectedScope = scope?.groupId != null ? { botId: scope.botId, groupId: scope.groupId } : null;
+  const currentResult = backfill.variables?.botId === selectedScope?.botId
+    && backfill.variables?.groupId === selectedScope?.groupId
+    && backfill.data?.available ? backfill.data : null;
+  const remote = provider === "openai";
+  const destination = data?.endpoint_provider_id
+    ? `远程向量服务（${data.endpoint_provider_id}）`
+    : "当前配置的远程向量服务";
+  const startBackfill = async () => {
+    if (!selectedScope || !ready || backfill.isPending || probe.isPending) return;
+    const accepted = await confirm({
+      title: "回填所选群的记忆向量",
+      subtitle: `Bot ${selectedScope.botId} · 群 ${selectedScope.groupId}，本次最多处理 ${BACKFILL_BATCH} 条历史记忆。`,
+      ...(remote ? { warnings: [`会将记忆内容发往${destination}计算向量，可能产生费用。`] } : {}),
+      confirmLabel: "开始回填",
+      confirmVariant: "default",
+    });
+    if (accepted) backfill.mutate(selectedScope);
+  };
   const probeSucceeded = ready && data?.probe_ok === true;
   const state = probeSucceeded ? "向量测试成功"
     : ready ? "语义检索已配置" : "语义检索暂不可用";
@@ -72,7 +102,7 @@ export default function AiEmbeddingStatusCard() {
           : "无法生成语义向量时，仍可用关键词匹配记忆。";
 
   return (
-    <section aria-label="向量状态" className="min-w-0 space-y-2 rounded-pallas-lg border border-pallas-border px-3 py-3 sm:px-4">
+    <section aria-label="向量状态" className="min-w-0 space-y-3 rounded-pallas-lg border border-pallas-border px-3 py-3 sm:px-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Activity className="size-4" aria-hidden />向量状态</h2>
@@ -82,12 +112,8 @@ export default function AiEmbeddingStatusCard() {
           <Button size="sm" variant="outline" disabled={probe.isPending || backfill.isPending || statusQ.isLoading} onClick={() => probe.mutate()}>
             {probe.isPending ? "测试中…" : "测试向量"}
           </Button>
-          <Button size="sm" variant="outline" disabled={!ready || backfill.isPending || statusQ.isLoading} onClick={() => backfill.mutate()}>
-            {backfill.isPending ? "回填中…" : "回填记忆向量"}
-          </Button>
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">回填会为缺失或模型不一致的历史记忆补写向量，每次最多处理 128 条；尚未补写的记忆仍会按关键词匹配。</p>
       <StateBlock loading={statusQ.isLoading} error={statusQ.error} empty={!data} emptyText="当前 Bot 未返回向量状态。">
         <p role="status" className={ready ? "text-sm font-medium" : "flex items-center gap-1.5 text-sm font-medium text-amber-700 dark:text-amber-400"}>
           {!ready && <CircleAlert className="size-4 shrink-0" aria-hidden />}{state}
@@ -101,6 +127,34 @@ export default function AiEmbeddingStatusCard() {
         {!ready && <p className="text-xs text-muted-foreground">{hint}</p>}
         {data?.embedding_error && <details className="min-w-0 text-xs text-muted-foreground"><summary className="cursor-pointer">查看错误详情</summary><p className="mt-1 break-all">{data.embedding_error}</p></details>}
       </StateBlock>
+      <div className="space-y-2 border-t border-pallas-border pt-3">
+        <div>
+          <h3 className="text-sm font-medium">补齐历史记忆向量</h3>
+          <p className="mt-1 text-xs text-muted-foreground">
+            只处理所选 Bot 和群内缺失或模型不匹配的向量。不修改原有记忆，每次最多 {BACKFILL_BATCH} 条。
+          </p>
+        </div>
+        <fieldset disabled={backfill.isPending} className="min-w-0">
+          <legend className="sr-only">回填范围</legend>
+          <div className="flex flex-wrap items-center gap-2">
+            <AiGovernanceScopeFields />
+            <Button type="button" size="sm" variant="outline"
+              disabled={!ready || !selectedScope || backfill.isPending || probe.isPending || statusQ.isLoading}
+              onClick={() => void startBackfill()}>
+              {backfill.isPending ? "回填中…" : currentResult?.remaining ? "回填下一批" : "回填所选群"}
+            </Button>
+          </div>
+        </fieldset>
+        {!selectedScope ? <p className="text-xs text-muted-foreground">先选 Bot 和群，再开始回填。</p> : null}
+        {remote ? <p className="text-xs text-muted-foreground">回填会把历史记忆发往{destination}，可能计费。</p> : null}
+        {currentResult && !backfill.isPending ? (
+          <p role="status" className="text-xs text-muted-foreground">
+            本批已回填 {currentResult.updated} 条，剩余 {currentResult.remaining} 条。
+            {currentResult.error ? ` ${currentResult.error}。` : ""}
+          </p>
+        ) : null}
+      </div>
+      {confirmDialog}
     </section>
   );
 }

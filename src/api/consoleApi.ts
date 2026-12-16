@@ -2328,18 +2328,18 @@ export async function postLlmEmbeddingProbe(text = "ping"): Promise<LlmEmbedding
 }
 
 export async function postLlmEmbeddingBackfill(body: {
-  botId?: number | null;
-  groupId?: number | null;
+  botId: number;
+  groupId: number;
   limit?: number;
   batchSize?: number;
-} = {}): Promise<LlmEmbeddingBackfillData> {
+}): Promise<LlmEmbeddingBackfillData> {
   return (await consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/common-config/llm/embedding-status/backfill"]["post"]
   >(
     "/common-config/llm/embedding-status/backfill",
     {
-      ...(body.botId != null ? { bot_id: body.botId } : {}),
-      ...(body.groupId != null ? { group_id: body.groupId } : {}),
+      bot_id: body.botId,
+      group_id: body.groupId,
       limit: body.limit ?? 128,
       batch_size: body.batchSize ?? 24,
     },
