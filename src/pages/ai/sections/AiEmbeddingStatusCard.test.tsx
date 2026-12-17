@@ -43,6 +43,14 @@ describe("memory embedding backfill scope", () => {
     api.backfill.mockResolvedValue({ available: true, updated: 32, remaining: 4 });
   });
 
+  it("shows the local model preparation step without Redis setup", async () => {
+    api.status.mockResolvedValue({ embedding_provider: "local", local_dependency_ready: true,
+      embed_aux_running: true, local_stage: "preparing", semantic_available: false });
+    setup("");
+    expect(await screen.findByText(/正在准备本地模型/)).not.toBeNull();
+    expect(screen.queryByText(/Redis/)).toBeNull();
+  });
+
   it("requires a valid group and Bot before allowing backfill", async () => {
     setup("&bot=100&group=0");
     expect(await screen.findByText("语义检索已配置")).not.toBeNull();

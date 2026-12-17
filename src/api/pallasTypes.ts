@@ -957,7 +957,8 @@ export interface LlmModelAdminStatus {
 
 /** Embedding 提供方诊断（common-config/llm/embedding-status）。 */
 export interface LlmEmbeddingStatus {
-  redis_embed_available?: boolean;
+  local_stage?: "missing" | "stopped" | "preparing" | "failed" | "restart" | "ready" | null;
+  probe_match?: string | null;
   embed_aux_running?: boolean;
   embedding_provider: string;
   embedding_kind?: string;

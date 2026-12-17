@@ -79,8 +79,8 @@ const SEARCH_SERVICE_GROUPS = [
 
 const MEMORY_DETAIL_KEYS = LLM_MEMORY_DETAIL_KEYS.filter((key) => key !== "llm_embedding_api_backends");
 const MEMORY_FIELD_GROUPS = [
-  { id: "vector", title: "向量接入", description: "用意思相近的词查找记忆，不必字面完全一样。纯关键词检索不需要向量服务；远程向量目前只请求一条线路。未单独指定时可能沿用对话网关；失败时记忆检索可回到关键词，不会自动换备用线路。", fields: ["llm_embedding_provider", "llm_embedding_model", "llm_embedding_provider_id", "llm_embedding_base_url", "llm_embedding_api_key"] },
-  { id: "retrieve", title: "记忆怎么查", description: "选择关键词、语义或混合检索方式，并限制带入回复的记忆条数。", fields: ["llm_vector_retrieve", "llm_memory_rag_top_k"] },
+  { id: "vector", title: "检索方式", description: "同时用于记忆和知识库。语义服务不可用时，仍可按关键词查找。", fields: ["llm_embedding_provider", "llm_embedding_model", "llm_embedding_provider_id", "llm_embedding_base_url", "llm_embedding_api_key"] },
+  { id: "retrieve", title: "检索细节", description: "使用语义检索时，建议保留关键词匹配。", fields: ["llm_vector_retrieve", "llm_memory_rag_top_k"] },
   { id: "retain", title: "记忆怎么存", description: "控制每群保留多少记忆、单条长度，以及自动沉淀与群事件摘要。", fields: ["llm_memory_max_per_group", "llm_memory_content_max_len", "llm_memory_auto_episode_enabled", "llm_memory_auto_episode_summary_enabled", "llm_memory_auto_episode_cooldown_sec", "llm_memory_auto_episode_daily_budget"] },
   { id: "auto", title: "自动提炼", description: "自动提炼 IP 知识与群友长期偏好。会额外调用模型，预算项用于控制每日费用。", fields: ["llm_memory_auto_ip_enabled", "llm_memory_auto_ip_cooldown_sec", "llm_memory_auto_ip_daily_budget", "llm_memory_auto_person_facts_enabled", "llm_memory_auto_person_facts_cooldown_sec", "llm_memory_auto_person_facts_daily_budget"] },
   { id: "graph", title: "人物与关系", description: "控制图谱抽取与检索、关系备注与好感度。自动抽取可能额外调用模型。", fields: ["llm_memory_graph_extract_enabled", "llm_memory_graph_extract_on_write", "llm_memory_graph_extract_daily_budget", "llm_memory_graph_retrieve_enabled", "llm_memory_hiergraph_max_layers", "llm_relationship_notes_enabled", "llm_relationship_affinity_enabled", "llm_relationship_affinity_ambient_enabled"] },

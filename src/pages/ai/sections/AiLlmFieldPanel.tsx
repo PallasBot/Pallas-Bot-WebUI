@@ -31,12 +31,13 @@ function boolFromField(value: string | undefined): boolean {
 }
 
 /** Embedding 线路仅远程（openai / 自动且模型非 stub）需要。 */
-function embeddingRemoteGatewayNeeded(values: Record<string, string>): boolean {
+function retrievalMode(values: Record<string, string>) {
   const provider = String(values.llm_embedding_provider ?? "").trim().toLowerCase();
-  if (provider === "openai") return true;
-  if (provider === "stub" || provider === "local") return false;
+  if (provider === "openai" || provider === "openai_compatible") return "openai";
+  if (provider === "local" || provider === "fastembed") return "local";
+  if (provider === "stub") return "stub";
   const model = String(values.llm_embedding_model ?? "stub").trim().toLowerCase();
-  return Boolean(model && model !== "stub");
+  return model && model !== "stub" ? "openai" : "stub";
 }
 
 const EMBEDDING_GATEWAY_ONLY_KEYS = new Set([
@@ -179,10 +180,8 @@ export default function AiLlmFieldPanel({
   );
   useDraftProtection(dirty, shouldBlockNavigation);
   const masterOn = masterKey ? boolFromField(fieldValues[masterKey]) : true;
-  const showEmbeddingGateway = useMemo(
-    () => embeddingRemoteGatewayNeeded(fieldValues),
-    [fieldValues],
-  );
+  const retrieval = retrievalMode(fieldValues);
+  const showEmbeddingGateway = retrieval === "openai";
 
   const gatewayWidgets = useMemo(() => {
     if (!showEmbeddingGateway) return [];
@@ -294,15 +293,59 @@ export default function AiLlmFieldPanel({
     return () => onSaveState(null);
   }, [onSaveState]);
 
+  function chooseRetrieval(mode: string) {
+    const saved = JSON.parse(baseline || "{}") as Record<string, string>;
+    if (mode === retrievalMode(saved)) {
+      for (const key of ["llm_embedding_provider", "llm_embedding_model", "llm_vector_retrieve"]) {
+        setFieldValue(key, saved[key] ?? "");
+      }
+      return;
+    }
+    setFieldValue("llm_embedding_provider", mode);
+    setFieldValue("llm_embedding_model", mode === "local" ? "BAAI/bge-small-zh-v1.5" : mode === "openai" ? "text-embedding-3-small" : "stub");
+    setFieldValue("llm_vector_retrieve", mode === "stub" ? "keyword" : "hybrid");
+  }
+
   function renderField(field: PluginConfigField) {
-    return (
+    if (field.name === "llm_embedding_provider") {
+      return (
+        <fieldset key={field.name} className="col-span-full min-w-0 space-y-2">
+          <legend className="sr-only">检索方式</legend>
+          {[
+            ["stub", "仅关键词", "按原文查找，无需安装模型。"],
+            ["local", "本地语义检索", "在本机按意思查找，记忆不会发往远程向量服务。"],
+            ["openai", "远程语义检索", "使用兼容 OpenAI 的服务。记忆会发送到所选线路，可能计费。"],
+          ].map(([mode, label, hint]) => (
+            <label key={mode} className="flex cursor-pointer items-start gap-2 py-1 text-sm">
+              <input type="radio" name="memory-retrieval" className="mt-1 shrink-0" checked={retrieval === mode}
+                onChange={() => chooseRetrieval(mode)} />
+              <span>{label}<span className="block text-xs leading-5 text-muted-foreground">{hint}</span></span>
+            </label>
+          ))}
+          {retrieval === "local" && <p className="break-words text-xs leading-5 text-muted-foreground">
+            默认使用 BGE 中文小模型。首次使用请在项目目录执行 <code>uv sync --inexact --extra embedding-local</code>，保存后重启 Bot，等待模型下载完成，再点「测试检索」。
+          </p>}
+          {retrieval === "openai" && <p className="text-xs text-muted-foreground">未指定线路时可能沿用对话网关。请确认线路支持向量模型。</p>}
+        </fieldset>
+      );
+    }
+    const embeddingModel = field.name === "llm_embedding_model";
+    if (retrieval === "stub" && (embeddingModel || field.name === "llm_vector_retrieve")) return null;
+    const value = fieldValues[field.name] ?? "";
+    const control = (
       <PluginConfigFieldShell
         key={field.name}
         field={fieldCopy?.[field.name] ? { ...field, ...fieldCopy[field.name] } : field}
-        modelValue={fieldValues[field.name] ?? ""}
+        modelValue={embeddingModel && (!value || value === "stub")
+          ? retrieval === "local" ? "BAAI/bge-small-zh-v1.5" : "text-embedding-3-small" : value}
         onValueChange={(value) => setFieldValue(field.name, value)}
       />
     );
+    if (!embeddingModel || retrieval !== "local") return control;
+    return <details key={field.name} className="col-span-full min-w-0">
+      <summary className="cursor-pointer break-all text-sm">高级设置 · {value && value !== "stub" ? value : "BAAI/bge-small-zh-v1.5"}</summary>
+      {control}
+    </details>;
   }
 
   const gateways = gatewayWidgets.map((widget) => (
