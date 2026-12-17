@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { SlidersHorizontal } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 type ConfigSectionHeadingProps = {
@@ -30,15 +31,15 @@ export default function ConfigSectionHeading({
   }
   return (
     <header
-      className={cn("min-w-0 space-y-1.5", onHeaderClick && "cursor-pointer select-none", className)}
+      className={cn("config-section-heading min-w-0 space-y-1.5", onHeaderClick && "cursor-pointer select-none", className)}
       onClick={onHeaderClick ? handleHeaderClick : undefined}
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <Heading id={id} className="min-w-0 shrink rounded-[4px] bg-[var(--primary)] px-2 py-0.5 text-sm font-semibold leading-5 text-[var(--primary-foreground)] [overflow-wrap:anywhere]">
+        <Heading id={id} className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+          <SlidersHorizontal className="size-4 shrink-0" aria-hidden />
           {title}
         </Heading>
-        <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-pallas-border" />
-        {trailing ? <div className="shrink-0">{trailing}</div> : null}
+        {trailing ? <div className="ml-auto shrink-0">{trailing}</div> : null}
       </div>
       {description ? <p className="text-xs leading-5 text-muted-foreground">{description}</p> : null}
     </header>

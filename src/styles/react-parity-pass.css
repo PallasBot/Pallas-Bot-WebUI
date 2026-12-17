@@ -218,20 +218,14 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
 
 .plugin-config-group-card__hero-icon {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
   flex-shrink: 0;
-  border-radius: var(--radius-control, 12px);
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
+  color: var(--text);
 }
 
 .plugin-config-group-card__hero-icon-svg {
   width: 18px;
   height: 18px;
-  stroke-width: 2.25;
+  stroke-width: 1.8;
 }
 
 .plugin-config-group-card__title {
@@ -246,6 +240,26 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   font-size: 12px;
   font-weight: 400;
   color: var(--text-muted);
+}
+
+:is(.plugin-config-dialog, .ai-config-form-page) section:has(> .config-section-heading) + section:has(> .config-section-heading) {
+  border-top: 1px solid var(--border);
+  padding-top: 1rem;
+}
+
+:is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading :is(h3, h4) {
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+:is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading > p {
+  padding-inline-start: 1.5rem;
+}
+
+@media (width > 560px) {
+  :is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading ~ div {
+    padding-inline-start: 1.5rem;
+  }
 }
 
 .plugin-config-form-grid {
@@ -266,10 +280,6 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
     padding: 14px 12px 14px;
   }
 
-  .plugin-config-group-card__hero-icon {
-    width: 32px;
-    height: 32px;
-  }
 }
 
 /* 字段：扁平标签行，不再套厚字段卡 */
@@ -299,20 +309,14 @@ html[data-theme="light"] .plugin-config-form-item {
 
 .plugin-config-form-item__label-icon {
   display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
   flex-shrink: 0;
-  border-radius: 6px;
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
-  color: var(--accent);
+  color: var(--text);
 }
 
 .plugin-config-form-item__label-icon-svg {
-  width: 12px;
-  height: 12px;
-  stroke-width: 2.4;
+  width: 14px;
+  height: 14px;
+  stroke-width: 1.8;
 }
 
 .plugin-config-form-grid > .ui-field .ui-field__label,
@@ -323,7 +327,7 @@ html[data-theme="light"] .plugin-config-form-item {
 
 .plugin-config-form-grid > .ui-field .ui-field__label-text,
 .plugin-config-form-item .ui-field__label-text {
-  color: var(--text);
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: 500;
 }
@@ -349,6 +353,7 @@ html[data-theme="light"] .plugin-config-form-item {
 }
 
 .plugin-config-form-item__help-btn {
+  border: 1px solid currentColor;
   opacity: 0.4;
   color: var(--text-dim, var(--text-muted));
   background: transparent;
@@ -732,7 +737,7 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
 }
 
 .plugin-governance-panel__group-title {
-  font-size: 1.125rem;
+  font-size: 0.875rem;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--text);
@@ -745,13 +750,17 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   color: var(--text-muted);
 }
 
-.plugin-governance-panel--dialog .plugin-governance-panel__switches {
-  gap: 0;
+.plugin-governance-panel .plugin-governance-panel__switches {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
 }
 
-.plugin-governance-panel--dialog .plugin-runtime-switch--plain {
+.plugin-governance-panel__switches .plugin-runtime-switch--plain {
   gap: 4px;
-  padding: 12px 0;
+  padding: 0;
+  margin: 0;
+  border: 0;
 }
 
 .plugin-governance-panel--dialog .plugin-runtime-switch__title {
@@ -835,13 +844,13 @@ html[data-theme="light"] .plugin-governance-panel__cmd-row select {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
+.plugin-governance-panel__columns,
 .plugin-governance-panel__cmd-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(7.5rem, 10rem);
+  grid-template-columns: minmax(0, 1fr) 10rem 7rem;
   align-items: center;
   column-gap: 12px;
-  gap: 0 12px;
-  padding: 12px 0;
+  padding: 8px 0;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 62%, transparent);
 }
 
@@ -866,13 +875,21 @@ html[data-theme="light"] .plugin-governance-panel__cmd-row select {
     border-radius: 14px;
   }
 
-  .plugin-governance-panel__cmd-row,
-  .plugin-governance-panel__cmd-row--limits {
-    grid-template-columns: minmax(0, 1fr) minmax(6.75rem, 8.5rem);
+  .plugin-governance-panel .plugin-governance-panel__switches {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .plugin-governance-panel__cmd-row--limits {
-    grid-template-columns: minmax(0, 1fr) 6.5rem;
+  .plugin-governance-panel__columns {
+    display: none;
+  }
+
+  .plugin-governance-panel__cmd-row {
+    grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 36%);
+    row-gap: 6px;
+  }
+
+  .plugin-governance-panel__cmd-text {
+    grid-column: 1 / -1;
   }
 
   .plugin-governance-panel__add-row {

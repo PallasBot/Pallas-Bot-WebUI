@@ -4017,6 +4017,10 @@ html[data-layout="hub"][data-surface="solid"] .seg-tabs--accent.seg-tabs--inset[
   box-shadow: none;
 }
 
+html[data-layout="hub"][data-theme="light"][data-surface="solid"] .seg-tabs--accent.seg-tabs--inset[role="tablist"] {
+  background: #F4F4F5;
+}
+
 html[data-layout="hub"][data-surface="glass"] .seg-tabs--accent.seg-tabs--inset[role="tablist"] {
   border-color: var(--surface-edge-glass, var(--border));
   background: color-mix(in srgb, var(--surface-glass-fill) 98%, var(--foreground) 2%);
