@@ -63,14 +63,14 @@ function AiLegacyGovernanceRedirect({ people = false }: { people?: boolean }) {
     params.set("view", "people");
   }
   const pathname = tab === "people" || tab === "memory" ? "/ai/memory" : tab === "style" ? "/ai/learning" : "/ai/diagnostics";
-  return <Navigate to={{ pathname, search: params.toString() }} replace />;
+  return <Navigate to={{ pathname, search: params.toString(), hash: location.hash }} state={location.state} replace />;
 }
 
 function AiLegacyLearningRedirect() {
-  const { search } = useLocation();
-  const params = new URLSearchParams(search);
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
   params.delete("tab");
-  return <Navigate to={{ pathname: "/ai/learning", search: params.toString() }} replace />;
+  return <Navigate to={{ pathname: "/ai/learning", search: params.toString(), hash: location.hash }} state={location.state} replace />;
 }
 
 export default function App() {

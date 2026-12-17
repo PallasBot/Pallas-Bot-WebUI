@@ -90,3 +90,14 @@ it("keeps a bookmarked group persona URL intact", async () => {
   expect(screenLocation.textContent).toBe("?bot=10001&group=20002&scene=group_chat");
   expect(router.state.historyAction).toBe("POP");
 });
+
+it.each([
+  ["/ai/governance?tab=memory&bot=42&group=99#records", "/ai/memory", "#records"],
+  ["/ai/persona?bot=42&group=99#sample", "/ai/learning", "#sample"],
+])("preserves anchor and scope through legacy route %s", async (from, pathname, hash) => {
+  const router = renderApp(from);
+  await waitFor(() => expect(router.state.location.pathname).toBe(pathname));
+  expect(router.state.location.hash).toBe(hash);
+  expect(new URLSearchParams(router.state.location.search).get("bot")).toBe("42");
+  expect(new URLSearchParams(router.state.location.search).get("group")).toBe("99");
+});
