@@ -1,35 +1,52 @@
-import { useState } from "react";
-import { ArrowUpRight, ListChecks, Server, Shield } from "lucide-react";
-import { Link } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { ListChecks, Search, Server, Shield } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import type { LlmToolCatalogData } from "@/api/console";
 import LlmToolsTable, { IntentPreviewBox } from "@/components/ai/LlmToolsTable";
 import McpServersCard from "@/components/ai/McpServersCard";
 import StateBlock from "@/components/StateBlock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { aiConfigSectionPath } from "@/config/aiConfigSections";
+import AiSearchSettings from "@/pages/ai/sections/AiSearchSettings";
 import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 
 const SECTIONS = [
   { key: "catalog", label: "工具目录", icon: ListChecks },
-  { key: "mcp", label: "MCP 服务器", icon: Server },
   { key: "policy", label: "调用规则", icon: Shield },
+  { key: "mcp", label: "MCP 服务器", icon: Server },
+  { key: "search", label: "联网搜索", icon: Search },
 ] as const;
-const linkStyle = "console-route-link inline-flex min-h-8 items-center gap-1 rounded-pallas-sm px-2 text-sm";
+
+type SectionKey = (typeof SECTIONS)[number]["key"];
+
+function isSectionKey(value: string | null): value is SectionKey {
+  return SECTIONS.some((section) => section.key === value);
+}
 
 export default function AiToolsWorkspace({ data, loading, error }: {
   data?: LlmToolCatalogData;
   loading: boolean;
   error: unknown;
 }) {
-  const [tab, setTab] = useState("catalog");
-  const [hasOpenedMcp, setHasOpenedMcp] = useState(false);
+  const [params] = useSearchParams();
+  const requested = params.get("tab") ?? params.get("panel");
+  const initialTab: SectionKey = isSectionKey(requested) ? requested : "catalog";
+  const [tab, setTab] = useState<SectionKey>(initialTab);
+  const [hasOpenedMcp, setHasOpenedMcp] = useState(initialTab === "mcp");
   const policy = data?.policy;
+
+  useEffect(() => {
+    if (!isSectionKey(requested)) return;
+    setTab(requested);
+    if (requested === "mcp") setHasOpenedMcp(true);
+  }, [requested]);
+
   return (
     <Tabs value={tab} onValueChange={(next) => {
-      setTab(next);
-      if (next === "mcp") setHasOpenedMcp(true);
+      const key = next as SectionKey;
+      setTab(key);
+      if (key === "mcp") setHasOpenedMcp(true);
     }} className="min-w-0 space-y-3">
-      <TabsList aria-label="工具与 MCP 分区" className="seg-tabs--accent h-auto gap-0.5 max-[560px]:w-full">
+      <TabsList aria-label="工具与联网分区" className="seg-tabs--accent h-auto gap-0.5 max-[560px]:w-full">
         {SECTIONS.map(({ key, label, icon: Icon }) => (
           <TabsTrigger key={key} value={key} className="gap-1.5 max-[560px]:flex-1 max-[560px]:px-2">
             <Icon className="hidden size-4 min-[561px]:block" aria-hidden />{label}
@@ -49,8 +66,15 @@ export default function AiToolsWorkspace({ data, loading, error }: {
         <p className="text-xs text-muted-foreground">
           这是 Bot 的全局策略，不代表任何群、身份或工具都被授权；工具目录的单项覆盖仍独立生效。
         </p>
-        <Link to={aiConfigSectionPath("dialogue", "search")} className={linkStyle}>联网搜索设置 <ArrowUpRight className="size-3.5" aria-hidden /></Link>
         <IntentPreviewBox />
+      </TabsContent>
+      <TabsContent
+        value="search"
+        forceMount
+        hidden={tab !== "search"}
+        className="data-[state=inactive]:hidden"
+      >
+        <AiSearchSettings />
       </TabsContent>
     </Tabs>
   );

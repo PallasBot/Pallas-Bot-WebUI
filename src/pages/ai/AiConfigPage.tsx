@@ -2,18 +2,14 @@ import { useEffect, useMemo } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Activity,
   BookOpen,
   Bot,
   Brain,
   Database,
   Gauge,
-  GraduationCap,
   ListChecks,
   MessagesSquare,
-  Mic,
   RefreshCw,
-  Search,
   Server,
   Settings2,
   SlidersHorizontal,
@@ -29,6 +25,7 @@ import {
   type PluginConfigField,
 } from "@/api/console";
 import { AiConfigChromeProvider, useAiConfigChromeSlots } from "@/components/ai/AiConfigChromeContext";
+import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import AiConfigCard from "@/components/ai/AiConfigCard";
 import AiConfigSidebar, { type AiConfigNavItem } from "@/components/ai/AiConfigSidebar";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
@@ -40,49 +37,48 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import AiToolsWorkspace from "@/pages/ai/sections/AiToolsWorkspace";
+import AiChatBudgetUsage from "@/pages/ai/sections/AiChatBudgetUsage";
 import AiConfigPersonaSection from "@/pages/ai/sections/AiConfigPersonaSection";
 import AiConfigProviderSection from "@/pages/ai/sections/AiConfigProviderSection";
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
 import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
-import { pushConsoleToast } from "@/utils/consoleToast";
-import AiChatBudgetUsage from "@/pages/ai/sections/AiChatBudgetUsage";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
+import { pushConsoleToast } from "@/utils/consoleToast";
 
 const SECTION_ITEMS: readonly AiConfigNavItem[] = [
   { id: "models", label: "模型与任务", icon: Server, path: "/ai/config/provider" },
   { id: "dialogue", label: "对话策略", icon: ListChecks, path: "/ai/config/dialogue" },
   { id: "session", label: "会话与上下文", icon: MessagesSquare, path: "/ai/config/session" },
   { id: "memory", label: "记忆与向量", icon: Brain, path: "/ai/config/memory" },
-  { id: "search", label: "联网搜索", icon: Search, path: "/ai/config/search" },
-  { id: "tools", label: "工具与 MCP", icon: Wrench, path: "/ai/config/tools" },
+  { id: "tools", label: "工具与联网", icon: Wrench, path: "/ai/config/tools" },
   { id: "knowledge", label: "知识库与语料", icon: BookOpen, path: "/ai/config/knowledge" },
   { id: "sticker", label: "表情与标注", icon: Smile, path: "/ai/config/sticker" },
-  { id: "learning", label: "学习与表达", icon: GraduationCap, path: "/ai/config/learning" },
   { id: "budget", label: "调用限额", icon: Gauge, path: "/ai/config/budget" },
-  { id: "diagnostics", label: "调试与维护", icon: Activity, path: "/ai/config/diagnostics" },
-  { id: "media", label: "媒体与酒后对话", icon: Mic, path: "/ai/config/media" },
   { id: "persona", label: "人格配置", icon: UserRound, path: "/ai/config/persona" },
   { id: "advanced", label: "高级设置", icon: Settings2, path: "/ai/config/advanced" },
 ];
 
 const SECTION_DESCRIPTIONS: Record<string, string> = {
   models: "接入模型提供方，并为不同任务选择模型与备用线路。",
-  dialogue: "控制牛牛何时接话、怎么回复，以及输出过滤与排队并发。",
+  dialogue: "控制牛牛何时接话、怎么回复；排队并发与格式细项收在页内「进阶设置」。",
   session: "设置连续对话保留多少消息、过期时间与会话摘要。",
-  memory: "管理记忆检索、向量服务、自动提炼、人物关系与好感度。",
-  search: "配置联网搜索服务与密钥；未配置的服务会被跳过。",
-  tools: "管理工具调用开关、筛选、召回、预算与 MCP 服务器。",
+  memory: "管理记忆检索、向量服务、自动提炼与人物关系；冷却、衰减等细项在「高级设置」。",
+  tools: "管理工具调用、MCP 服务器与联网搜索服务。",
   knowledge: "配置方舟知识库与查看已登记的语料来源。",
-  sticker: "设置表情图跟随、视觉选图、标签标注与表情库。",
-  learning: "配置表达样本标注的全局每日预算；分群开关在「学习」页维护。",
-  budget: "设置智能对话每日调用次数、Token 与单次上下文字符预算。",
-  diagnostics: "调试请求快照、回复效果评分与请求超时重试；高级会话诊断在「回复诊断」。",
-  media: "配置酒后 RWKV 对话与附带语音；媒体服务在「媒体」页维护。",
+  sticker: "设置表情图跟随、视觉选图、标签标注与表情库；细项调优在「高级设置」。",
+  budget: "设置每日调用次数、Token、上下文长度与各功能任务预算。",
   persona: "设置牛牛的默认人设，也可以为指定群聊单独调整。",
-  advanced: "直接编辑 llm 段原始 TOML，包含未在表单中展示的内部选项。",
+  advanced: "集中放置调试、酒后对话与专家调优选项；也可直接编辑 llm 段原始 TOML。",
 };
 
 const SECTION_IDS = new Set(SECTION_ITEMS.map((item) => item.id));
+
+const SECTION_REDIRECTS: Record<string, string> = {
+  search: "/ai/config/tools?panel=search",
+  learning: "/ai/config/budget",
+  diagnostics: "/ai/config/advanced#adv-request",
+  media: "/ai/config/advanced#adv-drink",
+};
 
 function resolveConfigSection(rawSection: string | undefined, search: string): string | null {
   const raw = String(rawSection || "").trim().toLowerCase();
@@ -92,13 +88,15 @@ function resolveConfigSection(rawSection: string | undefined, search: string): s
   if (raw === "dialogue") {
     if (panel === "session") return "session";
     if (panel === "memory") return "memory";
-    if (panel === "search") return "search";
-    if (panel === "tools") return "tools";
+    if (panel === "search" || panel === "tools") return "tools";
     if (panel === "arknights" || panel === "sources") return "knowledge";
     if (panel === "budget") return "budget";
     if (panel === "raw" || panel === "advanced") return "advanced";
     return "dialogue";
   }
+  if (raw === "search") return "tools";
+  if (raw === "learning") return "budget";
+  if (raw === "diagnostics" || raw === "media") return "advanced";
   if (SECTION_IDS.has(raw)) return raw;
   return "models";
 }
@@ -115,6 +113,7 @@ export default function AiConfigPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const rawKey = String(rawSection || "").trim().toLowerCase();
   const activeId = resolveConfigSection(rawSection, location.search);
 
   const llmQ = useQuery({
@@ -154,8 +153,13 @@ export default function AiConfigPage() {
     void queryClient.invalidateQueries({ queryKey: ["conversation-kernel-knowledge-sources"] });
   };
 
-  if (rawSection === "logs") {
+  if (rawKey === "logs") {
     return <Navigate to="/ai/logs" replace />;
+  }
+  const redirect = SECTION_REDIRECTS[rawKey];
+  if (redirect) {
+    const [pathname, hash] = redirect.split("#", 2);
+    return <Navigate to={hash ? { pathname, hash } : pathname} replace />;
   }
   if (!activeId) {
     return <Navigate to="/ai/config/provider" replace />;
@@ -261,24 +265,18 @@ function SectionHeading({ activeId }: { activeId: string }) {
   const item = SECTION_ITEMS.find((entry) => entry.id === activeId);
   const Icon = item?.icon ?? Settings2;
   return (
-    <div className="mb-4">
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <Icon className="size-4 shrink-0 text-primary" aria-hidden />
-        {activeId === "models" ? "模型与任务" : item?.label}
-      </h2>
-      <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-        {SECTION_DESCRIPTIONS[activeId] ?? ""}
-      </p>
-    </div>
+    <AiSectionHeader
+      className="mb-5"
+      icon={Icon}
+      title={item?.label ?? ""}
+      lead={SECTION_DESCRIPTIONS[activeId] ?? ""}
+    />
   );
 }
 
 function ConfigSectionBody({ activeId }: { activeId: string }) {
   if (activeId === "models") {
     return <ModelsConfigSection activeId={activeId} />;
-  }
-  if (activeId === "persona") {
-    return <><SectionHeading activeId={activeId} /><AiConfigPersonaSection /></>;
   }
   if (activeId === "dialogue") {
     return (
@@ -288,38 +286,18 @@ function ConfigSectionBody({ activeId }: { activeId: string }) {
       </>
     );
   }
-  if (activeId === "advanced") {
-    return (
-      <>
-        <SectionHeading activeId={activeId} />
-        <AiConfigCard icon={Settings2} title="原始 TOML" description="直接编辑 llm 段；日常配置建议使用左侧分区表单。">
-          <CommonConfigForm sectionId="llm" mode="raw" savedMessage="对话 TOML 已保存" inlineSave />
-        </AiConfigCard>
-      </>
-    );
+  if (activeId === "persona") {
+    return <><SectionHeading activeId={activeId} /><AiConfigPersonaSection /></>;
+  }
+  if (activeId === "session") {
+    return <LlmPanelSettings panelId="session" icon={MessagesSquare} savedMessage="会话配置已保存" />;
   }
   if (activeId === "memory") {
     return (
-      <>
-        <div className="space-y-4">
-          <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
-          <LlmPanelSettings panelId="memory" icon={Brain} savedMessage="记忆配置已保存" saveTarget="memory" />
-        </div>
-      </>
-    );
-  }
-  if (activeId === "session") {
-    return (
-      <>
-        <LlmPanelSettings panelId="session" icon={MessagesSquare} savedMessage="会话配置已保存" />
-      </>
-    );
-  }
-  if (activeId === "search") {
-    return (
-      <>
-        <LlmPanelSettings panelId="search" icon={Search} savedMessage="搜索设置已保存" />
-      </>
+      <div className="space-y-4">
+        <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
+        <LlmPanelSettings panelId="memory" icon={Brain} savedMessage="记忆配置已保存" saveTarget="memory" />
+      </div>
     );
   }
   if (activeId === "tools") {
@@ -353,35 +331,36 @@ function ConfigSectionBody({ activeId }: { activeId: string }) {
       </>
     );
   }
-  if (activeId === "learning") {
-    return (
-      <>
-        <LlmPanelSettings panelId="learning" icon={GraduationCap} savedMessage="学习预算已保存" />
-        <SectionLink to="/ai/learning" label="打开学习页（分群采集与注入设置）" />
-      </>
-    );
-  }
   if (activeId === "budget") {
     return (
       <>
         <div className="mb-4"><AiChatBudgetUsage /></div>
         <LlmPanelSettings panelId="budget" icon={Gauge} savedMessage="调用限额已保存" />
+        <SectionLink to="/ai/learning" label="打开学习页（分群采集与注入设置）" />
       </>
     );
   }
-  if (activeId === "diagnostics") {
+  if (activeId === "advanced") {
     return (
       <>
-        <LlmPanelSettings panelId="diagnostics" icon={Activity} savedMessage="调试配置已保存" />
-        <SectionLink to="/ai/diagnostics" label="打开回复诊断（Prompt 组装与流水线）" />
-      </>
-    );
-  }
-  if (activeId === "media") {
-    return (
-      <>
-        <LlmPanelSettings panelId="drink" icon={Mic} savedMessage="酒后对话设置已保存" />
-        <SectionLink to="/media" label="打开媒体页（唱歌 / 语音 / 画画）" />
+        <LlmPanelSettings panelId="advanced" icon={SlidersHorizontal} savedMessage="高级配置已保存" />
+        <details className="mt-5 rounded-pallas-lg border border-pallas-border bg-card px-3 py-2 sm:px-4">
+          <summary className="cursor-pointer select-none py-1 text-sm font-medium">
+            原始 TOML（直接编辑 llm 段）
+          </summary>
+          <p className="mb-3 text-xs leading-5 text-muted-foreground">
+            日常配置建议使用上方分区表单；这里包含未在表单中展示的内部选项。
+          </p>
+          <CommonConfigForm sectionId="llm" mode="raw" savedMessage="对话 TOML 已保存" inlineSave />
+        </details>
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
+          <Link to="/ai/diagnostics" className="console-route-link underline underline-offset-2">
+            打开回复诊断（Prompt 组装与流水线）
+          </Link>
+          <Link to="/media" className="console-route-link underline underline-offset-2">
+            打开媒体页（唱歌 / 语音 / 画画）
+          </Link>
+        </div>
       </>
     );
   }

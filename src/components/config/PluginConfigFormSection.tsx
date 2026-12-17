@@ -8,15 +8,18 @@ type IconComponent = ComponentType<SVGProps<SVGSVGElement> & { className?: strin
 
 /** 插件参数配置分区：图标标题 + 副文案 + 折叠 */
 export default function PluginConfigFormSection({
+  id,
   title = "插件设置",
   subtitle,
   defaultOpen = true,
   children,
   className,
   bodyClassName,
+  grid = true,
   icon: Icon = SlidersHorizontal,
   sectionHeading = false,
 }: {
+  id?: string;
   title?: string;
   subtitle?: ReactNode;
   defaultOpen?: boolean;
@@ -24,6 +27,8 @@ export default function PluginConfigFormSection({
   className?: string;
   /** 默认插件字段三列网格；媒体等自由布局可覆盖 */
   bodyClassName?: string;
+  /** false 时子内容不套默认字段网格（例如开关行列表） */
+  grid?: boolean;
   icon?: IconComponent;
   sectionHeading?: boolean;
 }) {
@@ -39,15 +44,15 @@ export default function PluginConfigFormSection({
   );
   if (sectionHeading) {
     return (
-      <section aria-labelledby={headingId} className={cn("min-w-0 space-y-2.5", className)}>
+      <section id={id} aria-labelledby={headingId} className={cn("min-w-0 space-y-2.5", className)}>
         <ConfigSectionHeading as="h4" id={headingId} title={title} description={subtitle} trailing={toggle} />
-        {open ? <div className={cn("plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
+        {open ? <div className={cn(grid && "plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
       </section>
     );
   }
 
   return (
-    <section className={cn("plugin-config-group-card", className)}>
+    <section id={id} className={cn("plugin-config-group-card", className)}>
       <header className="plugin-config-group-card__hero">
         <div className="plugin-config-group-card__hero-main">
           <span className="plugin-config-group-card__hero-icon" aria-hidden="true">
@@ -64,7 +69,7 @@ export default function PluginConfigFormSection({
           {toggle}
         </div>
       </header>
-      {open ? <div className={cn("plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
+      {open ? <div className={cn(grid && "plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
     </section>
   );
 }

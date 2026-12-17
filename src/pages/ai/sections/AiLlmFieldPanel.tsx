@@ -7,12 +7,16 @@ import { putLlmMemoryOpsConfig } from "@/api/consoleApi";
 import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
+import ConfigSwitchRows, { isSwitchField } from "@/components/config/ConfigSwitchRows";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
+import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
 import ProviderGatewayPanel from "@/components/provider/ProviderGatewayPanel";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
+import { ChipSelectGroup } from "@/components/ui/chip-select-group";
 import { Switch } from "@/components/ui/switch";
 import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
+import { fieldDisplayTitle } from "@/utils/configFieldDisplay";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { llmFieldState } from "@/utils/llmFieldDependencies";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -63,9 +67,42 @@ type FieldGroup = {
   id: string;
   title: string;
   description?: string;
+  tier?: string;
   field_names: readonly string[];
   summary?: ReactNode;
 };
+
+function RetrievalModeField({
+  field,
+  value,
+  onChange,
+}: {
+  field: PluginConfigField;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  const current = value === "vector" ? "embedding" : value || "keyword";
+  const title = fieldDisplayTitle(field);
+  return (
+    <fieldset className="col-span-full min-w-0 space-y-2">
+      <legend className="text-sm font-medium">{title}</legend>
+      <p className="text-xs leading-5 text-muted-foreground">
+        语义检索需要可用的向量服务；不可用时自动回落关键词查找。
+      </p>
+      <ChipSelectGroup
+        ariaLabel={title}
+        options={[
+          { value: "keyword", label: "仅关键词" },
+          { value: "hybrid", label: "关键词 + 向量（推荐）" },
+          { value: "embedding", label: "纯向量" },
+        ]}
+        value={[current]}
+        mode="single"
+        onValueChange={(next) => onChange(next[0] || "keyword")}
+      />
+    </fieldset>
+  );
+}
 
 /** 对话子面板：总开关 + 左边线从属字段，读写 common-config/llm。 */
 export default function AiLlmFieldPanel({
@@ -349,9 +386,18 @@ export default function AiLlmFieldPanel({
     const value = fieldValues[field.name] ?? "";
     const fieldState = llmFieldState(field.name, fieldValues, fieldDependencies);
     if (fieldState.hidden) return null;
+    if (field.name === "llm_vector_retrieve") {
+      return (
+        <RetrievalModeField
+          key={field.name}
+          field={field}
+          value={value}
+          onChange={(next) => setFieldValue(field.name, next)}
+        />
+      );
+    }
     const control = (
       <PluginConfigFieldShell
-        key={field.name}
         field={fieldCopy?.[field.name] ? { ...field, ...fieldCopy[field.name] } : field}
         modelValue={embeddingModel && (!value || value === "stub")
           ? retrieval === "local" ? "BAAI/bge-small-zh-v1.5" : "text-embedding-3-small" : value}
@@ -359,11 +405,15 @@ export default function AiLlmFieldPanel({
         onValueChange={(value) => setFieldValue(field.name, value)}
       />
     );
-    if (!embeddingModel || retrieval !== "local") return control;
-    return <details key={field.name} className="col-span-full min-w-0">
-      <summary className="cursor-pointer break-all text-sm">高级设置 · {value && value !== "stub" ? value : "BAAI/bge-small-zh-v1.5"}</summary>
-      {control}
-    </details>;
+    const localEmbeddingDetails = embeddingModel && retrieval === "local";
+    const body = localEmbeddingDetails ? (
+      <details className="min-w-0">
+        <summary className="cursor-pointer break-all text-sm">高级设置 · {value && value !== "stub" ? value : "BAAI/bge-small-zh-v1.5"}</summary>
+        {control}
+      </details>
+    ) : control;
+    const spanFull = localEmbeddingDetails || field.kind === "json" || (field.kind === "string" && Boolean(field.multiline));
+    return <div key={field.name} className={spanFull ? "col-span-full min-w-0" : "min-w-0"}>{body}</div>;
   }
 
   const gateways = gatewayWidgets.map((widget) => (
@@ -430,8 +480,74 @@ export default function AiLlmFieldPanel({
             {fieldGroups ? (
               <div className={sectionHeadings ? "space-y-5" : "divide-y overflow-hidden rounded-pallas-lg border border-pallas-border"}>
                 {fieldGroups.map((group, index) => {
-                  const fields = detailFields.filter((field) => group.field_names.includes(field.name));
+                  const fields = detailFields.filter(
+                    (field) => group.field_names.includes(field.name)
+                      && !llmFieldState(field.name, fieldValues, fieldDependencies).hidden,
+                  );
                   const headingId = `${groupPrefix}-${group.id}`;
+                  const allSwitch = fields.length > 0 && fields.every(isSwitchField);
+                  const disabledFields = new Set(
+                    fields.filter(
+                      (field) => llmFieldState(field.name, fieldValues, fieldDependencies).disabled,
+                    ).map((field) => field.name),
+                  );
+                  const gridClass =
+                    fieldGroupLayout === "grid"
+                      ? "plugin-config-form-grid !grid-cols-1 !gap-3 sm:!grid-cols-2"
+                      : "plugin-config-form-grid !grid-cols-1 !gap-y-2.5";
+                  const summaryNode = group.summary;
+                  const emptyNode =
+                    group.id !== gatewayGroupId || !gateways.length ? (
+                      <p className="text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
+                    ) : null;
+                  const gatewaysNode = group.id === gatewayGroupId ? gateways : null;
+                  const groupBody = (
+                    <>
+                      {summaryNode}
+                      {fields.length ? (
+                        allSwitch ? (
+                          <ConfigSwitchRows
+                            fields={fields}
+                            fieldValues={fieldValues}
+                            disabledFields={disabledFields}
+                            onValueChange={setFieldValue}
+                          />
+                        ) : (
+                          <div className={gridClass}>{fields.map(renderField)}</div>
+                        )
+                      ) : emptyNode}
+                      {gatewaysNode}
+                    </>
+                  );
+                  if (sectionHeadings && group.tier === "advanced") {
+                    return (
+                      <PluginConfigFormSection
+                        key={group.id}
+                        id={`llm-group-${group.id}`}
+                        title={group.title}
+                        subtitle={group.description}
+                        defaultOpen={false}
+                        sectionHeading
+                        grid={!allSwitch}
+                        bodyClassName={allSwitch ? undefined : gridClass}
+                      >
+                        {summaryNode}
+                        {fields.length ? (
+                          allSwitch ? (
+                            <ConfigSwitchRows
+                              fields={fields}
+                              fieldValues={fieldValues}
+                              disabledFields={disabledFields}
+                              onValueChange={setFieldValue}
+                            />
+                          ) : (
+                            fields.map(renderField)
+                          )
+                        ) : emptyNode}
+                        {gatewaysNode}
+                      </PluginConfigFormSection>
+                    );
+                  }
                   return (
                     <section id={`llm-group-${group.id}`} aria-labelledby={headingId} key={group.id}
                       className={sectionHeadings
@@ -447,13 +563,7 @@ export default function AiLlmFieldPanel({
                         </div>
                       </div>}
                       <div className="min-w-0 space-y-3">
-                        {group.summary}
-                        {fields.length ? (
-                          <div className={fieldGroupLayout === "grid" ? "plugin-config-form-grid !grid-cols-1 !gap-3 sm:!grid-cols-2" : "plugin-config-form-grid !grid-cols-1 !gap-y-2.5"}>{fields.map(renderField)}</div>
-                        ) : group.id !== gatewayGroupId || !gateways.length ? (
-                          <p className="text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
-                        ) : null}
-                        {group.id === gatewayGroupId && gateways}
+                        {groupBody}
                       </div>
                     </section>
                   );

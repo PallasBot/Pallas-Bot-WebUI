@@ -17,8 +17,11 @@ describe("媒体配置独立页面", () => {
   });
 
   it("keeps media settings reachable from AI config and legacy gateway links", () => {
-    expect(config).toContain('id: "media"');
-    expect(config).toContain('panelId="drink"');
+    expect(config).toContain('media: "/ai/config/advanced#adv-drink"');
+    expect(config).toContain('panelId="advanced"');
+    expect(config).toContain('to="/media"');
+    expect(config).toContain('learning: "/ai/config/budget"');
+    expect(config).toContain('diagnostics: "/ai/config/advanced#adv-request"');
     expect(redirects).toContain('return "/media?panel=draw";');
   });
 });

@@ -48,7 +48,6 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { aiConfigSectionPath } from "@/config/aiConfigSections";
 import { aiProviderPanel, type AiProviderPanel } from "@/config/aiWorkspaceNav";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
 import {
@@ -1848,7 +1847,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 </div>
               </div>
               <Link
-                to={aiConfigSectionPath("dialogue", "search")}
+                to="/ai/config/tools?panel=search"
                 className="w-fit text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
               >
                 配置 Bot 联网搜索
