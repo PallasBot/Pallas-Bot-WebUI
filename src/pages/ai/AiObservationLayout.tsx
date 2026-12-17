@@ -14,6 +14,7 @@ import AiObservationChromeTools, { AiObservationPageActions } from "@/components
 import { canonicalSessionSearch } from "@/config/aiWorkspaceNav";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import PageMasthead from "@/components/PageMasthead";
+import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 
 const RUNTIME_VIEWS = [
   { id: "overview", label: "运行概览", icon: LayoutDashboard },
@@ -83,6 +84,9 @@ export default function AiObservationLayout() {
               {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
                 <Link key={id} to={workspaceLink(aiObservationSectionPath(id))}
                   aria-current={id === section ? "page" : undefined}
+                  onMouseEnter={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
+                  onFocus={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
+                  onTouchStart={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
                   className="console-route-link inline-flex items-center px-3 text-sm font-medium">
                   <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />
                   {label}

@@ -17,6 +17,8 @@ import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import ChromeTools, { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
+import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import "./governance/AiGovernancePage.css";
@@ -81,17 +83,21 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
                 value={activeView?.id ?? ""}
                 onValueChange={(value) => {
                   const target = MEMORY_VIEWS.find((item) => item.id === value);
-                  if (target) navigate(aiWorkspaceLink(target.to, location.pathname, location.search));
+                  if (target) {
+                    const href = aiWorkspaceLink(target.to, location.pathname, location.search);
+                    prefetchRouteChunk(href);
+                    navigate(href);
+                  }
                 }}
               >
                 <SelectTrigger className={CHROME_SELECT_TRIGGER} aria-label="记忆页面">
                   <SelectValue placeholder="选择查看内容" />
                 </SelectTrigger>
                 <SelectContent align="start">
-                  {MEMORY_VIEWS.map(({ id, label }) => {
+                  {MEMORY_VIEWS.map(({ id, label, to }) => {
                     const ItemIcon = VIEW_ICONS[id] ?? Layers;
                     return (
-                      <SelectItem key={id} value={id}>
+                      <SelectItem key={id} value={id} onPointerMove={() => prefetchRouteChunk(to)} onFocus={() => prefetchRouteChunk(to)}>
                         <ChromeOptionLabel icon={ItemIcon}>{label}</ChromeOptionLabel>
                       </SelectItem>
                     );
@@ -104,17 +110,21 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
                 value={toolValue}
                 onValueChange={(value) => {
                   const target = MEMORY_ACTIONS.find((item) => item.id === value);
-                  if (target) navigate(aiWorkspaceLink(target.to, location.pathname, location.search));
+                  if (target) {
+                    const href = aiWorkspaceLink(target.to, location.pathname, location.search);
+                    prefetchRouteChunk(href);
+                    navigate(href);
+                  }
                 }}
               >
                 <SelectTrigger className={CHROME_SELECT_TRIGGER} aria-label="记忆维护工具">
                   <SelectValue placeholder="选择维护工具" />
                 </SelectTrigger>
                 <SelectContent align="start">
-                  {MEMORY_ACTIONS.map(({ id, label }) => {
+                  {MEMORY_ACTIONS.map(({ id, label, to }) => {
                     const ItemIcon = TOOL_ICONS[id] ?? Wrench;
                     return (
-                      <SelectItem key={id} value={id}>
+                      <SelectItem key={id} value={id} onPointerMove={() => prefetchRouteChunk(to)} onFocus={() => prefetchRouteChunk(to)}>
                         <ChromeOptionLabel icon={ItemIcon}>{label}</ChromeOptionLabel>
                       </SelectItem>
                     );
@@ -124,7 +134,10 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
             </ChromeField>
           </ChromeTools>
         ) : null}
-        <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
+        <Suspense
+          key={learning ? "learning" : memoryView === "people" || memoryView === "timeline" ? memoryView : "memory"}
+          fallback={<ConsolePageSkeleton panels={2} />}
+        >
           {!learning && memoryView === "settings" ? <Navigate to="/ai/config/memory" replace /> : null}
           {learning ? <Learning view={learningView} setView={setLearningView} /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>

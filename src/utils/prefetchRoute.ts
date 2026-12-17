@@ -1,4 +1,6 @@
 /** 路由懒加载 chunk 预热：导航悬停/聚焦/触摸时提前拉取对应页面模块。 */
+import { memoryViewFromSearch } from "@/pages/ai/governance/memoryNavigation";
+
 type RouteLoader = () => Promise<unknown>;
 
 const ROUTE_CHUNKS: Record<string, RouteLoader[]> = {
@@ -47,7 +49,7 @@ function normalizePath(to: string): string {
   return withSlash.length > 1 ? withSlash.replace(/\/+$/, "") : withSlash;
 }
 
-function chunksForPath(path: string): { key: string; loaders: RouteLoader[] } | null {
+function chunksForPath(path: string, to: string): { key: string; loaders: RouteLoader[] } | null {
   if (path === "/ai") return { key: "/ai", loaders: [() => import("@/pages/ai/AiLayout")] };
   if (path.startsWith("/ai/")) {
     const layout: RouteLoader = () => import("@/pages/ai/AiLayout");
@@ -59,8 +61,25 @@ function chunksForPath(path: string): { key: string; loaders: RouteLoader[] } | 
         loaders: [layout, () => import("@/pages/ai/governance/AiGovernancePage")],
       };
     }
+    if (path === "/ai/sticker-labels") {
+      return { key: path, loaders: [layout, () => import("@/pages/ai/AiStickerLabelsPage")] };
+    }
     if (path === "/ai/learning" || path === "/ai/memory") {
-      return { key: path, loaders: [layout, () => import("@/pages/ai/AiGrowthWorkspace")] };
+      // Preload only the pane the destination will display, not every lazy memory pane.
+      const search = to.split("#", 1)[0].split("?")[1] || "";
+      const view = path === "/ai/learning" ? "learning" : memoryViewFromSearch(search);
+      if (view === "settings") return chunksForPath("/ai/config/memory", "/ai/config/memory");
+      const panel: RouteLoader = view === "learning"
+        ? () => import("@/pages/ai/governance/GovernanceStyleTab")
+        : view === "people"
+          ? () => import("@/pages/ai/governance/GovernancePeopleTab")
+          : view === "timeline"
+            ? () => import("@/pages/ai/governance/MemoryTimelineTab")
+            : () => import("@/pages/ai/governance/GovernanceMemoryTab");
+      return {
+        key: view === "people" || view === "timeline" ? `${path}:${view}` : path,
+        loaders: [layout, () => import("@/pages/ai/AiGrowthWorkspace"), panel],
+      };
     }
     if (path === "/ai/config" || path.startsWith("/ai/config/")) {
       return {
@@ -79,7 +98,7 @@ function chunksForPath(path: string): { key: string; loaders: RouteLoader[] } | 
 
 export function prefetchRouteChunk(to: string): void {
   const path = normalizePath(to);
-  const target = chunksForPath(path);
+  const target = chunksForPath(path, to);
   if (!target || prefetchedKeys.has(target.key)) return;
   prefetchedKeys.add(target.key);
   for (const load of target.loaders) {

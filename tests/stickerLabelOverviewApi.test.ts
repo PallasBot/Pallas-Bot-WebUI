@@ -40,11 +40,12 @@ describe("表情标签全局观测 API", () => {
 });
 
 describe("表情标签全局维护入口", () => {
-  it("在群风格与语义治理页使用独立全局查询和有限维护动作", () => {
-    const source = readFileSync(resolve(process.cwd(), "src/pages/ai/governance/GovernanceStyleTab.tsx"), "utf8");
+  it("在独立表情标注页使用全局查询和有限维护动作", () => {
+    const source = readFileSync(resolve(process.cwd(), "src/pages/ai/AiStickerLabelsPage.tsx"), "utf8");
 
     expect(source).toContain("fetchLlmStickerLabelOverview");
-    expect(source).toContain('queryKey: ["llm-sticker-label-overview"]');
+    expect(source).toContain('const labelQueryKey = ["llm-sticker-label-overview"]');
+    expect(source).toContain("queryKey: labelQueryKey");
     expect(source).toContain('action: "requeue"');
     expect(source).toContain('action: "pause"');
     expect(source).toContain("vlm_refine_avoided");

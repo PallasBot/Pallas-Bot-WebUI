@@ -85,7 +85,13 @@ function WorkspaceSwitch({
       <Link
         to={regularHref}
         aria-current={!aiActive ? "location" : undefined}
-        onClick={(event) => preventCurrentWorkspaceNavigation(event, !aiActive)}
+        onClick={(event) => {
+          if (aiActive) prefetchRouteChunk(regularHref);
+          preventCurrentWorkspaceNavigation(event, !aiActive);
+        }}
+        onMouseEnter={() => { if (aiActive) prefetchRouteChunk(regularHref); }}
+        onFocus={() => { if (aiActive) prefetchRouteChunk(regularHref); }}
+        onTouchStart={() => { if (aiActive) prefetchRouteChunk(regularHref); }}
         title="常规"
       >
         <LayoutGrid size={16} aria-hidden />
@@ -94,9 +100,13 @@ function WorkspaceSwitch({
       <Link
         to={aiHref}
         aria-current={aiActive ? "location" : undefined}
-        onClick={(event) => preventCurrentWorkspaceNavigation(event, aiActive)}
-        onMouseEnter={() => prefetchRouteChunk(aiHref.split("?")[0])}
-        onFocus={() => prefetchRouteChunk(aiHref.split("?")[0])}
+        onClick={(event) => {
+          if (!aiActive) prefetchRouteChunk(aiHref);
+          preventCurrentWorkspaceNavigation(event, aiActive);
+        }}
+        onMouseEnter={() => { if (!aiActive) prefetchRouteChunk(aiHref); }}
+        onFocus={() => { if (!aiActive) prefetchRouteChunk(aiHref); }}
+        onTouchStart={() => { if (!aiActive) prefetchRouteChunk(aiHref); }}
         title="AI 工作区"
       >
         <Brain size={16} aria-hidden />
@@ -184,10 +194,10 @@ function NavItemLink({
       <Link
         ref={linkRef}
         to={to}
-        onClick={onNavigate}
-        onMouseEnter={() => prefetchRouteChunk(item.to)}
-        onFocus={() => prefetchRouteChunk(item.to)}
-        onTouchStart={() => prefetchRouteChunk(item.to)}
+        onClick={() => { if (!exact) prefetchRouteChunk(to); onNavigate?.(); }}
+        onMouseEnter={() => { if (!exact) prefetchRouteChunk(to); }}
+        onFocus={() => { if (!exact) prefetchRouteChunk(to); }}
+        onTouchStart={() => { if (!exact) prefetchRouteChunk(to); }}
         title={showNotice ? notice || item.label : item.label}
         className={cn(
           linkClass,
@@ -574,7 +584,9 @@ export default function AppShell() {
   }
 
   function selectQuickNavItem(to: string) {
-    navigate(aiWorkspaceLink(to, location.pathname, location.search, rememberedAiScope));
+    const target = aiWorkspaceLink(to, location.pathname, location.search, rememberedAiScope);
+    prefetchRouteChunk(target);
+    navigate(target);
     setQuickNavOpen(false);
   }
 
@@ -908,7 +920,9 @@ export default function AppShell() {
       <div className="shell__main">
         <div className={cn("shell__main-inner", mainMod, location.pathname !== "/" && "surface-foundation-page")}>
           <DraftProtectionProvider>
-            <Suspense fallback={<ConsolePageSkeleton panels={3} />}>
+            {/* Show the new route’s loading state rather than the old page under the new URL.
+                Query-only changes preserve in-page editors and selected tabs. */}
+            <Suspense key={location.pathname} fallback={<ConsolePageSkeleton panels={3} />}>
               <Outlet />
             </Suspense>
           </DraftProtectionProvider>
