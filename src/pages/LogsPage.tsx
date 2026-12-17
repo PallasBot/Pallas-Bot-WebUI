@@ -725,7 +725,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="all">
-                        <ChromeOptionLabel icon={Globe}>全部</ChromeOptionLabel>
+                        <ChromeOptionLabel icon={Globe}>全部日志</ChromeOptionLabel>
                       </SelectItem>
                       <SelectItem value="message">
                         <ChromeOptionLabel icon={MessageSquare}>消息</ChromeOptionLabel>
@@ -749,7 +749,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
                         {sourceOptions.map((s) => (
                           <SelectItem key={`src-${s}`} value={s}>
                             <ChromeOptionLabel icon={s === "all" ? Radio : FileText}>
-                              {formatLogSource(s)}
+                              {s === "all" ? "全部来源" : formatLogSource(s)}
                             </ChromeOptionLabel>
                           </SelectItem>
                         ))}
@@ -757,7 +757,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
                     </Select>
                   </ChromeField>
                 ) : null}
-                <ChromeField label="条数" icon={Hash}>
+                <ChromeField showLabel label="条数" icon={Hash}>
                   <Input
                     className="h-9 min-h-9 w-[4.5rem]"
                     type="number"

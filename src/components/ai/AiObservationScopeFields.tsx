@@ -71,7 +71,7 @@ export default function AiObservationScopeFields({
     const out: ComboboxOption[] = [
       {
         value: ALL_GROUPS,
-        label: <ChromeOptionLabel icon={Users}>全部</ChromeOptionLabel>,
+        label: <ChromeOptionLabel icon={Users}>全部群</ChromeOptionLabel>,
         keywords: "全部群",
       },
     ];
@@ -122,7 +122,7 @@ export default function AiObservationScopeFields({
               favorites={favorites}
               leadingOption={{
                 value: ALL_BOTS,
-                label: compactAccount ? "全部账号" : <ChromeOptionLabel icon={Bot}>全部</ChromeOptionLabel>,
+                label: compactAccount ? "全部账号" : <ChromeOptionLabel icon={Bot}>全部账号</ChromeOptionLabel>,
                 keywords: "全部 Bot",
               }}
               placeholder={compactAccount ? "全部账号" : "全部 Bot"}
@@ -140,7 +140,7 @@ export default function AiObservationScopeFields({
               className="h-9 w-[7.5rem] shrink-0"
               inputMode="numeric"
               placeholder={compactAccount ? "全部账号（可输入 QQ）" : "Bot QQ"}
-              aria-label={compactAccount ? "会话账号" : undefined}
+              aria-label={compactAccount ? "会话账号" : "Bot QQ"}
               value={botId}
               onFocus={() => { botEditing.current = false; }}
               onChange={(e) => {
@@ -172,6 +172,7 @@ export default function AiObservationScopeFields({
               className="h-9 w-[7.5rem] shrink-0"
               inputMode="numeric"
               placeholder="群号可空"
+              aria-label="群号过滤"
               value={groupId}
               onFocus={() => { groupEditing.current = false; }}
               onChange={(e) => {

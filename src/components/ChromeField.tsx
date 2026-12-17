@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
@@ -7,26 +7,41 @@ const FIELD_LABEL =
   "inline-flex shrink-0 items-center gap-1 text-sm font-medium leading-none text-muted-foreground";
 const FIELD_ICO = "size-3.5 shrink-0 opacity-80";
 
-/** 工具条字段：可选 Lucide 图标 + 文案 + 控件（簇距与 chrome-tools 统一）。 */
+const ChromeFieldLabelContext = createContext<{ label: string; icon?: LucideIcon } | undefined>(undefined);
+export function useChromeFieldLabel() {
+  return useContext(ChromeFieldLabelContext)?.label;
+}
+
+/** 只在控件内部补类型图标；选中项自带图标时由 CSS 隐去此后备图标。 */
+export function ChromeFieldLeadingIcon() {
+  const Icon = useContext(ChromeFieldLabelContext)?.icon;
+  return Icon ? <Icon className={FIELD_ICO} aria-hidden="true" data-chrome-prefix-icon="" /> : null;
+}
+
+/** 工具条选择器默认只显示控件；表单等确需标签时显式开启。 */
 export default function ChromeField({
   label,
   icon: Icon,
   children,
   className,
+  showLabel = false,
 }: {
   label: string;
   icon?: LucideIcon;
   children: ReactNode;
   className?: string;
+  showLabel?: boolean;
 }) {
   return (
-    <div className={cn("chrome-tools__field flex shrink-0 items-center", className)}>
-      <Label className={FIELD_LABEL}>
-        {Icon ? <Icon className={FIELD_ICO} strokeWidth={2} aria-hidden /> : null}
-        {label}
-      </Label>
-      {children}
-    </div>
+    <ChromeFieldLabelContext.Provider value={{ label, icon: showLabel ? undefined : Icon }}>
+      <div className={cn("chrome-tools__field flex shrink-0 items-center", className)} role="group" aria-label={label}>
+        {showLabel ? <Label className={FIELD_LABEL}>
+          {Icon ? <Icon className={FIELD_ICO} strokeWidth={2} aria-hidden /> : null}
+          {label}
+        </Label> : null}
+        {children}
+      </div>
+    </ChromeFieldLabelContext.Provider>
   );
 }
 

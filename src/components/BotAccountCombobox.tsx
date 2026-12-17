@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { Bot } from "lucide-react";
+import { ChromeOptionLabel } from "@/components/ChromeField";
 import type { ReactNode } from "react";
 import BotSelectLabel from "@/components/BotSelectLabel";
 import { CHROME_BOT_ACCOUNT_SELECT } from "@/components/ChromeTools";
@@ -82,7 +84,7 @@ export default function BotAccountCombobox({
     if (leadingOption) {
       out.push({
         value: leadingOption.value,
-        label: leadingOption.label,
+        label: typeof leadingOption.label === "string" ? <ChromeOptionLabel icon={Bot}>{leadingOption.label}</ChromeOptionLabel> : leadingOption.label,
         keywords: leadingOption.keywords ?? String(leadingOption.label),
       });
     }
@@ -93,7 +95,7 @@ export default function BotAccountCombobox({
       out.push({
         value: idStr,
         label: <BotSelectLabel nickname={nick || undefined} account={idStr} />,
-        triggerLabel: botSelectTriggerLabel(nick, idStr),
+        triggerLabel: <ChromeOptionLabel icon={Bot}>{botSelectTriggerLabel(nick, idStr)}</ChromeOptionLabel>,
         keywords: botSelectDropdownLabel(nick, idStr),
       });
     }

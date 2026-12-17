@@ -3,6 +3,7 @@ import * as SelectPrimitive from "@radix-ui/react-select";
 import { Check, ChevronDown, ChevronUp } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { ChromeFieldLeadingIcon, useChromeFieldLabel } from "@/components/ChromeField";
 
 const Select = SelectPrimitive.Root;
 
@@ -13,7 +14,9 @@ const SelectValue = SelectPrimitive.Value;
 const SelectTrigger = React.forwardRef<
   React.ElementRef<typeof SelectPrimitive.Trigger>,
   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ className, children, ...props }, ref) => (
+>(({ className, children, ...props }, ref) => {
+  const fieldLabel = useChromeFieldLabel();
+  return (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
@@ -21,13 +24,16 @@ const SelectTrigger = React.forwardRef<
       className,
     )}
     {...props}
+    aria-label={props["aria-label"] ?? (props["aria-labelledby"] ? undefined : fieldLabel)}
   >
+    <ChromeFieldLeadingIcon />
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown data-disclosure-icon="" className="h-4 w-4 opacity-50" aria-hidden="true" />
     </SelectPrimitive.Icon>
   </SelectPrimitive.Trigger>
-));
+  );
+});
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
 
 const SelectScrollUpButton = React.forwardRef<

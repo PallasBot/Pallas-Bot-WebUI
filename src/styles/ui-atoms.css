@@ -1737,3 +1737,8 @@ html[data-ui-preset="shadcn"] .ui-btn--destructive:active:not(:disabled) {
 }
 
 /* 插件配置字段：标签行与控件由视觉收口样式接管 */
+
+/* 外部工具栏标签已移除，类型图标内置；选中值自带 Lucide 时不重复。 */
+button[role="combobox"]:has(> span svg.lucide) > svg[data-chrome-prefix-icon] {
+  display: none;
+}

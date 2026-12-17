@@ -1,3 +1,4 @@
+import { ChromeFieldLeadingIcon, useChromeFieldLabel } from "@/components/ChromeField";
 import * as React from "react";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 
@@ -83,6 +84,7 @@ export function Combobox({
   id,
   memoryKey,
 }: ComboboxProps) {
+  const fieldLabel = useChromeFieldLabel();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const showSearch = allowCustom || (searchCount ?? options.length) >= searchThreshold;
@@ -133,12 +135,13 @@ export function Combobox({
           role="combobox"
           aria-expanded={open}
           aria-busy={loading || undefined}
-          aria-label={ariaLabel}
+          aria-label={ariaLabel ?? fieldLabel}
           aria-describedby={ariaDescribedBy}
           title={title}
           disabled={disabled}
           className={cn(COMBOBOX_TRIGGER_CLASS, triggerClassName)}
         >
+          <ChromeFieldLeadingIcon />
           <span
             className={cn(
               "grid h-full min-w-0 flex-1 items-center overflow-x-hidden overflow-y-visible text-left leading-snug whitespace-nowrap text-ellipsis",

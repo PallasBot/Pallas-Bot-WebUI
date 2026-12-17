@@ -1499,7 +1499,7 @@ export default function UpdatePage() {
                   {autoDraft.notify_superusers ? (
               <div className="update-page__auto-grid">
                 <div className="update-page__auto-field">
-                  <ChromeField label="发送通知的 Bot" icon={Bot} className="w-full min-w-0">
+                  <ChromeField showLabel label="发送通知的 Bot" icon={Bot} className="w-full min-w-0">
                     <BotAccountCombobox
                       value={
                         autoDraft.notify_bot_id > 0 ? String(autoDraft.notify_bot_id) : NOTIFY_BOT_ANY

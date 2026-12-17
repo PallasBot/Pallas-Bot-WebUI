@@ -143,8 +143,7 @@ export default function HelpImagePreview({ embedded = false, defaultPlugin = "he
         ) : null}
 
         {level === "plugin" || level === "function" ? (
-          <label className="grid min-w-[10rem] flex-1 gap-1 text-sm">
-            <span className="text-muted-foreground">插件</span>
+          <div className="grid min-w-[10rem] flex-1 gap-1 text-sm">
             <Combobox
               value={pluginsQ.isLoading ? "__loading__" : plugin}
               disabled={pluginsQ.isLoading || !pluginOptions.length}
@@ -170,12 +169,11 @@ export default function HelpImagePreview({ embedded = false, defaultPlugin = "he
                     ]
               }
             />
-          </label>
+          </div>
         ) : null}
 
         {level === "function" ? (
-          <label className="grid min-w-[10rem] flex-1 gap-1 text-sm">
-            <span className="text-muted-foreground">功能</span>
+          <div className="grid min-w-[10rem] flex-1 gap-1 text-sm">
             <Combobox
               value={functionOptions.length ? functionName : "__empty__"}
               disabled={!functionOptions.length}
@@ -196,7 +194,7 @@ export default function HelpImagePreview({ embedded = false, defaultPlugin = "he
                   : [{ value: "__empty__", label: "该插件暂无功能项", disabled: true }]
               }
             />
-          </label>
+          </div>
         ) : null}
 
         <div className="flex shrink-0 flex-wrap items-center gap-2">
