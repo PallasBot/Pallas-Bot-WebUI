@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, loadEnv } from "vite";
 import { fontsourceWoff2Only } from "./src/build/fontsourceWoff2Only";
+import { precompressStatic } from "./src/build/precompressStatic";
 
 const reactSrc = fileURLToPath(new URL("./src", import.meta.url));
 
@@ -90,6 +91,7 @@ export default defineConfig(({ mode }) => {
       tailwindcss(),
       react(),
       optionalMiSans(),
+      precompressStatic(),
     ],
     resolve: {
       alias: {
