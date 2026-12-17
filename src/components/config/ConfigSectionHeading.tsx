@@ -15,7 +15,7 @@ export default function ConfigSectionHeading({ title, description, trailing, as:
   return (
     <header className={cn("min-w-0 space-y-1.5", className)}>
       <div className="flex min-w-0 items-center gap-2.5">
-        <Heading id={id} className="min-w-0 shrink rounded-[4px] bg-[var(--text)] px-2 py-0.5 text-sm font-semibold leading-5 text-[var(--bg-card)] [overflow-wrap:anywhere]">
+        <Heading id={id} className="min-w-0 shrink rounded-[4px] bg-[var(--primary)] px-2 py-0.5 text-sm font-semibold leading-5 text-[var(--primary-foreground)] [overflow-wrap:anywhere]">
           {title}
         </Heading>
         <span aria-hidden="true" className="h-px min-w-3 flex-1 bg-pallas-border" />
