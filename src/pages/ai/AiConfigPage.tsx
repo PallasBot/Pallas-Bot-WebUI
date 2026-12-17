@@ -291,10 +291,10 @@ function ConfigSectionBody({ activeId }: { activeId: string }) {
   if (activeId === "knowledge") {
     return (
       <div className="space-y-4">
-        <AiConfigCard icon={BookOpen} title="方舟知识库" description="配置资料查询与自动同步。">
+        <AiConfigCard icon={BookOpen} title="方舟知识库" description="知识库资料查询与同步">
           <CommonConfigForm sectionId="arknights_kb" savedMessage="方舟知识库配置已保存" inlineSave />
         </AiConfigCard>
-        <AiConfigCard icon={Database} title="语料源" description="当前已登记、可供接话选用的语料来源。">
+        <AiConfigCard icon={Database} title="语料源" description="可供接话的已登记语料">
           <KnowledgeSourcesPanel />
         </AiConfigCard>
       </div>

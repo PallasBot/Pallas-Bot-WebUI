@@ -14,7 +14,7 @@ export default function AiGovernancePage() {
   return (
     <AiGovernanceScope>
       <div data-ui-zone="ai-governance" className="console-hub-page ai-governance-page w-full">
-        <PageMasthead title="回复诊断" description="复现一条消息的回复流水线，检查注入顺序，或试答但不发到群里。" />
+        <PageMasthead title="回复诊断" description="复现回复流程，检查注入并预览试答" />
         <ChromeTools className="ai-governance-page__scope">
           <AiGovernanceScopeFields />
         </ChromeTools>

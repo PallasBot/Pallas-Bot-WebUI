@@ -315,7 +315,7 @@ export default function JargonReviewPanel() {
             </Button>
           </div>
           <CardDescription className="leading-relaxed">
-            {groupId ? `正在查看群 ${groupId}。` : "正在查看全部群。"}只有生效的词条会在对话命中时供牛牛参考。
+            {groupId ? `群 ${groupId}。` : "全部群。"}仅生效词条参与对话。
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 px-3 pb-3 sm:px-5 sm:pb-5">
@@ -349,7 +349,7 @@ export default function JargonReviewPanel() {
             loading={entriesQuery.isLoading}
             error={entriesQuery.error}
             empty={!entries.length}
-            emptyText="暂无符合条件的黑话词条。"
+            emptyText="暂无黑话词条。"
           >
             <div className="divide-y divide-border rounded-pallas-lg border border-pallas-border" role="list" aria-label="黑话词条">
               {entries.map((entry) => (

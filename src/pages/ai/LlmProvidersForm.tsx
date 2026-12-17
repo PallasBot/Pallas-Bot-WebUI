@@ -129,25 +129,25 @@ const PROVIDER_TABS: Array<{ id: Tab; label: string; icon: LucideIcon; lead: str
     id: "upstream",
     label: "提供方",
     icon: Cloud,
-    lead: "登记云端 API 或本机 Ollama：地址、密钥与默认模型。",
+    lead: "管理云端模型与本机 Ollama 连接",
   },
   {
     id: "tasks",
     label: "任务编排",
     icon: ListTree,
-    lead: "按场景指定主用/备用：@ LLM 对话、酒后聊天、记忆与后台任务等。",
+    lead: "为各任务指定主用与备用模型",
   },
   {
     id: "runtime",
     label: "Ollama 运行",
     icon: Cpu,
-    lead: "切换当前本机运行模型，以及 GPU 层数等运行参数。",
+    lead: "切换本机运行模型与参数",
   },
   {
     id: "routing",
     label: "Ollama 分档",
     icon: GitBranch,
-    lead: "本机多模型时，把重活/轻活分到不同 Ollama 模型。",
+    lead: "为高低档选择不同的本机模型",
   },
 ];
 
@@ -1841,7 +1841,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 <AiSectionHeader
                   icon={Cloud}
                   title="模型提供方"
-                  lead="选一个提供方，再配置连接或管理模型。"
+                  lead="选择提供方，管理连接与模型"
                 />
                 <div className="flex shrink-0 items-center gap-2 pt-0.5">
                   <span className="text-xs tabular-nums text-muted-foreground">{doc.providers.length} 个</span>
@@ -2827,7 +2827,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {tab === "routing" ? (
             <div className="space-y-4">
               {!localDoc.local_multi_model_enabled ? (
-                <AiConfigField label="默认 Ollama 模型" description="关闭多模型时，本机 Ollama 使用这个模型处理所有档位。">
+                <AiConfigField label="默认 Ollama 模型" description="关闭多模型时统一使用此模型。">
                   <AiModelSelect
                     value={localDoc.llm_model || ""}
                     options={ollamaModels}

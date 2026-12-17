@@ -305,7 +305,7 @@ function PeopleForScope() {
           </CardTitle>
           <CardDescription className="flex flex-col gap-2">
             <span>
-              稳定偏好、称呼与关系备注、好感度分别维护；均仅当前群生效。共 {profiles.length} 位，当前显示 {visibleProfiles.length} 位。
+              偏好、关系备注与好感度独立维护，仅当前群生效。共 {profiles.length} 位，显示 {visibleProfiles.length} 位。
             </span>
             <span className="relative max-w-xs">
               <Search
@@ -364,7 +364,7 @@ function PeopleForScope() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              称呼、禁称和沟通约定请写入下方关系备注；表情、说话风格与黑话不由这里维护。
+              称呼、禁称与沟通约定请写入关系备注。
               <br />
               {friendsQuery.isError
                 ? "无法读取好友列表，仍可直接输入 QQ。"
@@ -379,7 +379,7 @@ function PeopleForScope() {
             loading={notesQuery.isLoading || factsQuery.isLoading}
             error={notesQuery.error || factsQuery.error}
             empty={!filteredProfiles.length}
-            emptyText={profileSearch.trim() ? "没有匹配的人物档案。" : "还没有稳定偏好或关系备注。"}
+            emptyText={profileSearch.trim() ? "没有匹配的档案。" : "还没有稳定偏好或关系备注。"}
           >
             <ul className="max-h-[min(32rem,65vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
               {visibleProfiles.map((profile) => {

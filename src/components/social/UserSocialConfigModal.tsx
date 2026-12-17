@@ -193,7 +193,7 @@ export default function UserSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <BoolSwitchField
                       label="全局封禁"
-                      hint="开启后该用户在所有群与私聊均无法触发牛牛（与群内屏蔽独立）。"
+                      hint="该用户在所有群与私聊均无法触发牛牛。"
                       checked={banned}
                       onChange={setBanned}
                     />
@@ -242,7 +242,7 @@ export default function UserSocialConfigModal({
       <ConsoleDeleteConfirmModal
         open={confirmDelete}
         title="删除好友配置"
-        subtitle="将移除该好友的 user_config 记录（含全局封禁等），操作不可撤销。"
+        subtitle="将移除该好友的全部配置（含全局封禁），无法撤销。"
         items={loadedId != null ? [{ key: String(loadedId), label: `QQ ${loadedId}` }] : []}
         listLabel="好友"
         busy={deleteBusy}

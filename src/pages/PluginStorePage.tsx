@@ -1308,10 +1308,10 @@ export default function PluginStorePage() {
   const pageLead =
     storeSection === "official" ? (
       webuiInstallEnabled ? (
-        "安装官方扩展包。"
+        "安装官方扩展包"
       ) : (
         <>
-          官方扩展；可复制命令或放入 <span className="console-hub-chip">local/plugins/</span>。
+          官方扩展；可复制命令或放入 <span className="console-hub-chip">local/plugins/</span>
         </>
       )
     ) : storeSection === "community" ? (
@@ -1319,11 +1319,11 @@ export default function PluginStorePage() {
         <a href={COMMUNITY_INDEX_REPO_URL} target="_blank" rel="noopener noreferrer">
           社区插件
         </a>
-        与 Git 安装。
+        与 Git 安装
       </>
     ) : (
       <>
-        <code>local/plugins/</code> 本地插件。
+        <code>local/plugins/</code> 本地插件
       </>
     );
 

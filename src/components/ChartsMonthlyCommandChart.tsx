@@ -3,7 +3,7 @@ import GsDualAxisTrendChart from "@/components/GsDualAxisTrendChart";
 
 export default function ChartsMonthlyCommandChart({
   rows,
-  emptyText = "所选月份暂无持久化数据，请保持 Bot 运行并跨日写入。",
+  emptyText = "所选月份暂无按日数据。",
   busy = false,
 }: {
   rows: ConsoleDailyStatRow[];

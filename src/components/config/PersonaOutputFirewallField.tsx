@@ -44,7 +44,7 @@ export default function PersonaOutputFirewallField({
         <div className="min-w-0">
           <p className="text-sm font-medium">检查回复是否人设崩了</p>
           <p className="text-xs text-muted-foreground">
-            拦住泄提示词、舞台旁白、自称模型、重复垫词。默认关闭；开启后可能多一次生成。
+            拦住提示词泄露、舞台旁白与重复垫词；开启后可能多一次生成。
           </p>
         </div>
         <Switch

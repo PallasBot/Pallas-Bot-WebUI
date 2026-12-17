@@ -298,7 +298,7 @@ export default function FileManagerPage() {
       <PagePinned>
         <PageMasthead
           title="文件管理"
-          description="浏览项目目录，可预览或下载文件，也可直接编辑文本。"
+          description="浏览、预览和编辑项目文件"
           actions={<RefreshIconButton busy={listQ.isFetching} label="刷新" showLabel onClick={invalidate} />}
         />
         <div className="file-manager__breadcrumb" aria-label="当前路径">

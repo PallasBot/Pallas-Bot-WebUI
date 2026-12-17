@@ -409,7 +409,7 @@ function SemanticStyleExamplesView({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h3 className="font-semibold">实际语义样本</h3>
-          <p className="text-xs text-muted-foreground">查看本群最近载入的接话样本，最多 20 组。样本存在并不代表回复时引用过它。</p>
+          <p className="text-xs text-muted-foreground">最近载入的接话样本（最多 20 组），不代表回复时已引用。</p>
         </div>
         {actions}
       </div>
@@ -440,7 +440,7 @@ function SemanticStyleExamplesView({
         </div>
       ) : null}
       <StateBlock loading={loading} error={error} empty={!filtered.length}
-        emptyText={items.length ? "没有匹配的已载入样本。" : "暂无已整理的实际语义样本。"}>
+        emptyText={items.length ? "没有匹配的样本。" : "暂无实际语义样本。"}>
         <ExpressionSampleList
           label="本群样本" items={filtered} scope={scope} actions={sampleActions} query={query}
           className="-mx-3 border-y sm:-mx-4"
@@ -899,7 +899,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
                   <CardTitle className="text-base">回复习惯画像</CardTitle>
-                  <CardDescription>看牛牛学到了怎样接话，以及这份画像是否会被用在回复中。</CardDescription>
+                  <CardDescription>查看接话画像及是否用于回复。</CardDescription>
                 </div>
                 {groupReady ? <Button type="button" size="sm" variant="outline" onClick={() => setView("settings")}>调整学习设置</Button> : null}
               </div>
@@ -911,7 +911,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                     <Kv label="采集样本">{groupGovernanceQ.data?.collection_enabled === true ? "开启" : groupGovernanceQ.data?.collection_enabled === false ? "关闭" : "未确认"}</Kv>
                     <Kv label="回复时使用画像">{groupGovernanceQ.data?.injection_enabled === true ? "开启" : groupGovernanceQ.data?.injection_enabled === false ? "关闭" : "未确认"}</Kv>
                   </div>
-                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="本群暂未形成完整画像，可先到「表达样本」查看已整理的接话。">
+                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无完整画像，可先查看「表达样本」。">
                     {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)}
                       length={{ median: completeProfile.reply_shape.segment_char_length_p50, long: completeProfile.reply_shape.segment_char_length_p90 }}
                       onOpenSamples={() => setView("results")} /> : null}
@@ -925,7 +925,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置。</AiScopeHint> : (
             <div className="grid gap-4 xl:grid-cols-2">
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
-                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">控制是否统计本群回复习惯，以及是否在回复时参考画像。</p></div>
+                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">设置本群回复习惯的采集与使用。</p></div>
                 <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
                   <GroupStyleControls
                     data={groupGovernanceQ.data}
@@ -938,7 +938,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                 </StateBlock>
               </section>
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
-                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">控制是否学习新的接话样本，以及是否在回复时参考样本。</p></div>
+                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用。</p></div>
                 <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
                   <SemanticStyleControls
                     data={semanticQ.data}
@@ -970,7 +970,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5">
                       <CardTitle className="text-base">人设导出</CardTitle>
-                      <CardDescription>预览所选 Bot 发给模型的人设文本；指定群号时纳入该群覆盖。</CardDescription>
+                      <CardDescription>预览发给模型的人设文本，含所选群的覆盖。</CardDescription>
                     </div>
                     <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
                   </div>

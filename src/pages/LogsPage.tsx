@@ -701,7 +701,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
       <PagePinned>
         <PageMasthead
           title="运行日志"
-          description="查看结构化或原始日志，可筛选记录或自动跟随最新日志。"
+          description="查看并筛选结构化或原始日志"
         />
 
         {diagnostic ? (

@@ -364,8 +364,8 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
     ]);
 
     const overviewSecretsNote = isSnowluma
-      ? "托管密码用于原生 WebUI；VNC 密码用于 SL 桌面。点击复制即可粘贴。"
-      : "WebUI token 用于登录原生 WebUI；打开入口时也会带在 URL 里。点击复制即可粘贴。";
+      ? "托管密码用于 WebUI，VNC 密码用于 SL 桌面。"
+      : "原生 WebUI 登录 token，打开入口时会附带。";
 
     const logSegments = useMemo(() => segmentProtocolLogLines(logs), [logs]);
 
@@ -1710,7 +1710,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
       <ConsoleDeleteConfirmModal
         open={deleteModalOpen}
         title="删除账号"
-        subtitle="将删除此协议端账号，数据目录是否保留取决于主仓配置，操作不可撤销。"
+        subtitle="删除协议端账号；数据目录是否保留取决于 Bot 配置，无法撤销。"
         items={[{ key: accountId, label: `${pageTitle || accountId} · ${account?.qq ?? accountId}` }]}
         warnings={deleteModalWarnings}
         busy={deleteBusy}

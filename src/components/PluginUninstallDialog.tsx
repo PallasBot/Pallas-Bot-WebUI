@@ -132,7 +132,7 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
-        setError("操作仍在后台进行，可稍后查看插件列表确认结果。");
+        setError("操作仍在进行，可稍后在插件列表查看结果。");
       } else {
         setError(e instanceof InstallJobFailedError ? e.message : axiosErrorDetail(e));
       }

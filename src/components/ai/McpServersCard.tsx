@@ -250,7 +250,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm font-medium">MCP 服务器</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            管理外部工具源。这里只保存接入配置；已注册的工具在「工具目录」查看。
+            管理外部工具源；已注册工具在「工具目录」查看。
           </p>
           <McpStatusNote policy={policy} />
         </div>

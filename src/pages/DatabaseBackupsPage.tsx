@@ -403,7 +403,7 @@ export default function DatabaseBackupsPage() {
 
       <PageMasthead
         title="备份管理"
-        description="创建、下载、删除数据库备份，或从已有备份恢复。"
+        description="创建、下载、恢复或删除备份"
         actions={
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button asChild variant="outline" size="sm" className="group">

@@ -464,7 +464,7 @@ export default function ChartsPage() {
       <PageMasthead
         className="charts-page__masthead"
         title="数据看板"
-        description="查看消息量、插件处理与群聊活跃度的趋势和排行。"
+        description="消息、插件与群聊的趋势与排行"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -559,7 +559,7 @@ export default function ChartsPage() {
                     showSummary={false}
                     axisUnit=""
                     emptyText={selectedAccount == null && dailyRangeQ.data && !dailyRangeQ.data.active_groups_by_day
-                      ? "当前 Bot 版本未提供去重后的汇总趋势；切换到单个账号可查看。"
+                      ? "当前版本没有汇总趋势，请切换单个账号。"
                       : "暂无活跃群数据"}
                     compact
                   />
@@ -633,7 +633,7 @@ export default function ChartsPage() {
             </div>
             {!chartsBusy && !scopedPluginPlugins.length ? (
               <p className="muted charts-page__board-note">
-                排行与实时桶需 Bot 运行一段时间；区间趋势依赖按日落盘。
+                排行需 Bot 运行一段时间；区间趋势按日落盘。
               </p>
             ) : null}
           </section>

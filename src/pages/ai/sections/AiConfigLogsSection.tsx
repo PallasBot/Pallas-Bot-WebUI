@@ -34,7 +34,7 @@ const LOG_KIND_OPTIONS = AI_EXTENSION_LOG_KINDS.map((k) => ({
   value: k.id,
   label: k.shortLabel,
   icon: LOG_KIND_ICONS[k.id],
-  lead: k.id === "uvicorn" ? "排查扩展服务的 API、启动与连接异常。" : "排查媒体生成、下载和队列任务。",
+  lead: k.id === "uvicorn" ? "查看扩展服务 API 与启动日志。" : "查看媒体生成、下载与队列日志。",
 }));
 
 type ChromeHost = "config" | "observation" | "none";

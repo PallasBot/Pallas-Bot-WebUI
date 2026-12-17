@@ -111,7 +111,7 @@ export default function PluginConfigDialog({
       status.dirty &&
       !(await confirm({
         title: "放弃插件配置草稿？",
-        subtitle: "关闭后，表单或 TOML 中未保存的修改会丢失。",
+        subtitle: "未保存的修改会丢失。",
         confirmLabel: "放弃草稿",
         confirmVariant: "default",
       }))

@@ -11,7 +11,7 @@ export default function CommunityGalleryPage() {
     <div className="community-gallery-page console-hub-page">
       <PageMasthead
         title="社区投稿"
-        description="向社区投稿发言卡或截图，也可撤下这套控制台提交的内容。"
+        description="投稿发言卡或截图，管理本控制台的投稿"
         actions={
           <Button type="button" variant="outline" size="sm" asChild className="group">
             <a href={PALLAS_COMMUNITY_HUB} target="_blank" rel="noopener noreferrer">

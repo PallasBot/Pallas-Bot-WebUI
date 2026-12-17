@@ -1324,7 +1324,7 @@ export default function UpdatePage() {
               {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置。重新加载后再修改。" : "正在读取自动更新设置…"}</p> : null}
               <section className="update-page__auto-section" aria-labelledby="update-auto-targets">
                 <ConfigSectionHeading id="update-auto-targets" title="更新项目"
-                  description="开关立即保存，只有开启的项目才会自动更新。"
+                  description="仅开启的项目会自动更新"
                   trailing={autoReady ? <span className="muted text-xs">{autoTargets.length ? `已开启 ${autoTargets.length} / 3 项` : "全部关闭"}</span> : null} />
                 <div className="update-page__auto-toggles">
                 <div className="update-page__auto-row">
@@ -1380,7 +1380,7 @@ export default function UpdatePage() {
               </section>
               <div className="update-page__auto-settings">
                 <section className="update-page__auto-section" aria-labelledby="update-auto-schedule">
-                  <ConfigSectionHeading id="update-auto-schedule" title="执行时间" description="已开启的更新项目共用这套日程。" />
+                  <ConfigSectionHeading id="update-auto-schedule" title="执行时间" description="所有已开启的项目共用此日程" />
               <div className="update-page__auto-grid">
                 <div className="update-page__auto-field">
                   <span className="update-page__auto-field-label">执行方式</span>

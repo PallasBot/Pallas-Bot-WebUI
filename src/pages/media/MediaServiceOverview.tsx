@@ -10,20 +10,20 @@ type StatusInput = { runtime?: AiRuntimeStatus; loading: boolean; error: boolean
 type Feature = { value: string; label: string; lead: string; icon: LucideIcon };
 
 export function mediaServiceState({ runtime, loading, error, starting }: StatusInput): ServiceState {
-  if (error) return { label: "未能读取状态", description: "未收到 Bot 的状态报告，无法判断媒体服务是否在线。", tone: "warn" };
+  if (error) return { label: "未能读取状态", description: "未收到 Bot 状态，无法判断是否在线。", tone: "warn" };
   if (loading || !runtime) return { label: "检查中", description: "正在向 Bot 查询媒体服务的状态。", tone: "secondary" };
   if (starting) return { label: "启动中", description: "已请求启动或重启，正在等待服务回应。", tone: "secondary" };
 
   const healthy = runtime.health?.ok;
   const external = runtime.layout === "remote" || runtime.layout === "docker";
-  if (healthy === true && external) return { label: "外部服务可连接", description: "Bot 已通过连接检查。请在部署端管理服务的启动和停止。", tone: "success" };
-  if (healthy === true && runtime.running === false) return { label: "部分进程未就绪", description: "媒体接口可以连接，但本机媒体进程尚未全部运行。", tone: "warn" };
+  if (healthy === true && external) return { label: "外部服务可连接", description: "连接正常；请在部署端管理启停。", tone: "success" };
+  if (healthy === true && runtime.running === false) return { label: "部分进程未就绪", description: "接口可用，但本机进程尚未全部运行。", tone: "warn" };
   if (healthy === true) return { label: "运行正常", description: "Bot 已通过媒体接口的连接检查。", tone: "success" };
-  if (healthy === false && external) return { label: "外部服务不可连接", description: "Bot 未能连通媒体服务。请检查连接设置和部署端的运行状态。", tone: "warn" };
-  if (healthy === false && runtime.running === true) return { label: "连接异常", description: "媒体进程仍在运行，但 Bot 未通过接口检查。可在下方尝试修复或重启。", tone: "warn" };
-  if (healthy === false && runtime.layout === "missing") return { label: "未发现媒体服务", description: "未发现本机媒体服务，也未连通配置的接口。可安装服务或填写外部地址。", tone: "secondary" };
+  if (healthy === false && external) return { label: "外部服务不可连接", description: "无法连接媒体服务，请检查地址与部署状态。", tone: "warn" };
+  if (healthy === false && runtime.running === true) return { label: "连接异常", description: "进程在运行，但接口检查失败，可尝试修复或重启。", tone: "warn" };
+  if (healthy === false && runtime.layout === "missing") return { label: "未发现媒体服务", description: "未发现本机服务，也未连上配置地址；可安装或填写外部地址。", tone: "secondary" };
   if (healthy === false && runtime.running === false) return { label: "未运行", description: "本机媒体服务未运行，接口也无法连接。", tone: "secondary" };
-  return { label: "连接状态未知", description: "Bot 未报告接口检查结果，暂无法确认媒体功能是否可用。", tone: "secondary" };
+  return { label: "连接状态未知", description: "尚未收到接口检查结果。", tone: "secondary" };
 }
 
 function FeatureShortcut({ feature, onChoose }: { feature: Feature; onChoose: () => void }) {

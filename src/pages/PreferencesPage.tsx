@@ -152,7 +152,7 @@ export default function PreferencesPage() {
 
   return (
     <div className="console-hub-page prefs-page">
-      <PageMasthead title="偏好与密钥" description="调整这个浏览器的使用体验，或管理控制台访问权限。" />
+      <PageMasthead title="偏好与密钥" description="浏览器偏好与控制台密钥" />
 
       {setupQ.data?.requires_setup ? (
         <div className="alert alert--warn">
@@ -164,7 +164,7 @@ export default function PreferencesPage() {
       <section className="prefs-page__section" aria-labelledby="prefs-browser-heading">
         <div className="prefs-page__scope">
           <h2 id="prefs-browser-heading">浏览器偏好</h2>
-          <p>仅在此浏览器生效，修改后自动保存，不会改动 Bot 配置。</p>
+          <p>仅此浏览器生效，不会改动 Bot 配置。</p>
         </div>
         {localError ? <p className="alert alert--err" role="alert">{localError}</p> : null}
         <div className="prefs-page__grid">
@@ -238,7 +238,7 @@ export default function PreferencesPage() {
             </div>
           </PrefsSettingCard>
 
-          <PrefsSettingCard title="更新提示" lead="只控制此浏览器是否弹出更新日志，不改变自动更新设置。">
+          <PrefsSettingCard title="更新提示" lead="仅影响此浏览器的更新提示">
             <div className="prefs-switch-row">
               <label className="prefs-switch-row__label" htmlFor="prefs-update-changelog">更新后显示更新日志</label>
               <Switch id="prefs-update-changelog" checked={prefs.showUpdateChangelog}
@@ -254,7 +254,7 @@ export default function PreferencesPage() {
           <p>这里的修改会影响所有使用此控制台的人。</p>
         </div>
         <div className="prefs-page__grid prefs-page__grid--access">
-          <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="用于登录控制台，至少 6 个字符。">
+          <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="至少 6 个字符">
             <form className="prefs-password-form" onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
               <div className="prefs-form-field">
                 <label htmlFor="prefs-password" className="prefs-form-field__label">新密钥</label>
@@ -272,7 +272,7 @@ export default function PreferencesPage() {
             </form>
           </PrefsSettingCard>
 
-          <PrefsSettingCard title="开发模式" lead="仅供本机或可信内网调试。开启后会跳过页面和 API 登录鉴权。">
+          <PrefsSettingCard title="开发模式" lead="仅限可信环境，开启后跳过登录鉴权">
             {typeof devMode === "boolean" ? (
               <ConsoleDevModePanel active={devMode} showBanner={false} prefsRow onUpdated={onWebuiDevModeUpdated} />
             ) : (

@@ -246,7 +246,7 @@ export default function AiSearchSettings() {
         <AiSectionHeader
           icon={Search}
           title="联网搜索"
-          lead="搜索时自动跳过未配置的服务。"
+          lead="搜索时自动跳过未配置的服务"
           action={
             <Badge variant={configuredCount ? "success" : "secondary"} size="compact">
               {configuredCount ? `已配置 ${configuredCount} 个服务` : "尚未配置"}

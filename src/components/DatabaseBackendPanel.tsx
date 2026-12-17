@@ -331,7 +331,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
         <div className="space-y-2 rounded-pallas-md border px-3 py-3 text-sm">
           <div className="font-medium">SQLite 单机后端</div>
           <p className="muted" style={{ margin: 0 }}>
-            使用本地数据库文件，单机运行，无需安装数据库服务；不会迁移 PostgreSQL / MongoDB 已有数据。
+            本地数据库文件，单机运行；不会迁移已有 PostgreSQL / MongoDB 数据。
           </p>
           {q.data?.sqlite ? (
             <dl className="grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
@@ -348,7 +348,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
             </dl>
           ) : null}
           <p className="muted text-xs" style={{ margin: 0 }}>
-            保存后需重启 Bot 生效；不支持热切换或控制台在线恢复。
+            保存后需重启 Bot；不支持热切换或在线恢复。
           </p>
         </div>
       ) : (

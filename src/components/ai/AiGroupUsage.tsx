@@ -30,7 +30,7 @@ export default function AiGroupUsage({
       <div>
         <h3 className="text-sm font-semibold">群用量排行</h3>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          统计所选日期内的全部群。展开群号可查看任务拆分，未记录群号的用量不参与排行。
+          所选日期全部群；未记录群号的用量不参与排行。
           {metric === "cost" && " 仅计账本内的模型费用，不含图片生成；不同币种分别统计。"}
           {metric === "requests" && " 不计独立工具执行及未记账的请求。"}
         </p>

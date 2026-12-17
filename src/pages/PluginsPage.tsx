@@ -224,7 +224,7 @@ export default function PluginsPage() {
       <div className="plugins-page__body">
         <PageMasthead
           title="插件管理"
-          description="查看插件状态，管理权限、冷却与参数。"
+          description="管理插件状态、权限、冷却与参数"
           responsiveActions
           actions={
             <Button

@@ -63,7 +63,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
         <PageMasthead
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
-          description={learning ? "查看牛牛学到的接话方式，并设置它怎样学习和使用这些表达。" : "查看牛牛从群聊里记住了什么、为什么记住、最近如何变化，并审核或修正。"}
+          description={learning ? "学习接话方式与使用设置" : "查看记忆来源，审核或修正"}
           responsiveActions={!learning}
           className={learning ? "ai-learning-workspace__masthead" : undefined}
           actions={learning ? (showLearningScope ? (

@@ -161,19 +161,19 @@ export default function AiStickerLabelsPage() {
         responsiveActions
         hideLeadOnNarrow={false}
         title={<><Smile className="size-[1.1em] shrink-0" aria-hidden />表情标注</>}
-        description="浏览表情的识别结果，查看自动标注进度。标注全局共用。"
+        description="识别结果与标注进度，标注全局共用"
         actions={<Button variant="outline" size="sm" icon={RefreshCw} iconMotion="spin"
-          disabled={overview.isFetching || manage.isPending} onClick={() => void overview.refetch()}>刷新状态</Button>}
+          disabled={overview.isFetching || manage.isPending} onClick={() => void overview.refetch()}>刷新</Button>}
       />
       <StickerLabelGallery />
       <Card className="shadow-none">
         <CardHeader>
           <CardTitle className="text-base">标注概览</CardTitle>
-          <CardDescription>可重新排队处理过期标签；暂停按需标注不会删除已有结果。</CardDescription>
+          <CardDescription>过期标签可重新处理；暂停不删除已有结果。</CardDescription>
         </CardHeader>
         <CardContent>
           <StateBlock loading={overview.isLoading} error={overview.error} empty={!overview.data}
-            emptyText="暂无表情标注数据。">
+            emptyText="暂无标注数据">
             {overview.data ? <StickerLabelCard data={overview.data} busy={manage.isPending}
               onManage={(action) => manage.mutate(action)} /> : null}
           </StateBlock>

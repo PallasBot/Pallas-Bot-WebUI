@@ -74,7 +74,7 @@ export default function CorpusWordCloud({
         : settled.error ? <ConsoleHint>热词加载失败：{settled.error}</ConsoleHint>
         : !ranked.length ? (
           <p className="py-3 text-sm text-muted-foreground">
-            {source === "local" ? "暂无本机热词。日常接话学习后，这里会展示本机累计热度。"
+            {source === "local" ? "暂无本机热词，学习后将在此展示。"
               : isFleet ? "暂无近 24 小时上报的热词。"
                 : tab === "pool" ? "社区共享池暂无累计高频词。" : "本月暂无活跃热词。"}
           </p>

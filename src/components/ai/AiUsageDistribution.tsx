@@ -139,7 +139,7 @@ export default function AiUsageDistribution({
     <Card>
       <CardHeader className="space-y-1 border-b border-pallas-border/60 p-3 sm:p-5">
         <CardTitle className="text-base">用量分布</CardTitle>
-        <CardDescription>选择看什么、按什么分组。独立的工具执行不属于模型请求。</CardDescription>
+        <CardDescription>工具执行不计入模型请求。</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-5">
         <SegTabs

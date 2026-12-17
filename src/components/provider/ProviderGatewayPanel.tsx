@@ -649,7 +649,7 @@ export default function ProviderGatewayPanel({
             </div>
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3">
-              <AiConfigField label="显示名称" description="留空则用 Provider id 或默认主/备线名。">
+              <AiConfigField label="显示名称" description="留空使用 Provider id 或默认名称。">
                 <Input
                   className="h-9"
                   value={draft.name}
@@ -761,7 +761,7 @@ export default function ProviderGatewayPanel({
               {showCost ? (
                 <AiConfigField
                   label="单张费用（可选）"
-                  description="成功计费单价；0 表示不计费。币种见上方「费用币种」。"
+                  description="成功调用单价，0 为免费；币种见上方。"
                 >
                   <Input
                     className="h-9 font-mono text-sm"

@@ -476,7 +476,7 @@ function CallBreakdownTable({
           <PanelTitleIcon icon={Icon} />
           {title}
         </CardTitle>
-        <CardDescription>按请求次数排序，耗时为平均值</CardDescription>
+        <CardDescription>按请求次数排序，耗时为均值</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-6">
         {shown.length ? (
@@ -1132,8 +1132,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                   </CardTitle>
                   <CardDescription>
                     {tokenTrendIsHourly
-                      ? "仅 1 天时按小时展示，缺小时补 0；扩大日期可看日趋势"
-                      : "按日展示当前区间，缺日补 0"}
+                      ? "单日按小时展示；扩大日期可看日趋势"
+                      : "按日展示，缺日补 0"}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
@@ -1141,7 +1141,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     series={tokenTrendSeries}
                     emptyText={
                       tokenTrendIsHourly
-                        ? "暂无按小时数据，请扩大日期查看日趋势"
+                        ? "暂无小时数据，扩大日期可看日趋势"
                         : "暂无 token 日趋势"
                     }
                     showSummary={false}
@@ -1157,7 +1157,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     模型请求按任务
                   </CardTitle>
                   <CardDescription>
-                    同一条回复可能发出多次请求；这里按请求用途分组，不按点名或主动接话归类。
+                    按请求用途分组，不按触发方式归类。
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 p-3 pt-0 sm:p-6 sm:pt-0">
@@ -1167,7 +1167,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     totalLabel="按任务记录的模型请求"
                     labelFor={(key) => key}
                     formatValue={(count) => `${formatCompactNumber(count)} 次`}
-                    emptyText="当前区间没有可按任务拆分的模型请求记录。"
+                    emptyText="暂无按任务统计数据"
                   />
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-t border-pallas-border/60 pt-3 text-sm">
                     <span><span className="font-medium">工具调用</span><span className="ml-2 text-xs text-muted-foreground">单独统计，不计入模型请求</span></span>
@@ -1193,8 +1193,8 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                   </div>
                   <CardDescription>
                     {runtimeGranularity} · {runtimeRequests > 0
-                      ? `已采样 ${formatCompactNumber(runtimeRequests)} 次请求，失败 ${formatCompactNumber(runtime.total.failed)} 次`
-                      : "按提供方记录成功和失败，和 Token 账本分开统计"}
+                      ? `已采样 ${formatCompactNumber(runtimeRequests)} 次，失败 ${formatCompactNumber(runtime.total.failed)} 次`
+                      : "与 Token 账本分开统计"}
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0"><AiRuntimeTrend key={rangeLabel} buckets={runtime.buckets} metric="results" /></CardContent>
@@ -1209,7 +1209,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     {avgRuntime != null && <span className="text-sm font-semibold tabular-nums">{formatRuntimeLatency(avgRuntime)}</span>}
                   </div>
                   <CardDescription>
-                    {runtimeGranularity} · 整段耗时，含失败和重试，非首字延迟
+                    {runtimeGranularity} · 含失败与重试，非首字延迟
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0"><AiRuntimeTrend key={rangeLabel} buckets={runtime.buckets} metric="latency" /></CardContent>
@@ -1224,12 +1224,12 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={Activity} />
                     输入缓存
                   </CardTitle>
-                  <CardDescription>缓存读取占全部输入 Token 的比例，不是请求命中率。</CardDescription>
+                  <CardDescription>缓存读取占输入 Token 的比例，非请求命中率。</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
                   <ShareDistribution
                     rows={cacheShareRows}
-                    emptyText="当前区间没有输入 Token 记录。"
+                    emptyText="暂无输入 Token 记录"
                     prefer="donut"
                     centerTitle="缓存读取占比"
                     centerValue={`${rangeCacheHitRate.toFixed(1)}%`}
@@ -1242,12 +1242,12 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={Cloud} />
                     提供方用量
                   </CardTitle>
-                  <CardDescription>按提供方拆分已归属的 Token，用来看消耗集中在哪里。</CardDescription>
+                  <CardDescription>按提供方拆分 Token 用量。</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
                   <UsageShareBar rows={providerTokenShare} groupLabel="提供方" totalLabel="已归属 Token"
                     labelFor={(key) => key} formatValue={formatCompactNumber}
-                    emptyText="当前区间没有可按提供方拆分的 Token 记录。" />
+                    emptyText="暂无提供方 Token 记录" />
                 </CardContent>
               </Card>
             </div>
@@ -1328,7 +1328,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 </Card>
               </div>
             </ObservationDetailGroup>
-            <ObservationDetailGroup title="固定周期对照" description="近 7 天与近 30 天的 Token 用量，不受日期筛选影响">
+            <ObservationDetailGroup title="固定周期对照" description="近 7/30 天 Token，不受筛选影响。">
               <div className="console-panel-grid grid-cols-1 sm:grid-cols-2">
                 <RangeMetricCard
                   label="近 7 天"
@@ -1406,7 +1406,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     服务商用量趋势
                   </CardTitle>
                   <CardDescription>
-                    按日比较各服务商的 Token 用量，没有记录的日期按 0 显示。
+                    各服务商每日 Token 用量，无记录按 0 显示。
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
@@ -1601,7 +1601,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
           <TabsContent value="rag" className="m-0 space-y-3">
             <ObservationMetricBand
               title="检索概况"
-              description={`${rangeLabel} · 命中率只统计实际发起的检索，不包括跳过`}
+              description={`${rangeLabel} · 仅统计实际发起的检索`}
               metrics={[
                 { label: "知识库检索", value: formatCompactNumber(knowledgeQueries), hint: `命中 ${selectedRag.hitCount} · 未命中 ${selectedRag.missCount}` },
                 { label: "记忆检索", value: formatCompactNumber(memoryQueries), hint: `命中 ${selectedMemoryRag.hitCount} · 未命中 ${selectedMemoryRag.missCount}` },
@@ -1657,7 +1657,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={Library} />
                     命中最多的文档
                   </CardTitle>
-                  <CardDescription>按命中次数排序，最多显示 8 篇。</CardDescription>
+                  <CardDescription>按命中次数排序，最多 8 篇。</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
                   {selectedRagDocs.length ? (
@@ -1703,7 +1703,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     每日检索次数
                   </CardTitle>
                   <CardDescription>
-                    不含跳过。没有检索记录的日期按 0 显示。
+                    不含跳过，无记录按 0 显示。
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
@@ -1719,7 +1719,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 </CardContent>
               </Card>
             </div>
-            <ObservationDetailGroup title="当前知识库" description="展示当前知识源及片段数量，不随日期筛选变化。">
+            <ObservationDetailGroup title="当前知识库" description="当前知识源及片段数，不受筛选影响。">
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-3">
               <Card>
                 <CardContent className="space-y-1 p-3 sm:p-4">
@@ -1790,7 +1790,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
           <TabsContent value="calls" className="m-0 space-y-3">
             <ObservationMetricBand
               title="所选日期的调用情况"
-              description={`${rangeLabel} · AI 任务与工具执行分别统计`}
+              description={`${rangeLabel} · AI 任务与工具分别统计`}
               metrics={[
                 { label: "成功的 AI 任务", value: formatCompactNumber(aiOk), hint: aiOk + aiFail > 0 ? `成功率 ${(100 * aiOk / (aiOk + aiFail)).toFixed(1)}%` : "所选日期没有任务记录" },
                 { label: "失败的 AI 任务", value: formatCompactNumber(aiFail) },
@@ -1830,7 +1830,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               </CardContent>
             </Card>
 
-            <ObservationDetailGroup title="工具诊断" description="工具执行成功率，以及会话是否发起工具调用">
+            <ObservationDetailGroup title="工具诊断" description="工具成功率与会话调用情况。">
               <ToolReliability rows={historyRows} start={start} end={end} />
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
                 <Card>
@@ -1862,7 +1862,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                       工具会话
                     </CardTitle>
                     <CardDescription>
-                      开启工具能力的对话里，是否实际发起了工具调用
+                      已开启工具能力的会话是否发起调用
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-3 sm:p-6">
@@ -1891,15 +1891,15 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               emptyText="所选日期没有请求明细"
               icon={callDimension === "model" ? Boxes : Cloud} />
             {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-            <ObservationDetailGroup title="回复触发情况" description="查看所选日期内触发回复和跳过的记录。">
+            <ObservationDetailGroup title="回复触发情况" description="所选日期的回复与跳过记录。">
               <div className="console-panel-grid grid-cols-2">
                 <IconStatCard title="触发回复" value={formatCompactNumber(speakTriggered)} icon={MessageCircle}
                   subtitle={`提及 ${selectedSpeak.mention} · 主动接话 ${selectedSpeak.ambient} · 续聊 ${selectedSpeak.followup}`} />
                 <IconStatCard title="跳过回复" value={formatCompactNumber(selectedSpeak.skip)} icon={MessageCircle}
-                  subtitle="包括命令、旁观、噪声等情况" />
+                  subtitle="含命令、旁观与噪声" />
               </div>
             </ObservationDetailGroup>
-            <ObservationDetailGroup title="今日实时记录" description="显示今天的 Bot、AI 和表情任务记录，不随日期筛选变化。">
+            <ObservationDetailGroup title="今日实时记录" description="今日 Bot、AI 与表情任务记录。">
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
               <IconStatCard
                 title="统计服务"
@@ -1930,7 +1930,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 title="Bot 提交与回调"
                 value={loading ? "…" : formatCompactNumber(summary.botOk)}
                 icon={Send}
-                subtitle="成功提交与成功回调事件相加，不是任务完成数"
+                subtitle="提交与回调之和，非任务完成数"
               />
               <IconStatCard
                 title="AI 成功记录"

@@ -27,27 +27,27 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
     value: "form",
     label: "策略",
     icon: ClipboardList,
-    lead: "控制牛牛何时接话、怎么回复，以及忙时如何处理消息。",
+    lead: "设置接话时机、回复方式与并发处理",
   },
   {
     value: "session",
     label: "会话",
     icon: MessagesSquare,
-    lead: "能不能连续聊、记多少句、旁听群消息、过期与长聊摘要。",
+    lead: "设置连续聊、上下文长度与会话摘要",
   },
-  { value: "arknights", label: "方舟知识库", icon: BookOpen, lead: "明日方舟相关知识的检索与注入。" },
-  { value: "sources", label: "语料源", icon: Library, lead: "当前已登记、可供接话选用的语料来源。" },
+  { value: "arknights", label: "方舟知识库", icon: BookOpen, lead: "明日方舟相关知识的检索与注入" },
+  { value: "sources", label: "语料源", icon: Library, lead: "可供接话的已登记语料" },
   {
     value: "search",
     label: "联网搜索",
     icon: Search,
-    lead: "配置牛牛调用的搜索服务。不影响对话模型，也不是模型自带的联网开关。",
+    lead: "配置联网搜索服务，不影响对话模型",
   },
   {
     value: "tools",
     label: "工具",
     icon: Wrench,
-    lead: "查看模型可以调用的工具，以及它们的权限和触发规则。",
+    lead: "管理工具、权限与触发规则",
   },
 ];
 
@@ -148,7 +148,7 @@ export default function AiConfigDialogueSection() {
   const panelMeta =
     contentPanel === "form"
       ? editMode === "raw"
-        ? { label: "原始 TOML", icon: FileCode2, lead: "直接编辑 llm 段 TOML。" }
+        ? { label: "原始 TOML", icon: FileCode2, lead: "直接编辑 llm 段 TOML" }
         : SELECT_OPTIONS[0]
       : SELECT_OPTIONS.find((p) => p.value === contentPanel) || SELECT_OPTIONS[0];
 

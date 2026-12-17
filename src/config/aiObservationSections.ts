@@ -22,33 +22,33 @@ export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
   {
     id: "overview",
     label: "运行概览",
-    lead: "查看模型请求量、平均耗时、缓存用量和费用。",
+    lead: "查看模型请求量、耗时、缓存与费用",
     path: "/ai/overview",
   },
   {
     id: "statistics",
     label: "用量统计",
-    lead: "查看指定日期的 Token 用量、费用、检索和调用记录。",
+    lead: "查看 Token、费用、检索与调用统计",
     path: "/ai/statistics",
   },
   {
     id: "session",
     label: "会话",
-    lead: "查看各账号的群聊、私聊与回复评价，也可维护会话上下文。",
+    lead: "查看会话记录与回复评价",
     path: "/ai/session",
     scope: { bot: true },
   },
   {
     id: "tasks",
     label: "AI 提醒",
-    lead: "查看提醒、会话唤醒及历史任务记录；Bot 的其他后台任务不在此页。",
+    lead: "查看提醒与会话唤醒记录",
     path: "/ai/tasks",
     scope: { bot: true, group: true },
   },
   {
     id: "logs",
     label: "日志",
-    lead: "媒体等扩展服务的运行日志。",
+    lead: "扩展服务运行日志",
     path: "/ai/logs",
   },
 ] as const;

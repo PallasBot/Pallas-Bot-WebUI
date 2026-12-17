@@ -678,7 +678,7 @@ export default function AiHistoryPage() {
       <div className="space-y-3">
         <div className="rounded-pallas-lg border bg-pallas-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
           <p>
-            给这次回复加标签、选评价结果，或将它排除在学习之外。改动会自动保存。
+            添加标签、评价或排除出学习；改动自动保存。
           </p>
           <Button
             size="sm"
@@ -993,7 +993,7 @@ export default function AiHistoryPage() {
           <DialogHeader className="border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left">
             <DialogTitle>行为规则（进阶）</DialogTitle>
             <DialogDescription className="text-left">
-              配置特定 LLM 对话场景的回复动作。日常维护在「评价」中打标签即可。
+              配置特定场景的回复动作；日常维护可在「评价」中打标签。
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">

@@ -480,11 +480,11 @@ export default function FriendsGroupsPage() {
 
   const offlineFriendMsg =
     selfIdNum != null && !accountHasNonebotBot(instances?.nonebot_bots, selfIdNum)
-      ? "当前账号未在消息框架上线，无法拉取好友列表。请在「数据库实例」确认协议端已接入后再试。"
+      ? "账号尚未上线，请先在「数据库实例」确认协议端已接入。"
       : null;
   const offlineGroupMsg =
     selfIdNum != null && !accountHasNonebotBot(instances?.nonebot_bots, selfIdNum)
-      ? "当前账号未在消息框架上线，无法拉取群列表。请在「数据库实例」确认协议端已接入后再试。"
+      ? "账号尚未上线，请先在「数据库实例」确认协议端已接入。"
       : null;
 
   const sectionMeta = FG_SECTIONS.find((s) => s.id === section) ?? FG_SECTIONS[0];
@@ -519,7 +519,7 @@ export default function FriendsGroupsPage() {
 
       <PageMasthead
         title="好友与群聊"
-        description="查看 Bot 的好友和群聊，处理加好友申请与入群请求。"
+        description="管理好友、群聊与加入请求"
         responsiveActions
         actions={
           <>
@@ -750,7 +750,7 @@ export default function FriendsGroupsPage() {
                 <p className="muted">
                   {listsBusy
                     ? "正在加载好友/群列表，随后拉取审批数据…"
-                    : "正在拉取好友申请、可疑请求与入群审批；也可点击标题旁的刷新按钮重试。"}
+                    : "正在拉取申请与审批，可点击刷新重试。"}
                 </p>
               ) : !selfIdStr.trim() ? (
                 <p className="muted">请选择 Bot 后查看与处理本账号的好友申请。</p>

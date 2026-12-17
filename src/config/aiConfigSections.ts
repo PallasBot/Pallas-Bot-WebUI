@@ -15,25 +15,25 @@ export const AI_CONFIG_SECTIONS: AiConfigSectionDef[] = [
   {
     id: "provider",
     label: "模型与提供方",
-    lead: "接入云端模型或本机 Ollama，再到「任务编排」为不同任务选择模型。",
+    lead: "接入云端模型或本机 Ollama，再到「任务编排」为不同任务选择模型",
     icon: "server",
   },
   {
     id: "dialogue",
     label: "对话策略",
-    lead: "设置牛牛何时接话、带多少上下文，以及怎样延续会话。",
+    lead: "设置牛牛何时接话、带多少上下文，以及怎样延续会话",
     icon: "sparkles",
   },
   {
     id: "persona",
     label: "人格配置",
-    lead: "设置牛牛的默认人设，也可以为指定群聊单独调整。",
+    lead: "设置牛牛的默认人设，也可以为指定群聊单独调整",
     icon: "sparkles",
   },
   {
     id: "budget",
     label: "调用限额",
-    lead: "设置每日调用次数、Token 用量和单次上下文长度上限。",
+    lead: "设置每日调用次数、Token 用量和单次上下文长度上限",
     icon: "sliders",
   },
   ];
@@ -78,14 +78,14 @@ export const AI_TOP_LEVEL_NAV: AiTopLevelNavDef[] = [
   {
     id: "home",
     label: "AI 观测",
-    lead: "看用量、会话与日志；调参数请到 AI 配置。",
+    lead: "看用量、会话与日志；调参数请到 AI 配置",
     icon: "dashboard",
     path: "/ai/overview",
   },
   {
     id: "config",
     label: "大模型配置",
-    lead: "接模型、调群聊策略、管预算与限制。",
+    lead: "接模型、调群聊策略、管预算与限制",
     icon: "sparkles",
     path: "/ai/config/provider",
   },

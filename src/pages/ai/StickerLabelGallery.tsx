@@ -148,7 +148,7 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
           {checking ? (
             <>
               <p className="text-sm text-muted-foreground">
-                只清除这张图的识别结果，不删除原图。牛牛之后仍可能重新标注。
+                仅清除识别结果，不删除原图，之后仍可重新标注。
               </p>
               {clearLabel.isError ? <p role="alert" className="text-sm text-destructive">{axiosErrorDetail(clearLabel.error)}</p> : null}
               <div className="flex flex-wrap justify-end gap-2">
@@ -183,7 +183,7 @@ export default function StickerLabelGallery() {
     <Card className="shadow-none">
       <CardHeader>
         <CardTitle className="text-base">识别结果</CardTitle>
-        <CardDescription>先看图片，再看牛牛怎么理解。原图未缓存的记录只显示标签。</CardDescription>
+        <CardDescription>未缓存原图的记录仅显示标签。</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {!oldBot ? (
@@ -209,7 +209,7 @@ export default function StickerLabelGallery() {
           </p>
         ) : (
           <StateBlock loading={list.isLoading} error={list.error} empty={!list.data?.items.length}
-            emptyText={filter === "sticker" && !term ? "还没有可查看的识别记录。" : "没有符合筛选条件的记录。"}>
+            emptyText={filter === "sticker" && !term ? "暂无识别记录" : "没有匹配的记录"}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
               {list.data?.items.map((item) => <StickerTile key={item.content_hash} item={item} />)}
             </div>

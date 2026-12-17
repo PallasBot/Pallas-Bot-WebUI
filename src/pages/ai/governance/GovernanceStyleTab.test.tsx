@@ -390,10 +390,10 @@ describe("GovernanceStyleTab", () => {
     const count = fetchLlmPersonaSemanticStyleExamples.mock.calls.length;
     expect(list.textContent).toContain("接话");
     await user.click(screen.getByRole("tab", { name: "牛牛复盘" }));
-    expect(await screen.findByText("没有匹配的已载入样本。")).not.toBeNull();
+    expect(await screen.findByText("没有匹配的样本。")).not.toBeNull();
     await user.click(screen.getByRole("tab", { name: "全部" }));
     await user.type(screen.getByRole("searchbox", { name: "搜索已载入样本" }), "不存在");
-    expect(await screen.findByText("没有匹配的已载入样本。")).not.toBeNull();
+    expect(await screen.findByText("没有匹配的样本。")).not.toBeNull();
     expect(screen.getByRole("status").textContent).toContain("匹配 0 组");
     await user.click(screen.getByRole("button", { name: "清除筛选" }));
     const search = screen.getByRole("searchbox", { name: "搜索已载入样本" });

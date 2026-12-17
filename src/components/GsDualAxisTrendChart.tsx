@@ -33,7 +33,7 @@ function fmtDateLabel(date: string): string {
 
 export default function GsDualAxisTrendChart({
   rows,
-  emptyText = "暂无持久化数据，请保持 Bot 运行并跨日写入。",
+  emptyText = "暂无按日数据，跨日后自动写入。",
   busy = false,
   showSummary = true,
   chartUid = "",

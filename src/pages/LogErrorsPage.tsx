@@ -156,7 +156,7 @@ export default function LogErrorsPage() {
       <PagePinned>
         <PageMasthead
           title="日志报错"
-          description="筛选运行报错、查看堆栈，或清空已记录的报错。"
+          description="查看运行报错与堆栈"
           responsiveActions
           actions={
             <RefreshIconButton

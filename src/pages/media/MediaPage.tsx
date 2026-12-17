@@ -39,7 +39,7 @@ export default function MediaPage() {
           title="媒体"
           responsiveActions
           actions={<AiConfigPageActions />}
-          description="设置唱歌、语音、画画与点歌功能，管理媒体服务和模型文件。"
+          description="管理唱歌、语音、画画与点歌设置"
         />
         <SegTabs
           ariaLabel="媒体配置分区"

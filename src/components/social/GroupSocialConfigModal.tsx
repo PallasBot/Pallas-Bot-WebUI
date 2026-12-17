@@ -281,13 +281,13 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body social-config-dialog__strategy">
                     <BoolSwitchField
                       label="封禁本群"
-                      hint="开启后本群不响应命令与常规回复（与实例级配置独立）。"
+                      hint="开启后本群不响应命令与常规回复。"
                       checked={draft.banned}
                       onChange={(v) => setDraft({ ...draft, banned: v })}
                     />
                     <SettingsFormField
                       label="轮盘模式"
-                      hint="本群轮盘玩法规则；选项随当前配置值解析。"
+                      hint="本群轮盘玩法规则。"
                     >
                       <Select
                         value={rouletteModeSelectValue(draft.roulette_mode)}
@@ -318,7 +318,7 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <SettingsFormField
                       label="禁用插件"
-                      hint="勾选后该插件对本群不生效；清单来自当前已加载插件。"
+                      hint="勾选后该插件在本群禁用。"
                     >
                       {!pluginNames.length ? (
                         <p className="bot-config-edit__empty muted">无插件列表</p>
@@ -351,7 +351,7 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <SettingsFormField
                       label="屏蔽词"
-                      hint="仅本群追加；全局屏蔽功能关闭时不生效。命中按忽略大小写的子串匹配，Bot 不处理该消息，也不会撤回。"
+                      hint="仅本群生效；子串匹配，不区分大小写，不撤回消息。"
                     >
                       <div className="space-y-2">
                         <Input
@@ -419,7 +419,7 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <SettingsFormField
                       label="屏蔽用户 QQ"
-                      hint="仅本群生效；被屏蔽用户在本群无法触发牛牛。点「更多」添加，芯片 × 可移除。"
+                      hint="被屏蔽用户无法在本群触发牛牛。"
                     >
                       <IdChipsInput
                         value={draft.blocked_user_ids}
@@ -471,7 +471,7 @@ export default function GroupSocialConfigModal({
       <ConsoleDeleteConfirmModal
         open={confirmDelete}
         title="删除群配置"
-        subtitle="将移除该群的 group_config 记录（含封禁、轮盘、禁用插件、拉黑等），操作不可撤销。"
+        subtitle="将移除该群全部配置（封禁、轮盘、禁用插件、拉黑等），无法撤销。"
         items={loadedId != null ? [{ key: String(loadedId), label: `群 ${loadedId}` }] : []}
         listLabel="群"
         busy={deleteBusy}

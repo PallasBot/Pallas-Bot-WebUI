@@ -86,7 +86,7 @@ export default function HelpTagOverridesPanel({ fieldValues, onFieldChange, clas
     <PluginConfigFormSection
       className={cn(className)}
       title="帮助图分组覆盖"
-      subtitle="按插件批量指定帮助图分组；可选用已有分组或手输新名称。保存后立即生效。"
+      subtitle="批量指定插件的帮助图分组，保存后立即生效。"
       bodyClassName="!grid-cols-1 gap-3"
     >
       <div className="space-y-3">

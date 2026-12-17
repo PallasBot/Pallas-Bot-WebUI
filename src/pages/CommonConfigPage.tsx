@@ -33,7 +33,7 @@ export default function CommonConfigPage() {
   if (!sectionId) {
     return (
       <div className="common-config-page console-hub-page">
-        <PageMasthead title="通用配置" description="通用配置各段。" />
+        <PageMasthead title="通用配置" />
         <ChromeTools>
           <div className="relative min-w-[8rem] flex-1">
             <Search
@@ -74,7 +74,6 @@ export default function CommonConfigPage() {
     <div className="common-config-page console-hub-page">
       <PageMasthead
         title={sectionId}
-        description="通用配置段编辑"
         actions={
           <Button type="button" variant="outline" size="sm" icon={ArrowLeft} iconMotion="back" onClick={() => navigate("/common-config")}>
             返回列表

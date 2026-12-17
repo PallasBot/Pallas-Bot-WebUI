@@ -508,7 +508,7 @@ export default function BotGitUpdatePanel({
         ) : null}
       </div>
       <p className="bot-git-panel__note muted">
-        列表里的「更新到此」和「回退到此」不会自动重启 Bot。强制操作可能丢失本地改动，请先备份。
+        更新或回退不会自动重启 Bot；强制操作可能丢失本地改动。
       </p>
     </div>
   );

@@ -54,5 +54,5 @@ it("names the task page consistently in its outer heading, runtime navigation, a
 
   expect(screen.getByRole("heading", { name: "AI 提醒" })).not.toBeNull();
   expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("AI 提醒");
-  expect(screen.getByText(/提醒、会话唤醒及历史任务记录/)).not.toBeNull();
+  expect(screen.getByText("查看提醒与会话唤醒记录")).not.toBeNull();
 });

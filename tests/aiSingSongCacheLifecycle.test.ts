@@ -36,9 +36,9 @@ describe("唱歌歌曲缓存生命周期配置", () => {
     expect(source).toContain('className="grid grid-cols-1 min-[561px]:grid-cols-2 gap-3"');
     expect(source).toContain('label="歌曲缓存保留天数"');
     expect(source).toContain('label="缓存保护数量"');
-    expect(source).toContain('超过天数且不在保护范围内会在每日清理删除');
-    expect(source).toContain('数量按最近访问保护且不是磁盘容量');
-    expect(source).toContain('保存后下一次每日清理生效');
+    expect(source).toContain('超过天数且未受保护的音频会在每日清理时删除，保存后下次生效');
+    expect(source).toContain('按最近访问保留，并非磁盘容量上限');
+    expect(source).toContain('保存后下次清理生效');
     expect(source).toContain('type="number"');
   });
 

@@ -108,7 +108,7 @@ function PromptSection({
             onChange={(event) => onDraftChange({ ...draft, content: event.target.value })}
           />
           {!section.content && dynamic && (
-            <p className="text-xs text-muted-foreground">需要填写本轮消息后刷新，才能召回这一段内容。</p>
+            <p className="text-xs text-muted-foreground">填写消息并刷新后可查看。</p>
           )}
           <details className="ai-governance-prompt-section__original">
             <summary>查看本轮原始片段</summary>
@@ -293,7 +293,7 @@ export default function GovernancePipelineTab() {
               {!groupReady ? "请先在上方选择群号" : previewNeedsRefresh ? "消息有变，待重新召回" : previewInputs ? "已按消息召回" : "固定片段预览"}
             </span>
           </div>
-          <CardDescription>先输入模拟消息，可选召回上下文，再调用模型试答。</CardDescription>
+          <CardDescription>输入模拟消息，召回上下文后预览试答。</CardDescription>
         </CardHeader>
         <CardContent className="ai-governance-preview-strip__controls">
           <label className="ai-governance-preview-strip__field ai-governance-preview-strip__field--user">
@@ -374,7 +374,7 @@ export default function GovernancePipelineTab() {
               <main className="ai-governance-workbench__assembled-panel">
                 <Card className="ai-governance-prompt-result-card ai-governance-inspector">
                   <CardHeader className="ai-governance-inspector__heading">
-                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>移除片段只影响本地预览，不会改变实际配置。</CardDescription></div>
+                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>仅影响本地预览，不改实际配置。</CardDescription></div>
                     <CopyIconButton
                       label="复制组装结果"
                       disabled={!assembledPrompt}
@@ -410,7 +410,7 @@ export default function GovernancePipelineTab() {
                         </div>
                       )}
                     </div>
-                    <CardDescription>只编辑当前阶段，切换阶段不会丢失未保存草稿。</CardDescription>
+                    <CardDescription>切换阶段会保留草稿。</CardDescription>
                   </div>
                  </CardHeader>
                 <CardContent>{activeSection ? (
@@ -432,7 +432,7 @@ export default function GovernancePipelineTab() {
               {dynamicSections.length > 0 && (
                 <Card className="ai-governance-workbench__dynamic">
                   <CardHeader className="ai-governance-workbench__dynamic-heading">
-                    <div><CardTitle>本轮上下文</CardTitle><CardDescription>动态片段只随本轮消息召回，不占用固定阶段。</CardDescription></div>
+                    <div><CardTitle>本轮上下文</CardTitle><CardDescription>按本轮消息召回，不属于固定阶段。</CardDescription></div>
                     {previewInputs && <span className="text-xs text-muted-foreground">{previewNeedsRefresh ? "上次召回结果" : "已按消息刷新"}</span>}
                   </CardHeader>
                   <CardContent className="ai-governance-workbench__dynamic-list">

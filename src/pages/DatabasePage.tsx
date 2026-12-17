@@ -734,7 +734,7 @@ export default function DatabasePage() {
 
       <PageMasthead
         title="数据库"
-        description="查看当前存储和连接状态，浏览记录或管理备份。"
+        description="查看存储、数据与备份"
         responsiveActions
         actions={
           <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />

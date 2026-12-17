@@ -59,7 +59,7 @@ export default function ToolReliability(props: Props) {
     <Card>
       <CardHeader className="p-3 sm:p-5">
         <CardTitle className="text-base">工具可靠性</CardTitle>
-        <CardDescription>按最终失败次数排序。仅统计主会话同步执行，重试计入原调用。挽回指首次失败后重试成功。</CardDescription>
+        <CardDescription>按最终失败次数排序；重试计入原调用，挽回指重试成功。</CardDescription>
       </CardHeader>
       <CardContent className="divide-y p-3 pt-0 sm:p-5 sm:pt-0">
         {tools.slice(0, 5).map(row)}

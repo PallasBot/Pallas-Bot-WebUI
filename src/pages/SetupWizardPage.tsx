@@ -68,7 +68,7 @@ export default function SetupWizardPage() {
     <div className="console-hub-page setup-wizard-page">
       <PageMasthead
         title="首次设置"
-        description="先更换默认密钥，再按需连接账号和安装插件。"
+        description="更换默认密钥，连接账号并安装插件"
         actions={
           <Button
             type="button"

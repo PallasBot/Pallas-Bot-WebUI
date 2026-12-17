@@ -475,7 +475,7 @@ export default function CommunityPage() {
       <PageMasthead
         title="统计与语料"
         className="community-workspace__masthead"
-        description="查看社区统计，管理共享语料与多个 Bot 实例间的同步。"
+        description="社区统计、共享语料与实例同步"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -604,7 +604,7 @@ export default function CommunityPage() {
                 icon={Activity}
                 label="近 24 小时上报"
                 value={statsPending ? <PendingValue pending /> : formatCommunityStatNum(communityStats?.active_recent_24h)}
-                hint="近 24 小时内有统计上报的安装数"
+                hint="近 24 小时有上报的安装数"
               />
             </div>
 
@@ -902,7 +902,7 @@ export default function CommunityPage() {
                         formatCommunityStatNum(communityStats?.corpus?.contribute_enabled_total)
                       )
                     }
-                    hint="已接入且允许把本机新回复同步到共享池的安装数"
+                    hint="已接入并同步新回复的安装数"
                   />
                   <MetricTile
                     icon={Sparkles}
@@ -914,7 +914,7 @@ export default function CommunityPage() {
                         formatCommunityStatNum(communityStats?.corpus?.answer_hits_sum)
                       )
                     }
-                    hint="共享池中各回复条目被接话引用的累计次数"
+                    hint="共享回复被引用的累计次数"
                   />
                   <MetricTile
                     icon={Database}
@@ -926,7 +926,7 @@ export default function CommunityPage() {
                         formatCommunityStatNum(communityStats?.corpus?.read_enabled_total)
                       )
                     }
-                    hint="已接入且允许从共享池读取语料的安装数"
+                    hint="已接入并读取共享语料的安装数"
                   />
                 </div>
               </div>

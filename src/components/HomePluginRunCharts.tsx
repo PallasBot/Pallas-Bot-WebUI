@@ -238,7 +238,7 @@ export default function HomePluginRunCharts({
             chartUid="home-daily-msg"
             rows={dailyStatRows ?? []}
             busy={busy}
-            emptyText="暂无按日持久化数据。请保持 Bot 运行，跨自然日后会自动写入。"
+            emptyText="暂无按日数据，跨日后自动写入。"
             showSummary={false}
           />
         </div>

@@ -1262,7 +1262,7 @@ export default function AiConfigMediaSection() {
 
           <PluginConfigFormSection
             title="回调（AI → Bot）"
-            subtitle="唱歌 / TTS 完成后媒体服务会把结果 POST 回 Bot。端口须与 Bot 监听一致（默认 8088）。"
+            subtitle="媒体完成后回调 Bot，端口需与 Bot 一致（默认 8088）。"
             bodyClassName="!grid-cols-1 gap-3"
           >
             {(() => {
@@ -1391,7 +1391,7 @@ export default function AiConfigMediaSection() {
               </AiConfigField>
               <AiConfigField
                 label="Bearer Token"
-                description="须与 AI 侧 PALLAS_AI_API_TOKEN 一致；供 /v1 与日志回退鉴权。"
+                description="须与 AI 侧 PALLAS_AI_API_TOKEN 一致。"
                 className="md:col-span-2"
               >
                 <Input
@@ -1421,7 +1421,7 @@ export default function AiConfigMediaSection() {
         <div className="space-y-4">
           <PluginConfigFormSection
             title="就绪状态"
-            subtitle="权重与素材是否齐备。"
+            subtitle="模型与素材就绪状态。"
             bodyClassName="!grid-cols-1 gap-3"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -1438,7 +1438,7 @@ export default function AiConfigMediaSection() {
 
           <PluginConfigFormSection
             title="资产清单"
-            subtitle="按项下载或删除；也可一次拉齐缺失项。"
+            subtitle="按项下载或删除，也可一键补齐。"
             bodyClassName="!grid-cols-1 gap-2"
           >
             {assetKeys.length ? assetKeys.map((key) => {
@@ -1498,7 +1498,7 @@ export default function AiConfigMediaSection() {
           {assetDlActive || assetDlFailed || jobLines.length ? (
             <PluginConfigFormSection
               title="下载进度"
-              subtitle="按资产项与下载字节估算；完成后可刷新清单。"
+              subtitle="按资产项和下载量估算。"
               bodyClassName="!grid-cols-1"
               defaultOpen
             >
@@ -1531,7 +1531,7 @@ export default function AiConfigMediaSection() {
           <div className="space-y-4">
             <PluginConfigFormSection
               title="运行概况"
-              subtitle="已探测到的音色目录与可用推理方式；可为每个音色指定优先后端（覆盖下方全局优先）。"
+              subtitle="可用音色与推理后端；可按音色覆盖全局优先级。"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="flex flex-wrap items-center gap-2">
@@ -1613,7 +1613,7 @@ export default function AiConfigMediaSection() {
 
             <PluginConfigFormSection
               title="默认设置"
-              subtitle="点歌时未指定音色时用默认音色；未按音色指定推理方式时用全局优先。"
+              subtitle="未指定时使用默认音色和后端。"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="grid grid-cols-1 min-[561px]:grid-cols-2 gap-3">
@@ -1628,7 +1628,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="全局优先推理"
-                  description="未给该音色单独指定时使用；失败仍会尝试其它可用方式。"
+                  description="未单独指定时使用；失败会尝试其他后端。"
                 >
                   <AiOptionSelect
                     value={preferredBackend}
@@ -1640,7 +1640,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="歌曲缓存保留天数"
-                  description="超过天数且不在保护范围内会在每日清理删除；保存后下一次每日清理生效。"
+                  description="超过天数且未受保护的音频会在每日清理时删除，保存后下次生效。"
                 >
                   <Input
                     type="number"
@@ -1652,7 +1652,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="缓存保护数量"
-                  description="数量按最近访问保护且不是磁盘容量；保存后下一次每日清理生效。"
+                  description="按最近访问保留，并非磁盘容量上限；保存后下次清理生效。"
                 >
                   <Input
                     type="number"
@@ -1669,7 +1669,7 @@ export default function AiConfigMediaSection() {
         <div ref={singMappingSectionRef} className="sing-audio-mapping">
           <PluginConfigFormSection
             title="音频映射"
-            subtitle="左侧是命令前缀（如「一歌」→「一歌唱歌」），右侧是媒体服务音色 id。也可在上方音色列表点「添加映射」。"
+            subtitle="命令前缀对应媒体服务音色，可在上方音色列表添加。"
             bodyClassName="!grid-cols-1 gap-3"
             defaultOpen
           >
@@ -1717,11 +1717,11 @@ export default function AiConfigMediaSection() {
 
             <PluginConfigFormSection
               title="默认音色"
-              subtitle="「牛牛说」未另外指定时使用的参考音频与语种。"
+              subtitle="「牛牛说」的默认参考音频与语种。"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="grid grid-cols-2 gap-3">
-                <AiConfigField label="参考音频" description="用于模仿说话风格的样例音频。" className="md:col-span-2">
+                <AiConfigField label="参考音频" description="用于模仿说话风格的样例。" className="md:col-span-2">
                   <AiOptionSelect
                     value={ttsRef}
                     options={voicePathOptions}
@@ -1732,7 +1732,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="提示文本"
-                  description="参考音频里实际说的内容，用来对齐音色。"
+                  description="参考音频对应文本。"
                   className="md:col-span-2"
                 >
                   <Input
@@ -1741,7 +1741,7 @@ export default function AiConfigMediaSection() {
                     placeholder="与参考音频一致的原文"
                   />
                 </AiConfigField>
-                <AiConfigField label="提示语种" description="参考音频本身的语种（与提示文本一致）。例如参考音是日语样例，选日语。">
+                <AiConfigField label="提示语种" description="参考音频的语种，与提示文本一致。">
                   <AiOptionSelect
                     value={ttsPromptLang}
                     options={TTS_LANG_OPTIONS}
@@ -1771,7 +1771,7 @@ export default function AiConfigMediaSection() {
 
             <PluginConfigFormSection
               title="中文转日语"
-              subtitle="念之前可选先把中文译成日文（部分音色更适合日语）。译成功会自动按日语合成；译失败则退回原文并用上方「合成语种」。密钥保存在媒体服务；留空密钥表示不改已有值。尚未在本页保存过时，会沿用安装目录里的默认配置。"
+              subtitle="可选中文转日文后合成；失败时使用上方「合成语种」，密钥留空不改。"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <StateBlock loading={ttsTranslatorQ.isLoading} error={ttsTranslatorQ.error}>
@@ -1795,7 +1795,7 @@ export default function AiConfigMediaSection() {
                     ) : null}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <AiConfigField label="翻译服务" description="百度或有道（一般有免费额度）。">
+                    <AiConfigField label="翻译服务" description="百度或有道。">
                       <ChipSelectGroup
                         ariaLabel="翻译服务"
                         options={[
@@ -1809,12 +1809,12 @@ export default function AiConfigMediaSection() {
                     </AiConfigField>
                     {ttsTranslateProvider === "youdao" ? (
                       <>
-                        <AiConfigField label="有道 App Key" description="有道开放平台里的应用 Key。">
+                        <AiConfigField label="有道 App Key" description="有道翻译应用 Key。">
                           <Input value={ttsYoudaoAppKey} onChange={(e) => setTtsYoudaoAppKey(e.target.value)} />
                         </AiConfigField>
                         <AiConfigField
                           label="有道密钥"
-                          description={ttsYoudaoSecretConfigured ? "已配置；留空则不改。" : "有道应用密钥。"}
+                          description={ttsYoudaoSecretConfigured ? "已配置，留空不改。" : "有道应用密钥。"}
                           className="md:col-span-2"
                         >
                           <Input
@@ -1828,12 +1828,12 @@ export default function AiConfigMediaSection() {
                       </>
                     ) : (
                       <>
-                        <AiConfigField label="百度 App ID" description="百度翻译开放平台里的应用 ID。">
+                        <AiConfigField label="百度 App ID" description="百度翻译应用 ID。">
                           <Input value={ttsBaiduAppId} onChange={(e) => setTtsBaiduAppId(e.target.value)} />
                         </AiConfigField>
                         <AiConfigField
                           label="百度密钥"
-                          description={ttsBaiduSecretConfigured ? "已配置；留空则不改。" : "百度翻译密钥。"}
+                          description={ttsBaiduSecretConfigured ? "已配置，留空不改。" : "百度翻译密钥。"}
                           className="md:col-span-2"
                         >
                           <Input
@@ -1908,7 +1908,7 @@ export default function AiConfigMediaSection() {
       <div className="space-y-4">
         <PluginConfigFormSection
           title="登录状态"
-          subtitle="会话是否有效；点歌依赖已登录。"
+          subtitle="点歌需要已登录。"
           bodyClassName="!grid-cols-1 gap-3"
         >
           <StateBlock loading={statusQ.isLoading} error={statusQ.error}>
@@ -1937,11 +1937,11 @@ export default function AiConfigMediaSection() {
 
         <PluginConfigFormSection
           title="短信登录"
-          subtitle="手机号验证码登录；已登录可登出。"
+          subtitle="使用手机号验证码登录。"
           bodyClassName="!grid-cols-1 gap-3"
         >
           <div className="grid grid-cols-2 gap-3">
-            <AiConfigField label="手机号" description="接收验证码的手机号。">
+            <AiConfigField label="手机号" description="登录手机号。">
               <Input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -1953,7 +1953,7 @@ export default function AiConfigMediaSection() {
             <AiConfigField label="国家码" description={`默认 ${AI_NCM_DEFAULTS.countryCode}`}>
               <Input value={ctcode} onChange={(e) => setCtcode(e.target.value)} type="number" />
             </AiConfigField>
-            <AiConfigField label="验证码" description="短信收到的验证码。" className="md:col-span-2">
+            <AiConfigField label="验证码" description="短信验证码。" className="md:col-span-2">
               <Input
                 value={captcha}
                 onChange={(e) => setCaptcha(e.target.value)}

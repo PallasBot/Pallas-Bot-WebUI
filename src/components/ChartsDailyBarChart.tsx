@@ -30,7 +30,7 @@ export default function ChartsDailyBarChart({
   title = "",
   unit = "",
   accent = "#ea580c",
-  emptyText = "所选范围暂无持久化数据",
+  emptyText = "所选范围暂无数据",
   xTickAngle = 0,
 }: {
   points: ChartsDailyBarPoint[];

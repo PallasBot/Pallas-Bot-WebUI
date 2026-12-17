@@ -798,7 +798,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">记忆检修</CardTitle>
               <CardDescription>
-                集中处理维护任务：在「记忆查询」里打开记录可更正内容、强化、削弱、冻结或删除；这里负责索引抽取、检索调优、回收站和导入导出。
+                索引、检索、回收站与导入导出。
               </CardDescription>
             </CardHeader>
           </Card>
@@ -831,7 +831,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">分层分类</CardTitle>
-                <CardDescription>从当前范围的记忆中提取人物、概念和关系，再按层组织分类。</CardDescription>
+                <CardDescription>从当前记忆抽取图谱并分层归类。</CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -895,7 +895,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">检索调优</CardTitle>
               <CardDescription>
-                输入一句话，预览当前范围会召回哪些记忆以及最终注入给模型的文本。只做预览，不会写入记忆。
+                预览当前范围召回的记忆与注入文本，不会写入。
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -948,7 +948,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   ) : null}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">输入问题后可以检查关键词/向量检索命中、生命周期权重和最终提示词。</p>
+                <p className="text-xs text-muted-foreground">输入问题，查看检索命中、权重与提示词。</p>
               )}
             </CardContent>
           </Card>
@@ -984,7 +984,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   {group == null ? <span className="text-xs text-muted-foreground">全部范围</span> : null}
                 </div>
                 <CardDescription className="mt-1">
-                  这里保存牛牛从群聊和教导中记住的内容。可以搜索、按来源筛选、打开查看详情，或修正、冻结、移入回收站。
+                  查看、筛选、修正或冻结记忆条目。
                 </CardDescription>
               </div>
               <Button
@@ -1214,7 +1214,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         ) : null}
 
         <MemoryPanelContent active={activePanel} value="entities" aria-label="实体列表" className="space-y-3">
-          <MemoryDisclosure label="新建实体" description="新增图谱节点，例如人物、地点或概念。">
+          <MemoryDisclosure label="新建实体" description="新增图谱节点。">
               <div className="flex flex-wrap gap-2">
               <Input
                 className="min-w-[10rem] flex-1"
@@ -1242,7 +1242,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">实体</CardTitle>
-              <CardDescription>在当前记忆范围内按名称或摘要筛选。</CardDescription>
+              <CardDescription>按名称或摘要筛选。</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -1294,7 +1294,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         </MemoryPanelContent>
 
         <MemoryPanelContent active={activePanel} value="edges" aria-label="关系列表" className="space-y-3">
-          <MemoryDisclosure label="新建关系" description="填写两个实体的 ID，并说明它们之间的关系。">
+          <MemoryDisclosure label="新建关系" description="填写两个实体 ID 及关系。">
               <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <Input
@@ -1343,7 +1343,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">关系</CardTitle>
-                <CardDescription>浏览当前范围最近加载的关系，最多显示 100 条。</CardDescription>
+                <CardDescription>最近加载的关系（最多 100 条）。</CardDescription>
               </div>
               <div className="flex items-center gap-2">
                 <Switch
@@ -1362,7 +1362,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 <MemoryRecordSelect value="edges" onChange={selectRecordType} />
               </div>
               <StateBlock loading={edgesQ.isLoading} error={edgesQ.error}
-                empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "已加载的关系中没有匹配项。" : "暂无关系记录。"}>
+                empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "没有匹配的关系。" : "暂无关系记录。"}>
                 <div className="divide-y rounded-pallas-md border empty:hidden">
                   {filteredEdges.map((edge) => {
                     const src = entities.find((e) => e.id === edge.source_entity_id)?.name;
@@ -1420,7 +1420,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">新建分类</CardTitle>
-                <CardDescription>添加分类，层级范围为 1 到 16。</CardDescription>
+                <CardDescription>层级 1 到 16。</CardDescription>
               </div>
               <Button
                 size="sm"
@@ -1470,7 +1470,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">分类</CardTitle>
-              <CardDescription>按层查看分类、上级分类和成员数量。</CardDescription>
+              <CardDescription>分类层级与成员数量。</CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={categoriesQ.isLoading} error={categoriesQ.error}>
@@ -1534,7 +1534,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">回收站</CardTitle>
               <CardDescription>
-                这里收录被删除的记忆条目以及图谱实体、分类和已失效关系。记忆条目可恢复到原范围，实体/分类/记忆条目可彻底删除。
+                已删除的记忆、实体、分类与失效关系。
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1753,7 +1753,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">清理当前图谱</CardTitle>
-              <CardDescription>把当前范围的实体、关系与分类移入回收站，保留原记忆条目。</CardDescription>
+              <CardDescription>仅清理图谱，保留记忆条目。</CardDescription>
             </CardHeader>
             <CardContent>
               <Button
@@ -1807,7 +1807,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">记忆范围</CardTitle>
-                <CardDescription>列出当前机器人已有记录的全局或群聊范围。</CardDescription>
+                <CardDescription>查看已有记忆的全局或群聊范围。</CardDescription>
               </div>
               <Button size="sm" variant="outline" icon={ChevronDown} aria-expanded={scopesOpen}
                 aria-controls="memory-scope-inventory" onClick={() => setTab(scopesOpen ? "import" : "scopes")}>
@@ -1859,7 +1859,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">导入 JSON</CardTitle>
-              <CardDescription>把实体、关系和分类写入顶部选择的记忆范围；不导入记忆条目。</CardDescription>
+              <CardDescription>导入实体、关系与分类到所选范围，不含记忆条目。</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Textarea
@@ -1902,7 +1902,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">导出</CardTitle>
-              <CardDescription>{group == null ? "导出时将包含机器人全部范围内的最近记忆条目，但图谱数据只取全局图谱。" : "导出当前群的记忆和图谱数据。"} 最多 200 条记忆、200 个实体、500 条有效关系和 500 个分类，不是完整备份。</CardDescription>
+              <CardDescription>{group == null ? "全部范围的最近记忆，图谱仅取全局。" : "当前群的记忆和图谱。"} 上限：记忆/实体各 200，关系/分类各 500；不是完整备份。</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
@@ -1968,7 +1968,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">对话约束</CardTitle>
-                <CardDescription>只约束当前范围的回复方式，不写入人物偏好或关系备注。</CardDescription>
+                <CardDescription>仅约束当前范围的回复方式。</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap gap-2">
@@ -2071,7 +2071,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">个人会话回顾</CardTitle>
-                <CardDescription>按用户压缩长会话，仅用于后续对话；群共同经历请查看「记忆条目 · 群聊摘要」。删除后下次对话会重新整理。</CardDescription>
+                <CardDescription>按用户压缩长会话；删除后下次对话会重建。群摘要见「记忆条目」。</CardDescription>
               </CardHeader>
               <CardContent>
                 <StateBlock loading={midQ.isLoading} error={midQ.error}>
@@ -2251,7 +2251,7 @@ function MemoryScopeSummary({ scopeName, stats, error }: {
             <div className="flex justify-between gap-2"><dt>{scopeName === "全部群聊及全局记忆" ? "全局图谱有效关系" : "有效关系"}</dt><dd className="tabular-nums">{num(stats.active_edge_count).toLocaleString()}</dd></div>
           </dl>
         ) : <p className="text-sm text-muted-foreground">{error ? "暂时无法读取统计。" : "正在读取范围统计…"}</p>}
-        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">此处按接口返回统计（记忆最多 200 条），不随关键词筛选变化。</p>
+        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">按接口返回统计（最多 200 条），不随筛选变化。</p>
       </CardContent>
     </Card>
   );

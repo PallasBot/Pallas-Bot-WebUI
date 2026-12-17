@@ -314,7 +314,7 @@ export default function PluginConfigFieldShell({
         <DialogContent className="plugin-config-field-dialog max-w-[min(760px,calc(100vw-32px))]">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>查看说明、当前来源、影响范围、默认值与环境变量名。</DialogDescription>
+            <DialogDescription>查看说明、来源、影响范围与默认值。</DialogDescription>
           </DialogHeader>
           <div className="plugin-config-field-popover plugin-config-field-popover--dialog">
             <FieldHelpBody field={field} title={title} />
