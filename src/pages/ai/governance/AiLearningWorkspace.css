@@ -460,3 +460,33 @@
 @container ai-profile-evidence (min-width: 35rem) {
   .ai-profile-evidence__groups, .ai-profile-evidence__distributions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* One local navigation rail; leave the hidden tab triggers mounted so the
+   active panel retains its labelledby target when the picker is displayed. */
+.ai-learning-workspace__nav {
+  min-width: 0;
+  container: learning-nav / inline-size;
+}
+
+.ai-learning-workspace__nav .ai-learning-workspace__tab-list {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+}
+
+.ai-learning-workspace__nav-select { display: none; }
+
+@container learning-nav (max-width: 51rem) {
+  .ai-learning-workspace__nav-icon { display: none; }
+}
+
+@container learning-nav (max-width: 40rem) {
+  .ai-learning-workspace__nav .ai-learning-workspace__tab-list { display: none; }
+  .ai-learning-workspace__nav-select { display: block; }
+}
+
+.ai-reply-profile__charts .ai-profile-evidence__distribution {
+  border: 1px solid var(--pallas-border, var(--border));
+  border-radius: var(--pallas-radius-md, 0.5rem);
+  padding: .75rem;
+}

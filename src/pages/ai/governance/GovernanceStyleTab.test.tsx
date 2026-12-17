@@ -261,7 +261,7 @@ describe("GovernanceStyleTab", () => {
 
     expect(await screen.findByText("请在页头选择 Bot 和群号，以查看本群学到的表达", {}, { timeout: 5000 })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
-    await user.click(screen.getByRole("tab", { name: "其他维护" }));
+    await user.click(screen.getByRole("tab", { name: "维护" }));
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "场景正反例" })).toBeNull();
     expect(screen.getByRole("heading", { name: "人设导出" })).not.toBeNull();
@@ -286,7 +286,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
-    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
+    await user.click(await screen.findByRole("tab", { name: "维护" }));
     expect(fetchLlmStickerLabelOverview).not.toHaveBeenCalled();
     expect(fetchLlmPersonaExport).not.toHaveBeenCalled();
 
@@ -520,7 +520,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "其他维护" }));
+    await user.click(await screen.findByRole("tab", { name: "维护" }));
     await user.click(await screen.findByRole("button", { name: "展开人设导出" }));
     await waitFor(() => expect(fetchLlmPersonaExport).toHaveBeenCalledWith({
       botId: 10001,
@@ -536,24 +536,23 @@ describe("GovernanceStyleTab", () => {
     const tabs = await screen.findByRole("tablist", { name: "表达学习分区" });
     const scope = screen.getByRole("region", { name: "学习范围" });
     expect(scope.closest("header")?.querySelector("h1")?.textContent).toBe("学习");
-    expect(within(tabs).getByRole("group", { name: "查看与设置" })).not.toBeNull();
-    expect(within(tabs).getByRole("group", { name: "浏览与维护" })).not.toBeNull();
+    expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["表达样本", "群黑话", "回复习惯", "学习设置", "跨群浏览", "互通组", "维护"]);
     expect(within(tabs).queryByText("查看与设置", { exact: true })).toBeNull();
     expect(within(tabs).queryByText("浏览与维护", { exact: true })).toBeNull();
     expect(scope.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByRole("list", { name: "本群样本" })).not.toBeNull();
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
-    await user.click(within(tabs).getByRole("tab", { name: "回复画像" }));
-    expect(await screen.findByRole("heading", { name: "回复习惯画像" })).not.toBeNull();
-    expect(await screen.findByRole("heading", { name: "本群回复倾向" })).not.toBeNull();
+    await user.click(within(tabs).getByRole("tab", { name: "回复习惯" }));
+    expect(await screen.findByRole("heading", { name: "回复习惯" })).not.toBeNull();
+    expect(await screen.findByRole("region", { name: "习惯概览" })).not.toBeNull();
     const rhythm = screen.getByRole("figure", { name: "回复节奏分布" });
     const legend = within(rhythm).getByRole("list", { name: "各节奏占比" });
     expect(legend.textContent).toContain("单条75%");
     expect(legend.textContent).toContain("多条25%");
     expect(rhythm.querySelectorAll(".ai-reply-profile__arc")).toHaveLength(2);
     const length = screen.getByRole("figure", { name: "回复片段字数" });
-    expect(within(length).getByText("50 字")).not.toBeNull();
-    expect(within(length).getByText("120 字")).not.toBeNull();
+    expect(within(length).getByText("50 字符")).not.toBeNull();
+    expect(within(length).getByText("120 字符")).not.toBeNull();
     expect(length.querySelectorAll(".ai-reply-profile__bar > span")[1]?.getAttribute("style")).toContain("100%");
     expect(screen.queryByRole("list", { name: "本群样本" })).toBeNull();
     expect(screen.getByRole("region", { name: "学习范围" })).toBe(scope);
@@ -582,7 +581,8 @@ describe("GovernanceStyleTab", () => {
   it("expands evidence into key numbers, labeled details and sample distributions", async () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
-    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    await user.click(await screen.findByRole("tab", { name: "回复习惯" }));
+    expect(await screen.findByRole("figure", { name: "表达形式" })).not.toBeNull();
     await user.click(await screen.findByText("查看整理依据"));
     const highlights = screen.getByLabelText("样本概况");
     expect(highlights.tagName).toBe("DL");
@@ -602,7 +602,7 @@ describe("GovernanceStyleTab", () => {
       reply_shape: { length_pref: "any", segment_char_length_p50: 0, rhythm_distribution: {} },
     });
     renderRoute(fullScope);
-    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    await user.click(await screen.findByRole("tab", { name: "回复习惯" }));
     expect(await screen.findByText("还没有足够的节奏数据")).not.toBeNull();
     expect(screen.getByText("还没有可展示的片段字数")).not.toBeNull();
     expect(screen.getByText(/样本较少/)).not.toBeNull();
@@ -620,11 +620,11 @@ describe("GovernanceStyleTab", () => {
     fetchLlmPersonaGroupStyle.mockRejectedValueOnce(new Error("group profile unavailable"));
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("tab", { name: "回复画像" }));
+    await user.click(await screen.findByRole("tab", { name: "回复习惯" }));
     await waitFor(() => expect(fetchLlmPersonaGroupStyle).toHaveBeenCalled());
     await user.click(screen.getByRole("tab", { name: "表达样本" }));
 
-    expect(await screen.findByText("实际语义样本")).not.toBeNull();
+    expect(await screen.findByRole("region", { name: "表达样本" })).not.toBeNull();
     expect((await screen.findAllByText("前句")).length).toBeGreaterThan(1);
     expect((await screen.findAllByText("接话")).length).toBeGreaterThan(1);
   });
