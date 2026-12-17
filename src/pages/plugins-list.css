@@ -1,15 +1,4 @@
 /* Compact list surfaces separated by plain source headings. */
-.plugins-page__body {
-  --plugin-list-edge: color-mix(in srgb, var(--text) 22%, var(--surface-elevated, var(--bg-card)));
-  --plugin-list-divider: color-mix(in srgb, var(--text) 13%, var(--surface-elevated, var(--bg-card)));
-  --plugin-list-selection: color-mix(in srgb, var(--accent) 10%, var(--surface-elevated, var(--bg-card)));
-}
-
-html[data-theme="dark"] .plugins-page__body {
-  --plugin-list-edge: color-mix(in srgb, var(--text) 27%, var(--surface-elevated, var(--bg-card)));
-  --plugin-list-divider: color-mix(in srgb, var(--text) 16%, var(--surface-elevated, var(--bg-card)));
-}
-
 .plugin-manage-groups {
   display: grid;
   min-width: 0;
@@ -42,13 +31,14 @@ html[data-theme="dark"] .plugins-page__body {
 
 .plugin-manage-list {
   min-width: 0;
-  border: 1px solid var(--plugin-list-edge, var(--border));
+  border: 1px solid var(--surface-edge, var(--border));
   border-radius: var(--radius-md, 10px);
   background: var(--surface-elevated, var(--bg-card));
 }
 
 html[data-surface="glass"] .plugin-manage-list {
-  background: color-mix(in srgb, var(--surface-elevated, var(--bg-card)) 92%, var(--surface-glass-fill, var(--bg-card)));
+  border-color: var(--surface-edge-glass, var(--border));
+  background: var(--surface-glass-fill);
 }
 
 .plugins-page__catalog {
@@ -67,16 +57,16 @@ html[data-surface="glass"] .plugin-manage-list {
 .plugin-manage-row {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
-  min-height: 78px;
+  min-height: 64px;
   align-items: center;
-  gap: 6px 12px;
-  padding: 10px 12px;
+  gap: 4px 10px;
+  padding: 7px 10px;
   min-width: 0;
   cursor: pointer;
 }
 
 .plugin-manage-row + .plugin-manage-row {
-  border-top: 1px solid var(--plugin-list-divider);
+  border-top: 1px solid var(--surface-divider, var(--border));
 }
 
 .plugin-manage-row:first-child {
@@ -96,7 +86,7 @@ html[data-surface="glass"] .plugin-manage-list {
 }
 
 .plugin-manage-row.is-active {
-  background: var(--plugin-list-selection);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
 }
 
 .plugin-manage-row__icon {
@@ -153,7 +143,7 @@ html[data-surface="glass"] .plugin-manage-list {
 }
 
 .plugin-manage-row__identity p {
-  margin-top: 3px;
+  margin-top: 2px;
   font-size: 0.875rem;
   line-height: 1.45;
 }
@@ -234,6 +224,36 @@ html[data-surface="glass"] .plugin-manage-list {
   width: 12px;
   height: 12px;
   color: var(--text-muted);
+}
+
+@container plugin-manage-list (min-width: 880px) {
+  .plugin-manage-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    overflow: hidden;
+  }
+
+  .plugin-manage-row:nth-child(2) {
+    border-top: 0;
+  }
+
+  .plugin-manage-row:nth-child(even) {
+    border-inline-start: 1px solid var(--surface-divider, var(--border));
+  }
+
+  .plugin-manage-row:is(:first-child, :last-child) {
+    border-radius: 0;
+  }
+
+  .plugin-manage-row__actions {
+    grid-template-columns: 36px 62px 64px 36px;
+    gap: 0;
+  }
+
+  .plugin-manage-row__edit.ui-btn {
+    padding-inline: 3px;
+    gap: 3px;
+  }
 }
 
 @container plugin-manage-list (max-width: 640px) {
