@@ -2321,6 +2321,12 @@ export async function fetchLlmEmbeddingStatus(): Promise<LlmEmbeddingStatus> {
   >("/common-config/llm/embedding-status")) as LlmEmbeddingStatus;
 }
 
+export async function prepareLocalEmbedding(): Promise<LlmEmbeddingStatus> {
+  return consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/common-config/llm/embedding-status/setup"]["post"]
+  >("/common-config/llm/embedding-status/setup");
+}
+
 export async function postLlmEmbeddingProbe(text = "ping"): Promise<LlmEmbeddingStatus> {
   return (await consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/common-config/llm/embedding-status/probe"]["post"]

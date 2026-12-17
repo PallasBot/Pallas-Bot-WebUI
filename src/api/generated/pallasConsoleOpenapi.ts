@@ -2754,6 +2754,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/common-config/llm/embedding-status/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Llm Embedding Setup */
+        post: operations["_llm_embedding_setup_pallas_api_common_config_llm_embedding_status_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/llm/embedding-status/probe": {
         parameters: {
             query?: never;
@@ -8302,6 +8319,23 @@ export interface components {
         };
         /** _LlmEmbeddingStatusData */
         _LlmEmbeddingStatusData: {
+            /** Local Stage */
+            local_stage?: ("missing" | "installing" | "starting" | "setup_failed" | "stopped" | "preparing" | "failed" | "restart" | "ready") | null;
+            /** Retrieval Blocker */
+            retrieval_blocker?: ("chat" | "plugin" | "memory" | "keyword") | null;
+            /** Setup Error */
+            setup_error?: string | null;
+            /** Probe Match */
+            probe_match?: string | null;
+            /**
+             * Embed Aux Running
+             * @default false
+             */
+            embed_aux_running: boolean;
+            /** Endpoint Provider Id */
+            endpoint_provider_id?: string | null;
+            /** Embedding Provider Id */
+            embedding_provider_id?: string | null;
             /**
              * Embedding Provider
              * @default
@@ -16982,6 +17016,40 @@ export interface operations {
         };
     };
     _llm_embedding_status_get_pallas_api_common_config_llm_embedding_status_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__LlmEmbeddingStatusData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_embedding_setup_pallas_api_common_config_llm_embedding_status_setup_post: {
         parameters: {
             query?: {
                 token?: string | null;

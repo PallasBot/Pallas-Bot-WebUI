@@ -238,6 +238,10 @@ export default function AiLlmFieldPanel({
       const feedback = showApplicationFeedback
         ? configApplicationMessage(response, savedMessage)
         : { message: savedMessage, failed: false };
+      if (gatewayGroupId === "vector" && !feedback.failed && retrievalMode(snapshot) === "local"
+        && changedFields.some((field) => ["llm_embedding_provider", "llm_embedding_model"].includes(field.name))) {
+        feedback.message = "已保存本地检索配置，可在上方查看准备进度。";
+      }
       const snapshotText = JSON.stringify(snapshot);
       const currentDraftSaved = JSON.stringify(fieldValuesRef.current) === snapshotText;
       setSaveFeedback(
@@ -323,7 +327,7 @@ export default function AiLlmFieldPanel({
             </label>
           ))}
           {retrieval === "local" && <p className="break-words text-xs leading-5 text-muted-foreground">
-            默认使用 BGE 中文小模型。首次使用请在项目目录执行 <code>uv sync --inexact --extra embedding-local</code>，保存后重启 Bot，等待模型下载完成，再点「测试检索」。
+            保存后自动安装组件并下载 BGE 中文小模型，无需重启 Bot。首次准备期间仍可按关键词查找。
           </p>}
           {retrieval === "openai" && <p className="text-xs text-muted-foreground">未指定线路时可能沿用对话网关。请确认线路支持向量模型。</p>}
         </fieldset>

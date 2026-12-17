@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, CircleAlert } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import type { LlmEmbeddingStatus } from "@/api/pallasTypes";
-import { fetchLlmEmbeddingStatus, postLlmEmbeddingBackfill, postLlmEmbeddingProbe } from "@/api/consoleApi";
+import { fetchLlmEmbeddingStatus, postLlmEmbeddingBackfill, postLlmEmbeddingProbe, prepareLocalEmbedding } from "@/api/consoleApi";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -27,16 +27,34 @@ function canUseSemanticVectors(data: LlmEmbeddingStatus | undefined): boolean {
   return data.local_dependency_ready !== false && data.embed_aux_running !== false;
 }
 
+const BLOCKER_HINT = {
+  chat: "智能对话已关闭。请在「接话策略」开启智能对话，再测试检索。",
+  plugin: "智能对话插件已停用。请在插件列表启用后再测试检索。",
+  memory: "回复时不会引用记忆。打开下方「回复时参考记忆」并保存即可启用。",
+  keyword: "已配置语义服务，但当前只查关键词。请在下方「检索细节」选择混合检索并保存。",
+};
+
+function preparationStep(data?: LlmEmbeddingStatus) {
+  switch (data?.local_stage) {
+    case "installing": return "正在安装本地检索组件";
+    case "starting": return "正在启动本地检索服务";
+    case "preparing": return "正在准备本地模型，首次下载可能需要几分钟";
+    default: return "";
+  }
+}
+
 function setupHint(data?: LlmEmbeddingStatus): string {
   if (data?.embedding_provider === "stub") return "无需安装模型。想按意思查找记忆，可在下方选择本地语义检索。";
   if (data?.embedding_provider === "openai" && data.endpoint_configured === false) {
     return "远程接口尚未配置。请在下方检查服务线路或接口地址。";
   }
   if (data?.embedding_provider === "local") {
-    if (data.local_dependency_ready === false) return "在 Bot 项目目录执行 uv sync --inexact --extra embedding-local，再执行 uv run pallas restart -d。";
-    if (data.embed_aux_running === false || data.local_stage === "restart") return "请重启 Bot 加载已保存的模型：uv run pallas restart -d。";
-    if (data.local_stage === "preparing") return "准备完成后可测试检索。长时间未完成时，请检查下载网络和 data/pallas_embed/logs/embed.log。";
-    if (data.local_stage === "failed") return "本地模型加载失败。请检查模型名称、下载网络和 data/pallas_embed/logs/embed.log，再点「重新测试」。";
+    if (preparationStep(data)) return "可以离开此页面。准备完成后自动启用，期间仍可按关键词查找。";
+    if (data.setup_error) return data.setup_error;
+    if (data.local_stage === "failed") return "模型加载失败，请检查模型名称和下载网络后重试。";
+    if (data.local_stage === "restart") return "已更换模型，重新启动检索服务即可使用新模型。";
+    if (data.local_dependency_ready === false) return "尚未安装本地检索组件。点击启用后会自动安装并下载模型。";
+    if (data.embed_aux_running === false) return "本地检索服务未运行。可以单独启动，无需重启 Bot。";
   }
   return "无法生成语义向量时，仍可用关键词匹配记忆。";
 }
@@ -48,7 +66,13 @@ export default function AiEmbeddingStatusCard() {
   const statusQ = useQuery({
     queryKey: ["llm-embedding-status"],
     queryFn: fetchLlmEmbeddingStatus,
-    refetchInterval: (query) => query.state.data?.local_stage === "preparing" ? 3000 : 30_000,
+    refetchInterval: (query) => preparationStep(query.state.data) ? 3000 : 30_000,
+  });
+
+  const setup = useMutation({
+    mutationFn: () => prepareLocalEmbedding(),
+    onSuccess: (data) => qc.setQueryData(["llm-embedding-status"], data),
+    onError: (error) => pushConsoleToast(axiosErrorDetail(error) || "启动失败，请重试", "err"),
   });
 
   const probe = useMutation({
@@ -104,21 +128,26 @@ export default function AiEmbeddingStatusCard() {
   };
   const probeSucceeded = ready && data?.probe_ok === true;
   const keyword = provider === "stub";
-  const preparing = data?.local_stage === "preparing";
-  const state = keyword ? "正在使用关键词检索" : preparing ? "正在准备本地模型，首次下载可能需要几分钟"
-    : probeSucceeded ? "向量测试成功"
-    : ready ? "语义检索已配置" : "语义检索暂不可用";
+  const preparing = preparationStep(data);
+  const needsSetup = provider === "local" && data?.local_stage && data.local_stage !== "ready" && !preparing;
+  const blocker = data?.retrieval_blocker;
+  const testBlocked = blocker === "chat" || blocker === "plugin";
+  const state = preparing || (keyword ? "正在使用关键词检索" : probeSucceeded ? "向量测试成功"
+    : ready ? "语义检索已配置" : "语义检索暂不可用");
 
   return (
     <section aria-label="向量状态" className="min-w-0 space-y-3 rounded-pallas-lg border border-pallas-border px-3 py-3 sm:px-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h2 className="flex items-center gap-2 text-sm font-semibold"><Activity className="size-4" aria-hidden />检索服务状态</h2>
-          {!keyword && <p className="text-xs text-muted-foreground">测试使用已保存的配置。{remote ? "会向远程服务发送示例问题，可能计费。" : "用示例问题匹配两条示例记忆，不读取群聊。"}</p>}
+          {!keyword && !preparing && !needsSetup && <p className="text-xs text-muted-foreground">测试使用已保存的配置。{remote ? "会向远程服务发送示例问题，可能计费。" : "用示例问题匹配两条示例记忆，不读取群聊。"}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!keyword && <Button size="sm" variant="outline" disabled={preparing || probe.isPending || backfill.isPending || statusQ.isLoading} onClick={() => probe.mutate()}>
-            {probe.isPending ? "测试中…" : data?.probe_ok === false || data?.local_stage === "failed" ? "重新测试" : "测试检索"}
+          {needsSetup && <Button size="sm" disabled={setup.isPending} onClick={() => setup.mutate()}>
+            {setup.isPending ? "启动中…" : data?.local_stage === "missing" ? "启用本地检索" : "重新启动检索服务"}
+          </Button>}
+          {!keyword && !needsSetup && !preparing && !testBlocked && <Button size="sm" variant="outline" disabled={probe.isPending || backfill.isPending || statusQ.isLoading} onClick={() => probe.mutate()}>
+            {probe.isPending ? "测试中…" : data?.probe_ok === false ? "重新测试" : "测试检索"}
           </Button>}
         </div>
       </div>
@@ -134,9 +163,10 @@ export default function AiEmbeddingStatusCard() {
         </dl>
         {probeSucceeded && data?.probe_match && <p className="text-sm">“小明喜欢什么水果？”最接近“{data.probe_match}”。</p>}
         {!ready && <p className="break-words text-xs text-muted-foreground">{setupHint(data)}</p>}
-        {data?.embedding_error && <details className="min-w-0 text-xs text-muted-foreground"><summary className="cursor-pointer">查看错误详情</summary><p className="mt-1 break-all">{data.embedding_error}</p></details>}
+        {blocker && <p className="text-sm text-muted-foreground">{BLOCKER_HINT[blocker]}</p>}
+        {!preparing && !needsSetup && data?.embedding_error && <details className="min-w-0 text-xs text-muted-foreground"><summary className="cursor-pointer">查看错误详情</summary><p className="mt-1 break-all">{data.embedding_error}</p></details>}
       </StateBlock>
-      {ready && <div className="space-y-2 border-t border-pallas-border pt-3">
+      {ready && !blocker && <div className="space-y-2 border-t border-pallas-border pt-3">
         {data?.local_stage === "ready" && <p className="text-xs text-muted-foreground">开启记忆和语义检索后，本机会在后台分批补齐各群历史记忆。也可以优先处理指定群。</p>}
         <div>
           <h3 className="text-sm font-medium">补齐历史记忆向量</h3>

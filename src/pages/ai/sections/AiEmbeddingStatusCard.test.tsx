@@ -10,11 +10,13 @@ import AiEmbeddingStatusCard from "./AiEmbeddingStatusCard";
 const api = vi.hoisted(() => ({
   status: vi.fn(),
   probe: vi.fn(),
+  setup: vi.fn(),
   backfill: vi.fn(),
 }));
 vi.mock("@/api/consoleApi", () => ({
   fetchLlmEmbeddingStatus: api.status,
   postLlmEmbeddingProbe: api.probe,
+  prepareLocalEmbedding: api.setup,
   postLlmEmbeddingBackfill: api.backfill,
 }));
 // These selectors already have their own coverage. Scope here is set through the real route.
@@ -49,6 +51,24 @@ describe("memory embedding backfill scope", () => {
     setup("");
     expect(await screen.findByText(/正在准备本地模型/)).not.toBeNull();
     expect(screen.queryByText(/Redis/)).toBeNull();
+  });
+
+  it("shows installation progress without requiring terminal commands", async () => {
+    api.status.mockResolvedValue({ embedding_provider: "local", local_dependency_ready: false,
+      local_stage: "installing", semantic_available: false });
+    setup("");
+    expect(await screen.findByText(/正在安装本地检索组件/)).not.toBeNull();
+    expect(screen.queryByText(/uv sync/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "测试检索" })).toBeNull();
+  });
+
+  it("retries failed installation without sending model or command arguments", async () => {
+    api.status.mockResolvedValue({ embedding_provider: "local", local_stage: "setup_failed", setup_error: "安装失败" });
+    api.setup.mockResolvedValue({ embedding_provider: "local", local_stage: "starting" });
+    const user = setup("");
+    await user.click(await screen.findByRole("button", { name: "重新启动检索服务" }));
+    expect(api.setup).toHaveBeenCalledExactlyOnceWith();
+    expect(await screen.findByText("正在启动本地检索服务")).not.toBeNull();
   });
 
   it("requires a valid group and Bot before allowing backfill", async () => {
