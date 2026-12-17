@@ -7,6 +7,7 @@ export type MediaTaskStage = {
   event: string;
   at: number;
   detail?: string | null;
+  status?: string | null;
 };
 
 export type MediaTaskRow = {

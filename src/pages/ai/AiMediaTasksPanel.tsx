@@ -66,6 +66,26 @@ const STAGE_LABELS: Record<string, string> = {
   timeout: "等待超时",
 };
 
+const PROGRESS_STAGE_LABELS: Record<string, string> = {
+  queued: "进入媒体服务队列",
+  cache_hit: "命中缓存",
+  download: "下载原曲",
+  slice: "音频切片",
+  separate: "人声分离",
+  svc: "音色转换",
+  mix: "混音",
+  splice: "拼接结果",
+  synthesize: "语音合成",
+  select_song: "选择歌曲",
+  load_song: "读取音频",
+};
+
+const PROGRESS_STATUS_LABELS: Record<string, string> = {
+  started: "进行中",
+  completed: "完成",
+  failed: "失败",
+};
+
 const FAILURE_LABELS: Record<string, string> = {
   task_failed: "媒体服务执行失败",
   delivery_failed: "结果已返回，但发送到群聊或私聊失败",
@@ -377,13 +397,30 @@ export default function AiMediaTasksPanel() {
                       <section aria-label="任务阶段" className="space-y-1.5">
                         <h4 className="text-xs font-medium text-muted-foreground">阶段</h4>
                         <ol className="space-y-1.5 text-xs">
-                          {(selected.stages || []).map((stage, index) => (
-                            <li key={`${stage.event}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
-                              <span className="font-medium">{STAGE_LABELS[stage.event] || stage.event}</span>
-                              <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
-                              {stage.detail ? <span className="text-muted-foreground">{stage.detail}</span> : null}
-                            </li>
-                          ))}
+                          {(selected.stages || []).map((stage, index) => {
+                            const isProgress = stage.event === "stage";
+                            const stageKey = String(stage.detail || "");
+                            const label = isProgress
+                              ? (PROGRESS_STAGE_LABELS[stageKey] || stageKey || "媒体处理")
+                              : (STAGE_LABELS[stage.event] || stage.event);
+                            const statusLabel = isProgress && stage.status
+                              ? (PROGRESS_STATUS_LABELS[stage.status] || stage.status)
+                              : null;
+                            return (
+                              <li key={`${stage.event}-${stage.detail || ""}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
+                                <span className="font-medium">{label}</span>
+                                {statusLabel ? (
+                                  <span className={stage.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
+                                    {statusLabel}
+                                  </span>
+                                ) : null}
+                                <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
+                                {!isProgress && stage.detail ? (
+                                  <span className="text-muted-foreground">{stage.detail}</span>
+                                ) : null}
+                              </li>
+                            );
+                          })}
                         </ol>
                       </section>
                       {detailEntriesList.length ? (

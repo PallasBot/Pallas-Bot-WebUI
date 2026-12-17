@@ -6613,6 +6613,8 @@ export interface components {
             at: number;
             /** Detail */
             detail?: string | null;
+            /** Status */
+            status?: string | null;
         };
         /** MessageLengthDistribution */
         MessageLengthDistribution: {

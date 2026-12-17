@@ -83,6 +83,7 @@ beforeEach(() => {
         details: { song_id: 42, speaker: "pallas", file_size: 2048 },
         stages: [
           { event: "submitted", at: 1797081000 },
+          { event: "stage", at: 1797081005, detail: "separate", status: "started" },
           { event: "callback_received", at: 1797081010 },
           { event: "succeeded", at: 1797081015 },
         ],
@@ -134,6 +135,8 @@ it("lists media tasks with scope, capability filters, details, stages and copy I
 
   await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
   const detail = screen.getByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText("人声分离")).toBeTruthy();
+  expect(within(detail).getByText("进行中")).toBeTruthy();
   expect(within(detail).getByText("收到媒体服务结果")).toBeTruthy();
   expect(within(detail).getByText("已送达")).toBeTruthy();
   expect(within(detail).getByText("2.0 KB")).toBeTruthy();
