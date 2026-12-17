@@ -4302,7 +4302,7 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     overscroll-behavior-y: contain;
     /* room for panel shadows, focus outlines and the scrollbar */
     padding: 8px 10px 10px;
-    margin: -8px -20px -10px -10px;
+    margin: -8px calc(-1 * min(20px, var(--layout-gutter, 20px))) -10px -10px;
     scrollbar-gutter: stable;
   }
 
