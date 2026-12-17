@@ -18,6 +18,7 @@ import AiConfigPersonaSection from "@/pages/ai/sections/AiConfigPersonaSection";
 import AiConfigBudgetSection from "@/pages/ai/sections/AiConfigBudgetSection";
 import AiConfigDialogueSection from "@/pages/ai/sections/AiConfigDialogueSection";
 import AiConfigProviderSection from "@/pages/ai/sections/AiConfigProviderSection";
+import AiSetupChecklist from "@/components/ai/AiSetupChecklist";
 
 const SECTION_BODY: Record<string, ComponentType> = {
   provider: AiConfigProviderSection,
@@ -129,7 +130,7 @@ export default function AiConfigPage() {
             void navigate(aiConfigSectionPath(id));
           }}
         />
-
+        <AiSetupChecklist />
         <Body />
       </div>
     </AiConfigChromeProvider>

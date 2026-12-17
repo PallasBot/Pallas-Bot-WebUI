@@ -6351,6 +6351,8 @@ export interface components {
             hidden_fields?: string[];
             /** Field Dependencies */
             field_dependencies?: components["schemas"]["LlmUiDependencyData"][];
+            /** Presets */
+            presets?: components["schemas"]["LlmUiPresetData"][];
         };
         /** LlmUiDependencyData */
         LlmUiDependencyData: {
@@ -6419,6 +6421,32 @@ export interface components {
             groups?: components["schemas"]["PluginConfigFieldGroupData"][];
         } & {
             [key: string]: unknown;
+        };
+        /** LlmUiPresetData */
+        LlmUiPresetData: {
+            /** Id */
+            id: string;
+            /**
+             * Panel
+             * @default
+             */
+            panel: string;
+            /**
+             * Group
+             * @default
+             */
+            group: string;
+            /** Label */
+            label: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Values */
+            values?: {
+                [key: string]: string;
+            };
         };
         /** LlmUiStrategyAreaData */
         LlmUiStrategyAreaData: {

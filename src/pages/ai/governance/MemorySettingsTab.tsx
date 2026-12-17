@@ -49,6 +49,7 @@ export default function MemorySettingsTab() {
         gatewayGroupId={panel.gateway_group_id || undefined}
         saveOnlyChanged={Boolean(panel.save_only_changed)}
         saveTarget="memory"
+        panelId={MEMORY_PANEL_ID}
         savedMessage="记忆配置已保存"
         showApplicationFeedback={Boolean(panel.show_application_feedback)}
         inlineSave

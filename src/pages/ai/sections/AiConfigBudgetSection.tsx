@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
 import { fetchCommonConfig } from "@/api/console";
@@ -78,6 +79,13 @@ export default function AiConfigBudgetSection() {
       ) : (
         <StateBlock loading={llmQ.isLoading} error={llmQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
       )}
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+        其他任务预算已迁到对应功能页：
+        <Link className="mx-1 underline underline-offset-2" to="/ai/learning">学习标注预算</Link>
+        <Link className="mx-1 underline underline-offset-2" to="/ai/sticker-labels">表情标注预算</Link>
+        <Link className="mx-1 underline underline-offset-2" to="/ai/memory?view=settings">好感度判定预算</Link>
+        。
+      </p>
     </AiConfigSectionCard>
   );
 }

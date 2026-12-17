@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import StickerLabelGallery from "./StickerLabelGallery";
+import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
 const labelQueryKey = ["llm-sticker-label-overview"] as const;
@@ -179,6 +180,9 @@ export default function AiStickerLabelsPage() {
           </StateBlock>
         </CardContent>
       </Card>
+      <div className="mt-4">
+        <LlmPanelSettings panelId="sticker" icon={Smile} savedMessage="表情设置已保存" />
+      </div>
     </div>
   );
 }

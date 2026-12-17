@@ -240,6 +240,15 @@ export type LlmUiPanel = {
   groups?: PluginConfigFieldGroup[];
 };
 
+export type LlmUiPreset = {
+  id: string;
+  panel?: string;
+  group?: string;
+  label: string;
+  description?: string;
+  values?: Record<string, string>;
+};
+
 export type LlmUiData = {
   strategy_areas?: Array<{ id: string; label: string }>;
   strategy_groups?: PluginConfigFieldGroup[];
@@ -248,6 +257,7 @@ export type LlmUiData = {
   tools_fields?: string[];
   hidden_fields?: string[];
   field_dependencies?: LlmUiDependency[];
+  presets?: LlmUiPreset[];
 };
 
 export type PluginConfigData = {

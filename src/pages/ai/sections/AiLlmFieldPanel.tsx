@@ -89,6 +89,7 @@ export default function AiLlmFieldPanel({
   gatewayGroupId,
   showFieldsWhenMasterOff = false,
   saveTarget = "llm",
+  panelId = "",
 }: {
   icon: LucideIcon;
   title: string;
@@ -111,6 +112,7 @@ export default function AiLlmFieldPanel({
   gatewayGroupId?: string;
   showFieldsWhenMasterOff?: boolean;
   saveTarget?: "llm" | "memory";
+  panelId?: string;
 }) {
   const qc = useQueryClient();
   const groupPrefix = useId();
@@ -223,6 +225,9 @@ export default function AiLlmFieldPanel({
     );
   }, [cfgQ.data?.fields, detailKeys, gatewayHidden]);
   const fieldDependencies = cfgQ.data?.llm_ui?.field_dependencies;
+  const panelPresets = panelId
+    ? (cfgQ.data?.llm_ui?.presets ?? []).filter((preset) => preset.panel === panelId)
+    : [];
 
   const saveMut = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
@@ -410,6 +415,17 @@ export default function AiLlmFieldPanel({
         )}
         {(!masterKey || masterOn || showFieldsWhenMasterOff) && (
           <div className="space-y-4">
+            {panelPresets.length ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label={`${title}预设`}>
+                <span className="text-muted-foreground">快速预设</span>
+                {panelPresets.map((preset) => (
+                  <Button key={preset.id} type="button" size="sm" variant="outline" title={preset.description}
+                    onClick={() => setFieldValues((prev) => ({ ...prev, ...(preset.values ?? {}) }))}>
+                    {preset.label}
+                  </Button>
+                ))}
+              </div>
+            ) : null}
             {!gatewayGroupId && gateways}
             {fieldGroups ? (
               <div className={sectionHeadings ? "space-y-5" : "divide-y overflow-hidden rounded-pallas-lg border border-pallas-border"}>

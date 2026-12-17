@@ -3,6 +3,7 @@ import { Clock3, ListOrdered, MessageSquareText, SlidersHorizontal } from "lucid
 import type { LlmUiData, PluginConfigField } from "@/api/console";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { llmFieldState } from "@/utils/llmFieldDependencies";
 import { DIALOGUE_STRATEGY_COPY } from "./dialogueStrategyCopy";
@@ -57,9 +58,24 @@ export default function DialogueStrategyForm({
   const areas = (llmUi?.strategy_areas ?? []).filter((area) => groups.some((group) => group.area === area.id));
   const active = areas.some((area) => area.id === panel) ? panel : areas[0]?.id;
   const dependencies = llmUi?.field_dependencies;
-  const renderArea = (area: string) => groups.filter((group) => group.area === area).map((group) => (
+  const presets = llmUi?.presets ?? [];
+  const applyValues = (values: Record<string, string> | undefined) => {
+    for (const [key, value] of Object.entries(values ?? {})) onFieldChange(key, value);
+  };
+  const renderArea = (area: string) => groups.filter((group) => group.area === area).map((group) => {
+    const groupPresets = presets.filter((preset) => !preset.panel && preset.group === group.id);
+    return (
     <section key={group.id} id={group.id} aria-labelledby={`${group.id}-label`} className="dialogue-strategy__section">
       <ConfigSectionHeading as="h4" id={`${group.id}-label`} title={group.title} description={group.hint} />
+      {groupPresets.length ? (
+        <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label={`${group.title}预设`}>
+          <span className="text-muted-foreground">快速预设</span>
+          {groupPresets.map((preset) => (
+            <Button key={preset.id} type="button" size="sm" variant="outline" title={preset.description}
+              onClick={() => applyValues(preset.values)}>{preset.label}</Button>
+          ))}
+        </div>
+      ) : null}
       <div className="plugin-config-form-grid dialogue-strategy__fields">
         {group.fields.map((field) => {
           const state = llmFieldState(field.name, fieldValues, dependencies);
@@ -72,7 +88,8 @@ export default function DialogueStrategyForm({
         })}
       </div>
     </section>
-  ));
+    );
+  });
 
   return (
     <div className="dialogue-strategy">

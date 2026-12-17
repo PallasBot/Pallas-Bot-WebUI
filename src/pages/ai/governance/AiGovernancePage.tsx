@@ -3,6 +3,8 @@ import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
 import ChromeTools from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 import GovernancePipelineTab from "./GovernancePipelineTab";
+import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
+import { SlidersHorizontal } from "lucide-react";
 import "./AiGovernancePage.css";
 
 function ScopedPipeline() {
@@ -19,6 +21,9 @@ export default function AiGovernancePage() {
           <AiGovernanceScopeFields />
         </ChromeTools>
         <ScopedPipeline />
+        <div className="mt-4">
+          <LlmPanelSettings panelId="diagnostics" icon={SlidersHorizontal} savedMessage="调试配置已保存" />
+        </div>
       </div>
     </AiGovernanceScope>
   );
