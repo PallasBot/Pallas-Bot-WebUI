@@ -172,4 +172,34 @@ describe("AiHistoryPage", () => {
     ]);
     expect(await screen.findByTitle(/用户 30001/)).toBeTruthy();
   });
+  it("closes detail when the selected session is excluded by a list filter", async () => {
+    const user = userEvent.setup();
+    renderPage([
+      { session_key: "a", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
+      { session_key: "b", bot_id: 10001, user_id: 30002, turn_count: 1 },
+    ]);
+    await user.click(await screen.findByTitle(/用户 30001/));
+    expect(screen.getByRole("tab", { name: "对话" })).toBeTruthy();
+    await user.type(screen.getByRole("searchbox", { name: "筛选会话" }), "30002");
+    expect(screen.queryByRole("tab", { name: "对话" })).toBeNull();
+    expect(screen.getByTitle(/用户 30002/)).toBeTruthy();
+  });
+
+  it("does not show a late detail response from a previous selection", async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (value: unknown) => void;
+    fetchLlmHistorySession.mockResolvedValue({ turns: [], behavior_runs: [] });
+    fetchLlmHistorySession.mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }));
+    fetchLlmHistorySession.mockResolvedValueOnce({ turns: [{ role: "assistant", content: "第二会话" }], behavior_runs: [] });
+    renderPage([
+      { session_key: "a", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
+      { session_key: "b", bot_id: 10001, group_id: 20002, user_id: 30002, turn_count: 1 },
+    ]);
+    await user.click(await screen.findByTitle(/用户 30001/));
+    await user.click(screen.getByTitle(/用户 30002/));
+    expect(await screen.findByText("第二会话")).toBeTruthy();
+    resolveFirst({ turns: [{ role: "assistant", content: "第一会话迟到" }], behavior_runs: [] });
+    expect(screen.queryByText("第一会话迟到")).toBeNull();
+  });
+
 });

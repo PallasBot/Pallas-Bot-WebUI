@@ -2,18 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
-  Bot,
   ChevronLeft,
   ClipboardCheck,
   Eraser,
   MessageSquare,
   Save,
   Search,
-  SlidersHorizontal,
   Syringe,
   Trash2,
-  User,
-  Users,
   Wrench,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -31,17 +27,16 @@ import type {
   LlmBehaviorPattern,
   LlmHistoryBehaviorRun,
   LlmHistorySessionSummary,
-  LlmHistoryTurn,
 } from "@/api/pallasTypes";
 import {
   BEHAVIOR_ACTION_OPTIONS,
-  BEHAVIOR_OUTCOME_OPTIONS,
   BEHAVIOR_SCENE_OPTIONS,
-  labelOutcome,
-  labelRole,
   labelScene,
 } from "@/utils/aiHistoryLabels";
-import { matchBehaviorRunForAssistantTurn } from "@/utils/aiHistorySessionMatch";
+import { buildSessionTurnRows, peerId, maskId, sessionTitle, sessionPlaceLabel, sessionPreview, relativeTime, PeerPlaceholderAvatar } from "./sessionPresentation";
+import SessionConversation from "./SessionConversation";
+import SessionListRows from "./SessionListRows";
+import SessionEvaluation from "./SessionEvaluation";
 import AiObservationScopeFields from "@/components/ai/AiObservationScopeFields";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import {
@@ -49,8 +44,8 @@ import {
   useAiObservationScope,
 } from "@/components/ai/AiObservationScopeContext";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
-import LlmToolTracePanel from "@/components/ai/LlmToolTracePanel";
 import StateBlock from "@/components/StateBlock";
+import { useDraftProtection } from "@/components/DraftProtection";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -62,13 +57,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -80,17 +68,6 @@ type ChatKind = "all" | "group" | "private";
 const CHAT_KINDS: { value: ChatKind; label: string }[] = [
   { value: "all", label: "全部" }, { value: "group", label: "群聊" }, { value: "private", label: "私聊" },
 ];
-const DAY_LABEL = new Intl.DateTimeFormat("zh-CN", { dateStyle: "medium" });
-const TIME_LABEL = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "2-digit", hour12: false });
-
-
-type SessionTurnRow = {
-  turn: LlmHistoryTurn;
-  index: number;
-  behaviorRun: LlmHistoryBehaviorRun | null;
-};
-
-const BEHAVIOR_LABEL_OPTIONS = ["像人", "模板感强", "姿态不对", "带偏话题", "作为参考保留"] as const;
 const SESSION_LIST_LIMIT = 40;
 
 const EMPTY_PATTERN: LlmBehaviorPattern = {
@@ -116,176 +93,6 @@ const ACTION_SELECT_OPTIONS = BEHAVIOR_ACTION_OPTIONS.map((row) => ({
   label: row.label,
 }));
 
-function toDate(ts?: number | null): Date | null {
-  if (ts == null) return null;
-  const d = new Date(typeof ts === "number" && ts < 1e12 ? ts * 1000 : ts);
-  return Number.isNaN(d.getTime()) ? null : d;
-}
-
-/** 牛牛视角：对面是谁（会话主键是对谈用户，不是群号）。 */
-function peerId(s: LlmHistorySessionSummary): string {
-  return s.user_id != null ? String(s.user_id) : "—";
-}
-
-function maskId(id: string): string {
-  const raw = id.trim();
-  if (!raw || raw === "—") return "—";
-  if (raw.length <= 5) return raw;
-  if (raw.length <= 8) return `${raw.slice(0, 2)}··${raw.slice(-2)}`;
-  return `${raw.slice(0, 3)}···${raw.slice(-4)}`;
-}
-
-function sessionTitle(s: LlmHistorySessionSummary): string {
-  return `用户 ${maskId(peerId(s))}`;
-}
-
-function sessionPlaceLabel(s: LlmHistorySessionSummary): string {
-  if (!s.group_id) return "私聊";
-  return `群 ${maskId(String(s.group_id))}`;
-}
-
-function sessionPreview(s: LlmHistorySessionSummary): string {
-  const who = s.last_role === "assistant" ? "牛牛" : "用户";
-  const text = (s.last_content || "").trim() || "暂无消息";
-  return `${who}：${text}`;
-}
-
-function relativeTime(ts?: number | null): string {
-  const d = toDate(ts);
-  if (!d) return "";
-  const sec = Math.max(0, Math.floor((Date.now() - d.getTime()) / 1000));
-  if (sec < 45) return "刚刚";
-  if (sec < 3600) return `${Math.floor(sec / 60)} 分钟前`;
-  if (sec < 86400) return `${Math.floor(sec / 3600)} 小时前`;
-  if (sec < 86400 * 7) return `${Math.floor(sec / 86400)} 天前`;
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${mm}-${dd}`;
-}
-
-function sessionFullTitle(s: LlmHistorySessionSummary): string {
-  const place = s.group_id ? `群 ${s.group_id}` : "私聊";
-  return `${sessionTitle(s)} · ${place}`;
-}
-
-function buildSessionTurnRows(
-  turns: LlmHistoryTurn[],
-  runs: LlmHistoryBehaviorRun[],
-): SessionTurnRow[] {
-  const runConsumed = new Set<string>();
-  let lastUserText = "";
-  const rows: SessionTurnRow[] = [];
-  for (let index = 0; index < turns.length; index += 1) {
-    const turn = turns[index];
-    if (turn.role === "user") {
-      lastUserText = turn.content;
-      rows.push({
-        turn,
-        index,
-        behaviorRun: null,
-      });
-      continue;
-    }
-    const behaviorRun = matchBehaviorRunForAssistantTurn(turn, lastUserText, runs, runConsumed);
-    rows.push({
-      turn,
-      index,
-      behaviorRun,
-    });
-  }
-  return rows;
-}
-
-function turnMaintKey(row: SessionTurnRow): string {
-  return `${row.turn.created_at}-${row.index}`;
-}
-
-function PeerPlaceholderAvatar({ className, kind = "private" }: {
-  className?: string;
-  kind?: "group" | "private" | "bot";
-}) {
-  const Icon = kind === "bot" ? Bot : kind === "group" ? Users : User;
-  return (
-    <div
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-pallas-md border text-muted-foreground",
-        kind === "bot" ? "border-primary/15 bg-primary/10 text-primary" : "bg-muted/55",
-        className,
-      )}
-      aria-hidden
-    >
-      <Icon className="size-[48%]" />
-    </div>
-  );
-}
-
-function BehaviorAnnotateControls({
-  run,
-  busy,
-  onSave,
-}: {
-  run: LlmHistoryBehaviorRun;
-  busy: boolean;
-  onSave: (patch: { labels?: string[]; finalOutcome?: string | null; disabled?: boolean }) => void;
-}) {
-  const labels = run.manual_labels ?? [];
-  const hasLabel = (label: string) => labels.includes(label);
-  const outcomeValue = run.final_outcome ?? "";
-
-  return (
-    <div className="mt-2 space-y-2 border-t pt-2 text-xs">
-      <div role="group" aria-label="评价标签" className="flex flex-wrap gap-1">
-        {BEHAVIOR_LABEL_OPTIONS.map((label) => (
-          <Button
-            key={label}
-            size="sm"
-            variant={hasLabel(label) ? "secondary" : "outline"}
-            aria-pressed={hasLabel(label)}
-            className="h-7 px-2 text-xs"
-            disabled={busy}
-            onClick={() =>
-              onSave({
-                labels: hasLabel(label) ? labels.filter((item) => item !== label) : [...labels, label],
-              })
-            }
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground">回复评价结果</span>
-        <Select
-          value={outcomeValue || "__empty__"}
-          disabled={busy}
-          onValueChange={(v) => onSave({ finalOutcome: v === "__empty__" ? null : v })}
-        >
-          <SelectTrigger aria-label="回复评价结果" className="h-8 w-[8.5rem]">
-            <SelectValue placeholder="未判定">{labelOutcome(outcomeValue)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {BEHAVIOR_OUTCOME_OPTIONS.map((item) => (
-              <SelectItem key={item.value || "empty"} value={item.value || "__empty__"}>
-                {item.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <label className="flex items-center gap-1">
-          <input
-            type="checkbox"
-            checked={Boolean(run.disabled)}
-            disabled={busy}
-            onChange={() => onSave({ disabled: !run.disabled })}
-          />
-          不参与学习
-        </label>
-      </div>
-    </div>
-  );
-}
-
-
 function notifyOk(message: string) {
   pushConsoleToast(message, "ok");
 }
@@ -310,14 +117,30 @@ export default function AiHistoryPage() {
   const scrollArea = useRef<HTMLDivElement | null>(null);
   const initialScrollKey = useRef<string | null>(null);
   const activeRow = useRef<HTMLButtonElement | null>(null);
+  const selectedKeyRef = useRef(selectedKey);
+  selectedKeyRef.current = selectedKey;
+  const listScroll = useRef<HTMLDivElement | null>(null);
+  const listScrollTop = useRef(0);
+  const patternBaseline = useRef(JSON.stringify(EMPTY_PATTERN));
   const backButton = useRef<HTMLButtonElement | null>(null);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [patternEditor, setPatternEditor] = useState<LlmBehaviorPattern>(EMPTY_PATTERN);
+  const patternEditorRef = useRef(patternEditor);
+  patternEditorRef.current = patternEditor;
   const [annotateBusy, setAnnotateBusy] = useState<Record<string, boolean>>({});
   const [triggerFeaturesText, setTriggerFeaturesText] = useState("[]");
   const [injectDraft, setInjectDraft] = useState("");
   const [expandedToolTrace, setExpandedToolTrace] = useState<Record<string, boolean>>({});
 
+  const triggerFeaturesValid = (() => { try { const value: unknown = JSON.parse(triggerFeaturesText); return Array.isArray(value) && value.every((entry) => typeof entry === "string"); } catch { return false; } })();
+  const patternDirty = JSON.stringify(patternEditor) !== patternBaseline.current || !triggerFeaturesValid;
+  const dirty = Boolean(injectDraft.trim()) || patternDirty;
+  useDraftProtection(dirty, ({ currentLocation, nextLocation }) =>
+    currentLocation.pathname !== nextLocation.pathname ||
+    new URLSearchParams(currentLocation.search).get("bot") !== new URLSearchParams(nextLocation.search).get("bot"));
+  async function allowDiscard(): Promise<boolean> {
+    return !dirty || confirm({ title: "有未保存的会话草稿", subtitle: "切换会话会丢失未保存内容", confirmLabel: "不保存并切换" });
+  }
   const q = useQuery({
     queryKey: ["llm-history-sessions", botAccount],
     queryFn: () =>
@@ -326,7 +149,7 @@ export default function AiHistoryPage() {
         limit: SESSION_LIST_LIMIT,
       }),
   });
-  const selected = (q.data?.items || []).find((s) => s.session_key === selectedKey);
+  const selected = (q.data?.items || []).find((s) => s.session_key === selectedKey && (botAccount === null || s.bot_id === botAccount));
 
   const detailQ = useQuery({
     queryKey: ["llm-history-session", selected?.bot_id, selected?.group_id, selected?.user_id],
@@ -356,7 +179,7 @@ export default function AiHistoryPage() {
       postLlmHistoryBehaviorAnnotate({
         requestId: args.run.request_id,
         labels: args.patch.labels ?? args.run.manual_labels ?? [],
-        finalOutcome: args.patch.finalOutcome ?? args.run.final_outcome ?? "",
+        finalOutcome: args.patch.finalOutcome !== undefined ? (args.patch.finalOutcome ?? "") : (args.run.final_outcome ?? ""),
         disabled: typeof args.patch.disabled === "boolean" ? args.patch.disabled : Boolean(args.run.disabled),
       }),
     onMutate: ({ run }) => {
@@ -365,45 +188,49 @@ export default function AiHistoryPage() {
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ["llm-history-session"] });
     },
+    onError: (error) => notifyErr(axiosErrorDetail(error)),
     onSettled: (_data, _err, vars) => {
       setAnnotateBusy((prev) => ({ ...prev, [vars.run.request_id]: false }));
     },
   });
 
   const patternMut = useMutation({
-    mutationFn: () =>
+    mutationFn: (editor: LlmBehaviorPattern) =>
       postLlmBehaviorPatternUpsert({
-        ...patternEditor,
-        pattern_id: patternEditor.pattern_id.trim(),
-        scene: patternEditor.scene || "smalltalk",
-        action: patternEditor.action || "ack_then_short_reply",
-        trigger_features: [...(patternEditor.trigger_features ?? [])],
-        reference_examples: [...(patternEditor.reference_examples ?? [])],
+        ...editor,
+        pattern_id: editor.pattern_id.trim(),
+        scene: editor.scene || "smalltalk",
+        action: editor.action || "ack_then_short_reply",
+        trigger_features: [...(editor.trigger_features ?? [])],
+        reference_examples: [...(editor.reference_examples ?? [])],
       }),
-    onSuccess: async () => {
+    onSuccess: async (_data, editor) => {
       notifyOk("规则已保存");
-      setPatternEditor(EMPTY_PATTERN);
-      setTriggerFeaturesText("[]");
+      if (patternEditorRef.current === editor) {
+        setPatternEditor(EMPTY_PATTERN);
+        patternBaseline.current = JSON.stringify(EMPTY_PATTERN);
+        setTriggerFeaturesText("[]");
+      }
       await qc.invalidateQueries({ queryKey: ["llm-behavior-patterns"] });
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
 
   const injectMut = useMutation({
-    mutationFn: (content: string) => {
-      if (!selected?.bot_id || !selected.user_id) {
+    mutationFn: ({ session, content }: { session: LlmHistorySessionSummary; content: string }) => {
+      if (!session.bot_id || !session.user_id) {
         throw new Error("请先选择会话");
       }
       return postLlmHistorySessionInject({
-        botId: selected.bot_id,
-        groupId: selected.group_id ?? null,
-        userId: selected.user_id,
+        botId: session.bot_id,
+        groupId: session.group_id ?? null,
+        userId: session.user_id,
         content,
         role: "user",
       });
     },
-    onSuccess: async () => {
-      setInjectDraft("");
+    onSuccess: async (_data, vars) => {
+      if (selectedKeyRef.current === vars.session.session_key) setInjectDraft((previous) => previous.trim() === vars.content ? "" : previous);
       notifyOk("已注入上下文消息");
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["llm-history-session"] }),
@@ -414,14 +241,14 @@ export default function AiHistoryPage() {
   });
 
   const clearMut = useMutation({
-    mutationFn: () => {
-      if (!selected?.bot_id) {
+    mutationFn: (session: LlmHistorySessionSummary) => {
+      if (!session.bot_id) {
         throw new Error("请先选择会话");
       }
       return postLlmHistorySessionClear({
-        botId: selected.bot_id,
-        groupId: selected.group_id ?? null,
-        userId: selected.user_id ?? null,
+        botId: session.bot_id,
+        groupId: session.group_id ?? null,
+        userId: session.user_id ?? null,
       });
     },
     onSuccess: async () => {
@@ -479,6 +306,7 @@ export default function AiHistoryPage() {
     setShowLatest(false);
     setRulesOpen(false);
     setPatternEditor(EMPTY_PATTERN);
+    patternBaseline.current = JSON.stringify(EMPTY_PATTERN);
     setTriggerFeaturesText("[]");
     setInjectDraft("");
     setExpandedToolTrace({});
@@ -488,16 +316,23 @@ export default function AiHistoryPage() {
 
   const refreshAction = () => <RefreshIconButton embedded busy={refreshing} onClick={() => void onRefresh()} />;
 
-  function openPattern(item: LlmBehaviorPattern) {
-    setPatternEditor({
+  async function openPattern(item: LlmBehaviorPattern) {
+    if (patternDirty && !(await allowDiscard())) return;
+    const editor = {
       ...item,
       trigger_features: [...(item.trigger_features ?? [])],
       reference_examples: [...(item.reference_examples ?? [])],
-    });
+    };
+    patternBaseline.current = JSON.stringify(editor);
+    setPatternEditor(editor);
     setTriggerFeaturesText(JSON.stringify(item.trigger_features ?? []));
       }
 
   function clearSelection(restoreFocus = true) {
+    setRulesOpen(false);
+    setPatternEditor(EMPTY_PATTERN);
+    patternBaseline.current = JSON.stringify(EMPTY_PATTERN);
+    setTriggerFeaturesText("[]");
     setSelectedKey(null);
     setDetailTab("turns");
     setInjectDraft("");
@@ -505,10 +340,13 @@ export default function AiHistoryPage() {
     setMaintenanceOpen(false);
     setShowLatest(false);
     initialScrollKey.current = null;
-    if (restoreFocus) requestAnimationFrame(() => activeRow.current?.focus());
+    if (restoreFocus) requestAnimationFrame(() => { if (listScroll.current) listScroll.current.scrollTop = listScrollTop.current; activeRow.current?.focus({ preventScroll: true }); });
   }
 
-  function selectSession(key: string, button: HTMLButtonElement) {
+  async function selectSession(key: string, button: HTMLButtonElement) {
+    if (key === selectedKey || !(await allowDiscard())) return;
+    listScrollTop.current = listScroll.current?.scrollTop ?? 0;
+    clearSelection(false);
     activeRow.current = button;
     setDetailTab("turns");
     setSelectedKey(key);
@@ -523,8 +361,8 @@ export default function AiHistoryPage() {
 
   function submitInject() {
     const content = injectDraft.trim();
-    if (!content || injectMut.isPending) return;
-    void injectMut.mutateAsync(content);
+    if (!content || !selected || injectMut.isPending) return;
+    injectMut.mutate({ session: selected, content });
   }
 
   async function confirmClearSession() {
@@ -537,7 +375,7 @@ export default function AiHistoryPage() {
       }))
     )
       return;
-    void clearMut.mutateAsync();
+    clearMut.mutate(selected);
   }
 
   const groupDirectoryQ = useQuery({
@@ -573,6 +411,10 @@ export default function AiHistoryPage() {
   }, [sessionItems, listQuery, chatKind, botAccount, groupNames]);
 
   const hasListFilters = Boolean(listQuery.trim()) || chatKind !== "all";
+  useEffect(() => {
+    if (!selectedKey || !q.isSuccess || q.isFetching || dirty) return;
+    if (!filteredSessions.some((item) => item.session_key === selectedKey)) clearSelection(false);
+  }, [selectedKey, q.isSuccess, q.isFetching, filteredSessions, dirty]);
 
   const detailBody =
     detailTab === "turns" ? (
@@ -582,145 +424,12 @@ export default function AiHistoryPage() {
         empty={!sessionTurnRows.length}
         emptyText="暂无对话记录"
       >
-        <ol className="mx-auto w-full max-w-[54rem] space-y-3" aria-label="对话消息">
-          {sessionTurnRows.map((row, index) => {
-            const t = row.turn;
-            const isBot = t.role === "assistant";
-            const date = toDate(t.created_at);
-            const previousDate = toDate(sessionTurnRows[index - 1]?.turn.created_at);
-            const dateLabel = date ? DAY_LABEL.format(date) : "";
-            const newDay = Boolean(dateLabel && (!previousDate || dateLabel !== DAY_LABEL.format(previousDate)));
-            const maintKey = turnMaintKey(row);
-            const toolExpanded = Boolean(expandedToolTrace[maintKey]);
-            const agentTrace = row.behaviorRun?.auto_feedback_payload?.agent_trace || null;
-            const requestId = row.behaviorRun?.request_id || "";
-            const hasToolHint = Boolean(
-              requestId ||
-                (agentTrace &&
-                  ((agentTrace.tool_call_count ?? 0) > 0 ||
-                    (agentTrace.tool_schema_count ?? 0) > 0 ||
-                    (agentTrace.rounds || []).length > 0)),
-            );
-            return (
-              <li key={maintKey} className="min-w-0">
-                {newDay ? (
-                  <div className="mb-3 flex items-center gap-2 text-[11px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
-                    <span>{dateLabel}</span>
-                  </div>
-                ) : null}
-                <div className={cn("flex min-w-0 items-start gap-2", isBot ? "flex-row-reverse" : "flex-row")}>
-                  <PeerPlaceholderAvatar className="mt-0.5 size-7 sm:size-8" kind={isBot ? "bot" : "private"} />
-                  <div className={cn("flex min-w-0 max-w-[min(calc(100%_-_2.25rem),42rem)] flex-1 flex-col gap-1", isBot ? "items-end" : "items-start")}>
-                <div
-                  className={cn(
-                    "flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground",
-                    isBot ? "flex-row-reverse" : "flex-row",
-                  )}
-                >
-                  <span className={cn("font-medium", isBot ? "text-emerald-600" : "text-pallas-foreground/70")}>
-                    {labelRole(t.role)}
-                  </span>
-                  {date ? (
-                    <time dateTime={date.toISOString()} title={`${dateLabel} ${TIME_LABEL.format(date)}`} className="tabular-nums">
-                      {TIME_LABEL.format(date)}
-                    </time>
-                  ) : null}
-                  {isBot && (agentTrace?.tool_call_count ?? 0) > 0 ? (
-                    <span className="tabular-nums">工具 {agentTrace?.tool_call_count}</span>
-                  ) : null}
-                </div>
-                <div
-                  className={cn(
-                    "max-w-full rounded-pallas-lg border px-3 py-2 text-sm leading-relaxed",
-                    isBot
-                      ? "rounded-tr-pallas-sm border-primary/15 bg-primary/10 text-foreground"
-                      : "rounded-tl-pallas-sm bg-card text-foreground",
-                  )}
-                >
-                  <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{t.content || ""}</p>
-                </div>
-                {isBot ? (
-                  <div className={cn("w-full max-w-[min(100%,36rem)]", isBot ? "text-right" : "")}>
-                    <div className="mt-1 flex flex-wrap items-center justify-end gap-1.5">
-                      {hasToolHint ? (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-7 text-xs"
-                          icon={Wrench}
-                          onClick={() =>
-                            setExpandedToolTrace((prev) => ({ ...prev, [maintKey]: !prev[maintKey] }))
-                          }
-                        >
-                          {toolExpanded ? "收起工具" : "工具轨迹"}
-                        </Button>
-                      ) : null}
-                    </div>
-                    {toolExpanded ? (
-                      <div className="mt-2 rounded-pallas-lg border bg-pallas-muted/20 p-2.5 text-left">
-                        <LlmToolTracePanel
-                          agentTrace={agentTrace}
-                          requestId={requestId || null}
-                          fetchDebug={Boolean(requestId)}
-                        />
-                      </div>
-                    ) : null}
-                  </div>
-                ) : null}
-                  </div>
-                </div>
-              </li>
-            );
-          })}
-        </ol>
+        <SessionConversation sessionTurnRows={sessionTurnRows} expandedToolTrace={expandedToolTrace}
+          onToggleTrace={(key) => setExpandedToolTrace((prev) => ({ ...prev, [key]: !prev[key] }))} />
       </StateBlock>
     ) : detailTab === "annotate" ? (
-      <div className="space-y-3">
-        <div className="rounded-pallas-lg border bg-pallas-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
-          <p>
-            添加标签、评价或排除出学习；改动自动保存
-          </p>
-          <Button
-            size="sm"
-            variant="outline"
-            className="mt-2 h-7"
-            icon={SlidersHorizontal}
-            iconMotion="settings"
-            onClick={() => setRulesOpen(true)}
-          >
-            管理行为规则（进阶）
-          </Button>
-        </div>
-        <StateBlock
-          loading={detailQ.isLoading}
-          error={detailQ.error}
-          empty={!sessionBehaviorRuns.length}
-          emptyText="暂无可评价的回复"
-        >
-          <div className="space-y-2">
-            {sessionBehaviorRuns.map((run) => (
-              <div key={run.request_id} className="rounded-pallas-lg border p-3 text-sm">
-                <div className="text-xs text-muted-foreground">
-                  {labelScene(run.scene)}
-                  {run.final_outcome ? ` · ${labelOutcome(run.final_outcome)}` : null}
-                </div>
-                {run.user_text ? (
-                  <details className="mt-1 text-xs text-muted-foreground">
-                    <summary className="cursor-pointer">原消息</summary>
-                    <p className="mt-1 whitespace-pre-wrap break-words">{run.user_text}</p>
-                  </details>
-                ) : null}
-                <p className="mt-1 whitespace-pre-wrap break-words">{run.reply_text || "这次没有记录到回复"}</p>
-                <BehaviorAnnotateControls
-                  run={run}
-                  busy={Boolean(annotateBusy[run.request_id])}
-                  onSave={(patch) => void annotateMut.mutateAsync({ run, patch })}
-                />
-              </div>
-            ))}
-          </div>
-        </StateBlock>
-      </div>
+      <SessionEvaluation sessionBehaviorRuns={sessionBehaviorRuns} annotateBusy={annotateBusy} loading={detailQ.isLoading} error={detailQ.error}
+        onSave={(run, patch) => annotateMut.mutate({ run, patch })} onOpenRules={() => setRulesOpen(true)} />
     ) : null;
 
   return (
@@ -744,7 +453,7 @@ export default function AiHistoryPage() {
               <div className="seg-tabs--routes ai-session-frame__kind" role="group" aria-label="会话类型">
                 {CHAT_KINDS.map(({ value, label }) => (
                   <button key={value} type="button" className="console-control"
-                    aria-pressed={chatKind === value} onClick={() => { setChatKind(value); clearSelection(false); }}>
+                    aria-pressed={chatKind === value} onClick={async () => { if (value === chatKind || !(await allowDiscard())) return; setChatKind(value); clearSelection(false); }}>
                     {label}
                   </button>
                 ))}
@@ -755,7 +464,7 @@ export default function AiHistoryPage() {
                 type="search"
                 aria-label="筛选会话"
                 value={listQuery}
-                onChange={(e) => setListQuery(e.target.value)}
+                onChange={async (e) => { const value = e.target.value; if (selected && dirty) { if (!(await allowDiscard())) return; clearSelection(false); } setListQuery(value); }}
                 placeholder={botAccount === null ? "搜索 QQ、群号或内容" : "搜索 QQ、群名、群号或内容"}
                 className="h-9 pl-8 text-sm"
               />
@@ -769,7 +478,7 @@ export default function AiHistoryPage() {
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div ref={listScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
             <StateBlock
               loading={q.isLoading}
               error={q.error}
@@ -786,46 +495,7 @@ export default function AiHistoryPage() {
                   ) : null}
                 </div>
               ) : null}
-              <div className="space-y-1 p-1.5">
-                {filteredSessions.map((s) => {
-                  const active = s.session_key === selectedKey;
-                  return (
-                    <button
-                      key={s.session_key}
-                      type="button"
-                      title={sessionFullTitle(s)}
-                      aria-current={active ? "true" : undefined}
-                      className={cn(
-                        "console-control relative w-full rounded-pallas-md border px-2.5 py-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
-                        active ? "border-primary/25 bg-primary/10" : "border-transparent hover:bg-muted/65",
-                      )}
-                      onClick={(event) => selectSession(s.session_key, event.currentTarget)}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <PeerPlaceholderAvatar className="mt-0.5 size-8 sm:size-9" kind={s.group_id ? "group" : "private"} />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-2">
-                            <span className="min-w-0 truncate text-[13px] font-semibold leading-none tracking-tight">
-                              {sessionTitle(s)}
-                            </span>
-                            <span className="ml-auto shrink-0 text-[10px] tabular-nums text-muted-foreground">
-                              {relativeTime(s.last_created_at)}
-                            </span>
-                          </div>
-                          <p className="mt-1.5 truncate text-[12.5px] leading-snug text-pallas-foreground/80">
-                            {sessionPreview(s)}
-                          </p>
-                          <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
-                            <span>{sessionPlaceLabel(s)}</span>
-                            <span aria-hidden>·</span>
-                            <span className="tabular-nums">{s.turn_count ?? 0} 轮</span>
-                          </div>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+              <SessionListRows filteredSessions={filteredSessions} selectedKey={selectedKey} onSelect={selectSession} />
             </StateBlock>
           </div>
         </div>
@@ -851,7 +521,7 @@ export default function AiHistoryPage() {
                     size="icon"
                     className="h-8 w-8 shrink-0 sm:hidden"
                     ref={backButton}
-                    onClick={() => clearSelection()}
+                    onClick={async () => { if (await allowDiscard()) clearSelection(); }}
                     aria-label="返回列表"
                   >
                     <ChevronLeft className="size-5" />
@@ -985,8 +655,11 @@ export default function AiHistoryPage() {
 
       <Dialog
         open={rulesOpen}
-        onOpenChange={(open) => {
-          setRulesOpen(open);
+        onOpenChange={async (open) => {
+          if (open || !patternDirty || await allowDiscard()) {
+            setRulesOpen(open);
+            if (!open) { setPatternEditor(EMPTY_PATTERN); patternBaseline.current = JSON.stringify(EMPTY_PATTERN); setTriggerFeaturesText("[]"); }
+          }
         }}
       >
         <DialogContent className="flex max-h-[min(860px,calc(100dvh-32px))] w-[min(640px,calc(100vw-32px))] max-w-[min(640px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0">
@@ -1048,7 +721,7 @@ export default function AiHistoryPage() {
                   try {
                     setPatternEditor({
                       ...patternEditor,
-                      trigger_features: JSON.parse(e.target.value) as string[],
+                      trigger_features: (() => { const value: unknown = JSON.parse(e.target.value); if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) throw new Error("invalid"); return value; })(),
                     });
                   } catch {
                     /* keep typing */
@@ -1073,9 +746,9 @@ export default function AiHistoryPage() {
                 size="sm"
                 icon={Save}
                 iconMotion="scale"
-                disabled={patternMut.isPending || !patternEditor.pattern_id.trim()}
+                disabled={patternMut.isPending || !patternEditor.pattern_id.trim() || !triggerFeaturesValid}
                 onClick={() => {
-                  void patternMut.mutateAsync();
+                  patternMut.mutate(patternEditor);
                 }}
               >
                 {patternMut.isPending ? "保存中…" : "保存规则"}
