@@ -27,7 +27,7 @@ describe("deploymentNameFromPluginConfig", () => {
   });
 
   it("uses a compatible flex alignment for deployment name controls", () => {
-    const source = readFileSync(resolve(__dirname, "../src/styles/console/app.css"), "utf8");
+    const source = readFileSync(resolve(__dirname, "../src/styles/console/community-route.css"), "utf8");
     expect(source).toContain(".community-page__federation-deployment-name {\n  display: flex;\n  align-items: flex-end;");
   });
 });

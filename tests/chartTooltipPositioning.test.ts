@@ -18,9 +18,10 @@ describe("图表悬停提示定位", () => {
     }
 
     const appStyles = read("src/styles/console/app.css");
+    const chartsRouteStyles = read("src/styles/console/charts-route.css");
     const trendStyles = read("src/styles/gs-trend-chart.css");
     expect(appStyles).not.toContain(".home-plugin-chart-tooltip {\n  position: absolute;\n  top:");
-    expect(appStyles).not.toContain(".charts-daily-bar__tooltip {\n  position: absolute;\n  top:");
+    expect(chartsRouteStyles).not.toContain(".charts-daily-bar__tooltip {\n  position: absolute;\n  top:");
     expect(trendStyles).not.toContain(".gs-trend-chart__tooltip {\n  position: absolute;\n  top:");
   });
 });

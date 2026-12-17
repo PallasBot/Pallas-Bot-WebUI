@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const component = readFileSync(resolve(process.cwd(), "src/components/IngressPressureStrips.tsx"), "utf8");
-const styles = readFileSync(resolve(process.cwd(), "src/styles/console/app.css"), "utf8");
+const styles = readFileSync(resolve(process.cwd(), "src/styles/console/charts-route.css"), "utf8");
 
 describe("近期压力提示", () => {
   it("在采样块悬停时渲染时间和数值提示", () => {

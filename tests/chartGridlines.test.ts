@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const trendStyles = readFileSync(resolve(process.cwd(), "src/styles/gs-trend-chart.css"), "utf8");
 const bucketStyles = readFileSync(resolve(process.cwd(), "src/styles/home-bucket-chart.css"), "utf8");
 const hourlyStyles = readFileSync(resolve(process.cwd(), "src/styles/home-hourly-chart.css"), "utf8");
-const appStyles = readFileSync(resolve(process.cwd(), "src/styles/console/app.css"), "utf8");
+const appStyles = readFileSync(resolve(process.cwd(), "src/styles/console/charts-route.css"), "utf8");
 const hourlyChart = readFileSync(resolve(process.cwd(), "src/components/HomeHourlyChartSvg.tsx"), "utf8");
 
 function rule(styles: string, selector: string) {

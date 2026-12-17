@@ -7,11 +7,11 @@ const readStyle = (path: string) => readFileSync(new URL(path, `file://${stylesR
 
 describe("plugin surface styles", () => {
   it("uses the shared outer-panel edge for installed plugin catalog cards", () => {
-    const appCss = readStyle("console/app.css");
+    const storeCss = readStyle("console/plugin-store-route.css");
     const hubCss = readStyle("console/console-hub.css");
 
-    expect(appCss).toContain("--plugin-card-edge: rgba(15, 23, 42, 0.12)");
-    expect(appCss).toContain(".plugin-store-page--hub .plugin-store-card {\n  border: 1px solid var(--plugin-card-edge)");
+    expect(storeCss).toContain("--plugin-card-edge: rgba(15, 23, 42, 0.12)");
+    expect(storeCss).toContain(".plugin-store-page--hub .plugin-store-card {\n  border: 1px solid var(--plugin-card-edge)");
     expect(hubCss).toContain(".plugins-page__plugin-grid > .plugin-catalog-card {\n  height: 100%;\n  min-height: 0;\n  border: 1px solid var(--surface-edge, var(--border))");
     expect(hubCss).toContain("html[data-layout=\"hub\"][data-surface=\"glass\"] .plugins-page--hub .plugins-page__plugin-grid > .plugin-catalog-card {\n  border-color: var(--surface-edge-glass, var(--border));");
   });

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const chartsPage = readFileSync(resolve(process.cwd(), "src/pages/ChartsPage.tsx"), "utf8");
-const appStyles = readFileSync(resolve(process.cwd(), "src/styles/console/app.css"), "utf8");
+const appStyles = readFileSync(resolve(process.cwd(), "src/styles/console/charts-route.css"), "utf8");
 
 describe("入站调度看板布局", () => {
   it("让近期压力在趋势图下方独占整行", () => {
