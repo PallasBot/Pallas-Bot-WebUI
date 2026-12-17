@@ -30,6 +30,20 @@ function renderCard(description?: string, overrides?: Partial<PluginRow>, onSele
   );
 }
 
+const repair = vi.hoisted(() => vi.fn());
+vi.mock("@/api/consoleApi", () => ({ repairPluginDependencies: repair }));
+
+it("repairs only after confirmation and sends the displayed requirements", async () => {
+  api.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+  renderCard("", { deps_missing: ["demo>=2"] });
+  const button = screen.getByRole("button", { name: /修复依赖/ });
+  fireEvent.click(button);
+  await waitFor(() => expect(api.confirm).toHaveBeenCalledOnce());
+  expect(repair).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await waitFor(() => expect(repair).toHaveBeenCalledWith("fixture", ["demo>=2"]));
+});
+
 it("shows the module label only once when no description was provided", () => {
   renderCard();
   expect(screen.getByRole("heading", { name: "示例插件" })).toBeTruthy();
@@ -76,7 +90,7 @@ it("keeps the protected control disabled with a reason and preserves exception b
   expect(toggle.checked).toBe(true);
   expect(toggle.disabled).toBe(true);
   expect(screen.getByText("未加载")).toBeTruthy();
-  expect(screen.getByText("缺依赖 1")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "修复依赖 (1)" })).toBeTruthy();
 });
 
 

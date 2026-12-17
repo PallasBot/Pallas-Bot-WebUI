@@ -2286,6 +2286,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/plugins/community-plugins/repair-dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repair Plugin Dependencies */
+        post: operations["repair_plugin_dependencies_pallas_api_plugins_community_plugins_repair_dependencies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/plugins/community-plugins/update-async": {
         parameters: {
             query?: never;
@@ -9202,6 +9219,13 @@ export interface components {
             /** Query Text */
             query_text: string;
         };
+        /** _RepairDependenciesBody */
+        _RepairDependenciesBody: {
+            /** Plugin Id */
+            plugin_id: string;
+            /** Confirmed */
+            confirmed: string[];
+        };
         /** _RequestActionBody */
         _RequestActionBody: {
             /** Self Id */
@@ -15657,6 +15681,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["_CommunityPluginActionBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repair_plugin_dependencies_pallas_api_plugins_community_plugins_repair_dependencies_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_RepairDependenciesBody"];
             };
         };
         responses: {

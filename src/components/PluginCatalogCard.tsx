@@ -2,6 +2,7 @@ import { useId, useState, type MouseEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, LockKeyhole, Settings2, Star } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
+import { repairPluginDependencies } from "@/api/consoleApi";
 import { putPluginGovernance } from "@/api/fullConsole";
 import type { PluginRow } from "@/api/pallasTypes";
 import {
@@ -85,6 +86,23 @@ export default function PluginCatalogCard({
   const disableProtected = Boolean(plugin.global_disable_protected);
   const uninstallLabel = plugin.uninstall_kind === "dir" || plugin.uninstall_kind === "community" ? "删除" : "卸载";
 
+  const repair = useMutation({
+    mutationFn: () => repairPluginDependencies(pluginIdValue, depsMissing),
+    onSuccess: () => notifyOk("依赖已补齐。请重启 Bot 加载插件。"),
+    onError: (error) => notifyErr(axiosErrorDetail(error)),
+    onSettled: () => invalidatePluginCatalogQueries(qc),
+  });
+
+  async function confirmRepair() {
+    if (repair.isPending) return;
+    if (await confirm({
+      title: `修复「${title}」的依赖`,
+      subtitle: `将安装或调整以下依赖：${depsMissing.join("、")}`,
+      warnings: ["仅对可信插件执行。依赖版本变化可能影响其他插件；不会更新插件源码或自动重启 Bot。"],
+      confirmLabel: "确认安装",
+    })) repair.mutate();
+  }
+
   const toggleDisable = useMutation({
     mutationFn: (next: boolean) =>
       putPluginGovernance(plugin.name, {
@@ -155,13 +173,11 @@ export default function PluginCatalogCard({
       <div className="plugin-manage-row__metadata">
         {loadBadge ? <Badge variant="warn" size="compact" title={loadWhere}>{loadBadge}</Badge> : null}
         {depsMissing.length ? (
-          <Badge
-            variant="warn"
-            size="compact"
-            title={`缺少依赖：${depsMissing.join("、")}。请在 Bot 环境执行 uv pip install 补装。`}
-          >
-            缺依赖 {depsMissing.length}
-          </Badge>
+          <button type="button" disabled={repair.isPending} onClick={() => void confirmRepair()}>
+            <Badge variant="warn" size="compact" title={depsMissing.join("、")}>
+              {repair.isPending ? "修复中…" : `修复依赖 (${depsMissing.length})`}
+            </Badge>
+          </button>
         ) : null}
         {sourceLabel ? (
           <span className="plugin-manage-row__tag" title={pluginSourceDir(plugin) || sourceLabel}>
@@ -211,12 +227,15 @@ export default function PluginCatalogCard({
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="ghost" size="icon"
-                className={cn("plugin-manage-row__icon-btn", !hasUninstall && "plugin-manage-row__compact-only")}
+                className={cn("plugin-manage-row__icon-btn", !hasUninstall && !depsMissing.length && "plugin-manage-row__compact-only")}
                 aria-label={`更多操作「${title}」`} disabled={toggleDisable.isPending}>
                 <Ellipsis aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              {depsMissing.length > 0 && <DropdownMenuItem disabled={repair.isPending} onSelect={() => void confirmRepair()}>
+                {repair.isPending ? "修复中…" : `修复依赖 (${depsMissing.length})`}
+              </DropdownMenuItem>}
               <DropdownMenuCheckboxItem checked={!globallyDisabled} disabled={disableProtected || toggleDisable.isPending}
                 onCheckedChange={(enabled) => void setPluginEnabled(enabled)}>
                 全局启用

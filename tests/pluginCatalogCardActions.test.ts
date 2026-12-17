@@ -35,7 +35,7 @@ describe("plugin catalog card actions", () => {
 
   it("shows a missing dependency badge for community plugins", () => {
     expect(card).toContain("deps_missing");
-    expect(card).toContain("缺依赖");
+    expect(card).toContain("修复依赖");
   });
 });
 

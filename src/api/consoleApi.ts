@@ -966,6 +966,12 @@ export async function updateCommunityPlugin(
   return out as CommunityPluginActionResult;
 }
 
+export async function repairPluginDependencies(plugin_id: string, confirmed: string[]) {
+  return consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/plugins/community-plugins/repair-dependencies"]["post"]>(
+    "/plugins/community-plugins/repair-dependencies", { plugin_id, confirmed }, { timeout: 620_000 },
+  );
+}
+
 export async function updateCommunityPluginAsync(
   pluginId: string,
   options?: { restart?: boolean; ref?: string },
