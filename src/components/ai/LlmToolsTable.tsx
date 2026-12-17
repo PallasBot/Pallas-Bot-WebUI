@@ -1,12 +1,17 @@
-import { Fragment, useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Eye, Pencil, Save } from "lucide-react";
+import { ChevronRight, Eye, RotateCcw, Save, Wrench } from "lucide-react";
 import { patchLlmToolOverride, previewLlmToolIntent } from "@/api/console";
 import type { LlmToolCatalogItem, LlmToolOverridePatch } from "@/api/pallasTypes";
 import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import AiSearchInput from "@/components/ai/AiSearchInput";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import {
   Select,
   SelectContent,
@@ -25,6 +30,7 @@ const DISABLED_REASON_LABEL: Record<string, string> = {
   tools_disabled: "总开关关闭",
   blacklisted: "黑名单",
   arknights_kb_disabled: "方舟知识库关闭",
+  prts_corpus_disabled: "PRTS 语料关闭",
   plugin_not_in_process: "本进程未加载（Worker 侧可用）",
   override_disabled: "已手动停用",
 };
@@ -60,6 +66,8 @@ function asTool(row: Record<string, unknown> | LlmToolCatalogItem): LlmToolCatal
   return {
     name: String(row.name || ""),
     description: row.description != null ? String(row.description) : undefined,
+    parameters: row.parameters && typeof row.parameters === "object" && !Array.isArray(row.parameters)
+      ? row.parameters as Record<string, unknown> : undefined,
     source: row.source != null ? String(row.source) : undefined,
     domains: Array.isArray(row.domains) ? row.domains.map((d) => String(d)) : [],
     capabilities: Array.isArray(row.capabilities) ? row.capabilities.map((c) => String(c)) : [],
@@ -80,9 +88,12 @@ function asTool(row: Record<string, unknown> | LlmToolCatalogItem): LlmToolCatal
   };
 }
 
-function SourceLabel({ source }: { source?: string }) {
-  const key = (source || "").trim();
-  return <span className="text-xs text-muted-foreground">{labelOf(SOURCE_LABEL, key)}</span>;
+function ToolStatus({ row }: { row: LlmToolCatalogItem }) {
+  return row.eligible ? (
+    <span className="font-medium text-emerald-700 dark:text-emerald-400">可调用</span>
+  ) : (
+    <span className="text-amber-700 dark:text-amber-400">{labelOf(DISABLED_REASON_LABEL, row.disabled_reason || undefined, "不可用")}</span>
+  );
 }
 
 export function IntentPreviewBox() {
@@ -147,279 +158,233 @@ export function IntentPreviewBox() {
   );
 }
 
-function ToolOverrideEditor({
-  row,
-  onSaved,
-}: {
-  row: LlmToolCatalogItem;
-  onSaved: () => void;
-}) {
-  const [hintsText, setHintsText] = useState(
-    () => (row.override?.hints ?? row.effective_hints ?? row.hints ?? []).join(", "),
-  );
-  const [description, setDescription] = useState(() => row.override?.description || "");
-  const [visibility, setVisibility] = useState(row.visibility || "visible");
-  const [disabled, setDisabled] = useState(Boolean(row.override?.disabled));
-  const [error, setError] = useState<string | null>(null);
-  const mutation = useMutation({
-    mutationFn: (patch: LlmToolOverridePatch) => patchLlmToolOverride(row.name, patch),
-    onSuccess: () => {
-      setError(null);
-      onSaved();
-    },
-    onError: (err: unknown) => {
-      setError(err instanceof Error ? err.message : "保存失败");
-    },
-  });
+type ToolDraft = {
+  description: string;
+  hints: string;
+  visibility: "default" | "visible" | "deferred";
+  disabled: boolean;
+};
 
+const DEFAULT_DRAFT: ToolDraft = { description: "", hints: "", visibility: "default", disabled: false };
+
+function draftFor(row: LlmToolCatalogItem): ToolDraft {
+  const visibility = row.override?.visibility;
+  return {
+    description: row.override?.description ?? "",
+    hints: (row.override?.hints ?? []).join("\n"),
+    visibility: visibility === "visible" || visibility === "deferred" ? visibility : "default",
+    disabled: Boolean(row.override?.disabled),
+  };
+}
+
+function parseHints(value: string) {
+  return value.split(/[,，\n]/).map((item) => item.trim()).filter(Boolean);
+}
+
+function changedFields(initial: ToolDraft, draft: ToolDraft): LlmToolOverridePatch {
+  const patch: LlmToolOverridePatch = {};
+  if (initial.description.trim() !== draft.description.trim()) patch.description = draft.description.trim() || null;
+  const hints = parseHints(draft.hints);
+  if (JSON.stringify(parseHints(initial.hints)) !== JSON.stringify(hints)) patch.hints = hints.length ? hints : null;
+  if (initial.visibility !== draft.visibility) patch.visibility = draft.visibility === "default" ? null : draft.visibility;
+  if (initial.disabled !== draft.disabled) patch.disabled = draft.disabled ? true : null;
+  return patch;
+}
+
+function ToolDetailDialog({ row, onClose, onSaved, onRestoreFocus }: {
+  row: LlmToolCatalogItem;
+  onClose: () => void;
+  onSaved: () => void;
+  onRestoreFocus: () => void;
+}) {
+  const [initial] = useState(() => draftFor(row));
+  const [draft, setDraft] = useState(initial);
+  const [error, setError] = useState<string | null>(null);
+  const { confirm, confirmDialog } = useConsoleConfirm();
+  const patch = changedFields(initial, draft);
+  const dirty = Object.keys(patch).length > 0;
+  const hasOverrides = Object.keys(changedFields(DEFAULT_DRAFT, draft)).length > 0;
+  const mutation = useMutation({
+    mutationFn: (value: LlmToolOverridePatch) => patchLlmToolOverride(row.name, value),
+    onSuccess: () => onSaved(),
+    onError: (err: unknown) => setError(err instanceof Error ? err.message : "保存失败"),
+  });
+  const busy = mutation.isPending;
+  const update = <K extends keyof ToolDraft>(key: K, value: ToolDraft[K]) =>
+    setDraft((current) => ({ ...current, [key]: value }));
+
+  async function requestClose() {
+    if (busy) return;
+    if (dirty && !(await confirm({
+      title: "放弃工具设置草稿？",
+      subtitle: "未保存的修改会丢失",
+      confirmLabel: "放弃草稿",
+      confirmVariant: "default",
+      hideConfirmIcon: true,
+    }))) return;
+    onClose();
+  }
+
+  const source = labelOf(SOURCE_LABEL, row.source);
+  const origin = row.plugin_name || row.provider_name || row.mcp_server_id || row.command_id;
+  const parameters = row.parameters;
   return (
-    <div className="mt-2 space-y-2 rounded-[var(--radius-control,8px)] border border-dashed bg-pallas-muted/20 p-2.5">
-      <div className="space-y-1">
-        <label className="text-[11px] text-muted-foreground">自定义工具说明（留空则使用原说明）</label>
-        <Input
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          placeholder="可选：填写模型应怎样理解这个工具"
-          className="h-8 text-xs"
-          title={row.description || undefined}
-        />
-      </div>
-      <div className="space-y-1">
-        <label className="text-[11px] text-muted-foreground">触发说法（用逗号分隔，留空则使用工具默认的说法）</label>
-        <Input
-          value={hintsText}
-          onChange={(e) => setHintsText(e.target.value)}
-          placeholder="可选：说法一, 说法二, 说法三"
-          className="h-8 text-xs"
-        />
-      </div>
-      <div className="space-y-1">
-        <label className="text-[11px] text-muted-foreground">何时交给模型</label>
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={visibility} onValueChange={setVisibility}>
-            <SelectTrigger className="h-8 w-[11.5rem] text-xs">
-              <SelectValue placeholder="何时交给模型" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="visible">{VISIBILITY_OPTION_LABEL.visible}</SelectItem>
-              <SelectItem value="deferred">{VISIBILITY_OPTION_LABEL.deferred}</SelectItem>
-            </SelectContent>
-          </Select>
-          <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <input
-              type="checkbox"
-              checked={disabled}
-              onChange={(e) => setDisabled(e.target.checked)}
-              className="size-3.5"
-            />
-            停用此工具
-          </label>
-          <Button
-            type="button"
-            size="sm"
-            className="h-8"
-            icon={Save}
-            iconMotion="scale"
-            disabled={mutation.isPending}
-            onClick={() => {
-              const hints = hintsText
-                .split(/[,，]/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-              mutation.mutate({
-                description: description.trim() || null,
-                hints: hints.length ? hints : null,
-                visibility: visibility === "deferred" ? "deferred" : "visible",
-                disabled,
-              });
-            }}
-          >
-            {mutation.isPending ? "保存中…" : "保存覆盖"}
-          </Button>
-        </div>
-        <p className="text-[11px] leading-relaxed text-muted-foreground">
-          {visibility === "deferred"
-            ? "平时不把这个工具交给模型；用户说到上方触发说法，或模型主动找工具后，才会带上"
-            : "话题与该工具所属领域相关时就会带上，方便常用能力；工具很多时更占上下文"}
-        </p>
-      </div>
-      {error ? <p className="text-xs text-destructive">{error}</p> : null}
-    </div>
+    <>
+      <Dialog open onOpenChange={(open) => { if (!open) void requestClose(); }}>
+        <DialogContent className="max-h-[min(860px,calc(100dvh-32px))] w-[min(640px,calc(100vw-32px))] gap-0 overflow-hidden p-0"
+          onCloseAutoFocus={(event) => { event.preventDefault(); onRestoreFocus(); }}
+          onPointerDownOutside={(event) => { if (dirty || busy) event.preventDefault(); }}
+          onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
+          <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-5">
+            <DialogTitle className="flex items-center gap-2"><Wrench className="size-5 shrink-0" aria-hidden />工具详情</DialogTitle>
+            <DialogDescription className="break-all font-mono">{row.name}</DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4 sm:px-5">
+            <section className="space-y-2.5" aria-label="工具信息">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="font-medium">{source}</span>
+                  {origin && <span className="break-all text-muted-foreground">{origin}</span>}
+                </div>
+                <ToolStatus row={row} />
+              </div>
+              {(row.domains?.length || row.capabilities?.length) ? (
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                  {!!row.domains?.length && <><dt className="text-muted-foreground">领域</dt><dd className="break-words">{row.domains.join("、")}</dd></>}
+                  {!!row.capabilities?.length && <><dt className="text-muted-foreground">能力</dt><dd className="break-words">{row.capabilities.join("、")}</dd></>}
+                </dl>
+              ) : null}
+              <div className="rounded-pallas-md bg-pallas-muted/30 p-3">
+                <div className="mb-1 text-xs font-medium text-muted-foreground">当前工具说明</div>
+                <p className="whitespace-pre-wrap break-words text-sm leading-relaxed">{row.description || "暂无说明"}</p>
+              </div>
+              {parameters && (
+                <details className="rounded-pallas-md border border-pallas-border px-3 py-2.5">
+                  <summary className="cursor-pointer text-sm font-medium">调用参数（只读）</summary>
+                  <pre className="mt-2 whitespace-pre-wrap break-all text-xs text-muted-foreground">{JSON.stringify(parameters, null, 2)}</pre>
+                </details>
+              )}
+            </section>
+            <section className="space-y-3 border-t pt-4" aria-label="工具设置">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold">工具设置</h3>
+                <Button type="button" variant="ghost" size="sm" icon={RotateCcw} disabled={!hasOverrides || busy}
+                  onClick={() => setDraft(DEFAULT_DRAFT)}>恢复默认</Button>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <label htmlFor="tool-detail-enabled" className="text-sm font-medium">启用工具</label>
+                  <p className="text-xs text-muted-foreground">仍受全局规则、群聊权限及确认规则限制</p>
+                </div>
+                <Switch id="tool-detail-enabled" aria-label="启用工具" checked={!draft.disabled}
+                  disabled={busy} onCheckedChange={(enabled) => update("disabled", !enabled)} />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="tool-detail-description" className="text-sm font-medium">自定义说明</label>
+                <Textarea id="tool-detail-description" rows={3} value={draft.description} disabled={busy}
+                  onChange={(event) => update("description", event.target.value)} placeholder="留空使用默认说明" />
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="tool-detail-hints" className="text-sm font-medium">触发词</label>
+                <Textarea id="tool-detail-hints" rows={2} className="min-h-14" value={draft.hints} disabled={busy}
+                  onChange={(event) => update("hints", event.target.value)} placeholder="留空使用默认触发词，逗号或换行分隔" />
+                <p className="break-words text-xs text-muted-foreground">默认：{row.hints?.join("、") || "无"}</p>
+              </div>
+              <div className="space-y-1.5">
+                <label htmlFor="tool-detail-visibility" className="text-sm font-medium">调用时机</label>
+                <Select value={draft.visibility} onValueChange={(value) => update("visibility", value as ToolDraft["visibility"])} disabled={busy}>
+                  <SelectTrigger id="tool-detail-visibility"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="default">使用默认（{visibilityShort(row.declared_visibility)}）</SelectItem>
+                    <SelectItem value="visible">{VISIBILITY_OPTION_LABEL.visible}</SelectItem>
+                    <SelectItem value="deferred">{VISIBILITY_OPTION_LABEL.deferred}</SelectItem>
+                  </SelectContent>
+                </Select>
+                <p className="text-xs text-muted-foreground">
+                  {(draft.visibility === "default" ? row.declared_visibility : draft.visibility) === "deferred"
+                    ? "命中触发词或模型主动查找时才提供工具"
+                    : "话题与工具领域相关时提供工具"}
+                </p>
+              </div>
+              {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            </section>
+          </div>
+          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t px-4 py-3 sm:px-5">
+            <Button type="button" variant="outline" onClick={() => void requestClose()} disabled={busy}>{dirty ? "取消" : "返回"}</Button>
+            <Button type="button" icon={Save} iconMotion="scale" disabled={!dirty || busy}
+              onClick={() => { setError(null); mutation.mutate(patch); }}>{busy ? "保存中…" : "保存设置"}</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {confirmDialog}
+    </>
   );
 }
 
-export default function LlmToolsTable({
-  items,
-}: {
+export default function LlmToolsTable({ items }: {
   items: Array<Record<string, unknown> | LlmToolCatalogItem>;
 }) {
   const queryClient = useQueryClient();
   const allRows = useMemo(() => items.map(asTool).filter((row) => row.name), [items]);
   const [source, setSource] = useState("all");
-  const rows = allRows.filter((row) => source === "all" || row.source === source);
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<LlmToolCatalogItem | null>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const term = search.trim().toLowerCase();
+  const rows = allRows.filter((row) => (source === "all" || row.source === source) && (!term ||
+    [row.name, row.description, row.plugin_name, row.provider_name, row.mcp_server_id, row.command_id,
+      ...(row.domains ?? []), ...(row.effective_hints ?? [])].some((value) => value?.toLowerCase().includes(term))));
   const eligibleCount = rows.filter((row) => row.eligible).length;
-  const [editing, setEditing] = useState<string | null>(null);
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["llm-tools-catalog"] });
-    setEditing(null);
-  };
+  function restoreFocus() {
+    if (openerRef.current?.isConnected) openerRef.current.focus({ preventScroll: true });
+  }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegTabs size="toolbar" tone="inset" ariaLabel="工具来源" value={source} onValueChange={setSource}
-          options={[{value:"all",label:"全部"}, {value:"builtin",label:"内置"}, {value:"plugin_command",label:"插件命令"}, {value:"mcp",label:"外部 MCP"}]} />
-        <div className="text-sm text-muted-foreground">
-          共 <span className="tabular-nums text-pallas-foreground">{rows.length}</span> 个工具
-          {rows.length ? (
-            <>
-              ，其中 <span className="tabular-nums text-pallas-foreground">{eligibleCount}</span> 个符合当前配置
-            </>
-          ) : null}
-        </div>
+          className="max-[560px]:w-full" listClassName="max-[560px]:w-full max-[560px]:justify-between"
+          options={[{value:"all",label:"全部"}, {value:"builtin",label:"内置"}, {value:"plugin_command",label:"插件命令"}, {value:"mcp",label:"MCP"}]} />
+        <AiSearchInput className="w-full sm:w-64" aria-label="搜索工具" placeholder="搜索工具、说明或触发词"
+          value={search} onValueChange={setSearch} />
       </div>
-      <p className="text-xs text-muted-foreground">实际调用取决于对话内容、权限和确认规则</p>
-      {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源还没有注册工具</p>}
-
-      <ul className="hidden max-[560px]:flex max-[560px]:flex-col max-[560px]:gap-2.5" aria-label="工具列表">
-        {rows.map((row) => (
-          <li key={row.name} className="rounded-[var(--radius-control,8px)] border p-3">
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <div className="truncate font-mono text-sm font-medium" title={row.name}>
-                  {row.name}
-                </div>
-                {row.description ? (
-                  <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{row.description}</p>
-                ) : null}
-              </div>
-              <SourceLabel source={row.source} />
-            </div>
-            <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-              <span>{(row.domains || []).join(", ") || "—"}</span>
-              <span aria-hidden>·</span>
-              <span>{visibilityShort(row.visibility)}</span>
-              <span aria-hidden>·</span>
-              {row.eligible ? (
-                <span className="font-medium text-emerald-700 dark:text-emerald-400">可调用</span>
-              ) : (
-                <span className="text-amber-600 dark:text-amber-400">
-                  {labelOf(DISABLED_REASON_LABEL, row.disabled_reason || undefined, "不可用")}
+      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+        <span className="tabular-nums">共 {rows.length} 个工具 · {eligibleCount} 个符合当前配置</span>
+      </div>
+      {!rows.length ? (
+        <p className="rounded-pallas-md border p-4 text-center text-sm text-muted-foreground">{term ? "没有匹配的工具" : "该来源暂无工具"}</p>
+      ) : (
+        <ul aria-label="工具列表" className="divide-y divide-pallas-border overflow-hidden rounded-pallas-lg border border-pallas-border">
+          {rows.map((row) => (
+            <li key={row.name}>
+              <button type="button" aria-label={`工具详情：${row.name}`}
+                onClick={(event) => { openerRef.current = event.currentTarget; setSelected(row); }}
+                className="flex w-full min-w-0 items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-pallas-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                <Wrench className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="grid min-w-0 flex-1 gap-1.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-4">
+                  <span className="min-w-0">
+                    <span className="block break-all font-mono text-sm font-medium">{row.name}</span>
+                    {row.description && <span className="mt-1 line-clamp-2 break-words text-xs text-muted-foreground">{row.description}</span>}
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground sm:justify-end">
+                    <span>{labelOf(SOURCE_LABEL, row.source)}</span>
+                    <span>{visibilityShort(row.visibility)}</span>
+                    <ToolStatus row={row} />
+                  </span>
                 </span>
-              )}
-            </div>
-            {(row.effective_hints || []).length ? (
-              <p className="mt-1.5 line-clamp-2 text-[11px] text-muted-foreground">
-                触发：{(row.effective_hints || []).join("、")}
-              </p>
-            ) : null}
-            <div className="mt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-7 text-xs"
-                icon={editing === row.name ? Eye : Pencil}
-                onClick={() => setEditing((cur) => (cur === row.name ? null : row.name))}
-              >
-                {editing === row.name ? "收起" : "覆盖"}
-              </Button>
-            </div>
-            {editing === row.name ? <ToolOverrideEditor row={row} onSaved={refresh} /> : null}
-          </li>
-        ))}
-      </ul>
-
-      <div className="max-[560px]:hidden">
-        <Table className="min-w-[52rem]">
-          <TableHeader>
-            <TableRow>
-              <TableHead>名称</TableHead>
-              <TableHead>来源</TableHead>
-              <TableHead>领域</TableHead>
-              <TableHead>触发 / 何时带上</TableHead>
-              <TableHead>状态</TableHead>
-              <TableHead className="w-[5rem]">操作</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {rows.map((row) => (
-              <Fragment key={row.name}>
-                <TableRow>
-                  <TableCell className="max-w-[16rem]">
-                    <div className="truncate font-mono text-sm font-medium" title={row.name}>
-                      {row.name}
-                    </div>
-                    {row.description ? (
-                      <div className="mt-0.5 line-clamp-2 text-xs text-muted-foreground" title={row.description}>
-                        {row.description}
-                      </div>
-                    ) : null}
-                  </TableCell>
-                  <TableCell>
-                    <SourceLabel source={row.source} />
-                  </TableCell>
-                  <TableCell className="max-w-[9rem]">
-                    <span className="block truncate" title={(row.domains || []).join(", ")}>
-                      {(row.domains || []).join(", ") || "—"}
-                    </span>
-                  </TableCell>
-                  <TableCell className="max-w-[14rem]">
-                    <div className="text-xs">
-                      <span
-                        className="text-muted-foreground"
-                        title={
-                          row.visibility === "deferred"
-                            ? VISIBILITY_OPTION_LABEL.deferred
-                            : VISIBILITY_OPTION_LABEL.visible
-                        }
-                      >
-                        {visibilityShort(row.visibility)}
-                      </span>
-                      {(row.effective_hints || []).length ? (
-                        <div className="mt-0.5 line-clamp-2" title={(row.effective_hints || []).join("、")}>
-                          {(row.effective_hints || []).join("、")}
-                        </div>
-                      ) : (
-                        <div className="mt-0.5 text-muted-foreground">无触发说法</div>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {row.eligible ? (
-                      <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">可调用</span>
-                    ) : (
-                      <span className="text-xs text-amber-700 dark:text-amber-400">
-                        {labelOf(DISABLED_REASON_LABEL, row.disabled_reason || undefined, "不可用")}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 px-2 text-xs"
-                      icon={editing === row.name ? Eye : Pencil}
-                      onClick={() => setEditing((cur) => (cur === row.name ? null : row.name))}
-                    >
-                      {editing === row.name ? "收起" : "覆盖"}
-                    </Button>
-                  </TableCell>
-                </TableRow>
-                {editing === row.name ? (
-                  <TableRow>
-                    <TableCell colSpan={6}>
-                      <ToolOverrideEditor row={row} onSaved={refresh} />
-                    </TableCell>
-                  </TableRow>
-                ) : null}
-              </Fragment>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {selected && <ToolDetailDialog key={selected.name} row={selected} onClose={() => setSelected(null)}
+        onRestoreFocus={restoreFocus} onSaved={() => {
+          void queryClient.invalidateQueries({ queryKey: ["llm-tools-catalog"] });
+          pushConsoleToast("工具设置已保存", "ok");
+          setSelected(null);
+        }} />}
     </div>
   );
 }
