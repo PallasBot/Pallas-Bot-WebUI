@@ -1,12 +1,11 @@
-/* Git 镜像源弹窗：分区卡 + 表单字段；窄屏左右/上下各留 16px */
+/* 统一工具栏和分组列表；内层不叠加毛玻璃透明度。 */
 .console-modal__dialog.git-mirror-dialog,
 .ui-dialog__panel.git-mirror-dialog,
 .ui-surface-dialog.git-mirror-dialog {
-  width: min(720px, calc(100vw - 32px));
-  max-width: min(720px, calc(100vw - 32px));
+  width: min(1000px, calc(100vw - 32px));
+  max-width: min(1000px, calc(100vw - 32px));
   max-height: min(860px, calc(100dvh - 32px));
 }
-
 .console-modal__dialog.git-mirror-switch-dialog,
 .ui-dialog__panel.git-mirror-switch-dialog,
 .ui-surface-dialog.git-mirror-switch-dialog {
@@ -14,187 +13,80 @@
   max-width: min(420px, calc(100vw - 32px));
   max-height: min(480px, calc(100dvh - 32px));
 }
-
-.git-mirror-dialog__bd {
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
+#git-mirror-dialog-title { display:flex; align-items:center; gap:8px; }
+.git-mirror-dialog > .git-mirror-dialog__bd {
+  display:flex; flex-direction:column; gap:12px; padding:14px 16px 16px;
 }
-
-.git-mirror-dialog__block {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.git-mirror-dialog__settings,
+.git-mirror-dialog__list,
+.git-mirror-dialog__batch {
+  min-width:0; border:1px solid var(--border);
+  border-radius:var(--radius-control,8px); background:transparent;
 }
-
-.git-mirror-dialog .ui-field__label-text {
-  font-size: 0.875rem !important;
-  font-weight: 600 !important;
-  color: var(--text) !important;
+.git-mirror-dialog__bd > * { flex-shrink:0; }
+.git-mirror-dialog__settings { display:grid; gap:10px; padding:12px; }
+.git-mirror-dialog__toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.git-mirror-dialog__preferred { flex:1 1 200px; min-width:0; }
+.git-mirror-dialog__actions,.git-mirror-dialog__confirm-actions {
+  display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px;
 }
-
-.git-mirror-dialog__state {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 8px 0;
+.git-mirror-dialog__option { display:inline-flex; align-items:center; gap:8px; max-width:100%; min-width:0; }
+.git-mirror-dialog__option > svg,.git-mirror-dialog__target-icon { color:var(--text-muted); flex-shrink:0; }
+.git-mirror-dialog__scope-settings { border-top:1px solid var(--border); padding-top:9px; }
+.git-mirror-dialog__scope-settings summary,.git-mirror-dialog__batch summary {
+  display:flex; align-items:center; justify-content:space-between; gap:8px;
+  cursor:pointer; font-size:.8125rem; font-weight:600; list-style:none;
 }
-
-.git-mirror-dialog__err {
-  margin: 0;
-  color: var(--console-danger, #f87171);
+.git-mirror-dialog__scope-settings summary small { color:var(--text-muted); font-size:.75rem; margin-left:8px; font-weight:400; }
+.git-mirror-dialog__scope-settings[open] summary > svg,.git-mirror-dialog__batch[open] summary > svg { transform:rotate(180deg); }
+.git-mirror-dialog__scopes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; padding-top:10px; }
+.git-mirror-dialog__settings .ui-field { gap:5px; padding:0; margin:0; }
+.git-mirror-dialog__settings .ui-field > .ui-field__control { margin:0 !important; }
+.git-mirror-dialog__probe { display:flex; align-items:center; gap:8px; flex-wrap:wrap; font-size:.8125rem; color:var(--text-muted); overflow-wrap:anywhere; }
+.git-mirror-dialog__state,.git-mirror-dialog__section { display:flex; flex-direction:column; gap:12px; }
+.git-mirror-dialog__state { align-items:flex-start; padding:8px 0; }
+.git-mirror-dialog__err { color:var(--console-danger,#f87171); margin:0; }
+.git-mirror-dialog__list-search { position:relative; color:var(--text-muted); }
+.git-mirror-dialog__list-search > svg { position:absolute; left:12px; top:50%; transform:translateY(-50%); pointer-events:none; }
+.git-mirror-dialog__list-search input { min-width:0; width:100%; padding-left:37px; }
+.git-mirror-dialog__list { overflow:hidden; }
+.git-mirror-dialog__list-head,.git-mirror-dialog__row {
+  display:grid; grid-template-columns:minmax(140px,1fr) minmax(0,1.65fr) minmax(100px,.65fr) 86px;
+  gap:10px; align-items:center; padding:9px 12px;
 }
-
-.git-mirror-dialog__section {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.git-mirror-dialog__list-head { font-size:.78rem; font-weight:600; color:var(--text-muted); border-bottom:1px solid var(--border); }
+.git-mirror-dialog__group + .git-mirror-dialog__group { border-top:1px solid var(--border); }
+.git-mirror-dialog__group-head {
+  display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;
+  padding:7px 12px; min-height:41px; background:color-mix(in srgb,var(--foreground) 2%,transparent);
 }
-
-.git-mirror-dialog__scopes {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-.git-mirror-dialog__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  padding-top: 6px;
-  padding-bottom: 2px;
-}
-
-.git-mirror-dialog__table-wrap {
-  overflow: auto;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: var(--radius-control, 8px);
-}
-
-.git-mirror-dialog__table {
-  width: 100%;
-  margin: 0;
-}
-
-.git-mirror-dialog__table th,
-.git-mirror-dialog__table td {
-  vertical-align: top;
-}
-
-.git-mirror-dialog__plugin-id {
-  font-weight: 600;
-  color: var(--text);
-}
-
-.git-mirror-dialog__plugin-path {
-  font-size: 12px;
-  word-break: break-all;
-}
-
-.git-mirror-dialog__remote {
-  font-size: 12px;
-  word-break: break-all;
-}
-
-.git-mirror-dialog__col-action {
-  width: 4.5rem;
-  white-space: nowrap;
-}
-
-.git-mirror-dialog__empty {
-  margin: 0;
-  font-size: 0.8125rem;
-}
-
-.git-mirror-dialog__cards {
-  display: none;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.git-mirror-dialog__card {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: var(--radius-control, 8px);
-  background: color-mix(in srgb, var(--text) 2.2%, var(--bg-card, transparent));
-}
-
-.git-mirror-dialog__card-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.git-mirror-dialog__card-remote {
-  margin: 0;
-  font-size: 12px;
-  word-break: break-all;
-}
-
-.git-mirror-dialog__scope-hint {
-  font-size: 11px;
-  margin-top: 2px;
-}
-
-.git-mirror-dialog__action-muted {
-  font-size: 12px;
-}
-
-.git-mirror-dialog__confirm {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
-  border-radius: var(--radius-control, 8px);
-  background: color-mix(in srgb, var(--text) 2.5%, transparent);
-}
-
-.git-mirror-dialog__confirm-msg {
-  margin: 0;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-
-.git-mirror-dialog__confirm-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 8px;
-}
-
-@media (max-width: 560px) {
-  .git-mirror-dialog__scopes {
-    grid-template-columns: 1fr;
-  }
-
-  .git-mirror-dialog__actions .btn,
-  .git-mirror-dialog__actions .ui-btn {
-    flex: 1 1 auto;
-  }
-
-  .git-mirror-dialog__confirm-actions {
-    flex-direction: row;
-    justify-content: flex-end;
-  }
-
-  .git-mirror-dialog__table-wrap {
-    display: none;
-  }
-
-  .git-mirror-dialog__cards--targets,
-  .git-mirror-dialog__cards--official,
-  .git-mirror-dialog__cards--plugins {
-    display: flex;
-  }
+.git-mirror-dialog__group-head h3 { font-size:.8rem; font-weight:600; margin:0; }
+.git-mirror-dialog__group-head h3 span { color:var(--text-muted); font-weight:400; margin-left:5px; }
+.git-mirror-dialog__rows { margin:0; padding:0; list-style:none; }
+.git-mirror-dialog__row { border-top:1px solid var(--border); min-height:52px; }
+.git-mirror-dialog__row-name { display:flex; align-items:center; gap:7px; min-width:0; font-size:.875rem; }
+.git-mirror-dialog__row-name strong { min-width:0; overflow-wrap:anywhere; }
+.git-mirror-dialog__remote { min-width:0; overflow-wrap:anywhere; font-size:.76rem; }
+.git-mirror-dialog__row-source { min-width:0; }
+.git-mirror-dialog__row-source .badge { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
+.git-mirror-dialog__row-action { justify-self:end; }
+.git-mirror-dialog__list-head > :last-child { text-align:right; }
+.git-mirror-dialog__empty { padding:10px 12px; margin:0; font-size:.8125rem; border-top:1px solid var(--border); }
+.git-mirror-dialog__confirm { border-top:1px solid var(--border); display:grid; gap:8px; padding:12px; }
+.git-mirror-dialog__confirm-msg { margin:0; font-size:.8125rem; line-height:1.5; color:var(--text-muted); }
+.git-mirror-dialog__batch { padding:12px; }
+.git-mirror-dialog__batch ul { list-style:none; padding:0; margin:8px 0 0; max-height:180px; overflow:auto; }
+.git-mirror-dialog__batch li { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--border); font-size:.8125rem; overflow-wrap:anywhere; }
+@media(max-width:640px) {
+  .git-mirror-dialog > .git-mirror-dialog__bd { padding:12px; }
+  .git-mirror-dialog__settings { padding:10px; }
+  .git-mirror-dialog__toolbar { display:grid; }
+  .git-mirror-dialog__actions { justify-content:flex-start; }
+  .git-mirror-dialog__scopes { grid-template-columns:1fr; }
+  .git-mirror-dialog__list-head { display:none; }
+  .git-mirror-dialog__row { grid-template-columns:minmax(0,1fr) auto auto; gap:6px 8px; padding:10px; }
+  .git-mirror-dialog__row-name { grid-column:1; }
+  .git-mirror-dialog__row-source { grid-column:2; grid-row:1; max-width:95px; }
+  .git-mirror-dialog__row-action { grid-column:3; grid-row:1; }
+  .git-mirror-dialog__remote { grid-column:1/-1; grid-row:2; }
 }

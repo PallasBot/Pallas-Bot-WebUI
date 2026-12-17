@@ -10,8 +10,7 @@ import {
   postGitMirrorProbe,
   putGitMirrorPreferred,
 } from "@/api/fullConsole";
-import type { GitMirrorInfo, GitMirrorScopes, GitMirrorTargetRow } from "@/api/pallasTypes";
-import FormSectionDivider from "@/components/config/FormSectionDivider";
+import type { GitMirrorApplySummary, GitMirrorInfo, GitMirrorOption, GitMirrorProbeResult, GitMirrorScopes, GitMirrorTargetRow } from "@/api/pallasTypes";
 import SettingsFormField from "@/components/config/SettingsFormField";
 import { Button } from "@/components/ui/button";
 import {
@@ -29,16 +28,21 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import UiBadge from "@/components/ui/UiBadge";
+import { Badge } from "@/components/ui/badge";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import {
   ArrowLeftRight,
-  Check,
+  Globe,
+  Link,
+  Search,
+  ShieldCheck,
+  Package,
+  Monitor,
+  ChevronDown,
   GitBranch,
   RefreshCw,
   Save,
-  Server,
   Unplug,
   X,
 } from "lucide-react";
@@ -74,18 +78,24 @@ function canSwitch(row: GitMirrorTargetRow): boolean {
   return Boolean(row.can_apply_remote ?? row.is_git_repo);
 }
 
-function rowScopeHint(row: GitMirrorTargetRow): string {
-  if (row.kind === "bot") return "Bot 更新 scope";
-  if (row.kind === "official") return "官方商店 · 独立仓库";
-  if (row.kind === "webui") return "WebUI 下载 scope";
-  if (row.kind === "plugin") return "社区插件 scope";
-  return "";
+function mirrorOptionType(option: GitMirrorOption) {
+  return option.type === "default" ? "直连" : option.type === "proxy" ? "代理" : "自定义";
 }
 
-function mirrorBadgeVariant(mirrorId: string, preferredId: string): "ok" | "muted" | "secondary" {
-  if (mirrorId === "unknown") return "muted";
-  if (mirrorId === preferredId) return "ok";
-  return "secondary";
+function MirrorOption({ option }: { option: GitMirrorOption }) {
+  const Icon = option.type === "default" ? Globe : Link;
+  return (
+    <span className="git-mirror-dialog__option">
+      <Icon size={16} aria-hidden="true" />
+      <span>{option.label}</span>
+      <Badge variant="outline" size="compact">{mirrorOptionType(option)}</Badge>
+    </span>
+  );
+}
+
+function TargetIcon({ kind }: { kind: GitMirrorTargetRow["kind"] }) {
+  const Icon = kind === "bot" ? GitBranch : kind === "webui" ? Monitor : kind === "official" ? ShieldCheck : Package;
+  return <Icon size={17} className="git-mirror-dialog__target-icon" aria-hidden="true" />;
 }
 
 export default function GitMirrorDialog({ open, onClose }: Props) {
@@ -101,6 +111,9 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   const [saveBusy, setSaveBusy] = useState(false);
   const [applyAllBusy, setApplyAllBusy] = useState(false);
   const [probeBusy, setProbeBusy] = useState(false);
+  const [probeResult, setProbeResult] = useState<GitMirrorProbeResult | null>(null);
+  const [batchResult, setBatchResult] = useState<GitMirrorApplySummary | null>(null);
+  const [targetSearch, setTargetSearch] = useState("");
   const [applyBusyKey, setApplyBusyKey] = useState<string | null>(null);
   const [confirmApplyBotOpen, setConfirmApplyBotOpen] = useState(false);
   const [switchTarget, setSwitchTarget] = useState<GitMirrorTargetRow | null>(null);
@@ -126,7 +139,12 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   const officialRows = useMemo(() => (info?.plugins ?? []).filter((row) => row.kind === "official"), [info]);
   const pluginRows = useMemo(() => (info?.plugins ?? []).filter((row) => row.kind !== "official"), [info]);
 
-  const dialogBusy = saveBusy || applyAllBusy || probeBusy || Boolean(applyBusyKey);
+  const dialogBusy = loading || saveBusy || applyAllBusy || probeBusy || Boolean(applyBusyKey);
+  const probeVisible = probeResult?.mirror_id === preferredId && !isFormDirty();
+  const matchesSearch = (row: GitMirrorTargetRow) => {
+    const term = targetSearch.trim().toLowerCase();
+    return !term || [row.id, row.label, row.path, row.remote_url, mirrorLabel(row.mirror)].some((value) => value?.toLowerCase().includes(term));
+  };
 
   function syncFormFromInfo(data: GitMirrorInfo) {
     setInfo(data);
@@ -179,7 +197,12 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   }, []);
 
   useEffect(() => {
-    if (open) void loadInfo();
+    if (open) {
+      setProbeResult(null);
+      setBatchResult(null);
+      setTargetSearch("");
+      void loadInfo();
+    }
     else {
       setConfirmApplyBotOpen(false);
       setApplyBusyKey(null);
@@ -219,6 +242,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
     setProbeBusy(true);
     try {
       const result = await postGitMirrorProbe({ mirror_id: preferredId });
+      setProbeResult({ ...result, mirror_id: result.mirror_id || preferredId });
       if (result.ok) {
         pushConsoleToast(`连通正常：${mirrorLabel(result.mirror_id || preferredId)}`, "ok");
       } else {
@@ -228,7 +252,9 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
         );
       }
     } catch (e) {
-      pushConsoleToast(axiosErrorDetail(e) || "连通检测失败", "err");
+      const error = axiosErrorDetail(e) || "连通检测失败";
+      setProbeResult({ ok: false, mirror_id: preferredId, error });
+      pushConsoleToast(error, "err");
     } finally {
       setProbeBusy(false);
     }
@@ -257,19 +283,19 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
 
   async function applyCommunityBatch() {
     if (applyBusyKey) return;
-    if (!(await ensureSavedIfDirty())) return;
     const ok = await confirm({
       title: "改写社区 remote",
-      subtitle: "将按当前全局首选批量改写社区插件的 git remote。",
+      subtitle: `将按社区插件通道（${mirrorLabel(effectiveMirrorId(scopeCommunity))}）批量改写 Git remote。`,
       confirmVariant: "default",
       confirmLabel: "确认改写",
     });
-    if (!ok) return;
+    if (!ok || !(await ensureSavedIfDirty())) return;
     setApplyBusyKey("community-batch");
     try {
       const summary = await postGitMirrorApplyCommunity({
         preferred_id: effectiveMirrorId(scopeCommunity),
       });
+      setBatchResult(summary);
       const { total, success_count, fail_count } = summary.summary;
       const level = fail_count === 0 ? "ok" : success_count === 0 ? "err" : "warn";
       pushConsoleToast(`已改写社区 remote：${success_count}/${total} 成功`, level);
@@ -332,117 +358,49 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
 
   function openSwitch(row: GitMirrorTargetRow) {
     setSwitchTarget(row);
-    setSwitchMirrorId(preferredId);
+    setSwitchMirrorId(info?.available_mirrors.some((option) => option.id === row.mirror) ? row.mirror : preferredId);
   }
 
-  function TargetBlock({
-    rows,
-    title,
-    empty,
-    cardClass,
-    headerAction,
-    footer,
+  function renderTargetBlock({
+    rows, title, empty, headerAction, footer, total,
   }: {
     rows: GitMirrorTargetRow[];
     title: string;
     empty: string;
-    cardClass: string;
     headerAction?: ReactNode;
     footer?: ReactNode;
+    total?: number;
   }) {
     return (
-      <section className="git-mirror-dialog__block">
-        <FormSectionDivider title={title} action={headerAction} />
-        {!rows.length ? (
-          <div className="git-mirror-dialog__empty muted">{empty}</div>
-        ) : (
-          <>
-            <div className="git-mirror-dialog__table-wrap">
-              <table className="data console-data-table git-mirror-dialog__table">
-                <thead>
-                  <tr>
-                    <th>目标</th>
-                    <th>Remote / 说明</th>
-                    <th>当前源</th>
-                    <th className="git-mirror-dialog__col-action">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((row) => (
-                    <tr key={`${row.kind}:${row.id}`}>
-                      <td>
-                        <div className="git-mirror-dialog__plugin-id">{rowTitle(row)}</div>
-                        <div className="muted git-mirror-dialog__plugin-path">{row.path}</div>
-                        {rowScopeHint(row) ? (
-                          <div className="muted git-mirror-dialog__scope-hint">{rowScopeHint(row)}</div>
-                        ) : null}
-                      </td>
-                      <td className="git-mirror-dialog__remote" title={row.remote_url || row.note || undefined}>
-                        {row.remote_url ? shortRemote(row.remote_url) : row.note || "—"}
-                      </td>
-                      <td>
-                        <UiBadge variant={mirrorBadgeVariant(row.mirror, preferredId)}>
-                          {mirrorLabel(row.mirror)}
-                        </UiBadge>
-                      </td>
-                      <td className="git-mirror-dialog__col-action">
-                        {canSwitch(row) ? (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            icon={ArrowLeftRight}
-                            disabled={Boolean(applyBusyKey)}
-                            onClick={() => openSwitch(row)}
-                          >
-                            切换
-                          </Button>
-                        ) : (
-                          <span className="muted git-mirror-dialog__action-muted">—</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-            <ul className={`git-mirror-dialog__cards ${cardClass}`}>
-              {rows.map((row) => (
-                <li key={`card-${row.kind}-${row.id}`} className="git-mirror-dialog__card">
-                  <div className="git-mirror-dialog__card-head">
-                    <div>
-                      <div className="git-mirror-dialog__plugin-id">{rowTitle(row)}</div>
-                      <div className="muted git-mirror-dialog__plugin-path">{row.path}</div>
-                      {rowScopeHint(row) ? (
-                        <div className="muted git-mirror-dialog__scope-hint">{rowScopeHint(row)}</div>
-                      ) : null}
-                    </div>
-                    <UiBadge variant={mirrorBadgeVariant(row.mirror, preferredId)}>
-                      {mirrorLabel(row.mirror)}
-                    </UiBadge>
-                  </div>
-                  <p className="git-mirror-dialog__card-remote muted" title={row.remote_url || row.note || undefined}>
-                    {row.remote_url ? shortRemote(row.remote_url) : row.note || "—"}
-                  </p>
+      <section className="git-mirror-dialog__group" aria-label={title}>
+        <div className="git-mirror-dialog__group-head">
+          <h3>{title} <span>{total === undefined || total === rows.length ? rows.length : `${rows.length}/${total}`}</span></h3>
+          {headerAction}
+        </div>
+        {!rows.length ? <p className="git-mirror-dialog__empty muted">{empty}</p> : (
+          <ul className="git-mirror-dialog__rows">
+            {rows.map((row) => (
+              <li key={`${row.kind}:${row.id}`} className="git-mirror-dialog__row">
+                <div className="git-mirror-dialog__row-name" title={row.path || undefined}>
+                  <TargetIcon kind={row.kind} />
+                  <strong>{rowTitle(row)}</strong>
+                </div>
+                <span className="git-mirror-dialog__remote muted" title={row.remote_url || row.note || row.path || undefined}>
+                  {row.remote_url ? shortRemote(row.remote_url) : row.note || row.path || "—"}
+                </span>
+                <span className="git-mirror-dialog__row-source">
+                  <Badge variant={row.mirror === "unknown" ? "muted" : "outline"} title="当前源">{mirrorLabel(row.mirror)}</Badge>
+                </span>
+                <span className="git-mirror-dialog__row-action">
                   {canSwitch(row) ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="w-full"
-                      icon={Server}
-                      disabled={Boolean(applyBusyKey)}
-                      onClick={() => openSwitch(row)}
-                    >
-                      切换镜像源
+                    <Button type="button" variant="outline" size="sm" icon={ArrowLeftRight} aria-label={`切换镜像源 · ${rowTitle(row)}`} disabled={dialogBusy} onClick={() => openSwitch(row)}>
+                      切换
                     </Button>
-                  ) : (
-                    <p className="git-mirror-dialog__action-muted muted">—</p>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </>
+                  ) : <span className="muted" title="非 Git 仓库">—</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
         {footer}
       </section>
@@ -458,7 +416,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
         }}
       >
         <DialogContent
-          className="plugin-config-dialog git-mirror-dialog flex max-h-[min(860px,calc(100dvh-32px))] w-[min(720px,calc(100vw-32px))] max-w-[min(720px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0"
+          className="plugin-config-dialog git-mirror-dialog flex max-h-[min(860px,calc(100dvh-32px))] w-[min(1000px,calc(100vw-32px))] max-w-[min(1000px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0"
           onEscapeKeyDown={(e) => {
             if (dialogBusy) e.preventDefault();
           }}
@@ -468,10 +426,10 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
         >
           <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
             <DialogTitle id="git-mirror-dialog-title" className="text-left">
-              Git 镜像源
+              <GitBranch size={20} aria-hidden="true" /> Git 镜像源
             </DialogTitle>
             <DialogDescription className="muted">
-              先保存偏好，再按目标改写 remote 或切换单项镜像。
+              设置默认镜像或切换单个仓库来源。
             </DialogDescription>
           </DialogHeader>
 
@@ -497,20 +455,17 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
               </div>
             ) : info ? (
               <>
-                <section className="git-mirror-dialog__block">
-                  <FormSectionDivider title="镜像偏好" />
-                  <SettingsFormField
-                    label="全局首选"
-                    hint="未单独覆盖的通道会跟随此项。保存后写入偏好配置。"
-                  >
-                    <Select value={preferredId} onValueChange={setPreferredId}>
-                      <SelectTrigger id="git-mirror-preferred" className="h-9 w-full">
+                <section className="git-mirror-dialog__block git-mirror-dialog__settings">
+                  <div className="git-mirror-dialog__toolbar">
+                  <div className="git-mirror-dialog__preferred">
+                    <Select value={preferredId} disabled={dialogBusy} onValueChange={(value) => { setPreferredId(value); setProbeResult(null); }}>
+                      <SelectTrigger id="git-mirror-preferred" aria-label="全局首选" title="全局首选；保存偏好不会改写已有仓库" className="h-9 w-full">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
                         {info.available_mirrors.map((opt) => (
                           <SelectItem key={opt.id} value={opt.id}>
-                            {opt.label}
+                            <MirrorOption option={opt} />
                           </SelectItem>
                         ))}
                         {!info.available_mirrors.some((row) => row.id === "custom") ? (
@@ -518,7 +473,22 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                         ) : null}
                       </SelectContent>
                     </Select>
-                  </SettingsFormField>
+                  </div>
+
+                  <div className="git-mirror-dialog__actions">
+                    <Button type="button" variant="outline" size="icon" icon={RefreshCw} iconMotion="spin" aria-label="刷新镜像源" title="刷新镜像源（保存修改后可刷新）" disabled={dialogBusy || isFormDirty()} onClick={() => void loadInfo()} />
+                    <Button type="button" variant="outline" icon={Unplug} disabled={dialogBusy} onClick={() => void runProbe()}>
+                      {probeBusy ? "检测中…" : "测试连通"}
+                    </Button>
+                    <Button type="button" icon={Save} disabled={dialogBusy || !isFormDirty()} onClick={() => void savePreferred()}>
+                      {saveBusy ? "保存中…" : "保存偏好"}
+                    </Button>
+                  </div>
+                  </div>
+                  {probeVisible && probeResult && <div className="git-mirror-dialog__probe" role="status">
+                    <Badge variant={probeResult.ok ? "success" : "warn"}>{probeResult.ok ? "连通正常" : "连接失败"}</Badge>
+                    <span>{mirrorLabel(preferredId)}{probeResult.error ? ` · ${probeResult.error}` : ""}</span>
+                  </div>}
 
                   {showCustomPrefix ? (
                     <SettingsFormField
@@ -532,22 +502,28 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                         value={customPrefix}
                         placeholder="https://ghproxy.example"
                         autoComplete="off"
-                        onChange={(e) => setCustomPrefix(e.target.value)}
+                        disabled={dialogBusy}
+                        onChange={(e) => { setCustomPrefix(e.target.value); setProbeResult(null); }}
                       />
                     </SettingsFormField>
                   ) : null}
 
-                  <div className="git-mirror-dialog__scopes">
+                  <details className="git-mirror-dialog__scope-settings">
+                    <summary>
+                      <span>独立通道设置 <small>{[scopeBot, scopeWebui, scopeCommunity].every((scope) => scope === INHERIT) ? "全部跟随全局" : `${[scopeBot, scopeWebui, scopeCommunity].filter((scope) => scope !== INHERIT).length} 项独立配置`}</small></span>
+                      <ChevronDown size={16} aria-hidden="true" />
+                    </summary>
+                    <div className="git-mirror-dialog__scopes">
                     <SettingsFormField
                       label="Bot 更新"
                       hint="Bot git 拉取与更新页；packages/ 内核插件随 Bot。"
                     >
-                      <Select value={scopeBot} onValueChange={setScopeBot}>
+                      <Select value={scopeBot} onValueChange={setScopeBot} disabled={dialogBusy}>
                         <SelectTrigger id="git-mirror-scope-bot" className="h-9 w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={INHERIT}>跟随全局首选</SelectItem>
+                          <SelectItem value={INHERIT}>跟随全局 · {mirrorLabel(preferredId)}</SelectItem>
                           {info.available_mirrors.map((opt) => (
                             <SelectItem key={`bot-${opt.id}`} value={opt.id}>
                               {opt.label}
@@ -560,12 +536,12 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                       label="WebUI 下载"
                       hint="控制台 dist / Release 下载；无 git remote，仅走此通道。"
                     >
-                      <Select value={scopeWebui} onValueChange={setScopeWebui}>
+                      <Select value={scopeWebui} onValueChange={setScopeWebui} disabled={dialogBusy}>
                         <SelectTrigger id="git-mirror-scope-webui" className="h-9 w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={INHERIT}>跟随全局首选</SelectItem>
+                          <SelectItem value={INHERIT}>跟随全局 · {mirrorLabel(preferredId)}</SelectItem>
                           {info.available_mirrors.map((opt) => (
                             <SelectItem key={`webui-${opt.id}`} value={opt.id}>
                               {opt.label}
@@ -578,12 +554,12 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                       label="社区插件"
                       hint="local/plugins/ 下从 Git 安装的插件默认跟随此通道。"
                     >
-                      <Select value={scopeCommunity} onValueChange={setScopeCommunity}>
+                      <Select value={scopeCommunity} onValueChange={setScopeCommunity} disabled={dialogBusy}>
                         <SelectTrigger id="git-mirror-scope-community" className="h-9 w-full">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={INHERIT}>跟随全局首选</SelectItem>
+                          <SelectItem value={INHERIT}>跟随全局 · {mirrorLabel(preferredId)}</SelectItem>
                           {info.available_mirrors.map((opt) => (
                             <SelectItem key={`community-${opt.id}`} value={opt.id}>
                               {opt.label}
@@ -592,38 +568,34 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                         </SelectContent>
                       </Select>
                     </SettingsFormField>
-                  </div>
-
-                  <div className="git-mirror-dialog__actions">
-                    <Button
-                      type="button"
-                      size="sm"
-                      icon={Save}
-                      iconMotion="scale"
-                      disabled={saveBusy}
-                      onClick={() => void savePreferred()}
-                    >
-                      {saveBusy ? "保存中…" : "保存"}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      icon={Unplug}
-                      disabled={probeBusy}
-                      onClick={() => void runProbe()}
-                    >
-                      {probeBusy ? "检测中…" : "测试连通"}
-                    </Button>
-                  </div>
+                    </div>
+                  </details>
                 </section>
 
-                <TargetBlock
-                  rows={targetRows}
-                  title="Bot / WebUI"
-                  empty="暂无 Bot / WebUI 项。"
-                  cardClass="git-mirror-dialog__cards--targets"
-                  headerAction={
+                {batchResult && (
+                  <details className="git-mirror-dialog__batch" open>
+                    <summary><span>最近一次批量改写 · {batchResult.summary.success_count}/{batchResult.summary.total} 成功</span><ChevronDown size={16} aria-hidden="true" /></summary>
+                    <ul>{batchResult.results.map((result, index) => (
+                      <li key={result.id || result.name || index}>
+                        <Badge variant={result.success ? "success" : "warn"}>{result.success ? "成功" : "失败"}</Badge>
+                        <strong>{result.name || result.id || "仓库"}</strong>
+                        <span>{result.message}</span>
+                      </li>
+                    ))}</ul>
+                  </details>
+                )}
+                <div className="git-mirror-dialog__list-search">
+                  <Search size={17} aria-hidden="true" />
+                  <Input aria-label="搜索插件或镜像源" placeholder="搜索仓库、插件或镜像源…" value={targetSearch} onChange={(event) => setTargetSearch(event.target.value)} />
+                </div>
+                <div className="git-mirror-dialog__list">
+                  <div className="git-mirror-dialog__list-head" aria-hidden="true"><span>目标</span><span>Remote / 说明</span><span>当前源</span><span>操作</span></div>
+                {renderTargetBlock({
+                  rows: targetRows.filter(matchesSearch),
+                  total: targetRows.length,
+                  title: "Bot / WebUI",
+                  empty: targetSearch.trim() ? "没有匹配的 Bot / WebUI。" : "暂无 Bot / WebUI 项。",
+                  headerAction:
                     !confirmApplyBotOpen ? (
                       <Button
                         type="button"
@@ -631,19 +603,17 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                         size="sm"
                         icon={GitBranch}
                         iconMotion="settings"
-                        disabled={applyAllBusy}
+                        disabled={dialogBusy}
                         onClick={() => setConfirmApplyBotOpen(true)}
                       >
                         改写 Bot remote
                       </Button>
-                    ) : null
-                  }
-                  footer={
+                    ) : null,
+                  footer:
                     confirmApplyBotOpen ? (
                       <div className="git-mirror-dialog__confirm">
                         <p className="git-mirror-dialog__confirm-msg">
-                          将按当前全局首选改写 Bot 的 git origin。官方商店与社区插件请用列表「切换」或下方「改写社区
-                          remote」。WebUI 仅靠上方下载通道。确认继续？
+                          将按 Bot 更新通道（{mirrorLabel(effectiveMirrorId(scopeBot))}）改写 Bot 的 Git origin，不影响 WebUI 下载或插件仓库。确认继续？
                         </p>
                         <div className="git-mirror-dialog__confirm-actions">
                           <Button
@@ -652,7 +622,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                             size="sm"
                             icon={X}
                             iconMotion="close"
-                            disabled={applyAllBusy}
+                            disabled={dialogBusy}
                             onClick={() => setConfirmApplyBotOpen(false)}
                           >
                             取消
@@ -660,45 +630,35 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                           <Button
                             type="button"
                             size="sm"
-                            icon={Check}
                             iconMotion="scale"
-                            disabled={applyAllBusy}
+                            disabled={dialogBusy}
                             onClick={() => void applyBotRemote()}
                           >
                             {applyAllBusy ? "改写中…" : "确认改写"}
                           </Button>
                         </div>
                       </div>
-                    ) : null
-                  }
-                />
+                    ) : null,
+                })}
 
-                <TargetBlock
-                  rows={officialRows}
-                  title="官方商店插件"
-                  empty="暂无官方扩展清单（需 Bot 后端支持）。"
-                  cardClass="git-mirror-dialog__cards--official"
-                />
-
-                <TargetBlock
-                  rows={pluginRows}
-                  title="社区插件"
-                  empty="暂无社区插件。"
-                  cardClass="git-mirror-dialog__cards--plugins"
-                  headerAction={
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      icon={GitBranch}
-                      iconMotion="settings"
-                      disabled={Boolean(applyBusyKey)}
-                      onClick={() => void applyCommunityBatch()}
-                    >
-                      {applyBusyKey === "community-batch" ? "改写中…" : "改写社区 remote"}
+                {renderTargetBlock({
+                  rows: officialRows.filter(matchesSearch),
+                  total: officialRows.length,
+                  title: "官方商店插件",
+                  empty: targetSearch.trim() ? "没有匹配的官方插件。" : "暂无官方扩展清单。",
+                })}
+                {renderTargetBlock({
+                  rows: pluginRows.filter(matchesSearch),
+                  total: pluginRows.length,
+                  title: "社区插件",
+                  empty: targetSearch.trim() ? "没有匹配的社区插件。" : "暂无社区插件。",
+                  headerAction: (
+                    <Button type="button" variant="outline" size="sm" icon={GitBranch} disabled={dialogBusy || !pluginRows.some(canSwitch)} onClick={() => void applyCommunityBatch()}>
+                      {applyBusyKey === "community-batch" ? "改写中…" : "改写全部社区 remote"}
                     </Button>
-                  }
-                />
+                  ),
+                })}
+                </div>
               </>
             ) : null}
           </div>
@@ -731,16 +691,16 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
               <div className="git-mirror-dialog__section">
                 <SettingsFormField
                   label="镜像源"
-                  hint="将改写该目标的 git origin，或更新 WebUI 下载通道。"
+                  hint={switchTarget.kind === "webui" ? "仅修改 WebUI 下载通道。" : "将改写该仓库的 Git origin。"}
                 >
-                  <Select value={switchMirrorId} onValueChange={setSwitchMirrorId}>
+                  <Select value={switchMirrorId} onValueChange={setSwitchMirrorId} disabled={dialogBusy}>
                     <SelectTrigger id="git-mirror-switch-select" className="h-9 w-full">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       {info.available_mirrors.map((opt) => (
                         <SelectItem key={`sw-${opt.id}`} value={opt.id}>
-                          {opt.label}
+                          <MirrorOption option={opt} />
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -753,7 +713,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                     size="sm"
                     icon={X}
                     iconMotion="close"
-                    disabled={Boolean(applyBusyKey)}
+                    disabled={dialogBusy}
                     onClick={() => setSwitchTarget(null)}
                   >
                     取消
@@ -761,9 +721,8 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                   <Button
                     type="button"
                     size="sm"
-                    icon={Check}
                     iconMotion="scale"
-                    disabled={Boolean(applyBusyKey)}
+                    disabled={dialogBusy}
                     onClick={() => void confirmSwitch()}
                   >
                     {applyBusyKey ? "切换中…" : "确认切换"}
