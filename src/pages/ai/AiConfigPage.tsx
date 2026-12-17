@@ -45,6 +45,7 @@ import AiConfigProviderSection from "@/pages/ai/sections/AiConfigProviderSection
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
 import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
+import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
 const SECTION_ITEMS: readonly ConfigSectionNavItem[] = [
@@ -114,6 +115,7 @@ export default function AiConfigPage() {
   const { section: rawSection } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
+  const workspaceLink = useAiWorkspaceLink();
   const queryClient = useQueryClient();
   const rawKey = String(rawSection || "").trim().toLowerCase();
   const activeId = resolveConfigSection(rawSection, location.search);
@@ -210,7 +212,7 @@ export default function AiConfigPage() {
               ariaLabel="AI 配置分区"
               items={SECTION_ITEMS}
               activeId={activeId}
-              onSelect={(item) => navigate(item.path)}
+              onSelect={(item) => navigate(workspaceLink(item.path))}
             />
             <div className="min-w-0 flex-1 p-3 sm:p-5">
               <ConfigSectionBody activeId={activeId} />

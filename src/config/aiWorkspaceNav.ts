@@ -1,7 +1,7 @@
 import { Brain, ChartNoAxesCombined, GitBranch, GraduationCap, LayoutDashboard, MessagesSquare, Server, Smile } from "lucide-react";
 import type { MainNavItem } from "@/config/mainNav";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
-import { aiObservationSectionFromPath } from "@/config/aiObservationSections";
+import { aiObservationMeta, aiObservationSectionFromPath } from "@/config/aiObservationSections";
 
 export const AI_WORKSPACE_ITEMS: MainNavItem[] = [
   { to: "/ai/config/provider", label: "AI 配置", section: "基础配置", icon: Server },
@@ -79,6 +79,86 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
   return AI_WORKSPACE_ITEMS.find((item) => item.to === target);
 }
 
+const AI_SCOPE_KEYS = ["bot", "group", "scene"] as const;
+const GROUP_SCOPE_ROUTES = new Set([
+  "/ai/learning", "/ai/memory", "/ai/diagnostics",
+  "/ai/governance", "/ai/people", "/ai/persona", // 旧入口仍能带范围跳转
+  "/ai/config/persona", "/ai/config/memory", // 仅这两块配置包含分群操作
+]);
+
+export function aiRouteUsesScope(pathname: string, search = ""): boolean {
+  const path = pathname.replace(/\/$/, "").toLowerCase();
+  if (GROUP_SCOPE_ROUTES.has(path)) return true;
+  // 旧「对话策略 → 记忆」链接现在仍会打开可按群检查的向量区域。
+  if (path === "/ai/config/dialogue" && new URLSearchParams(search).get("panel") === "memory") return true;
+  const section = aiObservationSectionFromPath(path);
+  return section !== null && Boolean(aiObservationMeta(section).scope);
+}
+
+/** 只记住上一个有效页面的共享范围，不记页签、筛选或页内锚点。 */
+export function aiScopeSearch(search: string): string {
+  const from = new URLSearchParams(search);
+  const scope = new URLSearchParams();
+  for (const key of AI_SCOPE_KEYS) {
+    const value = from.get(key);
+    if (value) scope.set(key, value);
+  }
+  return scope.toString();
+}
+
+export function aiRouteUsesSharedGroup(pathname: string, search = ""): boolean {
+  return aiObservationSectionFromPath(pathname) !== "session" && aiRouteUsesScope(pathname, search);
+}
+
+function splitHref(href: string) {
+  const hashAt = href.indexOf("#");
+  const hash = hashAt < 0 ? "" : href.slice(hashAt);
+  const beforeHash = hashAt < 0 ? href : href.slice(0, hashAt);
+  const queryAt = beforeHash.indexOf("?");
+  return {
+    pathname: queryAt < 0 ? beforeHash : beforeHash.slice(0, queryAt),
+    search: queryAt < 0 ? "" : beforeHash.slice(queryAt),
+    hash,
+  };
+}
+
+function joinHref(pathname: string, params: URLSearchParams, hash: string): string {
+  return `${pathname}${params.size ? `?${params.toString()}` : ""}${hash}`;
+}
+
+/** 清理带旧范围参数的全局页链接，保留该页自己的 query、hash。 */
+export function canonicalAiHref(href: string): string {
+  const { pathname, search, hash } = splitHref(href);
+  if (!isAiWorkspace(pathname) || aiRouteUsesSharedGroup(pathname, search)) return href;
+  const keys = aiObservationSectionFromPath(pathname) === "session" ? ["group", "scene"] : AI_SCOPE_KEYS;
+  const params = new URLSearchParams(search);
+  if (!keys.some((key) => params.has(key))) return href;
+  for (const key of keys) params.delete(key);
+  return joinHref(pathname, params, hash);
+}
+
+/** 只有声明需要范围的目标页才继承；显式范围视作一组，不与旧群混用。 */
+export function aiWorkspaceLink(to: string, pathname: string, search: string, rememberedScope = ""): string {
+  const { pathname: target, search: targetSearch, hash } = splitHref(to);
+  if (!aiRouteUsesScope(target, targetSearch)) return canonicalAiHref(to);
+  if (!isAiWorkspace(pathname)) return to;
+  const next = new URLSearchParams(targetSearch);
+  if (AI_SCOPE_KEYS.some((key) => next.has(key))) return canonicalAiHref(to);
+  const fromSession = aiObservationSectionFromPath(pathname) === "session";
+  const current = new URLSearchParams(search);
+  const remembered = new URLSearchParams(rememberedScope);
+  // Session location only owns its account; restore the last group only for that same account.
+  const source = fromSession
+    ? current.get("bot") === remembered.get("bot") && current.has("bot")
+      ? remembered : new URLSearchParams(current.has("bot") ? { bot: current.get("bot")! } : {})
+    : new URLSearchParams(aiRouteUsesScope(pathname, search) ? aiScopeSearch(search) : rememberedScope);
+  for (const key of AI_SCOPE_KEYS) {
+    const value = source.get(key);
+    if (value) next.set(key, value);
+  }
+  return canonicalAiHref(joinHref(target, next, hash));
+}
+
 /** Session tabs own the conversation type; legacy group/scene scope does not apply. */
 export function canonicalSessionSearch(search: string): string {
   const params = new URLSearchParams(search);
@@ -86,33 +166,4 @@ export function canonicalSessionSearch(search: string): string {
   params.delete("group");
   params.delete("scene");
   return params.size ? `?${params.toString()}` : "";
-}
-
-/** 在学习、记忆、治理与观测间保留实例/群；不带走上个页面的视图筛选。 */
-export function aiWorkspaceLink(to: string, pathname: string, search: string): string {
-  const scoped = (path: string) => aiObservationSectionFromPath(path) !== null
-    || ["/ai/governance", "/ai/diagnostics", "/ai/learning", "/ai/memory", "/ai/sticker-labels"].includes(path.replace(/\/$/, ""))
-    || path.startsWith("/ai/config");
-  const hashAt = to.indexOf("#");
-  const hash = hashAt < 0 ? "" : to.slice(hashAt);
-  const [targetPath, targetSearch = ""] = (hashAt < 0 ? to : to.slice(0, hashAt)).split("?", 2);
-  const targetsSession = aiObservationSectionFromPath(targetPath) === "session";
-  const startsAtSession = aiObservationSectionFromPath(pathname) === "session";
-  if (!scoped(targetPath) || !scoped(pathname)) {
-    return targetsSession ? targetPath + canonicalSessionSearch(targetSearch ? `?${targetSearch}` : "") + hash : to;
-  }
-  const source = new URLSearchParams(startsAtSession ? canonicalSessionSearch(search) : search);
-  const scope = new URLSearchParams(targetSearch);
-  if (targetsSession) {
-    scope.delete("group");
-    scope.delete("scene");
-    const account = source.get("bot");
-    if (account && !scope.has("bot")) scope.set("bot", account);
-  } else {
-    for (const key of ["bot", "group", "scene"]) {
-      const value = source.get(key);
-      if (value) scope.set(key, value);
-    }
-  }
-  return `${targetPath}${scope.size ? `?${scope.toString()}` : ""}${hash}`;
 }

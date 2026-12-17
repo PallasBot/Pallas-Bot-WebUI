@@ -16,8 +16,9 @@ import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
 import { MAIN_NAV_ITEMS, buildNavEntries, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
 import {
-  activeAiWorkspaceItem, aiWorkspaceLink, AI_WORKSPACE_ITEMS, isAiWorkspace,
+  activeAiWorkspaceItem, aiRouteUsesSharedGroup, aiScopeSearch, aiWorkspaceLink, AI_WORKSPACE_ITEMS, canonicalAiHref, isAiWorkspace,
 } from "@/config/aiWorkspaceNav";
+import { AiRememberedScope, useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice } from "@/utils/pluginStoreNotice";
 import {
@@ -168,7 +169,8 @@ function NavItemLink({
     ? activeAiWorkspaceItem(location.pathname, location.search)?.to === item.to
     : isNavActive(location.pathname, item.to);
   const exact = workspace ? active : navExact(location.pathname, item.to);
-  const to = workspace ? aiWorkspaceLink(item.to, location.pathname, location.search) : item.to;
+  const workspaceLink = useAiWorkspaceLink();
+  const to = workspace ? workspaceLink(item.to) : item.to;
   const notice = notices?.[item.to] || null;
   const showNotice = Boolean(notice);
   const linkRef = useRef<HTMLAnchorElement>(null);
@@ -342,15 +344,20 @@ export default function AppShell() {
   const currentHref = location.pathname + location.search + location.hash;
   const lastRegularHref = useRef("/");
   const lastAiHref = useRef(AI_WORKSPACE_ENTRY);
+  const lastAiScope = useRef("");
+  const canonicalHref = canonicalAiHref(currentHref);
+  const scopedHere = aiRouteUsesSharedGroup(location.pathname, location.search);
+  const rememberedAiScope = scopedHere ? aiScopeSearch(location.search) : lastAiScope.current;
   useEffect(() => {
-    if (aiActive) lastAiHref.current = currentHref;
+    if (aiActive) lastAiHref.current = canonicalHref;
     else lastRegularHref.current = currentHref;
-  }, [aiActive, currentHref]);
+    if (scopedHere) lastAiScope.current = aiScopeSearch(location.search);
+  }, [aiActive, canonicalHref, currentHref, scopedHere, location.search]);
   const workspaceSwitch = (
     <WorkspaceSwitch
       aiActive={aiActive}
       regularHref={aiActive ? lastRegularHref.current : currentHref}
-      aiHref={aiActive ? currentHref : lastAiHref.current}
+      aiHref={aiActive ? canonicalHref : lastAiHref.current}
     />
   );
   const [pluginStoreSeenRev, setPluginStoreSeenRev] = useState(0);
@@ -567,7 +574,7 @@ export default function AppShell() {
   }
 
   function selectQuickNavItem(to: string) {
-    navigate(aiWorkspaceLink(to, location.pathname, location.search));
+    navigate(aiWorkspaceLink(to, location.pathname, location.search, rememberedAiScope));
     setQuickNavOpen(false);
   }
 
@@ -585,6 +592,7 @@ export default function AppShell() {
           : "shell__main-inner--hub";
 
   return (
+    <AiRememberedScope.Provider value={rememberedAiScope}>
     <DialogPrimitive.Root
       open={mobileOpen}
       onOpenChange={(open) => {
@@ -957,5 +965,6 @@ export default function AppShell() {
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
     </DialogPrimitive.Root>
+    </AiRememberedScope.Provider>
   );
 }

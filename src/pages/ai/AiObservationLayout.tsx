@@ -11,7 +11,8 @@ import {
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
 import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
 import AiObservationChromeTools, { AiObservationPageActions } from "@/components/ai/AiObservationChromeTools";
-import { aiWorkspaceLink, canonicalSessionSearch } from "@/config/aiWorkspaceNav";
+import { canonicalSessionSearch } from "@/config/aiWorkspaceNav";
+import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import PageMasthead from "@/components/PageMasthead";
 
 const RUNTIME_VIEWS = [
@@ -34,6 +35,7 @@ const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
  */
 export default function AiObservationLayout() {
   const location = useLocation();
+  const workspaceLink = useAiWorkspaceLink();
   const qc = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
 
@@ -79,7 +81,7 @@ export default function AiObservationLayout() {
           {RUNTIME_VIEWS.some(({ id }) => id === section) ? (
             <nav aria-label="运行分区" className="seg-tabs--routes ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
               {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
-                <Link key={id} to={aiWorkspaceLink(aiObservationSectionPath(id), location.pathname, location.search)}
+                <Link key={id} to={workspaceLink(aiObservationSectionPath(id))}
                   aria-current={id === section ? "page" : undefined}
                   className="console-route-link inline-flex items-center px-3 text-sm font-medium">
                   <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />

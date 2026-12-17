@@ -524,3 +524,24 @@ it("finds AI workspace pages and existing model names from quick navigation", as
   await waitFor(() => expect(router.state.location.pathname).toBe("/ai/learning"));
   expect(router.state.location.search).toBe("?bot=10001");
 });
+
+it("keeps global config and workspace links clean while returning to the last group", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const selection = "?bot=10001&group=20002&scene=group_chat";
+  const { router } = renderShell(`/ai/learning${selection}&tab=jargon`);
+  const open = async () => {
+    await user.click(screen.getByRole("button", { name: "打开菜单" }));
+    return within(await screen.findByRole("dialog", { name: "主导航" }));
+  };
+  let drawer = await open();
+  await user.click(drawer.getByRole("link", { name: "AI 配置" }));
+  expect(router.state.location.pathname + router.state.location.search).toBe("/ai/config/provider");
+  drawer = await open();
+  await user.click(drawer.getByRole("link", { name: "常规" }));
+  drawer = await open();
+  await user.click(drawer.getByRole("link", { name: "AI 工作区" }));
+  expect(router.state.location.pathname + router.state.location.search).toBe("/ai/config/provider");
+  drawer = await open();
+  await user.click(drawer.getByRole("link", { name: "记忆" }));
+  expect(router.state.location.pathname + router.state.location.search).toBe(`/ai/memory${selection}`);
+});

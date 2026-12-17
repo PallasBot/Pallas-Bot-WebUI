@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeAiWorkspaceItem, canonicalSessionSearch, aiWorkspaceLink, AI_WORKSPACE_ITEMS } from "./aiWorkspaceNav";
+import { activeAiWorkspaceItem, aiRouteUsesScope, aiWorkspaceLink, AI_WORKSPACE_ITEMS, canonicalAiHref } from "./aiWorkspaceNav";
 
 describe("AI workspace sections", () => {
   it("keeps the simplified navigation groups in order", () => {
@@ -32,18 +32,53 @@ describe("AI workspace sections", () => {
   });
 });
 
-it("adds emoji labeling to the AI workspace without losing group context on return", () => {
-  expect(activeAiWorkspaceItem("/ai/sticker-labels", "")?.label).toBe("表情标注");
-  const url = aiWorkspaceLink("/ai/sticker-labels", "/ai/learning", "?bot=10001&group=20002");
-  expect(url).toBe("/ai/sticker-labels?bot=10001&group=20002");
-  expect(aiWorkspaceLink("/ai/learning", "/ai/sticker-labels", new URL(url, "https://example.invalid").search))
-    .toBe("/ai/learning?bot=10001&group=20002");
+const selected = "bot=10001&group=20002&scene=group_chat";
+
+it.each([
+  "/ai/config/provider", "/ai/config/tools", "/ai/config/search", "/ai/config/learning",
+  "/ai/config/dialogue?panel=search", "/ai/overview", "/ai/statistics", "/ai/logs", "/ai/tools", "/ai/sticker-labels",
+])("does not leak group context into %s", (target) => {
+  expect(aiWorkspaceLink(target, "/ai/learning", `?${selected}`)).toBe(target);
 });
 
-it("uses only the account when entering or leaving the session workspace", () => {
-  expect(aiWorkspaceLink("/ai/session#list", "/ai/learning", "?bot=10001&group=20002&scene=group_chat"))
-    .toBe("/ai/session?bot=10001#list");
-  expect(canonicalSessionSearch("?bot=10001&group=20002&scene=group_chat&view=recent")).toBe("?bot=10001&view=recent");
-  expect(aiWorkspaceLink("/ai/memory", "/ai/session", "?bot=10001&group=20002")).toBe("/ai/memory?bot=10001");
-  expect(aiWorkspaceLink("/ai/session?bot=10002", "/ai/learning", "?bot=10001&group=20002")).toBe("/ai/session?bot=10002");
+it.each([
+  "/ai/tasks", "/ai/learning", "/ai/memory", "/ai/diagnostics",
+  "/ai/config/persona", "/ai/config/memory",
+])("keeps scope when the destination needs it: %s", (target) => {
+  expect(aiWorkspaceLink(target, "/ai/learning", `?${selected}&tab=private-to-learning`)).toBe(`${target}?${selected}`);
+});
+
+it("cleans legacy global URLs without removing their own panel or anchor", () => {
+  expect(canonicalAiHref(`/ai/config/provider?panel=tasks&${selected}#providers`))
+    .toBe("/ai/config/provider?panel=tasks#providers");
+  expect(canonicalAiHref(`/ai/config/dialogue?panel=search&${selected}`))
+    .toBe("/ai/config/dialogue?panel=search");
+  expect(canonicalAiHref(`/ai/config/dialogue?panel=memory&${selected}`))
+    .toBe(`/ai/config/dialogue?panel=memory&${selected}`);
+  expect(aiWorkspaceLink("/ai/config/persona#group-profile", "/ai/learning", `?${selected}`))
+    .toBe(`/ai/config/persona?${selected}#group-profile`);
+  expect(canonicalAiHref(`/charts?${selected}`)).toBe(`/charts?${selected}`);
+});
+
+it("recovers a remembered scope only after visiting a global AI page", () => {
+  expect(activeAiWorkspaceItem("/ai/sticker-labels", "")?.label).toBe("表情标注");
+  expect(aiRouteUsesScope("/ai/sticker-labels")).toBe(false);
+  expect(aiWorkspaceLink("/ai/learning", "/ai/config/provider", "?bot=999", selected))
+    .toBe(`/ai/learning?${selected}`);
+  expect(aiWorkspaceLink("/ai/learning", "/ai/config/provider", `?${selected}`)).toBe("/ai/learning");
+  expect(aiWorkspaceLink("/ai/learning", "/ai/memory", "", selected)).toBe("/ai/learning");
+  expect(aiWorkspaceLink("/ai/learning", "/charts", "", selected)).toBe("/ai/learning");
+});
+
+it("does not combine an explicitly selected Bot with another Bot’s remembered group", () => {
+  expect(aiWorkspaceLink("/ai/config/persona?bot=10002#group-profile", "/ai/memory", selected))
+    .toBe("/ai/config/persona?bot=10002#group-profile");
+});
+
+it("carries only the account into sessions and restores a remembered group only for the same account", () => {
+  expect(aiWorkspaceLink("/ai/session", "/ai/learning", `?${selected}`)).toBe("/ai/session?bot=10001");
+  expect(canonicalAiHref(`/ai/history?${selected}&view=recent#list`)).toBe("/ai/history?bot=10001&view=recent#list");
+  expect(aiWorkspaceLink("/ai/memory", "/ai/session", "?bot=10001", selected)).toBe(`/ai/memory?${selected}`);
+  expect(aiWorkspaceLink("/ai/memory", "/ai/session", "?bot=10002", selected)).toBe("/ai/memory?bot=10002");
+  expect(aiWorkspaceLink("/ai/memory", "/ai/session", "", selected)).toBe("/ai/memory");
 });
