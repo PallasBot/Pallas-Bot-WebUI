@@ -1,9 +1,9 @@
 import "./llm-providers-desktop.css";
-import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
-import TaskRoutingOverview from "./TaskRoutingOverview";
+import { parseModelPrice, ModelPriceField, ProviderConnectionSection, rangesOf, formatPricingRuleSummary, DailyRangesEditor } from "./ProviderModelPricing";
+import ProviderTaskRoutingPanel, { type TasksViewMode, type ProviderModelSlotOptions } from "./ProviderTaskRoutingPanel";
 import ProviderWorkspaceDirectory from "./ProviderWorkspaceDirectory";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
@@ -23,12 +23,13 @@ import {
   type LlmProvidersConfig,
 } from "@/api/console";
 import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
-import AiConfigField, { AiModelSelect } from "@/components/ai/AiConfigField";
+import { AiModelSelect } from "@/components/ai/AiConfigField";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
 import CostCurrencySelect from "@/components/ai/CostCurrencySelect";
 import AiConfigSectionCard from "@/components/ai/AiConfigSectionCard";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
-import TierPairCards, { TierCard } from "@/components/ai/TierPairCards";
+import { TierCard } from "@/components/ai/TierPairCards";
+import OllamaRoutingPanel from "./OllamaRoutingPanel";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import TagsInput, { type TagsInputHandle } from "@/components/config/TagsInput";
@@ -39,7 +40,6 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -49,7 +49,7 @@ import {
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { TabsContent } from "@/components/ui/tabs";
 import { aiProviderPanel, type AiProviderPanel } from "@/config/aiWorkspaceNav";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
 import {
@@ -63,7 +63,6 @@ import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import { AlertTriangle, AudioLines, Check, ChevronDown, ChevronRight, Cloud, Copy, Cpu, GitBranch, HardDrive, ImageIcon, Key, Layers, ListTree, MoreHorizontal, Pencil, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Type, Unplug, Video, X, type LucideIcon } from "lucide-react";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
-import { decimalInputDraft, formatDecimalInput } from "@/utils/decimalInput";
 import {
   LLM_BASE_URL_SUGGESTIONS,
   LLM_LOCAL_BASE_URL_SUGGESTIONS,
@@ -81,7 +80,6 @@ import {
 } from "@/config/llmProviderPresets";
 import AiModelAdminPanel from "@/pages/ai/sections/AiModelAdminPanel";
 import {
-  ALL_ROUTABLE_TASKS,
   applyLocalTiers,
   applyTaskRoutes,
   applyTaskTiers,
@@ -100,7 +98,6 @@ import { useDraftProtection } from "@/components/DraftProtection";
 
 type Tab = AiProviderPanel;
 type ProviderNavigationState = { llmProviderId?: string; llmCreateProvider?: boolean };
-type TasksViewMode = "overview" | "tiers" | "all";
 type LlmSaveStep = "providers" | "embedding_provider" | "local_routing";
 type LlmRuntimeStatus = "unknown" | "reload_failed";
 type SaveNotice = { message: string; failed: boolean };
@@ -299,191 +296,6 @@ function llmRuntimeLabel(status: LlmRuntimeStatus | undefined): string {
 }
 
 
-
-function parseModelPrice(raw: string): number {
-  const text = String(raw ?? "").trim();
-  if (!text || text === ".") return 0;
-  const n = Number(text);
-  if (!Number.isFinite(n) || n < 0) return 0;
-  return n;
-}
-
-function DecimalPriceInput({ value, onValueChange, ...props }: Omit<ComponentProps<typeof Input>, "value" | "onChange"> & {
-  value: number | undefined;
-  onValueChange: (value: number) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [raw, setRaw] = useState(() => formatDecimalInput(value));
-
-  useEffect(() => {
-    if (document.activeElement !== inputRef.current) setRaw(formatDecimalInput(value));
-  }, [value]);
-
-  return <Input
-    {...props}
-    ref={inputRef}
-    type="text"
-    inputMode="decimal"
-    value={raw}
-    onChange={(event) => {
-      const next = decimalInputDraft(event.target.value);
-      if (next === null) return;
-      setRaw(next.raw);
-      onValueChange(next.value);
-    }}
-    onBlur={() => setRaw(formatDecimalInput(value))}
-  />;
-}
-
-function ModelPriceField({
-  label,
-  currency,
-  basisId,
-  value,
-  onValueChange,
-}: {
-  label: string;
-  currency: string;
-  basisId: string;
-  value: number | undefined;
-  onValueChange: (value: number) => void;
-}) {
-  const inputId = useId();
-  const currencyId = inputId + "-currency";
-  return (
-    <div className="min-w-0 space-y-1">
-      <Label htmlFor={inputId} className="text-xs text-muted-foreground">{label}</Label>
-      <div className="llm-model-price-control">
-        <DecimalPriceInput
-          id={inputId}
-          aria-describedby={currency ? `${currencyId} ${basisId}` : basisId}
-          className="h-8 font-mono text-xs"
-          value={value}
-          placeholder="0"
-          onValueChange={onValueChange}
-        />
-        {currency ? <span id={currencyId} className="llm-model-price-control__currency" title={currency}>{currency}</span> : null}
-      </div>
-    </div>
-  );
-}
-
-function ProviderConnectionSection({ title, children }: { title: string; children: ReactNode }) {
-  const headingId = useId();
-  return (
-    <section className="llm-provider-form-group" aria-labelledby={headingId}>
-      <ConfigSectionHeading as="h4" id={headingId} title={title} />
-      {children}
-    </section>
-  );
-}
-
-function fmtPrice(v: number | undefined): string {
-  if (v == null || !Number.isFinite(v)) return "0";
-  return String(parseFloat(v.toFixed(6)));
-}
-
-/** 兼容读取：优先 daily_ranges，缺失时回退旧的 daily_start/daily_end 单段 */
-function rangesOf(rule: LlmProviderPricingRule): [string, string][] {
-  if (rule.daily_ranges?.length) return rule.daily_ranges;
-  if (rule.daily_start || rule.daily_end) {
-    return [[rule.daily_start || "00:00", rule.daily_end || "24:00"]];
-  }
-  return [];
-}
-
-function formatPricingRuleSummary(rule: LlmProviderPricingRule, currency: string): string {
-  const unit = normalizeDrawCostCurrency(currency);
-  const prefix = unit ? `${unit} ` : "";
-  const parts: string[] = [];
-  if (rule.kind === "per_request") {
-    parts.push(
-      rule.price_per_request != null && rule.price_per_request > 0
-        ? `按次 ${prefix}${fmtPrice(rule.price_per_request)}`
-        : "按次",
-    );
-  } else {
-    const hasTokenPrice = (rule.price_in ?? 0) > 0 || (rule.price_out ?? 0) > 0;
-    if (hasTokenPrice) {
-      parts.push(`${prefix}${fmtPrice(rule.price_in)} / ${fmtPrice(rule.price_out)}（百万 Token）`);
-    }
-    if ((rule.cache_price_in ?? 0) > 0 || (rule.cache_price_out ?? 0) > 0) {
-      parts.push(`缓存 ${prefix}${fmtPrice(rule.cache_price_in)} / ${fmtPrice(rule.cache_price_out)}`);
-    }
-    if (!hasTokenPrice && !(rule.cache_price_in ?? 0) && !(rule.cache_price_out ?? 0)) {
-      parts.push("按 Token");
-    }
-  }
-  if (rule.input_tokens_min != null || rule.input_tokens_max != null) {
-    parts.push(`[${rule.input_tokens_min ?? ""}-${rule.input_tokens_max ?? ""}]`);
-  }
-  const ranges = rangesOf(rule);
-  parts.push(ranges.length ? ranges.map(([s, e]) => `${s}~${e}`).join("、") : "全天默认");
-  return parts.join(" · ");
-}
-
-function DailyTimeSelect({ value, onValueChange, label }: { value?: string; onValueChange: (value: string) => void; label: string }) {
-  const hours = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
-  return <Popover>
-    <PopoverTrigger asChild>
-      <Button type="button" variant="outline" className="h-8 justify-between text-xs"><span>{value || label}</span></Button>
-    </PopoverTrigger>
-    <PopoverContent className="w-56 p-2" align="start">
-      <Button type="button" variant="ghost" className="h-8 w-full justify-start text-xs" onClick={() => onValueChange("")}>全天</Button>
-      <div className="grid grid-cols-4 gap-1">
-        {hours.map((time) => <Button key={time} type="button" size="sm" variant={value === time ? "secondary" : "ghost"} className="h-7 px-1 font-mono text-xs" onClick={() => onValueChange(time)}>{time}</Button>)}
-      </div>
-    </PopoverContent>
-  </Popover>;
-}
-
-function DailyRangesEditor({ ranges, onChange }: { ranges: [string, string][]; onChange: (ranges: [string, string][]) => void }) {
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [open, setOpen] = useState(false);
-  const add = () => {
-    const next = [...ranges, [start || "00:00", end || "24:00"] as [string, string]];
-    next.sort((a, b) => a[0].localeCompare(b[0]));
-    onChange(next);
-    setStart("");
-    setEnd("");
-    setOpen(false);
-  };
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-[11px] text-muted-foreground">每日时段（不选 = 全天默认，其余时间用此价）</Label>
-      <div className="flex flex-wrap items-center gap-1">
-        {ranges.map(([s, e], i) => (
-          <span key={`${s}-${e}-${i}`} className="inline-flex items-center gap-1 rounded border px-1.5 font-mono text-[11px]">
-            {s}~{e}
-            <button
-              type="button"
-              className="text-muted-foreground hover:text-pallas-foreground"
-              aria-label={`删除时段 ${s}~${e}`}
-              onClick={() => onChange(ranges.filter((_, idx) => idx !== i))}
-            >
-              ×
-            </button>
-          </span>
-        ))}
-        <Popover open={open} onOpenChange={setOpen}>
-          <PopoverTrigger asChild>
-            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5 text-[11px]">
-              {ranges.length ? "添加时段" : "选择时段"}
-            </Button>
-          </PopoverTrigger>
-          <PopoverContent className="w-80 space-y-2 p-2" align="start">
-            <div className="grid grid-cols-2 gap-2">
-              <DailyTimeSelect label="开始" value={start} onValueChange={setStart} />
-              <DailyTimeSelect label="结束" value={end} onValueChange={setEnd} />
-            </div>
-            <Button type="button" size="sm" className="h-7 w-full text-xs" onClick={add}>添加时段</Button>
-          </PopoverContent>
-        </Popover>
-      </div>
-    </div>
-  );
-}
 
 export default function LlmProvidersForm({ workspaceNavigation = false }: { workspaceNavigation?: boolean }) {
   const qc = useQueryClient();
@@ -1526,15 +1338,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     });
   }
 
-  function renderProviderModelSlot(opts: {
-    providerId: string;
-    model: string;
-    providerAria: string;
-    modelPlaceholder: string;
-    onProviderChange: (providerId: string) => void;
-    onModelChange: (model: string) => void;
-    requiredCapability?: LlmProviderCapability;
-  }) {
+  function renderProviderModelSlot(opts: ProviderModelSlotOptions) {
     const requiredCapability = opts.requiredCapability;
     const eligibleProviders = requiredCapability
       ? doc.providers.filter((provider) => provider.capabilities?.includes(requiredCapability))
@@ -2762,198 +2566,19 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               ]} />
           ) : null}
           {tab === "tasks" ? (
-            <div className="space-y-4">
-              {providerIds.length === 0 ? (
-                <div className="flex items-start gap-3 rounded-[var(--radius-control,8px)] border border-destructive/40 bg-destructive/5 p-4">
-                  <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
-                  <div className="min-w-0 space-y-2">
-                    <p className="text-sm font-medium text-destructive">暂无可用提供方</p>
-                    <p className="text-xs text-destructive/80">请先添加模型提供方，再进行任务编排</p>
-                    <Button type="button" size="sm" variant="outline" icon={Plus} onClick={() => setTab("upstream")}>
-                      前往提供方
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <Tabs value={tasksViewMode} onValueChange={(value) => setTasksViewMode(value as TasksViewMode)}>
-                  <TabsList aria-label="任务编排视图" className="llm-task-view-tabs seg-tabs--accent">
-                    <TabsTrigger value="overview">任务分工</TabsTrigger>
-                    <TabsTrigger value="tiers">高低档</TabsTrigger>
-                    <TabsTrigger value="all">逐任务</TabsTrigger>
-                  </TabsList>
-                  <TabsContent value="overview" className="mt-4">
-                    <TaskRoutingOverview
-                      rows={routingOverview}
-                      draft={dirty || localDirty}
-                      renderEditor={(task) => renderRoutableTaskCard(task, "border-0 p-0", true)}
-                    />
-                  </TabsContent>
-                  <TabsContent value="tiers" className="mt-4">
-                  <p className="mb-3 text-xs text-muted-foreground">改档会同步组内任务；视觉选图单独配置</p>
-                  <TierPairCards
-                    high={
-                      <TierCard
-                        kind="high"
-                        title="高级任务"
-                        description="对话、酒后聊天"
-                        primaryInvalid={!taskTiers.high.primary.providerId}
-                        primary={renderProviderModelSlot({
-                          providerId: taskTiers.high.primary.providerId,
-                          model: taskTiers.high.primary.model,
-                          providerAria: "高级任务主提供方",
-                          modelPlaceholder: "任务模型（可空）",
-                          onProviderChange: (providerId) => updateTaskSlot("high", "primary", { providerId }),
-                          onModelChange: (model) => updateTaskSlot("high", "primary", { model }),
-                        })}
-                        backup={renderProviderModelSlot({
-                          providerId: taskTiers.high.backup.providerId,
-                          model: taskTiers.high.backup.model,
-                          providerAria: "高级任务备用提供方",
-                          modelPlaceholder: "备用模型（可空）",
-                          onProviderChange: (providerId) => updateTaskSlot("high", "backup", { providerId }),
-                          onModelChange: (model) => updateTaskSlot("high", "backup", { model }),
-                        })}
-                      />
-                    }
-                    low={
-                      <TierCard
-                        kind="low"
-                        title="低级任务"
-                        description="群情感与续聊决策"
-                        primaryInvalid={!taskTiers.low.primary.providerId}
-                        primary={renderProviderModelSlot({
-                          providerId: taskTiers.low.primary.providerId,
-                          model: taskTiers.low.primary.model,
-                          providerAria: "低级任务主提供方",
-                          modelPlaceholder: "任务模型（可空）",
-                          onProviderChange: (providerId) => updateTaskSlot("low", "primary", { providerId }),
-                          onModelChange: (model) => updateTaskSlot("low", "primary", { model }),
-                        })}
-                        backup={renderProviderModelSlot({
-                          providerId: taskTiers.low.backup.providerId,
-                          model: taskTiers.low.backup.model,
-                          providerAria: "低级任务备用提供方",
-                          modelPlaceholder: "备用模型（可空）",
-                          onProviderChange: (providerId) => updateTaskSlot("low", "backup", { providerId }),
-                          onModelChange: (model) => updateTaskSlot("low", "backup", { model }),
-                        })}
-                      />
-                    }
-                  />
-                  <div className="mt-4">{renderRoutableTaskCard("sticker_vision")}</div>
-                  </TabsContent>
-                  <TabsContent value="all" className="mt-4">
-                    <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-4 max-sm:grid-cols-1">
-                      {ALL_ROUTABLE_TASKS.map((task) =>
-                        renderRoutableTaskCard(task, task === "sticker_vision" ? "col-span-full" : undefined),
-                      )}
-                    </div>
-                  </TabsContent>
-                </Tabs>
-              )}
-            </div>
+            <ProviderTaskRoutingPanel hasProviders={providerIds.length > 0} onManageProviders={() => setTab("upstream")}
+              tasksViewMode={tasksViewMode} setTasksViewMode={setTasksViewMode} routingOverview={routingOverview}
+              draft={dirty || localDirty} taskTiers={taskTiers} renderRoutableTaskCard={renderRoutableTaskCard}
+              renderProviderModelSlot={renderProviderModelSlot} updateTaskSlot={updateTaskSlot} />
           ) : null}
 
           {tab === "runtime" ? <AiModelAdminPanel embedded /> : null}
 
           {tab === "routing" ? (
-            <div className="space-y-4">
-              {!localDoc.local_multi_model_enabled ? (
-                <AiConfigField label={ollamaPane ? "默认模型" : "默认 Ollama 模型"} description="关闭多模型时统一使用此模型">
-                  <AiModelSelect
-                    value={localDoc.llm_model || ""}
-                    options={ollamaModels}
-                    onValueChange={(value) => setLocalDoc((d) => ({ ...d, llm_model: value }))}
-                  />
-                </AiConfigField>
-              ) : (
-                <TierPairCards
-                  high={
-                    <TierCard
-                      kind="high"
-                      title="重负载模型"
-                      description="复杂推理、识图"
-                      primaryLabel="复杂档"
-                      backupLabel="视觉档"
-                      backupDescription="留空则共用复杂档"
-                      primaryInvalid={!localTiers.high.primary}
-                      primary={
-                        <AiModelSelect
-                          value={localTiers.high.primary}
-                          options={ollamaModels}
-                          placeholder="选择复杂档模型"
-                          onValueChange={(primary) =>
-                            patchLocalTiers((prev) => ({
-                              ...prev,
-                              high: { ...prev.high, primary },
-                            }))
-                          }
-                        />
-                      }
-                      backup={
-                        <AiModelSelect
-                          value={localTiers.high.backup}
-                          options={ollamaModels}
-                          placeholder="可选，默认与复杂相同"
-                          onValueChange={(backup) =>
-                            patchLocalTiers((prev) => ({
-                              ...prev,
-                              high: { ...prev.high, backup },
-                            }))
-                          }
-                        />
-                      }
-                    />
-                  }
-                  low={
-                    <TierCard
-                      kind="low"
-                      title="轻负载模型"
-                      description="日常对话、快速响应"
-                      primaryLabel="中等档"
-                      backupLabel="简单档"
-                      backupDescription="留空则共用中等档"
-                      primaryInvalid={!localTiers.low.primary}
-                      primary={
-                        <AiModelSelect
-                          value={localTiers.low.primary}
-                          options={ollamaModels}
-                          placeholder="选择中等档模型"
-                          onValueChange={(primary) =>
-                            patchLocalTiers((prev) => ({
-                              ...prev,
-                              low: { ...prev.low, primary },
-                            }))
-                          }
-                        />
-                      }
-                      backup={
-                        <AiModelSelect
-                          value={localTiers.low.backup}
-                          options={ollamaModels}
-                          placeholder="可选，默认与中等相同"
-                          onValueChange={(backup) =>
-                            patchLocalTiers((prev) => ({
-                              ...prev,
-                              low: { ...prev.low, backup },
-                            }))
-                          }
-                        />
-                      }
-                    />
-                  }
-                />
-              )}
-              {workspaceNavigation ? (
-                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
-                  {localDirty ? <Badge variant="warn" className="mr-auto">未保存</Badge> : null}
-                  <Button type="button" size="sm" icon={Save} iconMotion="scale" disabled={!localDirty || localSaving}
-                    aria-label="保存 Ollama 分档" onClick={() => void saveLocal()}>
-                    {localSaving ? "保存中…" : "保存"}
-                  </Button>
-                </div>
-              ) : localDirty ? <Badge variant="warn">Ollama 分档未保存</Badge> : null}
-            </div>
+            <OllamaRoutingPanel localDoc={localDoc} localTiers={localTiers} ollamaModels={ollamaModels}
+              ollamaPane={ollamaPane} workspaceNavigation={workspaceNavigation} localDirty={localDirty}
+              localSaving={localSaving} onSave={() => void saveLocal()} patchLocalTiers={patchLocalTiers}
+              onDefaultModelChange={(value) => setLocalDoc((d) => ({ ...d, llm_model: value }))} />
           ) : null}
         </AiConfigSectionCard>
         </div>
