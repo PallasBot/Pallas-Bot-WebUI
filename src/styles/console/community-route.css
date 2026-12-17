@@ -31,10 +31,10 @@
     justify-content: center;
   }
 }
-.community-page {
+.community-page.console-hub-page {
   display: flex;
   flex-direction: column;
-  gap: var(--hub-page-gap, 18px);
+  gap: 0.75rem;
   min-width: 0;
 }
 
@@ -72,9 +72,11 @@
 }
 .community-page__panel {
   min-width: 0;
+  /* Section/federation stacks already provide their own gap. */
+  margin-bottom: 0;
 }
-.community-page__alert.console-hint {
-  margin-bottom: 14px;
+.community-page > .community-page__alert {
+  margin-bottom: 0;
 }
 .community-page__alert-probe-btn {
   vertical-align: baseline;
