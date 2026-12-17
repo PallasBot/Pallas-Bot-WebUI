@@ -148,23 +148,27 @@ html :where(
 }
 
 
-/* Mouse-only micro feedback: move the icon, not the target or its neighbours.
-   BtnIco keeps its existing action-specific motion and the loading spinner stays independent. */
+/* A fine pointer nudges actionable controls up; release, mouseout and press return
+   to the resting position. Sidebar icons retain their own subtler motion. */
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  :is(.console-action, .ui-btn) > svg.lucide:not(.ui-btn__ico, [class*="animate-"], [class*="group-hover:"]),
+  :is(button.console-action, a.console-action, button.ui-btn) {
+    transition-property: background, border-color, box-shadow, color, transform, scale, translate;
+    transition-duration: 150ms;
+  }
+
+  :is(button.console-action, a.console-action, button.ui-btn):hover:not(
+    :disabled, :active, [aria-disabled="true"], [aria-busy="true"],
+    [role="tab"], [role="switch"], .seg-tabs--routes > *, .shell__nav-link
+  ) {
+    translate: 0 -1px;
+  }
+
   :is(.shell__nav-link, .shell__nav-group-toggle) .shell__nav-ico {
     transition: translate 150ms ease-out;
   }
 
-  :is(.console-action, .ui-btn):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])
-    > svg.lucide:not(.ui-btn__ico, [class*="animate-"], [class*="group-hover:"]),
   :is(.shell__nav-link, .shell__nav-group-toggle):hover .shell__nav-ico {
     translate: 0 -1px;
-  }
-
-  :is(.console-action, .ui-btn):active:not(:disabled, [aria-disabled="true"], [aria-busy="true"])
-    > svg.lucide:not(.ui-btn__ico, [class*="animate-"], [class*="group-hover:"]) {
-    translate: 0 0;
   }
 }
 
@@ -262,12 +266,14 @@ html[data-layout="hub"][data-surface] .seg-tabs--routes > a[aria-current]:focus-
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]) {
-    transition: background-color 150ms ease-out, color 150ms ease-out;
+    transition: background-color 150ms ease-out, color 150ms ease-out, translate 150ms ease-out;
   }
-  :is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]) svg.lucide {
-    transition: translate 150ms ease-out;
-  }
-  :is(.ui-tab-trigger:not(:disabled), .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]:not(:disabled)):hover svg.lucide {
+
+  /* The selected fill remains attached to its track. */
+  .ui-tab-trigger:hover:not([data-state="active"], :active, :disabled, [aria-disabled="true"]),
+  .seg-tabs--routes > :is(a:not([aria-current]), button[aria-pressed="false"]):hover:not(
+    :active, :disabled, [aria-disabled="true"], [aria-busy="true"]
+  ) {
     translate: 0 -1px;
   }
 }
