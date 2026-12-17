@@ -26,7 +26,7 @@ function setup(search: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/ai/config/dialogue?panel=memory&scene=group_chat${search}`]}>
+      <MemoryRouter initialEntries={[`/ai/memory?view=settings&scene=group_chat${search}`]}>
         <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
       </MemoryRouter>
     </QueryClientProvider>,

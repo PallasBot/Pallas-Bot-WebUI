@@ -28,18 +28,19 @@ const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
 const People = lazy(() => import("./governance/GovernancePeopleTab"));
 const Memory = lazy(() => import("./governance/GovernanceMemoryTab"));
 const Timeline = lazy(() => import("./governance/MemoryTimelineTab"));
+const Settings = lazy(() => import("./governance/MemorySettingsTab"));
 
 const VIEW_ICONS: Record<string, LucideIcon> = {
   records: MessageSquare,
   timeline: Clock3,
   people: Heart,
   preferences: SlidersHorizontal,
+  settings: Settings2,
 };
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
   graph: GitBranch,
   maintenance: Wrench,
-  settings: Settings2,
 };
 
 export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory" }) {
@@ -49,12 +50,6 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
   const memoryView = memoryViewFromSearch(location.search);
   const activeView = MEMORY_VIEWS.find((item) => item.id === memoryView);
   const toolValue = memoryView === "graph" || memoryView === "maintenance" ? memoryView : "";
-  const settingsSearch = new URLSearchParams({ panel: "memory" });
-  const currentSearch = new URLSearchParams(location.search);
-  for (const key of ["bot", "group"]) {
-    const value = currentSearch.get(key);
-    if (value) settingsSearch.set(key, value);
-  }
   const Icon = learning ? GraduationCap : Brain;
   return (
     <AiGovernanceScope>
@@ -112,10 +107,6 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
               <Select
                 value={toolValue}
                 onValueChange={(value) => {
-                  if (value === "settings") {
-                    navigate(`/ai/config/dialogue?${settingsSearch.toString()}`);
-                    return;
-                  }
                   const target = MEMORY_ACTIONS.find((item) => item.id === value);
                   if (target) navigate(aiWorkspaceLink(target.to, location.pathname, location.search));
                 }}
@@ -132,16 +123,13 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
                       </SelectItem>
                     );
                   })}
-                  <SelectItem value="settings">
-                    <ChromeOptionLabel icon={TOOL_ICONS.settings}>向量设置</ChromeOptionLabel>
-                  </SelectItem>
                 </SelectContent>
               </Select>
             </ChromeField>
           </ChromeTools>
         ) : null}
         <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
-          {learning ? <Learning /> : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
+          {learning ? <Learning /> : memoryView === "settings" ? <Settings /> : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
       </div>
     </AiGovernanceScope>

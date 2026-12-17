@@ -24,7 +24,7 @@ function DialogueRoute() {
     <>
       <LocationOutput />
       <Link to="?panel=session&focus=field">keep this panel</Link>
-      <Link to="?panel=memory">leave session panel</Link>
+      <Link to="?panel=arknights">leave session panel</Link>
       {isSearch ? (
         <AiLlmFieldPanel
           icon={Search}
@@ -98,7 +98,7 @@ it("allows same-panel query changes but confirms leaving a dirty query subpanel"
   await user.click(screen.getByRole("checkbox", { name: "启用会话" }));
   await user.click(screen.getByRole("link", { name: "leave session panel" }));
   await user.click(await screen.findByRole("button", { name: "离开页面" }));
-  await waitFor(() => expect(router.state.location.search).toBe("?panel=memory"));
+  await waitFor(() => expect(router.state.location.search).toBe("?panel=arknights"));
 });
 
 it("shows the returned runtime status for the session config helper", async () => {

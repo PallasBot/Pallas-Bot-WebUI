@@ -44,7 +44,6 @@ const PROVIDER_NAV: ReadonlyArray<{ id: AiProviderPanel; label: string }> = [
 const DIALOGUE_NAV: ReadonlyArray<{ id: AiDialoguePanel; label: string }> = [
   { id: "form", label: "接话策略" },
   { id: "session", label: "会话设置" },
-  { id: "memory", label: "记忆设置" },
 ];
 const KNOWLEDGE_NAV: ReadonlyArray<{ id: AiDialoguePanel; label: string }> = [
   { id: "arknights", label: "方舟知识库" },

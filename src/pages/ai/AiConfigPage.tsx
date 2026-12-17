@@ -81,6 +81,15 @@ export default function AiConfigPage() {
   if (section === "dialogue" && rawPanel === "budget") {
     return <Navigate to={aiConfigSectionPath("budget")} replace />;
   }
+  if (section === "dialogue" && rawPanel === "memory") {
+    const next = new URLSearchParams({ view: "settings" });
+    const current = new URLSearchParams(location.search);
+    for (const key of ["bot", "group", "scene"]) {
+      const value = current.get(key);
+      if (value) next.set(key, value);
+    }
+    return <Navigate to={`/ai/memory?${next.toString()}`} replace />;
+  }
   if (section === "media") {
     const params = new URLSearchParams(location.search);
     if (!params.has("panel") && legacyPanel) params.set("panel", legacyPanel);

@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, Brain, ClipboardList, FileCode2, Library, MessagesSquare, Search, Wrench, type LucideIcon,
+  BookOpen, ClipboardList, FileCode2, Library, MessagesSquare, Search, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fetchCommonConfig, fetchConversationKernelKnowledgeSources, fetchLlmToolsCatalog } from "@/api/console";
 import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
@@ -17,8 +17,6 @@ import AiToolsWorkspace from "./AiToolsWorkspace";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
-import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
-import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 
 type ContentPanel = Exclude<AiDialoguePanel, "raw">;
@@ -36,12 +34,6 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
     label: "会话",
     icon: MessagesSquare,
     lead: "能不能连续聊、记多少句、旁听群消息、过期与长聊摘要。",
-  },
-  {
-    value: "memory",
-    label: "记忆",
-    icon: Brain,
-    lead: "「记住：」怎么检索、每群存多少、是否自动沉淀与抽关系。",
   },
   { value: "arknights", label: "方舟知识库", icon: BookOpen, lead: "明日方舟相关知识的检索与注入。" },
   { value: "sources", label: "语料源", icon: Library, lead: "当前已登记、可供接话选用的语料来源。" },
@@ -106,7 +98,6 @@ export default function AiConfigDialogueSection() {
   const llmUi = llmUiQ.data?.llm_ui;
   const uiPanel = (id: string) => llmUi?.panels?.find((panel) => panel.id === id);
   const sessionPanel = uiPanel("session");
-  const memoryPanel = uiPanel("memory");
   const searchPanel = uiPanel("search");
 
   const sourcesQ = useQuery({
@@ -138,9 +129,7 @@ export default function AiConfigDialogueSection() {
           : "保存对话配置"
         : contentPanel === "session"
           ? "保存会话设置"
-          : contentPanel === "memory"
-            ? "保存记忆设置"
-            : contentPanel === "search" ? "保存搜索设置" : "保存配置";
+          : contentPanel === "search" ? "保存搜索设置" : "保存配置";
     return (
       <Button
         type="button"
@@ -164,7 +153,7 @@ export default function AiConfigDialogueSection() {
       : SELECT_OPTIONS.find((p) => p.value === contentPanel) || SELECT_OPTIONS[0];
 
   // AiLlmFieldPanel 已有图标段头，外层不重复。
-  const fieldPanelIds = new Set<ContentPanel>(["session", "memory", "search"]);
+  const fieldPanelIds = new Set<ContentPanel>(["session", "search"]);
   const showCardHeader = !fieldPanelIds.has(contentPanel);
 
   return (
@@ -206,35 +195,6 @@ export default function AiConfigDialogueSection() {
         ) : (
           <StateBlock loading={llmUiQ.isLoading} error={llmUiQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
         )
-      ) : null}
-      {contentPanel === "memory" ? (
-        <div className="space-y-4">
-          <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
-          {memoryPanel ? (
-            <AiLlmFieldPanel
-              icon={Brain}
-              title={memoryPanel.title}
-              lead={memoryPanel.lead || ""}
-              masterKey={memoryPanel.master_field || undefined}
-              masterLabel={memoryPanel.master_label || undefined}
-              disabledHint={memoryPanel.disabled_hint || undefined}
-              showFieldsWhenMasterOff={Boolean(memoryPanel.show_fields_when_master_off)}
-              detailKeys={memoryPanel.field_names ?? []}
-              fieldGroups={memoryPanel.groups ?? []}
-              fieldGroupLayout="grid"
-              fieldGroupHeading="section"
-              gatewayGroupId={memoryPanel.gateway_group_id || undefined}
-              saveOnlyChanged={Boolean(memoryPanel.save_only_changed)}
-              savedMessage="记忆配置已保存"
-              showApplicationFeedback={Boolean(memoryPanel.show_application_feedback)}
-              inlineSave={false}
-              navigationPanel="memory"
-              onSaveState={onSaveState}
-            />
-          ) : (
-            <StateBlock loading={llmUiQ.isLoading} error={llmUiQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
-          )}
-        </div>
       ) : null}
       {contentPanel === "arknights" ? (
         <CommonConfigForm

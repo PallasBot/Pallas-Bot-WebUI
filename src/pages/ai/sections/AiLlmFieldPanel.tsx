@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Save, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { fetchCommonConfig, putCommonConfig, type PluginConfigField } from "@/api/console";
+import { putLlmMemoryOpsConfig } from "@/api/consoleApi";
 import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
@@ -87,6 +88,7 @@ export default function AiLlmFieldPanel({
   fieldGroupHeading = "plain",
   gatewayGroupId,
   showFieldsWhenMasterOff = false,
+  saveTarget = "llm",
 }: {
   icon: LucideIcon;
   title: string;
@@ -108,6 +110,7 @@ export default function AiLlmFieldPanel({
   fieldGroupHeading?: "plain" | "section";
   gatewayGroupId?: string;
   showFieldsWhenMasterOff?: boolean;
+  saveTarget?: "llm" | "memory";
 }) {
   const qc = useQueryClient();
   const groupPrefix = useId();
@@ -230,7 +233,8 @@ export default function AiLlmFieldPanel({
       const fields = previous
         ? allFields.filter((field) => snapshot[field.name] !== previous[field.name])
         : allFields;
-      return putCommonConfig("llm", collectFieldValues(fields, snapshot));
+      const values = collectFieldValues(fields, snapshot);
+      return saveTarget === "memory" ? putLlmMemoryOpsConfig(values) : putCommonConfig("llm", values);
     },
     onMutate: () => {
       setSaveFeedback(null);

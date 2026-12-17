@@ -3,6 +3,7 @@ export const MEMORY_VIEWS = [
   { id: "timeline", label: "记忆流", to: "/ai/memory?view=timeline" },
   { id: "people", label: "人物与关系", to: "/ai/memory?view=people" },
   { id: "preferences", label: "对话约束与回顾", to: "/ai/memory?view=preferences" },
+  { id: "settings", label: "记忆设置", to: "/ai/memory?view=settings" },
 ] as const;
 
 export const MEMORY_ACTIONS = [
@@ -38,7 +39,7 @@ const PANEL_VIEW = {
 } as const;
 
 export type MemoryPanel = keyof typeof PANEL_VIEW;
-export type MemoryView = (typeof PANEL_VIEW)[MemoryPanel] | "people";
+export type MemoryView = (typeof PANEL_VIEW)[MemoryPanel] | "people" | "settings";
 
 export function memoryPanelFromSearch(params: URLSearchParams): MemoryPanel {
   const panel = params.get("panel");
@@ -55,6 +56,7 @@ export function memoryPanelFromSearch(params: URLSearchParams): MemoryPanel {
 
 export function memoryViewFromSearch(search: string | URLSearchParams): MemoryView {
   const params = new URLSearchParams(search);
+  if (params.get("view") === "settings") return "settings";
   if (params.get("view") === "people") return "people";
   if (params.get("view") === "timeline") return "timeline";
   return PANEL_VIEW[memoryPanelFromSearch(params)];
