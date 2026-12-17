@@ -505,12 +505,14 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute("/ai/sticker-labels");
 
-    await user.click(await screen.findByRole("button", { name: "重新排队过期标签" }));
+    await user.click(await screen.findByRole("button", { name: "全局重新排队过期标签" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "requeue" },
     ));
 
-    await user.click(await screen.findByRole("button", { name: "暂停按需标注" }));
+    const pause = await screen.findByRole("button", { name: "暂停按需标注" });
+    await waitFor(() => expect((pause as HTMLButtonElement).disabled).toBe(false));
+    await user.click(pause);
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "pause", paused: true },
     ));
