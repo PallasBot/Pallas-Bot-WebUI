@@ -1,8 +1,10 @@
+import ConfigSwitchRows, { isSwitchField } from "@/components/config/ConfigSwitchRows";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
 import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
 import type { PluginConfigField } from "@/api/console";
 import type { PluginConfigFieldGroup } from "@/api/pallasTypes";
 import { buildDynamicConfigGroups } from "@/utils/dynamicConfigPanelModel";
+import { isWideConfigField } from "@/utils/pluginConfigFieldModel";
 
 export default function DynamicConfigPanel({
   fields,
@@ -47,24 +49,37 @@ export default function DynamicConfigPanel({
 
   return (
     <div className={groups.length > 1 ? "space-y-5" : "space-y-4"}>
-      {groups.map((group) => (
-        <PluginConfigFormSection
-          key={group.id}
-          title={groupTitles?.[group.id] ?? groupTitles?.[group.title] ?? group.title}
-          subtitle={groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
-          defaultOpen={defaultOpen && !group.advanced}
-          sectionHeading={groups.length > 1}
-        >
-          {group.fields.map((f) => (
-            <PluginConfigFieldShell
-              key={f.name}
-              field={f}
-              modelValue={fieldValues[f.name] ?? ""}
-              onValueChange={(v) => onFieldChange(f.name, v)}
-            />
-          ))}
-        </PluginConfigFormSection>
-      ))}
+      {groups.map((group) => {
+        const allSwitch = group.fields.length > 0 && group.fields.every(isSwitchField);
+        return (
+          <PluginConfigFormSection
+            key={group.id}
+            title={groupTitles?.[group.id] ?? groupTitles?.[group.title] ?? group.title}
+            subtitle={groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
+            defaultOpen={defaultOpen && !group.advanced}
+            sectionHeading={groups.length > 1}
+            grid={!allSwitch}
+          >
+            {allSwitch ? (
+              <ConfigSwitchRows
+                fields={group.fields}
+                fieldValues={fieldValues}
+                onValueChange={onFieldChange}
+              />
+            ) : (
+              group.fields.map((f) => (
+                <div key={f.name} className={isWideConfigField(f) ? "col-span-full min-w-0" : "min-w-0"}>
+                  <PluginConfigFieldShell
+                    field={f}
+                    modelValue={fieldValues[f.name] ?? ""}
+                    onValueChange={(v) => onFieldChange(f.name, v)}
+                  />
+                </div>
+              ))
+            )}
+          </PluginConfigFormSection>
+        );
+      })}
     </div>
   );
 }

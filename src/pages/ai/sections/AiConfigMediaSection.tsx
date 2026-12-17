@@ -5,27 +5,19 @@ import "@/styles/console/ai-hub.css";
 import {
   AlignHorizontalSpaceAround,
   ArrowRight,
-  AudioLines,
-  Cloud,
   Download,
-  HardDrive,
-  Layers,
   LogOut,
   ListPlus,
   Mail,
-  Music2,
   Package,
-  Palette,
   Play,
   RotateCw,
   Save,
-  Server,
   Settings,
   ShieldCheck,
   Square,
   Trash2,
   Unplug,
-  type LucideIcon,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -41,15 +33,14 @@ import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext
 import AiConfigField from "@/components/ai/AiConfigField";
 import AiJobProgressBlock from "@/components/ai/AiJobProgressBlock";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
-import AiConfigSectionCard from "@/components/ai/AiConfigSectionCard";
 import MediaServiceOverview from "@/pages/media/MediaServiceOverview";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
-import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
-import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import ConsoleHint from "@/components/ConsoleHint";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
+import { ConfigToggleRow } from "@/components/config/ConfigSwitchRows";
+import { ChipSelectGroup } from "@/components/ui/chip-select-group";
 import { ensureStringMapSpeakerGroup } from "@/components/config/StringMapField";
 import PluginConfigWorkspace, {
   type PluginConfigWorkspaceHandle,
@@ -60,8 +51,6 @@ import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { AI_ENTRY_PLUGIN_CONFIG_CHECK } from "@/config/aiEntrySemantics";
 import { AI_NCM_DEFAULTS } from "@/config/aiConstants";
 import { clearActiveJob, getActiveJob, setActiveJob } from "@/utils/activeJobSession";
@@ -79,6 +68,12 @@ import {
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { PALLAS_BOT_DOC } from "@/utils/pallasExternalLinks";
 import { buildSvcBackendSelectOptions } from "@/utils/svcBackendOptions";
+import {
+  MEDIA_PANEL_BY_ID,
+  MEDIA_PANEL_ITEMS,
+  normalizeMediaPanel,
+  type MediaPanelId,
+} from "@/config/mediaPanels";
 
 function notifyOk(message: string) {
   pushConsoleToast(message, "ok");
@@ -90,25 +85,14 @@ function notifyErr(message: string) {
 
 
 /** URL / 内部 panel；connection、runtime 为旧深链别名，归一到 service；draw-raw → draw。 */
-type Panel = "service" | "connection" | "runtime" | "assets" | "sing" | "tts" | "draw" | "ncm";
-type SelectPanel = "service" | "assets" | "sing" | "tts" | "draw" | "ncm";
+type Panel = MediaPanelId | "connection" | "runtime";
 
-const SELECT_OPTIONS: Array<{ value: SelectPanel; label: string; icon: LucideIcon; lead: string }> = [
-  { value: "service", label: "媒体服务", icon: Server, lead: "安装、启停与连接。" },
-  { value: "assets", label: "媒体资产", icon: HardDrive, lead: "下载和管理模型、音色及素材。" },
-  { value: "sing", label: "唱歌", icon: Music2, lead: "默认音色与音频映射。" },
-  { value: "tts", label: "牛牛说", icon: AudioLines, lead: "音色、合成语种与翻译。" },
-  { value: "draw", label: "画画", icon: Palette, lead: "画画网关与插件设置。" },
-  { value: "ncm", label: "点歌", icon: Cloud, lead: "网易云账号与登录。" },
-];
-
-const SELECT_OPTION_GROUPS: Array<{ label: string; values: SelectPanel[] }> = [
-  { label: "服务", values: ["service"] },
-  { label: "模型与素材", values: ["assets"] },
-  { label: "功能设置", values: ["sing", "tts", "draw", "ncm"] },
-];
-
-const SELECT_BY_VALUE = new Map(SELECT_OPTIONS.map((item) => [item.value, item]));
+const MEDIA_OVERVIEW_ITEMS = MEDIA_PANEL_ITEMS.map((item) => ({
+  value: item.id,
+  label: item.label,
+  icon: item.icon,
+  lead: item.lead,
+}));
 
 /** GPT-SoVITS v2 语种；合成语种 / 提示语种共用。 */
 const TTS_LANG_OPTIONS = [
@@ -144,11 +128,6 @@ function PluginConfigElsewhereHint({
     </p>
   );
 }
-const PANEL_SET = new Set<string>([
-  ...SELECT_OPTIONS.map((item) => item.value),
-  "connection",
-  "runtime",
-]);
 /** 本页即媒体服务；bootstrap 固定媒体栈，开关仅 GPU / 是否自启。 */
 const INSTALL_SWITCHES = [
   {
@@ -162,13 +141,6 @@ const INSTALL_SWITCHES = [
     key: "noStart" as const,
   },
 ] as const;
-
-function normalizeMediaPanel(raw: string): Panel {
-  if (raw === "connection" || raw === "runtime") return "service";
-  if (raw === "draw-raw") return "draw";
-  if (PANEL_SET.has(raw)) return raw as Panel;
-  return "service";
-}
 
 function shouldBlockMediaWorkspaceNavigation(
   workspacePanel: "sing" | "draw",
@@ -188,7 +160,7 @@ export default function AiConfigMediaSection() {
   const [params, setParams] = useSearchParams();
   const rawPanel = params.get("panel") || "";
   const panel = normalizeMediaPanel(rawPanel);
-  const setPanel = (next: Panel) => {
+  const setPanel = (next: Panel | MediaPanelId) => {
     preserveShellMainScroll(() => {
       setParams((prev) => {
         const nextParams = new URLSearchParams(prev);
@@ -871,7 +843,7 @@ export default function AiConfigMediaSection() {
         .filter((row): row is { value: string; label: string; description: string } => Boolean(row)),
     [ttsQ.data],
   );
-  const contentPanel: SelectPanel = panel as SelectPanel;
+  const contentPanel: MediaPanelId = panel;
   const drawWorkspaceRef = useRef<PluginConfigWorkspaceHandle>(null);
   const singWorkspaceRef = useRef<PluginConfigWorkspaceHandle>(null);
   const singMappingSectionRef = useRef<HTMLDivElement>(null);
@@ -935,33 +907,6 @@ export default function AiConfigMediaSection() {
     () => onPluginStatusChange(setSingPluginStatus),
     [onPluginStatusChange],
   );
-
-  const chromeMiddle = useMemo(() => (
-    <ChromeField label="分区" icon={Layers}>
-      <Select
-        value={contentPanel}
-        onValueChange={(value) => setPanel(value as SelectPanel)}
-      >
-        <SelectTrigger className={CHROME_SELECT_TRIGGER}><SelectValue /></SelectTrigger>
-        <SelectContent align="start">
-          {SELECT_OPTION_GROUPS.map((group) => (
-            <SelectGroup key={group.label}>
-              <SelectLabel>{group.label}</SelectLabel>
-              {group.values.map((value) => {
-                const item = SELECT_BY_VALUE.get(value);
-                if (!item) return null;
-                return (
-                  <SelectItem key={item.value} value={item.value}>
-                    <ChromeOptionLabel icon={item.icon}>{item.label}</ChromeOptionLabel>
-                  </SelectItem>
-                );
-              })}
-            </SelectGroup>
-          ))}
-        </SelectContent>
-      </Select>
-    </ChromeField>
-  ), [contentPanel]);
 
   const chromeTrailing = useMemo(() => {
     if (contentPanel === "sing") {
@@ -1053,19 +998,9 @@ export default function AiConfigMediaSection() {
     ttsMut.isPending,
   ]);
 
-  useRegisterAiConfigChrome({ middle: chromeMiddle, trailing: chromeTrailing, onRefresh: invalidate });
+  useRegisterAiConfigChrome({ trailing: chromeTrailing, onRefresh: invalidate });
 
-  const panelMeta =
-    contentPanel === "draw"
-      ? {
-          label: "画画",
-          icon: Palette,
-          lead: SELECT_OPTIONS.find((item) => item.value === "draw")?.lead || "",
-        }
-      : (() => {
-          const found = SELECT_OPTIONS.find((item) => item.value === contentPanel) || SELECT_OPTIONS[0];
-          return { label: found.label, icon: found.icon, lead: found.lead };
-        })();
+  const panelMeta = MEDIA_PANEL_BY_ID.get(contentPanel) ?? MEDIA_PANEL_ITEMS[0];
 
   const serviceLoading = aiCfgQ.isLoading || runtimeQ.isLoading || installQ.isLoading;
   const serviceError = aiCfgQ.error || runtimeQ.error || installQ.error;
@@ -1201,7 +1136,7 @@ export default function AiConfigMediaSection() {
     </div>
   );
 
-  return <><AiConfigSectionCard contentClassName="space-y-4">
+  return <><div className="space-y-5">
     <AiSectionHeader
       icon={panelMeta.icon}
       title={panelMeta.label}
@@ -1215,8 +1150,8 @@ export default function AiConfigMediaSection() {
         loading={runtimeQ.isPending}
         error={runtimeQ.isError}
         starting={awaitingRuntimeUp}
-        asset={SELECT_BY_VALUE.get("assets")!}
-        features={SELECT_OPTIONS.filter(({ value }) => value !== "service" && value !== "assets")}
+        asset={MEDIA_OVERVIEW_ITEMS.find((item) => item.value === "assets")!}
+        features={MEDIA_OVERVIEW_ITEMS.filter(({ value }) => value !== "service" && value !== "assets")}
         onChoose={setPanel}
       />
     ) : null}
@@ -1252,24 +1187,18 @@ export default function AiConfigMediaSection() {
             {aiRootPath && <p className="break-all text-xs text-muted-foreground">安装目录：<code>{aiRootPath}</code></p>}
             {localInstallUi ? (
               <>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="min-w-0 divide-y divide-pallas-border/50">
                   {INSTALL_SWITCHES.map((item) => {
                     const state = installSwitchState[item.key];
                     return (
-                      <div
+                      <ConfigToggleRow
                         key={item.key}
-                        className="flex items-center justify-between gap-3 rounded-[var(--radius-control,8px)] border px-3 py-2"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <span className="text-xs">{item.label}</span>
-                          <p className="text-[11px] leading-snug text-muted-foreground">{item.hint}</p>
-                        </div>
-                        <Switch
-                          checked={state.checked}
-                          disabled={!canClone && !canBootstrap}
-                          onCheckedChange={state.set}
-                        />
-                      </div>
+                        title={item.label}
+                        description={item.hint}
+                        checked={state.checked}
+                        disabled={!canClone && !canBootstrap}
+                        onCheckedChange={state.set}
+                      />
                     );
                   })}
                 </div>
@@ -1847,35 +1776,35 @@ export default function AiConfigMediaSection() {
             >
               <StateBlock loading={ttsTranslatorQ.isLoading} error={ttsTranslatorQ.error}>
                 <div className="space-y-3">
-                  <AiConfigField
-                    label="启用中译日"
-                    description={
-                      "开：先把中文译成日文再合成（成功时自动按日语，与上方「合成语种」无关）。"
-                      + "关：直接按「合成语种」念原文。"
-                      + "翻译失败时仍用原文 +「合成语种」，故中文场景建议合成语种保持中文。"
-                    }
-                  >
-                    <div className="flex min-h-9 flex-wrap items-center gap-2">
-                      <Switch checked={ttsTranslateEnable} onCheckedChange={setTtsTranslateEnable} />
-                      {ttsTranslatorQ.data?.source ? (
-                        <span className="text-xs text-muted-foreground">
-                          当前生效：
-                          {ttsTranslatorQ.data.source === "disk" ? "本页已保存" : "安装目录默认配置"}
-                        </span>
-                      ) : null}
-                    </div>
-                  </AiConfigField>
+                  <div className="space-y-1">
+                    <ConfigToggleRow
+                      title="启用中译日"
+                      description={
+                        "开：先把中文译成日文再合成（成功时自动按日语，与上方「合成语种」无关）。"
+                        + "关：直接按「合成语种」念原文。"
+                        + "翻译失败时仍用原文 +「合成语种」，故中文场景建议合成语种保持中文。"
+                      }
+                      checked={ttsTranslateEnable}
+                      onCheckedChange={setTtsTranslateEnable}
+                    />
+                    {ttsTranslatorQ.data?.source ? (
+                      <p className="text-xs text-muted-foreground">
+                        当前生效：
+                        {ttsTranslatorQ.data.source === "disk" ? "本页已保存" : "安装目录默认配置"}
+                      </p>
+                    ) : null}
+                  </div>
                   <div className="grid grid-cols-2 gap-3">
                     <AiConfigField label="翻译服务" description="百度或有道（一般有免费额度）。">
-                      <AiOptionSelect
-                        value={ttsTranslateProvider}
+                      <ChipSelectGroup
+                        ariaLabel="翻译服务"
                         options={[
                           { value: "baidu", label: "百度" },
                           { value: "youdao", label: "有道" },
                         ]}
-                        placeholder="选择服务"
-                        emptyLabel="（未指定）"
-                        onValueChange={setTtsTranslateProvider}
+                        value={[ttsTranslateProvider]}
+                        mode="single"
+                        onValueChange={(next) => setTtsTranslateProvider(next[0] || "baidu")}
                       />
                     </AiConfigField>
                     {ttsTranslateProvider === "youdao" ? (
@@ -2070,5 +1999,5 @@ export default function AiConfigMediaSection() {
       </div>
       )
     ) : null}
-  </AiConfigSectionCard>{confirmDialog}</>;
+  </div>{confirmDialog}</>;
 }

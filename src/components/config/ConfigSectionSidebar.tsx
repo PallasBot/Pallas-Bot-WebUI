@@ -1,25 +1,27 @@
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export type AiConfigNavItem = {
+export type ConfigSectionNavItem = {
   id: string;
   label: string;
   icon: LucideIcon;
   path: string;
 };
 
-export default function AiConfigSidebar({
+export default function ConfigSectionSidebar({
   items,
   activeId,
   onSelect,
+  ariaLabel = "配置分区",
 }: {
-  items: readonly AiConfigNavItem[];
+  items: readonly ConfigSectionNavItem[];
   activeId: string;
-  onSelect: (item: AiConfigNavItem) => void;
+  onSelect: (item: ConfigSectionNavItem) => void;
+  ariaLabel?: string;
 }) {
   return (
     <aside className="w-12 shrink-0 border-r border-pallas-border/60 bg-muted/15 sm:w-56">
-      <nav aria-label="AI 配置分区" className="flex flex-col gap-0.5 p-1.5 sm:p-2">
+      <nav aria-label={ariaLabel} className="flex flex-col gap-0.5 p-1.5 sm:p-2">
         {items.map((item) => {
           const Icon = item.icon;
           const active = item.id === activeId;

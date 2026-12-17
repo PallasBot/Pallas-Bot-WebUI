@@ -93,6 +93,12 @@ export function isBinaryBoolEnum(field: PluginConfigField): boolean {
   return normalized.some((c) => BOOL_TRUE_VALUES.has(c)) && normalized.some((c) => BOOL_FALSE_VALUES.has(c));
 }
 
+export function isChoiceChipEnum(field: PluginConfigField): boolean {
+  if (field.kind !== "enum" || isBinaryBoolEnum(field)) return false;
+  const choices = fieldChoices(field);
+  return choices.length >= 2 && choices.length <= 4;
+}
+
 function isBoolTrueChoice(value: string): boolean {
   return BOOL_TRUE_VALUES.has(String(value).trim().toLowerCase());
 }

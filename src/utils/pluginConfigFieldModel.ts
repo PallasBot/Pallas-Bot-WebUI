@@ -216,3 +216,9 @@ export function idTagsToJsonText(tags: string[]): string {
   }
   return JSON.stringify(nums);
 }
+
+
+/** 在分组网格里独占整行的字段：结构化 JSON 与多行文本。 */
+export function isWideConfigField(field: PluginConfigField): boolean {
+  return field.kind === "json" || (field.kind === "string" && Boolean(field.multiline));
+}

@@ -9,6 +9,7 @@ import StringMapField, { tryParseStringMap } from "@/components/config/StringMap
 import PersonaOutputFirewallField from "@/components/config/PersonaOutputFirewallField";
 import TagsInput from "@/components/config/TagsInput";
 import { ChromeOptionLabel } from "@/components/ChromeField";
+import { ChipSelectGroup } from "@/components/ui/chip-select-group";
 import UiInput from "@/components/ui/UiInput";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,7 @@ import {
   enumChoiceLabel,
   fieldDisplayTitle,
   isBinaryBoolEnum,
+  isChoiceChipEnum,
 } from "@/utils/configFieldDisplay";
 import {
   idTagsFromJsonText,
@@ -78,6 +80,7 @@ export default function ConfigFieldRenderer({
   const usesBotId = isBotIdField(field);
   const usesBoolSwitch = field.kind === "bool" || isBinaryBoolEnum(fieldWithChoices);
   const usesEnumSelect = field.kind === "enum" && choices.length > 0 && !isBinaryBoolEnum(fieldWithChoices);
+  const usesChoiceChips = usesEnumSelect && isChoiceChipEnum(field);
   const usesNumberInput =
     !usesBotId && (field.kind === "int" || field.kind === "float" || field.kind === "number");
   const usesSecretInput = field.kind === "string" && Boolean(field.secret);
@@ -257,7 +260,23 @@ export default function ConfigFieldRenderer({
         </div>
       ) : null}
 
-      {usesEnumSelect ? (
+      {usesChoiceChips ? (
+        <div className="form-field__control w-full" style={{ maxWidth: inputMaxWidth }}>
+          <ChipSelectGroup
+            ariaLabelledBy={labelId}
+            ariaDescribedBy={describedBy}
+            options={choices.map((choice) => ({
+              value: choice,
+              label: enumChoiceLabel(choice, fieldWithChoices),
+            }))}
+            value={modelValue ? [modelValue] : []}
+            mode="single"
+            onValueChange={(next) => onValueChange(next[0] ?? "")}
+          />
+        </div>
+      ) : null}
+
+      {usesEnumSelect && !usesChoiceChips ? (
         <div className="form-field__control w-full" style={{ maxWidth: inputMaxWidth }}>
           <Combobox
             id={controlId}

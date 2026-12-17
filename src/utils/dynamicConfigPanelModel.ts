@@ -77,7 +77,8 @@ export function buildDynamicConfigGroups(
       .map((group) => ({
         id: group.id,
         title: group.title,
-        advanced: group.advanced === true,
+        subtitle: typeof group.description === "string" ? group.description : undefined,
+        advanced: group.advanced === true || group.tier === "advanced",
         fields: fieldsForGroup(group, visible),
       }))
       .filter((group) => group.fields.length);

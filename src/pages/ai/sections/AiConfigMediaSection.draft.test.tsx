@@ -4,9 +4,8 @@ import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, Route, Routes, RouterProvider } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AiConfigChromeProvider, useAiConfigChromeSlots } from "@/components/ai/AiConfigChromeContext";
 import { DraftProtectionProvider } from "@/components/DraftProtection";
-import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
+import MediaPage from "@/pages/media/MediaPage";
 
 const api = vi.hoisted(() => ({
   fetchAiExtensionConfig: vi.fn(),
@@ -64,20 +63,6 @@ vi.mock("@/components/config/DynamicConfigPanel", () => ({
     </>
   ),
 }));
-
-function ChromeSlot() {
-  const { middle } = useAiConfigChromeSlots();
-  return <div data-testid="media-chrome">{middle}</div>;
-}
-
-function MediaPage() {
-  return (
-    <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <ChromeSlot />
-      <AiConfigMediaSection />
-    </AiConfigChromeProvider>
-  );
-}
 
 function renderMedia(initialEntry: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -146,9 +131,8 @@ it("confirms switching away from a dirty sing audio mapping and preserves it on 
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(field.value).toBe('{"speaker-a":"draft.wav"}');
 
-  const panelSelect = within(await screen.findByTestId("media-chrome")).getByRole("combobox");
-  await user.click(panelSelect);
-  await user.click(await screen.findByRole("option", { name: "画画" }));
+  const sidebar = within(await screen.findByRole("navigation", { name: "媒体配置分区" }));
+  await user.click(sidebar.getByRole("button", { name: "画画" }));
 
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
   expect(screen.getAllByRole("alertdialog")).toHaveLength(1);

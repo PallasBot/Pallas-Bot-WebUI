@@ -18,6 +18,8 @@ export function ChipSelectGroup({
   allowEmpty = false,
   showOrderIndex = false,
   ariaLabel,
+  ariaLabelledBy,
+  ariaDescribedBy,
   className,
 }: {
   options: readonly ChipSelectOption[];
@@ -27,6 +29,8 @@ export function ChipSelectGroup({
   allowEmpty?: boolean;
   showOrderIndex?: boolean;
   ariaLabel?: string;
+  ariaLabelledBy?: string;
+  ariaDescribedBy?: string;
   className?: string;
 }) {
   const selected = new Set(value);
@@ -45,7 +49,13 @@ export function ChipSelectGroup({
   };
 
   return (
-    <div className={cn("flex flex-wrap gap-2", className)} role="group" aria-label={ariaLabel}>
+    <div
+      className={cn("flex flex-wrap gap-2", className)}
+      role="group"
+      aria-label={ariaLabel}
+      aria-labelledby={ariaLabelledBy}
+      aria-describedby={ariaDescribedBy}
+    >
       {options.map((option) => {
         const isSelected = selected.has(option.value);
         const orderIndex =

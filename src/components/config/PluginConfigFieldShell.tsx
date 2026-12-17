@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { resolveConfigFieldLayout } from "@/utils/pluginConfigFieldModel";
-import { fieldDisplayTitle, fieldHelpDefaultValue } from "@/utils/configFieldDisplay";
+import { fieldDisplayTitle, fieldHelpDefaultValue, isChoiceChipEnum } from "@/utils/configFieldDisplay";
 import { tryParseStringMap } from "@/components/config/StringMapField";
 
 function fieldKindIcon(kind: string): LucideIcon {
@@ -141,6 +141,7 @@ export default function PluginConfigFieldShell({
   const descriptionId = hasDesc ? `${fieldId}-description` : undefined;
   const usesCompositeControl =
     field.name === "llm_persona_output_firewall" ||
+    isChoiceChipEnum(field) ||
     (field.kind === "json" && tryParseStringMap(modelValue) != null);
   const Icon = fieldKindIcon(field.kind);
 

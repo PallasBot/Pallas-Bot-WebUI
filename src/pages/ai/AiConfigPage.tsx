@@ -29,7 +29,7 @@ import {
 import { AiConfigChromeProvider, useAiConfigChromeSlots } from "@/components/ai/AiConfigChromeContext";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import AiConfigCard from "@/components/ai/AiConfigCard";
-import AiConfigSidebar, { type AiConfigNavItem } from "@/components/ai/AiConfigSidebar";
+import ConfigSectionSidebar, { type ConfigSectionNavItem } from "@/components/config/ConfigSectionSidebar";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import CommonConfigForm from "@/components/CommonConfigForm";
 import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
@@ -47,7 +47,7 @@ import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
-const SECTION_ITEMS: readonly AiConfigNavItem[] = [
+const SECTION_ITEMS: readonly ConfigSectionNavItem[] = [
   { id: "models", label: "模型与任务", icon: Server, path: "/ai/config/provider" },
   { id: "dialogue", label: "对话策略", icon: ListChecks, path: "/ai/config/dialogue" },
   { id: "session", label: "会话与上下文", icon: MessagesSquare, path: "/ai/config/session" },
@@ -206,7 +206,8 @@ export default function AiConfigPage() {
           </section>
 
           <div className="flex min-h-[30rem] overflow-hidden rounded-pallas-lg border bg-card">
-            <AiConfigSidebar
+            <ConfigSectionSidebar
+              ariaLabel="AI 配置分区"
               items={SECTION_ITEMS}
               activeId={activeId}
               onSelect={(item) => navigate(item.path)}

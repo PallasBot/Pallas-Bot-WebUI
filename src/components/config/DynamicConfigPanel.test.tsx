@@ -43,3 +43,54 @@ it("does not style a bare single group as a document subdivision", () => {
   expect(screen.getByRole("heading", { name: "配置项" }).classList.contains("plugin-config-group-card__title")).toBe(true);
   expect(screen.getByRole("textbox", { name: "地址" })).toBeTruthy();
 });
+
+
+it("renders all-switch groups as described switch rows and small enums as choice chips", async () => {
+  const user = userEvent.setup();
+  const onFieldChange = vi.fn();
+  const rowFields: PluginConfigField[] = [
+    {
+      ...field("flag_a", "开关一"),
+      kind: "bool",
+      current: true,
+      default: true,
+      description: "控制第一项功能。",
+    },
+    {
+      ...field("flag_b", "开关二"),
+      kind: "bool",
+      current: false,
+      default: false,
+      description: "控制第二项功能。",
+    },
+    {
+      ...field("mode", "处理方式"),
+      kind: "enum",
+      choices: ["fast", "safe", "auto"],
+      choice_labels: { fast: "快速", safe: "安全", auto: "自动" },
+      current: "auto",
+      default: "auto",
+    },
+  ];
+  renderPanel(
+    <DynamicConfigPanel
+      fields={rowFields}
+      fieldValues={{ flag_a: "true", flag_b: "false", mode: "auto" }}
+      onFieldChange={onFieldChange}
+      fieldGroups={[
+        { id: "switches", title: "开关设置", field_names: ["flag_a", "flag_b"] },
+        { id: "choice", title: "方式", field_names: ["mode"] },
+      ]}
+    />,
+  );
+
+  const switches = screen.getByRole("region", { name: "开关设置" });
+  expect(within(switches).getByRole("checkbox", { name: "开关一" })).toBeTruthy();
+  expect(within(switches).getByText("控制第一项功能。")).toBeTruthy();
+  await user.click(within(switches).getByRole("checkbox", { name: "开关二" }));
+  expect(onFieldChange).toHaveBeenLastCalledWith("flag_b", "true");
+
+  const choice = screen.getByRole("group", { name: "处理方式" });
+  await user.click(within(choice).getByRole("button", { name: "安全" }));
+  expect(onFieldChange).toHaveBeenLastCalledWith("mode", "safe");
+});
