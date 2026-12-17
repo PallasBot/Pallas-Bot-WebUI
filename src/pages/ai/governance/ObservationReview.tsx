@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight, ClipboardCheck } from "lucide-react";
 import { fetchObservations, reviewObservation, type Observation } from "@/api/agentPlatformApi";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -14,13 +16,12 @@ const date = (seconds: number) => new Date(seconds * 1000).toLocaleString();
 const ALL_FILTER = "all";
 
 export function ObservationReview({ bot, group }: { bot: number; group: number }) {
-  const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState(ALL_FILTER);
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(20);
   const qc = useQueryClient();
   const key = ["observations", bot, group];
-  const list = useQuery({ queryKey: key, queryFn: () => fetchObservations(bot, group), enabled: open });
+  const list = useQuery({ queryKey: key, queryFn: () => fetchObservations(bot, group) });
   const mutation = useMutation({
     mutationFn: reviewObservation,
     onSettled: async () => {
@@ -34,23 +35,22 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
     && `${r.content} ${r.user}`.includes(query.trim()));
   const filters = Object.entries({ ...kinds, ...states });
   return (
-    <section className="min-w-0 rounded-pallas-md border p-3 text-sm">
-      <Button
-        type="button"
-        variant="ghost"
-        className="h-auto w-full min-w-0 justify-start gap-2 whitespace-normal p-0 text-left font-medium hover:bg-transparent"
-        aria-expanded={open}
-        onClick={() => setOpen((value) => !value)}
-      >
-        {open ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
-        <span>记忆沉淀 · 群 {group}</span>
-      </Button>
-      {open ? <>
-        <p className="my-2 text-muted-foreground">显示近 30 天更新的观察。黑话由黑话库单独审核。采纳后的内容请在记忆条目或人物档案维护。</p>
+    <Card className="min-w-0" role="region" aria-label="群聊发现">
+      <CardHeader className="gap-1 px-3 pb-2 pt-3 sm:px-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+            <ClipboardCheck className="panel__title-ico size-4 shrink-0" aria-hidden />
+            群聊发现
+          </CardTitle>
+          <span className="text-xs text-muted-foreground">群 {group}</span>
+        </div>
+        <CardDescription>这里是牛牛近 30 天从群聊里提炼的信息，不等于已经记下。点开一条可核对依据。</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-2 px-3 pb-3 text-sm sm:px-4">
         <div className="flex flex-wrap gap-2">
           <div className="min-w-0 basis-44 grow sm:max-w-56">
             <Select value={filter} onValueChange={setFilter}>
-              <SelectTrigger aria-label="筛选观察">
+              <SelectTrigger aria-label="筛选群聊发现">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -63,9 +63,9 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
               </SelectContent>
             </Select>
           </div>
-          <Input className="min-w-0 flex-1 basis-44" aria-label="搜索观察" placeholder="搜索内容或人物 QQ" value={query} onChange={e => setQuery(e.target.value)} />
+          <Input className="min-w-0 flex-1 basis-44" aria-label="搜索群聊发现" placeholder="搜索内容或人物 QQ" value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        {list.isError ? <p role="alert">无法读取观察记录，请检查服务端版本。</p> : list.isFetching ? <p>正在读取…</p> : !visible.length && <p>暂无匹配的观察。</p>}
+        {list.isError ? <p role="alert" className="py-2 text-muted-foreground">暂时无法读取群聊发现，请检查服务端版本。</p> : list.isLoading ? <p role="status" className="py-2 text-muted-foreground">正在读取…</p> : !visible.length && <p className="py-2 text-muted-foreground">{rows.length ? "没有符合筛选条件的记录。" : "最近 30 天暂无群聊发现。"}</p>}
         {mutation.isError && <p role="alert">操作失败，请检查记录是否已变更或被纠正。</p>}
         {visible.slice(0, limit).map(row => (
           <ObservationItem key={`${row.id}:${row.version}`} row={row} rows={rows} busy={mutation.isPending}
@@ -74,8 +74,8 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
             })} />
         ))}
         {visible.length > limit && <Button variant="outline" onClick={() => setLimit(limit + 20)}>显示更多</Button>}
-      </> : null}
-    </section>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -89,16 +89,24 @@ function ObservationItem({ row, rows, busy, submit }: {
   const { confirm, confirmDialog } = useConsoleConfirm();
   const options = rows.filter(r => r.id !== row.id && r.user === row.user && r.kind === row.kind && r.status === "pending");
   return (
-    <div className="mt-3 min-w-0 border-t pt-2 [overflow-wrap:anywhere]">
+    <div className="min-w-0 border-t border-pallas-border [overflow-wrap:anywhere]">
       <Button
         type="button"
         variant="ghost"
-        className="h-auto w-full min-w-0 justify-start gap-2 whitespace-normal p-0 text-left font-normal hover:bg-transparent"
+        className="h-auto w-full min-w-0 justify-start gap-2 whitespace-normal px-2 py-2 text-left font-normal"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium text-foreground">{row.content}</span>
+          <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span>{kinds[row.kind]}{row.user ? ` · QQ ${row.user}` : ""}</span>
+            {row.status === "conflict" || row.status === "pending" ? (
+              <Badge variant={row.status === "conflict" ? "warn" : "outline"} size="compact">{states[row.status]}</Badge>
+            ) : <span>{states[row.status]}</span>}
+          </span>
+        </span>
         {open ? <ChevronDown className="size-4 shrink-0" aria-hidden /> : <ChevronRight className="size-4 shrink-0" aria-hidden />}
-        <span className="min-w-0 break-words">{states[row.status]} · {kinds[row.kind]} {row.user || ""} · {row.content}</span>
       </Button>
       {open ? <>
         <p className="my-2 text-muted-foreground">首次 {date(row.created)} · 更新 {date(row.updated)} · {row.count} 条证据 · 观察权重 {row.confidence.toFixed(2)}</p>

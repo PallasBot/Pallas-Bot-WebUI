@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, ChevronDown, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
+import { Ban, ChevronDown, CircleCheck, Ellipsis, Gauge, Globe2, Link2, MessageSquare, MessagesSquare, RefreshCw, SlidersHorizontal, Trash2, Wrench, X } from "lucide-react";
 import {
   fetchGroupStyleGovernance,
   fetchLlmRepeaterSemanticStyle,
@@ -20,15 +20,12 @@ import type {
   SemanticStyleStatusData,
 } from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
-import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
-import "./AiLearningWorkspace.css";
-import ChromeTools from "@/components/ChromeTools";
 import AiScopeHint from "@/components/ai/AiScopeHint";
 import CollapseToggle from "@/components/CollapseToggle";
 import CopyIconButton from "@/components/CopyIconButton";
 import StateBlock from "@/components/StateBlock";
 import SegTabs from "@/components/SegTabs";
-import { TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -147,16 +144,20 @@ function useDebouncedValue<T>(value: T, delayMs = 400): T {
 type SemanticStyleAction = "direct_enabled" | "rebuild" | "quality" | "disable" | "enable" | "set_governance" | "clear" | "rollback_v2";
 type GroupStyleAction = "collection" | "injection" | "clear" | "rebuild";
 type ClearKind = "群风格" | "语义风格";
-const LEARNING_VIEWS = [
-  { value: "results", label: "表达样本" },
-  { value: "jargon", label: "群黑话" },
-  { value: "profile", label: "回复画像" },
-  { value: "settings", label: "学习设置" },
-  { value: "crossgroup", label: "跨群浏览" },
-  { value: "sharing", label: "互通组" },
-  { value: "maintenance", label: "其他维护" },
+const LEARNING_GROUPS = [
+  { label: "查看与设置", items: [
+    { value: "results", label: "表达样本", icon: MessageSquare },
+    { value: "jargon", label: "群黑话", icon: MessagesSquare },
+    { value: "profile", label: "回复画像", icon: Gauge },
+    { value: "settings", label: "学习设置", icon: SlidersHorizontal },
+  ] },
+  { label: "浏览与维护", items: [
+    { value: "crossgroup", label: "跨群浏览", icon: Globe2 },
+    { value: "sharing", label: "互通组", icon: Link2 },
+    { value: "maintenance", label: "其他维护", icon: Wrench },
+  ] },
 ] as const;
-type LearningView = (typeof LEARNING_VIEWS)[number]["value"];
+export type LearningView = (typeof LEARNING_GROUPS)[number]["items"][number]["value"];
 
 function LearningQuickToggle({ label, enabled, disabled, pending, onToggle }: {
   label: string;
@@ -383,11 +384,13 @@ function SemanticStyleExamplesView({
   data,
   loading,
   error,
+  actions,
 }: {
   scope: SampleScope;
   data: SemanticStyleExamplesData | undefined;
   loading: boolean;
   error: unknown;
+  actions: ReactNode;
 }) {
   const items = data?.items ?? [];
   const [source, setSource] = useState<"all" | "observed" | "self_reflection">("all");
@@ -403,9 +406,12 @@ function SemanticStyleExamplesView({
   ).sort((a, b) => (sort === "newest" ? b.created_at - a.created_at : a.created_at - b.created_at));
   return (
     <section className="ai-learning-workspace__sample-panel min-w-0 space-y-3" aria-label="实际语义样本">
-      <div className="space-y-1">
-        <h3 className="font-semibold">实际语义样本</h3>
-        <p className="text-xs text-muted-foreground">查看本群最近载入的接话样本，最多 20 组。样本存在并不代表回复时引用过它。</p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0 space-y-1">
+          <h3 className="font-semibold">实际语义样本</h3>
+          <p className="text-xs text-muted-foreground">查看本群最近载入的接话样本，最多 20 组。样本存在并不代表回复时引用过它。</p>
+        </div>
+        {actions}
       </div>
       {items.length ? (
         <div className="ai-learning-workspace__sample-tools">
@@ -686,12 +692,11 @@ function ExportCard({
 }
 
 /** 学习工作区：表达样本、群画像与学习设置。 */
-export default function GovernanceStyleTab() {
+export default function GovernanceStyleTab({ view, setView }: { view: LearningView; setView: (view: LearningView) => void }) {
   const qc = useQueryClient();
   const { scope } = useAiGovernanceScope();
   const [plainText, setPlainText] = useState("");
   const [semanticQuality, setSemanticQuality] = useState<ScopedSemanticStyleQuality | null>(null);
-  const [view, setView] = useState<LearningView>("results");
   const [clearTarget, setClearTarget] = useState<{ kind: ClearKind; scopeKey: string } | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const debouncedPlainText = useDebouncedValue(plainText);
@@ -845,38 +850,44 @@ export default function GovernanceStyleTab() {
     });
   };
 
-  const scopeToolbar = view !== "crossgroup" && view !== "sharing" ? (
-    <section aria-label="学习范围">
-      <ChromeTools wrapOnNarrow className="ai-learning-workspace__scope">
-        <AiGovernanceScopeFields />
-        {groupReady && view === "results" ? (
-          <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
-            <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
-              pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
-            <LearningQuickToggle label="回复时参考" enabled={injectionEnabled} disabled={quickToggleDisabled}
-              pending={quickPending === "injection"} onToggle={() => runQuickToggle("injection")} />
-          </div>
-        ) : null}
-      </ChromeTools>
-    </section>
-  ) : null;
+  const sampleActions = (
+    <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
+      <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
+        pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
+      <LearningQuickToggle label="回复时参考" enabled={injectionEnabled} disabled={quickToggleDisabled}
+        pending={quickPending === "injection"} onToggle={() => runQuickToggle("injection")} />
+    </div>
+  );
 
   return (
     <div className="ai-learning-workspace">
-      <SegTabs ariaLabel="表达学习分区" value={view} options={LEARNING_VIEWS}
-        onValueChange={(value) => setView(value as LearningView)} size="toolbar" tone="accent"
-        className="min-w-0" listClassName="ai-learning-workspace__tabs ai-growth-tabs"
-        listHeader={scopeToolbar} listFrameClassName="ai-growth-toolbar">
+      <Tabs value={view} onValueChange={(value) => setView(value as LearningView)} className="min-w-0">
+        <TabsList aria-label="表达学习分区"
+          className="ui-tabs-list--grouped flex h-auto w-full flex-wrap items-start justify-start gap-2.5 rounded-none bg-transparent p-0">
+          {LEARNING_GROUPS.map(({ label, items }) => (
+            <div key={label} role="group" aria-label={label}
+              className="seg-tabs--routes flex min-w-0 max-w-full flex-wrap items-center">
+              {items.map(({ value, label, icon: Icon }) => (
+                <TabsTrigger key={value} value={value}
+                  className="min-h-9 gap-1.5 px-2 text-sm font-medium hover:bg-[color-mix(in_srgb,var(--accent)_9%,transparent)] sm:px-3">
+                  <Icon size={14} className="hidden shrink-0 sm:block" aria-hidden />
+                  {label}
+                </TabsTrigger>
+              ))}
+            </div>
+          ))}
+        </TabsList>
         <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">
             <CardContent className="p-3 sm:p-4">
-              {!groupReady ? <AiScopeHint>请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。</AiScopeHint> : (
+              {!groupReady ? <AiScopeHint>请在页头选择 Bot 和群号，以查看本群学到的表达。</AiScopeHint> : (
                 <SemanticStyleExamplesView
                   key={scopeKey}
                   scope={{ botId: bot, groupId: group as number, scene: "group_chat" }}
                   data={semanticExamplesQ.data}
                   loading={semanticExamplesQ.isLoading}
                   error={semanticExamplesQ.error}
+                  actions={sampleActions}
                 />
               )}
             </CardContent>
@@ -982,7 +993,7 @@ export default function GovernanceStyleTab() {
             </section>
           )}
         </TabsContent>
-      </SegTabs>
+      </Tabs>
 
       <AlertDialog
         open={activeClear != null}

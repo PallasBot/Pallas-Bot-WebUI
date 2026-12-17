@@ -777,8 +777,6 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
 
   return (
     <div className="min-w-0 space-y-3">
-      {activePanel === "episodes" && (group ? <ObservationReview bot={bot} group={group} /> :
-        <p className="text-sm text-muted-foreground">选择群聊后可查看记忆沉淀和审核证据。</p>)}
       {panels ? (
         <div className="ai-memory-panel-heading">
           <h2 className="text-base font-semibold">{maintenanceSection ? "记忆检修" : "知识图谱"}</h2>
@@ -1208,6 +1206,12 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <MemoryScopeSummary scopeName={scopeName} stats={statsQ.data} error={statsQ.isError} />
           </aside>
         </MemoryPanelContent>
+
+        {activePanel === "episodes" && group ? (
+          <div className="mt-3">
+            <ObservationReview key={`${bot}:${group}`} bot={bot} group={group} />
+          </div>
+        ) : null}
 
         <MemoryPanelContent active={activePanel} value="entities" aria-label="实体列表" className="space-y-3">
           <MemoryDisclosure label="新建实体" description="新增图谱节点，例如人物、地点或概念。">

@@ -111,6 +111,10 @@ vi.mock("@/api/memoryGraphApi", async (importOriginal) => ({
   postMemoryGraphTrashPurge,
   postMemoryGraphTrashRestore,
 }));
+vi.mock("@/api/agentPlatformApi", () => ({
+  fetchObservations: vi.fn().mockResolvedValue([]),
+  reviewObservation: vi.fn(),
+}));
 vi.mock("@/components/ai/MemoryForceGraph", () => ({
   default: () => <div data-testid="memory-force-graph" />,
   memoryNodeKindLabel: (kind: string) => kind,

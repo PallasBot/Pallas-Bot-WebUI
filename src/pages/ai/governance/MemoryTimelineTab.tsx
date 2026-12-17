@@ -14,7 +14,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 const categories = [
   { id: "all", label: "全部记录" },
   { id: "memory", label: "记忆条目" },
-  { id: "observation", label: "记忆沉淀" },
+  { id: "observation", label: "群聊发现" },
   { id: "person", label: "人物偏好" },
   { id: "relationship", label: "关系备注" },
   { id: "summary", label: "会话回顾" },

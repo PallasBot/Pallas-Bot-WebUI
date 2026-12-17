@@ -259,7 +259,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
-    expect(await screen.findByText("请在顶部工具条选择 Bot 和群号，以查看本群学到的表达。", {}, { timeout: 5000 })).not.toBeNull();
+    expect(await screen.findByText("请在页头选择 Bot 和群号，以查看本群学到的表达。", {}, { timeout: 5000 })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: "其他维护" }));
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
@@ -535,6 +535,11 @@ describe("GovernanceStyleTab", () => {
 
     const tabs = await screen.findByRole("tablist", { name: "表达学习分区" });
     const scope = screen.getByRole("region", { name: "学习范围" });
+    expect(scope.closest("header")?.querySelector("h1")?.textContent).toBe("学习");
+    expect(within(tabs).getByRole("group", { name: "查看与设置" })).not.toBeNull();
+    expect(within(tabs).getByRole("group", { name: "浏览与维护" })).not.toBeNull();
+    expect(within(tabs).queryByText("查看与设置", { exact: true })).toBeNull();
+    expect(within(tabs).queryByText("浏览与维护", { exact: true })).toBeNull();
     expect(scope.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByRole("list", { name: "本群样本" })).not.toBeNull();
     expect(fetchLlmPersonaGroupStyle).not.toHaveBeenCalled();
@@ -557,6 +562,21 @@ describe("GovernanceStyleTab", () => {
     expect(fetchGroupStyleGovernance).toHaveBeenCalledWith({ botId: 10001, groupId: 20002 });
     await user.click(screen.getByRole("button", { name: "调整学习设置" }));
     expect(await screen.findByRole("region", { name: "群风格画像" })).not.toBeNull();
+  });
+
+  it("keeps keyboard tab navigation across groups and only shows the scope where needed", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+
+    const tabs = await screen.findByRole("tablist", { name: "表达学习分区" });
+    const settings = within(tabs).getByRole("tab", { name: "学习设置" });
+    await user.click(settings);
+    await user.keyboard("{ArrowRight}");
+    expect(within(tabs).getByRole("tab", { name: "跨群浏览", selected: true })).toBe(document.activeElement);
+    expect(screen.queryByRole("region", { name: "学习范围" })).toBeNull();
+    await user.keyboard("{ArrowLeft}");
+    expect(within(tabs).getByRole("tab", { name: "学习设置", selected: true })).toBe(document.activeElement);
+    expect(screen.getByRole("region", { name: "学习范围" }).closest("header")).not.toBeNull();
   });
 
   it("expands evidence into key numbers, labeled details and sample distributions", async () => {

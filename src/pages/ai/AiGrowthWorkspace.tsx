@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Brain,
   Clock3,
@@ -11,7 +11,7 @@ import {
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
@@ -21,6 +21,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import "./governance/AiGovernancePage.css";
 import "./governance/AiMemoryWorkspace.css";
+import "./governance/AiLearningWorkspace.css";
+import type { LearningView } from "./governance/GovernanceStyleTab";
 import { MEMORY_ACTIONS, MEMORY_VIEWS, memoryViewFromSearch } from "./governance/memoryNavigation";
 
 const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
@@ -44,6 +46,11 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
   const location = useLocation();
   const navigate = useNavigate();
   const learning = kind === "learning";
+  const [learningView, setLearningView] = useState<LearningView>("results");
+  useEffect(() => {
+    if (!learning) setLearningView("results");
+  }, [learning]);
+  const showLearningScope = learningView !== "crossgroup" && learningView !== "sharing";
   const memoryView = memoryViewFromSearch(location.search);
   const activeView = MEMORY_VIEWS.find((item) => item.id === memoryView);
   const toolValue = memoryView === "graph" || memoryView === "maintenance" ? memoryView : "";
@@ -55,25 +62,17 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
           description={learning ? "查看牛牛学到的接话方式，并设置它怎样学习和使用这些表达。" : "查看牛牛从群聊里记住了什么、为什么记住、最近如何变化，并审核或修正。"}
-          responsiveActions
-          actions={
-            learning ? (
-              <Link className="console-route-link inline-flex min-h-9 items-center px-2.5 text-sm"
-                to={aiWorkspaceLink("/ai/memory", location.pathname, location.search)}>
-                查看记忆
-              </Link>
-            ) : (
-              <>
-                <div className="ai-memory-scope min-w-0">
-                  <AiGovernanceScopeFields />
-                </div>
-                <Link className="console-route-link inline-flex min-h-9 items-center px-2.5 text-sm"
-                  to={aiWorkspaceLink("/ai/learning", location.pathname, location.search)}>
-                  查看学习
-                </Link>
-              </>
-            )
-          }
+          responsiveActions={!learning}
+          className={learning ? "ai-learning-workspace__masthead" : undefined}
+          actions={learning ? (showLearningScope ? (
+            <section aria-label="学习范围" className="ai-learning-workspace__scope">
+              <AiGovernanceScopeFields />
+            </section>
+          ) : null) : (
+            <div className="ai-memory-scope min-w-0">
+              <AiGovernanceScopeFields />
+            </div>
+          )}
         />
         {!learning ? (
           <ChromeTools wrapOnNarrow className="ai-memory-toolbar">
@@ -127,7 +126,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
         ) : null}
         <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
           {!learning && memoryView === "settings" ? <Navigate to="/ai/config/memory" replace /> : null}
-          {learning ? <Learning /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
+          {learning ? <Learning view={learningView} setView={setLearningView} /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
       </div>
     </AiGovernanceScope>
