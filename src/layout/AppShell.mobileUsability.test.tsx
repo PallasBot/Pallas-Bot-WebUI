@@ -76,6 +76,8 @@ function renderShell(path = "/plugins") {
         { path: "plugins", element: <DirtyPluginsRoute /> },
         { path: "instances", element: <h1>Instances route</h1> },
         { path: "database", element: <h1>Database route</h1> },
+        { path: "logs", element: <h1>Logs route</h1> },
+        { path: "log-errors", element: <h1>Log errors route</h1> },
         { index: true, element: <h1>Dashboard route</h1> },
         { path: "ai/:section", element: <h1>AI observation route</h1> },
         { path: "ai/config/:section", element: <h1>AI configuration route</h1> },
@@ -558,4 +560,24 @@ it("keeps global config and workspace links clean while returning to the last gr
   drawer = await open();
   await user.click(drawer.getByRole("link", { name: "记忆" }));
   expect(router.state.location.pathname + router.state.location.search).toBe(`/ai/memory${selection}`);
+});
+
+
+it("keeps the logs area selected on a direct error archive link without a duplicate menu entry", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  renderShell("/log-errors");
+  const bottom = screen.getByRole("navigation", { name: "底部导航" });
+  expect(within(bottom).getByRole("link", { name: "运行日志" }).getAttribute("aria-current")).toBe("location");
+  expect(document.title).toBe("日志报错 · 控制台");
+
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const menu = await screen.findByRole("dialog", { name: "主导航" });
+  expect(within(menu).queryByRole("link", { name: "日志报错" })).toBeNull();
+  expect(within(menu).getByRole("link", { name: "运行日志" }).getAttribute("aria-current")).toBe("location");
+  await user.keyboard("{Escape}");
+
+  act(() => setShellNarrow(false));
+  const desktop = await screen.findByRole("navigation", { name: "主导航" });
+  expect(within(desktop).queryByRole("link", { name: "日志报错" })).toBeNull();
+  expect(within(desktop).getByRole("link", { name: "运行日志" }).getAttribute("aria-current")).toBe("location");
 });

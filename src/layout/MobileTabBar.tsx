@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { aiWorkspaceLink, isAiWorkspace } from "@/config/aiWorkspaceNav";
-import { MAIN_NAV_ITEMS, isNavActive } from "@/config/mainNav";
+import { MAIN_NAV_ITEMS, isLogErrorsPath, isNavActive } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 
@@ -34,7 +34,7 @@ export default function MobileTabBar({ navNotices = {} }: MobileTabBarProps) {
             key={item.to}
             to={ai ? aiWorkspaceLink(item.to, pathname, search) : item.to}
             className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
-            aria-current={active ? (ai && pathname !== item.to ? "location" : "page") : undefined}
+            aria-current={active ? ((ai && pathname !== item.to) || isLogErrorsPath(pathname) ? "location" : "page") : undefined}
             onMouseEnter={() => prefetchRouteChunk(item.to)}
             onFocus={() => prefetchRouteChunk(item.to)}
             onTouchStart={() => prefetchRouteChunk(item.to)}

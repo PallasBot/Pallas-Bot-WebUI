@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import LogsPage from "@/pages/LogsPage";
+import LogErrorsPage from "@/pages/LogErrorsPage";
 import LogVirtualFeed from "@/components/LogVirtualFeed";
 import type { LogEntry } from "@/api/pallasTypes";
 
-const api = vi.hoisted(() => ({ fetchLogs: vi.fn(), openLogsEventSource: vi.fn(), putCommonConfig: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchLogs: vi.fn(), openLogsEventSource: vi.fn(), putCommonConfig: vi.fn(), fetchLogErrors: vi.fn(), postLogErrorsCleanup: vi.fn() }));
 const streamAuth = vi.hoisted(() => ({ probe: vi.fn() }));
 const clipboard = vi.hoisted(() => ({ copy: vi.fn(async (_text: string) => true) }));
 
@@ -298,4 +300,34 @@ it("opens matching diagnostics across sources and restores the ordinary log view
   expect(api.openLogsEventSource.mock.calls.some(([scope, source]) => scope === "all" && source === "all")).toBe(true);
   await user.click(screen.getByRole("link", { name: "退出诊断筛选" }));
   await waitFor(() => expect(screen.queryByText("WebUI 更新相关日志")).toBeNull());
+});
+
+
+it("opens the error archive from the log actions toolbar and provides a return action", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue(logs("hub"));
+  api.fetchLogErrors.mockResolvedValue({ log_error_log: [] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/logs"]}>
+        <Routes>
+          <Route path="/logs" element={<LogsPage />} />
+          <Route path="/log-errors" element={<LogErrorsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>
+  );
+  const archive = await screen.findByRole("link", { name: "日志报错" });
+  expect(archive.closest(".console-hub-page__chrome-row")).toBeTruthy();
+  expect(archive.parentElement?.contains(screen.getByRole("button", { name: "导出" }))).toBe(true);
+  expect(archive.parentElement?.contains(screen.getByRole("button", { name: /筛选/ }))).toBe(true);
+  expect(archive.closest("header")).toBeNull();
+  expect(archive.getAttribute("href")).toBe("/log-errors");
+  await user.click(archive);
+  expect(await screen.findByRole("heading", { name: "日志报错" })).toBeTruthy();
+  const back = screen.getByRole("link", { name: "运行日志" });
+  expect(back.closest("header")).toBeTruthy();
+  await user.click(back);
+  expect(await screen.findByRole("heading", { name: "运行日志" })).toBeTruthy();
 });

@@ -43,7 +43,6 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
   { to: "/", label: "仪表盘", section: "", icon: LayoutDashboard },
   { to: "/charts", label: "数据看板", section: "", icon: LineChart },
   { to: "/logs", label: "运行日志", section: "", icon: ScrollText },
-  { to: "/log-errors", label: "日志报错", section: "", icon: Activity },
   { to: "/instances", label: "数据库实例", section: "接入与社交", icon: Server },
   { to: "/protocol", label: "协议连接", section: "接入与社交", icon: Radio },
   { to: "/friends-groups", label: "好友与群聊", section: "接入与社交", icon: Users },
@@ -97,9 +96,15 @@ export function sectionIcon(section: string): LucideIcon {
   return first?.icon ?? LayoutDashboard;
 }
 
+/** 日志报错是运行日志的子页；保留已公开的独立路由。 */
+export function isLogErrorsPath(pathname: string): boolean {
+  return pathname === "/log-errors" || pathname.startsWith("/log-errors/");
+}
+
 /** 与侧栏高亮规则一致：当前 path 对应哪条主导航 */
 export function isNavActive(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/";
+  if (to === "/logs" && isLogErrorsPath(pathname)) return true;
   if (to === AI_OBSERVATION_DEFAULT_PATH) {
     return aiObservationSectionFromPath(pathname) !== null;
   }
@@ -125,5 +130,5 @@ export function mainNavItemForPath(pathname: string): MainNavItem | undefined {
 
 /** 页头标题前缀图标：复用 MAIN_NAV_ITEMS，勿另起一套 */
 export function mainNavIconForPath(pathname: string): LucideIcon | undefined {
-  return mainNavItemForPath(pathname)?.icon;
+  return isLogErrorsPath(pathname) ? Activity : mainNavItemForPath(pathname)?.icon;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { AI_OBSERVATION_DEFAULT_PATH, AI_OBSERVATION_SECTIONS } from "@/config/aiObservationSections";
-import { isNavActive, mainNavItemForPath } from "@/config/mainNav";
+import { MAIN_NAV_ITEMS, isNavActive, mainNavItemForPath } from "@/config/mainNav";
 
 describe("AI observation sidebar matching", () => {
   it.each(AI_OBSERVATION_SECTIONS)("matches configured section $id and its nested paths", ({ path }) => {
@@ -16,5 +16,16 @@ describe("AI observation sidebar matching", () => {
 
   it.each(["/ai/governance", "/ai/config/dialogue", "/ai/tools", "/media"])("doesn't select observation for %s", (path) => {
     expect(isNavActive(path, AI_OBSERVATION_DEFAULT_PATH)).toBe(false);
+  });
+});
+
+
+describe("日志报错子页", () => {
+  it("不再有独立导航项，旧路径仍归属运行日志", () => {
+    expect(MAIN_NAV_ITEMS.some(({ to }) => to === "/log-errors")).toBe(false);
+    expect(isNavActive("/log-errors", "/logs")).toBe(true);
+    expect(isNavActive("/log-errors/", "/logs")).toBe(true);
+    expect(isNavActive("/log-errors-elsewhere", "/logs")).toBe(false);
+    expect(mainNavItemForPath("/log-errors")?.to).toBe("/logs");
   });
 });

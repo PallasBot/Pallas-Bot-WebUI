@@ -13,7 +13,7 @@ import {
 } from "@/api/fullConsole";
 import { fetchAiInstallStatus } from "@/api/console";
 import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
-import { MAIN_NAV_ITEMS, buildNavEntries, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
+import { MAIN_NAV_ITEMS, buildNavEntries, isLogErrorsPath, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
 import {
   activeAiWorkspaceItem, aiRouteUsesSharedGroup, aiScopeSearch, aiWorkspaceLink, AI_WORKSPACE_ITEMS, canonicalAiHref, isAiWorkspace,
@@ -63,6 +63,7 @@ const AI_WORKSPACE_ENTRY = "/ai/config/provider";
 const QUICK_NAV_ALIASES: Record<string, readonly string[]> = {
   [AI_OBSERVATION_DEFAULT_PATH]: ["AI 观测", "AI 工作区"],
   "/ai/config/provider": ["AI 配置", "大模型配置"],
+  "/logs": ["日志报错", "报错"],
 };
 
 function preventCurrentWorkspaceNavigation(event: MouseEvent<HTMLAnchorElement>, current: boolean) {
@@ -206,7 +207,7 @@ function NavItemLink({
           active && "is-router-active",
           exact && "is-router-exact",
         )}
-        aria-current={exact ? "page" : undefined}
+        aria-current={exact ? "page" : active && item.to === "/logs" ? "location" : undefined}
         aria-label={showNotice ? `${item.label}（${notice}）` : item.label}
       >
         <Icon className="shell__nav-ico" width={18} height={18} aria-hidden />
@@ -543,7 +544,7 @@ export default function AppShell() {
 
   useEffect(() => {
     const item = activeAiWorkspaceItem(location.pathname, location.search) ?? mainNavItemForPath(location.pathname);
-    document.title = item ? `${item.label} · 控制台` : "控制台";
+    document.title = isLogErrorsPath(location.pathname) ? "日志报错 · 控制台" : item ? `${item.label} · 控制台` : "控制台";
   }, [location.pathname, location.search]);
 
   useEffect(() => {

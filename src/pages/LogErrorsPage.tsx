@@ -1,7 +1,8 @@
 import "@/styles/console/log-errors-route.css";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronRight, ClipboardCopy, Copy, FileText, Files, Radio, Search, Trash2 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { ArrowLeft, ChevronRight, ClipboardCopy, Copy, FileText, Files, Radio, Search, Trash2 } from "lucide-react";
 import { fetchLogErrors, postLogErrorsCleanup } from "@/api/fullConsole";
 import type { MatcherErrorLogEntry } from "@/api/pallasTypes";
 import { axiosErrorDetail } from "@/api/http";
@@ -16,6 +17,7 @@ import {
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import PageMasthead from "@/components/PageMasthead";
+import BtnIco from "@/components/BtnIco";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import ChromeTools, { CHROME_SEARCH_INPUT, CHROME_SELECT_TRIGGER, CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
@@ -159,12 +161,19 @@ export default function LogErrorsPage() {
           description="查看运行报错与堆栈"
           responsiveActions
           actions={
-            <RefreshIconButton
-              busy={query.isFetching}
-              label="刷新"
-              showLabel
-              onClick={() => void query.refetch()}
-            />
+            <>
+              <Button asChild size="sm" variant="outline" className="group">
+                <Link to="/logs">
+                  <BtnIco icon={ArrowLeft} motion="back" />
+                  运行日志
+                </Link>
+              </Button>
+              <RefreshIconButton
+                busy={query.isFetching}
+                label="刷新"
+                onClick={() => void query.refetch()}
+              />
+            </>
           }
         />
 

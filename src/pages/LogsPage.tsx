@@ -7,7 +7,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { ArrowDown, ScrollText, Search, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
+import { Activity, ArrowDown, ScrollText, Search, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
 import { fetchLogs, openLogsEventSource } from "@/api/fullConsole";
 import { fetchCommonConfig, putCommonConfig } from "@/api/consoleApi";
 import { axiosErrorDetail } from "@/api/http";
@@ -18,6 +18,7 @@ import ChromeTools, {
   CHROME_SELECT_TRIGGER,
 } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
+import BtnIco from "@/components/BtnIco";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import {
   ConfigApplicationFeedback,
@@ -850,29 +851,37 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
               </SelectContent>
             </Select>
           </ChromeField>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            icon={Download}
-            iconMotion="down"
-            onClick={exportCurrentView}
-          >
-            导出
-          </Button>
-          <Button
-            type="button"
-            variant={advancedOpen || activeFilterCount > 0 ? "default" : "outline"}
-            size="sm"
-            className="shrink-0"
-            icon={Filter}
-            iconMotion="scale"
-            aria-expanded={advancedOpen}
-            onClick={() => setAdvancedOpen((v) => !v)}
-          >
-            筛选{activeFilterCount ? ` (${activeFilterCount})` : ""}
-          </Button>
+          <div className="flex shrink-0 items-center gap-2 max-[560px]:col-span-2 max-[560px]:grid max-[560px]:grid-cols-3 max-[360px]:[&_svg]:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 min-w-0 max-[560px]:px-1"
+              icon={Download}
+              iconMotion="down"
+              onClick={exportCurrentView}
+            >
+              导出
+            </Button>
+            <Button asChild size="sm" variant="outline" className="group min-w-0 max-[560px]:px-1">
+              <Link to="/log-errors">
+                <BtnIco icon={Activity} />
+                日志报错
+              </Link>
+            </Button>
+            <Button
+              type="button"
+              variant={advancedOpen || activeFilterCount > 0 ? "default" : "outline"}
+              size="sm"
+              className="shrink-0 min-w-0 max-[560px]:px-1"
+              icon={Filter}
+              iconMotion="scale"
+              aria-expanded={advancedOpen}
+              onClick={() => setAdvancedOpen((v) => !v)}
+            >
+              筛选{activeFilterCount ? ` (${activeFilterCount})` : ""}
+            </Button>
+          </div>
         </ChromeTools>
       </PagePinned>
 
