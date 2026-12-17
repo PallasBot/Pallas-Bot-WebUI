@@ -60,6 +60,10 @@ const postConversationKernelMemoryLifecycle = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryPreference = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryPreferenceDelete = vi.fn().mockResolvedValue({});
 const postConversationKernelMidTermDelete = vi.fn().mockResolvedValue({});
+const postConversationKernelMemoryRetrieve = vi.fn().mockResolvedValue({ hit_count: 0, hits: [], prompt_text: "" });
+const fetchConversationKernelMemoryTrash = vi.fn().mockResolvedValue({ items: [], count: 0 });
+const postConversationKernelMemoryTrashRestore = vi.fn().mockResolvedValue({ restored: true });
+const postConversationKernelMemoryTrashPurge = vi.fn().mockResolvedValue({ purged: true });
 const fetchConversationKernelMemoryPreferences = vi.fn().mockResolvedValue({ items: [] });
 const fetchConversationKernelMidTerm = vi.fn().mockResolvedValue({ items: [] });
 
@@ -75,6 +79,10 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   postConversationKernelMemoryPreference,
   postConversationKernelMemoryPreferenceDelete,
   postConversationKernelMidTermDelete,
+  postConversationKernelMemoryRetrieve,
+  fetchConversationKernelMemoryTrash,
+  postConversationKernelMemoryTrashRestore,
+  postConversationKernelMemoryTrashPurge,
 }));
 vi.mock("@/api/memoryGraphApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/memoryGraphApi")>()),
@@ -172,7 +180,7 @@ describe("GovernanceMemoryTab", () => {
   it("warns that clearing episodes without a group removes every group", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
-    await user.click(await screen.findByRole("link", { name: "高级维护" }));
+    await user.click(await screen.findByRole("link", { name: "记忆检修" }));
     await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -230,11 +238,16 @@ describe("GovernanceMemoryTab", () => {
     expect(await screen.findByRole("link", { name: "索引与抽取", current: "page" })).not.toBeNull();
   });
 
-  it("keeps only three maintenance tools and folds the scope inventory into transfers", async () => {
+  it("shows the maintenance tools and folds the scope inventory into transfers", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute(fullScope + "&view=maintenance");
     const nav = await screen.findByRole("navigation", { name: "维护工具" });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(["索引与抽取", "回收站", "导入导出"]);
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "索引与抽取",
+      "检索调优",
+      "回收站",
+      "导入导出",
+    ]);
     await user.click(within(nav).getByRole("link", { name: "导入导出" }));
     expect(fetchMemoryGraphScopes).not.toHaveBeenCalled();
     await user.click(screen.getByRole("button", { name: "查看范围" }));
@@ -307,7 +320,7 @@ describe("GovernanceMemoryTab", () => {
 
     expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
     expect(screen.queryByRole("button", { name: "清空记忆条目" })).toBeNull();
-    await user.click(screen.getByRole("link", { name: "高级维护" }));
+    await user.click(screen.getByRole("link", { name: "记忆检修" }));
     await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
@@ -434,7 +447,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "高级维护" }));
+    await user.click(await screen.findByRole("link", { name: "记忆检修" }));
     await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空当前图谱" }));
 
@@ -459,7 +472,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "高级维护" }));
+    await user.click(await screen.findByRole("link", { name: "记忆检修" }));
     await user.click(screen.getByRole("link", { name: "回收站" }));
     expect(await screen.findByText("废弃实体")).not.toBeNull();
 
@@ -499,6 +512,9 @@ describe("GovernanceMemoryTab", () => {
     await user.clear(field);
     await user.type(field, "新群记忆内容");
     await user.click(within(dialog).getByRole("button", { name: "保存" }));
+    const confirmDialog = await screen.findByRole("alertdialog");
+    expect(within(confirmDialog).getByText(/图谱影响/)).not.toBeNull();
+    await user.click(within(confirmDialog).getByRole("button", { name: "确认更正" }));
     await waitFor(() =>
       expect(postConversationKernelMemoryCorrect).toHaveBeenCalledWith({
         id: 11,
@@ -506,6 +522,12 @@ describe("GovernanceMemoryTab", () => {
         content: "新群记忆内容",
       }, expect.anything()),
     );
+    expect(postConversationKernelMemoryCorrect).toHaveBeenCalledWith({
+      id: 11,
+      botId: 10001,
+      content: "新群记忆内容",
+      dryRun: true,
+    });
   });
 
   it("corrects from the reader without losing the draft on failure", async () => {
@@ -533,6 +555,8 @@ describe("GovernanceMemoryTab", () => {
     expect(await within(editor).findByRole("alert")).not.toBeNull();
     expect((field as HTMLTextAreaElement).value).toBe("更正后的记忆");
     await user.click(save);
+    const confirmDialog = await screen.findByRole("alertdialog");
+    await user.click(within(confirmDialog).getByRole("button", { name: "确认更正" }));
     const updated = await screen.findByRole("dialog", { name: "记忆条目" });
     expect(updated).toBe(reader);
     expect(within(updated).getByText("更正后的记忆")).not.toBeNull();

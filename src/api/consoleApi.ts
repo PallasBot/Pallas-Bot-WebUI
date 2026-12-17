@@ -1843,10 +1843,88 @@ export async function fetchConversationKernelMemory(params: {
 export async function postConversationKernelMemoryDelete(body: {
   id: number;
   botId: number;
-}): Promise<{ id: number }> {
+  dryRun?: boolean;
+}): Promise<Record<string, unknown>> {
   return consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/delete"]["post"]
-  >("/llm/conversation-kernel/memory/delete", { id: body.id, bot_id: body.botId });
+  >("/llm/conversation-kernel/memory/delete", {
+    id: body.id,
+    bot_id: body.botId,
+    ...(body.dryRun ? { dry_run: true } : {}),
+  });
+}
+
+export type MemoryTimelineEvent = {
+  id: string;
+  source: "state" | "audit";
+  category: string;
+  action: string;
+  bot_id: number;
+  group_id: number;
+  title: string;
+  summary: string;
+  time: number;
+  metadata: Record<string, unknown>;
+};
+
+export async function fetchConversationKernelMemoryTimeline(params: {
+  botId: number;
+  groupId?: number | null;
+  category?: string;
+  query?: string;
+  limit?: number;
+}): Promise<{ items: MemoryTimelineEvent[]; count: number; limit: number }> {
+  return (await consoleOpenapiGet<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/timeline"]["get"]
+  >("/llm/conversation-kernel/memory/timeline", {
+    params: {
+      bot_id: params.botId,
+      ...(params.groupId != null && params.groupId >= 0 ? { group_id: params.groupId } : {}),
+      ...(params.category ? { category: params.category } : {}),
+      ...(params.query?.trim() ? { query: params.query.trim() } : {}),
+      limit: params.limit ?? 100,
+    },
+  })) as { items: MemoryTimelineEvent[]; count: number; limit: number };
+}
+
+export async function fetchConversationKernelMemoryTrash(params: {
+  botId: number;
+  groupId?: number | null;
+}): Promise<{ items: Array<Record<string, unknown>>; count: number }> {
+  return (await consoleOpenapiGet<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/trash"]["get"]
+  >("/llm/conversation-kernel/memory/trash", {
+    params: {
+      bot_id: params.botId,
+      ...(params.groupId != null && params.groupId >= 0 ? { group_id: params.groupId } : {}),
+    },
+  })) as { items: Array<Record<string, unknown>>; count: number };
+}
+
+export async function postConversationKernelMemoryTrashRestore(body: {
+  trashId: string;
+  botId: number;
+  groupId?: number | null;
+}): Promise<Record<string, unknown>> {
+  return consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/trash/restore"]["post"]
+  >("/llm/conversation-kernel/memory/trash/restore", {
+    trash_id: body.trashId,
+    bot_id: body.botId,
+    ...(body.groupId != null && body.groupId >= 0 ? { group_id: body.groupId } : {}),
+  });
+}
+
+export async function postConversationKernelMemoryTrashPurge(body: {
+  trashId: string;
+  botId: number;
+}): Promise<Record<string, unknown>> {
+  return consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/trash/purge"]["post"]
+  >("/llm/conversation-kernel/memory/trash/purge", {
+    trash_id: body.trashId,
+    bot_id: body.botId,
+  });
 }
 
 export async function postConversationKernelMemoryCorrect(body: {

@@ -83,6 +83,15 @@ export async function saveAgentPersonFact(body: {
   );
 }
 
+export async function forgetAgentPersonFact(body: { botId: number; factId: string }) {
+  return unwrapData(
+    http.post("/llm/agent-platform/person-facts/forget", {
+      bot_id: body.botId,
+      fact_id: body.factId,
+    }),
+  );
+}
+
 export type AgentTaskState = "all" | "open" | "closed";
 
 export type AgentTasksResult = {

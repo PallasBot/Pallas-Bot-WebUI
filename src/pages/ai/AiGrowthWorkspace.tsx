@@ -13,6 +13,7 @@ import { MEMORY_ACTIONS, MEMORY_VIEWS, memoryViewFromSearch } from "./governance
 const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
 const People = lazy(() => import("./governance/GovernancePeopleTab"));
 const Memory = lazy(() => import("./governance/GovernanceMemoryTab"));
+const Timeline = lazy(() => import("./governance/MemoryTimelineTab"));
 
 export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory" }) {
   const location = useLocation();
@@ -31,7 +32,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
         <PageMasthead
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
-          description={learning ? "查看牛牛学到的接话方式，并设置它怎样学习和使用这些表达。" : "查看群记忆、人物档案与学习画像。"}
+          description={learning ? "查看牛牛学到的接话方式，并设置它怎样学习和使用这些表达。" : "查看牛牛从群聊里记住了什么、为什么记住、最近如何变化，并审核或修正。"}
           responsiveActions
           actions={
             <Link className="console-route-link inline-flex min-h-9 items-center px-2.5 text-sm"
@@ -74,7 +75,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           </div>
         ) : null}
         <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
-          {learning ? <Learning /> : memoryView === "people" ? <People /> : <Memory />}
+          {learning ? <Learning /> : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
       </div>
     </AiGovernanceScope>

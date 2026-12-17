@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Heart, PenLine, Plus, Search, Trash2 } from "lucide-react";
-import { fetchAgentPersonFacts, saveAgentPersonFact } from "@/api/agentPlatformApi";
+import { fetchAgentPersonFacts, forgetAgentPersonFact, saveAgentPersonFact } from "@/api/agentPlatformApi";
 import {
   fetchConversationKernelRelationshipNotes,
   postConversationKernelRelationshipNoteDelete,
@@ -175,6 +175,17 @@ function PeopleForScope() {
         return next;
       });
       await qc.invalidateQueries({ queryKey: ["conversation-kernel-notes"] });
+    },
+  });
+
+  const forgetFactMut = useMutation({
+    mutationFn: (factId: string) => forgetAgentPersonFact({ botId: bot, factId }),
+    onSuccess: async () => {
+      pushConsoleToast("稳定偏好已遗忘", "ok");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["agent-person-facts"] }),
+        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
+      ]);
     },
   });
 
@@ -529,12 +540,32 @@ function PeopleForScope() {
                         <div className="text-xs font-medium text-muted-foreground">稳定偏好</div>
                         <ul className="space-y-1">
                           {profile.facts.map((fact, index) => (
-                            <li key={String(fact.fact_id || `${profile.userId}-${index}`)} className="text-sm leading-snug">
-                              <div className="whitespace-pre-wrap break-words">{String(fact.content || "")}</div>
-                              <div className="mt-0.5 text-[11px] text-muted-foreground">
-                                {fact.source === "conversation" ? "对话观察" : fact.source === "sticker_habit" ? "表情习惯" : String(fact.source || "manual")} · {factScopeLabel(String(fact.scope || ""))} ·{" "}
-                                {fact.status === "active" ? "生效中" : fact.status ? "未生效" : "状态未知"}
+                            <li key={String(fact.fact_id || `${profile.userId}-${index}`)} className="flex min-w-0 items-start justify-between gap-2 text-sm leading-snug">
+                              <div className="min-w-0">
+                                <div className="whitespace-pre-wrap break-words">{String(fact.content || "")}</div>
+                                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                                  {fact.source === "conversation" ? "对话观察" : fact.source === "sticker_habit" ? "表情习惯" : String(fact.source || "manual")} · {factScopeLabel(String(fact.scope || ""))} ·{" "}
+                                  {fact.status === "active" ? "生效中" : fact.status ? "未生效" : "状态未知"}
+                                </div>
                               </div>
+                              {fact.status === "active" && fact.fact_id ? (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  className="h-7 shrink-0 px-2 text-xs text-destructive"
+                                  aria-label={`遗忘偏好 ${String(fact.content || "")}`}
+                                  disabled={forgetFactMut.isPending}
+                                  onClick={async () => {
+                                    if (await confirm({
+                                      title: "遗忘稳定偏好",
+                                      subtitle: `遗忘「${String(fact.content || "")}」？之后可重新观察学习。`,
+                                      confirmLabel: "确认遗忘",
+                                    })) forgetFactMut.mutate(fact.fact_id as string);
+                                  }}
+                                >
+                                  遗忘
+                                </Button>
+                              ) : null}
                             </li>
                           ))}
                         </ul>

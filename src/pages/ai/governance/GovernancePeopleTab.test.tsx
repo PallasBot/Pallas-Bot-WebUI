@@ -18,6 +18,7 @@ beforeAll(() => {
 const apiMocks = vi.hoisted(() => ({
   fetchAgentPersonFacts: vi.fn(),
   saveAgentPersonFact: vi.fn(),
+  forgetAgentPersonFact: vi.fn(),
   fetchFriendList: vi.fn(),
   fetchConversationKernelRelationshipNotes: vi.fn(),
   postConversationKernelRelationshipNoteSetContent: vi.fn(),

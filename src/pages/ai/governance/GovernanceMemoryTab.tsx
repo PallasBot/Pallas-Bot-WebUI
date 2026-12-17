@@ -34,6 +34,10 @@ import {
   postConversationKernelMemoryDelete,
   postConversationKernelMemoryLifecycle,
   postConversationKernelMemoryPreference,
+  postConversationKernelMemoryRetrieve,
+  postConversationKernelMemoryTrashPurge,
+  postConversationKernelMemoryTrashRestore,
+  fetchConversationKernelMemoryTrash,
 } from "@/api/fullConsole";
 import {
   fetchMemoryGraph,
@@ -162,6 +166,21 @@ function formatTs(ts?: number | null): string {
   }
 }
 
+function memorySourceLabel(value: unknown): string {
+  const key = String(value || "");
+  const labels: Record<string, string> = {
+    auto_ip_knowledge: "IP 知识",
+    auto_ip_knowledg: "IP 知识",
+    auto_episode: "群聊事件",
+    auto_episode_summary: "群聊摘要",
+    auto_episode_sum: "群聊摘要",
+    episode_note: "群聊事件",
+    teach: "明确教导",
+    memory: "长期记忆",
+  };
+  return labels[key] || key || "记忆";
+}
+
 function groupCategoriesByLayer(items: MemoryCategory[]): { layer: number; items: MemoryCategory[] }[] {
   const map = new Map<number, MemoryCategory[]>();
   for (const c of items) {
@@ -251,6 +270,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   }, [isEditingEpisode]);
   const [prefRule, setPrefRule] = useState("");
   const [prefPolarity, setPrefPolarity] = useState<"do" | "dont" | "neutral">("dont");
+  const [retrieveQuery, setRetrieveQuery] = useState("");
+  const [retrieveResult, setRetrieveResult] = useState<Record<string, unknown> | null>(null);
+  const [correctionPreviewing, setCorrectionPreviewing] = useState(false);
+  const [deletePreviewingId, setDeletePreviewingId] = useState<number | null>(null);
   const [entityName, setEntityName] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [categoryLayer, setCategoryLayer] = useState("1");
@@ -320,6 +343,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     enabled: tab === "trash",
     queryFn: () => fetchMemoryGraphTrash({ botId: bot, groupId: group, limit: 100 }),
   });
+  const memTrashQ = useQuery({
+    queryKey: ["conversation-kernel-memory-trash", bot || null, group],
+    enabled: tab === "trash",
+    queryFn: () => fetchConversationKernelMemoryTrash({ botId: bot, groupId: group }),
+  });
   const prefsQ = useQuery({
     queryKey: ["conversation-kernel-memory-preferences", bot || null, group],
     enabled: tab === "preferences",
@@ -350,6 +378,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       qc.invalidateQueries({ queryKey: ["memory-graph-scopes"] }),
       qc.invalidateQueries({ queryKey: ["memory-graph-categories"] }),
       qc.invalidateQueries({ queryKey: ["memory-graph-trash"] }),
+      qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-trash"] }),
+      qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
       qc.invalidateQueries({ queryKey: ["memory-graph-hier"] }),
       qc.invalidateQueries({ queryKey: ["conversation-kernel-memory"] }),
       qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] }),
@@ -368,11 +398,34 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
   const deleteEpisodeM = useMutation({
-    mutationFn: postConversationKernelMemoryDelete,
+    mutationFn: (input: { id: number; botId: number }) => postConversationKernelMemoryDelete(input),
     onSuccess: async () => {
-      notifyOk("已删除记忆条目");
+      notifyOk("记忆条目已移至回收站");
       await invalidateGraph();
     },
+    onError: (e) => notifyErr(axiosErrorDetail(e)),
+  });
+  const memTrashRestoreM = useMutation({
+    mutationFn: ({ trashId }: { trashId: string }) =>
+      postConversationKernelMemoryTrashRestore({ trashId, botId: bot, groupId: group }),
+    onSuccess: async () => {
+      notifyOk("已从回收站恢复记忆条目");
+      await invalidateGraph();
+    },
+    onError: (e) => notifyErr(axiosErrorDetail(e)),
+  });
+  const memTrashPurgeM = useMutation({
+    mutationFn: ({ trashId }: { trashId: string }) =>
+      postConversationKernelMemoryTrashPurge({ trashId, botId: bot }),
+    onSuccess: async () => {
+      notifyOk("已彻底删除回收站条目");
+      await invalidateGraph();
+    },
+    onError: (e) => notifyErr(axiosErrorDetail(e)),
+  });
+  const retrieveM = useMutation({
+    mutationFn: (query: string) => postConversationKernelMemoryRetrieve({ botId: bot, groupId: group, query }),
+    onSuccess: (data) => setRetrieveResult(data),
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
   const correctionM = useMutation({
@@ -391,7 +444,61 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   });
   const correctionContent = episodeDraft?.trim() ?? "";
   const canCorrect = !!openRecord?.editableEpisodeId && !!correctionContent
-    && correctionContent !== openRecord.content.trim() && !correctionM.isPending;
+    && correctionContent !== openRecord.content.trim() && !correctionM.isPending && !correctionPreviewing;
+
+  async function previewAndCorrect() {
+    if (!openRecord?.editableEpisodeId || !canCorrect) return;
+    setEpisodeEditError("");
+    setCorrectionPreviewing(true);
+    try {
+      const preview = await postConversationKernelMemoryCorrect({
+        id: openRecord.editableEpisodeId,
+        botId: bot,
+        content: correctionContent,
+        dryRun: true,
+      });
+      const graph = preview.graph && typeof preview.graph === "object"
+        ? preview.graph as Record<string, unknown>
+        : {};
+      const accepted = await confirm({
+        title: "确认更正记忆",
+        subtitle: "旧内容将不再参与检索，并移除旧内容派生的图谱关联。",
+        warnings: [
+          `图谱影响：匹配 ${num(graph.matched)} 条，解除 ${num(graph.detached)} 条，失效 ${num(graph.invalidated)} 条。`,
+        ],
+        confirmLabel: "确认更正",
+      });
+      if (accepted) correctionM.mutate({ id: openRecord.editableEpisodeId, botId: bot, content: correctionContent });
+    } catch (error) {
+      setEpisodeEditError(axiosErrorDetail(error) || "预览失败，请重试。");
+    } finally {
+      setCorrectionPreviewing(false);
+    }
+  }
+
+  async function previewAndDeleteEpisode(entryId: number) {
+    if (deleteEpisodeM.isPending || deletePreviewingId != null) return;
+    setDeletePreviewingId(entryId);
+    try {
+      const preview = await postConversationKernelMemoryDelete({ id: entryId, botId: bot, dryRun: true });
+      const graph = preview.graph && typeof preview.graph === "object"
+        ? preview.graph as Record<string, unknown>
+        : {};
+      const accepted = await confirm({
+        title: "删除记忆条目",
+        subtitle: "删除这条记忆？条目会移入回收站，可稍后恢复。",
+        warnings: [
+          `图谱影响：匹配 ${num(graph.matched)} 条，解除 ${num(graph.detached)} 条，失效 ${num(graph.invalidated)} 条。`,
+        ],
+        confirmLabel: "删除记忆",
+      });
+      if (accepted) deleteEpisodeM.mutate({ id: entryId, botId: bot });
+    } catch (error) {
+      notifyErr(axiosErrorDetail(error) || "预览删除影响失败，请重试。");
+    } finally {
+      setDeletePreviewingId(null);
+    }
+  }
 
   function beginCorrection(record: ReadableRecord) {
     if (!record.editableEpisodeId || correctionM.isPending) return;
@@ -413,7 +520,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         notifyErr("记忆存储不可用，未删除条目。");
         return;
       }
-      notifyOk(`已删除 ${num(result.deleted)} 条记忆`);
+      notifyOk(`已清空 ${num(result.deleted)} 条记忆，可在回收站恢复`);
       await invalidateGraph();
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
@@ -431,7 +538,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     onSuccess: async () => {
       setPrefRule("");
       notifyOk("对话约束已保存");
-      await qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] }),
+        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
+      ]);
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
@@ -439,7 +549,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     mutationFn: ({ id }: { id: string }) => postConversationKernelMemoryPreferenceDelete({ botId: bot, id }),
     onSuccess: async () => {
       notifyOk("对话约束已删除");
-      await qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] }),
+        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
+      ]);
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
@@ -448,7 +561,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       postConversationKernelMidTermDelete({ botId: bot, groupId: group, userId, messageId }),
     onSuccess: async () => {
       notifyOk("会话回顾已删除");
-      await qc.invalidateQueries({ queryKey: ["conversation-kernel-mid-term"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["conversation-kernel-mid-term"] }),
+        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
+      ]);
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
@@ -662,7 +778,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <p className="text-sm text-muted-foreground">选择群聊后可查看记忆沉淀和审核证据。</p>)}
       {panels ? (
         <div className="ai-memory-panel-heading">
-          <h2 className="text-base font-semibold">{maintenanceSection ? "高级维护" : "知识图谱"}</h2>
+          <h2 className="text-base font-semibold">{maintenanceSection ? "记忆检修" : "知识图谱"}</h2>
           <nav aria-label={maintenanceSection ? "维护工具" : "图谱分区"} className="seg-tabs--routes ai-growth-tabs ai-memory-panel-links">
             {panels.map(({ id, label }) => (
               <Link key={id} to={panelHref(id)} aria-current={id === activePanel ? "page" : undefined}
@@ -673,6 +789,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       ) : null}
       <div className="min-w-0">
         <MemoryPanelContent active={activePanel} value="overview" aria-label="索引与抽取" className="space-y-3">
+          <Card className="shadow-none">
+            <CardHeader>
+              <CardTitle className="text-base">记忆检修</CardTitle>
+              <CardDescription>
+                集中处理维护任务：在「记忆查询」里打开记录可更正内容、强化、削弱、冻结或删除；这里负责索引抽取、检索调优、回收站和导入导出。
+              </CardDescription>
+            </CardHeader>
+          </Card>
           <Card className="shadow-none">
             <CardHeader>
               <CardTitle className="text-base">当前范围</CardTitle>
@@ -761,6 +885,70 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </Card>
         </MemoryPanelContent>
 
+        <MemoryPanelContent active={activePanel} value="tuning" aria-label="检索调优" className="space-y-3">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">检索调优</CardTitle>
+              <CardDescription>
+                输入一句话，预览当前范围会召回哪些记忆以及最终注入给模型的文本。只做预览，不会写入记忆。
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <form
+                className="flex flex-wrap gap-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const value = retrieveQuery.trim();
+                  if (value) retrieveM.mutate(value);
+                }}
+              >
+                <Input
+                  className="min-w-0 flex-1 basis-56"
+                  aria-label="检索测试问题"
+                  placeholder="例如：我们之前约好什么时候开黑？"
+                  value={retrieveQuery}
+                  onChange={(event) => setRetrieveQuery(event.target.value)}
+                />
+                <Button type="submit" size="sm" disabled={!retrieveQuery.trim() || retrieveM.isPending}>
+                  {retrieveM.isPending ? "检索中…" : "预览检索"}
+                </Button>
+              </form>
+              {retrieveResult ? (
+                <div className="space-y-3 text-sm">
+                  <p className="text-xs text-muted-foreground">
+                    命中 {num(retrieveResult.hit_count)} 条 · 查询：{String(retrieveResult.query || "")}
+                  </p>
+                  {Array.isArray(retrieveResult.hits) && retrieveResult.hits.length ? (
+                    <ul className="divide-y rounded-pallas-md border text-xs">
+                      {(retrieveResult.hits as Array<Record<string, unknown>>).map((hit, index) => (
+                        <li key={String(hit.id ?? index)} className="space-y-1 px-3 py-2">
+                          <div className="break-words text-sm">{String(hit.content || "")}</div>
+                          <div className="flex flex-wrap gap-x-2 text-muted-foreground">
+                            <span>来源：{String(hit.source || "记忆")}</span>
+                            <span>相关度：{Number(hit.score ?? 0).toFixed(2)}</span>
+                            {hit.weight != null ? <span>权重：{Number(hit.weight).toFixed(2)}</span> : null}
+                            {hit.frozen ? <span>已冻结</span> : null}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : <p className="text-xs text-muted-foreground">这次查询没有召回任何记忆。</p>}
+                  {retrieveResult.prompt_text ? (
+                    <details className="rounded-pallas-md border px-3 py-2 text-xs">
+                      <summary className="cursor-pointer font-medium text-foreground">查看注入系统的记忆文本</summary>
+                      <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
+                        {String(retrieveResult.prompt_text)}
+                      </pre>
+                    </details>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">输入问题后可以检查关键词/向量检索命中、生命周期权重和最终提示词。</p>
+              )}
+            </CardContent>
+          </Card>
+        </MemoryPanelContent>
+
         <MemoryPanelContent active={activePanel} value="graph" aria-label="图谱视图">
           <Card>
             <CardHeader>
@@ -791,7 +979,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   {group == null ? <span className="text-xs text-muted-foreground">全部范围</span> : null}
                 </div>
                 <CardDescription className="mt-1">
-                  查关键词，或切换类型查实体和关系。
+                  这里保存牛牛从群聊和教导中记住的内容。可以搜索、按来源筛选、打开查看详情，或修正、冻结、移入回收站。
                 </CardDescription>
               </div>
               <Button
@@ -846,13 +1034,23 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               />
               <MemoryRecordSelect value={recordType} onChange={selectRecordType} />
               {recordType === "episodes" && (
-                <select aria-label="记忆来源" className="max-w-full rounded border bg-background p-2 text-sm" value={source} onChange={e => setSource(e.target.value)}>
-                  <option value="">全部来源</option>
-                  <option value="auto_ip_knowledge">IP 知识</option>
-                  <option value="auto_episode">群聊事件</option>
-                  <option value="auto_episode_summary">群聊摘要</option>
-                  <option value="teach">教导</option>
-                </select>
+                <div className="w-full min-w-0 sm:w-44">
+                  <Select
+                    value={source || "all"}
+                    onValueChange={(value) => setSource(value === "all" ? "" : value)}
+                  >
+                    <SelectTrigger aria-label="记忆来源">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">全部来源</SelectItem>
+                      <SelectItem value="auto_ip_knowledge">IP 知识</SelectItem>
+                      <SelectItem value="auto_episode">群聊事件</SelectItem>
+                      <SelectItem value="auto_episode_summary">群聊摘要</SelectItem>
+                      <SelectItem value="teach">明确教导</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               )}
               {recordType !== "episodes" ? (
                 <Button type="submit" size="sm" icon={Search} disabled={!episodeQuery.trim() || searchM.isPending}>
@@ -925,7 +1123,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             onClick={({ currentTarget }) => readRecord(episodeRecord(item), currentTarget)}>
                             <span className="ai-growth-primary-text line-clamp-2 break-words text-sm font-medium leading-relaxed">{item.content}</span>
                             <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                              <span className="break-words">{item.source || "记忆"}</span>
+                              <span className="break-words">{memorySourceLabel(item.source)}</span>
                               {item.group_id && item.group_id !== group ? <span>群 {item.group_id}</span> : null}
                               <span title={formatTs(item.updated_at ?? item.created_at)}>{relativeTimeAgo(item.updated_at ?? item.created_at)}</span>
                             </span>
@@ -980,14 +1178,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                               <DropdownMenuSeparator />
                               <DropdownMenuItem
                                 className="gap-2 text-destructive focus:text-destructive"
-                                disabled={deleteEpisodeM.isPending}
-                                onSelect={async () => {
-                                  if (await confirm({
-                                    title: "删除记忆条目",
-                                    subtitle: "删除这条记忆？",
-                                    confirmLabel: "删除记忆",
-                                  })) deleteEpisodeM.mutate({ id: Number(item.id), botId: bot });
-                                }}
+                                disabled={deleteEpisodeM.isPending || deletePreviewingId === Number(item.id)}
+                                onSelect={() => void previewAndDeleteEpisode(Number(item.id))}
                               >
                                 <Trash2 className="size-4" aria-hidden /> 删除
                               </DropdownMenuItem>
@@ -1330,11 +1522,67 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">回收站</CardTitle>
-              <CardDescription>这里仅收录已删除的图谱实体、分类和已失效关系。实体与分类可彻底删除，关系可恢复。</CardDescription>
+              <CardDescription>
+                这里收录被删除的记忆条目以及图谱实体、分类和已失效关系。记忆条目可恢复到原范围，实体/分类/记忆条目可彻底删除。
+              </CardDescription>
             </CardHeader>
             <CardContent>
-              <StateBlock loading={trashQ.isLoading} error={trashQ.error}>
+              <StateBlock loading={trashQ.isLoading || memTrashQ.isLoading} error={trashQ.error || memTrashQ.error}>
                 <div className="space-y-4 text-sm">
+                  <div>
+                    <div className="mb-2 text-xs font-medium text-muted-foreground">
+                      记忆条目 · {(memTrashQ.data?.items ?? []).length}
+                    </div>
+                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
+                      {(memTrashQ.data?.items ?? []).map((raw) => {
+                        const trashId = String(raw.trash_id || "");
+                        const entry = (raw.entry && typeof raw.entry === "object" ? raw.entry : {}) as Record<string, unknown>;
+                        const content = String(entry.content || "");
+                        return (
+                          <div key={trashId} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
+                            <div className="min-w-0">
+                              <TruncatedText text={content} lines={2} />
+                              <div className="text-xs text-muted-foreground">
+                                原条目 #{String(entry.id || "—")} · 群 {String(entry.group_id || "全局")} · {formatTs(Number(raw.deleted_at || 0))}
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5">
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-7 px-2 text-xs"
+                                icon={Undo2}
+                                iconMotion="undo"
+                                disabled={memTrashRestoreM.isPending}
+                                onClick={() => memTrashRestoreM.mutate({ trashId })}
+                              >
+                                恢复
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="destructive"
+                                className="h-7 px-2 text-xs"
+                                icon={Trash2}
+                                disabled={memTrashPurgeM.isPending}
+                                onClick={async () => {
+                                  if (await confirm({
+                                    title: "彻底删除回收站条目",
+                                    subtitle: "彻底删除这条记忆条目？此操作不可恢复。",
+                                    confirmLabel: "彻底删除",
+                                  })) memTrashPurgeM.mutate({ trashId });
+                                }}
+                              >
+                                彻底删除
+                              </Button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      {!(memTrashQ.data?.items ?? []).length ? (
+                        <p className="p-3 text-muted-foreground">暂无已删除记忆条目。</p>
+                      ) : null}
+                    </div>
+                  </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       实体 · {(trash?.entities ?? []).length}
@@ -1512,7 +1760,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   if (await confirm({
                     title: "清空记忆条目",
                     subtitle: group == null ? "清空当前机器人的全部记忆条目，包括所有群聊和全局记忆？" : `清空群 ${group} 的记忆条目？`,
-                    warnings: ["此操作不可恢复。"],
+                    warnings: ["条目会归档到回收站供恢复，超出回收站容量上限的旧归档会被淘汰。"],
                     confirmLabel: "确认清空",
                   })) clearM.mutate({ botId: bot, groupId: group });
                 }}
@@ -1693,16 +1941,21 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap gap-2">
-                  <select
-                    aria-label="约束类型"
-                    className="rounded border bg-background p-2 text-sm"
-                    value={prefPolarity}
-                    onChange={(e) => setPrefPolarity(e.target.value as "do" | "dont" | "neutral")}
-                  >
-                    <option value="dont">避免</option>
-                    <option value="do">偏好</option>
-                    <option value="neutral">注意</option>
-                  </select>
+                  <div className="w-full min-w-0 sm:w-28">
+                    <Select
+                      value={prefPolarity}
+                      onValueChange={(value) => setPrefPolarity(value as "do" | "dont" | "neutral")}
+                    >
+                      <SelectTrigger aria-label="约束类型">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="dont">避免</SelectItem>
+                        <SelectItem value="do">偏好</SelectItem>
+                        <SelectItem value="neutral">注意</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
                   <Input
                     className="min-w-0 flex-1 basis-44"
                     value={prefRule}
@@ -1857,7 +2110,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               <DialogDescription className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs">
                 <span>#{openRecord.id} · {scopeName}</span>
                 {openRecord.sourceGroup && openRecord.sourceGroup !== group ? <span>来源群 {openRecord.sourceGroup}</span> : null}
-                {openRecord.source ? <span className="break-all">{openRecord.source}</span> : null}
+                {openRecord.source ? <span className="break-all">{memorySourceLabel(openRecord.source)}</span> : null}
                 {openRecord.time && openRecord.time !== "—" ? <span title="记录时间">{openRecord.time}</span> : null}
               </DialogDescription>
             </DialogHeader>
@@ -1865,9 +2118,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               <>
                 <form id="memory-correction-form" className="ai-memory-workbench__dialog-body min-h-0 space-y-2" onSubmit={(event) => {
                   event.preventDefault();
-                  if (!canCorrect || !openRecord.editableEpisodeId) return;
-                  setEpisodeEditError("");
-                  correctionM.mutate({ id: openRecord.editableEpisodeId, botId: bot, content: correctionContent });
+                  void previewAndCorrect();
                 }}>
                   <Label htmlFor="memory-correction-content">记忆内容</Label>
                   <Textarea
@@ -1880,7 +2131,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     aria-describedby={episodeEditError ? "memory-correction-hint memory-correction-error" : "memory-correction-hint"}
                   />
                   <p id="memory-correction-hint" className="text-xs leading-relaxed text-muted-foreground">
-                    保存后更新检索关键词，并移除旧内容派生的图谱关联。
+                    保存前会先展示图谱影响并确认；确认后更新检索关键词，并移除旧内容派生的图谱关联。
                   </p>
                   {episodeEditError ? <p id="memory-correction-error" role="alert" className="text-sm text-destructive">{episodeEditError}</p> : null}
                 </form>
@@ -1889,7 +2140,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     取消
                   </Button>
                   <Button type="submit" size="sm" form="memory-correction-form" disabled={!canCorrect}>
-                    {correctionM.isPending ? "保存中…" : "保存"}
+                    {correctionM.isPending ? "保存中…" : correctionPreviewing ? "检查影响中…" : "保存"}
                   </Button>
                 </DialogFooter>
               </>

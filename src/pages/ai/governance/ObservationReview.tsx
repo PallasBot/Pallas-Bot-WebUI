@@ -24,7 +24,7 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
   const mutation = useMutation({
     mutationFn: reviewObservation,
     onSettled: async () => {
-      await Promise.all([key, ["agent-person-facts"], ["memory-graph-episodes"]].map(
+      await Promise.all([key, ["agent-person-facts"], ["memory-graph-episodes"], ["memory-timeline"]].map(
         (queryKey) => qc.invalidateQueries({ queryKey }),
       ));
     },
