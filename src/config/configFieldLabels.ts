@@ -32,6 +32,7 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
   llm_memory_graph_extract_daily_budget: "图谱抽取每日上限（次数）",
   llm_relationship_affinity_llm_daily_limit: "好感度大模型判定每日上限（次数）",
   llm_tools_enabled: "允许调用工具",
+  llm_agent_followup_daily_limit: "每群每日主动跟进上限（次）",
   llm_tools_selective: "按意图筛选工具",
   llm_tools_soft_recall_enabled: "按消息内容找相关工具",
   llm_tools_soft_recall_min_score: "工具最低匹配分",
@@ -319,6 +320,7 @@ export const LLM_BUDGET_DETAIL_KEYS = ["llm_chat_char_budget"] as const;
 
 /** AI 配置「预算」分段：各任务每日调用/输入上限与上下文预算。 */
 export const LLM_DAILY_BUDGET_DETAIL_KEYS = [
+  "llm_agent_followup_daily_limit",
   "llm_chat_daily_calls_limit",
   "llm_chat_daily_tokens_limit",
   "llm_chat_char_budget",

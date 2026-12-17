@@ -9,6 +9,7 @@ import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
 import { Button } from "@/components/ui/button";
 
 const LIMIT_GROUPS = [
+  { id: "followup", title: "Agent 主动跟进", description: "每群每天默认 3 次，填 0 关闭。重启后重新计数。此限额不影响复读主动发言和普通接话。", fields: ["llm_agent_followup_daily_limit"] },
   { id: "chat", title: "智能对话", description: "分别限制每天的对话模型调用次数和总 Token（输入 + 输出）。任一项达到上限后，当天不再开启新的智能对话。填 0 不限。", fields: ["llm_chat_daily_calls_limit", "llm_chat_daily_tokens_limit"], summary: <AiChatBudgetUsage /> },
   { id: "learning", title: "表达与关系学习", description: "限制表达样本标注和模型判定好感度的每日次数。填 0 不限。", fields: ["llm_semantic_style_realtime_daily_limit", "llm_relationship_affinity_llm_daily_limit"] },
   { id: "sticker", title: "表情图标注", description: "新图实时标注、历史图补标分别计数。这里填 0 会关闭对应标注，不是不限制。", fields: ["llm_sticker_label_realtime_daily_limit", "llm_sticker_label_backfill_daily_limit"] },
