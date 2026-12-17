@@ -8,8 +8,7 @@ describe("configFieldLabels", () => {
     expect(groups.map((group) => group.title)).toEqual([
       "对话服务",
       "发言触发",
-      "学习闭环",
-      "记忆与知识",
+      "知识摄入",
     ]);
     expect(groups.every((group) => group.tier === "essential")).toBe(true);
     expect(groups.flatMap((group) => group.keys)).not.toContain("ai_server_host");

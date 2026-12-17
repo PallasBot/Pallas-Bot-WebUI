@@ -8,10 +8,7 @@ const source = readFileSync(
 );
 
 describe("行为配置复读面板", () => {
-  it("只维护语义风格，不重复管理会话反馈", () => {
+  it("只维护语义风格", () => {
     expect(source).toContain('aria-label="语义风格"');
-    expect(source).not.toContain("fetchLlmRepeaterFeedback");
-    expect(source).not.toContain("fetchLlmRepeaterFeedbackSummary");
-    expect(source).not.toContain("postLlmRepeaterFeedbackManage");
   });
 });

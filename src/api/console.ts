@@ -1612,50 +1612,6 @@ export async function postLlmBehaviorPatternDelete(patternId: string): Promise<{
   return envelopeData(res) || res;
 }
 
-export async function fetchLlmRepeaterFeedback(params: {
-  groupId: number;
-  botId: number;
-  limit?: number;
-}): Promise<{ items?: Array<Record<string, unknown>> }> {
-  const { data: body } = await http.get("/llm/repeater-feedback", {
-    params: {
-      group_id: params.groupId,
-      bot_id: params.botId,
-      ...(params.limit ? { limit: params.limit } : {}),
-    },
-  });
-  return envelopeData(body) || {};
-}
-
-export async function fetchLlmRepeaterFeedbackSummary(params: {
-  groupId: number;
-  limit?: number;
-}): Promise<Record<string, unknown>> {
-  const { data: body } = await http.get("/llm/repeater-feedback/summary", {
-    params: { group_id: params.groupId, ...(params.limit ? { limit: params.limit } : {}) },
-  });
-  return envelopeData(body) || {};
-}
-
-export async function postLlmRepeaterFeedbackManage(body: {
-  entryId?: string;
-  requestId?: string;
-  action: "invalidate" | "restore" | "delete" | "correct" | "clear_correction";
-  correctedReplyText?: string;
-  botId: number;
-  groupId: number;
-}): Promise<Record<string, unknown>> {
-  const { data: res } = await http.post("/llm/repeater-feedback/manage", {
-    entry_id: body.entryId ?? "",
-    request_id: body.requestId ?? "",
-    action: body.action,
-    corrected_reply_text: body.correctedReplyText ?? "",
-    bot_id: body.botId,
-    group_id: body.groupId,
-  });
-  return envelopeData(res) || res;
-}
-
 export async function fetchGroupStyleGovernance(params: {
   botId: number;
   groupId: number;

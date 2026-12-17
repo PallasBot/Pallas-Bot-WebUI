@@ -976,8 +976,6 @@ export interface LlmEmbeddingStatus {
   local_default_model?: string | null;
   remote_default_model?: string | null;
   endpoint_configured?: boolean;
-  trigger_cache_count?: number;
-  trigger_cache_model?: string | null;
   probe_ok?: boolean | null;
   probe_dims?: number | null;
   probe_ms?: number | null;
@@ -1284,7 +1282,6 @@ export interface LlmHistorySessionDetailData {
   session: LlmHistorySessionSummary;
   turns: LlmHistoryTurn[];
   behavior_runs: LlmHistoryBehaviorRun[];
-  feedback_entries?: LlmRepeaterFeedbackEntry[];
 }
 
 export interface LlmHistoryBehaviorAutoFeedbackPayload {
@@ -1428,44 +1425,6 @@ export interface LlmHistoryBehaviorRun {
   disabled?: boolean;
 }
 
-export interface LlmRepeaterFeedbackEntry {
-  entry_id: string;
-  created_at: number;
-  bot_id: number;
-  group_id: number;
-  user_id: number;
-  request_id: string;
-  user_text: string;
-  reply_text: string;
-  behavior_scene?: string;
-  behavior_actions?: string[];
-  llm_route?: string;
-  source_tags?: string[];
-  eligible_for_bias?: boolean;
-  corrected_reply_text?: string;
-  corrected_at?: number;
-}
-
-export interface LlmRepeaterFeedbackData {
-  items: LlmRepeaterFeedbackEntry[];
-  limit: number;
-}
-
-export interface LlmRepeaterFeedbackSummary {
-  count: number;
-  top_replies: string[];
-  matched_replies?: string[];
-  semantic_matched_replies?: string[];
-  penalized_replies?: string[];
-  scenes: string[];
-  learning_stats?: {
-    window_sec?: number;
-    repeater_reply_count?: number;
-    feedback_bias_hit_count?: number;
-    feedback_bias_hit_rate?: number;
-  };
-}
-
 export interface ConversationKernelMemoryPolicy {
   allow_runtime_state?: boolean;
   allow_persistent_memory?: boolean;
@@ -1483,10 +1442,6 @@ export interface ConversationKernelStatus {
   feature_level: string;
   llm_chat_enabled: boolean;
   conversation_feature_level_raw?: string;
-  llm_repeater_feedback_enabled?: boolean;
-  llm_repeater_bias_enabled?: boolean;
-  feedback_collect_active: boolean;
-  feedback_bias_active: boolean;
   runtime_state_summary_active?: boolean;
   memory_policy: ConversationKernelMemoryPolicy;
 }

@@ -48,8 +48,6 @@ export const FALLBACK_FIELD_LABELS: Record<string, string> = {
   tavily_api_key: "搜索接口密钥",
   llm_governance_enabled: "限制 LLM 对话频率与字数",
   conversation_feature_level: "对话能力档位",
-  llm_repeater_feedback_enabled: "收集 LLM 对话纠错",
-  llm_repeater_bias_enabled: "纠错参与接话打分",
   llm_memory_rag_enabled: "群记忆检索",
   llm_vector_retrieve: "记忆/知识检索模式",
   llm_embedding_model: "Embedding 模型",
@@ -141,17 +139,6 @@ export const LLM_BOT_FIELD_GROUPS: ReadonlyArray<LlmBotFieldGroupDef> = [
       "llm_reply_gate_enabled",
     ],
     hint: "决定被 @、被喊名字、群聊接话或续聊时，哪些消息可以触发智能对话。",
-  },
-  {
-    title: "学习闭环",
-    area: "advanced",
-    tier: "essential",
-    anchorId: "learning-loop",
-    keys: [
-      "llm_repeater_feedback_enabled",
-      "llm_repeater_bias_enabled",
-    ],
-    hint: "把成功发出的智能对话短句，用于之后的接话选句纠错。坏样本先在会话页排除。",
   },
   {
     title: "知识摄入",

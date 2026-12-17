@@ -2,41 +2,34 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
-  Ban,
   Bot,
   ChevronLeft,
   Eraser,
   MessageSquare,
-  MessageSquareWarning,
   Save,
   Search,
   SlidersHorizontal,
   Syringe,
   Trash2,
-  Undo2,
   User,
   Users,
   Wrench,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
-  fetchConversationKernelStatus,
   fetchLlmBehaviorPatterns,
   fetchLlmHistorySession,
   fetchLlmHistorySessions,
-  fetchLlmRepeaterFeedback,
   postLlmBehaviorPatternUpsert,
   postLlmHistoryBehaviorAnnotate,
   postLlmHistorySessionClear,
   postLlmHistorySessionInject,
-  postLlmRepeaterFeedbackManage,
 } from "@/api/fullConsole";
 import type {
   LlmBehaviorPattern,
   LlmHistoryBehaviorRun,
   LlmHistorySessionSummary,
   LlmHistoryTurn,
-  LlmRepeaterFeedbackEntry,
 } from "@/api/pallasTypes";
 import {
   BEHAVIOR_ACTION_OPTIONS,
@@ -46,11 +39,7 @@ import {
   labelRole,
   labelScene,
 } from "@/utils/aiHistoryLabels";
-import {
-  feedbackEntryKey,
-  matchBehaviorRunForAssistantTurn,
-  matchFeedbackForAssistantTurn,
-} from "@/utils/aiHistorySessionMatch";
+import { matchBehaviorRunForAssistantTurn } from "@/utils/aiHistorySessionMatch";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import {
   parseScopeBotId,
@@ -58,8 +47,6 @@ import {
   useAiObservationScope,
 } from "@/components/ai/AiObservationScopeContext";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
-import { SessionFeedbackCard, SessionTurnFeedbackControls } from "@/components/ai/SessionFeedbackControls";
-import SessionLearningStrip from "@/components/ai/SessionLearningStrip";
 import LlmToolTracePanel from "@/components/ai/LlmToolTracePanel";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
@@ -84,7 +71,7 @@ import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 
-type SessionDetailTab = "turns" | "annotate" | "feedback";
+type SessionDetailTab = "turns" | "annotate";
 type ChatKind = "all" | "group" | "private";
 
 const CHAT_KINDS: { value: ChatKind; label: string }[] = [
@@ -97,9 +84,7 @@ const TIME_LABEL = new Intl.DateTimeFormat("zh-CN", { hour: "2-digit", minute: "
 type SessionTurnRow = {
   turn: LlmHistoryTurn;
   index: number;
-  precedingUserText: string;
   behaviorRun: LlmHistoryBehaviorRun | null;
-  feedbackEntry: LlmRepeaterFeedbackEntry | null;
 };
 
 const BEHAVIOR_LABEL_OPTIONS = ["像人", "模板感强", "姿态不对", "带偏话题", "作为参考保留"] as const;
@@ -183,10 +168,8 @@ function sessionFullTitle(s: LlmHistorySessionSummary): string {
 function buildSessionTurnRows(
   turns: LlmHistoryTurn[],
   runs: LlmHistoryBehaviorRun[],
-  feedbackEntries: LlmRepeaterFeedbackEntry[],
 ): SessionTurnRow[] {
   const runConsumed = new Set<string>();
-  const feedbackConsumed = new Set<string>();
   let lastUserText = "";
   const rows: SessionTurnRow[] = [];
   for (let index = 0; index < turns.length; index += 1) {
@@ -196,26 +179,15 @@ function buildSessionTurnRows(
       rows.push({
         turn,
         index,
-        precedingUserText: "",
         behaviorRun: null,
-        feedbackEntry: null,
       });
       continue;
     }
     const behaviorRun = matchBehaviorRunForAssistantTurn(turn, lastUserText, runs, runConsumed);
-    const feedbackEntry = matchFeedbackForAssistantTurn(
-      turn,
-      lastUserText,
-      feedbackEntries,
-      behaviorRun,
-      feedbackConsumed,
-    );
     rows.push({
       turn,
       index,
-      precedingUserText: lastUserText,
       behaviorRun,
-      feedbackEntry,
     });
   }
   return rows;
@@ -343,10 +315,7 @@ function ScopedHistory() {
   const [annotateBusy, setAnnotateBusy] = useState<Record<string, boolean>>({});
   const [triggerFeaturesText, setTriggerFeaturesText] = useState("[]");
   const [injectDraft, setInjectDraft] = useState("");
-  const [expandedMaintain, setExpandedMaintain] = useState<Record<string, boolean>>({});
   const [expandedToolTrace, setExpandedToolTrace] = useState<Record<string, boolean>>({});
-  const [correctionDrafts, setCorrectionDrafts] = useState<Record<string, string>>({});
-  const [feedbackBusy, setFeedbackBusy] = useState<Record<string, boolean>>({});
 
   const q = useQuery({
     queryKey: ["llm-history-sessions", botId, groupId],
@@ -372,22 +341,6 @@ function ScopedHistory() {
   });
 
   const scopeGroupId = parseScopeGroupId(groupId);
-  const scopeBotId = parseScopeBotId(botId);
-  const sessionGroupId =
-    selected?.group_id != null && selected.group_id > 0 ? selected.group_id : null;
-  const learningGroupId = sessionGroupId ?? (scopeGroupId != null && scopeGroupId > 0 ? scopeGroupId : null);
-  const learningBotId = selected?.bot_id != null && selected.bot_id > 0 ? selected.bot_id : scopeBotId;
-
-  const kernelQ = useQuery({
-    queryKey: ["conversation-kernel-status"],
-    queryFn: fetchConversationKernelStatus,
-  });
-
-  const feedbackQ = useQuery({
-    queryKey: ["llm-repeater-feedback", learningBotId, learningGroupId],
-    queryFn: () => fetchLlmRepeaterFeedback({ botId: learningBotId!, groupId: learningGroupId!, limit: 30 }),
-    enabled: learningBotId != null && learningGroupId != null && detailTab === "feedback",
-  });
 
   const patternsQ = useQuery({
     queryKey: ["llm-behavior-patterns", scopeGroupId],
@@ -481,66 +434,14 @@ function ScopedHistory() {
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
 
-  const feedbackMut = useMutation({
-    mutationFn: (body: {
-      busyKey: string;
-      entryId?: string;
-      requestId?: string;
-      action: "invalidate" | "restore" | "delete" | "correct" | "clear_correction";
-      correctedReplyText?: string;
-       botId: number;
-       groupId: number;
-      userId?: number;
-      userText?: string;
-      replyText?: string;
-      llmRoute?: string;
-      behaviorScene?: string;
-    }) =>
-      postLlmRepeaterFeedbackManage({
-        entryId: body.entryId,
-        requestId: body.requestId,
-        action: body.action,
-        correctedReplyText: body.correctedReplyText,
-        botId: body.botId,
-        groupId: body.groupId,
-        userId: body.userId,
-        userText: body.userText,
-        replyText: body.replyText,
-        llmRoute: body.llmRoute,
-        behaviorScene: body.behaviorScene,
-      }),
-    onMutate: (vars) => {
-      setFeedbackBusy((prev) => ({ ...prev, [vars.busyKey]: true }));
-          },
-    onSuccess: async (_data, vars) => {
-      const labels: Record<string, string> = {
-        invalidate: "已排除",
-        restore: "已恢复",
-        delete: "已删除",
-        correct: "已保存期望回复",
-        clear_correction: "已清除校正",
-      };
-      notifyOk(labels[vars.action] || "已更新");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["llm-history-session"] }),
-        qc.invalidateQueries({ queryKey: ["llm-repeater-feedback"] }),
-      ]);
-    },
-    onError: (e) => notifyErr(axiosErrorDetail(e)),
-    onSettled: (_d, _e, vars) => {
-      setFeedbackBusy((prev) => ({ ...prev, [vars.busyKey]: false }));
-    },
-  });
-
   const sessionBehaviorRuns = detailQ.data?.behavior_runs ?? [];
   const sessionTurnRows = useMemo(
     () =>
       buildSessionTurnRows(
         detailQ.data?.turns || [],
         detailQ.data?.behavior_runs || [],
-        detailQ.data?.feedback_entries || [],
       ),
-    [detailQ.data?.turns, detailQ.data?.behavior_runs, detailQ.data?.feedback_entries],
+    [detailQ.data?.turns, detailQ.data?.behavior_runs],
   );
 
   useEffect(() => {
@@ -560,8 +461,6 @@ function ScopedHistory() {
     void qc.invalidateQueries({ queryKey: ["llm-history-sessions"] });
     void qc.invalidateQueries({ queryKey: ["llm-history-session"] });
     void qc.invalidateQueries({ queryKey: ["llm-behavior-patterns"] });
-    void qc.invalidateQueries({ queryKey: ["llm-repeater-feedback"] });
-    void qc.invalidateQueries({ queryKey: ["conversation-kernel-status"] });
   }, [qc]);
 
   useRegisterAiObservationChrome({ onRefresh });
@@ -579,7 +478,6 @@ function ScopedHistory() {
     setSelectedKey(null);
     setDetailTab("turns");
     setInjectDraft("");
-    setExpandedMaintain({});
     setExpandedToolTrace({});
     setMaintenanceOpen(false);
     setShowLatest(false);
@@ -592,7 +490,6 @@ function ScopedHistory() {
     setDetailTab("turns");
     setSelectedKey(key);
     setInjectDraft("");
-    setExpandedMaintain({});
     setExpandedToolTrace({});
     setMaintenanceOpen(false);
     setShowLatest(false);
@@ -644,73 +541,6 @@ function ScopedHistory() {
 
   const hasListFilters = Boolean(listQuery.trim()) || chatKind !== "all";
 
-  function correctionDraftFor(key: string, fallback = ""): string {
-    if (Object.prototype.hasOwnProperty.call(correctionDrafts, key)) return correctionDrafts[key];
-    return fallback;
-  }
-
-  function setCorrectionDraft(key: string, value: string) {
-    setCorrectionDrafts((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function manageTurnFeedback(
-    row: SessionTurnRow,
-    action: "invalidate" | "restore" | "delete" | "correct" | "clear_correction",
-  ) {
-    if (!selected) return;
-    const maintKey = turnMaintKey(row);
-    const entry = row.feedbackEntry;
-    const busyKey = feedbackEntryKey(entry) || maintKey;
-    const draft = correctionDraftFor(maintKey, entry?.corrected_reply_text || "").trim();
-    void feedbackMut.mutateAsync({
-      busyKey,
-      entryId: entry?.entry_id,
-      requestId:
-        entry?.request_id ||
-        entry?.entry_id ||
-        row.behaviorRun?.request_id ||
-        `session-correct-${row.turn.created_at}`,
-      action,
-      correctedReplyText: action === "correct" ? draft : undefined,
-      botId: selected.bot_id,
-      groupId: selected.group_id,
-      userId: selected.user_id,
-      userText: row.precedingUserText,
-      replyText: row.turn.content,
-      llmRoute: entry?.llm_route,
-      behaviorScene: entry?.behavior_scene || row.behaviorRun?.scene,
-    });
-  }
-
-  function manageFeedbackCard(
-    item: LlmRepeaterFeedbackEntry,
-    action: "invalidate" | "restore" | "delete" | "correct" | "clear_correction",
-  ) {
-    const key = feedbackEntryKey(item);
-    if (!key) return;
-    const draft = correctionDraftFor(key, item.corrected_reply_text || "").trim();
-    void feedbackMut.mutateAsync({
-      busyKey: key,
-      entryId: item.entry_id,
-      requestId: item.request_id,
-      action,
-      correctedReplyText: action === "correct" ? draft : undefined,
-      botId: item.bot_id,
-      groupId: item.group_id,
-      userId: item.user_id,
-      userText: item.user_text,
-      replyText: item.reply_text,
-      llmRoute: item.llm_route,
-      behaviorScene: item.behavior_scene,
-    });
-  }
-
-  const privateLearningHint = (
-    <p className="text-sm text-muted-foreground">私聊不支持保存期望回复或管理学习样本。可在「评价」里给回复加标签。</p>
-  );
-
-  const learningStrip = <SessionLearningStrip status={kernelQ.data} className="mb-3" />;
-
   const detailBody =
     detailTab === "turns" ? (
       <StateBlock
@@ -719,7 +549,6 @@ function ScopedHistory() {
         empty={!sessionTurnRows.length}
         emptyText="暂无对话记录。"
       >
-        {learningStrip}
         <ol className="mx-auto w-full max-w-[54rem] space-y-3" aria-label="对话消息">
           {sessionTurnRows.map((row, index) => {
             const t = row.turn;
@@ -729,11 +558,9 @@ function ScopedHistory() {
             const dateLabel = date ? DAY_LABEL.format(date) : "";
             const newDay = Boolean(dateLabel && (!previousDate || dateLabel !== DAY_LABEL.format(previousDate)));
             const maintKey = turnMaintKey(row);
-            const expanded = Boolean(expandedMaintain[maintKey]);
             const toolExpanded = Boolean(expandedToolTrace[maintKey]);
-            const busyKey = feedbackEntryKey(row.feedbackEntry) || maintKey;
             const agentTrace = row.behaviorRun?.auto_feedback_payload?.agent_trace || null;
-            const requestId = row.behaviorRun?.request_id || row.feedbackEntry?.request_id || "";
+            const requestId = row.behaviorRun?.request_id || "";
             const hasToolHint = Boolean(
               requestId ||
                 (agentTrace &&
@@ -765,11 +592,6 @@ function ScopedHistory() {
                       {TIME_LABEL.format(date)}
                     </time>
                   ) : null}
-                  {isBot && row.feedbackEntry ? (
-                    <span className={row.feedbackEntry.eligible_for_bias ? "text-emerald-700 dark:text-emerald-400" : undefined}>
-                      {row.feedbackEntry.eligible_for_bias ? "参与学习" : "已排除"}
-                    </span>
-                  ) : null}
                   {isBot && (agentTrace?.tool_call_count ?? 0) > 0 ? (
                     <span className="tabular-nums">工具 {agentTrace?.tool_call_count}</span>
                   ) : null}
@@ -787,30 +609,6 @@ function ScopedHistory() {
                 {isBot ? (
                   <div className={cn("w-full max-w-[min(100%,36rem)]", isBot ? "text-right" : "")}>
                     <div className="mt-1 flex flex-wrap items-center justify-end gap-1.5">
-                      {row.feedbackEntry?.eligible_for_bias ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          icon={Ban}
-                          disabled={Boolean(feedbackBusy[busyKey])}
-                          onClick={() => manageTurnFeedback(row, "invalidate")}
-                        >
-                          排除
-                        </Button>
-                      ) : row.feedbackEntry ? (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 text-xs"
-                          icon={Undo2}
-                          iconMotion="undo"
-                          disabled={Boolean(feedbackBusy[busyKey])}
-                          onClick={() => manageTurnFeedback(row, "restore")}
-                        >
-                          恢复
-                        </Button>
-                      ) : null}
                       {hasToolHint ? (
                         <Button
                           size="sm"
@@ -824,17 +622,6 @@ function ScopedHistory() {
                           {toolExpanded ? "收起工具" : "工具轨迹"}
                         </Button>
                       ) : null}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="h-7 text-xs"
-                        icon={MessageSquareWarning}
-                        onClick={() =>
-                          setExpandedMaintain((prev) => ({ ...prev, [maintKey]: !prev[maintKey] }))
-                        }
-                      >
-                        {expanded ? "收起" : "纠错详情"}
-                      </Button>
                     </div>
                     {toolExpanded ? (
                       <div className="mt-2 rounded-pallas-lg border bg-pallas-muted/20 p-2.5 text-left">
@@ -844,20 +631,6 @@ function ScopedHistory() {
                           fetchDebug={Boolean(requestId)}
                         />
                       </div>
-                    ) : null}
-                    {expanded ? (
-                      <SessionTurnFeedbackControls
-                        entry={row.feedbackEntry}
-                        busy={Boolean(feedbackBusy[busyKey])}
-                        correctionDraft={correctionDraftFor(
-                          maintKey,
-                          row.feedbackEntry?.corrected_reply_text || "",
-                        )}
-                        onCorrectionChange={(v) => setCorrectionDraft(maintKey, v)}
-                        onManage={(action) => manageTurnFeedback(row, action)}
-                        onSaveCorrection={() => manageTurnFeedback(row, "correct")}
-                        onClearCorrection={() => manageTurnFeedback(row, "clear_correction")}
-                      />
                     ) : null}
                   </div>
                 ) : null}
@@ -872,7 +645,7 @@ function ScopedHistory() {
       <div className="space-y-3">
         <div className="rounded-pallas-lg border bg-pallas-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
           <p>
-            给这次回复加标签、选评价结果，或将它排除在学习之外。改动会自动保存；要填写建议回复，请使用「纠错」。
+            给这次回复加标签、选评价结果，或将它排除在学习之外。改动会自动保存。
           </p>
           <Button
             size="sm"
@@ -915,39 +688,6 @@ function ScopedHistory() {
           </div>
         </StateBlock>
       </div>
-    ) : detailTab === "feedback" ? (
-      learningGroupId == null ? (
-        privateLearningHint
-      ) : (
-        <StateBlock
-          loading={feedbackQ.isLoading}
-          error={feedbackQ.error}
-          empty={!feedbackQ.data?.items?.length}
-          emptyText="当前范围暂无纠错记录。可在群聊「对话」中打开一条回复的「纠错详情」，填写期望回复。"
-        >
-          {learningStrip}
-          <p className="mb-3 text-xs leading-relaxed text-muted-foreground">
-            期望回复仅作学习参考，不会修改或重发原消息。「排除」不删除记录，可随时恢复。
-          </p>
-          <div className="space-y-2">
-            {(feedbackQ.data?.items || []).map((item) => {
-              const key = feedbackEntryKey(item);
-              return (
-                <SessionFeedbackCard
-                  key={key}
-                  item={item}
-                  busy={Boolean(feedbackBusy[key])}
-                  correctionDraft={correctionDraftFor(key, item.corrected_reply_text || "")}
-                  onCorrectionChange={(v) => setCorrectionDraft(key, v)}
-                  onManage={(action) => manageFeedbackCard(item, action)}
-                  onSaveCorrection={() => manageFeedbackCard(item, "correct")}
-                  onClearCorrection={() => manageFeedbackCard(item, "clear_correction")}
-                />
-              );
-            })}
-          </div>
-        </StateBlock>
-      )
     ) : null;
 
   return (
@@ -1108,7 +848,6 @@ function ScopedHistory() {
                       <span className="text-[10px] tabular-nums text-muted-foreground">{sessionBehaviorRuns.length}</span>
                     ) : null}
                   </TabsTrigger>
-                  <TabsTrigger value="feedback">纠错</TabsTrigger>
                 </TabsList>
                 {detailTab === "turns" ? (
                   <Button type="button" size="sm" variant="ghost" icon={Wrench} aria-expanded={maintenanceOpen}
@@ -1187,7 +926,7 @@ function ScopedHistory() {
             <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
               <MessageSquare className="size-8 opacity-65" aria-hidden />
               <p className="text-sm font-medium text-foreground">选择一条会话</p>
-              <p className="text-xs">查看对话、回复评价和纠错记录。</p>
+              <p className="text-xs">查看对话和回复评价。</p>
             </div>
           )}
         </div>

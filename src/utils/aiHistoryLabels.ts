@@ -79,7 +79,7 @@ export function labelRole(raw?: string | null): string {
   return key ? String(raw) : "—";
 }
 
-/** 纠错 / 统计里的 llm_route、任务类型展示名（按实际效果，不直译内部代号）。
+/** 统计里的 llm_route、任务类型展示名（按实际效果，不直译内部代号）。
  * 接话 = 群里自动跟一句（语料底盘选句）；@对话 = 明确 @ 牛才走的完整 LLM 会话。 */
 const LLM_ROUTE_LABELS: Record<string, string> = {
   plain_llm_chat: "@对话·直出",

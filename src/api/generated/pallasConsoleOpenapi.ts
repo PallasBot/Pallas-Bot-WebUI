@@ -3604,40 +3604,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pallas/api/llm/repeater-feedback": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Llm Repeater Feedback Get */
-        get: operations["_llm_repeater_feedback_get_pallas_api_llm_repeater_feedback_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pallas/api/llm/repeater-feedback/summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Llm Repeater Feedback Summary Get */
-        get: operations["_llm_repeater_feedback_summary_get_pallas_api_llm_repeater_feedback_summary_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/pallas/api/llm/repeater-feedback/governance": {
         parameters: {
             query?: never;
@@ -3666,23 +3632,6 @@ export interface paths {
         put?: never;
         /** Llm Repeater Feedback Governance Manage */
         post: operations["_llm_repeater_feedback_governance_manage_pallas_api_llm_repeater_feedback_governance_manage_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pallas/api/llm/repeater-feedback/manage": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Llm Repeater Feedback Manage */
-        post: operations["_llm_repeater_feedback_manage_pallas_api_llm_repeater_feedback_manage_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8565,13 +8514,6 @@ export interface components {
              * @default false
              */
             endpoint_configured: boolean;
-            /**
-             * Trigger Cache Count
-             * @default 0
-             */
-            trigger_cache_count: number;
-            /** Trigger Cache Model */
-            trigger_cache_model?: string | null;
             /** Probe Ok */
             probe_ok?: boolean | null;
             /** Probe Dims */
@@ -19410,82 +19352,6 @@ export interface operations {
             };
         };
     };
-    _llm_repeater_feedback_get_pallas_api_llm_repeater_feedback_get: {
-        parameters: {
-            query: {
-                /** @description Bot QQ */
-                bot_id: number;
-                /** @description 群号 */
-                group_id: number;
-                limit?: number;
-                token?: string | null;
-            };
-            header?: {
-                "X-Pallas-Token"?: string | null;
-                "X-Pallas-Api-Key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    _llm_repeater_feedback_summary_get_pallas_api_llm_repeater_feedback_summary_get: {
-        parameters: {
-            query: {
-                /** @description 群号 */
-                group_id: number;
-                limit?: number;
-                token?: string | null;
-            };
-            header?: {
-                "X-Pallas-Token"?: string | null;
-                "X-Pallas-Api-Key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     _llm_repeater_feedback_governance_get_pallas_api_llm_repeater_feedback_governance_get: {
         parameters: {
             query?: {
@@ -19539,46 +19405,6 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["InjectionGovernanceManageRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    _llm_repeater_feedback_manage_pallas_api_llm_repeater_feedback_manage_post: {
-        parameters: {
-            query?: {
-                token?: string | null;
-            };
-            header?: {
-                "X-Pallas-Token"?: string | null;
-                "X-Pallas-Api-Key"?: string | null;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
             };
         };
         responses: {

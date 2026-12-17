@@ -13,14 +13,10 @@ import {
 const {
   fetchLlmHistorySessions,
   fetchLlmHistorySession,
-  fetchConversationKernelStatus,
-  fetchLlmRepeaterFeedback,
   fetchLlmBehaviorPatterns,
 } = vi.hoisted(() => ({
   fetchLlmHistorySessions: vi.fn(),
-  fetchLlmHistorySession: vi.fn().mockResolvedValue({ turns: [], behavior_runs: [], feedback_entries: [] }),
-  fetchConversationKernelStatus: vi.fn().mockResolvedValue({}),
-  fetchLlmRepeaterFeedback: vi.fn().mockResolvedValue({ items: [] }),
+  fetchLlmHistorySession: vi.fn().mockResolvedValue({ turns: [], behavior_runs: [] }),
   fetchLlmBehaviorPatterns: vi.fn().mockResolvedValue({ items: [] }),
 }));
 
@@ -28,8 +24,6 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
   fetchLlmHistorySessions,
   fetchLlmHistorySession,
-  fetchConversationKernelStatus,
-  fetchLlmRepeaterFeedback,
   fetchLlmBehaviorPatterns,
 }));
 
@@ -74,23 +68,21 @@ describe("AiHistoryPage", () => {
     expect(screen.queryByRole("tab", { name: "评价" })).toBeNull();
   });
 
-  it("keeps source messages and reply ratings distinct, and explains the group correction entry", async () => {
+  it("keeps source messages and reply ratings distinct", async () => {
     const user = userEvent.setup();
     fetchLlmHistorySession.mockResolvedValueOnce({
       turns: [],
       behavior_runs: [{ request_id: "run-1", user_text: "测试原消息", reply_text: "测试回复", manual_labels: ["像人"] }],
-      feedback_entries: [],
     });
     renderPage([{ session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 }]);
     await user.click(await screen.findByTitle(/用户 30001/));
+    expect(screen.queryByRole("tab", { name: "纠错" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: /^评价/ }));
     expect(await screen.findByText("测试回复")).toBeTruthy();
     expect(screen.getByRole("button", { name: "像人" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("combobox", { name: "回复评价结果" })).toBeTruthy();
     await user.click(screen.getByText("原消息", { exact: true }));
     expect(screen.getByText("测试原消息").closest("details")?.open).toBe(true);
-    await user.click(screen.getByRole("tab", { name: "纠错" }));
-    expect(await screen.findByText(/当前范围暂无纠错记录/)).toBeTruthy();
   });
 
   it("shows the list-only filter and lets the user clear it", async () => {
@@ -116,8 +108,7 @@ describe("AiHistoryPage", () => {
     expect(privateButton.getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByTitle(/用户 30001/)).toBeNull();
     await user.click(screen.getByTitle(/用户 30002/));
-    await user.click(screen.getByRole("tab", { name: "纠错" }));
-    expect(await screen.findByText(/私聊不支持保存期望回复/)).toBeTruthy();
+    expect(screen.queryByRole("tab", { name: "纠错" })).toBeNull();
   });
 
   it("adds dates and keeps context maintenance closed until requested", async () => {
@@ -128,7 +119,6 @@ describe("AiHistoryPage", () => {
         { role: "assistant", content: "今天的补充", created_at: 1750090000 },
       ],
       behavior_runs: [],
-      feedback_entries: [],
     });
     renderPage([{ session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 2 }]);
     await user.click(await screen.findByTitle(/用户 30001/));

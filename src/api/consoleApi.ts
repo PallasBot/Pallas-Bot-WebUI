@@ -109,9 +109,6 @@ import type {
   LlmBehaviorPatternsData,
   LlmBehaviorRunsData,
   LlmHistorySessionsData,
-  LlmRepeaterFeedbackData,
-  LlmRepeaterFeedbackEntry,
-  LlmRepeaterFeedbackSummary,
   ConversationKernelStatus,
   ConversationKernelKnowledgeSourcesData,
   KnowledgeSourceDetail,
@@ -1734,66 +1731,6 @@ export async function postLlmBehaviorPatternDelete(patternId: string): Promise<{
   return consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/common-config/llm/behavior/patterns/delete"]["post"]
   >("/common-config/llm/behavior/patterns/delete", { pattern_id: patternId });
-}
-
-export async function fetchLlmRepeaterFeedback(params: {
-  groupId: number;
-  botId: number;
-  limit?: number;
-}): Promise<LlmRepeaterFeedbackData> {
-  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/llm/repeater-feedback"]["get"]>(
-    "/llm/repeater-feedback",
-    {
-      params: {
-        group_id: params.groupId,
-        bot_id: params.botId,
-        ...(params.limit ? { limit: params.limit } : {}),
-      },
-    },
-  )) as LlmRepeaterFeedbackData;
-}
-
-export async function fetchLlmRepeaterFeedbackSummary(params: {
-  groupId: number;
-  limit?: number;
-}): Promise<LlmRepeaterFeedbackSummary> {
-  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/llm/repeater-feedback/summary"]["get"]>(
-    "/llm/repeater-feedback/summary",
-    {
-      params: {
-        group_id: params.groupId,
-        ...(params.limit ? { limit: params.limit } : {}),
-      },
-    },
-  )) as LlmRepeaterFeedbackSummary;
-}
-
-export async function postLlmRepeaterFeedbackManage(body: {
-  entryId?: string;
-  requestId?: string;
-  action: "invalidate" | "restore" | "delete" | "correct" | "clear_correction";
-  correctedReplyText?: string;
-  botId: number;
-  groupId: number;
-  userId?: number;
-  userText?: string;
-  replyText?: string;
-  llmRoute?: string;
-  behaviorScene?: string;
-}): Promise<LlmRepeaterFeedbackEntry | { deleted: true; entry_id: string }> {
-  return consoleOpenapiPost("/llm/repeater-feedback/manage", {
-    entry_id: body.entryId ?? "",
-    request_id: body.requestId ?? "",
-    action: body.action,
-    corrected_reply_text: body.correctedReplyText ?? "",
-    bot_id: body.botId,
-    group_id: body.groupId,
-    user_id: body.userId,
-    user_text: body.userText ?? "",
-    reply_text: body.replyText ?? "",
-    llm_route: body.llmRoute ?? "",
-    behavior_scene: body.behaviorScene ?? "",
-  }) as Promise<LlmRepeaterFeedbackEntry | { deleted: true; entry_id: string }>;
 }
 
 export async function fetchConversationKernelStatus(): Promise<ConversationKernelStatus> {

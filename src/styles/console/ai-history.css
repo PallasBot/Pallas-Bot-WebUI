@@ -555,11 +555,6 @@
   color: var(--accent);
 }
 
-.ai-history-page__feedback-card.is-editing {
-  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 18%, transparent);
-}
-
 .ai-history-page__scene-pill {
   font-size: 0.72rem;
   padding: 2px 8px;
@@ -572,19 +567,6 @@
 
 .ai-history-page__scene-pill--btn {
   cursor: pointer;
-}
-
-.ai-history-page__feedback-reply.is-clamped,
-.ai-history-page__feedback-user.is-clamped {
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.ai-history-page__feedback-reply {
-  min-width: 0;
-  word-break: break-word;
 }
 
 .ai-history-page__observe-run {
@@ -772,10 +754,6 @@
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
   gap: 16px;
-}
-
-.ai-history-page__feedback {
-  display: block;
 }
 
 .ai-history-page__panel {
@@ -1240,8 +1218,7 @@
   font-size: 0.75rem;
 }
 
-.ai-history-page__maintain-actions,
-.ai-history-page__feedback-card-actions {
+.ai-history-page__maintain-actions {
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -1340,11 +1317,6 @@
   word-break: break-word;
 }
 
-.ai-history-page__feedback-summary {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  margin-bottom: 12px;
-}
-
 .ai-history-page__pattern-editor {
   display: grid;
   gap: 12px;
@@ -1395,90 +1367,8 @@
   line-height: 1.45;
 }
 
-.ai-history-page__correction-editor {
-  display: grid;
-  gap: 8px;
-  margin-top: 10px;
-}
-
-.ai-history-page__correction-editor--card {
-  margin-top: 8px;
-}
-
-.ai-history-page__correction-label {
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: color-mix(in srgb, var(--text) 88%, var(--text-muted));
-}
-
-.ai-history-page__correction-textarea {
-  min-height: 72px;
-  color: var(--text);
-  background: color-mix(in srgb, var(--bg-card, var(--surface)) 92%, var(--text) 4%);
-  border-color: color-mix(in srgb, var(--text) 18%, var(--border));
-  border-radius: var(--radius-textarea);
-}
-
-.ai-history-page__correction-textarea::placeholder {
-  color: var(--console-placeholder-color, color-mix(in srgb, var(--text-muted) 60%, transparent));
-  font-weight: 400;
-}
-
-.ai-history-page__correction-preview {
-  margin-top: 6px;
-  font-size: 0.8125rem;
-  line-height: 1.5;
-  color: color-mix(in srgb, var(--text) 82%, var(--text-muted));
-  word-break: break-word;
-}
-
 .ai-history-page__pattern-actions {
   gap: 8px;
-}
-
-.ai-history-page__feedback-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: 10px;
-}
-
-.ai-history-page__feedback-card {
-  display: grid;
-  gap: 8px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  background:
-    linear-gradient(135deg, color-mix(in srgb, var(--accent) 5%, transparent), transparent 52%),
-    color-mix(in srgb, var(--text) 2.5%, transparent);
-}
-
-.ai-history-page__feedback-card--behavior {
-  border-color: color-mix(in srgb, var(--accent) 18%, var(--border));
-}
-
-.ai-history-page__feedback-top {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ai-history-page__feedback-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  font-size: 0.75rem;
-  color: var(--text-muted);
-}
-
-.ai-history-page__feedback-user {
-  margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.55;
-  color: var(--text-muted);
-  white-space: pre-wrap;
-  word-break: break-word;
 }
 
 .ai-history-page__persona-shaping-lines {
@@ -1551,8 +1441,7 @@
 
   .ai-history-session__head,
   .ai-history-page__turn-head,
-  .ai-history-page__behavior-top,
-  .ai-history-page__feedback-top {
+  .ai-history-page__behavior-top {
     display: grid;
     gap: 4px;
   }
@@ -1689,8 +1578,7 @@
     flex: 1 1 calc(50% - 4px);
   }
 
-  .ai-history-page__maintain-actions,
-  .ai-history-page__feedback-card-actions {
+  .ai-history-page__maintain-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1708,10 +1596,6 @@
     width: 100%;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .ai-history-page__feedback-list {
-    grid-template-columns: minmax(0, 1fr);
   }
 
   .ai-history-page__behavior-actions,
@@ -1792,11 +1676,6 @@
   padding: 10px 12px;
   border-radius: 10px;
   background: color-mix(in srgb, var(--surface-2, #f3f4f6) 88%, transparent);
-}
-
-.ai-history-page__feedback-meta {
-  gap: 8px 12px;
-  font-size: 0.8rem;
 }
 
 .ai-history-page__workspace--maintain,
