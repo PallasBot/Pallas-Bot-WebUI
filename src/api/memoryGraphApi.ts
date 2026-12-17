@@ -122,12 +122,14 @@ export async function fetchMemoryGraph(params: {
 
 export async function fetchMemoryGraphEpisodes(params: {
   botId: number;
+  source?: string;
   groupId?: number | null;
   query?: string;
   limit?: number;
 }): Promise<{ items: MemoryEpisode[] }> {
   const { data } = await http.get<ApiOkEnvelope<{ items: MemoryEpisode[] }>>(`${BASE}/episodes`, {
     params: {
+      ...(params.source ? { source: params.source } : {}),
       ...scopeParams(params.botId, params.groupId),
       ...(params.query ? { query: params.query } : {}),
       limit: params.limit ?? 50,

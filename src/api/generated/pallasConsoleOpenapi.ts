@@ -1213,6 +1213,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/agent-platform/observations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Observations */
+        get: operations["observations_pallas_api_llm_agent_platform_observations_get"];
+        put?: never;
+        /** Review Observation */
+        post: operations["review_observation_pallas_api_llm_agent_platform_observations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/agent-platform/person-facts": {
         parameters: {
             query?: never;
@@ -6332,6 +6350,32 @@ export interface components {
              * @default 0
              */
             p90: number;
+        };
+        /** ObservationAction */
+        ObservationAction: {
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** Id */
+            id: string;
+            /** Version */
+            version: number;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "confirm" | "forget" | "merge";
+            /**
+             * Target
+             * @default
+             */
+            target: string;
+            /**
+             * Content
+             * @default
+             */
+            content: string;
         };
         /** PallasProtocolSnapshot */
         PallasProtocolSnapshot: {
@@ -12032,6 +12076,7 @@ export interface operations {
             query: {
                 bot_id: number;
                 group_id?: number | null;
+                source?: string;
                 query?: string | null;
                 limit?: number;
                 token?: string | null;
@@ -13064,6 +13109,80 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    observations_pallas_api_llm_agent_platform_observations_get: {
+        parameters: {
+            query: {
+                bot_id: number;
+                group_id: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    review_observation_pallas_api_llm_agent_platform_observations_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ObservationAction"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

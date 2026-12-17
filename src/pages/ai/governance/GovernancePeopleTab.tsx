@@ -521,7 +521,7 @@ function PeopleForScope() {
                             <li key={String(fact.fact_id || `${profile.userId}-${index}`)} className="text-sm leading-snug">
                               <div className="whitespace-pre-wrap break-words">{String(fact.content || "")}</div>
                               <div className="mt-0.5 text-[11px] text-muted-foreground">
-                                {String(fact.source || "manual")} · {factScopeLabel(String(fact.scope || ""))} ·{" "}
+                                {fact.source === "conversation" ? "对话观察" : fact.source === "sticker_habit" ? "表情习惯" : String(fact.source || "manual")} · {factScopeLabel(String(fact.scope || ""))} ·{" "}
                                 {fact.status === "active" ? "生效中" : fact.status ? "未生效" : "状态未知"}
                               </div>
                             </li>

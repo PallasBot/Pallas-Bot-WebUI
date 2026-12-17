@@ -22,6 +22,7 @@ import {
   Upload,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
+import { ObservationReview } from "./ObservationReview";
 import {
   fetchConversationKernelMemoryPreferences,
   fetchConversationKernelMidTerm,
@@ -214,6 +215,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const panels = graphSection ? MEMORY_GRAPH_PANELS : maintenanceSection ? MEMORY_MAINTENANCE_PANELS : null;
   const scopesOpen = tab === "scopes";
   const [episodeQuery, setEpisodeQuery] = useState("");
+  const [source, setSource] = useState("");
   const [entityQuery, setEntityQuery] = useState("");
   const [edgeQuery, setEdgeQuery] = useState("");
   const episodeFilter = useDeferredValue(episodeQuery.trim());
@@ -273,10 +275,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     queryFn: () => fetchMemoryGraph({ botId: bot, groupId: group }),
   });
   const episodesQ = useQuery({
-    queryKey: ["memory-graph-episodes", bot, group, episodeFilter],
+    queryKey: ["memory-graph-episodes", bot, group, episodeFilter, source],
     enabled: tab === "episodes" && recordType === "episodes",
     queryFn: () =>
-      fetchMemoryGraphEpisodes({ botId: bot, groupId: group, query: episodeFilter, limit: 50 }),
+      fetchMemoryGraphEpisodes({ botId: bot, groupId: group, query: episodeFilter, limit: 50, ...(source && { source }) }),
   });
   const entitiesQ = useQuery({
     queryKey: ["memory-graph-entities", bot, group, tab === "entities" ? entityFilter : ""],
@@ -636,6 +638,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
 
   return (
     <div className="min-w-0 space-y-3">
+      {activePanel === "episodes" && (group ? <ObservationReview bot={bot} group={group} /> :
+        <p className="text-sm text-muted-foreground">选择群聊后可查看记忆沉淀和审核证据。</p>)}
       {panels ? (
         <div className="ai-memory-panel-heading">
           <h2 className="text-base font-semibold">{maintenanceSection ? "高级维护" : "知识图谱"}</h2>
@@ -821,6 +825,15 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 }}
               />
               <MemoryRecordSelect value={recordType} onChange={selectRecordType} />
+              {recordType === "episodes" && (
+                <select aria-label="记忆来源" className="max-w-full rounded border bg-background p-2 text-sm" value={source} onChange={e => setSource(e.target.value)}>
+                  <option value="">全部来源</option>
+                  <option value="auto_ip_knowledge">IP 知识</option>
+                  <option value="auto_episode">群聊事件</option>
+                  <option value="auto_episode_summary">群聊摘要</option>
+                  <option value="teach">教导</option>
+                </select>
+              )}
               {recordType !== "episodes" ? (
                 <Button type="submit" size="sm" icon={Search} disabled={!episodeQuery.trim() || searchM.isPending}>
                   查询

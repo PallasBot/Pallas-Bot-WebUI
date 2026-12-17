@@ -1,5 +1,32 @@
 import { http } from "./http";
 
+export type Observation = {
+  id: string;
+  version: number;
+  content: string;
+  kind: "ip" | "person" | "group";
+  status: "pending" | "conflict" | "accepted" | "publishing";
+  conflict: string;
+  user: number;
+  confidence: number;
+  count: number;
+  created: number;
+  updated: number;
+  evidence: { user: number; text: string; time: number }[];
+};
+
+const observations = "/llm/agent-platform/observations";
+export function fetchObservations(bot: number, group: number) {
+  return unwrapData<Observation[]>(http.get(observations, { params: { bot_id: bot, group_id: group } }));
+}
+
+export function reviewObservation(body: {
+  bot_id: number; group_id: number; id: string; version: number;
+  action: "confirm" | "merge" | "forget"; target: string; content: string;
+}) {
+  return unwrapData(http.post(observations, body));
+}
+
 async function unwrapData<T>(promise: Promise<{ data: { ok?: boolean; data?: T; detail?: string } }>): Promise<T> {
   const { data: body } = await promise;
   if (!body?.ok) {
