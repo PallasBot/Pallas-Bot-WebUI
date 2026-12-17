@@ -140,7 +140,7 @@ export default function GroupSocialConfigModal({
     setScrubErr("");
     const gid = groupId;
     if (gid == null || !Number.isFinite(gid) || gid < 1) {
-      setLoadErr("无效群号。");
+      setLoadErr("无效群号");
       return;
     }
     let cancelled = false;
@@ -194,9 +194,9 @@ export default function GroupSocialConfigModal({
       terms.push(term);
     }
     const invalid = terms.length > 200
-      ? "本群最多添加 200 个屏蔽词。"
+      ? "本群最多添加 200 个屏蔽词"
       : terms.some((term) => Array.from(term.trim()).length > 64)
-        ? "每个屏蔽词最多 64 个字符。"
+        ? "每个屏蔽词最多 64 个字符"
         : "";
     if (invalid) {
       setScrubErr(invalid);
@@ -266,7 +266,7 @@ export default function GroupSocialConfigModal({
               {displayName}
             </DialogTitle>
             <p className="muted text-sm">群号 · {gidLabel}</p>
-            <DialogDescription className="sr-only">编辑本群封禁、轮盘、禁用插件、屏蔽用户与追加屏蔽词。</DialogDescription>
+            <DialogDescription className="sr-only">编辑本群封禁、轮盘、禁用插件、屏蔽用户与追加屏蔽词</DialogDescription>
           </DialogHeader>
 
           <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
@@ -281,13 +281,13 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body social-config-dialog__strategy">
                     <BoolSwitchField
                       label="封禁本群"
-                      hint="开启后本群不响应命令与常规回复。"
+                      hint="开启后本群不响应命令与常规回复"
                       checked={draft.banned}
                       onChange={(v) => setDraft({ ...draft, banned: v })}
                     />
                     <SettingsFormField
                       label="轮盘模式"
-                      hint="本群轮盘玩法规则。"
+                      hint="本群轮盘玩法规则"
                     >
                       <Select
                         value={rouletteModeSelectValue(draft.roulette_mode)}
@@ -318,7 +318,7 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <SettingsFormField
                       label="禁用插件"
-                      hint="勾选后该插件在本群禁用。"
+                      hint="勾选后该插件在本群禁用"
                     >
                       {!pluginNames.length ? (
                         <p className="bot-config-edit__empty muted">无插件列表</p>
@@ -351,7 +351,7 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <SettingsFormField
                       label="屏蔽词"
-                      hint="仅本群生效；子串匹配，不区分大小写，不撤回消息。"
+                      hint="仅本群生效；子串匹配，不区分大小写，不撤回消息"
                     >
                       <div className="space-y-2">
                         <Input
@@ -381,7 +381,7 @@ export default function GroupSocialConfigModal({
                           }}
                         />
                         <p id="group-scrub-extra-help" className="muted text-xs">
-                          {draft.message_scrub_extra.length}/200；每词最多 64 个字符。可逐项移除。
+                          {draft.message_scrub_extra.length}/200；每词最多 64 个字符；可逐项移除
                         </p>
                         {draft.message_scrub_extra.length ? (
                           <ul className="flex flex-wrap gap-2" aria-label="已添加的本群屏蔽词">
@@ -407,7 +407,7 @@ export default function GroupSocialConfigModal({
                               </li>
                             ))}
                           </ul>
-                        ) : <p className="muted text-sm">尚未添加本群屏蔽词。</p>}
+                        ) : <p className="muted text-sm">尚未添加本群屏蔽词</p>}
                         {scrubErr ? <p id="group-scrub-extra-error" className="alert alert--err" role="alert" aria-live="polite">{scrubErr}</p> : null}
                       </div>
                     </SettingsFormField>
@@ -419,13 +419,13 @@ export default function GroupSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <SettingsFormField
                       label="屏蔽用户 QQ"
-                      hint="被屏蔽用户无法在本群触发牛牛。"
+                      hint="被屏蔽用户无法在本群触发牛牛"
                     >
                       <IdChipsInput
                         value={draft.blocked_user_ids}
                         onChange={(ids) => setDraft({ ...draft, blocked_user_ids: normalizeBlocked(ids) })}
                         placeholder="QQ 号"
-                        emptyText="尚未屏蔽用户。"
+                        emptyText="尚未屏蔽用户"
                       />
                     </SettingsFormField>
                   </div>
@@ -471,7 +471,7 @@ export default function GroupSocialConfigModal({
       <ConsoleDeleteConfirmModal
         open={confirmDelete}
         title="删除群配置"
-        subtitle="将移除该群全部配置（封禁、轮盘、禁用插件、拉黑等），无法撤销。"
+        subtitle="将移除该群全部配置（封禁、轮盘、禁用插件、拉黑等），无法撤销"
         items={loadedId != null ? [{ key: String(loadedId), label: `群 ${loadedId}` }] : []}
         listLabel="群"
         busy={deleteBusy}

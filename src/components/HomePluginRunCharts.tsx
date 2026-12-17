@@ -196,7 +196,7 @@ export default function HomePluginRunCharts({
           {busy && !topPlugins.length ? (
             <ConsoleBlockSkeleton lines={4} label="插件图表加载中" className="home-plugin-charts__empty" />
           ) : !topPlugins.length ? (
-            <p className="muted home-plugin-charts__empty">暂无今日 Matcher 数据。</p>
+            <p className="muted home-plugin-charts__empty">暂无今日 Matcher 数据</p>
           ) : (
             <div className="home-plugin-bars home-plugin-bars--fill home-plugin-bars--plugin-rank home-plugin-charts__viz">
               {topPlugins.slice(0, 12).map((p) => {
@@ -238,7 +238,7 @@ export default function HomePluginRunCharts({
             chartUid="home-daily-msg"
             rows={dailyStatRows ?? []}
             busy={busy}
-            emptyText="暂无按日数据，跨日后自动写入。"
+            emptyText="暂无按日数据，跨日后自动写入"
             showSummary={false}
           />
         </div>
@@ -262,7 +262,7 @@ export default function HomePluginRunCharts({
               </div>
             </div>
           ) : (
-            <p className="muted home-plugin-charts__empty">暂无协议 API 时序数据。</p>
+            <p className="muted home-plugin-charts__empty">暂无协议 API 时序数据</p>
           )}
         </div>
       );
@@ -285,7 +285,7 @@ export default function HomePluginRunCharts({
               </div>
             </div>
           ) : (
-            <p className="muted home-plugin-charts__empty">暂无 Matcher 时序数据。</p>
+            <p className="muted home-plugin-charts__empty">暂无 Matcher 时序数据</p>
           )}
         </div>
       );
@@ -308,7 +308,7 @@ export default function HomePluginRunCharts({
               </div>
             </div>
           ) : (
-            <p className="muted home-plugin-charts__empty">暂无 Matcher 耗时时序数据。</p>
+            <p className="muted home-plugin-charts__empty">暂无 Matcher 耗时时序数据</p>
           )}
         </div>
       );
@@ -331,7 +331,7 @@ export default function HomePluginRunCharts({
               </div>
             </div>
           ) : (
-            <p className="muted home-plugin-charts__empty">暂无 Matcher 异常时序数据。</p>
+            <p className="muted home-plugin-charts__empty">暂无 Matcher 异常时序数据</p>
           )}
         </div>
       );
@@ -341,7 +341,7 @@ export default function HomePluginRunCharts({
   }
 
   if (!isDashboard) {
-    return <div className="home-plugin-charts muted">单图模式暂未在 React 版实现。</div>;
+    return <div className="home-plugin-charts muted">单图模式暂未在 React 版实现</div>;
   }
 
   return (

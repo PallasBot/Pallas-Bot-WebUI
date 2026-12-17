@@ -204,7 +204,7 @@ it("keeps the provider draft after a failed save", async () => {
 
   await user.click(screen.getByRole("button", { name: "保存提供方" }));
 
-  expect(await screen.findByText("配置保存结果未能确认。草稿已保留；请刷新核对后再继续。")).not.toBeNull();
+  expect(await screen.findByText("配置保存结果未能确认；草稿已保留；请刷新核对后再继续")).not.toBeNull();
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://failed-save.example/v1");
 });
 
@@ -324,7 +324,7 @@ it("maps only the contract's fixed saved steps and failed step", async () => {
   await user.type(baseUrl, "https://partial.example/v1");
   await user.click(screen.getByRole("button", { name: "保存提供方" }));
 
-  expect(await screen.findByText(/已完成：提供方配置、Embedding 配置。运行时模型应用未完成/)).not.toBeNull();
+  expect(await screen.findByText(/已完成：提供方配置、Embedding 配置；运行时模型应用未完成/)).not.toBeNull();
   expect(screen.queryByText("untrusted text")).toBeNull();
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://partial.example/v1");
 });

@@ -177,7 +177,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
       !(await confirm({
         title: "禁用此插件",
         subtitle: `确定全局禁用插件「${pluginName}」？`,
-        warnings: ["所有实例、所有群都不会再运行此插件；白名单群除外。"],
+        warnings: ["所有实例、所有群都不会再运行此插件；白名单群除外"],
         confirmLabel: "禁用",
       }))
     )
@@ -274,7 +274,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
               <div>
                 <h3 className="plugin-governance-panel__title">治理面板</h3>
                 <p className="muted plugin-governance-panel__desc">
-                  修改后自动保存。
+                  修改后自动保存
                 </p>
               </div>
               <div className="plugin-governance-panel__badges">
@@ -315,7 +315,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
                 disabled={saveGov.isPending || globalDisableProtected}
                 onCheckedChange={(enabled) => void toggleRuntime("global_disable", !enabled)}
               >
-                {globalDisableProtected ? "基础设施插件，不能禁用。" : g.runtime.global_disable ? "已全局禁用，白名单群除外。" : null}
+                {globalDisableProtected ? "基础设施插件，不能禁用" : g.runtime.global_disable ? "已全局禁用，白名单群除外" : null}
               </PluginRuntimeSwitchRow>
               <PluginRuntimeSwitchRow
                 title="帮助菜单中显示"
@@ -324,7 +324,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
                 disabled={saveGov.isPending || helpIgnored}
                 onCheckedChange={(visible) => void toggleRuntime("help_hidden", !visible)}
               >
-                {helpIgnored ? "帮助系统忽略了此插件。" : !showInFlowHelpMenu ? "已隐藏帮助条目，不影响命令使用。" : null}
+                {helpIgnored ? "帮助系统忽略了此插件" : !showInFlowHelpMenu ? "已隐藏帮助条目，不影响命令使用" : null}
               </PluginRuntimeSwitchRow>
             </div>
           </PluginGovernanceGroup>
@@ -333,14 +333,14 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
             <div className="grid min-w-0 gap-4 min-[561px]:grid-cols-2">
               <div className="min-w-0 space-y-2">
                 <h5 className="text-sm font-medium">群白名单</h5>
-                <p className="text-xs text-muted-foreground">全局禁用后，这些群仍可使用插件。</p>
+                <p className="text-xs text-muted-foreground">全局禁用后，这些群仍可使用插件</p>
                 <IdChipsInput value={whitelistedGroupIds} onChange={syncFleetGroups}
                   placeholder="输入群号" disabled={saveFleet.isPending || !fleetQ.data}
                   errorText={fleetQ.isError ? "群白名单加载失败" : undefined} />
               </div>
               <div className="min-w-0 space-y-2">
                 <h5 className="text-sm font-medium">用户黑名单</h5>
-                <p className="text-xs text-muted-foreground">这些用户无法使用插件，号主除外。</p>
+                <p className="text-xs text-muted-foreground">这些用户无法使用插件，号主除外</p>
                 <IdChipsInput value={blockedUserIds} onChange={persistBlocked}
                   placeholder="输入 QQ 号" disabled={saveGov.isPending} />
               </div>
@@ -397,7 +397,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
                   </div>
                 ) : <p role="status" className="plugin-governance-panel__empty">没有匹配的命令</p>}
               </>
-            ) : <p className="plugin-governance-panel__empty">此插件未声明命令权限或冷却时间。</p>}
+            ) : <p className="plugin-governance-panel__empty">此插件未声明命令权限或冷却时间</p>}
           </PluginGovernanceGroup>
 
           {(saveGov.isPending || saveFleet.isPending) && <p role="status" className="plugin-governance-panel__saving">保存中…</p>}

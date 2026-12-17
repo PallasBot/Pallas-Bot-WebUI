@@ -47,7 +47,7 @@ export default function AiRuntimeTrend({
   const activeBuckets = buckets.flatMap((row, i) => runtimeCount(row) > 0 ? [i] : []);
   if (!activeBuckets.length) {
     return <p className="grid min-h-40 place-items-center px-2 text-center text-sm text-muted-foreground">
-      当前时段没有请求采样。旧版数据不会回填到这张图。
+      当前时段没有请求采样；旧版数据不会回填到这张图
     </p>;
   }
   const values = buckets.map((b) => latency ? averageRuntimeLatency(b) : runtimeCount(b));
@@ -93,7 +93,7 @@ export default function AiRuntimeTrend({
 
   return (
     <figure className="space-y-2">
-      <span id={hintId} className="sr-only">用左右方向键逐段查看，Home 或 End 跳到首尾，Escape 收起读数。</span>
+      <span id={hintId} className="sr-only">用左右方向键逐段查看，Home 或 End 跳到首尾，Escape 收起读数</span>
       <div ref={plot} role="slider" tabIndex={0}
         aria-label={latency ? "平均请求耗时趋势" : "模型请求结果趋势"}
         aria-describedby={hintId}

@@ -68,7 +68,7 @@ describe("pluginStoreActionQueue", () => {
       "pallas-plugin-draw",
       "install",
     )).toBe("正在安装 牛牛画画…");
-    expect(formatPluginStoreBatchCompleteHint(3)).toBe("已完成 3 项安装/更新。");
+    expect(formatPluginStoreBatchCompleteHint(3)).toBe("已完成 3 项安装/更新");
     expect(formatPluginStoreBatchCompleteHint(1)).toBe("");
   });
 });

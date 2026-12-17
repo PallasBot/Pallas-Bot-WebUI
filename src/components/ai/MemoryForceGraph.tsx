@@ -158,7 +158,7 @@ export default function MemoryForceGraph({
   const transform = `translate(${cx} ${cy}) scale(${zoom}) translate(${-cx} ${-cy})`;
 
   if (!nodes.length) {
-    return <p className="rounded-pallas-md border border-dashed p-6 text-center text-sm text-muted-foreground">当前范围没有可显示的节点。可以在「实体」中添加，或从记忆条目抽取。</p>;
+    return <p className="rounded-pallas-md border border-dashed p-6 text-center text-sm text-muted-foreground">当前范围没有可显示的节点；可以在「实体」中添加，或从记忆条目抽取</p>;
   }
 
   return (
@@ -314,11 +314,11 @@ export default function MemoryForceGraph({
                   </li>
                 ))}
               </ul>
-            ) : <p className="mt-1 text-xs text-muted-foreground">当前视图没有与该节点相连的关系。</p>}
+            ) : <p className="mt-1 text-xs text-muted-foreground">当前视图没有与该节点相连的关系</p>}
           </div>
         </section>
       ) : (
-        <p className="text-xs text-muted-foreground">点击节点，或使用 Tab 选中后按回车查看关系。</p>
+        <p className="text-xs text-muted-foreground">点击节点，或使用 Tab 选中后按回车查看关系</p>
       )}
     </div>
   );

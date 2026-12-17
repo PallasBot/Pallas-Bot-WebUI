@@ -11,7 +11,7 @@ it("does not show a blank failure as a success and leaves more time to read it",
   pushConsoleToast("保存成功");
   pushConsoleToast("", "err");
   expect(getConsoleToastItems().map(({ message, level }) => [message, level])).toEqual([
-    ["保存成功", "ok"], ["操作失败，请重试。", "err"],
+    ["保存成功", "ok"], ["操作失败，请重试", "err"],
   ]);
   vi.advanceTimersByTime(4200);
   expect(getConsoleToastItems()).toHaveLength(1);

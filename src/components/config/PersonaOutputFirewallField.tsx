@@ -44,7 +44,7 @@ export default function PersonaOutputFirewallField({
         <div className="min-w-0">
           <p className="text-sm font-medium">检查回复是否人设崩了</p>
           <p className="text-xs text-muted-foreground">
-            拦住提示词泄露、舞台旁白与重复垫词；开启后可能多一次生成。
+            拦住提示词泄露、舞台旁白与重复垫词；开启后可能多一次生成
           </p>
         </div>
         <Switch
@@ -95,8 +95,8 @@ export default function PersonaOutputFirewallField({
         />
         <span className="text-xs text-muted-foreground">
           {policy.strategy === "fallback"
-            ? "当前是「直接兜底」，不会重说。"
-            : "0=违规后立刻兜底；1=先让模型再试一次。"}
+            ? "当前是「直接兜底」，不会重说"
+            : "0=违规后立刻兜底；1=先让模型再试一次"}
         </span>
       </label>
     </div>

@@ -96,7 +96,7 @@ export function JargonEvidenceList({ evidence, entryGroup }: { evidence: readonl
       </summary>
       <div className="mt-2 space-y-2">
         {visibleEvidence.length < evidence.length ? (
-          <p className="text-xs text-muted-foreground">显示最近载入的 {visibleEvidence.length} 条。</p>
+          <p className="text-xs text-muted-foreground">显示最近载入的 {visibleEvidence.length} 条</p>
         ) : null}
         <ul className="divide-y overflow-hidden rounded-pallas-md border" aria-label="聊天证据">
           {visibleEvidence.map((item, index) => (
@@ -295,7 +295,7 @@ export default function JargonReviewPanel() {
   const removeEntry = async (entry: JargonEntry) => {
     const ok = await confirm({
       title: "删除黑话词条",
-      subtitle: `将删除「${entry.term}」及其证据记录，后续不再作为群黑话参考。此操作不能恢复。`,
+      subtitle: `将删除「${entry.term}」及其证据记录，后续不再作为群黑话参考；此操作不能恢复`,
       confirmLabel: "删除词条",
     });
     if (!ok) return;
@@ -315,7 +315,7 @@ export default function JargonReviewPanel() {
             </Button>
           </div>
           <CardDescription className="leading-relaxed">
-            {groupId ? `群 ${groupId}。` : "全部群。"}仅生效词条参与对话。
+            {groupId ? `群 ${groupId}` : "全部群"}仅生效词条参与对话
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3 px-3 pb-3 sm:px-5 sm:pb-5">
@@ -349,7 +349,7 @@ export default function JargonReviewPanel() {
             loading={entriesQuery.isLoading}
             error={entriesQuery.error}
             empty={!entries.length}
-            emptyText="暂无黑话词条。"
+            emptyText="暂无黑话词条"
           >
             <div className="divide-y divide-border rounded-pallas-lg border border-pallas-border" role="list" aria-label="黑话词条">
               {entries.map((entry) => (
@@ -432,7 +432,7 @@ export default function JargonReviewPanel() {
         <DialogContent className="ai-growth-dialog bg-card">
           <DialogHeader>
             <DialogTitle>新增黑话词条</DialogTitle>
-            <DialogDescription>手动补充群内术语；设为已生效后会参与命中注入。</DialogDescription>
+            <DialogDescription>手动补充群内术语；设为已生效后会参与命中注入</DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">

@@ -314,7 +314,7 @@ export default function PluginsPage() {
             <p className="muted plugins-page__empty" role="status">正在加载插件…</p>
           ) : pluginsQ.isError && !pluginsQ.data ? null : filtered.length === 0 ? (
             <p className="muted plugins-page__empty">
-              {(pluginsQ.data?.length ?? 0) ? "没有符合当前筛选条件的插件。" : "暂无插件。"}
+              {(pluginsQ.data?.length ?? 0) ? "没有符合当前筛选条件的插件" : "暂无插件"}
             </p>
           ) : (
             <div className="plugin-manage-groups">

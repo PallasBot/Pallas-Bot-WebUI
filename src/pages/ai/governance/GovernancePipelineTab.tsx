@@ -108,11 +108,11 @@ function PromptSection({
             onChange={(event) => onDraftChange({ ...draft, content: event.target.value })}
           />
           {!section.content && dynamic && (
-            <p className="text-xs text-muted-foreground">填写消息并刷新后可查看。</p>
+            <p className="text-xs text-muted-foreground">填写消息并刷新后可查看</p>
           )}
           <details className="ai-governance-prompt-section__original">
             <summary>查看本轮原始片段</summary>
-            <pre>{section.content || "本轮没有检索到内容。"}</pre>
+            <pre>{section.content || "本轮没有检索到内容"}</pre>
           </details>
           <div className="ai-governance-prompt-section__actions">
             <Button type="button" size="sm" icon={Save} disabled={saving} onClick={onSave}>
@@ -272,16 +272,16 @@ export default function GovernancePipelineTab() {
     },
   });
   const trial = tryMut.variables;
-  const disabledReason = !groupReady ? "请先在上方选择群号。"
-    : !message ? "输入模拟消息后可刷新上下文或发起试答。"
-      : messageTooLong ? "模拟消息最多 4,000 个字符。"
-        : !hasUserId ? "试答需要填写纯数字用户 QQ。"
-          : previewMut.isPending ? "正在召回上下文，请稍候。"
-            : previewNeedsRefresh ? "消息或用户已改动，请先刷新上下文再试答。"
-              : !assembledPrompt ? "至少保留一个有内容的组装片段。"
+  const disabledReason = !groupReady ? "请先在上方选择群号"
+    : !message ? "输入模拟消息后可刷新上下文或发起试答"
+      : messageTooLong ? "模拟消息最多 4,000 个字符"
+        : !hasUserId ? "试答需要填写纯数字用户 QQ"
+          : previewMut.isPending ? "正在召回上下文，请稍候"
+            : previewNeedsRefresh ? "消息或用户已改动，请先刷新上下文再试答"
+              : !assembledPrompt ? "至少保留一个有内容的组装片段"
                 : null;
 
-  if (!botReady) return <p className="text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
+  if (!botReady) return <p className="text-sm text-muted-foreground">请先选择 Bot QQ</p>;
   return (
     <div className="space-y-3">
       <Card className="ai-governance-preview-card">
@@ -293,7 +293,7 @@ export default function GovernancePipelineTab() {
               {!groupReady ? "请先在上方选择群号" : previewNeedsRefresh ? "消息有变，待重新召回" : previewInputs ? "已按消息召回" : "固定片段预览"}
             </span>
           </div>
-          <CardDescription>输入模拟消息，召回上下文后预览试答。</CardDescription>
+          <CardDescription>输入模拟消息，召回上下文后预览试答</CardDescription>
         </CardHeader>
         <CardContent className="ai-governance-preview-strip__controls">
           <label className="ai-governance-preview-strip__field ai-governance-preview-strip__field--user">
@@ -313,8 +313,8 @@ export default function GovernancePipelineTab() {
             {preview && <Button type="button" variant="ghost" size="icon" aria-label="返回固定片段预览" disabled={previewMut.isPending || tryMut.isPending} title="返回固定片段预览" icon={EyeOff} onClick={() => { setPreview(null); setPreviewInputs(null); setIncluded(new Set()); }} />}
           </div>
           <p id="ai-prompt-trial-guidance" className="col-span-full text-xs leading-relaxed text-muted-foreground">
-            {disabledReason ?? (previewInputs ? "使用已召回的上下文和当前组装内容。" : "未刷新上下文时，只测试固定片段。")}
-            {" "}试答会调用模型并可能产生费用，不会运行工具或发送到群聊。
+            {disabledReason ?? (previewInputs ? "使用已召回的上下文和当前组装内容" : "未刷新上下文时，只测试固定片段")}
+            {" "}试答会调用模型并可能产生费用，不会运行工具或发送到群聊
           </p>
         </CardContent>
       </Card>
@@ -374,7 +374,7 @@ export default function GovernancePipelineTab() {
               <main className="ai-governance-workbench__assembled-panel">
                 <Card className="ai-governance-prompt-result-card ai-governance-inspector">
                   <CardHeader className="ai-governance-inspector__heading">
-                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>仅影响本地预览，不改实际配置。</CardDescription></div>
+                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>仅影响本地预览，不改实际配置</CardDescription></div>
                     <CopyIconButton
                       label="复制组装结果"
                       disabled={!assembledPrompt}
@@ -390,7 +390,7 @@ export default function GovernancePipelineTab() {
                       }}
                     />
                   </CardHeader>
-                  <CardContent><pre className="ai-governance-prompt-result">{assembledPrompt || "没有选择任何已注入片段。"}</pre></CardContent>
+                  <CardContent><pre className="ai-governance-prompt-result">{assembledPrompt || "没有选择任何已注入片段"}</pre></CardContent>
                 </Card>
               </main>
             ) : (
@@ -410,7 +410,7 @@ export default function GovernancePipelineTab() {
                         </div>
                       )}
                     </div>
-                    <CardDescription>切换阶段会保留草稿。</CardDescription>
+                    <CardDescription>切换阶段会保留草稿</CardDescription>
                   </div>
                  </CardHeader>
                 <CardContent>{activeSection ? (
@@ -427,19 +427,19 @@ export default function GovernancePipelineTab() {
                   onToggle={() => setIncluded((current) => { const next = new Set(current); if (next.has(activeSection.id)) next.delete(activeSection.id); else next.add(activeSection.id); return next; })}
                   dynamic={false}
                 />
-                ) : <p className="text-sm text-muted-foreground">当前没有可编辑的固定提示词片段。</p>}</CardContent>
+                ) : <p className="text-sm text-muted-foreground">当前没有可编辑的固定提示词片段</p>}</CardContent>
               </Card>
               {dynamicSections.length > 0 && (
                 <Card className="ai-governance-workbench__dynamic">
                   <CardHeader className="ai-governance-workbench__dynamic-heading">
-                    <div><CardTitle>本轮上下文</CardTitle><CardDescription>按本轮消息召回，不属于固定阶段。</CardDescription></div>
+                    <div><CardTitle>本轮上下文</CardTitle><CardDescription>按本轮消息召回，不属于固定阶段</CardDescription></div>
                     {previewInputs && <span className="text-xs text-muted-foreground">{previewNeedsRefresh ? "上次召回结果" : "已按消息刷新"}</span>}
                   </CardHeader>
                   <CardContent className="ai-governance-workbench__dynamic-list">
                     {dynamicSections.map((section) => (
                       <div key={section.id} className="ai-governance-workbench__dynamic-item">
                         <div><strong>{section.title}</strong><span>{section.active ? "已召回" : "未召回"}</span></div>
-                        <p>{section.content || "本轮没有检索到内容。"}</p>
+                        <p>{section.content || "本轮没有检索到内容"}</p>
                       </div>
                     ))}
                   </CardContent>

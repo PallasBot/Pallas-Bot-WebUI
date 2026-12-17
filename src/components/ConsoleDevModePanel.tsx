@@ -11,10 +11,10 @@ import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation
 const PB_WEBUI_PLUGIN = "pb_webui";
 
 const DEV_MODE_TOOLTIP =
-  "联调时可跳过登录与 API token；保存后立即生效，无需重启 Bot。CORS 等中间件变更仍需重启 hub。";
+  "联调时可跳过登录与 API token；保存后立即生效，无需重启 Bot；CORS 等中间件变更仍需重启 hub";
 
 const enableConfirmText =
-  "开启开发模式将跳过控制台 JSON API 与静态页登录鉴权，任何能访问该地址的人均可读写控制台。\n\n仅在受信任的本机/内网联调时使用，生产环境务必保持关闭。\n\n确定开启？";
+  "开启开发模式将跳过控制台 JSON API 与静态页登录鉴权，任何能访问该地址的人均可读写控制台\n\n仅在受信任的本机/内网联调时使用，生产环境务必保持关闭\n\n确定开启？";
 
 export default function ConsoleDevModePanel({
   active,
@@ -48,7 +48,7 @@ export default function ConsoleDevModePanel({
       title: next ? "开启开发模式" : "关闭开发模式",
       subtitle: next
         ? enableConfirmText
-        : "关闭后将恢复控制台 API 与页面登录鉴权。确定关闭开发模式？",
+        : "关闭后将恢复控制台 API 与页面登录鉴权；确定关闭开发模式？",
       confirmLabel: next ? "开启" : "关闭",
       confirmVariant: "default",
     });
@@ -83,7 +83,7 @@ export default function ConsoleDevModePanel({
         <div className="console-dev-mode-banner alert alert--warn" role="status">
           <strong>开发模式已开启</strong>
           <span>
-            控制台 API 与页面鉴权已跳过；请勿在公网或生产环境长期开启。
+            控制台 API 与页面鉴权已跳过；请勿在公网或生产环境长期开启
             <Link to={`/plugins/${PB_WEBUI_PLUGIN}`}>网页控制台配置</Link>
           </span>
         </div>
@@ -158,8 +158,8 @@ export default function ConsoleDevModePanel({
         <div>
           <div className="console-dev-mode-panel__title">{switchLabel}</div>
           <p className="console-dev-mode-panel__desc muted">
-            联调时可跳过登录与 API token；保存后立即生效，无需重启 Bot。
-            {!compact ? " CORS 等中间件变更仍需重启 hub。" : null}
+            联调时可跳过登录与 API token；保存后立即生效，无需重启 Bot
+            {!compact ? " CORS 等中间件变更仍需重启 hub" : null}
           </p>
         </div>
         <ConsoleSwitch

@@ -100,7 +100,7 @@ export const AI_TOP_LEVEL_PATHS = AI_TOP_LEVEL_NAV.map((s) => s.path);
 /** AI 配置主入口（默认落在「接入」） */
 export const AI_CONFIG_SIDEBAR_PATH = "/ai/config/provider";
 
-export const AI_CONFIG_HUB_LEAD = "选择要配置的分段。";
+export const AI_CONFIG_HUB_LEAD = "选择要配置的分段";
 
 /** 扩展日志已迁入 AI 观测 */
 export const AI_CONFIG_LOGS_REDIRECT = "/ai/logs";

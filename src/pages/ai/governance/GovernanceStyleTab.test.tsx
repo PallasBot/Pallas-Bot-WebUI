@@ -259,7 +259,7 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
-    expect(await screen.findByText("请在页头选择 Bot 和群号，以查看本群学到的表达。", {}, { timeout: 5000 })).not.toBeNull();
+    expect(await screen.findByText("请在页头选择 Bot 和群号，以查看本群学到的表达", {}, { timeout: 5000 })).not.toBeNull();
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: "其他维护" }));
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
@@ -390,10 +390,10 @@ describe("GovernanceStyleTab", () => {
     const count = fetchLlmPersonaSemanticStyleExamples.mock.calls.length;
     expect(list.textContent).toContain("接话");
     await user.click(screen.getByRole("tab", { name: "牛牛复盘" }));
-    expect(await screen.findByText("没有匹配的样本。")).not.toBeNull();
+    expect(await screen.findByText("没有匹配的样本")).not.toBeNull();
     await user.click(screen.getByRole("tab", { name: "全部" }));
     await user.type(screen.getByRole("searchbox", { name: "搜索已载入样本" }), "不存在");
-    expect(await screen.findByText("没有匹配的样本。")).not.toBeNull();
+    expect(await screen.findByText("没有匹配的样本")).not.toBeNull();
     expect(screen.getByRole("status").textContent).toContain("匹配 0 组");
     await user.click(screen.getByRole("button", { name: "清除筛选" }));
     const search = screen.getByRole("searchbox", { name: "搜索已载入样本" });
@@ -603,8 +603,8 @@ describe("GovernanceStyleTab", () => {
     });
     renderRoute(fullScope);
     await user.click(await screen.findByRole("tab", { name: "回复画像" }));
-    expect(await screen.findByText("还没有足够的节奏数据。")).not.toBeNull();
-    expect(screen.getByText("还没有可展示的片段字数。")).not.toBeNull();
+    expect(await screen.findByText("还没有足够的节奏数据")).not.toBeNull();
+    expect(screen.getByText("还没有可展示的片段字数")).not.toBeNull();
     expect(screen.getByText(/样本较少/)).not.toBeNull();
     expect(screen.getByRole("figure", { name: "回复节奏分布" }).querySelector("svg")).toBeNull();
     expect(screen.getByRole("figure", { name: "回复片段字数" }).querySelector(".ai-reply-profile__bar")).toBeNull();

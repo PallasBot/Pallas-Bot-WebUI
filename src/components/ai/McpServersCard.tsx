@@ -105,7 +105,7 @@ function McpStatusNote({ policy }: { policy?: LlmToolCatalogPolicy | null }) {
       </p>
       {errors.length ? (
         <p role="status" className="text-destructive">
-          本次状态记录有 {errors.length} 条注册错误。连接情况以运行端返回为准。
+          本次状态记录有 {errors.length} 条注册错误；连接情况以运行端返回为准
         </p>
       ) : null}
     </div>
@@ -241,7 +241,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   if (cfgQ.isError && !cfgQ.data) return <p role="alert" className="text-sm text-destructive">无法读取 MCP 配置：{axiosErrorDetail(cfgQ.error)}</p>;
   if (!cfgQ.data?.fields?.some((field) => field.name === "mcp_servers")
     || !cfgQ.data?.fields?.some((field) => field.name === "llm_mcp_http_allowlist")) {
-    return <p className="text-sm text-muted-foreground">当前 Bot 未提供完整的 MCP 配置字段。</p>;
+    return <p className="text-sm text-muted-foreground">当前 Bot 未提供完整的 MCP 配置字段</p>;
   }
 
   return (
@@ -250,7 +250,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm font-medium">MCP 服务器</h3>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            管理外部工具源；已注册工具在「工具目录」查看。
+            管理外部工具源；已注册工具在「工具目录」查看
           </p>
           <McpStatusNote policy={policy} />
         </div>
@@ -288,7 +288,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
       {saveError ? <ConfigApplicationFeedback message={saveError.message} failed /> : null}
 
       {!servers.length ? (
-        <p className="text-xs text-muted-foreground">尚未配置 MCP 服务器。可点「添加服务器」接入。</p>
+        <p className="text-xs text-muted-foreground">尚未配置 MCP 服务器；可点「添加服务器」接入</p>
       ) : (
         <ul aria-label="已配置的 MCP 服务器" className="divide-y overflow-hidden rounded-[var(--radius-control,8px)] border">
           {servers.map((server, index) => {
@@ -368,7 +368,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                         placeholder="逐段输入，按回车添加"
                         variant="stacked"
                       />
-                      <p className="text-xs text-muted-foreground">Bot 会在所在系统运行此命令。请只填写你信任的程序和参数。</p>
+                      <p className="text-xs text-muted-foreground">Bot 会在所在系统运行此命令；请只填写你信任的程序和参数</p>
                     </div>
                   ) : (
                     <div className="space-y-1.5">
@@ -392,7 +392,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                       placeholder="输入工具名，按回车添加"
                       variant="stacked"
                     />
-                    <p className="text-xs text-muted-foreground">留空表示不限工具名，仍需符合「调用规则」才可调用。</p>
+                    <p className="text-xs text-muted-foreground">留空表示不限工具名，仍需符合「调用规则」才可调用</p>
                   </div>
                   <div className="flex justify-end border-t pt-2">
                     <Button
@@ -430,7 +430,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
           placeholder="http://127.0.0.1:8765,http://10.0.0.2:9000"
           className="font-mono text-sm"
         />
-        <p className="text-xs text-muted-foreground">只影响远程 MCP。用逗号分隔可信地址前缀；留空将拒绝所有 HTTP 或 SSE 连接。</p>
+        <p className="text-xs text-muted-foreground">只影响远程 MCP；用逗号分隔可信地址前缀；留空将拒绝所有 HTTP 或 SSE 连接</p>
       </div>
 
     </section>

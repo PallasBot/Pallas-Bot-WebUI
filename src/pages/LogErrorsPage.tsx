@@ -129,8 +129,8 @@ export default function LogErrorsPage() {
     if (clearing || query.isFetching || !entries.length) return;
     if (!(await confirm({
       title: "清空报错记录",
-      subtitle: "将清空全部报错记录，而不只是当前筛选结果。",
-      warnings: ["本机和各分片的报错归档都将删除，无法恢复。"],
+      subtitle: "将清空全部报错记录，而不只是当前筛选结果",
+      warnings: ["本机和各分片的报错归档都将删除，无法恢复"],
       confirmLabel: "清空记录",
     }))) {
       return;
@@ -230,7 +230,7 @@ export default function LogErrorsPage() {
           <p className="muted log-errors-page__empty">
             {query.isError && !entries.length
               ? `无法加载报错记录：${axiosErrorDetail(query.error)}`
-              : entries.length && q ? "没有符合搜索条件的报错。" : "暂无报错记录。"}
+              : entries.length && q ? "没有符合搜索条件的报错" : "暂无报错记录"}
           </p>
         ) : (
           <div className="log-errors-page__list">

@@ -82,19 +82,19 @@ export function aiInstallSubtitle(opts: {
   hasUpdate?: boolean | null;
 }): string {
   if (!opts.localInstallUi) {
-    return "Docker / 远端部署时，请在宿主机管理媒体服务。";
+    return "Docker / 远端部署时，请在宿主机管理媒体服务";
   }
   if (opts.canClone) {
-    return "未安装时可「下载并安装」。";
+    return "未安装时可「下载并安装」";
   }
   if (opts.canUpdate && opts.hasUpdate === true) {
-    return "有新版本可「更新 Runtime」；仅重装依赖用于修复。";
+    return "有新版本可「更新 Runtime」；仅重装依赖用于修复";
   }
   if (opts.canUpdate && opts.hasUpdate === false) {
-    return "已是最新；依赖异常时用「仅重装依赖」修复。";
+    return "已是最新；依赖异常时用「仅重装依赖」修复";
   }
   if (opts.canUpdate) {
-    return "可「检查并更新」；仅重装依赖用于修复。刷新页面会重新探测远端。";
+    return "可「检查并更新」；仅重装依赖用于修复；刷新页面会重新探测远端";
   }
-  return "已有源码时可安装依赖；非托管仓请自行 git pull。";
+  return "已有源码时可安装依赖；非托管仓请自行 git pull";
 }

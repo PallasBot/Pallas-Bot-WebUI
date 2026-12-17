@@ -160,7 +160,7 @@ export default function StringMapField({
           ))}
         </ul>
       ) : (
-        <p className="string-map-field__empty muted">暂无映射；添加一组后，可为同一 Speaker 填多个别名。</p>
+        <p className="string-map-field__empty muted">暂无映射；添加一组后，可为同一 Speaker 填多个别名</p>
       )}
       <Button type="button" size="sm" variant="outline" className="string-map-field__add" onClick={addGroup}>
         <Plus className="size-3.5" aria-hidden />

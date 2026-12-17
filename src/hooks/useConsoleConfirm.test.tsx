@@ -49,7 +49,7 @@ it("names the dialog and reads its consequence before the user confirms", async 
       <button onClick={() => void confirm({
         title: "重启 Bot",
         subtitle: "重启当前实例？",
-        warnings: ["连接会短暂中断。"],
+        warnings: ["连接会短暂中断"],
       })}>重启</button>
       {confirmDialog}
     </>;

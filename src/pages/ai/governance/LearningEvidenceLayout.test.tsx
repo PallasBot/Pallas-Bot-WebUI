@@ -19,7 +19,7 @@ it("shows profile evidence in compact named groups without a second disclosure o
   expect(within(screen.getByRole("region", { name: "样本规模" })).getByText("138")).not.toBeNull();
   expect(within(screen.getByRole("region", { name: "回复形态" })).getByText("约 20 字，偶尔到 123")).not.toBeNull();
   expect(screen.getByText("节奏以单条为主（80%）")).not.toBeNull();
-  expect(screen.getByText("样本较少，画像仅供参考。")).not.toBeNull();
+  expect(screen.getByText("样本较少，画像仅供参考")).not.toBeNull();
   expect(view.container.querySelector("details")).toBeNull();
 });
 
@@ -29,7 +29,7 @@ it("separates each quote from provenance and discloses the preview limit", () =>
   expect(screen.getByText("证据 6 条").tagName).toBe("SUMMARY");
   expect(view.container.querySelector("details")?.open).toBe(false);
   view.container.querySelector("details")!.open = true;
-  expect(screen.getByText("显示最近载入的 5 条。")).not.toBeNull();
+  expect(screen.getByText("显示最近载入的 5 条")).not.toBeNull();
   const rows = within(screen.getByRole("list", { name: "聊天证据" })).getAllByRole("listitem");
   expect(rows).toHaveLength(5);
   expect(within(rows[4]).getByText("上下文 6").tagName).toBe("BLOCKQUOTE");

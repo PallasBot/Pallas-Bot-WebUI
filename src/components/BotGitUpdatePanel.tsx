@@ -222,7 +222,7 @@ export default function BotGitUpdatePanel({
       !(await confirm({
         title: force ? forceTitle : safeTitle,
         subtitle: force
-          ? `将执行 git reset --hard 到 ${opts.label}，未提交改动会丢失。确定？`
+          ? `将执行 git reset --hard 到 ${opts.label}，未提交改动会丢失；确定？`
           : rollback
             ? `将 Bot 回退到 ${opts.label}？`
             : `将 Bot ${opts.restart ? "更新并重启" : "更新"}到 ${opts.label}？`,
@@ -259,11 +259,11 @@ export default function BotGitUpdatePanel({
   }
 
   if (statusQ.isError || !statusQ.data) {
-    return <p className="muted text-sm">无法确认 Bot 的更新方式，请重新检查。</p>;
+    return <p className="muted text-sm">无法确认 Bot 的更新方式，请重新检查</p>;
   }
 
   if (statusQ.data.git_available === false && !releaseOnly) {
-    return <p className="muted text-sm">当前安装不支持从此处更新 Bot，请使用原来的安装方式更新。</p>;
+    return <p className="muted text-sm">当前安装不支持从此处更新 Bot，请使用原来的安装方式更新</p>;
   }
 
   return (
@@ -508,7 +508,7 @@ export default function BotGitUpdatePanel({
         ) : null}
       </div>
       <p className="bot-git-panel__note muted">
-        更新或回退不会自动重启 Bot；强制操作可能丢失本地改动。
+        更新或回退不会自动重启 Bot；强制操作可能丢失本地改动
       </p>
     </div>
   );

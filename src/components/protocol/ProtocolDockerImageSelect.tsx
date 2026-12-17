@@ -186,7 +186,7 @@ export default function ProtocolDockerImageSelect({
             }}
           />
           <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-            可直接输入完整镜像名，或从下方本地列表选择。
+            可直接输入完整镜像名，或从下方本地列表选择
           </p>
         </div>
         <div className="h-[220px] shrink-0 overflow-hidden">

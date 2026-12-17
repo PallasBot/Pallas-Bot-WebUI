@@ -437,19 +437,19 @@ export default function PluginStorePage() {
 
   const emptyHint = useMemo(() => {
     if (storeSection === "official") {
-      if (searchQuery.trim()) return "试试更短的关键词，或切换「全部」筛选。";
-      if (activeTab === "installed") return "已安装的官方插件会出现在这里。";
-      if (activeTab === "available") return "当前没有可一键安装的官方插件。";
-      return "官方插件列表为空。";
+      if (searchQuery.trim()) return "试试更短的关键词，或切换「全部」筛选";
+      if (activeTab === "installed") return "已安装的官方插件会出现在这里";
+      if (activeTab === "available") return "当前没有可一键安装的官方插件";
+      return "官方插件列表为空";
     }
     if (storeSection === "community") {
-      if (searchQuery.trim()) return "换个关键词，或切到「全部」。";
-      if (activeTab === "installed") return "已安装到本地的插件会出现在这里。";
-      if (activeTab === "available") return "当前没有可安装的插件。";
-      return "列表为空，请稍后再试。";
+      if (searchQuery.trim()) return "换个关键词，或切到「全部」";
+      if (activeTab === "installed") return "已安装到本地的插件会出现在这里";
+      if (activeTab === "available") return "当前没有可安装的插件";
+      return "列表为空，请稍后再试";
     }
-    if (searchQuery.trim()) return "换个关键词试试。";
-    if (!localRows.length) return "暂无本地插件，可将插件放入 local/plugins/ 目录。";
+    if (searchQuery.trim()) return "换个关键词试试";
+    if (!localRows.length) return "暂无本地插件，可将插件放入 local/plugins/ 目录";
     return "";
   }, [storeSection, searchQuery, activeTab, localRows.length]);
 
@@ -468,7 +468,7 @@ export default function PluginStorePage() {
         setStoreActionHint(message);
         setStoreActionNeedsRestart(false);
         const ok = await trackRestartFromPluginResult(result);
-        if (ok) setStoreActionHint("Bot 已恢复在线。");
+        if (ok) setStoreActionHint("Bot 已恢复在线");
         return;
       }
       // Active task stays in the queue until finished; only defer when others remain.
@@ -532,7 +532,7 @@ export default function PluginStorePage() {
           if (storeSection === "official") await refreshOfficialStore();
           else await refreshCommunityStore(false);
           const n = (out.store_assets.community_count ?? 0) + (out.store_assets.official_count ?? 0);
-          setStoreActionHint(n ? `已同步 ${n} 个插件的商店资源。` : "已完成插件商店刷新。");
+          setStoreActionHint(n ? `已同步 ${n} 个插件的商店资源` : "已完成插件商店刷新");
         } else if (storeSection === "official") {
           await refreshOfficialStore();
         } else if (storeSection === "community") {
@@ -617,9 +617,9 @@ export default function PluginStorePage() {
         const result = payload.result as OfficialExtensionInstallResult | undefined;
         if (result) {
           setOfficialActionState((prev) => ({ ...prev, [row.package]: result }));
-          await noteStoreActionResult(result.message || payload.message || "安装完成。", result, queuePending, controller.signal);
+          await noteStoreActionResult(result.message || payload.message || "安装完成", result, queuePending, controller.signal);
         } else {
-          await noteStoreActionResult(payload.message || "安装完成。", null, queuePending, controller.signal);
+          await noteStoreActionResult(payload.message || "安装完成", null, queuePending, controller.signal);
         }
         if (controller.signal.aborted || !mountedRef.current) return;
         await refreshOfficialStore();
@@ -671,7 +671,7 @@ export default function PluginStorePage() {
         if (controller.signal.aborted || !mountedRef.current) return;
         const out = (payload.result ?? {}) as OfficialExtensionInstallResult;
         setOfficialActionState((prev) => ({ ...prev, [row.package]: out }));
-        await noteStoreActionResult(out.message || payload.message || "更新完成。", out, queuePending, controller.signal);
+        await noteStoreActionResult(out.message || payload.message || "更新完成", out, queuePending, controller.signal);
         if (controller.signal.aborted || !mountedRef.current) return;
         await refreshOfficialStore();
       } catch (e) {
@@ -727,7 +727,7 @@ export default function PluginStorePage() {
         if (controller.signal.aborted || !mountedRef.current) return;
         const out = (payload.result ?? {}) as CommunityPluginActionResult;
         setCommunityActionState((prev) => ({ ...prev, [row.plugin_id]: out }));
-        await noteStoreActionResult(out.message || payload.message || "安装完成。", out, queuePending, controller.signal);
+        await noteStoreActionResult(out.message || payload.message || "安装完成", out, queuePending, controller.signal);
         if (controller.signal.aborted || !mountedRef.current) return;
         await refreshCommunityStore();
       } catch (e) {
@@ -779,7 +779,7 @@ export default function PluginStorePage() {
         if (controller.signal.aborted || !mountedRef.current) return;
         const out = (payload.result ?? {}) as CommunityPluginActionResult;
         setCommunityActionState((prev) => ({ ...prev, [row.plugin_id]: out }));
-        await noteStoreActionResult(out.message || payload.message || "更新完成。", out, queuePending, controller.signal);
+        await noteStoreActionResult(out.message || payload.message || "更新完成", out, queuePending, controller.signal);
         if (controller.signal.aborted || !mountedRef.current) return;
         await refreshCommunityStore();
       } catch (e) {
@@ -851,7 +851,7 @@ export default function PluginStorePage() {
           await refreshUpdateSnapshotAfterUpdate();
           if (!storeErr) {
             const base =
-              processedCount > 1 ? `已完成 ${processedCount} 项安装/更新。` : "更新完成，已刷新版本状态。";
+              processedCount > 1 ? `已完成 ${processedCount} 项安装/更新` : "更新完成，已刷新版本状态";
             setStoreActionHint(base);
           }
         } else {
@@ -888,8 +888,8 @@ export default function PluginStorePage() {
             ? "安装插件"
             : "更新插件",
         subtitle: entry.restart
-          ? `将${isInstall ? "安装" : "更新"}「${name}」并重启 Bot。`
-          : `将${isInstall ? "安装" : "更新"}「${name}」。不会自动重启；如需重启，完成后会提示。`,
+          ? `将${isInstall ? "安装" : "更新"}「${name}」并重启 Bot`
+          : `将${isInstall ? "安装" : "更新"}「${name}」；不会自动重启；如需重启，完成后会提示`,
         confirmVariant: "default",
         confirmLabel: entry.restart
           ? isInstall
@@ -1002,7 +1002,7 @@ export default function PluginStorePage() {
           | CommunityPluginActionResult
           | null
           | undefined;
-        await noteStoreActionResult(out?.message || payload.message || "操作完成。", out ?? null, 0, watcher.signal);
+        await noteStoreActionResult(out?.message || payload.message || "操作完成", out ?? null, 0, watcher.signal);
         if (cancelled || watcher.signal.aborted) return;
         if (kind === "official") await refreshOfficialStore();
         else await refreshCommunityStore();
@@ -1153,7 +1153,7 @@ export default function PluginStorePage() {
       if (storeSection === "official") await refreshOfficialStore();
       else if (storeSection === "community") await refreshCommunityStore(true);
       const n = (out.community_count ?? 0) + (out.official_count ?? 0);
-      setStoreActionHint(n ? `已检查 ${n} 个插件的版本。` : "已完成版本检查。");
+      setStoreActionHint(n ? `已检查 ${n} 个插件的版本` : "已完成版本检查");
     } catch (e) {
       setStoreErr(axiosErrorDetail(e));
     } finally {
@@ -1166,7 +1166,7 @@ export default function PluginStorePage() {
     const ok = await restartBot(workersOnly);
     if (ok) {
       setStoreActionNeedsRestart(false);
-      setStoreActionHint(restartProgressLabel || "Bot 已恢复在线。");
+      setStoreActionHint(restartProgressLabel || "Bot 已恢复在线");
     } else if (restartErr) {
       setStoreErr(restartErr);
     }
@@ -1178,8 +1178,8 @@ export default function PluginStorePage() {
     const ok = await confirm({
       title: restart ? "Git 安装并重启" : "从 Git 安装",
       subtitle: restart
-        ? `将从仓库安装「${pluginId}」并重启 Bot。`
-        : `将从仓库安装「${pluginId}」。不会自动重启；如需重启，完成后会提示。`,
+        ? `将从仓库安装「${pluginId}」并重启 Bot`
+        : `将从仓库安装「${pluginId}」；不会自动重启；如需重启，完成后会提示`,
       confirmVariant: "default",
       confirmLabel: restart ? "确认安装并重启" : "确认安装",
     });
@@ -1211,7 +1211,7 @@ export default function PluginStorePage() {
       if (!mountedRef.current || controller.signal.aborted) return;
       const out = (payload.result ?? {}) as CommunityPluginActionResult;
       setCommunityActionState((prev) => ({ ...prev, [pluginId]: out }));
-      await noteStoreActionResult(out.message || payload.message || "安装完成。", out, 0, controller.signal);
+      await noteStoreActionResult(out.message || payload.message || "安装完成", out, 0, controller.signal);
       if (!mountedRef.current || controller.signal.aborted) return;
       setGitInstallOpen(false);
       await refreshCommunityStore();
@@ -1501,10 +1501,10 @@ export default function PluginStorePage() {
       ) : null}
       {storeSection === "community" && !communityExtraDirsReady ? (
         <p className="alert plugin-store-page__hint" role="status">
-          尚未配置本地插件目录。安装后请重启 Bot；若未自动加载，可在
+          尚未配置本地插件目录；安装后请重启 Bot；若未自动加载，可在
           <span className="plugin-store-page__chip">pallas.toml</span>
           中设置
-          <span className="plugin-store-page__chip">extra_plugin_dirs</span>。
+          <span className="plugin-store-page__chip">extra_plugin_dirs</span>
         </p>
       ) : null}
       {storeSection === "community" && communityIndexError ? (
@@ -1522,7 +1522,7 @@ export default function PluginStorePage() {
           <p className="plugin-store-page__hint plugin-store-page__hint--ok plugin-store-page__action-hint-text">
             {restartInProgress ? restartProgressLabel || storeActionHint : storeActionHint}
             {storeActionNeedsRestart && !restartInProgress && !storeActionHint.includes("重启")
-              ? " 还需重启 Bot。"
+              ? " 还需重启 Bot"
               : null}
           </p>
           {storeActionNeedsRestart && systemRestartAvailable ? (
@@ -1788,7 +1788,7 @@ export default function PluginStorePage() {
               <>
                 {detailChangelogSource === "git" ? (
                   <p className="muted plugin-store-page__changelog-note">
-                    该插件未提供 CHANGELOG.md，以下为根据 git 提交历史自动生成。
+                    该插件未提供 CHANGELOG.md，以下为根据 git 提交历史自动生成
                   </p>
                 ) : null}
                 <ReadmeMarkdown html={detailChangelogHtml} />

@@ -43,17 +43,17 @@ export default function SetupWizardPage() {
     setPwdErr("");
     setPwdOk("");
     if (p1.length < 6) {
-      setPwdErr("新密钥至少 6 位。");
+      setPwdErr("新密钥至少 6 位");
       return;
     }
     if (p1 !== p2) {
-      setPwdErr("两次输入不一致。");
+      setPwdErr("两次输入不一致");
       return;
     }
     setPwdBusy(true);
     try {
       const result = await changeConsoleLogin(p1);
-      setPwdOk(result.message || "已更新。");
+      setPwdOk(result.message || "已更新");
       setP1("");
       setP2("");
       await setupQ.refetch();
@@ -87,11 +87,11 @@ export default function SetupWizardPage() {
 
       {requiresSetup ? (
         <div className="alert alert--warn">
-          完成首次设置后才能访问其他页面。
-          {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请先更换。</span> : null}
+          完成首次设置后才能访问其他页面
+          {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请先更换</span> : null}
         </div>
       ) : setupCompleted ? (
-        <div className="alert alert--ok">首次设置已完成，可以继续使用控制台。</div>
+        <div className="alert alert--ok">首次设置已完成，可以继续使用控制台</div>
       ) : null}
 
       <section className="setup-wizard-page__grid">
@@ -99,7 +99,7 @@ export default function SetupWizardPage() {
           <div className="setup-wizard-page__card-head">
             <div>
               <h3 className="setup-wizard-page__title">步骤 1 · 更换控制台密钥</h3>
-              <p className="muted setup-wizard-page__lead">新密钥至少 6 个字符。保存后会自动检查是否已完成设置。</p>
+              <p className="muted setup-wizard-page__lead">新密钥至少 6 个字符；保存后会自动检查是否已完成设置</p>
             </div>
             <span className={`setup-wizard-page__pill${setupCompleted ? " is-done" : requiresSetup ? " is-warn" : ""}`}>
               {setupCompleted ? "已完成" : "待处理"}
@@ -129,7 +129,7 @@ export default function SetupWizardPage() {
           <div className="setup-wizard-page__card-head">
             <div>
               <h3 className="setup-wizard-page__title">步骤 2 · 接入 OneBot</h3>
-              <p className="muted setup-wizard-page__lead">请自行准备并配置 OneBot 协议端，按其说明连接到 Bot，并自行遵守上游许可及适用规则。</p>
+              <p className="muted setup-wizard-page__lead">请自行准备并配置 OneBot 协议端，按其说明连接到 Bot，并自行遵守上游许可及适用规则</p>
             </div>
             <span className="setup-wizard-page__pill">推荐</span>
           </div>
@@ -150,7 +150,7 @@ export default function SetupWizardPage() {
           <div className="setup-wizard-page__card-head">
             <div>
               <h3 className="setup-wizard-page__title">步骤 3 · 扩展与插件</h3>
-              <p className="muted setup-wizard-page__lead">按需安装官方扩展；语料复读与群玩法不依赖 AI 服务。</p>
+              <p className="muted setup-wizard-page__lead">按需安装官方扩展；语料复读与群玩法不依赖 AI 服务</p>
             </div>
             <span className="setup-wizard-page__pill">推荐</span>
           </div>
@@ -182,7 +182,7 @@ export default function SetupWizardPage() {
         <div className="setup-wizard-page__card-head">
           <div>
             <h3 className="setup-wizard-page__title">继续使用控制台</h3>
-            <p className="muted setup-wizard-page__lead">设置完成后，可返回刚才尝试打开的页面。</p>
+            <p className="muted setup-wizard-page__lead">设置完成后，可返回刚才尝试打开的页面</p>
           </div>
         </div>
         <div className="setup-wizard-page__actions">

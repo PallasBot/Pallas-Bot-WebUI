@@ -197,7 +197,7 @@ export default function DatabaseBackupsPage() {
     if (next.status === "completed") {
       setRestoreBusy(false);
       stopRestorePollTimer();
-      setPageOk(next.result?.message || "数据库恢复已完成。");
+      setPageOk(next.result?.message || "数据库恢复已完成");
       setRestoreFailedPaths((prev) => {
         const failed = { ...prev };
         delete failed[next.output_dir];
@@ -206,7 +206,7 @@ export default function DatabaseBackupsPage() {
     } else if (next.status === "failed") {
       setRestoreBusy(false);
       stopRestorePollTimer();
-      const message = next.error || "恢复失败。";
+      const message = next.error || "恢复失败";
       setRestoreFailedPaths((prev) => ({ ...prev, [next.output_dir]: message }));
       setPageErr(message);
     }
@@ -309,7 +309,7 @@ export default function DatabaseBackupsPage() {
       !(await confirm({
         title: "删除备份",
         subtitle: `确定删除 ${paths.length} 个备份（合计约 ${formatBackupBytes(selectedBytes)}）？`,
-        warnings: ["此操作不可恢复。"],
+        warnings: ["此操作不可恢复"],
         confirmLabel: "删除",
       }))
     )
@@ -320,7 +320,7 @@ export default function DatabaseBackupsPage() {
     try {
       const parent = backup.outputParent.trim();
       const result = await postDbBackupRunsDelete({ paths, output_parent: parent || null });
-      setPageOk(`已删除 ${result.count} 个备份目录。`);
+      setPageOk(`已删除 ${result.count} 个备份目录`);
       setSelected(new Set());
       await loadRuns();
     } catch (e) {
@@ -362,14 +362,14 @@ export default function DatabaseBackupsPage() {
   async function restoreRun(row: DbBackupRunRow) {
     if (runStatus(row) !== "completed") return;
     if (!restoreToolReady) {
-      setPageErr(`未检测到 ${restoreToolName}，无法从控制台恢复。`);
+      setPageErr(`未检测到 ${restoreToolName}，无法从控制台恢复`);
       return;
     }
     if (
       !(await confirm({
         title: "恢复数据库",
         subtitle: `确定用备份「${row.name}」覆盖当前数据库？`,
-        warnings: ["此操作不可撤销。", "若已有备份或恢复任务在运行，请等待完成后再操作。"],
+        warnings: ["此操作不可撤销", "若已有备份或恢复任务在运行，请等待完成后再操作"],
         confirmLabel: "恢复",
       }))
     )
@@ -497,7 +497,7 @@ export default function DatabaseBackupsPage() {
               {backup.backupInfo && !backup.backupInfo.tool_available ? (
                 <div className="alert alert--err database-backups-page__tool-alert">
                   <p style={{ margin: "0 0 8px" }}>
-                    未检测到 <strong>{backup.backupInfo.tool_name}</strong>，无法从 WebUI 备份。
+                    未检测到 <strong>{backup.backupInfo.tool_name}</strong>，无法从 WebUI 备份
                     {backup.backupInfo.tool_download_url ? (
                       <>
                         {" "}
@@ -509,7 +509,7 @@ export default function DatabaseBackupsPage() {
                     ) : (
                       <> 请安装 {backup.backupInfo.tool_download_label || backup.backupInfo.tool_name}</>
                     )}
-                    并加入 PATH。
+                    并加入 PATH
                   </p>
                   {backup.backupInfo.tool_install_hint ? (
                     <p className="muted" style={{ margin: 0, fontSize: "0.92em" }}>
@@ -521,7 +521,7 @@ export default function DatabaseBackupsPage() {
 
               {backup.backupInfo?.restore_tool_name && !backup.backupInfo.restore_tool_available ? (
                 <div className="alert alert--warn database-backups-page__tool-alert">
-                  未检测到 <strong>{backup.backupInfo.restore_tool_name}</strong>，历史备份可下载但无法从控制台恢复。
+                  未检测到 <strong>{backup.backupInfo.restore_tool_name}</strong>，历史备份可下载但无法从控制台恢复
                 </div>
               ) : null}
 
@@ -558,7 +558,7 @@ export default function DatabaseBackupsPage() {
                       {listBusy ? "刷新中…" : "应用目录"}
                     </Button>
                   </div>
-                  <p className="prefs-form-field__hint muted">将在该目录下创建带时间戳的子文件夹；列表扫描同一父目录。</p>
+                  <p className="prefs-form-field__hint muted">将在该目录下创建带时间戳的子文件夹；列表扫描同一父目录</p>
                 </div>
                 <div className="prefs-form-field">
                   <label className="prefs-form-field__label">目录后缀（可选）</label>
@@ -675,7 +675,7 @@ export default function DatabaseBackupsPage() {
                   <div className="database-backup-progress__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}>
                     <span className="database-backup-progress__fill" />
                   </div>
-                  <p className="muted database-backup-progress__hint">正在将备份写回数据库，请勿关闭页面或再次发起恢复。</p>
+                  <p className="muted database-backup-progress__hint">正在将备份写回数据库，请勿关闭页面或再次发起恢复</p>
                 </div>
               ) : null}
 
@@ -723,7 +723,7 @@ export default function DatabaseBackupsPage() {
               {listBusy && !runs.length ? (
                 <p className="muted database-backups-page__empty">正在扫描…</p>
               ) : !runs.length ? (
-                <p className="muted database-backups-page__empty">暂无历史备份。可在上方创建新备份。</p>
+                <p className="muted database-backups-page__empty">暂无历史备份；可在上方创建新备份</p>
               ) : (
                 <div className="database-backups-page__runs">
                   <div className="database-backups-page__mobile-toolbar">

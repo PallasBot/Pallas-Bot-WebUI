@@ -209,7 +209,7 @@ export default function ConfigFieldHelp({
         <DialogContent className="plugin-config-field-dialog max-w-[min(760px,calc(100vw-32px))]">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>查看说明。</DialogDescription>
+            <DialogDescription>查看说明</DialogDescription>
           </DialogHeader>
           <div className="plugin-config-field-popover plugin-config-field-popover--dialog">
             <HelpBody title={title} description={description} />

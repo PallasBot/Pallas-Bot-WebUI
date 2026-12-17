@@ -331,7 +331,7 @@ function CostDetailTable({
               })}
             </tbody>
           </table>
-        </div></> : <p className="text-sm text-muted-foreground">这个分组没有费用记录。</p>}
+        </div></> : <p className="text-sm text-muted-foreground">这个分组没有费用记录</p>}
       </CardContent>
     </Card>
   );
@@ -1157,7 +1157,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     模型请求按任务
                   </CardTitle>
                   <CardDescription>
-                    按请求用途分组，不按触发方式归类。
+                    按请求用途分组，不按触发方式归类
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-3 p-3 pt-0 sm:p-6 sm:pt-0">
@@ -1224,7 +1224,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={Activity} />
                     输入缓存
                   </CardTitle>
-                  <CardDescription>缓存读取占输入 Token 的比例，非请求命中率。</CardDescription>
+                  <CardDescription>缓存读取占输入 Token 的比例，非请求命中率</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
                   <ShareDistribution
@@ -1242,7 +1242,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={Cloud} />
                     提供方用量
                   </CardTitle>
-                  <CardDescription>按提供方拆分 Token 用量。</CardDescription>
+                  <CardDescription>按提供方拆分 Token 用量</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
                   <UsageShareBar rows={providerTokenShare} groupLabel="提供方" totalLabel="已归属 Token"
@@ -1328,7 +1328,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 </Card>
               </div>
             </ObservationDetailGroup>
-            <ObservationDetailGroup title="固定周期对照" description="近 7/30 天 Token，不受筛选影响。">
+            <ObservationDetailGroup title="固定周期对照" description="近 7/30 天 Token，不受筛选影响">
               <div className="console-panel-grid grid-cols-1 sm:grid-cols-2">
                 <RangeMetricCard
                   label="近 7 天"
@@ -1406,7 +1406,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     服务商用量趋势
                   </CardTitle>
                   <CardDescription>
-                    各服务商每日 Token 用量，无记录按 0 显示。
+                    各服务商每日 Token 用量，无记录按 0 显示
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
@@ -1538,7 +1538,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
             {costGroups.length > 1 ? (
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
-                  <p className="text-xs text-muted-foreground">按币种查看，不跨币种合计。</p>
+                  <p className="text-xs text-muted-foreground">按币种查看，不跨币种合计</p>
                   <label className="flex min-w-0 items-center gap-2 text-sm font-medium">
                     币种
                     <select className="h-8 max-w-44 rounded-md border border-pallas-border bg-background px-2"
@@ -1566,7 +1566,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={LineChart} />
                     每日费用
                   </CardTitle>
-                  <CardDescription>没有费用记录的日期按 0 显示。</CardDescription>
+                  <CardDescription>没有费用记录的日期按 0 显示</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
                   <ChartsNamedSeriesTrend series={billingTrend} emptyText="所选日期没有费用记录" showSummary={false} axisUnit="" maxSlots={billingTrend[0]?.points.length} dayOnly />
@@ -1657,7 +1657,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     <PanelTitleIcon icon={Library} />
                     命中最多的文档
                   </CardTitle>
-                  <CardDescription>按命中次数排序，最多 8 篇。</CardDescription>
+                  <CardDescription>按命中次数排序，最多 8 篇</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
                   {selectedRagDocs.length ? (
@@ -1703,7 +1703,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     每日检索次数
                   </CardTitle>
                   <CardDescription>
-                    不含跳过，无记录按 0 显示。
+                    不含跳过，无记录按 0 显示
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
@@ -1719,7 +1719,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 </CardContent>
               </Card>
             </div>
-            <ObservationDetailGroup title="当前知识库" description="当前知识源及片段数，不受筛选影响。">
+            <ObservationDetailGroup title="当前知识库" description="当前知识源及片段数，不受筛选影响">
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-3">
               <Card>
                 <CardContent className="space-y-1 p-3 sm:p-4">
@@ -1777,7 +1777,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                       ))}
                     </ul>
                   ) : (
-                    <p className="text-sm text-muted-foreground">{knowledgeSourcesQ.isLoading ? "正在读取知识源…" : knowledgeSourcesQ.isError ? "无法读取知识源，请刷新后重试。" : "当前没有知识源。"}</p>
+                    <p className="text-sm text-muted-foreground">{knowledgeSourcesQ.isLoading ? "正在读取知识源…" : knowledgeSourcesQ.isError ? "无法读取知识源，请刷新后重试" : "当前没有知识源"}</p>
                   )}
                 </CardContent>
               </Card>
@@ -1830,7 +1830,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               </CardContent>
             </Card>
 
-            <ObservationDetailGroup title="工具诊断" description="工具成功率与会话调用情况。">
+            <ObservationDetailGroup title="工具诊断" description="工具成功率与会话调用情况">
               <ToolReliability rows={historyRows} start={start} end={end} />
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
                 <Card>
@@ -1891,7 +1891,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
               emptyText="所选日期没有请求明细"
               icon={callDimension === "model" ? Boxes : Cloud} />
             {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
-            <ObservationDetailGroup title="回复触发情况" description="所选日期的回复与跳过记录。">
+            <ObservationDetailGroup title="回复触发情况" description="所选日期的回复与跳过记录">
               <div className="console-panel-grid grid-cols-2">
                 <IconStatCard title="触发回复" value={formatCompactNumber(speakTriggered)} icon={MessageCircle}
                   subtitle={`提及 ${selectedSpeak.mention} · 主动接话 ${selectedSpeak.ambient} · 续聊 ${selectedSpeak.followup}`} />
@@ -1899,7 +1899,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                   subtitle="含命令、旁观与噪声" />
               </div>
             </ObservationDetailGroup>
-            <ObservationDetailGroup title="今日实时记录" description="今日 Bot、AI 与表情任务记录。">
+            <ObservationDetailGroup title="今日实时记录" description="今日 Bot、AI 与表情任务记录">
             <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
               <IconStatCard
                 title="统计服务"
@@ -1969,7 +1969,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                       表情语义标签
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      对候选表情图建立语义标签的当日状态；缓存命中不消耗模型调用。
+                      对候选表情图建立语义标签的当日状态；缓存命中不消耗模型调用
                     </p>
                   </div>
                   <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
@@ -2056,7 +2056,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                     </div>
                     <p className="text-sm text-muted-foreground">
                       durable work 任务的当日实时状态；Token
-                      与费用按当前日期区间汇总。
+                      与费用按当前日期区间汇总
                     </p>
                   </div>
                   <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">

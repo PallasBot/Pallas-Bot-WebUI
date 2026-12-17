@@ -67,11 +67,11 @@ export function botRestartPhaseLabel(phase: BotRestartPhase): string {
     case "reconnecting":
       return "正在探测主节点是否恢复…";
     case "online":
-      return "Bot 已恢复在线。";
+      return "Bot 已恢复在线";
     case "timeout":
-      return "重启超时：请检查进程日志或手动确认状态。";
+      return "重启超时：请检查进程日志或手动确认状态";
     case "failed":
-      return "重启失败：未能确认 Bot 恢复在线。";
+      return "重启失败：未能确认 Bot 恢复在线";
     default:
       return "";
   }

@@ -98,7 +98,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
           <span className="tabular-nums">GPU 层数 {statusQ.data?.num_gpu ?? "—"}</span>
         </div>
         <div className="mt-3 grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
-          <AiConfigField label="模型名" description="选择或输入本机 Ollama 模型。">
+          <AiConfigField label="模型名" description="选择或输入本机 Ollama 模型">
             <AiModelSelect
               value={model}
               options={[...(statusQ.data?.model ? [statusQ.data.model] : []), ...models]}
@@ -106,7 +106,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
               onValueChange={setModel}
             />
           </AiConfigField>
-          <AiConfigField label="GPU 层数" htmlFor={gpuId} description="层数越高，通常占用的显存越多。">
+          <AiConfigField label="GPU 层数" htmlFor={gpuId} description="层数越高，通常占用的显存越多">
             <Input id={gpuId} value={numGpu} onChange={(e) => setNumGpu(e.target.value)} type="number" />
           </AiConfigField>
         </div>

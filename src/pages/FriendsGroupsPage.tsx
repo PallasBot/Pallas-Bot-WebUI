@@ -480,11 +480,11 @@ export default function FriendsGroupsPage() {
 
   const offlineFriendMsg =
     selfIdNum != null && !accountHasNonebotBot(instances?.nonebot_bots, selfIdNum)
-      ? "账号尚未上线，请先在「数据库实例」确认协议端已接入。"
+      ? "账号尚未上线，请先在「数据库实例」确认协议端已接入"
       : null;
   const offlineGroupMsg =
     selfIdNum != null && !accountHasNonebotBot(instances?.nonebot_bots, selfIdNum)
-      ? "账号尚未上线，请先在「数据库实例」确认协议端已接入。"
+      ? "账号尚未上线，请先在「数据库实例」确认协议端已接入"
       : null;
 
   const sectionMeta = FG_SECTIONS.find((s) => s.id === section) ?? FG_SECTIONS[0];
@@ -647,7 +647,7 @@ export default function FriendsGroupsPage() {
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
               {!selfIdStr.trim() ? (
-                <p className="muted m-0">请选择 Bot 后加载好友列表。</p>
+                <p className="muted m-0">请选择 Bot 后加载好友列表</p>
               ) : fgListsSkeleton ? (
                 <div className="fg-table-skel" aria-busy="true" aria-label="好友列表加载中">
                   <div className="table-wrap">
@@ -685,7 +685,7 @@ export default function FriendsGroupsPage() {
                 <p className="alert alert--err">{friends?.error || offlineFriendMsg}</p>
               ) : !filteredFriends.length ? (
                 <p className="muted">
-                  {friendListQ.trim() && (friends?.friends?.length ?? 0) > 0 ? "无匹配结果。" : "暂无数据。"}
+                  {friendListQ.trim() && (friends?.friends?.length ?? 0) > 0 ? "无匹配结果" : "暂无数据"}
                 </p>
               ) : (
                 <div className="table-wrap">
@@ -750,16 +750,16 @@ export default function FriendsGroupsPage() {
                 <p className="muted">
                   {listsBusy
                     ? "正在加载好友/群列表，随后拉取审批数据…"
-                    : "正在拉取申请与审批，可点击刷新重试。"}
+                    : "正在拉取申请与审批，可点击刷新重试"}
                 </p>
               ) : !selfIdStr.trim() ? (
-                <p className="muted">请选择 Bot 后查看与处理本账号的好友申请。</p>
+                <p className="muted">请选择 Bot 后查看与处理本账号的好友申请</p>
               ) : !requestRows.length ? (
-                <p className="muted">暂无待处理申请。</p>
+                <p className="muted">暂无待处理申请</p>
               ) : (
                 <>
                   <p className="muted mb-2 text-xs" aria-live="polite">
-                    全选范围：当前 Bot 的全部好友申请（共 {requestRows.length} 条，含其他分页）；已选 {pickedFriendKeys.size} 条。
+                    全选范围：当前 Bot 的全部好友申请（共 {requestRows.length} 条，含其他分页）；已选 {pickedFriendKeys.size} 条
                   </p>
                   <div className="table-wrap">
                     <table className="data console-data-table">
@@ -871,7 +871,7 @@ export default function FriendsGroupsPage() {
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
               {!selfIdStr.trim() ? (
-                <p className="muted m-0">请选择 Bot 后加载群聊列表。</p>
+                <p className="muted m-0">请选择 Bot 后加载群聊列表</p>
               ) : fgListsSkeleton ? (
                 <div className="fg-table-skel" aria-busy="true" aria-label="群聊列表加载中">
                   <div className="table-wrap">
@@ -909,7 +909,7 @@ export default function FriendsGroupsPage() {
                 <p className="alert alert--err">{groups?.error || offlineGroupMsg}</p>
               ) : !filteredGroups.length ? (
                 <p className="muted">
-                  {groupListQ.trim() && (groups?.groups?.length ?? 0) > 0 ? "无匹配结果。" : "暂无数据。"}
+                  {groupListQ.trim() && (groups?.groups?.length ?? 0) > 0 ? "无匹配结果" : "暂无数据"}
                 </p>
               ) : (
                 <div className="table-wrap">
@@ -968,15 +968,15 @@ export default function FriendsGroupsPage() {
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
               {reqsBusy || (Boolean(selfIdStr.trim()) && !reqQ.isFetched) ? (
-                <p className="muted">正在拉取入群审批与概览，请稍候；也可点击标题旁的刷新按钮重试。</p>
+                <p className="muted">正在拉取入群审批与概览，请稍候；也可点击标题旁的刷新按钮重试</p>
               ) : !selfIdStr.trim() ? (
-                <p className="muted">请选择 Bot 后查看与处理本账号的入群请求。</p>
+                <p className="muted">请选择 Bot 后查看与处理本账号的入群请求</p>
               ) : !groupRequestRows.length ? (
-                <p className="muted">暂无待处理入群请求。</p>
+                <p className="muted">暂无待处理入群请求</p>
               ) : (
                 <>
                   <p className="muted mb-2 text-xs" aria-live="polite">
-                    全选范围：当前 Bot 的全部入群请求（共 {groupRequestRows.length} 条，含其他分页）；已选 {pickedGroupKeys.size} 条。
+                    全选范围：当前 Bot 的全部入群请求（共 {groupRequestRows.length} 条，含其他分页）；已选 {pickedGroupKeys.size} 条
                   </p>
                   <div className="table-wrap">
                     <table className="data console-data-table">
@@ -1081,7 +1081,7 @@ export default function FriendsGroupsPage() {
         onOpenChange={(o) => {
           if (!o) setGroupModal(null);
         }}
-        onSaved={() => setOk("群颗粒配置已保存。")}
+        onSaved={() => setOk("群颗粒配置已保存")}
         onDeleted={() => {
           setOk(
             groupModal?.id != null ? `已删除群配置 ${groupModal.id}` : "已删除群配置",
@@ -1096,7 +1096,7 @@ export default function FriendsGroupsPage() {
         onOpenChange={(o) => {
           if (!o) setUserModal(null);
         }}
-        onSaved={() => setOk("用户颗粒配置已保存。")}
+        onSaved={() => setOk("用户颗粒配置已保存")}
         onDeleted={() => {
           setOk(
             userModal?.id != null ? `已删除好友配置 ${userModal.id}` : "已删除好友配置",

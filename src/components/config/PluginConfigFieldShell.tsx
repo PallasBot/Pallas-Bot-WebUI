@@ -49,7 +49,7 @@ function FieldHelpBody({ field, title }: { field: PluginConfigField; title: stri
           <p className="plugin-config-field-popover__desc">{desc}</p>
         ) : (
           <p className="plugin-config-field-popover__desc plugin-config-field-popover__desc--muted">
-            插件未提供文字说明。
+            插件未提供文字说明
           </p>
         )}
       </div>
@@ -314,7 +314,7 @@ export default function PluginConfigFieldShell({
         <DialogContent className="plugin-config-field-dialog max-w-[min(760px,calc(100vw-32px))]">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>查看说明、来源、影响范围与默认值。</DialogDescription>
+            <DialogDescription>查看说明、来源、影响范围与默认值</DialogDescription>
           </DialogHeader>
           <div className="plugin-config-field-popover plugin-config-field-popover--dialog">
             <FieldHelpBody field={field} title={title} />

@@ -332,7 +332,7 @@ export default function AiConfigCapabilitiesSection() {
               {singQ.data?.speakers.speakers?.length ?? 0} 个
             </p>
             <div className="grid grid-cols-2 gap-3">
-              <AiConfigField label="默认 Speaker" description="未指定音色时使用的默认唱歌音色。">
+              <AiConfigField label="默认 Speaker" description="未指定音色时使用的默认唱歌音色">
                 <AiModelSelect
                   value={defaultSpeaker}
                   options={speakerOptions}
@@ -341,7 +341,7 @@ export default function AiConfigCapabilitiesSection() {
                   onValueChange={setDefaultSpeaker}
                 />
               </AiConfigField>
-              <AiConfigField label="优先后端" description="首选的媒体推理后端。">
+              <AiConfigField label="优先后端" description="首选的媒体推理后端">
                 <AiModelSelect
                   value={preferredBackend}
                   options={backendOptions}
@@ -361,7 +361,7 @@ export default function AiConfigCapabilitiesSection() {
           <StateBlock loading={ttsQ.isLoading} error={ttsQ.error}>
             <p className="mb-3 text-xs text-muted-foreground">音色 {ttsQ.data?.voices?.length ?? 0} 个</p>
             <div className="grid grid-cols-2 gap-3">
-              <AiConfigField label="参考音频" description="参考音频的存储路径。">
+              <AiConfigField label="参考音频" description="参考音频的存储路径">
                 <AiModelSelect
                   value={ttsRef}
                   options={voicePathOptions}
@@ -372,7 +372,7 @@ export default function AiConfigCapabilitiesSection() {
               </AiConfigField>
               <AiConfigField
                 label="提示文本"
-                description="参考音频对应原文，供克隆对齐。"
+                description="参考音频对应原文，供克隆对齐"
               >
                 <Input
                   value={ttsPrompt}

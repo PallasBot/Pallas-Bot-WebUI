@@ -302,12 +302,12 @@ export default function AiTasksPage() {
         setReminderText("");
         setReminderRunAt("");
         setReminderError("");
-        setReminderFeedback("已创建提醒。到期后会主动发送到所选群聊或私聊。");
+        setReminderFeedback("已创建提醒；到期后会主动发送到所选群聊或私聊");
       }
       await refreshTasks();
     },
     onError: (error) => {
-      setReminderError(axiosErrorDetail(error) || "创建提醒失败，请稍后重试。");
+      setReminderError(axiosErrorDetail(error) || "创建提醒失败，请稍后重试");
     },
   });
 
@@ -384,7 +384,7 @@ export default function AiTasksPage() {
       || runAt <= now
       || runAt > now + 7 * 24 * 60 * 60 * 1000
     ) {
-      setReminderError("请填写有效的用户 QQ 和 1–200 字的提醒内容，并选择未来 7 天内的时间。");
+      setReminderError("请填写有效的用户 QQ 和 1–200 字的提醒内容，并选择未来 7 天内的时间");
       return;
     }
     setReminderError("");
@@ -410,7 +410,7 @@ export default function AiTasksPage() {
   return (
     <div className="space-y-4">
       {!scopeIsValid ? (
-        <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看任务。</p>
+        <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看任务</p>
       ) : null}
       <Card>
         <CardHeader className="space-y-3 border-b p-3 sm:px-5">
@@ -434,7 +434,7 @@ export default function AiTasksPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                提醒到期后发回原群或私聊；主动跟进需用户确认，可在列表暂停或取消。下方计数不含后台调研，也不包含 Bot 的其他后台任务。
+                提醒到期后发回原群或私聊；主动跟进需用户确认，可在列表暂停或取消；下方计数不含后台调研，也不包含 Bot 的其他后台任务
               </p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
@@ -461,28 +461,28 @@ export default function AiTasksPage() {
                 ))}
               </div>
               {!canCreateReminder && scopeVerified
-                ? <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒。</p>
+                ? <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒</p>
                 : null}
           </div>
         </CardHeader>
         <CardContent className="space-y-3 p-3 sm:p-5">
           {reminderFeedback ? <p className="text-sm text-muted-foreground" role="status">{reminderFeedback}</p> : null}
           {scopeUnsupported ? (
-            <p className="alert alert--err" role="alert">当前服务不支持按 Bot 或群筛选，无法确认归属，已隐藏任务。</p>
+            <p className="alert alert--err" role="alert">当前服务不支持按 Bot 或群筛选，无法确认归属，已隐藏任务</p>
           ) : null}
           {scopeMismatch ? (
-            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误操作，未展示任务。</p>
+            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误操作，未展示任务</p>
           ) : null}
           {rowScopeMismatch ? (
-            <p className="alert alert--err" role="alert">部分任务归属与所选 Bot / 群不一致，已隐藏且不可操作。</p>
+            <p className="alert alert--err" role="alert">部分任务归属与所选 Bot / 群不一致，已隐藏且不可操作</p>
           ) : null}
           {legacy && !scopeUnsupported ? (
             <p className="text-xs text-muted-foreground" role="status">
-              当前服务只返回部分记录，且可能未提供任务归属。无法确认归属的任务不能取消。
+              当前服务只返回部分记录，且可能未提供任务归属；无法确认归属的任务不能取消
             </p>
           ) : null}
           {pauseMutation.error ? (
-            <p className="alert alert--err" role="alert">{axiosErrorDetail(pauseMutation.error) || "未能更改任务状态，请刷新后重试。"}</p>
+            <p className="alert alert--err" role="alert">{axiosErrorDetail(pauseMutation.error) || "未能更改任务状态，请刷新后重试"}</p>
           ) : null}
           {cancelMutation.error ? (
             <p className="alert alert--err" role="alert">
@@ -631,12 +631,12 @@ export default function AiTasksPage() {
             ) : research.length ? null : (
               <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
                 {!scopeIsValid
-                  ? "修正上方的 Bot QQ 或群号后可查看任务。"
+                  ? "修正上方的 Bot QQ 或群号后可查看任务"
                   : scopeUnsupported || scopeMismatch
-                    ? "任务范围尚未确认。"
+                    ? "任务范围尚未确认"
                   : taskFilter === "open"
-                    ? "当前没有未完成任务。"
-                    : "当前筛选下没有任务。"}
+                    ? "当前没有未完成任务"
+                    : "当前筛选下没有任务"}
               </p>
             )}
           </StateBlock>
@@ -673,7 +673,7 @@ export default function AiTasksPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>取消这项任务？</AlertDialogTitle>
             <AlertDialogDescription>
-              将取消任务 <span className="break-all">{cancelTarget?.taskId}</span>（Bot {cancelTarget?.botId}，{cancelTarget?.groupId === 0 ? "私聊" : `群 ${cancelTarget?.groupId}`}，用户 {cancelTarget?.userId}）。此操作无法撤回。
+              将取消任务 <span className="break-all">{cancelTarget?.taskId}</span>（Bot {cancelTarget?.botId}，{cancelTarget?.groupId === 0 ? "私聊" : `群 ${cancelTarget?.groupId}`}，用户 {cancelTarget?.userId}）；此操作无法撤回
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -702,7 +702,7 @@ export default function AiTasksPage() {
             <AlertDialogHeader>
               <AlertDialogTitle>新建到期提醒</AlertDialogTitle>
               <AlertDialogDescription>
-                到期后会主动发送到所选群聊或私聊，并在此记录状态和结果。
+                到期后会主动发送到所选群聊或私聊，并在此记录状态和结果
               </AlertDialogDescription>
             </AlertDialogHeader>
             <div className="rounded-pallas-md border bg-pallas-muted/20 px-3 py-2 text-sm" aria-live="polite">
@@ -743,7 +743,7 @@ export default function AiTasksPage() {
                 onChange={(event) => setReminderRunAt(event.target.value)}
                 required
               />
-              <p className="text-xs text-muted-foreground">需在现在之后、未来 7 天内。</p>
+              <p className="text-xs text-muted-foreground">需在现在之后、未来 7 天内</p>
             </div>
             {reminderError ? <p className="alert alert--err" role="alert">{reminderError}</p> : null}
             <AlertDialogFooter>

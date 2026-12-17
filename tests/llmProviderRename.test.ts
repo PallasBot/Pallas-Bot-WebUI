@@ -16,7 +16,7 @@ describe("LLM provider rename", () => {
     expect(input).toBeTruthy();
     expect(input![0]).not.toContain("disabled={editIndex !== null}");
     expect(form).toContain("editOriginalId");
-    expect(form).toContain("保存后路由与引用会一并改为新名称。");
+    expect(form).toContain("保存后路由与引用会一并改为新名称");
   });
 
   it("routes renamed providers through the rename API before upsert", () => {

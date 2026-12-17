@@ -93,7 +93,7 @@ function KnowledgeSourceProbe({
     <div className="space-y-2 border-t pt-4">
       <h4 className="text-sm font-semibold">检索测试</h4>
       <p className="text-xs text-muted-foreground">
-        仅查询这个语料源，结果会受最低分数和返回条数限制。不会发送群聊消息。
+        仅查询这个语料源，结果会受最低分数和返回条数限制；不会发送群聊消息
       </p>
       <form
         className="flex flex-col gap-2 max-[560px]:gap-2 sm:flex-row sm:items-center"
@@ -127,7 +127,7 @@ function KnowledgeSourceProbe({
         <div className="space-y-2">
           <div role="status" className="text-xs text-muted-foreground">
             {result.enabled === false ? (
-              <span>通用语料检索当前未启用。</span>
+              <span>通用语料检索当前未启用</span>
             ) : (
               <>
                 命中 <span className="tabular-nums text-pallas-foreground">{result.count ?? hits.length}</span> 条
@@ -160,7 +160,7 @@ function KnowledgeSourceProbe({
               ))}
             </ul>
           ) : result.enabled !== false ? (
-            <p className="text-sm text-muted-foreground">无命中。</p>
+            <p className="text-sm text-muted-foreground">无命中</p>
           ) : null}
         </div>
       ) : null}
@@ -230,7 +230,7 @@ function KnowledgeSourceDetailBody({ detail }: { detail: KnowledgeSourceDetail }
             ))}
           </ul>
         ) : (
-          <p className="text-sm text-muted-foreground">该语料源暂无条目。</p>
+          <p className="text-sm text-muted-foreground">该语料源暂无条目</p>
         )}
       </div>
     </div>
@@ -265,7 +265,7 @@ export default function KnowledgeSourcesTable({
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm font-semibold">已登记的语料源</h3>
           <p className="text-xs text-muted-foreground">
-            这里可以查看 Bot 和插件登记的资料，预览条目并试查。
+            这里可以查看 Bot 和插件登记的资料，预览条目并试查
           </p>
         </div>
         <div className="relative w-full sm:w-64">
@@ -311,7 +311,7 @@ export default function KnowledgeSourcesTable({
             </li>
           ))}
         </ul>
-      ) : <p className="rounded-pallas-lg border border-dashed border-pallas-border py-7 text-center text-sm text-muted-foreground">{term ? "没有匹配的语料源。" : "暂无已登记的语料源。"}</p>}
+      ) : <p className="rounded-pallas-lg border border-dashed border-pallas-border py-7 text-center text-sm text-muted-foreground">{term ? "没有匹配的语料源" : "暂无已登记的语料源"}</p>}
 
       <Dialog open={Boolean(selectedId)} onOpenChange={(open) => !open && setSelectedId(null)}>
         <DialogContent onCloseAutoFocus={(event) => {
@@ -332,7 +332,7 @@ export default function KnowledgeSourcesTable({
               loading={detailQ.isLoading}
               error={detailQ.error}
               empty={!detailQ.isLoading && !detailQ.data}
-              emptyText="未找到该语料源。"
+              emptyText="未找到该语料源"
             >
               {detailQ.data ? <KnowledgeSourceDetailBody detail={detailQ.data} /> : null}
             </StateBlock>

@@ -182,7 +182,7 @@ describe("GovernanceMemoryTab", () => {
   it("asks for a Bot before rendering memory controls", async () => {
     renderRoute("/ai/memory?scene=group_chat");
 
-    expect(await screen.findByText("请先选择机器人。", {}, { timeout: 5000 })).not.toBeNull();
+    expect(await screen.findByText("请先选择机器人", {}, { timeout: 5000 })).not.toBeNull();
     expect(fetchMemoryGraphStats).not.toHaveBeenCalled();
   });
 
@@ -497,7 +497,7 @@ describe("GovernanceMemoryTab", () => {
     await user.click(screen.getByRole("button", { name: "彻底删除" }));
     expect(postMemoryGraphTrashPurge).not.toHaveBeenCalled();
     const dialog = await screen.findByRole("alertdialog");
-    expect(within(dialog).getByText("此操作不可恢复。")).not.toBeNull();
+    expect(within(dialog).getByText("此操作不可恢复")).not.toBeNull();
     await user.click(within(dialog).getByRole("button", { name: "彻底删除" }));
 
     await waitFor(() =>

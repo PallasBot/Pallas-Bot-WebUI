@@ -65,7 +65,7 @@ describe("GovernancePeopleTab", () => {
   it("hides group-scoped sections and skips group queries when no group selected", async () => {
     renderRoute(botOnlyScope);
 
-    await screen.findByText("请在顶部选择群号，以查看群内人物资料。", {}, { timeout: 5000 });
+    await screen.findByText("请在顶部选择群号，以查看群内人物资料", {}, { timeout: 5000 });
     expect(apiMocks.fetchAgentPersonFacts).not.toHaveBeenCalled();
     expect(apiMocks.fetchConversationKernelRelationshipNotes).not.toHaveBeenCalled();
   });
@@ -129,7 +129,7 @@ describe("GovernancePeopleTab", () => {
 
   it("hides the save button when no bot selected", async () => {
     renderRoute("/ai/memory?scene=group_chat&view=people");
-    await screen.findByText("请先选择 Bot QQ。");
+    await screen.findByText("请先选择 Bot QQ");
     expect(apiMocks.fetchAgentPersonFacts).not.toHaveBeenCalled();
   });
 
@@ -147,7 +147,7 @@ describe("GovernancePeopleTab", () => {
 
     renderRoute(fullScope);
 
-    await screen.findByText("还没有稳定偏好或关系备注。");
+    await screen.findByText("还没有稳定偏好或关系备注");
     await user.click(screen.getByRole("button", { name: "新增偏好" }));
     await user.click(screen.getByRole("combobox", { name: "用户 QQ" }));
     const searchInput = await screen.findByPlaceholderText("搜索好友昵称 / QQ…");

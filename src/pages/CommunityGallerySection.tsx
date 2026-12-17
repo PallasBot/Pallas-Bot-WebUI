@@ -151,7 +151,7 @@ export default function CommunityGallerySection() {
   async function onDelete(id: string) {
     const ok = await confirm({
       title: "撤下投稿",
-      subtitle: "将从社区中心撤下该投稿。",
+      subtitle: "将从社区中心撤下该投稿",
       confirmLabel: "确认撤下",
     });
     if (!ok) return;
@@ -182,8 +182,8 @@ export default function CommunityGallerySection() {
             社区投稿
           </CardTitle>
           <CardDescription>
-            可选 Bot 账号以带上头像昵称（社区主站渲染发言卡）；不指定账号的带图投稿在社区主站直接展示截图。截图可能含群名或
-            QQ，提交即公开展示。
+            可选 Bot 账号以带上头像昵称（社区主站渲染发言卡）；不指定账号的带图投稿在社区主站直接展示截图；截图可能含群名或
+            QQ，提交即公开展示
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">

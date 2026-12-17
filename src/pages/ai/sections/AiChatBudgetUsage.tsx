@@ -39,7 +39,7 @@ export default function AiChatBudgetUsage() {
   if (query.isError) {
     const endpointMissing = isAxiosError(query.error) && [404, 405].includes(query.error.response?.status ?? 0);
     return <p className="text-xs text-muted-foreground">
-      {endpointMissing ? "当前 Bot 版本未提供今日用量，仍可编辑限额。" : "暂时读不到今日用量，仍可编辑限额。"}
+      {endpointMissing ? "当前 Bot 版本未提供今日用量，仍可编辑限额" : "暂时读不到今日用量，仍可编辑限额"}
     </p>;
   }
   const { day, calls_used, calls_limit, tokens_used, tokens_limit } = query.data;
@@ -53,7 +53,7 @@ export default function AiChatBudgetUsage() {
       <UsageLane label="调用次数" used={calls_used} limit={calls_limit} />
       <UsageLane label="总 Token" used={tokens_used} limit={tokens_limit} />
       <p className="text-xs text-muted-foreground">
-        {day} · 北京时间 00:00 重置。这里只显示已生效的限额。
+        {day} · 北京时间 00:00 重置；这里只显示已生效的限额
       </p>
     </section>
   );

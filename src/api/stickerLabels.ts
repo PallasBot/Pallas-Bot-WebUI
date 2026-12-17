@@ -15,7 +15,7 @@ export async function fetchStickerLabelItems(
   const { data } = await http.get<{ ok: true; data: StickerLabelList }>(
     `${ROOT}/items`, { params, signal },
   );
-  if (!Array.isArray(data?.data?.items)) throw new Error("Bot 未返回表情标签列表。");
+  if (!Array.isArray(data?.data?.items)) throw new Error("Bot 未返回表情标签列表");
   return data.data;
 }
 

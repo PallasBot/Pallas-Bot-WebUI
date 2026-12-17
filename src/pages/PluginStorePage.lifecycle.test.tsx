@@ -225,9 +225,9 @@ it.each([false, true])("reports a required restart independently of whether WebU
     renderPage();
     await waitFor(() => expect(api.open).toHaveBeenCalledWith("restart-required"));
     await act(async () => {
-      stream.emit({ type: "complete", result: { message: "安装完成。", needs_restart: true } });
+      stream.emit({ type: "complete", result: { message: "安装完成", needs_restart: true } });
     });
-    await screen.findByText(/安装完成。.*还需重启 Bot。/);
+    await screen.findByText(/安装完成.*还需重启 Bot/);
     expect(Boolean(screen.queryByRole("button", { name: "立即重启 Bot" }))).toBe(canRestart);
   } finally {
     api.restart.restartAvailable = false;

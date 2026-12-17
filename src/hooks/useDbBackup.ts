@@ -69,9 +69,9 @@ export function useDbBackup(options?: { onCompleted?: () => void | Promise<void>
     if (cur?.status === "queued") return `任务排队中，等待启动 ${tool}…`;
     const sec = elapsedSec;
     if (cur?.status === "running" && jobSizeBytes > 0) {
-      return `正在写入备份文件，已落盘 ${size}。`;
+      return `正在写入备份文件，已落盘 ${size}`;
     }
-    if (sec >= 120) return `大库导出可能较久，${tool} 仍在运行，请勿关闭页面。`;
+    if (sec >= 120) return `大库导出可能较久，${tool} 仍在运行，请勿关闭页面`;
     if (sec >= 30) return "正在写入备份文件，请稍候…";
     return `正在启动 ${tool} 并连接数据库…`;
   }, [backupInfo?.tool_name, elapsedSec, job, jobSizeBytes]);
@@ -83,12 +83,12 @@ export function useDbBackup(options?: { onCompleted?: () => void | Promise<void>
       setJobSizeBytes(next.size_bytes ?? 0);
       if (next.status === "completed" && next.result) {
         setResult(next.result);
-        setOk(next.result.message || "备份已完成。");
+        setOk(next.result.message || "备份已完成");
         setBusy(false);
         cleanupTimers();
         await options?.onCompleted?.();
       } else if (next.status === "failed") {
-        setErr(next.error || "备份失败。");
+        setErr(next.error || "备份失败");
         setBusy(false);
         cleanupTimers();
       }

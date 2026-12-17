@@ -18,7 +18,7 @@ export default function PlaceholderPage({
       <Card>
         <CardHeader>
           <CardTitle>壳层已接入</CardTitle>
-          <CardDescription>此路由已挂在 React + shadcn Shell 下，业务 UI 分期迁入。</CardDescription>
+          <CardDescription>此路由已挂在 React + shadcn Shell 下，业务 UI 分期迁入</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap gap-2">
           <Button asChild variant="outline" className="group">

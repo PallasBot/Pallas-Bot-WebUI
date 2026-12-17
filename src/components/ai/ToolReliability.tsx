@@ -36,7 +36,7 @@ function ToolRow({ item }: { item: Outcome }) {
         <div className="font-mono text-sm [overflow-wrap:anywhere]">{item.tool}</div>
         <div className="text-xs text-muted-foreground">{item.total} 次调用</div>
         {item.retries >= 5 && !item.recovered ? (
-          <p className="mt-1 text-xs text-destructive">区间内 {item.retries} 次重试均失败，建议查看失败轨迹。</p>
+          <p className="mt-1 text-xs text-destructive">区间内 {item.retries} 次重试均失败，建议查看失败轨迹</p>
         ) : null}
       </div>
       <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -59,7 +59,7 @@ export default function ToolReliability(props: Props) {
     <Card>
       <CardHeader className="p-3 sm:p-5">
         <CardTitle className="text-base">工具可靠性</CardTitle>
-        <CardDescription>按最终失败次数排序；重试计入原调用，挽回指重试成功。</CardDescription>
+        <CardDescription>按最终失败次数排序；重试计入原调用，挽回指重试成功</CardDescription>
       </CardHeader>
       <CardContent className="divide-y p-3 pt-0 sm:p-5 sm:pt-0">
         {tools.slice(0, 5).map(row)}

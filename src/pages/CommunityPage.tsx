@@ -519,7 +519,7 @@ export default function CommunityPage() {
       {statsUnavailable ? (
         <ConsoleHint className="community-page__alert">
           <span>
-            暂时无法从社区中心获取数据，下列数字以 — 占位。请确认本机已开启「上报在线统计」，且网络能访问社区中心。
+            暂时无法从社区中心获取数据，下列数字以 — 占位；请确认本机已开启「上报在线统计」，且网络能访问社区中心
           </span>
           <UiButton
             variant="ghost"
@@ -679,7 +679,7 @@ export default function CommunityPage() {
                     <div><dt>本机池编号</dt><dd className="community-page__mono">{controlPlane.federate_id}</dd></div>
                   ) : null}
                 </dl>
-              ) : <p className="muted text-sm">{corpusStatusQ.isFetching ? "正在读取本机状态…" : "暂未取得本机协同状态。"}</p>}
+              ) : <p className="muted text-sm">{corpusStatusQ.isFetching ? "正在读取本机状态…" : "暂未取得本机协同状态"}</p>}
               <form className="community-workspace__deployment-name" onSubmit={(event) => {
                 event.preventDefault();
                 if (deploymentNameQ.data && !saveDeploymentName.isPending && deploymentNameDraft.trim() !== configuredDeploymentName) {
@@ -688,7 +688,7 @@ export default function CommunityPage() {
               }}>
                 <div>
                   <label htmlFor="federation-deployment-name" className="text-sm font-semibold">部署显示名</label>
-                  <p className="text-xs muted">用于「牛牛在吗」等命令识别这台部署。</p>
+                  <p className="text-xs muted">用于「牛牛在吗」等命令识别这台部署</p>
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   <Input id="federation-deployment-name" value={deploymentNameDraft}
@@ -712,14 +712,14 @@ export default function CommunityPage() {
                 <div><dt>近期在线</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_online)}</dd></div>
                 <div><dt>去重活跃</dt><dd>{federationCoordActiveLabel}</dd></div>
               </dl>
-              <p className="text-xs muted">前两项来自社区中心的登记与上报；去重活跃来自去重服务，不等同在线部署数。</p>
+              <p className="text-xs muted">前两项来自社区中心的登记与上报；去重活跃来自去重服务，不等同在线部署数</p>
             </div>
           </div>
           <details className="panel community-page__panel community-workspace__setup">
             <summary><span>接入信息与排查</span><ChevronDown className="size-4 muted" aria-hidden /></summary>
             <div className="panel__bd community-workspace__federation-body">
               {federationOnboarding?.summary ? <p className="text-sm">{federationOnboarding.summary}</p> : null}
-              {federationOnboardingUnavailable ? <p className="muted text-sm">暂未取得社区中心的接入信息，可在完整配置中检查或手动填写。</p> : null}
+              {federationOnboardingUnavailable ? <p className="muted text-sm">暂未取得社区中心的接入信息，可在完整配置中检查或手动填写</p> : null}
               {federationOnboarding ? (
                 <>
                   <dl className="community-workspace__local-states">
@@ -842,7 +842,7 @@ export default function CommunityPage() {
                   </div>
                 </div>
               ) : (
-                <div className="panel__bd muted community-page__empty">无法读取本机语料状态。</div>
+                <div className="panel__bd muted community-page__empty">无法读取本机语料状态</div>
               )}
             </div>
           </section>
@@ -860,7 +860,7 @@ export default function CommunityPage() {
                 </div>
               </div>
               <div className="panel__bd space-y-3">
-                <p className="text-xs text-muted-foreground">以下为社区中心汇总，不含仅存于各安装本机的语料。</p>
+                <p className="text-xs text-muted-foreground">以下为社区中心汇总，不含仅存于各安装本机的语料</p>
                 <div className="community-page__kpi-bar home-kpi-bar community-page__corpus-grid">
                   <MetricTile
                     icon={List}
@@ -947,7 +947,7 @@ export default function CommunityPage() {
                 </h2>
               </div>
               <div className="panel__bd">
-                <p className="muted community-page__hot-lead">按上方范围查看社区榜单。选择一个热词可查看详情。</p>
+                <p className="muted community-page__hot-lead">按上方范围查看社区榜单；选择一个热词可查看详情</p>
                 <CorpusWordCloud
                   source="community"
                   tab={hotTab}
@@ -968,7 +968,7 @@ export default function CommunityPage() {
                 </h2>
               </div>
               <div className="panel__bd">
-                <p className="muted community-page__hot-lead">本机各群的累计热度，与社区榜单分开统计。</p>
+                <p className="muted community-page__hot-lead">本机各群的累计热度，与社区榜单分开统计</p>
                 <CorpusWordCloud source="local" reloadToken={hotReloadToken} />
               </div>
             </div>
@@ -998,7 +998,7 @@ function FederationSecretField({ label, secret, hint, onCopy }: {
       </div>
       {revealed
         ? <code className="community-page__mono break-all text-sm">{secret}</code>
-        : <p className="text-xs muted">默认隐藏，可直接复制。</p>}
+        : <p className="text-xs muted">默认隐藏，可直接复制</p>}
       {hint ? <p className="text-xs muted">{hint}</p> : null}
     </div>
   );

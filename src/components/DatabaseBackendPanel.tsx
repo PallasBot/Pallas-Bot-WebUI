@@ -175,14 +175,14 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
       const ok = await confirm({
         title: "保存数据库后端",
         subtitle: force
-          ? `测试连接${probeError ? `失败：${probeError}` : "失败"}。是否仍要保存？`
-          : "连接测试成功。确定保存数据库后端配置？",
+          ? `测试连接${probeError ? `失败：${probeError}` : "失败"}；是否仍要保存？`
+          : "连接测试成功；确定保存数据库后端配置？",
         warnings:
           draft.backend === "sqlite"
-            ? ["保存后需重启 Bot 才会生效。", "SQLite 为单机后端，不会迁移现有 PostgreSQL / MongoDB 数据。"]
+            ? ["保存后需重启 Bot 才会生效", "SQLite 为单机后端，不会迁移现有 PostgreSQL / MongoDB 数据"]
             : force
-              ? ["重启后可能无法启动。", "切换后端前请确认目标数据库已有所需数据。"]
-              : ["保存后需重启 Bot 才会生效。", "切换后端前请确认目标数据库已有所需数据。"],
+              ? ["重启后可能无法启动", "切换后端前请确认目标数据库已有所需数据"]
+              : ["保存后需重启 Bot 才会生效", "切换后端前请确认目标数据库已有所需数据"],
         confirmLabel: "保存",
         confirmVariant: force ? "destructive" : "default",
       });
@@ -227,8 +227,8 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
   return (
     <div className="space-y-4">
       <p className="muted text-sm" style={{ margin: 0 }}>
-        当前运行 {activeLabel(activeBackend)}。
-        {q.data?.restart_required_hint || "保存后需重启 Bot，新后端才会生效。"}
+        当前运行 {activeLabel(activeBackend)}
+        {q.data?.restart_required_hint || "保存后需重启 Bot，新后端才会生效"}
       </p>
 
       <div className="space-y-1.5 max-w-sm">
@@ -331,7 +331,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
         <div className="space-y-2 rounded-pallas-md border px-3 py-3 text-sm">
           <div className="font-medium">SQLite 单机后端</div>
           <p className="muted" style={{ margin: 0 }}>
-            本地数据库文件，单机运行；不会迁移已有 PostgreSQL / MongoDB 数据。
+            本地数据库文件，单机运行；不会迁移已有 PostgreSQL / MongoDB 数据
           </p>
           {q.data?.sqlite ? (
             <dl className="grid gap-x-3 gap-y-1 text-xs sm:grid-cols-[auto_1fr]">
@@ -348,7 +348,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
             </dl>
           ) : null}
           <p className="muted text-xs" style={{ margin: 0 }}>
-            保存后需重启 Bot；不支持热切换或在线恢复。
+            保存后需重启 Bot；不支持热切换或在线恢复
           </p>
         </div>
       ) : (

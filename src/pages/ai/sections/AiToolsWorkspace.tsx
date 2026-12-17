@@ -54,7 +54,7 @@ export default function AiToolsWorkspace({ data, loading, error }: {
         ))}
       </TabsList>
       <TabsContent value="catalog">
-        <StateBlock loading={loading} error={error} empty={!data?.items?.length} emptyText="暂无已注册的工具。">
+        <StateBlock loading={loading} error={error} empty={!data?.items?.length} emptyText="暂无已注册的工具">
           <LlmToolsTable items={data?.items ?? []} />
         </StateBlock>
       </TabsContent>
@@ -64,7 +64,7 @@ export default function AiToolsWorkspace({ data, loading, error }: {
       <TabsContent value="policy" className="space-y-3">
         <LlmPanelSettings panelId="tools" icon={Shield} savedMessage="工具策略已保存" />
         <p className="text-xs text-muted-foreground">
-          全局规则仍受群聊和身份权限限制。单个工具的设置独立生效。
+          全局规则仍受群聊和身份权限限制；单个工具的设置独立生效
         </p>
         <IntentPreviewBox />
       </TabsContent>

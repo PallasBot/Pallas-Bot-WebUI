@@ -47,7 +47,7 @@ export default function CorpusWordCloud({
     void fetchHot.then(
       (data) => { if (current) setResult({ key: requestKey, data }); },
       (error) => {
-        if (current) setResult({ key: requestKey, data: null, error: axiosErrorDetail(error) || "请刷新后重试。" });
+        if (current) setResult({ key: requestKey, data: null, error: axiosErrorDetail(error) || "请刷新后重试" });
       },
     );
     return () => { current = false; };
@@ -74,9 +74,9 @@ export default function CorpusWordCloud({
         : settled.error ? <ConsoleHint>热词加载失败：{settled.error}</ConsoleHint>
         : !ranked.length ? (
           <p className="py-3 text-sm text-muted-foreground">
-            {source === "local" ? "暂无本机热词，学习后将在此展示。"
-              : isFleet ? "暂无近 24 小时上报的热词。"
-                : tab === "pool" ? "社区共享池暂无累计高频词。" : "本月暂无活跃热词。"}
+            {source === "local" ? "暂无本机热词，学习后将在此展示"
+              : isFleet ? "暂无近 24 小时上报的热词"
+                : tab === "pool" ? "社区共享池暂无累计高频词" : "本月暂无活跃热词"}
           </p>
         ) : (
           <ol aria-label={source === "local" ? "本机热词排名" : "社区热词排名"} className="divide-y rounded-pallas-lg border">
@@ -117,7 +117,7 @@ export default function CorpusWordCloud({
                           ))}
                         </ul>
                       ) : (
-                        <p className="mt-1 text-xs text-muted-foreground">{isFleet ? "机群榜不含代表回复。" : "暂无代表回复。"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{isFleet ? "机群榜不含代表回复" : "暂无代表回复"}</p>
                       )}
                     </div>
                   ) : null}

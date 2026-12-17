@@ -16,7 +16,7 @@ function field(overrides: Partial<PluginConfigField>): PluginConfigField {
     name: "fixture_value",
     kind: "string",
     required: false,
-    description: "用于测试字段描述。",
+    description: "用于测试字段描述",
     env_key: "FIXTURE_VALUE",
     label: "Fixture value",
     default: "",
@@ -64,7 +64,7 @@ it("labels text, numeric, secret, raw JSON, multiline and switch controls with u
     const control = controls[index];
     const descriptionId = control.getAttribute("aria-describedby");
     expect(descriptionId).toBeTruthy();
-    expect(document.getElementById(descriptionId!)?.textContent).toContain("用于测试字段描述。");
+    expect(document.getElementById(descriptionId!)?.textContent).toContain("用于测试字段描述");
     await user.click(screen.getByText(label, { selector: "label" }));
     expect(document.activeElement).toBe(control);
   }
@@ -94,7 +94,7 @@ it("shows the current value source and impact in field help", async () => {
       field: field({
         label: "主动跟进上限",
         value_source: "webui",
-        impact: "只影响 Agent 主动跟进，不影响复读主动发言。",
+        impact: "只影响 Agent 主动跟进，不影响复读主动发言",
       }),
     },
   ]);
@@ -103,7 +103,7 @@ it("shows the current value source and impact in field help", async () => {
   expect(within(tooltip).getByText("当前来源")).toBeTruthy();
   expect(within(tooltip).getByText("WebUI 已保存（webui.json）")).toBeTruthy();
   expect(within(tooltip).getByText("影响范围")).toBeTruthy();
-  expect(within(tooltip).getByText("只影响 Agent 主动跟进，不影响复读主动发言。")).toBeTruthy();
+  expect(within(tooltip).getByText("只影响 Agent 主动跟进，不影响复读主动发言")).toBeTruthy();
 });
 
 it("associates the renderer-owned visible title with its control", async () => {
@@ -119,7 +119,7 @@ it("associates the renderer-owned visible title with its control", async () => {
   expect(control.id).toBeTruthy();
   const descriptionId = control.getAttribute("aria-describedby");
   expect(descriptionId).toBeTruthy();
-  expect(document.getElementById(descriptionId!)?.textContent).toBe("用于测试字段描述。");
+  expect(document.getElementById(descriptionId!)?.textContent).toBe("用于测试字段描述");
   await user.click(screen.getByText("Renderer-owned field", { selector: "label" }));
   expect(document.activeElement).toBe(control);
 });
@@ -154,11 +154,11 @@ it("associates renderer descriptions with simple and composite controls without 
   const simpleControl = screen.getByLabelText("Simple field");
   expect(simpleControl.getAttribute("aria-describedby")).toBe("external-description simple-field-description");
   expect(document.getElementById("external-description")?.textContent).toBe("External description.");
-  expect(document.getElementById("simple-field-description")?.textContent).toBe("用于测试字段描述。");
+  expect(document.getElementById("simple-field-description")?.textContent).toBe("用于测试字段描述");
 
   const compositeGroup = screen.getByRole("group", { name: "Composite field" });
   expect(compositeGroup.getAttribute("aria-describedby")).toBe("composite-field-description");
-  expect(document.getElementById("composite-field-description")?.textContent).toBe("用于测试字段描述。");
+  expect(document.getElementById("composite-field-description")?.textContent).toBe("用于测试字段描述");
 
   const undescribedControl = screen.getByLabelText("Undescribed field");
   expect(undescribedControl.getAttribute("aria-describedby")).toBeNull();

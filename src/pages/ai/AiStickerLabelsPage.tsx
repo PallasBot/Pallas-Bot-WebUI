@@ -169,7 +169,7 @@ export default function AiStickerLabelsPage() {
       <Card className="shadow-none">
         <CardHeader>
           <CardTitle className="text-base">标注概览</CardTitle>
-          <CardDescription>过期标签可重新处理；暂停不删除已有结果。</CardDescription>
+          <CardDescription>过期标签可重新处理；暂停不删除已有结果</CardDescription>
         </CardHeader>
         <CardContent>
           <StateBlock loading={overview.isLoading} error={overview.error} empty={!overview.data}

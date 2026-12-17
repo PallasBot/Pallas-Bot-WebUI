@@ -215,7 +215,7 @@ export default function GovernanceMemoryTab() {
   const group = scope?.groupId ?? null;
 
   if (bot <= 0) {
-    return <p className="text-sm text-muted-foreground">请先选择机器人。</p>;
+    return <p className="text-sm text-muted-foreground">请先选择机器人</p>;
   }
   // Keep drafts, search results and pending dialogs isolated by Bot and group.
   return <MemoryWorkspace key={`${bot}:${group ?? "global"}`} bot={bot} group={group} tab={tab} setTab={setTab} panelHref={panelHref} />;
@@ -443,7 +443,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       notifyOk("记忆内容已更正");
       await invalidateGraph();
     },
-    onError: (error) => setEpisodeEditError(axiosErrorDetail(error) || "更正失败，请重试。"),
+    onError: (error) => setEpisodeEditError(axiosErrorDetail(error) || "更正失败，请重试"),
   });
   const correctionContent = episodeDraft?.trim() ?? "";
   const canCorrect = !!openRecord?.editableEpisodeId && !!correctionContent
@@ -465,15 +465,15 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         : {};
       const accepted = await confirm({
         title: "确认更正记忆",
-        subtitle: "旧内容将不再参与检索，并移除旧内容派生的图谱关联。",
+        subtitle: "旧内容将不再参与检索，并移除旧内容派生的图谱关联",
         warnings: [
-          `图谱影响：匹配 ${num(graph.matched)} 条，解除 ${num(graph.detached)} 条，失效 ${num(graph.invalidated)} 条。`,
+          `图谱影响：匹配 ${num(graph.matched)} 条，解除 ${num(graph.detached)} 条，失效 ${num(graph.invalidated)} 条`,
         ],
         confirmLabel: "确认更正",
       });
       if (accepted) correctionM.mutate({ id: openRecord.editableEpisodeId, botId: bot, content: correctionContent });
     } catch (error) {
-      setEpisodeEditError(axiosErrorDetail(error) || "预览失败，请重试。");
+      setEpisodeEditError(axiosErrorDetail(error) || "预览失败，请重试");
     } finally {
       setCorrectionPreviewing(false);
     }
@@ -489,15 +489,15 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         : {};
       const accepted = await confirm({
         title: "删除记忆条目",
-        subtitle: "删除这条记忆？条目会移入回收站，可稍后恢复。",
+        subtitle: "删除这条记忆？条目会移入回收站，可稍后恢复",
         warnings: [
-          `图谱影响：匹配 ${num(graph.matched)} 条，解除 ${num(graph.detached)} 条，失效 ${num(graph.invalidated)} 条。`,
+          `图谱影响：匹配 ${num(graph.matched)} 条，解除 ${num(graph.detached)} 条，失效 ${num(graph.invalidated)} 条`,
         ],
         confirmLabel: "删除记忆",
       });
       if (accepted) deleteEpisodeM.mutate({ id: entryId, botId: bot });
     } catch (error) {
-      notifyErr(axiosErrorDetail(error) || "预览删除影响失败，请重试。");
+      notifyErr(axiosErrorDetail(error) || "预览删除影响失败，请重试");
     } finally {
       setDeletePreviewingId(null);
     }
@@ -520,7 +520,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     onSuccess: async (data) => {
       const result = data as { deleted?: number; available?: boolean };
       if (result.available === false) {
-        notifyErr("记忆存储不可用，未删除条目。");
+        notifyErr("记忆存储不可用，未删除条目");
         return;
       }
       notifyOk(`已清空 ${num(result.deleted)} 条记忆，可在回收站恢复`);
@@ -629,7 +629,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     mutationFn: postMemoryGraphExtract,
     onSuccess: async (data) => {
       if (data.error) {
-        notifyErr(data.error === "daily budget exhausted" ? "今日抽取额度已用完。" : "图谱抽取未完成，请检查模型和记忆存储状态。");
+        notifyErr(data.error === "daily budget exhausted" ? "今日抽取额度已用完" : "图谱抽取未完成，请检查模型和记忆存储状态");
         return;
       }
       notifyOk(
@@ -645,7 +645,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     mutationFn: postMemoryGraphHierRebuild,
     onSuccess: async (data) => {
       if (data.ok === false || data.error) {
-        notifyErr("图谱分类未能重建，请检查记忆存储状态。");
+        notifyErr("图谱分类未能重建，请检查记忆存储状态");
         return;
       }
       notifyOk(`分层重建完成：层 ${num(data.max_layer)} · 分类 ${num(data.categories)}`);
@@ -690,7 +690,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     mutationFn: postMemoryGraphImport,
     onSuccess: async (data) => {
       if (data.ok === false || data.error) {
-        notifyErr("没有导入图谱，请检查记忆存储状态。");
+        notifyErr("没有导入图谱，请检查记忆存储状态");
         return;
       }
       notifyOk(
@@ -725,7 +725,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       !(await confirm({
         title: kind === "entity" ? "彻底删除实体" : "彻底删除分类",
         subtitle: `彻底删除${kind === "entity" ? "实体" : "分类"}「${name}」？`,
-        warnings: ["此操作不可恢复。"],
+        warnings: ["此操作不可恢复"],
         confirmLabel: "彻底删除",
       }))
     )
@@ -764,8 +764,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   async function rebuildCategories() {
     if (await confirm({
       title: "重建分类层级",
-      subtitle: `范围：${graphScopeName}。`,
-      warnings: ["旧分类会被移入回收站，重建过程可能调用模型。"],
+      subtitle: `范围：${graphScopeName}`,
+      warnings: ["旧分类会被移入回收站，重建过程可能调用模型"],
       confirmLabel: "确认重建",
     })) hierRebuildM.mutate({ botId: bot, groupId: group });
   }
@@ -798,7 +798,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">记忆检修</CardTitle>
               <CardDescription>
-                索引、检索、回收站与导入导出。
+                索引、检索、回收站与导入导出
               </CardDescription>
             </CardHeader>
           </Card>
@@ -806,8 +806,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">当前范围</CardTitle>
               <CardDescription>
-                {group == null ? "条目按全部群聊及全局记忆统计，图谱仅统计全局。" : `群 ${group}。`}
-                记忆条目最多统计最近 200 条。
+                {group == null ? "条目按全部群聊及全局记忆统计，图谱仅统计全局" : `群 ${group}`}
+                记忆条目最多统计最近 200 条
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -831,7 +831,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">分层分类</CardTitle>
-                <CardDescription>从当前记忆抽取图谱并分层归类。</CardDescription>
+                <CardDescription>从当前记忆抽取图谱并分层归类</CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -843,8 +843,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   onClick={async () => {
                     if (await confirm({
                       title: "从记忆抽取图谱",
-                      subtitle: `从${scopeName}选择最近最多 20 条记忆，抽取结果写回条目所在范围。`,
-                      warnings: ["抽取会把所选记忆文本发给配置的模型，可能消耗额度。"],
+                      subtitle: `从${scopeName}选择最近最多 20 条记忆，抽取结果写回条目所在范围`,
+                      warnings: ["抽取会把所选记忆文本发给配置的模型，可能消耗额度"],
                       confirmLabel: "开始抽取",
                     })) extractM.mutate({ botId: bot, groupId: group, limit: 20 });
                   }}
@@ -895,7 +895,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">检索调优</CardTitle>
               <CardDescription>
-                预览当前范围召回的记忆与注入文本，不会写入。
+                预览当前范围召回的记忆与注入文本，不会写入
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -937,7 +937,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         </li>
                       ))}
                     </ul>
-                  ) : <p className="text-xs text-muted-foreground">这次查询没有召回任何记忆。</p>}
+                  ) : <p className="text-xs text-muted-foreground">这次查询没有召回任何记忆</p>}
                   {retrieveResult.prompt_text ? (
                     <details className="rounded-pallas-md border px-3 py-2 text-xs">
                       <summary className="cursor-pointer font-medium text-foreground">查看注入系统的记忆文本</summary>
@@ -948,7 +948,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   ) : null}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">输入问题，查看检索命中、权重与提示词。</p>
+                <p className="text-xs text-muted-foreground">输入问题，查看检索命中、权重与提示词</p>
               )}
             </CardContent>
           </Card>
@@ -984,7 +984,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   {group == null ? <span className="text-xs text-muted-foreground">全部范围</span> : null}
                 </div>
                 <CardDescription className="mt-1">
-                  查看、筛选、修正或冻结记忆条目。
+                  查看、筛选、修正或冻结记忆条目
                 </CardDescription>
               </div>
               <Button
@@ -1086,7 +1086,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <MemorySearchHit key={e.id} record={episodeRecord(e)} onRead={readRecord} />
                           ))
                         ) : (
-                          <p className="p-3 text-muted-foreground">暂无匹配结果。</p>
+                          <p className="p-3 text-muted-foreground">暂无匹配结果</p>
                         )}
                       </div>
                       <div className="space-y-1.5">
@@ -1096,7 +1096,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <MemorySearchHit key={e.id} record={{ kind: "实体", id: e.id, title: e.name, content: e.summary || "" }} onRead={readRecord} />
                           ))
                         ) : (
-                          <p className="p-3 text-muted-foreground">暂无匹配结果。</p>
+                          <p className="p-3 text-muted-foreground">暂无匹配结果</p>
                         )}
                       </div>
                       <div className="space-y-1.5">
@@ -1106,12 +1106,12 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <MemorySearchHit key={e.id} record={{ kind: "关系", id: e.id, content: e.fact }} onRead={readRecord} />
                           ))
                         ) : (
-                          <p className="p-3 text-muted-foreground">暂无匹配结果。</p>
+                          <p className="p-3 text-muted-foreground">暂无匹配结果</p>
                         )}
                       </div>
                     </div>
                   ) : (
-                    <p className="p-6 text-center text-sm text-muted-foreground">输入关键词后，按记录类型查询当前作用域。</p>
+                    <p className="p-6 text-center text-sm text-muted-foreground">输入关键词后，按记录类型查询当前作用域</p>
                   )}
                 </StateBlock>
               ) : (
@@ -1163,8 +1163,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                                 onSelect={async () => {
                                   if (await confirm({
                                     title: "从这条记忆抽取图谱",
-                                    subtitle: `抽取结果写入 ${graphScopeName}。`,
-                                    warnings: ["记忆文本会发送给配置的模型，可能消耗额度。"],
+                                    subtitle: `抽取结果写入 ${graphScopeName}`,
+                                    warnings: ["记忆文本会发送给配置的模型，可能消耗额度"],
                                     confirmLabel: "开始抽取",
                                   })) extractM.mutate({ botId: bot, groupId: group, text: item.content, episodeId: item.id });
                                 }}
@@ -1195,7 +1195,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </ul>
                   ) : (
                     <p className="p-6 text-center text-sm text-muted-foreground">
-                      {episodeFilter ? "没有匹配的记忆条目。" : "当前范围还没有记忆条目。"}
+                      {episodeFilter ? "没有匹配的记忆条目" : "当前范围还没有记忆条目"}
                     </p>
                   )}
                 </StateBlock>
@@ -1214,7 +1214,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         ) : null}
 
         <MemoryPanelContent active={activePanel} value="entities" aria-label="实体列表" className="space-y-3">
-          <MemoryDisclosure label="新建实体" description="新增图谱节点。">
+          <MemoryDisclosure label="新建实体" description="新增图谱节点">
               <div className="flex flex-wrap gap-2">
               <Input
                 className="min-w-[10rem] flex-1"
@@ -1242,7 +1242,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">实体</CardTitle>
-              <CardDescription>按名称或摘要筛选。</CardDescription>
+              <CardDescription>按名称或摘要筛选</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap items-center gap-2">
@@ -1275,7 +1275,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                           if (await confirm({
                             title: "删除实体",
                             subtitle: `将「${ent.name}」移至回收站？`,
-                            warnings: ["关联的关系可能失效。"],
+                            warnings: ["关联的关系可能失效"],
                             confirmLabel: "删除实体",
                           })) entityDelM.mutate({ id: ent.id, botId: bot });
                         }}
@@ -1294,7 +1294,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         </MemoryPanelContent>
 
         <MemoryPanelContent active={activePanel} value="edges" aria-label="关系列表" className="space-y-3">
-          <MemoryDisclosure label="新建关系" description="填写两个实体 ID 及关系。">
+          <MemoryDisclosure label="新建关系" description="填写两个实体 ID 及关系">
               <div className="space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <Input
@@ -1343,7 +1343,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">关系</CardTitle>
-                <CardDescription>最近加载的关系（最多 100 条）。</CardDescription>
+                <CardDescription>最近加载的关系（最多 100 条）</CardDescription>
               </div>
               <div className="flex items-center gap-2">
                 <Switch
@@ -1362,7 +1362,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 <MemoryRecordSelect value="edges" onChange={selectRecordType} />
               </div>
               <StateBlock loading={edgesQ.isLoading} error={edgesQ.error}
-                empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "没有匹配的关系。" : "暂无关系记录。"}>
+                empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "没有匹配的关系" : "暂无关系记录"}>
                 <div className="divide-y rounded-pallas-md border empty:hidden">
                   {filteredEdges.map((edge) => {
                     const src = entities.find((e) => e.id === edge.source_entity_id)?.name;
@@ -1420,7 +1420,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">新建分类</CardTitle>
-                <CardDescription>层级 1 到 16。</CardDescription>
+                <CardDescription>层级 1 到 16</CardDescription>
               </div>
               <Button
                 size="sm"
@@ -1470,7 +1470,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">分类</CardTitle>
-              <CardDescription>分类层级与成员数量。</CardDescription>
+              <CardDescription>分类层级与成员数量</CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={categoriesQ.isLoading} error={categoriesQ.error}>
@@ -1521,7 +1521,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </div>
                   ))}
                   {!categories.length ? (
-                    <p className="text-sm text-muted-foreground">暂无分类信息。</p>
+                    <p className="text-sm text-muted-foreground">暂无分类信息</p>
                   ) : null}
                 </div>
               </StateBlock>
@@ -1534,7 +1534,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">回收站</CardTitle>
               <CardDescription>
-                已删除的记忆、实体、分类与失效关系。
+                已删除的记忆、实体、分类与失效关系
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1586,7 +1586,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                                 onClick={async () => {
                                   if (await confirm({
                                     title: "彻底删除回收站条目",
-                                    subtitle: "彻底删除这条记忆条目？此操作不可恢复。",
+                                    subtitle: "彻底删除这条记忆条目？此操作不可恢复",
                                     confirmLabel: "彻底删除",
                                   })) memTrashPurgeM.mutate({ trashId });
                                 }}
@@ -1598,7 +1598,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         );
                       })}
                       {!(memTrashQ.data?.items ?? []).length ? (
-                        <p className="p-3 text-muted-foreground">暂无已删除记忆条目。</p>
+                        <p className="p-3 text-muted-foreground">暂无已删除记忆条目</p>
                       ) : null}
                     </div>
                     )}
@@ -1655,7 +1655,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         </div>
                       ))}
                       {!(trash?.entities ?? []).length ? (
-                        <p className="p-3 text-muted-foreground">暂无已删除实体。</p>
+                        <p className="p-3 text-muted-foreground">暂无已删除实体</p>
                       ) : null}
                     </div>
                   </div>
@@ -1689,7 +1689,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         </div>
                       ))}
                       {!(trash?.edges ?? []).length ? (
-                        <p className="p-3 text-muted-foreground">暂无失效关系。</p>
+                        <p className="p-3 text-muted-foreground">暂无失效关系</p>
                       ) : null}
                     </div>
                   </div>
@@ -1741,7 +1741,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         </div>
                       ))}
                       {!(trash?.categories ?? []).length ? (
-                        <p className="p-3 text-muted-foreground">暂无已删除分类。</p>
+                        <p className="p-3 text-muted-foreground">暂无已删除分类</p>
                       ) : null}
                     </div>
                   </div>
@@ -1753,7 +1753,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">清理当前图谱</CardTitle>
-              <CardDescription>仅清理图谱，保留记忆条目。</CardDescription>
+              <CardDescription>仅清理图谱，保留记忆条目</CardDescription>
             </CardHeader>
             <CardContent>
               <Button
@@ -1764,7 +1764,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 onClick={async () => {
                   if (await confirm({
                     title: "清空当前图谱",
-                    subtitle: `范围：${graphScopeName}。实体、关系和分类将移入回收站，不会删除记忆条目。`,
+                    subtitle: `范围：${graphScopeName}；实体、关系和分类将移入回收站，不会删除记忆条目`,
                     confirmLabel: "移至回收站",
                   })) clearGraphM.mutate({ botId: bot, groupId: group, hard: false });
                 }}
@@ -1777,7 +1777,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">清空记忆条目</CardTitle>
               <CardDescription>
-                {group == null ? "删除当前机器人的全部记忆条目，包括每个群和全局。此操作不会清空图谱。" : `仅删除群 ${group} 的记忆条目，不会清空图谱。`}
+                {group == null ? "删除当前机器人的全部记忆条目，包括每个群和全局；此操作不会清空图谱" : `仅删除群 ${group} 的记忆条目，不会清空图谱`}
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -1791,7 +1791,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   if (await confirm({
                     title: "清空记忆条目",
                     subtitle: group == null ? "清空当前机器人的全部记忆条目，包括所有群聊和全局记忆？" : `清空群 ${group} 的记忆条目？`,
-                    warnings: ["条目会归档到回收站供恢复，超出回收站容量上限的旧归档会被淘汰。"],
+                    warnings: ["条目会归档到回收站供恢复，超出回收站容量上限的旧归档会被淘汰"],
                     confirmLabel: "确认清空",
                   })) clearM.mutate({ botId: bot, groupId: group });
                 }}
@@ -1807,7 +1807,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
                 <CardTitle className="text-base">记忆范围</CardTitle>
-                <CardDescription>查看已有记忆的全局或群聊范围。</CardDescription>
+                <CardDescription>查看已有记忆的全局或群聊范围</CardDescription>
               </div>
               <Button size="sm" variant="outline" icon={ChevronDown} aria-expanded={scopesOpen}
                 aria-controls="memory-scope-inventory" onClick={() => setTab(scopesOpen ? "import" : "scopes")}>
@@ -1839,7 +1839,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         onClick={async () => {
                           if (await confirm({
                             title: "清空指定范围图谱",
-                            subtitle: `范围：${s.scope_key}。实体、关系和分类将移入回收站，不会删除记忆条目。`,
+                            subtitle: `范围：${s.scope_key}；实体、关系和分类将移入回收站，不会删除记忆条目`,
                             confirmLabel: "移至回收站",
                           })) clearGraphM.mutate({ botId: s.bot_id, groupId: s.group_id, hard: false });
                         }}
@@ -1849,7 +1849,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </div>
                   ))}
                   {!(scopesQ.data?.items ?? []).length ? (
-                    <p className="text-sm text-muted-foreground">还没有记忆范围记录。</p>
+                    <p className="text-sm text-muted-foreground">还没有记忆范围记录</p>
                   ) : null}
                 </div>
               </StateBlock>
@@ -1859,7 +1859,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">导入 JSON</CardTitle>
-              <CardDescription>导入实体、关系与分类到所选范围，不含记忆条目。</CardDescription>
+              <CardDescription>导入实体、关系与分类到所选范围，不含记忆条目</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Textarea
@@ -1880,17 +1880,17 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     try {
                       const payload = JSON.parse(importJson) as Record<string, unknown>;
                       if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
-                        notifyErr("JSON 必须是一个对象。");
+                        notifyErr("JSON 必须是一个对象");
                         return;
                       }
                       if (!(await confirm({
                         title: "导入图谱数据",
-                        subtitle: `写入 ${graphScopeName}。同名实体等已有记录可能更新，不会导入记忆条目。`,
+                        subtitle: `写入 ${graphScopeName}；同名实体等已有记录可能更新，不会导入记忆条目`,
                         confirmLabel: "确认导入",
                       }))) return;
                       importM.mutate({ botId: bot, groupId: group, payload });
                     } catch {
-                      notifyErr("JSON 格式不正确，请检查后重试。");
+                      notifyErr("JSON 格式不正确，请检查后重试");
                     }
                   }}
                 >
@@ -1902,7 +1902,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <CardTitle className="text-base">导出</CardTitle>
-              <CardDescription>{group == null ? "全部范围的最近记忆，图谱仅取全局。" : "当前群的记忆和图谱。"} 上限：记忆/实体各 200，关系/分类各 500；不是完整备份。</CardDescription>
+              <CardDescription>{group == null ? "全部范围的最近记忆，图谱仅取全局" : "当前群的记忆和图谱"} 上限：记忆/实体各 200，关系/分类各 500；不是完整备份</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex flex-wrap gap-2">
@@ -1968,7 +1968,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">对话约束</CardTitle>
-                <CardDescription>仅约束当前范围的回复方式。</CardDescription>
+                <CardDescription>仅约束当前范围的回复方式</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
                 <div className="flex flex-wrap gap-2">
@@ -2010,7 +2010,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     添加约束
                   </Button>
                 </div>
-                <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有对话约束。">
+                <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有对话约束">
                 <div className="divide-y rounded-pallas-md border text-sm">
                   {prefs.map((item) => {
                     const id = String(item.id || "");
@@ -2071,7 +2071,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">个人会话回顾</CardTitle>
-                <CardDescription>按用户压缩长会话；删除后下次对话会重建。群摘要见「记忆条目」。</CardDescription>
+                <CardDescription>按用户压缩长会话；删除后下次对话会重建；群摘要见「记忆条目」</CardDescription>
               </CardHeader>
               <CardContent>
                 <StateBlock loading={midQ.isLoading} error={midQ.error}>
@@ -2098,7 +2098,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                                 if (await confirm({
                                   title: "删除会话回顾",
                                   subtitle: `删除用户 ${userId} 的这条会话回顾？`,
-                                  warnings: ["不会删除原聊天消息；后续长会话可能重新生成回顾。"],
+                                  warnings: ["不会删除原聊天消息；后续长会话可能重新生成回顾"],
                                   confirmLabel: "确认删除",
                                 })) midDeleteM.mutate({ userId, messageId });
                               }}
@@ -2111,7 +2111,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       );
                     })}
                     {!midItems.length ? (
-                      <p className="text-sm text-muted-foreground">暂无会话回顾。</p>
+                      <p className="text-sm text-muted-foreground">暂无会话回顾</p>
                     ) : null}
                   </div>
                 </StateBlock>
@@ -2162,7 +2162,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     aria-describedby={episodeEditError ? "memory-correction-hint memory-correction-error" : "memory-correction-hint"}
                   />
                   <p id="memory-correction-hint" className="text-xs leading-relaxed text-muted-foreground">
-                    保存前会先展示图谱影响并确认；确认后更新检索关键词，并移除旧内容派生的图谱关联。
+                    保存前会先展示图谱影响并确认；确认后更新检索关键词，并移除旧内容派生的图谱关联
                   </p>
                   {episodeEditError ? <p id="memory-correction-error" role="alert" className="text-sm text-destructive">{episodeEditError}</p> : null}
                 </form>
@@ -2179,7 +2179,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               <>
                 <div className="ai-memory-workbench__dialog-body min-h-0 space-y-2">
                   <p className="ai-growth-primary-text whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {openRecord.content || "这条记录没有附加说明。"}
+                    {openRecord.content || "这条记录没有附加说明"}
                   </p>
                   {openRecord.keywords ? <p className="break-words text-xs text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
                 </div>
@@ -2250,8 +2250,8 @@ function MemoryScopeSummary({ scopeName, stats, error }: {
             <div className="flex justify-between gap-2"><dt>{scopeName === "全部群聊及全局记忆" ? "全局图谱实体" : "图谱实体"}</dt><dd className="tabular-nums">{num(stats.entity_count).toLocaleString()}</dd></div>
             <div className="flex justify-between gap-2"><dt>{scopeName === "全部群聊及全局记忆" ? "全局图谱有效关系" : "有效关系"}</dt><dd className="tabular-nums">{num(stats.active_edge_count).toLocaleString()}</dd></div>
           </dl>
-        ) : <p className="text-sm text-muted-foreground">{error ? "暂时无法读取统计。" : "正在读取范围统计…"}</p>}
-        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">按接口返回统计（最多 200 条），不随筛选变化。</p>
+        ) : <p className="text-sm text-muted-foreground">{error ? "暂时无法读取统计" : "正在读取范围统计…"}</p>}
+        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">按接口返回统计（最多 200 条），不随筛选变化</p>
       </CardContent>
     </Card>
   );

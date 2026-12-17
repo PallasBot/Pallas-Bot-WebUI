@@ -50,7 +50,7 @@ export function replyProfileSummary({
 }: ReplyProfileFacts): string {
   const normalizedStyle = style?.trim();
   if (!normalizedStyle && expressionCount <= 0 && memoryCount <= 0) {
-    return "尚无足够数据生成回复画像。";
+    return "尚无足够数据生成回复画像";
   }
   const facts = [
     normalizedStyle ? `回复风格：${normalizedStyle}` : null,

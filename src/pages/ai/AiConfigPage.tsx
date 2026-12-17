@@ -181,7 +181,7 @@ export default function AiConfigPage() {
         />
         <div className="min-w-0 space-y-4">
           {chatField && !aiEnabled && (
-            <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效。</p>
+            <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效</p>
           )}
           <div className="ai-config-nav">
             <nav aria-label="AI 配置分区" className="seg-tabs--routes inline-flex w-fit">
@@ -326,7 +326,7 @@ function ConfigSectionBody({ activeId }: { activeId: string }) {
             原始 TOML（直接编辑 llm 段）
           </summary>
           <p className="mb-3 text-xs leading-5 text-muted-foreground">
-            日常配置建议使用上方分区表单；这里包含未在表单中展示的内部选项。
+            日常配置建议使用上方分区表单；这里包含未在表单中展示的内部选项
           </p>
           <CommonConfigForm sectionId="llm" mode="raw" savedMessage="对话 TOML 已保存" inlineSave />
         </details>
@@ -372,7 +372,7 @@ function KnowledgeSourcesPanel() {
       loading={sourcesQ.isLoading}
       error={sourcesQ.error}
       empty={!sourcesQ.data?.items?.length}
-      emptyText="暂无已配置的语料源。"
+      emptyText="暂无已配置的语料源"
     >
       <KnowledgeSourcesTable items={sourcesQ.data?.items || []} />
     </StateBlock>

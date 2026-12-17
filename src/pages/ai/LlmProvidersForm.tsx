@@ -265,14 +265,14 @@ function llmSaveFailureNotice(error: unknown): SaveNotice {
     local_routing: "本地路由",
   })[step]);
   const completion = savedSteps?.length
-    ? `已完成：${savedSteps.join("、")}。`
+    ? `已完成：${savedSteps.join("、")}；`
     : failure?.writeState === "written"
-      ? "配置已写入。"
+      ? "配置已写入；"
       : "";
   return {
     message: failure
-      ? `${completion}${failedStep || "后续步骤"}未完成。草稿已保留；请刷新核对后再继续。`
-      : "配置保存结果未能确认。草稿已保留；请刷新核对后再继续。",
+      ? `${completion}${failedStep || "后续步骤"}未完成；草稿已保留；请刷新核对后再继续`
+      : "配置保存结果未能确认；草稿已保留；请刷新核对后再继续",
     failed: true,
   };
 }
@@ -287,7 +287,7 @@ function llmRuntimeStatus(result: unknown): LlmRuntimeStatus | undefined {
 
 function llmSaveNotice(label: string, status: LlmRuntimeStatus | undefined): SaveNotice {
   return {
-    message: `${label}；${status === "reload_failed" ? "运行时重载失败" : "运行状态未知"}。`,
+    message: `${label}；${status === "reload_failed" ? "运行时重载失败" : "运行状态未知"}`,
     failed: false,
   };
 }
@@ -686,7 +686,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         pushConsoleToast(notice.message, llmRuntimeStatus(result) === "reload_failed" ? "warn" : "ok");
       } catch {
         setSaveNotice({
-          message: `${label}；${llmRuntimeLabel(llmRuntimeStatus(result))}。刷新配置失败，当前编辑内容已保留，请稍后刷新核对。`,
+          message: `${label}；${llmRuntimeLabel(llmRuntimeStatus(result))}；刷新配置失败，当前编辑内容已保留，请稍后刷新核对`,
           failed: true,
         });
         pushConsoleToast("配置已写入，但刷新核对失败", "warn");
@@ -746,7 +746,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     if (!providerDraftDirty) return true;
     return confirm({
       title: "放弃提供方草稿？",
-      subtitle: "当前提供方的更改尚未保存。",
+      subtitle: "当前提供方的更改尚未保存",
       confirmLabel: "放弃草稿",
       confirmVariant: "default",
     });
@@ -1198,16 +1198,16 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       let notice: SaveNotice;
       if (renameConfirmed && !upsertConfirmed) {
         notice = {
-          message: "提供方已改名，但后续配置更新未完成。新 ID 草稿已保留；请刷新核对后再继续。",
+          message: "提供方已改名，但后续配置更新未完成；新 ID 草稿已保留；请刷新核对后再继续",
           failed: true,
         };
       } else if (upsertConfirmed) {
         setEditBaseline(submittedEditorSignature);
         const message = phase === "providers_put"
-          ? "提供方已写入，但后续配置同步未完成。草稿已保留；请刷新核对后再继续。"
+          ? "提供方已写入，但后续配置同步未完成；草稿已保留；请刷新核对后再继续"
           : phase === "providers_get_after_put"
-            ? "提供方已写入，配置同步已完成，但刷新核对失败。草稿已保留；请刷新核对后再继续。"
-            : "提供方已写入，但刷新核对失败。已提交内容已保留；请刷新核对后再继续。";
+            ? "提供方已写入，配置同步已完成，但刷新核对失败；草稿已保留；请刷新核对后再继续"
+            : "提供方已写入，但刷新核对失败；已提交内容已保留；请刷新核对后再继续";
         notice = phase === "upsert" && failure ? llmSaveFailureNotice(e) : { message, failed: true };
       } else {
         notice = llmSaveFailureNotice(e);
@@ -1416,7 +1416,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       if (!r.ok) {
         const detail = r.error || "读取可用模型失败";
         if (automatic) {
-          setDiscoveryHint("自动读取失败，可手动刷新或输入模型名。");
+          setDiscoveryHint("自动读取失败，可手动刷新或输入模型名");
           return;
         }
         setEditErr(detail);
@@ -1427,7 +1427,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         const list = r.models || [];
         setModels(list);
         setDeclaredInputs(r.capabilities || {});
-        setDiscoveryHint(list.length ? `已发现 ${list.length} 个模型` : "未发现模型，可手动输入。");
+        setDiscoveryHint(list.length ? `已发现 ${list.length} 个模型` : "未发现模型，可手动输入");
         setProviderModels((prev) => ({ ...prev, [id]: list }));
         if (!automatic) pushConsoleToast(
           list.length ? `已发现 ${list.length} 个模型` : "未发现可用模型",
@@ -1437,7 +1437,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     } catch (e) {
       if (request !== discoveryId.current) return;
       if (automatic) {
-        setDiscoveryHint("自动读取失败，可手动刷新或输入模型名。");
+        setDiscoveryHint("自动读取失败，可手动刷新或输入模型名");
         return;
       }
       const detail = axiosErrorDetail(e);
@@ -1732,7 +1732,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       (dirty || localDirty || providerDraftDirty) &&
       !(await confirm({
         title: "刷新并丢弃未保存草稿？",
-        subtitle: "刷新会重新载入提供方与 Ollama 分档配置。",
+        subtitle: "刷新会重新载入提供方与 Ollama 分档配置",
         confirmLabel: "刷新并丢弃",
         confirmVariant: "default",
       }))
@@ -1789,9 +1789,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       {embeddingReferenceReviewRequired ? (
         <section className="flex flex-wrap items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
           <div className="min-w-0 flex-1">
-            <p className="font-medium">提供方名称已改，但 Embedding 引用未确认。</p>
+            <p className="font-medium">提供方名称已改，但 Embedding 引用未确认</p>
             <p className="mt-1 text-muted-foreground">
-              请在新标签页打开「AI 配置 → 记忆与向量」检查 Embedding 线路。返回此页确认前，提供方保存会被阻断。
+              请在新标签页打开「AI 配置 → 记忆与向量」检查 Embedding 线路；返回此页确认前，提供方保存会被阻断
             </p>
           </div>
           <Button asChild type="button" size="sm" variant="outline">
@@ -1805,7 +1805,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             onClick={() => {
               persistEmbeddingReferenceReviewRequired(false);
               setEmbeddingReferenceReviewRequired(false);
-              setSaveNotice({ message: "已确认向量设置所用的提供方，可以继续保存。", failed: false });
+              setSaveNotice({ message: "已确认向量设置所用的提供方，可以继续保存", failed: false });
             }}
           >
             已核对 Embedding 线路
@@ -1870,7 +1870,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               ) : null}
               {term && !doc.providers.some(matchesProvider) ? (
                 <p className="llm-provider-workspace__no-results text-sm text-muted-foreground" role="status">
-                  没有符合条件的提供方。
+                  没有符合条件的提供方
                 </p>
               ) : null}
               {doc.providers.map((p, index) => (
@@ -1983,7 +1983,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
               <CardContent className="flex min-h-60 items-center justify-center text-sm text-muted-foreground">
-                请选择提供方或点击添加。
+                请选择提供方或点击添加
               </CardContent>
             ) : (
               <>
@@ -2001,7 +2001,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       <CardDescription className="break-all">
                         {workspaceNavigation && editIndex !== null
                           ? draft.kind === "local" ? "本机 Ollama" : draft.base_url || "未填写接口地址"
-                          : draft.kind === "local" ? "配置本地 Ollama 接口地址。" : "配置云端大模型接口与密钥。"}
+                          : draft.kind === "local" ? "配置本地 Ollama 接口地址" : "配置云端大模型接口与密钥"}
                       </CardDescription>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
@@ -2060,14 +2060,14 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     <TabsContent value="connection" forceMount hidden={providerView !== "connection"} className="space-y-4">
                   <div className="llm-provider-workspace__connection-guide">
                     {editIndex === null ? (
-                      <p className="text-xs text-muted-foreground">填好地址和密钥后先测试连接，保存后再为任务分配模型。</p>
+                      <p className="text-xs text-muted-foreground">填好地址和密钥后先测试连接，保存后再为任务分配模型</p>
                     ) : dependentTasks.length ? (
                       <details className="min-w-0 text-xs">
                         <summary className="cursor-pointer font-medium">被 {dependentTasks.length} 项任务引用（含备用）</summary>
                         <p className="mt-2 break-words text-muted-foreground">{dependentTasks.map(({ task }) => TASK_ROUTE_META[task].title).join(" · ")}</p>
                         <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={openRoutingOverview}>查看任务线路</Button>
                       </details>
-                    ) : <p className="text-xs text-muted-foreground">未出现在当前任务线路中。</p>}
+                    ) : <p className="text-xs text-muted-foreground">未出现在当前任务线路中</p>}
                     <Button type="button" size="sm" variant="outline" icon={Unplug} disabled={Boolean(testBusy)} onClick={() => void testDraftProvider()}>
                       {testBusy ? "测试中…" : "测试连接"}
                     </Button>
@@ -2151,10 +2151,10 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       placeholder={draft.kind === "local" ? "例如 local / ollama" : "例如 deepseek / openai"}
                       onChange={(e) => setDraft((d) => ({ ...d, id: e.target.value }))}
                     />
-                    <p className="text-xs text-muted-foreground">最多 {PROVIDER_ID_MAX_LENGTH} 个字符。</p>
+                    <p className="text-xs text-muted-foreground">最多 {PROVIDER_ID_MAX_LENGTH} 个字符</p>
                     {editIndex !== null && draft.id.trim() !== editOriginalId.trim() ? (
                       <p className="text-xs text-muted-foreground">
-                        保存后路由与引用会一并改为新名称。
+                        保存后路由与引用会一并改为新名称
                       </p>
                     ) : null}
                   </div>
@@ -2191,16 +2191,16 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       ))}
                     </datalist>
                     {draft.kind === "local" ? (
-                      <p className="text-xs text-muted-foreground">直连本地 Ollama 服务。</p>
+                      <p className="text-xs text-muted-foreground">直连本地 Ollama 服务</p>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        未填写接口路径时会补 /v1。若提供方要求 /v4 或 /openai 等路径，请填写完整地址。
+                        未填写接口路径时会补 /v1；若提供方要求 /v4 或 /openai 等路径，请填写完整地址
                       </p>
                     )}
                     {draft.kind !== "local" && baseUrlHasTrailingSlash(draft.base_url) ? (
                       <p className="flex items-center gap-1 text-xs text-destructive">
                         <AlertTriangle className="size-3.5 shrink-0" />
-                        Base URL 末尾带有斜杠「/」，可能导致请求失败，建议移除。
+                        Base URL 末尾带有斜杠「/」，可能导致请求失败，建议移除
                       </p>
                     ) : null}
                   </div>
@@ -2235,8 +2235,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           />
                           <p className="text-xs text-muted-foreground">
                             {keepStoredApiKey
-                              ? `已保存密钥${draft.api_key_hints?.length ? `（${draft.api_key_hints.join(" · ")}）` : ""}，留空保存不会清空。`
-                              : "可以拖动调整密钥顺序。优先使用第一把，失败时按顺序尝试备用密钥。"}
+                              ? `已保存密钥${draft.api_key_hints?.length ? `（${draft.api_key_hints.join(" · ")}）` : ""}，留空保存不会清空`
+                              : "可以拖动调整密钥顺序；优先使用第一把，失败时按顺序尝试备用密钥"}
                           </p>
                         </div>
                       ) : null}
@@ -2333,16 +2333,16 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           ) : (
                             <>
                               {discoveryHint && <p role="status" className="llm-model-library__discovery-status">{discoveryHint}</p>}
-                              {models.length > 0 && <p className="llm-model-library__discovery-status">上游未声明输入能力，可在注册后手动设置。</p>}
+                              {models.length > 0 && <p className="llm-model-library__discovery-status">上游未声明输入能力，可在注册后手动设置</p>}
                             </>
                           )}
                         </div>
                       </div>
                       {!draft.models?.length ? (
-                        <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型。可以输入已有模型名，也可以先从提供方拉取列表。</p>
+                        <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型；可以输入已有模型名，也可以先从提供方拉取列表</p>
                       ) : null}
                       {draft.models?.length && !visibleLibraryModels.length ? (
-                        <p className="llm-model-library__empty text-xs text-muted-foreground" role="status">没有匹配的已注册模型。</p>
+                        <p className="llm-model-library__empty text-xs text-muted-foreground" role="status">没有匹配的已注册模型</p>
                       ) : null}
                       {visibleLibraryModels.length > 0 && (
                       <div className="llm-model-library__list-shell">
@@ -2381,7 +2381,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                                     <DialogTitle className="llm-model-library__dialog-title">
                                       <span className="sr-only">编辑模型：</span>{model.name}
                                     </DialogTitle>
-                                    <DialogDescription>更改暂存在草稿，返回模型库后保存提供方才会生效。</DialogDescription>
+                                    <DialogDescription>更改暂存在草稿，返回模型库后保存提供方才会生效</DialogDescription>
                                   </DialogHeader>
                                   <div className="min-h-0 space-y-3 overflow-y-auto px-0.5 py-1">
                                     <div className="llm-model-library__editor-grid">
@@ -2419,8 +2419,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                                             })}
                                           </div>
                                           <p className="text-xs text-muted-foreground">{(model.capabilities || []).length
-                                            ? "此模型使用上面的能力设置。"
-                                            : `未单独指定，沿用提供方${(draft.capabilities || []).length ? "：" + (draft.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") : "默认设置"}。`}</p>
+                                            ? "此模型使用上面的能力设置"
+                                            : `未单独指定，沿用提供方${(draft.capabilities || []).length ? "：" + (draft.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") : "默认设置"}`}</p>
                                         </div>
                                         <details className="llm-model-library__advanced llm-model-library__rule">
                                           <summary><ChevronDown className="size-3.5" aria-hidden />进阶参数
@@ -2461,7 +2461,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                                             </DropdownMenuContent>
                                           </DropdownMenu>
                                         </div>
-                                        {!rules.length && <p className="llm-model-library__empty text-xs text-muted-foreground">还没有单独的价格规则。可按 Token 或按次添加。</p>}
+                                        {!rules.length && <p className="llm-model-library__empty text-xs text-muted-foreground">还没有单独的价格规则；可按 Token 或按次添加</p>}
                                         {rules.map((rule, index) => {
                                           const priceCurrency = normalizeDrawCostCurrency(doc.routing.cost_currency);
                                           const timeRanges = rangesOf(rule);
@@ -2518,7 +2518,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                                               <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_min || ""} placeholder="最少输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_min", parseModelPrice(event.target.value))} />
                                               <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_max || ""} placeholder="最多输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_max", parseModelPrice(event.target.value))} />
                                             </div>
-                                              <p className="text-xs">不填输入长度或时段，对应条件不限。</p>
+                                              <p className="text-xs">不填输入长度或时段，对应条件不限</p>
                                               <DailyRangesEditor ranges={timeRanges} onChange={(ranges) => setPricingRuleRanges(model.name, rule.id, ranges)} />
                                             </details>
                                           </section>
@@ -2586,7 +2586,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       })}
                     </div>
                     <p className="text-xs text-muted-foreground">
-                      「图像」表示可直接看图；未勾选时含图消息会改文字描述。
+                      「图像」表示可直接看图；未勾选时含图消息会改文字描述
                     </p>
                   </div>
 
@@ -2615,12 +2615,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
-                      设置答复前的推理强度。实际效果因提供方而异，不支持的模型会忽略此项。
+                      设置答复前的推理强度；实际效果因提供方而异，不支持的模型会忽略此项
                     </p>
                     {selectedPreset === "deepseek" ? (
                       <p className="text-xs text-muted-foreground">
-                        DeepSeek：默认不开启推理，可手动开启并同时使用工具。强制
-                        调用工具（tool_choice=required）的那一轮仍关闭推理。
+                        DeepSeek：默认不开启推理，可手动开启并同时使用工具；强制
+                        调用工具（tool_choice=required）的那一轮仍关闭推理
                       </p>
                     ) : null}
                   </div>
@@ -2631,7 +2631,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
                   {embeddingReferenceReviewRequired ? (
                     <p className="mb-3 w-full rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium">
-                      请先核对哪些向量设置引用了这个提供方，再保存。
+                      请先核对哪些向量设置引用了这个提供方，再保存
                     </p>
                   ) : null}
                   <div className="llm-provider-workspace__editor-actions flex flex-wrap justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-3">
@@ -2703,9 +2703,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             title={activeTabMeta.label}
             lead={
               tab === "tasks"
-                ? "先查看各任务会选哪个模型，再按档位批量调整或单独指定。"
+                ? "先查看各任务会选哪个模型，再按档位批量调整或单独指定"
                 : tab === "runtime"
-                  ? "管理当前运行的本机 Ollama 模型，操作立即生效，不会改动分档配置。"
+                  ? "管理当前运行的本机 Ollama 模型，操作立即生效，不会改动分档配置"
                   : activeTabMeta.lead
             }
             action={
@@ -2736,7 +2736,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
                   <div className="min-w-0 space-y-2">
                     <p className="text-sm font-medium text-destructive">暂无可用提供方</p>
-                    <p className="text-xs text-destructive/80">请先添加模型提供方，再进行任务编排。</p>
+                    <p className="text-xs text-destructive/80">请先添加模型提供方，再进行任务编排</p>
                     <Button type="button" size="sm" variant="outline" icon={Plus} onClick={() => setTab("upstream")}>
                       前往提供方
                     </Button>
@@ -2757,7 +2757,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     />
                   </TabsContent>
                   <TabsContent value="tiers" className="mt-4">
-                  <p className="mb-3 text-xs text-muted-foreground">改档会同步组内任务。视觉选图单独配置。</p>
+                  <p className="mb-3 text-xs text-muted-foreground">改档会同步组内任务；视觉选图单独配置</p>
                   <TierPairCards
                     high={
                       <TierCard
@@ -2827,7 +2827,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {tab === "routing" ? (
             <div className="space-y-4">
               {!localDoc.local_multi_model_enabled ? (
-                <AiConfigField label="默认 Ollama 模型" description="关闭多模型时统一使用此模型。">
+                <AiConfigField label="默认 Ollama 模型" description="关闭多模型时统一使用此模型">
                   <AiModelSelect
                     value={localDoc.llm_model || ""}
                     options={ollamaModels}

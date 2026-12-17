@@ -43,9 +43,9 @@ const SEARCH_FIELD_NAMES = new Set([
 const DEFAULT_FALLBACK = ["deepseek", "tavily"];
 
 const PROVIDER_META: Record<string, { label: string; icon: LucideIcon; configuredHint: string }> = {
-  keenable: { label: "Keenable", icon: Search, configuredHint: "填写 Keenable 搜索密钥后生效。" },
-  deepseek: { label: "DeepSeek 搜索", icon: Sparkles, configuredHint: "填写 DeepSeek Search API 密钥后生效。" },
-  tavily: { label: "Tavily / 兼容接口", icon: Globe2, configuredHint: "接口地址与密钥都填写后生效。" },
+  keenable: { label: "Keenable", icon: Search, configuredHint: "填写 Keenable 搜索密钥后生效" },
+  deepseek: { label: "DeepSeek 搜索", icon: Sparkles, configuredHint: "填写 DeepSeek Search API 密钥后生效" },
+  tavily: { label: "Tavily / 兼容接口", icon: Globe2, configuredHint: "接口地址与密钥都填写后生效" },
 };
 
 const PROVIDER_FIELDS: Record<string, readonly string[]> = {
@@ -271,7 +271,7 @@ export default function AiSearchSettings() {
           <PolicyRow
             icon={Layers}
             title="主用搜索服务"
-            description="每次搜索优先尝试这个服务。"
+            description="每次搜索优先尝试这个服务"
           >
             <ChipSelectGroup
               ariaLabel="主用搜索服务"
@@ -284,7 +284,7 @@ export default function AiSearchSettings() {
           <PolicyRow
             icon={GitBranch}
             title="多源搜索策略"
-            description="主用失败时是否自动尝试备用服务。"
+            description="主用失败时是否自动尝试备用服务"
           >
             <ChipSelectGroup
               ariaLabel="多源搜索策略"
@@ -301,7 +301,7 @@ export default function AiSearchSettings() {
             <PolicyRow
               icon={ListOrdered}
               title="备用搜索顺序"
-              description="按选中顺序依次回退；主用服务不重复参与。"
+              description="按选中顺序依次回退；主用服务不重复参与"
             >
               <ChipSelectGroup
                 ariaLabel="备用搜索顺序"
@@ -320,7 +320,7 @@ export default function AiSearchSettings() {
             </PolicyRow>
           ) : (
             <div className="px-3 py-3 text-xs text-muted-foreground sm:px-4">
-              仅使用主用服务；主用失败或未配置时直接返回搜索失败，不会切换备用。
+              仅使用主用服务；主用失败或未配置时直接返回搜索失败，不会切换备用
             </div>
           )}
         </div>

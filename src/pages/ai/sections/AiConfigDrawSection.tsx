@@ -62,11 +62,11 @@ export default function AiConfigDrawSection() {
                 <Link to="/media?panel=draw">
                   媒体配置 · 画画
                 </Link>
-                ；此处与插件配置共享。未安装时请先到
+                ；此处与插件配置共享；未安装时请先到
                 {" "}
                 <Link to="/plugin-store">插件商店</Link>
                 {" "}
-                安装。
+                安装
               </span>
             )}
           />

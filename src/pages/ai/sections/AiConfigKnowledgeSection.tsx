@@ -48,7 +48,7 @@ export default function AiConfigKnowledgeSection() {
             loading={sourcesQ.isLoading}
             error={sourcesQ.error}
             empty={!sourcesQ.data?.items?.length}
-            emptyText="暂无已配置的语料源。"
+            emptyText="暂无已配置的语料源"
           >
             <KnowledgeSourcesTable items={sourcesQ.data?.items || []} />
           </StateBlock>

@@ -27,7 +27,7 @@ function TierSlot({ label, description, muted, invalid, invalidText, children }:
       {invalid ? (
         <p className="flex items-center gap-1.5 text-xs text-destructive">
           <AlertTriangle className="size-3.5 shrink-0" />
-          {invalidText || "尚未配置该档模型。"}
+          {invalidText || "尚未配置该档模型"}
         </p>
       ) : null}
     </div>
@@ -63,7 +63,7 @@ export function TierCard({
   primaryLabel = "主配置",
   primaryDescription,
   backupLabel = "备用配置",
-  backupDescription = "主配置失败或限流时自动切换；可同提供方换模型。",
+  backupDescription = "主配置失败或限流时自动切换；可同提供方换模型",
   className,
   hideHeader = false,
 }: TierCardProps) {

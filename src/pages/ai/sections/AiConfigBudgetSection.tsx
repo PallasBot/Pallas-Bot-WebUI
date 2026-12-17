@@ -84,7 +84,6 @@ export default function AiConfigBudgetSection() {
         <Link className="mx-1 underline underline-offset-2" to="/ai/learning">学习标注预算</Link>
         <Link className="mx-1 underline underline-offset-2" to="/ai/sticker-labels">表情标注预算</Link>
         <Link className="mx-1 underline underline-offset-2" to="/ai/config/memory">好感度判定预算</Link>
-        。
       </p>
     </AiConfigSectionCard>
   );

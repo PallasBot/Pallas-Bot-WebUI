@@ -214,7 +214,7 @@ export default function InstancesPage() {
       .filter((acc) => isBotConnected(acc));
     if (!connected.length) return [];
     return [
-      `其中以下账号当前仍与消息框架连接：${connected.join("、")}。删除后可能导致运行期行为异常，请确认。`,
+      `其中以下账号当前仍与消息框架连接：${connected.join("、")}；删除后可能导致运行期行为异常，请确认`,
     ];
   }, [selectedAccounts, data]);
 
@@ -492,16 +492,16 @@ export default function InstancesPage() {
                 ) : null}
                 {!filteredDbBotConfigs.length && sortedDbBotConfigs.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
-                    没有匹配的账号，试试调整搜索或筛选。
+                    没有匹配的账号，试试调整搜索或筛选
                   </p>
                 ) : !filteredDbBotConfigs.length && nonebotBotsNeedingInit.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
-                    数据库中尚无 Bot 配置。下方「消息框架」中已连接但未入库的牛牛可点{" "}
-                    <strong>初始化配置</strong> 写入号主与其它选项（不依赖协议端「创建牛牛」流程）。
+                    数据库中尚无 Bot 配置；下方「消息框架」中已连接但未入库的牛牛可点{" "}
+                    <strong>初始化配置</strong> 写入号主与其它选项（不依赖协议端「创建牛牛」流程）
                   </p>
                 ) : !filteredDbBotConfigs.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
-                    数据库中暂无 Bot 配置记录。
+                    数据库中暂无 Bot 配置记录
                   </p>
                 ) : null}
 
@@ -654,7 +654,7 @@ export default function InstancesPage() {
                 {nonebotBotsNeedingInit.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
                     {nonebotBotsNeedingInit.length} 个已连接牛牛尚未写入数据库配置，可在下表点{" "}
-                    <strong>初始化配置</strong> 添加号主。
+                    <strong>初始化配置</strong> 添加号主
                   </p>
                 ) : null}
                 <div className="table-wrap">
@@ -727,7 +727,7 @@ export default function InstancesPage() {
       ) : (
         <Card className={INST_PANEL}>
           <CardContent className={INST_PANEL_BD}>
-            <p className="muted mb-3">实例数据未加载，可尝试重新拉取。</p>
+            <p className="muted mb-3">实例数据未加载，可尝试重新拉取</p>
             <Button type="button" icon={RefreshCw} iconMotion="spin" iconBusy={reloadBusy} disabled={reloadBusy} onClick={() => void reloadFromUser()}>
               重新加载
             </Button>
@@ -748,7 +748,7 @@ export default function InstancesPage() {
       <ConsoleDeleteConfirmModal
         open={deleteModalOpen}
         title="删除账号"
-        subtitle={`将删除 ${selectedAccounts.size} 个账号及其配置，无法撤销。`}
+        subtitle={`将删除 ${selectedAccounts.size} 个账号及其配置，无法撤销`}
         items={deleteModalItems}
         warnings={deleteModalWarnings}
         busy={deleteBusy}

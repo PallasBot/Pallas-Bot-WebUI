@@ -210,7 +210,7 @@ export default function AiConfigDialogueSection() {
           loading={sourcesQ.isLoading}
           error={sourcesQ.error}
           empty={!sourcesQ.data?.items?.length}
-          emptyText="暂无已配置的语料源。"
+          emptyText="暂无已配置的语料源"
         >
           <KnowledgeSourcesTable items={sourcesQ.data?.items || []} />
         </StateBlock>
@@ -226,14 +226,14 @@ export default function AiConfigDialogueSection() {
                 {searchPolicy}
               </p>
               <p className="text-xs leading-5 text-muted-foreground">
-                工具开启不代表每条消息都会搜索。查看
+                工具开启不代表每条消息都会搜索；查看
                 <Link className="mx-0.5 font-medium text-foreground underline underline-offset-2" to={aiConfigSectionPath("dialogue", "tools")}>工具与 MCP</Link>
-                的调用规则。搜索词会发送给外部服务。
+                的调用规则；搜索词会发送给外部服务
               </p>
             </div>
             <div className="space-y-1 border-t border-pallas-border pt-3">
               <h3 className="text-sm font-semibold">搜索服务顺序</h3>
-              <p className="text-xs leading-5 text-muted-foreground">按固定顺序尝试已配置的服务，失败后换下一项。这里设置的是 Bot 的搜索工具。</p>
+              <p className="text-xs leading-5 text-muted-foreground">按固定顺序尝试已配置的服务，失败后换下一项；这里设置的是 Bot 的搜索工具</p>
             </div>
           </aside>
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">

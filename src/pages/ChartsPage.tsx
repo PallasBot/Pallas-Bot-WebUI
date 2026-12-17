@@ -410,14 +410,14 @@ export default function ChartsPage() {
   const ingressStatusLabel = ingressUnavailable ? "数据暂不可用" : ingressP95Critical ? "严重" : ingressAlerts.length ? "需关注" : "运行正常";
   const ingressStatusVariant = ingressUnavailable || ingressAlerts.length ? (ingressP95Critical ? "destructive" : "warn") : "success";
   const ingressAlertMessage = ingressUnavailable
-    ? "入站调度数据暂不可用。"
+    ? "入站调度数据暂不可用"
     : ingressP95Critical
-      ? "入站 P95 超过 5 秒，消息处理链路出现严重拥塞。"
+      ? "入站 P95 超过 5 秒，消息处理链路出现严重拥塞"
       : ingressP95Warning
-        ? "入站 P95 超过 1 秒，请关注消息处理链路的延迟。"
+        ? "入站 P95 超过 1 秒，请关注消息处理链路的延迟"
         : ingressAlerts.includes("pg_pool_over_85pct")
-          ? "数据库连接池占用超过 85%，请关注数据库连接压力。"
-          : "入站调度存在需要关注的状态。";
+          ? "数据库连接池占用超过 85%，请关注数据库连接压力"
+          : "入站调度存在需要关注的状态";
 
   const rangeBusy = dailyRangeQ.isFetching;
   const rangeTotalsPending = !querySettled(dailyRangeQ);
@@ -536,7 +536,7 @@ export default function ChartsPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead">按日显示消息、插件处理和 API 调用。插件处理指 Matcher 执行，并不等同于用户命令。</p>
+                  <p className="muted charts-page__section-lead">按日显示消息、插件处理和 API 调用；插件处理指 Matcher 执行，并不等同于用户命令</p>
                   <ChartsMonthlyCommandChart
                     rows={monthlyDailyRows}
                     busy={rangeBusy || chartsBusy}
@@ -559,7 +559,7 @@ export default function ChartsPage() {
                     showSummary={false}
                     axisUnit=""
                     emptyText={selectedAccount == null && dailyRangeQ.data && !dailyRangeQ.data.active_groups_by_day
-                      ? "当前版本没有汇总趋势，请切换单个账号。"
+                      ? "当前版本没有汇总趋势，请切换单个账号"
                       : "暂无活跃群数据"}
                     compact
                   />
@@ -633,7 +633,7 @@ export default function ChartsPage() {
             </div>
             {!chartsBusy && !scopedPluginPlugins.length ? (
               <p className="muted charts-page__board-note">
-                排行需 Bot 运行一段时间；区间趋势按日落盘。
+                排行需 Bot 运行一段时间；区间趋势按日落盘
               </p>
             ) : null}
           </section>

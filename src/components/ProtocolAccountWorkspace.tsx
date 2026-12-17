@@ -364,8 +364,8 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
     ]);
 
     const overviewSecretsNote = isSnowluma
-      ? "托管密码用于 WebUI，VNC 密码用于 SL 桌面。"
-      : "原生 WebUI 登录 token，打开入口时会附带。";
+      ? "托管密码用于 WebUI，VNC 密码用于 SL 桌面"
+      : "原生 WebUI 登录 token，打开入口时会附带";
 
     const logSegments = useMemo(() => segmentProtocolLogLines(logs), [logs]);
 
@@ -749,10 +749,10 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
       if (!account) return [];
       const out: string[] = [];
       if (account.process_running === true || account.running === true) {
-        out.push(`账号 ${accountId} 进程仍在运行。删除前将尝试停止，请确认。`);
+        out.push(`账号 ${accountId} 进程仍在运行；删除前将尝试停止，请确认`);
       }
       if (account.connected === true) {
-        out.push(`账号 ${accountId} 当前仍在线连接。删除后可能导致运行异常，请确认。`);
+        out.push(`账号 ${accountId} 当前仍在线连接；删除后可能导致运行异常，请确认`);
       }
       return out;
     }, [account, accountId]);
@@ -1108,7 +1108,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                       <div>
                         <h3 className="panel__title">进程控制</h3>
                         <p className="muted protocol-account-workspace__panel-lead">
-                          启动、停止或重启本账号的协议端进程。
+                          启动、停止或重启本账号的协议端进程
                         </p>
                       </div>
                     </div>
@@ -1284,7 +1284,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                       <div>
                         <h3 className="panel__title">协议进程日志</h3>
                         <p className="muted protocol-account-workspace__panel-lead">
-                          最近输出，每 5 秒自动刷新。
+                          最近输出，每 5 秒自动刷新
                         </p>
                       </div>
                     </div>
@@ -1324,7 +1324,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                 <div className="protocol-account-workspace__settings-block">
                   <FormSectionDivider title="实例" />
                   <div className="protocol-account-workspace__form-grid">
-                    <SettingsFormField label="实例名" hint="控制台与列表中的展示称呼。">
+                    <SettingsFormField label="实例名" hint="控制台与列表中的展示称呼">
                       <div className="flex min-w-0 items-center gap-2">
                         <Input
                           type="text"
@@ -1348,7 +1348,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     </SettingsFormField>
                     <SettingsFormField
                       label="原生 WebUI 端口"
-                      hint="协议端自带 Web 控制台监听端口。"
+                      hint="协议端自带 Web 控制台监听端口"
                     >
                       <Input
                         type="number"
@@ -1364,7 +1364,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                 <div className="protocol-account-workspace__settings-block">
                   <FormSectionDivider title="协议与运行时" />
                   <div className="protocol-account-workspace__form-grid">
-                    <SettingsFormField label="协议实现" hint="保存后按所选实现重启协议进程。">
+                    <SettingsFormField label="协议实现" hint="保存后按所选实现重启协议进程">
                       <Select
                         value={targetBackend}
                         onValueChange={(v) =>
@@ -1384,7 +1384,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                       <>
                         <SettingsFormField
                           label="NapCat Docker 镜像"
-                          hint="留空时使用服务端默认镜像。"
+                          hint="留空时使用服务端默认镜像"
                         >
                           <ProtocolDockerImageSelect
                             mountUrl={mountUrl}
@@ -1397,7 +1397,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                         <SettingsFormField
                           className="field--full"
                           label="启用 NapCat bypass 总开关"
-                          hint="关闭后不写入 NapCat bypass 配置。"
+                          hint="关闭后不写入 NapCat bypass 配置"
                         >
                           <label className="protocol-account-workspace__check">
                             <input
@@ -1413,7 +1413,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                       <>
                         <SettingsFormField
                           label="Runtime 模式"
-                          hint="新建，或挂载到已有 Runtime。"
+                          hint="新建，或挂载到已有 Runtime"
                         >
                           <Select
                             value={runtimeMode}
@@ -1433,7 +1433,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                         {runtimeMode === "new" ? (
                           <SettingsFormField
                             label="SnowLuma Docker 镜像"
-                            hint="留空时使用服务端默认镜像。"
+                            hint="留空时使用服务端默认镜像"
                           >
                             <ProtocolDockerImageSelect
                               mountUrl={mountUrl}
@@ -1473,7 +1473,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     <SettingsFormField
                       className="field--full"
                       label="WS 连接地址"
-                      hint="Bot 连接 OneBot WebSocket 的完整地址。"
+                      hint="Bot 连接 OneBot WebSocket 的完整地址"
                     >
                       <Input
                         type="text"
@@ -1483,7 +1483,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                         onChange={(e) => setWsUrl(e.target.value)}
                       />
                     </SettingsFormField>
-                    <SettingsFormField label="连接名" hint="实例列表里显示的连接标识。">
+                    <SettingsFormField label="连接名" hint="实例列表里显示的连接标识">
                       <Input
                         type="text"
                         autoComplete="off"
@@ -1493,7 +1493,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     </SettingsFormField>
                     <SettingsFormField
                       label="WS Token"
-                      hint="须与协议端鉴权配置一致。"
+                      hint="须与协议端鉴权配置一致"
                       secret
                     >
                       <Input
@@ -1513,12 +1513,12 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     <div>
                       <h3 className="panel__title">连接与实例</h3>
                       <p className="muted protocol-account-workspace__panel-lead">
-                        保存后将重启协议进程以使配置生效。
+                        保存后将重启协议进程以使配置生效
                       </p>
                     </div>
                   </div>
                   <div className="panel__bd protocol-account-workspace__form-grid">
-                    <SettingsFormField label="实例名" hint="控制台与列表中的展示称呼。">
+                    <SettingsFormField label="实例名" hint="控制台与列表中的展示称呼">
                       <div className="flex min-w-0 items-center gap-2">
                         <Input
                           type="text"
@@ -1542,7 +1542,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     </SettingsFormField>
                     <SettingsFormField
                       label="原生 WebUI 端口"
-                      hint="协议端自带 Web 控制台监听端口。"
+                      hint="协议端自带 Web 控制台监听端口"
                     >
                       <Input
                         type="number"
@@ -1555,7 +1555,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     <div className="field field--full protocol-account-workspace__runtime-heading">
                       <span className="field__label">协议与运行时</span>
                     </div>
-                    <SettingsFormField label="协议实现" hint="保存后按所选实现重启协议进程。">
+                    <SettingsFormField label="协议实现" hint="保存后按所选实现重启协议进程">
                       <Select
                         value={targetBackend}
                         onValueChange={(v) =>
@@ -1575,7 +1575,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                       <>
                         <SettingsFormField
                           label="NapCat Docker 镜像"
-                          hint="留空时使用服务端默认镜像。"
+                          hint="留空时使用服务端默认镜像"
                         >
                           <ProtocolDockerImageSelect
                             mountUrl={mountUrl}
@@ -1588,7 +1588,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                         <SettingsFormField
                           className="field--full"
                           label="启用 NapCat bypass 总开关"
-                          hint="关闭后不写入 NapCat bypass 配置。"
+                          hint="关闭后不写入 NapCat bypass 配置"
                         >
                           <label className="protocol-account-workspace__check">
                             <input
@@ -1604,7 +1604,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                       <>
                         <SettingsFormField
                           label="Runtime 模式"
-                          hint="新建，或挂载到已有 Runtime。"
+                          hint="新建，或挂载到已有 Runtime"
                         >
                           <Select
                             value={runtimeMode}
@@ -1624,7 +1624,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                         {runtimeMode === "new" ? (
                           <SettingsFormField
                             label="SnowLuma Docker 镜像"
-                            hint="留空时使用服务端默认镜像。"
+                            hint="留空时使用服务端默认镜像"
                           >
                             <ProtocolDockerImageSelect
                               mountUrl={mountUrl}
@@ -1658,7 +1658,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     <SettingsFormField
                       className="field--full"
                       label="WS 连接地址"
-                      hint="Bot 连接 OneBot WebSocket 的完整地址。"
+                      hint="Bot 连接 OneBot WebSocket 的完整地址"
                     >
                       <Input
                         type="text"
@@ -1668,7 +1668,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                         onChange={(e) => setWsUrl(e.target.value)}
                       />
                     </SettingsFormField>
-                    <SettingsFormField label="连接名" hint="实例列表里显示的连接标识。">
+                    <SettingsFormField label="连接名" hint="实例列表里显示的连接标识">
                       <Input
                         type="text"
                         autoComplete="off"
@@ -1678,7 +1678,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     </SettingsFormField>
                     <SettingsFormField
                       label="WS Token"
-                      hint="须与协议端鉴权配置一致。"
+                      hint="须与协议端鉴权配置一致"
                       secret
                     >
                       <Input
@@ -1710,7 +1710,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
       <ConsoleDeleteConfirmModal
         open={deleteModalOpen}
         title="删除账号"
-        subtitle="删除协议端账号；数据目录是否保留取决于 Bot 配置，无法撤销。"
+        subtitle="删除协议端账号；数据目录是否保留取决于 Bot 配置，无法撤销"
         items={[{ key: accountId, label: `${pageTitle || accountId} · ${account?.qq ?? accountId}` }]}
         warnings={deleteModalWarnings}
         busy={deleteBusy}

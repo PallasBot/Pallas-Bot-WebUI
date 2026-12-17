@@ -100,7 +100,7 @@ export function IntentPreviewBox() {
   return (
     <div className="space-y-2 rounded-[var(--radius-control,8px)] border p-3">
       <div className="text-sm font-medium">工具匹配预览</div>
-      <p className="text-xs text-muted-foreground">预览只显示匹配结果，不会授权或执行工具。</p>
+      <p className="text-xs text-muted-foreground">预览只显示匹配结果，不会授权或执行工具</p>
       <div className="flex flex-col gap-2 min-[561px]:flex-row min-[561px]:items-center">
         <Input
           value={text}
@@ -239,8 +239,8 @@ function ToolOverrideEditor({
         </div>
         <p className="text-[11px] leading-relaxed text-muted-foreground">
           {visibility === "deferred"
-            ? "平时不把这个工具交给模型；用户说到上方触发说法，或模型主动找工具后，才会带上。"
-            : "话题与该工具所属领域相关时就会带上，方便常用能力；工具很多时更占上下文。"}
+            ? "平时不把这个工具交给模型；用户说到上方触发说法，或模型主动找工具后，才会带上"
+            : "话题与该工具所属领域相关时就会带上，方便常用能力；工具很多时更占上下文"}
         </p>
       </div>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
@@ -279,8 +279,8 @@ export default function LlmToolsTable({
           ) : null}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">实际调用取决于对话内容、权限和确认规则。</p>
-      {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源还没有注册工具。</p>}
+      <p className="text-xs text-muted-foreground">实际调用取决于对话内容、权限和确认规则</p>
+      {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源还没有注册工具</p>}
 
       <ul className="hidden max-[560px]:flex max-[560px]:flex-col max-[560px]:gap-2.5" aria-label="工具列表">
         {rows.map((row) => (

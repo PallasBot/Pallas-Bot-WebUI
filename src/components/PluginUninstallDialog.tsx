@@ -126,13 +126,13 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
       );
       if (!mountedRef.current || controller.signal.aborted) return;
       const out = (payload.result ?? {}) as { message?: string; needs_restart?: boolean };
-      setResultMsg(out.message || payload.message || "已卸载。");
+      setResultMsg(out.message || payload.message || "已卸载");
       setNeedsRestart(Boolean(out.needs_restart));
       setFinished(true);
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
-        setError("操作仍在进行，可稍后在插件列表查看结果。");
+        setError("操作仍在进行，可稍后在插件列表查看结果");
       } else {
         setError(e instanceof InstallJobFailedError ? e.message : axiosErrorDetail(e));
       }
@@ -164,7 +164,7 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
           <AlertDialogHeader>
             <AlertDialogTitle id="plugin-uninstall-dialog-title">{requireName ? "删除" : "卸载"}插件「{displayTitle}」</AlertDialogTitle>
             <AlertDialogDescription>
-              将{targetText}。此操作不可撤销，卸载后需重启 Bot 才能从内存移除。
+              将{targetText}；此操作不可撤销，卸载后需重启 Bot 才能从内存移除
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -196,8 +196,8 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
             <div className="space-y-3">
               <p className="alert alert--err m-0">
                 {requireName
-                  ? `删除会${targetText}。请确认后输入插件名以继续。`
-                  : `卸载会${targetText}。此操作不可撤销，确认后执行。`}
+                  ? `删除会${targetText}；请确认后输入插件名以继续`
+                  : `卸载会${targetText}；此操作不可撤销，确认后执行`}
               </p>
               {requireName ? (
                 <label className="block space-y-1.5">

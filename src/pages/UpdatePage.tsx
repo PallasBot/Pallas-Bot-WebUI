@@ -206,16 +206,16 @@ function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateA
         tone: partial ? "warn" : "ok",
         occurredAt: partial ? Date.now() : undefined,
         text: partial
-          ? `部分更新成功${names ? `：${names}` : ""}。请查看各项目的更新结果。`
+          ? `部分更新成功${names ? `：${names}` : ""}；请查看各项目的更新结果`
           : (names ? `已更新：${names}` : done.message || "已自动更新"),
       },
       reload: updated.some(([kind]) => ["webui", "bot", "plugins"].includes(kind)),
     };
   }
-  if (state === "up_to_date") return { result: { tone: "ok", text: done.message || "本轮没有可应用的更新。" }, reload: false };
-  if (state === "skipped") return { result: { tone: "warn", text: done.message || "本轮已跳过：更新未开启或当前不可用。" }, reload: false };
+  if (state === "up_to_date") return { result: { tone: "ok", text: done.message || "本轮没有可应用的更新" }, reload: false };
+  if (state === "skipped") return { result: { tone: "warn", text: done.message || "本轮已跳过：更新未开启或当前不可用" }, reload: false };
   return {
-    result: { tone: "err", text: tick?.error || done.result?.last_error || done.message || "自动更新失败，请重试。", occurredAt: Date.now() },
+    result: { tone: "err", text: tick?.error || done.result?.last_error || done.message || "自动更新失败，请重试", occurredAt: Date.now() },
     reload: false,
   };
 }
@@ -404,19 +404,19 @@ export default function UpdatePage() {
   const webReleaseNotesSummary = releaseNotesFoldSummary(web?.current_tag, web?.latest_tag, web?.has_update);
   const botReleaseNotesSummary = releaseNotesFoldSummary(bot?.current_tag, bot?.latest_tag, bot?.has_update);
 
-  const webCallout = web?.has_update ? "更新完成后页面会自动刷新，不需要重启 Bot。" : null;
+  const webCallout = web?.has_update ? "更新完成后页面会自动刷新，不需要重启 Bot" : null;
   const botCallout = useMemo((): { kind: "warn" | "info"; text: string } | null => {
     if (!bot) return null;
     if (bot.deployment_mode === "docker") {
       return {
         kind: "warn",
-        text: "控制台更新只覆盖当前容器，docker compose restart 后仍保留；重建容器会恢复为镜像版本。",
+        text: "控制台更新只覆盖当前容器，docker compose restart 后仍保留；重建容器会恢复为镜像版本",
       };
     }
     if (bot.deployment_mode === "release_tag_dirty") {
       return {
         kind: "warn",
-        text: `更新前会自动 stash ${bot.dirty_file_count ?? 0} 项本地改动；冲突时需 git stash pop。建议插件放 local/plugins/。`,
+        text: `更新前会自动 stash ${bot.dirty_file_count ?? 0} 项本地改动；冲突时需 git stash pop；建议插件放 local/plugins/`,
       };
     }
     return null;
@@ -589,10 +589,10 @@ export default function UpdatePage() {
       } catch (e) {
         if (cancelled || e instanceof InstallJobStreamCancelledError) return;
         if (e instanceof InstallJobStreamInterruptedError) {
-          setApplyHint("暂时无法读取进度；更新可能仍在后台进行。重新进入本页可恢复查看。");
+          setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
           return;
         }
-        const detail = (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试。";
+        const detail = (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试";
         if (kind === "web") setWebActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else {
@@ -718,7 +718,7 @@ export default function UpdatePage() {
   async function saveGithubToken() {
     const next = ghTokenInput.trim();
     if (!next) {
-      setGhTokenErr("请输入新令牌，或使用下方「清除」移除已保存的令牌。");
+      setGhTokenErr("请输入新令牌，或使用下方「清除」移除已保存的令牌");
       return;
     }
     setGhTokenBusy(true);
@@ -812,8 +812,8 @@ export default function UpdatePage() {
     if (!autoReady || autoBusy || busy || !autoTargets.length) return;
     if (!(await confirm({
       title: "立即检查并应用更新",
-      subtitle: `检查这些已开启的项目：${autoTargets.join("、")}。发现可用更新时会立即应用。`,
-      warnings: autoDraft.bot_enabled || autoDraft.plugins_enabled ? ["更新 Bot 或插件后，Bot 可能重启，连接会短暂中断。"] : undefined,
+      subtitle: `检查这些已开启的项目：${autoTargets.join("、")}；发现可用更新时会立即应用`,
+      warnings: autoDraft.bot_enabled || autoDraft.plugins_enabled ? ["更新 Bot 或插件后，Bot 可能重启，连接会短暂中断"] : undefined,
       confirmLabel: "检查并应用",
       confirmVariant: "default",
     })) || !mountedRef.current) return;
@@ -852,11 +852,11 @@ export default function UpdatePage() {
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
-        setApplyHint("暂时无法读取进度；更新可能仍在后台进行。重新进入本页可恢复查看。");
+        setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
         return;
       }
       const detail = e == null ? "" : axiosErrorDetail(e);
-      setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试。", occurredAt: Date.now() });
+      setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试", occurredAt: Date.now() });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -897,7 +897,7 @@ export default function UpdatePage() {
     if (
       !(await confirm({
         title: "更新 WebUI",
-        subtitle: `将 WebUI 更新到 ${web.latest_tag}？完成后控制台页面会刷新，不会重启 Bot。`,
+        subtitle: `将 WebUI 更新到 ${web.latest_tag}？完成后控制台页面会刷新，不会重启 Bot`,
         confirmLabel: "更新",
         confirmVariant: "default",
       }))
@@ -929,11 +929,11 @@ export default function UpdatePage() {
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
-        setApplyHint("暂时无法读取进度；更新可能仍在后台进行。重新进入本页可恢复查看。");
+        setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
         return;
       }
       const detail = e == null ? "" : axiosErrorDetail(e);
-      setWebActionResult({ tone: "err", text: detail || "WebUI 更新失败，请重试。", occurredAt: Date.now() });
+      setWebActionResult({ tone: "err", text: detail || "WebUI 更新失败，请重试", occurredAt: Date.now() });
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -967,7 +967,7 @@ export default function UpdatePage() {
       }, { kind: "bot" }, watcher.signal);
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyPercent(100);
-      setMsg(done.result?.message || done.message || (opts.restart ? "已触发更新与重启。" : "已触发。"));
+      setMsg(done.result?.message || done.message || (opts.restart ? "已触发更新与重启" : "已触发"));
       const tagHint = String(done.result?.tag || opts.ref || bot?.latest_tag || "").trim();
       if (tagHint && readPrefs().showUpdateChangelog) {
         if (opts.restart) writePendingChangelog({ kind: "bot", tag: tagHint });
@@ -1085,7 +1085,7 @@ export default function UpdatePage() {
         }
       />
 
-      {q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本。请检查网络或镜像源后重试。</p> : null}
+      {q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
       <div className="update-page__panels">
         <Card id="console-update-webui" className={UPDATE_PANEL}>
           <CardHeader className={UPDATE_PANEL_HD}>
@@ -1150,7 +1150,6 @@ export default function UpdatePage() {
                   <a className="update-page__link" href={webReleaseHref} target="_blank" rel="noopener noreferrer">
                     发布页面
                   </a>
-                  。
                 </p>
               )}
             </details>
@@ -1238,7 +1237,7 @@ export default function UpdatePage() {
                   </li>
                 </ol>
                 <p className="muted update-page__docker-foot">
-                  以上操作会重建容器，并清除控制台安装的 Bot 覆盖版本；数据与配置卷不受影响。
+                  以上操作会重建容器，并清除控制台安装的 Bot 覆盖版本；数据与配置卷不受影响
                 </p>
               </section>
             ) : null}
@@ -1256,7 +1255,6 @@ export default function UpdatePage() {
                   <a className="update-page__link" href={botReleaseHref} target="_blank" rel="noopener noreferrer">
                     发布页面
                   </a>
-                  。
                 </p>
               )}
             </details>
@@ -1278,7 +1276,7 @@ export default function UpdatePage() {
 
             {bot?.has_update ? (
               <p className="update-page__release-foot muted">
-                配置与数据请放在 <code>config/pallas.toml</code>、<code>data/</code>，避免改主仓 <code>src/</code>。
+                配置与数据请放在 <code>config/pallas.toml</code>、<code>data/</code>，避免改主仓 <code>src/</code>
               </p>
             ) : null}
           </CardContent>
@@ -1308,7 +1306,7 @@ export default function UpdatePage() {
             {aiInstallQ.data?.update_check_error ? (
               <p className="update-page__release-foot muted">检查失败：{aiInstallQ.data.update_check_error}</p>
             ) : aiRuntime.state === "update_available" ? (
-              <p className="update-page__release-foot muted">更新会在媒体配置页执行，并重新运行依赖安装与运行时启动流程。</p>
+              <p className="update-page__release-foot muted">更新会在媒体配置页执行，并重新运行依赖安装与运行时启动流程</p>
             ) : null}
           </CardContent>
         </Card>
@@ -1321,7 +1319,7 @@ export default function UpdatePage() {
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
             <div className="update-page__auto" id="console-update-webui-auto">
-              {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置。重新加载后再修改。" : "正在读取自动更新设置…"}</p> : null}
+              {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置；重新加载后再修改" : "正在读取自动更新设置…"}</p> : null}
               <section className="update-page__auto-section" aria-labelledby="update-auto-targets">
                 <ConfigSectionHeading id="update-auto-targets" title="更新项目"
                   description="仅开启的项目会自动更新"
@@ -1330,7 +1328,7 @@ export default function UpdatePage() {
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">控制台 WebUI</div>
-                    <p className="update-page__auto-desc muted">更新控制台资源，不重启 Bot。</p>
+                    <p className="update-page__auto-desc muted">更新控制台资源，不重启 Bot</p>
                     {targetStatus.webui ? <p className="muted update-page__auto-status">{targetStatus.webui}</p> : null}
                   </div>
                   <ConsoleSwitch
@@ -1348,7 +1346,7 @@ export default function UpdatePage() {
                       {botTrack === "branch"
                         ? "分支更新：可拉取所选分支并重启 Bot"
                         : "正式版更新：仅无本地改动的正式版安装可自动更新并重启"}
-                      {autoQ.data?.bot?.auto_apply_eligible === false ? "。本机不会自动应用。" : "。"}
+                      {autoQ.data?.bot?.auto_apply_eligible === false ? "；本机不会自动应用" : ""}
                     </p>
                     {targetStatus.bot ? <p className="muted update-page__auto-status">{targetStatus.bot}</p> : null}
                   </div>
@@ -1364,7 +1362,7 @@ export default function UpdatePage() {
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">已安装插件</div>
                     <p className="update-page__auto-desc muted">
-                      更新已安装的官方扩展和社区插件，完成后可能重启 Bot。
+                      更新已安装的官方扩展和社区插件，完成后可能重启 Bot
                     </p>
                     {targetStatus.plugins ? <p className="muted update-page__auto-status">{targetStatus.plugins}</p> : null}
                   </div>
@@ -1487,7 +1485,7 @@ export default function UpdatePage() {
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">通知超级管理员</div>
                     <p className="update-page__auto-desc muted">
-                      自动更新成功后发送私聊；失败时不发送。
+                      自动更新成功后发送私聊；失败时不发送
                     </p>
                   </div>
                   <ConsoleSwitch
@@ -1534,7 +1532,7 @@ export default function UpdatePage() {
                     />
                   </ChromeField>
                   <p className="muted update-page__auto-desc">
-                    指定的 Bot 不在线时，本次通知会跳过。
+                    指定的 Bot 不在线时，本次通知会跳过
                   </p>
                 </div>
               </div>
@@ -1542,7 +1540,7 @@ export default function UpdatePage() {
                 </section>
               </div>
               <div className="update-page__auto-status-row" aria-label="执行自动更新">
-                <span className="muted update-page__auto-status">{autoReady && !autoTargets.length ? "开启至少一个项目后，可立即检查并应用。" : formatAutoStatus(autoQ.data)}</span>
+                <span className="muted update-page__auto-status">{autoReady && !autoTargets.length ? "开启至少一个项目后，可立即检查并应用" : formatAutoStatus(autoQ.data)}</span>
                 <Button
                   type="button"
                   variant="secondary"
@@ -1578,7 +1576,7 @@ export default function UpdatePage() {
         </summary>
         <div className="update-page__gh-fold-body muted update-page__bd">
           <p>
-            可选，用于检查和下载 GitHub 发布的版本。
+            可选，用于检查和下载 GitHub 发布的版本
           </p>
           <div className="update-page__gh-row">
             <UiInput
@@ -1633,7 +1631,7 @@ export default function UpdatePage() {
               {changelog?.kind === "bot" ? "Bot" : "WebUI"} CHANGELOG
               {changelog?.tag ? ` · ${changelog.tag}` : ""}
             </DialogTitle>
-            <DialogDescription>查看仓库维护的版本变更记录。</DialogDescription>
+            <DialogDescription>查看仓库维护的版本变更记录</DialogDescription>
           </DialogHeader>
           <div className="update-page__changelog-body min-h-0 flex-1 overflow-auto px-4 py-3">
             {changelog?.loading ? (
@@ -1663,7 +1661,6 @@ export default function UpdatePage() {
                     </a>
                   </>
                 ) : null}
-                。
               </p>
             )}
           </div>

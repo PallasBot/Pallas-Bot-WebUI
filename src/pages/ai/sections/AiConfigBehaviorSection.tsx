@@ -73,7 +73,7 @@ export default function AiConfigBehaviorSection() {
   const debugMut = useMutation({
     mutationFn: async (mode: "fetch" | "replay" | "run") => {
       const id = requestId.trim();
-      if (!id) throw new Error("请填写请求 ID。");
+      if (!id) throw new Error("请填写请求 ID");
       if (mode === "fetch") return fetchLlmRuntimeDebug(id);
       if (mode === "replay") return fetchLlmRuntimeReplay(id);
       return postLlmRuntimeReplayRun(id);
@@ -150,7 +150,7 @@ export default function AiConfigBehaviorSection() {
           <section aria-label="语义风格" className="space-y-2 rounded-pallas-md border p-3">
             <h3 className="text-sm font-medium">群表达已迁移</h3>
             <p className="text-sm text-muted-foreground">
-              群画像与语义样例请在 AI 治理中维护。
+              群画像与语义样例请在 AI 治理中维护
             </p>
             <Button asChild size="sm" variant="outline">
               <Link to="/ai/learning">前往学习</Link>

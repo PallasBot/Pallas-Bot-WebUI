@@ -91,12 +91,12 @@ export default function ProviderWorkspaceDirectory({
                 );
               })}
             </ul>
-            {!entries.length ? <p role="status" className="text-xs text-muted-foreground">没有匹配的提供方。</p> : null}
+            {!entries.length ? <p role="status" className="text-xs text-muted-foreground">没有匹配的提供方</p> : null}
           </CardContent>
         </>
       ) : (
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-sm text-muted-foreground">添加提供方后，就可以登记模型并分配给任务。</p>
+          <p className="text-sm text-muted-foreground">添加提供方后，就可以登记模型并分配给任务</p>
           <Button type="button" icon={Plus} disabled={busy} onClick={onAdd}>添加提供方</Button>
         </CardContent>
       )}

@@ -404,7 +404,7 @@ export default function AiHistoryPage() {
     },
     onSuccess: async () => {
       setInjectDraft("");
-      notifyOk("已注入上下文消息。");
+      notifyOk("已注入上下文消息");
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["llm-history-session"] }),
         qc.invalidateQueries({ queryKey: ["llm-history-sessions"] }),
@@ -425,7 +425,7 @@ export default function AiHistoryPage() {
       });
     },
     onSuccess: async () => {
-      notifyOk("已清空会话上下文。");
+      notifyOk("已清空会话上下文");
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["llm-history-session"] }),
         qc.invalidateQueries({ queryKey: ["llm-history-sessions"] }),
@@ -580,7 +580,7 @@ export default function AiHistoryPage() {
         loading={detailQ.isLoading}
         error={detailQ.error}
         empty={!sessionTurnRows.length}
-        emptyText="暂无对话记录。"
+        emptyText="暂无对话记录"
       >
         <ol className="mx-auto w-full max-w-[54rem] space-y-3" aria-label="对话消息">
           {sessionTurnRows.map((row, index) => {
@@ -678,7 +678,7 @@ export default function AiHistoryPage() {
       <div className="space-y-3">
         <div className="rounded-pallas-lg border bg-pallas-muted/30 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
           <p>
-            添加标签、评价或排除出学习；改动自动保存。
+            添加标签、评价或排除出学习；改动自动保存
           </p>
           <Button
             size="sm"
@@ -695,7 +695,7 @@ export default function AiHistoryPage() {
           loading={detailQ.isLoading}
           error={detailQ.error}
           empty={!sessionBehaviorRuns.length}
-          emptyText="暂无可评价的回复。"
+          emptyText="暂无可评价的回复"
         >
           <div className="space-y-2">
             {sessionBehaviorRuns.map((run) => (
@@ -710,7 +710,7 @@ export default function AiHistoryPage() {
                     <p className="mt-1 whitespace-pre-wrap break-words">{run.user_text}</p>
                   </details>
                 ) : null}
-                <p className="mt-1 whitespace-pre-wrap break-words">{run.reply_text || "这次没有记录到回复。"}</p>
+                <p className="mt-1 whitespace-pre-wrap break-words">{run.reply_text || "这次没有记录到回复"}</p>
                 <BehaviorAnnotateControls
                   run={run}
                   busy={Boolean(annotateBusy[run.request_id])}
@@ -779,7 +779,7 @@ export default function AiHistoryPage() {
                   <MessageSquare className="size-6 text-muted-foreground" aria-hidden />
                   <p className="text-sm font-medium">{hasListFilters ? "没有匹配的会话" : "当前范围没有会话"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {hasListFilters ? "只搜索已加载的最近会话。" : "可以切换账号，再查看其他会话。"}
+                    {hasListFilters ? "只搜索已加载的最近会话" : "可以切换账号，再查看其他会话"}
                   </p>
                   {hasListFilters ? (
                     <Button type="button" size="sm" variant="ghost" onClick={() => { setListQuery(""); setChatKind("all"); }}>清除筛选</Button>
@@ -917,7 +917,7 @@ export default function AiHistoryPage() {
                 </div>
                 {detailTab === "turns" ? (
                   <div id="ai-session-context-maintenance" hidden={!maintenanceOpen} className="shrink-0 space-y-2 border-t px-3 py-2.5 sm:px-4">
-                    <p className="text-xs text-muted-foreground">只影响模型读取的上下文，不会发送群聊或私聊消息。</p>
+                    <p className="text-xs text-muted-foreground">只影响模型读取的上下文，不会发送群聊或私聊消息</p>
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <Input
                         value={injectDraft}
@@ -976,7 +976,7 @@ export default function AiHistoryPage() {
               <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
                 <MessageSquare className="size-8 opacity-65" aria-hidden />
                 <p className="text-sm font-medium text-foreground">选择一条会话</p>
-                <p className="text-xs">从左侧列表选择，查看对话和回复评价。</p>
+                <p className="text-xs">从左侧列表选择，查看对话和回复评价</p>
               </div>
             </>
           )}
@@ -993,7 +993,7 @@ export default function AiHistoryPage() {
           <DialogHeader className="border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left">
             <DialogTitle>行为规则（进阶）</DialogTitle>
             <DialogDescription className="text-left">
-              配置特定场景的回复动作；日常维护可在「评价」中打标签。
+              配置特定场景的回复动作；日常维护可在「评价」中打标签
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
@@ -1085,7 +1085,7 @@ export default function AiHistoryPage() {
               loading={patternsQ.isLoading}
               error={patternsQ.error}
               empty={!patternsQ.data?.items?.length}
-              emptyText="暂无行为规则。"
+              emptyText="暂无行为规则"
             >
               <div className="max-h-[14rem] space-y-1 overflow-y-auto text-sm">
                 {(patternsQ.data?.items || []).map((item) => (

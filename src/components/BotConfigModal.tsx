@@ -237,7 +237,7 @@ export default function BotConfigModal({
   async function saveBotConfig() {
     if (account == null || !draft || saveBusy) return;
     if (isInit && !draft.admins.length) {
-      setSaveErr("请至少添加一名号主 QQ。");
+      setSaveErr("请至少添加一名号主 QQ");
       return;
     }
     setSaveBusy(true);
@@ -303,8 +303,8 @@ export default function BotConfigModal({
               </p>
               <DialogDescription className="sr-only">
                 {isInit
-                  ? "首次写入数据库配置；请至少添加一名号主 QQ。"
-                  : "编辑 Bot 数据库配置。"}
+                  ? "首次写入数据库配置；请至少添加一名号主 QQ"
+                  : "编辑 Bot 数据库配置"}
               </DialogDescription>
             </div>
           </div>
@@ -316,7 +316,7 @@ export default function BotConfigModal({
               {saveErr ? <p className="alert alert--err mb-0">{saveErr}</p> : null}
               {isInit ? (
                 <p className="bot-config-dialog__init-note muted">
-                  首次写入数据库配置，至少添加一名号主 QQ。
+                  首次写入数据库配置，至少添加一名号主 QQ
                 </p>
               ) : null}
 
@@ -325,25 +325,25 @@ export default function BotConfigModal({
                 <div className="bot-config-edit__grid bot-config-edit__grid--pair bot-config-edit__grid--switches">
                   <BoolSwitchField
                     label="安全模式"
-                    hint="发送失败时直接 ban 掉这句话。"
+                    hint="发送失败时直接 ban 掉这句话"
                     checked={draft.security}
                     onChange={(v) => setDraftBool("security", v)}
                   />
                   <BoolSwitchField
                     label="自动同意好友"
-                    hint="自动通过好友申请。"
+                    hint="自动通过好友申请"
                     checked={draft.auto_accept_friend}
                     onChange={(v) => setDraftBool("auto_accept_friend", v)}
                   />
                   <BoolSwitchField
                     label="自动同意入群"
-                    hint="自动通过入群邀请或加群申请。"
+                    hint="自动通过入群邀请或加群申请"
                     checked={draft.auto_accept_group}
                     onChange={(v) => setDraftBool("auto_accept_group", v)}
                   />
                   <BoolSwitchField
                     label="社区名册公开"
-                    hint="关闭后不上报社区名册。"
+                    hint="关闭后不上报社区名册"
                     checked={draft.community_roster_show_qq}
                     onChange={(v) => setDraftBool("community_roster_show_qq", v)}
                   />
@@ -355,13 +355,13 @@ export default function BotConfigModal({
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField
                     label="管理员 QQ"
-                    hint="初始化时至少添加一名号主。"
+                    hint="初始化时至少添加一名号主"
                   >
                     <IdChipsInput
                       value={draft.admins}
                       onChange={(admins) => setDraft({ ...draft, admins })}
                       placeholder="QQ 号"
-                      emptyText="尚未添加管理员。"
+                      emptyText="尚未添加管理员"
                     />
                   </SettingsFormField>
                 </div>
@@ -372,7 +372,7 @@ export default function BotConfigModal({
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField
                     label="四轴气质"
-                    hint="范围 -1 到 1，最多 2 个非零轴；恢复自动后按账号派生。"
+                    hint="范围 -1 到 1，最多 2 个非零轴；恢复自动后按账号派生"
                   >
                     <div className="bot-config-persona-axes" role="group" aria-label="账号稳定气质四轴">
                       {ACCOUNT_PERSONA_AXIS_META.map((meta) => {
@@ -426,7 +426,7 @@ export default function BotConfigModal({
                   <div className="bot-config-edit__grid bot-config-edit__grid--pair">
                     <SettingsFormField
                       label="处事方式"
-                      hint="遇到提问、吐槽或求助时通常怎么接住和判断。"
+                      hint="遇到提问、吐槽或求助时通常怎么接住和判断"
                     >
                       <Input
                         value={draft.disposition.approach}
@@ -437,7 +437,7 @@ export default function BotConfigModal({
                     </SettingsFormField>
                     <SettingsFormField
                       label="主动程度"
-                      hint="何时主动补问、追进度或提醒；留空自然判断。"
+                      hint="何时主动补问、追进度或提醒；留空自然判断"
                     >
                       <Input
                         value={draft.disposition.initiative}
@@ -448,7 +448,7 @@ export default function BotConfigModal({
                     </SettingsFormField>
                     <SettingsFormField
                       label="分歧处理"
-                      hint="遇到不同意见时的表达方式，不填则不额外限制。"
+                      hint="遇到不同意见时的表达方式，不填则不额外限制"
                     >
                       <Input
                         value={draft.disposition.conflict}
@@ -459,7 +459,7 @@ export default function BotConfigModal({
                     </SettingsFormField>
                   </div>
                   <div className="bot-config-edit__grid bot-config-edit__grid--pair">
-                    <SettingsFormField label="偏好" hint="一行一项，最多保留 4 项。">
+                    <SettingsFormField label="偏好" hint="一行一项，最多保留 4 项">
                       <Textarea
                         className="min-h-[84px]"
                         value={draft.disposition.do}
@@ -468,7 +468,7 @@ export default function BotConfigModal({
                         aria-label="处事偏好"
                       />
                     </SettingsFormField>
-                    <SettingsFormField label="避免" hint="一行一项，最多保留 4 项。">
+                    <SettingsFormField label="避免" hint="一行一项，最多保留 4 项">
                       <Textarea
                         className="min-h-[84px]"
                         value={draft.disposition.dont}
@@ -480,7 +480,7 @@ export default function BotConfigModal({
                   </div>
                   <SettingsFormField
                     label="表达基调"
-                    hint="最多 2 项；清空恢复自动派生。"
+                    hint="最多 2 项；清空恢复自动派生"
                   >
                     <div className="bot-config-seed-tiles" role="group" aria-label="表达基调偏好">
                       {PERSONA_SEED_PREF_OPTIONS.map((opt) => {
@@ -520,10 +520,10 @@ export default function BotConfigModal({
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField
                     label="禁用插件"
-                    hint="勾选后该插件对此账号禁用。"
+                    hint="勾选后该插件对此账号禁用"
                   >
                     {!pluginPickList.length ? (
-                      <p className="bot-config-edit__empty muted">无插件清单，无法勾选禁用项。</p>
+                      <p className="bot-config-edit__empty muted">无插件清单，无法勾选禁用项</p>
                     ) : (
                       <div className="plugin-check-grid plugin-check-grid--bot-modal">
                         {pluginPickList.map((p) => (

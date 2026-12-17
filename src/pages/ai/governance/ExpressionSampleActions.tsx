@@ -124,7 +124,7 @@ export function useExpressionSampleActions(getFallbackFocus?: () => HTMLElement 
           <DialogHeader>
             <DialogTitle>编辑表达样本</DialogTitle>
             <DialogDescription>
-              群 {editing?.scope.groupId} · 修改后会更新本群表达画像。
+              群 {editing?.scope.groupId} · 修改后会更新本群表达画像
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -178,7 +178,7 @@ export function useExpressionSampleActions(getFallbackFocus?: () => HTMLElement 
           <AlertDialogHeader>
             <AlertDialogTitle>删除表达样本</AlertDialogTitle>
             <AlertDialogDescription className="break-words">
-              将从群 {deleteTarget?.scope.groupId} 删除样本「{deleteTarget?.item.trigger_text}」→「{deleteTarget?.item.reply_text}」，并重建该群表达画像。此操作不能恢复。
+              将从群 {deleteTarget?.scope.groupId} 删除样本「{deleteTarget?.item.trigger_text}」→「{deleteTarget?.item.reply_text}」，并重建该群表达画像；此操作不能恢复
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

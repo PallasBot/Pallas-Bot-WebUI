@@ -124,7 +124,7 @@ function PluginConfigElsewhereHint({
       请到{" "}
       <Link to={`/plugins/${encodeURIComponent(pluginName)}`}>{`插件配置 · ${label}`}</Link>
       {" "}
-      设置。
+      设置
     </p>
   );
 }
@@ -132,12 +132,12 @@ function PluginConfigElsewhereHint({
 const INSTALL_SWITCHES = [
   {
     label: "使用 GPU",
-    hint: "为唱歌和语音合成安装支持 NVIDIA GPU 的 PyTorch，不影响 Ollama。",
+    hint: "为唱歌和语音合成安装支持 NVIDIA GPU 的 PyTorch，不影响 Ollama",
     key: "useGpu" as const,
   },
   {
     label: "安装后不启动",
-    hint: "装完后不自动启动，需再点「启动」。",
+    hint: "装完后不自动启动，需再点「启动」",
     key: "noStart" as const,
   },
 ] as const;
@@ -1018,7 +1018,7 @@ export default function AiConfigMediaSection() {
   const dockerOrRemoteHint =
     (installQ.data?.docker_hint || "").trim()
     || (inDocker || runtimeLayout === "docker" || runtimeLayout === "remote"
-      ? "当前部署不支持在这里安装或启停。请在宿主机通过 Docker Compose 或源码管理服务，本页仍可配置和测试连接。"
+      ? "当前部署不支持在这里安装或启停；请在宿主机通过 Docker Compose 或源码管理服务，本页仍可配置和测试连接"
       : "");
   const aiRootPath = String(runtimeQ.data?.ai_root || installQ.data?.ai_root || "").trim();
   const singModelsRel = "resource/sing/models/<音色名>/";
@@ -1030,7 +1030,7 @@ export default function AiConfigMediaSection() {
     if (contentPanel === "assets") {
       return (
         <>
-          <span>下方清单是官方打包权重（可一键下载）。</span>
+          <span>下方清单是官方打包权重（可一键下载）</span>
           <span>
             自备唱歌音色请放到媒体服务安装目录下的
             {" "}
@@ -1043,7 +1043,7 @@ export default function AiConfigMediaSection() {
             <code className="font-mono">.pt</code>
             /
             <code className="font-mono">.pth</code>
-            后到「唱歌」页刷新。
+            后到「唱歌」页刷新
           </span>
           {singModelsAbs ? (
             <span className="break-all font-mono text-[11px]">{singModelsAbs}</span>
@@ -1057,7 +1057,7 @@ export default function AiConfigMediaSection() {
           <span>
             需安装官方扩展「牛牛唱歌」（
             <Link to="/plugin-store">插件商店</Link>
-            中的 pallas-plugin-ai-media）。
+            中的 pallas-plugin-ai-media）
           </span>
           <span>
             自备音色：在媒体服务安装目录下新建
@@ -1066,12 +1066,12 @@ export default function AiConfigMediaSection() {
             ，目录名即音色 id（勿占用
             {" "}
             <code className="font-mono">pretrain</code>
-            ）。放入
+            ）；放入
             {" "}
             <code className="font-mono">.pt</code>
             /
             <code className="font-mono">.pth</code>
-            后刷新本页，再在「音频映射」指到该 id。
+            后刷新本页，再在「音频映射」指到该 id
           </span>
           {singModelsAbs ? (
             <span>
@@ -1080,7 +1080,7 @@ export default function AiConfigMediaSection() {
               <code className="break-all font-mono text-[11px]">{singModelsAbs}</code>
             </span>
           ) : (
-            <span>尚未探测到媒体服务目录时请按相对路径放置；就绪后会显示绝对路径。</span>
+            <span>尚未探测到媒体服务目录时请按相对路径放置；就绪后会显示绝对路径</span>
           )}
         </>
       );
@@ -1090,7 +1090,7 @@ export default function AiConfigMediaSection() {
         <span>
           需安装官方扩展「牛牛说」（
           <Link to="/plugin-store">插件商店</Link>
-          ）。访问密钥在「媒体服务」的连接里配置。
+          ）；访问密钥在「媒体服务」的连接里配置
         </span>
       );
     }
@@ -1101,7 +1101,7 @@ export default function AiConfigMediaSection() {
           {" "}
           <Link to="/plugin-store">插件商店</Link>
           {" "}
-          安装。
+          安装
         </span>
       );
     }
@@ -1111,8 +1111,8 @@ export default function AiConfigMediaSection() {
   async function installForFeature() {
     if (!(await confirm({
       title: "安装媒体服务",
-      subtitle: `将在本机下载并安装${useGpu ? " GPU " : " CPU "}版媒体服务及依赖，完成后自动启动。`,
-      warnings: ["需要联网和可用磁盘空间。首次安装可能需要几分钟。"],
+      subtitle: `将在本机下载并安装${useGpu ? " GPU " : " CPU "}版媒体服务及依赖，完成后自动启动`,
+      warnings: ["需要联网和可用磁盘空间；首次安装可能需要几分钟"],
       confirmLabel: "确认安装",
     }))) return;
     setNoStart(false);
@@ -1123,8 +1123,8 @@ export default function AiConfigMediaSection() {
   const runtimePrompt = (
     <div className="space-y-3">
       <ConsoleHint>
-        {awaitingRuntimeUp ? "正在等待媒体服务就绪，完成后自动显示当前功能。"
-          : dockerOrRemoteHint || "此功能需要媒体服务。服务就绪后会自动显示设置。"}
+        {awaitingRuntimeUp ? "正在等待媒体服务就绪，完成后自动显示当前功能"
+          : dockerOrRemoteHint || "此功能需要媒体服务；服务就绪后会自动显示设置"}
       </ConsoleHint>
       <div className="flex flex-wrap gap-2">
         {canManageRuntime && !canClone && <Button size="sm" icon={Play} disabled={busy || awaitingRuntimeUp}
@@ -1245,7 +1245,7 @@ export default function AiConfigMediaSection() {
                       variant={installPrimary.visible === false ? "outline" : "ghost"}
                       icon={Package}
                       disabled={busy || !canBootstrap}
-                      title="重新安装依赖，不更新源码。适合修复依赖或切换 GPU 后使用。"
+                      title="重新安装依赖，不更新源码；适合修复依赖或切换 GPU 后使用"
                       onClick={() => installMut.mutate("bootstrap")}
                     >
                       仅重装依赖
@@ -1255,14 +1255,14 @@ export default function AiConfigMediaSection() {
               </>
             ) : (
               <pre className="whitespace-pre-wrap rounded-[var(--radius-control,8px)] border bg-pallas-muted/30 p-3 text-[11px] leading-relaxed text-muted-foreground">
-                {dockerOrRemoteHint || "当前无法在此安装或启停，请改用连接配置。"}
+                {dockerOrRemoteHint || "当前无法在此安装或启停，请改用连接配置"}
               </pre>
             )}
           </PluginConfigFormSection>
 
           <PluginConfigFormSection
             title="回调（AI → Bot）"
-            subtitle="媒体完成后回调 Bot，端口需与 Bot 一致（默认 8088）。"
+            subtitle="媒体完成后回调 Bot，端口需与 Bot 一致（默认 8088）"
             bodyClassName="!grid-cols-1 gap-3"
           >
             {(() => {
@@ -1322,7 +1322,7 @@ export default function AiConfigMediaSection() {
                   {callbackAdvancedOpen ? (
                     <div className="space-y-3 rounded-[var(--radius-control,8px)] border p-3">
                       <p className="text-[11px] leading-snug text-muted-foreground">
-                        Docker / 跨机时把 Host 改成 Bot 容器名或可达地址；保存后会重启 media worker。
+                        Docker / 跨机时把 Host 改成 Bot 容器名或可达地址；保存后会重启 media worker
                       </p>
                       <div className="grid gap-3 sm:grid-cols-2">
                         <AiConfigField label="CALLBACK_HOST" description="AI 回调 Bot 的主机名">
@@ -1365,7 +1365,7 @@ export default function AiConfigMediaSection() {
                   ) : null}
                   {!hasCallback ? null : !cb?.can_edit ? (
                     <p className="text-xs text-muted-foreground">
-                      当前无法在此改回调（无本地 Runtime 时请改 compose / 远端 .env）。
+                      当前无法在此改回调（无本地 Runtime 时请改 compose / 远端 .env）
                     </p>
                   ) : null}
                 </>
@@ -1377,8 +1377,8 @@ export default function AiConfigMediaSection() {
             title="连接"
             subtitle={
               localInstallUi
-                ? "配置并测试 Bot 与媒体推理服务的连接。"
-                : "配置并测试 Bot 与媒体推理服务的连接（Docker 环境通常为 http://pallasbot-ai:9099）。"
+                ? "配置并测试 Bot 与媒体推理服务的连接"
+                : "配置并测试 Bot 与媒体推理服务的连接（Docker 环境通常为 http://pallasbot-ai:9099）"
             }
             bodyClassName="!grid-cols-1 gap-3"
           >
@@ -1391,7 +1391,7 @@ export default function AiConfigMediaSection() {
               </AiConfigField>
               <AiConfigField
                 label="Bearer Token"
-                description="须与 AI 侧 PALLAS_AI_API_TOKEN 一致。"
+                description="须与 AI 侧 PALLAS_AI_API_TOKEN 一致"
                 className="md:col-span-2"
               >
                 <Input
@@ -1421,7 +1421,7 @@ export default function AiConfigMediaSection() {
         <div className="space-y-4">
           <PluginConfigFormSection
             title="就绪状态"
-            subtitle="模型与素材就绪状态。"
+            subtitle="模型与素材就绪状态"
             bodyClassName="!grid-cols-1 gap-3"
           >
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -1438,7 +1438,7 @@ export default function AiConfigMediaSection() {
 
           <PluginConfigFormSection
             title="资产清单"
-            subtitle="按项下载或删除，也可一键补齐。"
+            subtitle="按项下载或删除，也可一键补齐"
             bodyClassName="!grid-cols-1 gap-2"
           >
             {assetKeys.length ? assetKeys.map((key) => {
@@ -1480,7 +1480,7 @@ export default function AiConfigMediaSection() {
                 </div>
               );
             }) : (
-              <p className="text-sm text-muted-foreground">暂无已配置的媒体资产。</p>
+              <p className="text-sm text-muted-foreground">暂无已配置的媒体资产</p>
             )}
             <div className="flex flex-wrap gap-2 pt-1">
               <Button
@@ -1498,7 +1498,7 @@ export default function AiConfigMediaSection() {
           {assetDlActive || assetDlFailed || jobLines.length ? (
             <PluginConfigFormSection
               title="下载进度"
-              subtitle="按资产项和下载量估算。"
+              subtitle="按资产项和下载量估算"
               bodyClassName="!grid-cols-1"
               defaultOpen
             >
@@ -1531,7 +1531,7 @@ export default function AiConfigMediaSection() {
           <div className="space-y-4">
             <PluginConfigFormSection
               title="运行概况"
-              subtitle="可用音色与推理后端；可按音色覆盖全局优先级。"
+              subtitle="可用音色与推理后端；可按音色覆盖全局优先级"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="flex flex-wrap items-center gap-2">
@@ -1602,22 +1602,22 @@ export default function AiConfigMediaSection() {
                 </ul>
               ) : (
                 <p className="text-sm text-muted-foreground">
-                  尚未探测到音色。请确认已下载官方
+                  尚未探测到音色；请确认已下载官方
                   {" "}
                   <code className="font-mono text-[11px]">sing_pallas</code>
                   {" "}
-                  资产，或按标题旁说明放入自备模型。
+                  资产，或按标题旁说明放入自备模型
                 </p>
               )}
             </PluginConfigFormSection>
 
             <PluginConfigFormSection
               title="默认设置"
-              subtitle="未指定时使用默认音色和后端。"
+              subtitle="未指定时使用默认音色和后端"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="grid grid-cols-1 min-[561px]:grid-cols-2 gap-3">
-                <AiConfigField label="默认音色" description="未指定时使用的唱歌音色。">
+                <AiConfigField label="默认音色" description="未指定时使用的唱歌音色">
                   <AiOptionSelect
                     value={defaultSpeaker}
                     options={speakerOptions}
@@ -1628,7 +1628,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="全局优先推理"
-                  description="未单独指定时使用；失败会尝试其他后端。"
+                  description="未单独指定时使用；失败会尝试其他后端"
                 >
                   <AiOptionSelect
                     value={preferredBackend}
@@ -1640,7 +1640,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="歌曲缓存保留天数"
-                  description="超过天数且未受保护的音频会在每日清理时删除，保存后下次生效。"
+                  description="超过天数且未受保护的音频会在每日清理时删除，保存后下次生效"
                 >
                   <Input
                     type="number"
@@ -1652,7 +1652,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="缓存保护数量"
-                  description="按最近访问保留，并非磁盘容量上限；保存后下次清理生效。"
+                  description="按最近访问保留，并非磁盘容量上限；保存后下次清理生效"
                 >
                   <Input
                     type="number"
@@ -1669,7 +1669,7 @@ export default function AiConfigMediaSection() {
         <div ref={singMappingSectionRef} className="sing-audio-mapping">
           <PluginConfigFormSection
             title="音频映射"
-            subtitle="命令前缀对应媒体服务音色，可在上方音色列表添加。"
+            subtitle="命令前缀对应媒体服务音色，可在上方音色列表添加"
             bodyClassName="!grid-cols-1 gap-3"
             defaultOpen
           >
@@ -1707,7 +1707,7 @@ export default function AiConfigMediaSection() {
           <div className="space-y-4">
             <PluginConfigFormSection
               title="音色概况"
-              subtitle="可用的参考音频。"
+              subtitle="可用的参考音频"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="flex flex-wrap items-center gap-2">
@@ -1717,11 +1717,11 @@ export default function AiConfigMediaSection() {
 
             <PluginConfigFormSection
               title="默认音色"
-              subtitle="「牛牛说」的默认参考音频与语种。"
+              subtitle="「牛牛说」的默认参考音频与语种"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="grid grid-cols-2 gap-3">
-                <AiConfigField label="参考音频" description="用于模仿说话风格的样例。" className="md:col-span-2">
+                <AiConfigField label="参考音频" description="用于模仿说话风格的样例" className="md:col-span-2">
                   <AiOptionSelect
                     value={ttsRef}
                     options={voicePathOptions}
@@ -1732,7 +1732,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="提示文本"
-                  description="参考音频对应文本。"
+                  description="参考音频对应文本"
                   className="md:col-span-2"
                 >
                   <Input
@@ -1741,7 +1741,7 @@ export default function AiConfigMediaSection() {
                     placeholder="与参考音频一致的原文"
                   />
                 </AiConfigField>
-                <AiConfigField label="提示语种" description="参考音频的语种，与提示文本一致。">
+                <AiConfigField label="提示语种" description="参考音频的语种，与提示文本一致">
                   <AiOptionSelect
                     value={ttsPromptLang}
                     options={TTS_LANG_OPTIONS}
@@ -1753,9 +1753,9 @@ export default function AiConfigMediaSection() {
                 <AiConfigField
                   label="合成语种"
                   description={
-                    "要念的文字语种，作默认与兜底。"
+                    "要念的文字语种，作默认与兜底"
                     + "开启下方「中译日」且翻译成功时，会自动按日语合成，不必改成日语；"
-                    + "翻译失败或关闭中译日时，按这里的设置念原文——中文输入请保持「中文」，以免中文被当成日语切分。"
+                    + "翻译失败或关闭中译日时，按这里的设置念原文——中文输入请保持「中文」，以免中文被当成日语切分"
                   }
                 >
                   <AiOptionSelect
@@ -1771,7 +1771,7 @@ export default function AiConfigMediaSection() {
 
             <PluginConfigFormSection
               title="中文转日语"
-              subtitle="可选中文转日文后合成；失败时使用上方「合成语种」，密钥留空不改。"
+              subtitle="可选中文转日文后合成；失败时使用上方「合成语种」，密钥留空不改"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <StateBlock loading={ttsTranslatorQ.isLoading} error={ttsTranslatorQ.error}>
@@ -1780,9 +1780,9 @@ export default function AiConfigMediaSection() {
                     <ConfigToggleRow
                       title="启用中译日"
                       description={
-                        "开：先把中文译成日文再合成（成功时自动按日语，与上方「合成语种」无关）。"
-                        + "关：直接按「合成语种」念原文。"
-                        + "翻译失败时仍用原文 +「合成语种」，故中文场景建议合成语种保持中文。"
+                        "开：先把中文译成日文再合成（成功时自动按日语，与上方「合成语种」无关）"
+                        + "关：直接按「合成语种」念原文"
+                        + "翻译失败时仍用原文 +「合成语种」，故中文场景建议合成语种保持中文"
                       }
                       checked={ttsTranslateEnable}
                       onCheckedChange={setTtsTranslateEnable}
@@ -1795,7 +1795,7 @@ export default function AiConfigMediaSection() {
                     ) : null}
                   </div>
                   <div className="grid grid-cols-2 gap-3">
-                    <AiConfigField label="翻译服务" description="百度或有道。">
+                    <AiConfigField label="翻译服务" description="百度或有道">
                       <ChipSelectGroup
                         ariaLabel="翻译服务"
                         options={[
@@ -1809,12 +1809,12 @@ export default function AiConfigMediaSection() {
                     </AiConfigField>
                     {ttsTranslateProvider === "youdao" ? (
                       <>
-                        <AiConfigField label="有道 App Key" description="有道翻译应用 Key。">
+                        <AiConfigField label="有道 App Key" description="有道翻译应用 Key">
                           <Input value={ttsYoudaoAppKey} onChange={(e) => setTtsYoudaoAppKey(e.target.value)} />
                         </AiConfigField>
                         <AiConfigField
                           label="有道密钥"
-                          description={ttsYoudaoSecretConfigured ? "已配置，留空不改。" : "有道应用密钥。"}
+                          description={ttsYoudaoSecretConfigured ? "已配置，留空不改" : "有道应用密钥"}
                           className="md:col-span-2"
                         >
                           <Input
@@ -1828,12 +1828,12 @@ export default function AiConfigMediaSection() {
                       </>
                     ) : (
                       <>
-                        <AiConfigField label="百度 App ID" description="百度翻译应用 ID。">
+                        <AiConfigField label="百度 App ID" description="百度翻译应用 ID">
                           <Input value={ttsBaiduAppId} onChange={(e) => setTtsBaiduAppId(e.target.value)} />
                         </AiConfigField>
                         <AiConfigField
                           label="百度密钥"
-                          description={ttsBaiduSecretConfigured ? "已配置，留空不改。" : "百度翻译密钥。"}
+                          description={ttsBaiduSecretConfigured ? "已配置，留空不改" : "百度翻译密钥"}
                           className="md:col-span-2"
                         >
                           <Input
@@ -1863,7 +1863,7 @@ export default function AiConfigMediaSection() {
         </StateBlock>
         <PluginConfigFormSection
           title="其它设置"
-          subtitle="启停、超时与字数上限等。"
+          subtitle="启停、超时与字数上限等"
           bodyClassName="!grid-cols-1 gap-3"
           defaultOpen
         >
@@ -1908,7 +1908,7 @@ export default function AiConfigMediaSection() {
       <div className="space-y-4">
         <PluginConfigFormSection
           title="登录状态"
-          subtitle="点歌需要已登录。"
+          subtitle="点歌需要已登录"
           bodyClassName="!grid-cols-1 gap-3"
         >
           <StateBlock loading={statusQ.isLoading} error={statusQ.error}>
@@ -1937,11 +1937,11 @@ export default function AiConfigMediaSection() {
 
         <PluginConfigFormSection
           title="短信登录"
-          subtitle="使用手机号验证码登录。"
+          subtitle="使用手机号验证码登录"
           bodyClassName="!grid-cols-1 gap-3"
         >
           <div className="grid grid-cols-2 gap-3">
-            <AiConfigField label="手机号" description="登录手机号。">
+            <AiConfigField label="手机号" description="登录手机号">
               <Input
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
@@ -1953,7 +1953,7 @@ export default function AiConfigMediaSection() {
             <AiConfigField label="国家码" description={`默认 ${AI_NCM_DEFAULTS.countryCode}`}>
               <Input value={ctcode} onChange={(e) => setCtcode(e.target.value)} type="number" />
             </AiConfigField>
-            <AiConfigField label="验证码" description="短信验证码。" className="md:col-span-2">
+            <AiConfigField label="验证码" description="短信验证码" className="md:col-span-2">
               <Input
                 value={captcha}
                 onChange={(e) => setCaptcha(e.target.value)}

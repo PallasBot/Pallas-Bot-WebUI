@@ -481,9 +481,9 @@ export default function FileManagerPage() {
       <ConsoleDeleteConfirmModal
         open={Boolean(deleteEntry)}
         title={`删除${deleteEntry?.is_dir ? "文件夹" : "文件"}`}
-        subtitle={deleteEntry?.is_dir ? "将永久删除此文件夹及其中的全部内容，无法撤销。" : "将永久删除此文件，无法撤销。"}
+        subtitle={deleteEntry?.is_dir ? "将永久删除此文件夹及其中的全部内容，无法撤销" : "将永久删除此文件，无法撤销"}
         items={[{ key: deleteEntry?.name ?? "", label: deleteEntry?.name ?? "" }]}
-        warnings={["删除操作不可撤销，请确认路径无误。"]}
+        warnings={["删除操作不可撤销，请确认路径无误"]}
         onClose={() => setDeleteEntry(null)}
         onConfirm={() => void doDelete()}
       />

@@ -285,7 +285,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
     if (applyBusyKey) return;
     const ok = await confirm({
       title: "改写社区 remote",
-      subtitle: `将按社区插件通道（${mirrorLabel(effectiveMirrorId(scopeCommunity))}）批量改写 Git remote。`,
+      subtitle: `将按社区插件通道（${mirrorLabel(effectiveMirrorId(scopeCommunity))}）批量改写 Git remote`,
       confirmVariant: "default",
       confirmLabel: "确认改写",
     });
@@ -429,7 +429,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
               <GitBranch size={20} aria-hidden="true" /> Git 镜像源
             </DialogTitle>
             <DialogDescription className="muted">
-              设置默认镜像或切换单个仓库来源。
+              设置默认镜像或切换单个仓库来源
             </DialogDescription>
           </DialogHeader>
 
@@ -493,7 +493,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                   {showCustomPrefix ? (
                     <SettingsFormField
                       label="自定义 https 前缀"
-                      hint="用作 GitHub 等上游的 HTTPS 代理前缀，例如 https://ghproxy.example。"
+                      hint="用作 GitHub 等上游的 HTTPS 代理前缀，例如 https://ghproxy.example"
                     >
                       <Input
                         id="git-mirror-custom-prefix"
@@ -516,7 +516,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                     <div className="git-mirror-dialog__scopes">
                     <SettingsFormField
                       label="Bot 更新"
-                      hint="Bot git 拉取与更新页；packages/ 内核插件随 Bot。"
+                      hint="Bot git 拉取与更新页；packages/ 内核插件随 Bot"
                     >
                       <Select value={scopeBot} onValueChange={setScopeBot} disabled={dialogBusy}>
                         <SelectTrigger id="git-mirror-scope-bot" className="h-9 w-full">
@@ -534,7 +534,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                     </SettingsFormField>
                     <SettingsFormField
                       label="WebUI 下载"
-                      hint="控制台 dist / Release 下载；无 git remote，仅走此通道。"
+                      hint="控制台 dist / Release 下载；无 git remote，仅走此通道"
                     >
                       <Select value={scopeWebui} onValueChange={setScopeWebui} disabled={dialogBusy}>
                         <SelectTrigger id="git-mirror-scope-webui" className="h-9 w-full">
@@ -552,7 +552,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                     </SettingsFormField>
                     <SettingsFormField
                       label="社区插件"
-                      hint="local/plugins/ 下从 Git 安装的插件默认跟随此通道。"
+                      hint="local/plugins/ 下从 Git 安装的插件默认跟随此通道"
                     >
                       <Select value={scopeCommunity} onValueChange={setScopeCommunity} disabled={dialogBusy}>
                         <SelectTrigger id="git-mirror-scope-community" className="h-9 w-full">
@@ -594,7 +594,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                   rows: targetRows.filter(matchesSearch),
                   total: targetRows.length,
                   title: "Bot / WebUI",
-                  empty: targetSearch.trim() ? "没有匹配的 Bot / WebUI。" : "暂无 Bot / WebUI 项。",
+                  empty: targetSearch.trim() ? "没有匹配的 Bot / WebUI" : "暂无 Bot / WebUI 项",
                   headerAction:
                     !confirmApplyBotOpen ? (
                       <Button
@@ -613,7 +613,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                     confirmApplyBotOpen ? (
                       <div className="git-mirror-dialog__confirm">
                         <p className="git-mirror-dialog__confirm-msg">
-                          将按 Bot 更新通道（{mirrorLabel(effectiveMirrorId(scopeBot))}）改写 Bot 的 Git origin，不影响 WebUI 下载或插件仓库。确认继续？
+                          将按 Bot 更新通道（{mirrorLabel(effectiveMirrorId(scopeBot))}）改写 Bot 的 Git origin，不影响 WebUI 下载或插件仓库；确认继续？
                         </p>
                         <div className="git-mirror-dialog__confirm-actions">
                           <Button
@@ -645,13 +645,13 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                   rows: officialRows.filter(matchesSearch),
                   total: officialRows.length,
                   title: "官方商店插件",
-                  empty: targetSearch.trim() ? "没有匹配的官方插件。" : "暂无官方扩展清单。",
+                  empty: targetSearch.trim() ? "没有匹配的官方插件" : "暂无官方扩展清单",
                 })}
                 {renderTargetBlock({
                   rows: pluginRows.filter(matchesSearch),
                   total: pluginRows.length,
                   title: "社区插件",
-                  empty: targetSearch.trim() ? "没有匹配的社区插件。" : "暂无社区插件。",
+                  empty: targetSearch.trim() ? "没有匹配的社区插件" : "暂无社区插件",
                   headerAction: (
                     <Button type="button" variant="outline" size="sm" icon={GitBranch} disabled={dialogBusy || !pluginRows.some(canSwitch)} onClick={() => void applyCommunityBatch()}>
                       {applyBusyKey === "community-batch" ? "改写中…" : "改写全部社区 remote"}
@@ -691,7 +691,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
               <div className="git-mirror-dialog__section">
                 <SettingsFormField
                   label="镜像源"
-                  hint={switchTarget.kind === "webui" ? "仅修改 WebUI 下载通道。" : "将改写该仓库的 Git origin。"}
+                  hint={switchTarget.kind === "webui" ? "仅修改 WebUI 下载通道" : "将改写该仓库的 Git origin"}
                 >
                   <Select value={switchMirrorId} onValueChange={setSwitchMirrorId} disabled={dialogBusy}>
                     <SelectTrigger id="git-mirror-switch-select" className="h-9 w-full">

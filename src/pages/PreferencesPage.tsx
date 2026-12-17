@@ -114,7 +114,7 @@ export default function PreferencesPage() {
     const saved = (Object.keys(patch) as Array<keyof PrefsSlice>).every((key) => expected[key] === next[key]);
     setPrefs(next);
     setAppearanceFeedback("");
-    setLocalError(saved ? "" : "此浏览器未能保存偏好。请检查站点存储权限后重试。");
+    setLocalError(saved ? "" : "此浏览器未能保存偏好；请检查站点存储权限后重试");
     return saved;
   }
 
@@ -129,11 +129,11 @@ export default function PreferencesPage() {
     setPwdErr("");
     setPwdOk("");
     if (pwd.length < 6) {
-      setPwdErr("新密钥至少 6 个字符。");
+      setPwdErr("新密钥至少 6 个字符");
       return;
     }
     if (pwd !== pwd2) {
-      setPwdErr("两次输入的密钥不一致。");
+      setPwdErr("两次输入的密钥不一致");
       return;
     }
     setPwdBusy(true);
@@ -141,10 +141,10 @@ export default function PreferencesPage() {
       const response = await changeConsoleLogin(pwd);
       setPwd("");
       setPwd2("");
-      setPwdOk(response.message || "控制台密钥已更新。");
+      setPwdOk(response.message || "控制台密钥已更新");
       void setupQ.refetch();
     } catch (error) {
-      setPwdErr(axiosErrorDetail(error) || "无法更新密钥，请重试。");
+      setPwdErr(axiosErrorDetail(error) || "无法更新密钥，请重试");
     } finally {
       setPwdBusy(false);
     }
@@ -156,7 +156,7 @@ export default function PreferencesPage() {
 
       {setupQ.data?.requires_setup ? (
         <div className="alert alert--warn">
-          {setupQ.data.default_password_active ? "默认密钥仍有效，请完成首次设置。" : "请先完成控制台首次设置。"}
+          {setupQ.data.default_password_active ? "默认密钥仍有效，请完成首次设置" : "请先完成控制台首次设置"}
           <Link to="/setup" className="prefs-page__setup-link">打开首次设置</Link>
         </div>
       ) : null}
@@ -164,7 +164,7 @@ export default function PreferencesPage() {
       <section className="prefs-page__section" aria-labelledby="prefs-browser-heading">
         <div className="prefs-page__scope">
           <h2 id="prefs-browser-heading">浏览器偏好</h2>
-          <p>仅此浏览器生效，不会改动 Bot 配置。</p>
+          <p>仅此浏览器生效，不会改动 Bot 配置</p>
         </div>
         {localError ? <p className="alert alert--err" role="alert">{localError}</p> : null}
         <div className="prefs-page__grid">
@@ -183,7 +183,7 @@ export default function PreferencesPage() {
                 <fieldset className="prefs-appearance__field">
                   <legend className="prefs-appearance__label">强调色</legend>
                   <p className="muted prefs-appearance__hint">
-                    {prefs.uiPreset === "shadcn" ? "会保留所选颜色，切换到彩色后生效。" : "用于主要按钮、链接和选中状态。"}
+                    {prefs.uiPreset === "shadcn" ? "会保留所选颜色，切换到彩色后生效" : "用于主要按钮、链接和选中状态"}
                   </p>
                   <div className="prefs-accent-row">
                     {ACCENT_PRESET_OPTIONS.map((opt) => (
@@ -251,7 +251,7 @@ export default function PreferencesPage() {
       <section className="prefs-page__section" aria-labelledby="prefs-access-heading">
         <div className="prefs-page__scope">
           <h2 id="prefs-access-heading">控制台访问</h2>
-          <p>这里的修改会影响所有使用此控制台的人。</p>
+          <p>这里的修改会影响所有使用此控制台的人</p>
         </div>
         <div className="prefs-page__grid prefs-page__grid--access">
           <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="至少 6 个字符">
@@ -277,7 +277,7 @@ export default function PreferencesPage() {
               <ConsoleDevModePanel active={devMode} showBanner={false} prefsRow onUpdated={onWebuiDevModeUpdated} />
             ) : (
               <p className="muted" role="status">
-                {healthQ.isError || healthQ.isSuccess ? "无法确认开发模式状态，刷新后重试。" : "正在读取开发模式状态…"}
+                {healthQ.isError || healthQ.isSuccess ? "无法确认开发模式状态，刷新后重试" : "正在读取开发模式状态…"}
               </p>
             )}
           </PrefsSettingCard>

@@ -44,7 +44,7 @@ export default function PrefsFontStatus() {
           {available && <Badge size="compact" variant="success">{status}</Badge>}
         </div>
         {status === "未检测到" && (
-          <p className="muted prefs-appearance__hint">未检测到 MiSans，安装后可重新检测。</p>
+          <p className="muted prefs-appearance__hint">未检测到 MiSans，安装后可重新检测</p>
         )}
       </div>
       <div className="flex flex-wrap gap-2">

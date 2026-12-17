@@ -7,10 +7,10 @@ import { TASK_ROUTE_META, type RoutableTask } from "@/utils/llmTierRouting";
 import type { TaskRoutingOverviewRow } from "@/utils/llmRoutingOverview";
 
 const COMMON = {
-  llm_chat: { label: "对话回复", description: "回复 @ 牛牛和聊天命令。", icon: MessageCircle },
-  turn_decision: { label: "回复决策", description: "决定该回复、跳过，还是调用工具。", icon: ListChecks },
-  sticker_vision: { label: "看图与选图", description: "理解聊天里的图片，也用于选表情。", icon: Eye },
-  memory_session_summary: { label: "会话摘要", description: "把较长的对话整理成摘要。", icon: ScrollText },
+  llm_chat: { label: "对话回复", description: "回复 @ 牛牛和聊天命令", icon: MessageCircle },
+  turn_decision: { label: "回复决策", description: "决定该回复、跳过，还是调用工具", icon: ListChecks },
+  sticker_vision: { label: "看图与选图", description: "理解聊天里的图片，也用于选表情", icon: Eye },
+  memory_session_summary: { label: "会话摘要", description: "把较长的对话整理成摘要", icon: ScrollText },
 } as const;
 
 const order = Object.keys(COMMON) as Array<keyof typeof COMMON>;
@@ -49,7 +49,7 @@ function AssignmentRow({
             <p className="break-all text-sm font-medium" title={preferred.model}>{preferred.model}</p>
             <p className="break-all text-xs text-muted-foreground">{preferred.providerId}{!explicit ? ` · ${preferred.source}` : ""}</p>
           </>
-        ) : <p className="mt-2 text-xs text-muted-foreground">为这项任务选一个模型。</p>}
+        ) : <p className="mt-2 text-xs text-muted-foreground">为这项任务选一个模型</p>}
         {row.skippedPrimary ? <p className="mt-1 break-all text-xs text-muted-foreground">已跳过 {row.assignedProvider}</p> : null}
       </div>
       <div className="llm-assignment-row__footer">
@@ -74,7 +74,7 @@ function AssignmentRow({
           <DialogContent className="llm-assignment-dialog">
             <DialogHeader>
               <DialogTitle>{action}：{title}</DialogTitle>
-              <DialogDescription>{description} 这里修改的是草稿。返回后点「保存任务编排」才会生效。</DialogDescription>
+              <DialogDescription>{description} 这里修改的是草稿；返回后点「保存任务编排」才会生效</DialogDescription>
             </DialogHeader>
             <div className="min-h-0 overflow-y-auto px-0.5 py-1">
               {renderEditor(row.task)}

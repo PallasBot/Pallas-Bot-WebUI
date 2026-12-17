@@ -44,7 +44,7 @@ export function pushConsoleToast(
 ): void {
   const text = String(message ?? "").trim();
   const id = ++seq;
-  items = [...items, { id, message: text || (level === "err" ? "操作失败，请重试。" : level === "warn" ? "操作未完成，请检查后重试。" : "操作完成"), level }];
+  items = [...items, { id, message: text || (level === "err" ? "操作失败，请重试" : level === "warn" ? "操作未完成，请检查后重试" : "操作完成"), level }];
   emit();
   const timer = setTimeout(() => dismissConsoleToast(id), durationMs);
   timers.set(id, timer);

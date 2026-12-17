@@ -708,7 +708,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
           <div className="alert alert--info flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div className="min-w-0 break-words">
               <p className="font-semibold">{diagnostic.label}相关日志</p>
-              <p className="text-xs">操作反馈时间：{formatLogDisplayDateTime(diagnostic.at / 1000)}。按操作筛选最近日志；无时区的旧日志仅按内容匹配。</p>
+              <p className="text-xs">操作反馈时间：{formatLogDisplayDateTime(diagnostic.at / 1000)}；按操作筛选最近日志；无时区的旧日志仅按内容匹配</p>
             </div>
             <Button asChild size="sm" variant="outline"><Link to="/logs" replace>退出诊断筛选</Link></Button>
           </div>
@@ -903,7 +903,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
           <div className="logs-page__scroll">
             {view === "feed" ? (
               !filtered.length && !loading ? (
-                <div className="logs-page__empty"><ScrollText aria-hidden="true" />{diagnostic ? "最近日志里未找到匹配记录。可退出诊断筛选查看完整列表。" : entries.length ? "没有符合当前筛选条件的日志。" : "暂无运行日志。"}</div>
+                <div className="logs-page__empty"><ScrollText aria-hidden="true" />{diagnostic ? "最近日志里未找到匹配记录；可退出诊断筛选查看完整列表" : entries.length ? "没有符合当前筛选条件的日志" : "暂无运行日志"}</div>
               ) : (
                 <LogVirtualFeed
                   ref={logFeedRef}
@@ -913,9 +913,9 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
                 />
               )
             ) : !lines.length && !loading ? (
-              <div className="logs-page__empty"><ScrollText aria-hidden="true" />未收到原始日志，可切换到结构化视图查看。</div>
+              <div className="logs-page__empty"><ScrollText aria-hidden="true" />未收到原始日志，可切换到结构化视图查看</div>
             ) : !filteredRawLines.length && !loading ? (
-              <div className="logs-page__empty"><ScrollText aria-hidden="true" />没有符合当前筛选条件的原始日志。</div>
+              <div className="logs-page__empty"><ScrollText aria-hidden="true" />没有符合当前筛选条件的原始日志</div>
             ) : (
               <pre
                 ref={rawScrollElRef}

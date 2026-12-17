@@ -30,7 +30,7 @@ export default function IngressPressureStrips({ points }: { points: IngressPress
     ROWS.map((row) => [row.key, Math.max(1, ...recent.map((point) => point[row.key]))]),
   ) as Record<(typeof ROWS)[number]["key"], number>;
 
-  if (!recent.length) return <p className="muted charts-page__section-note">尚未积累入站历史样本。</p>;
+  if (!recent.length) return <p className="muted charts-page__section-note">尚未积累入站历史样本</p>;
 
   function showTooltip(
     event: PointerEvent<HTMLElement>,

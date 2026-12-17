@@ -88,7 +88,7 @@ export default function ProtocolAccountQrcodeModal({
     } else if (deps?.qr_capture_ready === false && Array.isArray(deps.issues) && deps.issues.length) {
       setHint(`暂无二维码（${deps.issues.join("；")}）`);
     } else {
-      setHint("暂无二维码；请先启动协议进程并等待登录页生成。");
+      setHint("暂无二维码；请先启动协议进程并等待登录页生成");
     }
   }
 

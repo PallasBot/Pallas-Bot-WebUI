@@ -79,8 +79,8 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
     editing.current = true;
     const accepted = await confirm({
       title: "恢复继承默认人设",
-      subtitle: `群 ${groupId} 将重新使用默认人设。其他提示词和群聊设置不变。`,
-      warnings: dirty ? ["这个群尚未保存的草稿也会丢弃。"] : undefined,
+      subtitle: `群 ${groupId} 将重新使用默认人设；其他提示词和群聊设置不变`,
+      warnings: dirty ? ["这个群尚未保存的草稿也会丢弃"] : undefined,
       confirmLabel: "确认恢复",
     });
     if (accepted) save.mutate({ botId, groupId, value: null });
@@ -93,7 +93,7 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
       <CardHeader className="ai-persona-card__header">
         <div className="min-w-0 space-y-1">
           <CardTitle className="flex items-center gap-2"><Users className="size-4" aria-hidden="true" />群内人设</CardTitle>
-          <CardDescription>同一个 Bot 可以在不同群使用不同的设定，只影响选中的群聊。</CardDescription>
+          <CardDescription>同一个 Bot 可以在不同群使用不同的设定，只影响选中的群聊</CardDescription>
         </div>
         {ready && (
           <Link className="console-route-link ai-persona-diagnostics" to={aiWorkspaceLink("/ai/diagnostics", pathname, search)}>
@@ -110,25 +110,25 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
       </div>
       <CardContent className="ai-persona-card__body">
         {!ready ? (
-          <p className="ai-persona-empty">先选择 Bot 和群聊，再查看和编辑这个群的人设。</p>
+          <p className="ai-persona-empty">先选择 Bot 和群聊，再查看和编辑这个群的人设</p>
         ) : (
           <StateBlock loading={overridesQ.isLoading} error={!usable && overridesQ.error}>
             {usable && <>
               <PersonaPromptOptions title="应用方式" options={GROUP_PERSONA_MODES} value={draft.mode}
                 disabled={save.isPending} onChange={(mode) => setDraft({ ...draft, mode })} />
-              <PersonaPromptLayout fieldLabel="本群自定义内容" fieldHint="可以先写角色设定，再写说话口吻和行为偏好。"
+              <PersonaPromptLayout fieldLabel="本群自定义内容" fieldHint="可以先写角色设定，再写说话口吻和行为偏好"
                 value={draft.content} onChange={(content) => setDraft({ ...draft, content })}
-                placeholder="例如：聊游戏时先回答问题，再补一句轻松的吐槽。"
+                placeholder="例如：聊游戏时先回答问题，再补一句轻松的吐槽"
                 disabled={save.isPending || draft.mode === "disable"} maxLength={12000}
-                previewTitle="已保存设定预览" previewHint="来自 Bot 的核心人设段，不含其他提示词或未保存草稿。"
+                previewTitle="已保存设定预览" previewHint="来自 Bot 的核心人设段，不含其他提示词或未保存草稿"
                 preview={previewQ.isFetching ? (
                   <p className="text-muted-foreground">正在读取已保存的设定…</p>
                 ) : previewQ.isError ? (
-                  <p className="text-destructive">预览暂不可用，可用页面右上角刷新后重试。</p>
+                  <p className="text-destructive">预览暂不可用，可用页面右上角刷新后重试</p>
                 ) : section?.active ? (
                   <pre>{section.content}</pre>
                 ) : (
-                  <p className="text-muted-foreground">{section ? "当前设定下，回复不会带上核心人设段。" : "Bot 未返回核心人设段。"}</p>
+                  <p className="text-muted-foreground">{section ? "当前设定下，回复不会带上核心人设段" : "Bot 未返回核心人设段"}</p>
                 )} />
               <div className="ai-persona-footer">
                 <span className="text-xs text-muted-foreground" role="status">

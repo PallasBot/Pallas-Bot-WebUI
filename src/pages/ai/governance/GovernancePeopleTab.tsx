@@ -284,10 +284,10 @@ function PeopleForScope() {
   const visibleProfiles = filteredProfiles.slice(0, visibleCount);
 
   if (!botReady) {
-    return <p className="mt-4 text-sm text-muted-foreground">请先选择 Bot QQ。</p>;
+    return <p className="mt-4 text-sm text-muted-foreground">请先选择 Bot QQ</p>;
   }
   if (!groupReady) {
-    return <p className="mt-4 text-sm text-muted-foreground">请在顶部选择群号，以查看群内人物资料。</p>;
+    return <p className="mt-4 text-sm text-muted-foreground">请在顶部选择群号，以查看群内人物资料</p>;
   }
 
   return (
@@ -305,7 +305,7 @@ function PeopleForScope() {
           </CardTitle>
           <CardDescription className="flex flex-col gap-2">
             <span>
-              偏好、关系备注与好感度独立维护，仅当前群生效。共 {profiles.length} 位，显示 {visibleProfiles.length} 位。
+              偏好、关系备注与好感度独立维护，仅当前群生效；共 {profiles.length} 位，显示 {visibleProfiles.length} 位
             </span>
             <span className="relative max-w-xs">
               <Search
@@ -364,22 +364,22 @@ function PeopleForScope() {
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              称呼、禁称与沟通约定请写入关系备注。
+              称呼、禁称与沟通约定请写入关系备注
               <br />
               {friendsQuery.isError
-                ? "无法读取好友列表，仍可直接输入 QQ。"
+                ? "无法读取好友列表，仍可直接输入 QQ"
                 : friends.length
-                  ? `已加载 ${friends.length} 位好友，可搜索或直接输入 QQ。`
-                  : "可搜索好友，或直接输入 QQ。"}
+                  ? `已加载 ${friends.length} 位好友，可搜索或直接输入 QQ`
+                  : "可搜索好友，或直接输入 QQ"}
             </p>
-            {saveFact.error ? <p className="text-xs text-destructive">{saveFact.error instanceof Error ? saveFact.error.message : "添加人物资料失败，请重试。"}</p> : null}
+            {saveFact.error ? <p className="text-xs text-destructive">{saveFact.error instanceof Error ? saveFact.error.message : "添加人物资料失败，请重试"}</p> : null}
           </div>
 
           <StateBlock
             loading={notesQuery.isLoading || factsQuery.isLoading}
             error={notesQuery.error || factsQuery.error}
             empty={!filteredProfiles.length}
-            emptyText={profileSearch.trim() ? "没有匹配的档案。" : "还没有稳定偏好或关系备注。"}
+            emptyText={profileSearch.trim() ? "没有匹配的档案" : "还没有稳定偏好或关系备注"}
           >
             <ul className="max-h-[min(32rem,65vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
               {visibleProfiles.map((profile) => {
@@ -567,7 +567,7 @@ function PeopleForScope() {
                                   onClick={async () => {
                                     if (await confirm({
                                       title: "遗忘稳定偏好",
-                                      subtitle: `遗忘「${String(fact.content || "")}」？之后可重新观察学习。`,
+                                      subtitle: `遗忘「${String(fact.content || "")}」？之后可重新观察学习`,
                                       confirmLabel: "确认遗忘",
                                     })) forgetFactMut.mutate(fact.fact_id as string);
                                   }}

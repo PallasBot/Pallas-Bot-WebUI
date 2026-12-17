@@ -24,9 +24,9 @@ it("measures reported installs by version, merging repeated names and exposing p
 
 it("keeps absent version data apart from loading or unavailable stats", () => {
   const pane = render(<CommunityDeploymentVersions />);
-  expect(screen.getByText("当前没有版本上报记录。")).not.toBeNull();
+  expect(screen.getByText("当前没有版本上报记录")).not.toBeNull();
   pane.rerender(<CommunityDeploymentVersions pending />);
   expect(screen.getByRole("status")).not.toBeNull();
   pane.rerender(<CommunityDeploymentVersions unavailable />);
-  expect(screen.getByText("社区统计暂不可用。")).not.toBeNull();
+  expect(screen.getByText("社区统计暂不可用")).not.toBeNull();
 });

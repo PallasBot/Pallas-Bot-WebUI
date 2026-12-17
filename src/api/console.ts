@@ -1435,12 +1435,12 @@ export async function clearGroupPersonaOverride(params: {
     });
     const data = envelopeData<PromptOverridesData>(body);
     if (body?.ok !== true || !data || typeof data !== "object" || Array.isArray(data) || "persona" in data) {
-      throw new Error("Bot 未确认恢复，原有配置未在页面中清除。");
+      throw new Error("Bot 未确认恢复，原有配置未在页面中清除");
     }
     return data;
   } catch (error) {
     if (isAxiosError(error) && [404, 405].includes(error.response?.status ?? 0)) {
-      throw new Error("当前 Bot 版本还不支持恢复继承，请更新 Bot 后重试。");
+      throw new Error("当前 Bot 版本还不支持恢复继承，请更新 Bot 后重试");
     }
     throw error;
   }

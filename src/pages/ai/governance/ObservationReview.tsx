@@ -44,7 +44,7 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
           </CardTitle>
           <span className="text-xs text-muted-foreground">群 {group}</span>
         </div>
-        <CardDescription>近 30 天从群聊提炼的内容，尚未写入记忆。</CardDescription>
+        <CardDescription>近 30 天从群聊提炼的内容，尚未写入记忆</CardDescription>
       </CardHeader>
       <CardContent className="space-y-2 px-3 pb-3 text-sm sm:px-4">
         <div className="flex flex-wrap gap-2">
@@ -65,8 +65,8 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
           </div>
           <Input className="min-w-0 flex-1 basis-44" aria-label="搜索群聊发现" placeholder="搜索内容或人物 QQ" value={query} onChange={e => setQuery(e.target.value)} />
         </div>
-        {list.isError ? <p role="alert" className="py-2 text-muted-foreground">暂时无法读取群聊发现，请检查服务端版本。</p> : list.isLoading ? <p role="status" className="py-2 text-muted-foreground">正在读取…</p> : !visible.length && <p className="py-2 text-muted-foreground">{rows.length ? "没有匹配的记录。" : "最近 30 天暂无群聊发现。"}</p>}
-        {mutation.isError && <p role="alert">操作失败，记录可能已更新。</p>}
+        {list.isError ? <p role="alert" className="py-2 text-muted-foreground">暂时无法读取群聊发现，请检查服务端版本</p> : list.isLoading ? <p role="status" className="py-2 text-muted-foreground">正在读取…</p> : !visible.length && <p className="py-2 text-muted-foreground">{rows.length ? "没有匹配的记录" : "最近 30 天暂无群聊发现"}</p>}
+        {mutation.isError && <p role="alert">操作失败，记录可能已更新</p>}
         {visible.slice(0, limit).map(row => (
           <ObservationItem key={`${row.id}:${row.version}`} row={row} rows={rows} busy={mutation.isPending}
             submit={(action, content, target) => mutation.mutate({
@@ -117,11 +117,11 @@ function ObservationItem({ row, rows, busy, submit }: {
             {row.kind === "ip" || row.kind === "person" ? <>
               <Textarea className="min-h-20 w-full min-w-0" aria-label="更正候选内容" maxLength={500} value={text} onChange={e => setText(e.target.value)} />
               <Button disabled={busy || !text.trim()} onClick={() => submit("confirm", text, "")}>确认写入</Button>
-            </> : <p>群内用语请在黑话库维护。</p>}
+            </> : <p>群内用语请在黑话库维护</p>}
             <Button variant="outline" disabled={busy} onClick={async () => {
               if (await confirm({
                 title: "遗忘候选",
-                subtitle: "遗忘这条候选及其证据？相同内容将不再进入审核。",
+                subtitle: "遗忘这条候选及其证据？相同内容将不再进入审核",
                 confirmLabel: "遗忘",
                 confirmVariant: "destructive",
               })) submit("forget", "", "");

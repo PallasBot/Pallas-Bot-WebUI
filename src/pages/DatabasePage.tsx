@@ -951,7 +951,7 @@ export default function DatabasePage() {
                   <h3 id="db-connection-heading" className="flex items-center gap-2 text-sm font-semibold">
                     <Database size={16} aria-hidden /> 后端连接
                   </h3>
-                  <p className="text-xs leading-relaxed text-muted-foreground">保存只修改连接设置，不会复制现有数据。切库前，请先确认目标库已有所需数据。</p>
+                  <p className="text-xs leading-relaxed text-muted-foreground">保存只修改连接设置，不会复制现有数据；切库前，请先确认目标库已有所需数据</p>
                 </header>
                 <DatabaseBackendPanel
                   onMessage={(kind, text) => {
@@ -970,7 +970,7 @@ export default function DatabasePage() {
                   <ArrowRightLeft size={16} aria-hidden className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">MongoDB → PostgreSQL 迁移</span>
-                    <span className="block text-xs text-muted-foreground">先备份，再预演。正式迁移会写入目标库。</span>
+                    <span className="block text-xs text-muted-foreground">先备份，再预演；正式迁移会写入目标库</span>
                   </span>
                   <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180" />
                 </summary>
@@ -1091,7 +1091,7 @@ export default function DatabasePage() {
             <>
               <div className="database-user-config-add" style={{ marginBottom: 12 }}>
                 <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                  添加后可设置全局封禁（与私聊「牛牛拉黑」相同）。仅本群拉黑请到「群配置」里设置；「最近操作」显示最后一次拉黑或解禁的操作者与时间。
+                  添加后可设置全局封禁（与私聊「牛牛拉黑」相同）；仅本群拉黑请到「群配置」里设置；「最近操作」显示最后一次拉黑或解禁的操作者与时间
                 </p>
                 <div className="row-actions database-user-config-add__row">
                   <Input
@@ -1223,7 +1223,7 @@ export default function DatabasePage() {
               ) : browseRows ? (
                 <>
                   <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                    列表仅显示短字段；完整内容请点「查看」。
+                    列表仅显示短字段；完整内容请点「查看」
                     {browseBusy ? " 刷新中…" : ""}
                   </p>
                   <div className="table-wrap">
@@ -1451,9 +1451,9 @@ export default function DatabasePage() {
         title={deleteTarget?.kind === "user" ? "删除好友配置" : "删除群配置"}
         subtitle={
           deleteTarget?.kind === "user"
-            ? `将删除以下好友的配置（共 ${deleteTarget.ids.length} 条），包括全局封禁设置，无法撤销。`
+            ? `将删除以下好友的配置（共 ${deleteTarget.ids.length} 条），包括全局封禁设置，无法撤销`
             : deleteTarget
-              ? `将删除以下群的配置（共 ${deleteTarget.ids.length} 条），包括封禁、轮盘、禁用插件和拉黑设置，无法撤销。`
+              ? `将删除以下群的配置（共 ${deleteTarget.ids.length} 条），包括封禁、轮盘、禁用插件和拉黑设置，无法撤销`
               : ""
         }
         items={

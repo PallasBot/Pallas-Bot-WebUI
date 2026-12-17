@@ -418,16 +418,16 @@ export default function ProtocolAccountsTab() {
     }
     const out: string[] = [];
     if (running.length) {
-      out.push(`以下托管账号进程仍在运行：${running.join("、")}。删除前将尝试停止，请确认。`);
+      out.push(`以下托管账号进程仍在运行：${running.join("、")}；删除前将尝试停止，请确认`);
     }
     if (connectedManaged.length) {
       out.push(
-        `以下托管账号当前仍在线：${connectedManaged.join("、")}。删除后可能导致运行异常，请确认。`,
+        `以下托管账号当前仍在线：${connectedManaged.join("、")}；删除后可能导致运行异常，请确认`,
       );
     }
     if (selectedExternalIds.length) {
       out.push(
-        `外置连接 ${selectedExternalIds.length} 个将只断开本机 OneBot WS，不会停止外置协议端进程。`,
+        `外置连接 ${selectedExternalIds.length} 个将只断开本机 OneBot WS，不会停止外置协议端进程`,
       );
     }
     return out;
@@ -580,7 +580,7 @@ export default function ProtocolAccountsTab() {
     const title = primaryTitle(a, instances);
     const ok = await confirm({
       title: "断开连接",
-      subtitle: `将断开账号 ${title}（${qq}）与本机 Bot 的 OneBot WebSocket 连接。外部协议程序会继续运行，可重新连接。`,
+      subtitle: `将断开账号 ${title}（${qq}）与本机 Bot 的 OneBot WebSocket 连接；外部协议程序会继续运行，可重新连接`,
       confirmLabel: "断开",
       confirmVariant: "destructive",
     });
@@ -669,7 +669,7 @@ export default function ProtocolAccountsTab() {
     if (restartAllBusy) return;
     const ok = await confirm({
       title: "重启全部托管账号",
-      subtitle: `将按间隔依次重启全部 ${ids.length} 个账号，以降低系统负载。`,
+      subtitle: `将按间隔依次重启全部 ${ids.length} 个账号，以降低系统负载`,
       confirmVariant: "default",
       confirmLabel: "确认重启",
     });
@@ -982,7 +982,7 @@ export default function ProtocolAccountsTab() {
   return (
     <div className="protocol-accounts-tab">
       {!mountUrl && !hasOnlineBots ? (
-        <p className="muted text-sm">协议 API 未挂载，且当前无在线连接。</p>
+        <p className="muted text-sm">协议 API 未挂载，且当前无在线连接</p>
       ) : null}
 
       {batchOpen ? (
@@ -1036,7 +1036,7 @@ export default function ProtocolAccountsTab() {
             {!showAccountsLoading && !filteredProtocolAccounts.length ? (
               <p className="muted">
                 {protocolAccountsSorted.length
-                  ? "没有匹配的协议账号，试试调整搜索或筛选。"
+                  ? "没有匹配的协议账号，试试调整搜索或筛选"
                   : "没有匹配的协议账号"}
               </p>
             ) : null}
@@ -1346,10 +1346,10 @@ export default function ProtocolAccountsTab() {
         }
         subtitle={
           selectedExternalIds.length && !selectedManagedIds.length
-            ? `将断开以下 ${selectedExternalIds.length} 个账号与本机 Bot 的 OneBot WebSocket 连接，不会停止外部协议程序。`
+            ? `将断开以下 ${selectedExternalIds.length} 个账号与本机 Bot 的 OneBot WebSocket 连接，不会停止外部协议程序`
             : selectedExternalIds.length
-              ? `将删除选中的托管账号，并断开选中的外部连接（共 ${selected.size} 个）。托管账号的数据目录是否保留由 Bot 的配置决定；外部协议程序不会停止。`
-              : `将从协议端移除以下 ${selectedManagedIds.length} 个托管账号，无法撤销。数据目录是否保留由 Bot 的配置决定。`
+              ? `将删除选中的托管账号，并断开选中的外部连接（共 ${selected.size} 个）；托管账号的数据目录是否保留由 Bot 的配置决定；外部协议程序不会停止`
+              : `将从协议端移除以下 ${selectedManagedIds.length} 个托管账号，无法撤销；数据目录是否保留由 Bot 的配置决定`
         }
         items={deleteModalItems}
         warnings={deleteModalWarnings}
@@ -1371,8 +1371,8 @@ export default function ProtocolAccountsTab() {
         title={selectedBatchKind === "stop" ? "停止所选账号" : "重启所选账号"}
         subtitle={
           selectedBatchKind === "stop"
-            ? `将按间隔依次停止 ${selectedManagedIds.length} 个托管账号。请确认后再继续。`
-            : `将按间隔依次重启 ${selectedManagedIds.length} 个托管账号，以降低系统负载。请确认后再继续。`
+            ? `将按间隔依次停止 ${selectedManagedIds.length} 个托管账号；请确认后再继续`
+            : `将按间隔依次重启 ${selectedManagedIds.length} 个托管账号，以降低系统负载；请确认后再继续`
         }
         items={deleteModalItems.filter((it) => selectedManagedIds.includes(it.key))}
         busy={restartSelectedBusy || stopSelectedBusy || batchBusy}

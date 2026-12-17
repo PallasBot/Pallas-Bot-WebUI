@@ -163,7 +163,7 @@ export default function DatabaseLifecyclePanel() {
       <div className="database-lifecycle__intro">
         <div>
           <h3>数据保留与存储上限</h3>
-          <p>已登记的数据集可设置自动维护；未知、配置与安全对象始终受保护。</p>
+          <p>已登记的数据集可设置自动维护；未知、配置与安全对象始终受保护</p>
         </div>
       </div>
 
@@ -172,10 +172,10 @@ export default function DatabaseLifecyclePanel() {
           <DatabaseZap aria-hidden="true" />
           <span>
             {activeJob.status === "queued" || activeJob.status === "running"
-              ? `正在维护 ${activeJob.dataset_id}，已处理 ${formatRows(activeJob.deleted_rows)} 条。`
+              ? `正在维护 ${activeJob.dataset_id}，已处理 ${formatRows(activeJob.deleted_rows)} 条`
               : activeJob.status === "completed"
-                ? `维护完成：清理 ${formatRows(activeJob.deleted_rows)} 条，预计释放 ${formatLifecycleBytes(activeJob.freed_bytes)}。`
-                : activeJob.error || "维护任务失败。"}
+                ? `维护完成：清理 ${formatRows(activeJob.deleted_rows)} 条，预计释放 ${formatLifecycleBytes(activeJob.freed_bytes)}`
+                : activeJob.error || "维护任务失败"}
           </span>
         </div>
       ) : null}
@@ -266,7 +266,7 @@ export default function DatabaseLifecyclePanel() {
           {selected && draft ? (
             <div className="database-lifecycle__form min-h-0 overflow-y-auto px-4 py-3">
               <label className="database-lifecycle__switch-row">
-                <span><strong>自动维护</strong><small>每天 04:45 在维护进程检查此策略。</small></span>
+                <span><strong>自动维护</strong><small>每天 04:45 在维护进程检查此策略</small></span>
                 <Switch
                   checked={draft.enabled}
                   onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
@@ -274,7 +274,7 @@ export default function DatabaseLifecyclePanel() {
                 />
               </label>
               <label>
-                <span>保留天数 {!selected.supports_retention ? <small>该数据集仅清理已过期记录。</small> : null}</span>
+                <span>保留天数 {!selected.supports_retention ? <small>该数据集仅清理已过期记录</small> : null}</span>
                 <Input
                   inputMode="numeric"
                   type="number"
@@ -287,7 +287,7 @@ export default function DatabaseLifecyclePanel() {
                 />
               </label>
               <label>
-                <span>存储上限（GiB） {!selected.supports_max_bytes ? <small>该数据集不支持按容量裁剪。</small> : null}</span>
+                <span>存储上限（GiB） {!selected.supports_max_bytes ? <small>该数据集不支持按容量裁剪</small> : null}</span>
                 <Input
                   inputMode="numeric"
                   type="number"
@@ -331,8 +331,8 @@ export default function DatabaseLifecyclePanel() {
       <ConsoleConfirmModal
         open={Boolean(preview && selected && draft)}
         title={`确认维护${selected ? `：${selected.label}` : ""}`}
-        subtitle={preview ? `预计清理 ${formatRows(preview.candidate_rows)} ${selected?.dataset_id === "image_cache_files" ? "个孤儿文件" : "条记录"}，预计释放 ${formatLifecycleBytes(preview.candidate_bytes)}。操作不可逆。` : ""}
-        warnings={["该操作会删除符合当前生命周期策略的数据。请确认策略和预估影响。"]}
+        subtitle={preview ? `预计清理 ${formatRows(preview.candidate_rows)} ${selected?.dataset_id === "image_cache_files" ? "个孤儿文件" : "条记录"}，预计释放 ${formatLifecycleBytes(preview.candidate_bytes)}；操作不可逆` : ""}
+        warnings={["该操作会删除符合当前生命周期策略的数据；请确认策略和预估影响"]}
         error={error}
         confirmLabel="开始维护"
         busy={previewing}

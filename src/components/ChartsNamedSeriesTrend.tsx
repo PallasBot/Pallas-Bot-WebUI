@@ -35,7 +35,7 @@ type Props = {
 /** 多序列折线趋势：视觉跟 GsDualAxisTrendChart / 区间趋势一致。 */
 export default function ChartsNamedSeriesTrend({
   series,
-  emptyText = "暂无时序数据。",
+  emptyText = "暂无时序数据",
   busy = false,
   chartUid = "",
   className,

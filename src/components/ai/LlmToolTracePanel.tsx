@@ -133,7 +133,7 @@ function TraceBody({
         </ol>
       ) : (
         <p className="text-xs text-muted-foreground">
-          {schemaCount > 0 ? "本轮已下发工具 schema，但模型未发起调用。" : "本轮未下发工具。"}
+          {schemaCount > 0 ? "本轮已下发工具 schema，但模型未发起调用" : "本轮未下发工具"}
         </p>
       )}
     </div>
@@ -171,7 +171,7 @@ export default function LlmToolTracePanel({
   );
 
   if (!hasInline && !rid) {
-    return <p className="text-xs text-muted-foreground">本轮无工具轨迹。</p>;
+    return <p className="text-xs text-muted-foreground">本轮无工具轨迹</p>;
   }
 
   if (!hasInline && rid && debugQ.isLoading) {
@@ -179,11 +179,11 @@ export default function LlmToolTracePanel({
   }
 
   if (!hasInline && rid && debugQ.isError && !fromDebug && !debugTrace) {
-    return <p className="text-xs text-muted-foreground">未找到 runtime debug 记录（可能已滚动清理）。</p>;
+    return <p className="text-xs text-muted-foreground">未找到 runtime debug 记录（可能已滚动清理）</p>;
   }
 
   if (!hasInline && !fromDebug && !debugTrace) {
-    return <p className="text-xs text-muted-foreground">本轮无工具轨迹。</p>;
+    return <p className="text-xs text-muted-foreground">本轮无工具轨迹</p>;
   }
 
   return (

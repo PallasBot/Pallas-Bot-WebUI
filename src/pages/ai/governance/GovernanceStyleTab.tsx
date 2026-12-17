@@ -409,7 +409,7 @@ function SemanticStyleExamplesView({
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h3 className="font-semibold">实际语义样本</h3>
-          <p className="text-xs text-muted-foreground">最近载入的接话样本（最多 20 组），不代表回复时已引用。</p>
+          <p className="text-xs text-muted-foreground">最近载入的接话样本（最多 20 组），不代表回复时已引用</p>
         </div>
         {actions}
       </div>
@@ -440,7 +440,7 @@ function SemanticStyleExamplesView({
         </div>
       ) : null}
       <StateBlock loading={loading} error={error} empty={!filtered.length}
-        emptyText={items.length ? "没有匹配的样本。" : "暂无实际语义样本。"}>
+        emptyText={items.length ? "没有匹配的样本" : "暂无实际语义样本"}>
         <ExpressionSampleList
           label="本群样本" items={filtered} scope={scope} actions={sampleActions} query={query}
           className="-mx-3 border-y sm:-mx-4"
@@ -486,7 +486,7 @@ function ReplyRhythmChart({ slices }: { slices: DistSlice[] }) {
             ))}
           </ul>
         </div>
-      ) : <p className="ai-reply-profile__empty">还没有足够的节奏数据。</p>}
+      ) : <p className="ai-reply-profile__empty">还没有足够的节奏数据</p>}
     </figure>
   );
 }
@@ -515,7 +515,7 @@ function ReplyLengthChart({ median, long, preference }: { median: number; long: 
             </div>
           ))}
         </dl>
-      ) : <p className="ai-reply-profile__empty">还没有可展示的片段字数。</p>}
+      ) : <p className="ai-reply-profile__empty">还没有可展示的片段字数</p>}
     </figure>
   );
 }
@@ -545,7 +545,7 @@ function GroupExpressionViewCard({
           <ReplyLengthChart {...length} preference={data.summary.length} />
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论。" : "画像只提供措辞和节奏参考，不会覆盖 Bot 人设和本轮回复策略。"}
+          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论" : "画像只提供措辞和节奏参考，不会覆盖 Bot 人设和本轮回复策略"}
         </p>
       </section>
       <details className="ai-profile-evidence">
@@ -646,9 +646,9 @@ function ExportCard({
         </Button>
       </div>
       {!botReady ? (
-        <AiScopeHint>请先选择 Bot QQ。</AiScopeHint>
+        <AiScopeHint>请先选择 Bot QQ</AiScopeHint>
       ) : !bundle ? (
-        <p className="text-sm text-muted-foreground">暂无导出数据。</p>
+        <p className="text-sm text-muted-foreground">暂无导出数据</p>
       ) : (
         <div className="space-y-3">
           <p className="text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
@@ -880,7 +880,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
         <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">
             <CardContent className="p-3 sm:p-4">
-              {!groupReady ? <AiScopeHint>请在页头选择 Bot 和群号，以查看本群学到的表达。</AiScopeHint> : (
+              {!groupReady ? <AiScopeHint>请在页头选择 Bot 和群号，以查看本群学到的表达</AiScopeHint> : (
                 <SemanticStyleExamplesView
                   key={scopeKey}
                   scope={{ botId: bot, groupId: group as number, scene: "group_chat" }}
@@ -899,19 +899,19 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="space-y-1">
                   <CardTitle className="text-base">回复习惯画像</CardTitle>
-                  <CardDescription>查看接话画像及是否用于回复。</CardDescription>
+                  <CardDescription>查看接话画像及是否用于回复</CardDescription>
                 </div>
                 {groupReady ? <Button type="button" size="sm" variant="outline" onClick={() => setView("settings")}>调整学习设置</Button> : null}
               </div>
             </CardHeader>
             <CardContent>
-              {!groupReady ? <AiScopeHint>请选择 Bot 和群号，再查看本群的回复画像。</AiScopeHint> : (
+              {!groupReady ? <AiScopeHint>请选择 Bot 和群号，再查看本群的回复画像</AiScopeHint> : (
                 <div className="space-y-3">
                   <div aria-label="画像使用状态" className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
                     <Kv label="采集样本">{groupGovernanceQ.data?.collection_enabled === true ? "开启" : groupGovernanceQ.data?.collection_enabled === false ? "关闭" : "未确认"}</Kv>
                     <Kv label="回复时使用画像">{groupGovernanceQ.data?.injection_enabled === true ? "开启" : groupGovernanceQ.data?.injection_enabled === false ? "关闭" : "未确认"}</Kv>
                   </div>
-                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无完整画像，可先查看「表达样本」。">
+                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无完整画像，可先查看「表达样本」">
                     {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)}
                       length={{ median: completeProfile.reply_shape.segment_char_length_p50, long: completeProfile.reply_shape.segment_char_length_p90 }}
                       onOpenSamples={() => setView("results")} /> : null}
@@ -922,10 +922,10 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           </Card>
         </TabsContent>
         <TabsContent value="settings" className="space-y-4 pt-2">
-          {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置。</AiScopeHint> : (
+          {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置</AiScopeHint> : (
             <div className="grid gap-4 xl:grid-cols-2">
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
-                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">设置本群回复习惯的采集与使用。</p></div>
+                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">设置本群回复习惯的采集与使用</p></div>
                 <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
                   <GroupStyleControls
                     data={groupGovernanceQ.data}
@@ -938,7 +938,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                 </StateBlock>
               </section>
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
-                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用。</p></div>
+                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用</p></div>
                 <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
                   <SemanticStyleControls
                     data={semanticQ.data}
@@ -963,14 +963,14 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           <SharingGroupsPanel />
         </TabsContent>
         <TabsContent value="maintenance" className="mt-3 space-y-3">
-          {!botReady ? <AiScopeHint>选择 Bot 后可导出人设。</AiScopeHint> : (
+          {!botReady ? <AiScopeHint>选择 Bot 后可导出人设</AiScopeHint> : (
             <section className="space-y-3" aria-label="当前 Bot 维护">
               <Card>
                 <CardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5">
                       <CardTitle className="text-base">人设导出</CardTitle>
-                      <CardDescription>预览发给模型的人设文本，含所选群的覆盖。</CardDescription>
+                      <CardDescription>预览发给模型的人设文本，含所选群的覆盖</CardDescription>
                     </div>
                     <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
                   </div>
@@ -1005,7 +1005,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           <AlertDialogHeader>
             <AlertDialogTitle>清空{activeClear ?? ""}</AlertDialogTitle>
             <AlertDialogDescription>
-              将删除 {scopeLabel} 范围内已整理的数据，此操作不能恢复。请选择清空后的学习模式。
+              将删除 {scopeLabel} 范围内已整理的数据，此操作不能恢复；请选择清空后的学习模式
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

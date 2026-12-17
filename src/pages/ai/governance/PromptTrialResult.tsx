@@ -9,16 +9,16 @@ import { pushConsoleToast } from "@/utils/consoleToast";
 
 function trialErrorMessage(error: unknown) {
   const status = isAxiosError(error) ? error.response?.status : undefined;
-  if (status === 401 || status === 403) return "当前账号无法试答。请重新登录，或确认账号有试答权限。";
-  if (status === 404 || status === 405) return "当前 Bot 未提供试答接口，请核对 Bot 与控制台版本。";
-  if (status === 400 || status === 422) return "试答输入未通过检查。请核对用户 QQ、模拟消息和提示词预览。";
-  if (status === 429) return "请求太频繁，请稍后手动重试。";
-  if (status === 502) return "模型请求失败，请检查模型配置和 Bot 运行日志。";
+  if (status === 401 || status === 403) return "当前账号无法试答；请重新登录，或确认账号有试答权限";
+  if (status === 404 || status === 405) return "当前 Bot 未提供试答接口，请核对 Bot 与控制台版本";
+  if (status === 400 || status === 422) return "试答输入未通过检查；请核对用户 QQ、模拟消息和提示词预览";
+  if (status === 429) return "请求太频繁，请稍后手动重试";
+  if (status === 502) return "模型请求失败，请检查模型配置和 Bot 运行日志";
   if (status === 503 || status === 504 || (isAxiosError(error) && error.code === "ECONNABORTED")) {
-    return "模型服务暂不可用或响应超时，请稍后手动重试。";
+    return "模型服务暂不可用或响应超时，请稍后手动重试";
   }
-  if (isAxiosError(error) && !error.response) return "未能连接到 Bot，请检查连接后重试。";
-  return "试答没有完成，请查看 Bot 运行日志后重试。";
+  if (isAxiosError(error) && !error.response) return "未能连接到 Bot，请检查连接后重试";
+  return "试答没有完成，请查看 Bot 运行日志后重试";
 }
 
 function formatElapsed(ms: number | undefined) {
@@ -53,7 +53,7 @@ export default function PromptTrialResult({ message, recalled, outdated, pending
           <p className="mt-1 max-h-24 overflow-auto whitespace-pre-wrap break-words text-sm [overflow-wrap:anywhere]">{message}</p>
         </div>
         <div role="status" className={outdated ? "text-xs text-muted-foreground" : "sr-only"}>
-          {outdated ? "输入或预览内容已更改，下方仍显示上一次试答。" : pending ? "正在等待模型回复。" : result ? text ? "试答完成。" : "模型没有返回可显示的文本。" : ""}
+          {outdated ? "输入或预览内容已更改，下方仍显示上一次试答" : pending ? "正在等待模型回复" : result ? text ? "试答完成" : "模型没有返回可显示的文本" : ""}
         </div>
         {pending ? (
           <div className="flex min-h-14 items-center gap-2 text-sm text-muted-foreground">
@@ -80,7 +80,7 @@ export default function PromptTrialResult({ message, recalled, outdated, pending
             </div>
             {text ? (
               <div tabIndex={0} aria-label="模型回复正文" className="max-h-72 overflow-auto whitespace-pre-wrap rounded-md border border-pallas-border/60 px-3 py-2.5 text-sm leading-relaxed [overflow-wrap:anywhere] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{text}</div>
-            ) : <p className="text-sm text-muted-foreground">模型没有返回可显示的文本。可修改消息后再试。</p>}
+            ) : <p className="text-sm text-muted-foreground">模型没有返回可显示的文本；可修改消息后再试</p>}
           </div>
         ) : null}
       </CardContent>

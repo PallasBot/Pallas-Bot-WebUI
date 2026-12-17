@@ -74,7 +74,7 @@ export function CrossGroupReplyEvidence({ data }: { data: GroupExpressionView })
         <EvidenceFacts title="回复形态" facts={data.replyShape} />
       </div>
       <p className="text-xs text-muted-foreground">
-        {data.summary.sample}{data.lowSample ? <><span aria-hidden> · </span><span>样本较少，画像仅供参考。</span></> : null}
+        {data.summary.sample}{data.lowSample ? <><span aria-hidden> · </span><span>样本较少，画像仅供参考</span></> : null}
       </p>
     </div>
   );
@@ -84,7 +84,7 @@ function BehaviorPatterns({ item }: { item: SemanticStyleGroupLearningData }) {
   const patterns = item.behavior_patterns ?? [];
   const continuations = item.continuation_patterns ?? [];
   if (!patterns.length && !continuations.length) {
-    return <p className="text-xs text-muted-foreground">暂无已聚合的行为模式。</p>;
+    return <p className="text-xs text-muted-foreground">暂无已聚合的行为模式</p>;
   }
   return (
     <div className="space-y-2">
@@ -202,7 +202,7 @@ export default function GroupExpressionLearningCard() {
           {groupsQuery.data ? <span className="text-xs text-muted-foreground">{num(groupsQuery.data.total)} 条群记录</span> : null}
         </div>
         <CardDescription>
-          选择群聊查看表达样本，不会更改互通规则。
+          选择群聊查看表达样本，不会更改互通规则
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -218,7 +218,7 @@ export default function GroupExpressionLearningCard() {
           />
         </div>
         {!selected && groups.length > 0 ? (
-          <p className="text-xs text-muted-foreground" role="status">已载入 {groups.length} / {num(groupsQuery.data?.total)} 条（最多 100 条）。</p>
+          <p className="text-xs text-muted-foreground" role="status">已载入 {groups.length} / {num(groupsQuery.data?.total)} 条（最多 100 条）</p>
         ) : null}
         <StateBlock
           loading={groupsQuery.isLoading}
@@ -226,8 +226,8 @@ export default function GroupExpressionLearningCard() {
           empty={!groups.length}
           emptyText={
             debouncedSearch.trim()
-              ? "没有匹配的记录。"
-              : "暂无表达样本。"
+              ? "没有匹配的记录"
+              : "暂无表达样本"
           }
         >
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
@@ -303,14 +303,14 @@ export default function GroupExpressionLearningCard() {
                           匹配 {matchedExamples.length} / {allExamples.length}
                         </span>
                       ) : needle && allExamples.length ? (
-                        <span className="text-xs text-muted-foreground">近期样本未匹配，以下为该群最近样本。</span>
+                        <span className="text-xs text-muted-foreground">近期样本未匹配，以下为该群最近样本</span>
                       ) : null}
                     </div>
                     <StateBlock
                       loading={examplesQuery.isLoading}
                       error={examplesQuery.error}
                       empty={!visibleExamples.length}
-                      emptyText="该群暂无已标注的表达样本。"
+                      emptyText="该群暂无已标注的表达样本"
                     >
                       <ExpressionSampleList
                         label="跨群样本" items={visibleExamples} actions={actionsForSamples}
@@ -348,7 +348,7 @@ export default function GroupExpressionLearningCard() {
                             ))}
                           </div>
                         ) : (
-                          <p className="text-xs text-muted-foreground">暂无抽象接话策略。</p>
+                          <p className="text-xs text-muted-foreground">暂无抽象接话策略</p>
                         )}
                       </section>
 
@@ -363,7 +363,7 @@ export default function GroupExpressionLearningCard() {
                           loading={groupStyleQuery.isLoading}
                           error={groupStyleQuery.error}
                           empty={!styleView}
-                          emptyText="该群暂无回复习惯画像。"
+                          emptyText="该群暂无回复习惯画像"
                         >
                           {styleView ? <CrossGroupReplyEvidence data={styleView} /> : null}
                         </StateBlock>
@@ -374,7 +374,7 @@ export default function GroupExpressionLearningCard() {
               ) : (
                 <div className="hidden min-h-40 place-content-center rounded-pallas-md border border-dashed px-4 text-center lg:grid">
                   <p className="text-sm font-medium">选择一个群</p>
-                  <p className="mt-1 text-xs text-muted-foreground">查看接话策略、回复画像和表达样本。</p>
+                  <p className="mt-1 text-xs text-muted-foreground">查看接话策略、回复画像和表达样本</p>
                 </div>
               )}
             </div>

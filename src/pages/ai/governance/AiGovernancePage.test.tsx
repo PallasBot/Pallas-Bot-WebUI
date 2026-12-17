@@ -19,7 +19,7 @@ const fetchLlmPromptPreview = vi.fn().mockResolvedValue({
 const fetchLlmPromptOverrides = vi.fn().mockResolvedValue({});
 const saveLlmPromptOverrides = vi.fn().mockResolvedValue({});
 const tryLlmPrompt = vi.fn().mockResolvedValue({
-  text: "可以，周末一起玩。",
+  text: "可以，周末一起玩",
   model: "test-model",
   elapsed_ms: 321,
   test_call: true,
@@ -125,7 +125,7 @@ describe("AiGovernancePage route", () => {
       userId: 90003,
       queryText: "明天一起打游戏吗？",
     })));
-    expect(await screen.findByText("可以，周末一起玩。")).not.toBeNull();
+    expect(await screen.findByText("可以，周末一起玩")).not.toBeNull();
     expect(screen.getByText("未发送到群聊")).not.toBeNull();
   });
 
@@ -145,7 +145,7 @@ describe("AiGovernancePage route", () => {
     await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
     await waitFor(() => expect((run as HTMLButtonElement).disabled).toBe(false));
     await user.click(run);
-    expect(await screen.findByText("可以，周末一起玩。")).not.toBeNull();
+    expect(await screen.findByText("可以，周末一起玩")).not.toBeNull();
     await user.type(message, "再次修改");
     const result = screen.getByLabelText("模型试答结果");
     expect(within(result).getByText("第一条消息已修改")).not.toBeNull();
@@ -171,7 +171,7 @@ describe("AiGovernancePage route", () => {
     expect(tryLlmPrompt).toHaveBeenCalledTimes(1);
     expect(screen.getByText("仅使用固定片段")).not.toBeNull();
     await user.click(run);
-    expect(await screen.findByText("可以，周末一起玩。")).not.toBeNull();
+    expect(await screen.findByText("可以，周末一起玩")).not.toBeNull();
     expect(tryLlmPrompt).toHaveBeenCalledTimes(2);
     expect(screen.queryByText("试答失败")).toBeNull();
   });

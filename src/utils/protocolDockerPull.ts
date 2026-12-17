@@ -10,7 +10,7 @@ export function dockerCapabilityHint(capability: ProtocolDockerCapability): stri
     const version = capability.server_version?.trim();
     return version ? `Docker daemon 可用（Server ${version}）` : capability.message;
   }
-  return `${capability.message}。也可在宿主机手动 pull 对应镜像。`;
+  return `${capability.message}；也可在宿主机手动 pull 对应镜像`;
 }
 
 export async function waitForDockerPullJob(

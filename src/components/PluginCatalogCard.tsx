@@ -87,7 +87,7 @@ export default function PluginCatalogCard({
 
   const repair = useMutation({
     mutationFn: () => repairPluginDependencies(pluginIdValue, depsMissing),
-    onSuccess: () => notifyOk("依赖已补齐。请重启 Bot 加载插件。"),
+    onSuccess: () => notifyOk("依赖已补齐；请重启 Bot 加载插件"),
     onError: (error) => notifyErr(axiosErrorDetail(error)),
     onSettled: () => invalidatePluginCatalogQueries(qc),
   });
@@ -97,7 +97,7 @@ export default function PluginCatalogCard({
     if (await confirm({
       title: `修复「${title}」的依赖`,
       subtitle: `将安装或调整以下依赖：${depsMissing.join("、")}`,
-      warnings: ["仅对可信插件执行。依赖版本变化可能影响其他插件；不会更新插件源码或自动重启 Bot。"],
+      warnings: ["仅对可信插件执行；依赖版本变化可能影响其他插件；不会更新插件源码或自动重启 Bot"],
       confirmLabel: "确认安装",
     })) repair.mutate();
   }
@@ -126,7 +126,7 @@ export default function PluginCatalogCard({
       const ok = await confirm({
         title: "禁用此插件",
         subtitle: `确定全局禁用「${title}」？`,
-        warnings: ["所有实例、所有群都不会再运行此插件；白名单群除外。"],
+        warnings: ["所有实例、所有群都不会再运行此插件；白名单群除外"],
         confirmLabel: "禁用",
       }).finally(() => setConfirmingDisable(false));
       if (!ok) return;

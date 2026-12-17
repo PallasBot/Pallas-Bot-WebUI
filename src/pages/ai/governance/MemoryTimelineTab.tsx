@@ -87,7 +87,7 @@ export default function MemoryTimelineTab() {
         limit: 100,
       }),
   });
-  if (!bot) return <p className="text-sm text-muted-foreground">请先选择机器人。</p>;
+  if (!bot) return <p className="text-sm text-muted-foreground">请先选择机器人</p>;
   const items = list.data?.items ?? [];
   return (
     <div className="space-y-3">
@@ -97,7 +97,7 @@ export default function MemoryTimelineTab() {
             <Clock3 className="size-4" aria-hidden /> 记忆流
           </CardTitle>
           <CardDescription>
-            按更新时间查看记忆的新增、修改、审核与遗忘记录。
+            按更新时间查看记忆的新增、修改、审核与遗忘记录
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -129,7 +129,7 @@ export default function MemoryTimelineTab() {
               {list.isFetching ? "正在读取…" : list.isError ? "暂时无法读取" : `显示 ${items.length} 条`}
             </span>
           </div>
-          <StateBlock loading={list.isLoading} error={list.error} empty={!items.length} emptyText="暂无记忆记录。">
+          <StateBlock loading={list.isLoading} error={list.error} empty={!items.length} emptyText="暂无记忆记录">
             <ul className="divide-y rounded-pallas-md border">
               {items.map((item) => (
                 <TimelineItem

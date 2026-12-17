@@ -95,5 +95,5 @@ export function formatPluginStoreInstallProgressHint(
 
 export function formatPluginStoreBatchCompleteHint(count: number): string {
   if (count <= 1) return "";
-  return `已完成 ${count} 项安装/更新。`;
+  return `已完成 ${count} 项安装/更新`;
 }

@@ -126,8 +126,8 @@ export default function ProtocolRuntimeConfigDialog({
       });
       pushConsoleToast(
         runtime?.process_running
-          ? "Runtime 配置已保存，当前容器不会重启；镜像变更将在下次启动时使用。"
-          : "Runtime 配置已保存；镜像变更将在下次启动时使用。",
+          ? "Runtime 配置已保存，当前容器不会重启；镜像变更将在下次启动时使用"
+          : "Runtime 配置已保存；镜像变更将在下次启动时使用",
         "ok",
       );
       onChanged?.();
@@ -164,7 +164,7 @@ export default function ProtocolRuntimeConfigDialog({
       !(await confirm({
         title: "卸下账号",
         subtitle: `将账号 ${accountId} 从该 Runtime 卸下？`,
-        warnings: ["会为其新建独立 Runtime，账号仍为 SnowLuma。"],
+        warnings: ["会为其新建独立 Runtime，账号仍为 SnowLuma"],
         confirmLabel: "卸下",
       }))
     ) {
@@ -272,7 +272,7 @@ export default function ProtocolRuntimeConfigDialog({
               ) : null}
             </div>
             <DialogDescription className="muted text-xs">
-              启停 QQ 不影响 Runtime 容器；卸下会为该号新建独立 Runtime。
+              启停 QQ 不影响 Runtime 容器；卸下会为该号新建独立 Runtime
             </DialogDescription>
           </div>
         </DialogHeader>
@@ -292,7 +292,7 @@ export default function ProtocolRuntimeConfigDialog({
           <section className="space-y-2">
             <div className="space-y-1">
               <h3 className="text-xs font-medium text-muted-foreground">Docker 镜像</h3>
-              <p className="text-xs text-muted-foreground">仅保存配置，不会重启或重建当前 Runtime；下次启动时使用。</p>
+              <p className="text-xs text-muted-foreground">仅保存配置，不会重启或重建当前 Runtime；下次启动时使用</p>
             </div>
             <div className="protocol-runtime-attach">
               <div className="protocol-runtime-attach__picker">

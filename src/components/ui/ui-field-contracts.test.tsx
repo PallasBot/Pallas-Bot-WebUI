@@ -19,7 +19,7 @@ function field(overrides: Partial<PluginConfigField>): PluginConfigField {
     name: "fixture_value",
     kind: "string",
     required: false,
-    description: "用于测试字段描述。",
+    description: "用于测试字段描述",
     env_key: "FIXTURE_VALUE",
     label: "Fixture value",
     default: "",

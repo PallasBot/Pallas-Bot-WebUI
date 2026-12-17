@@ -18,7 +18,7 @@ const fields = [
     label: "开关一",
     kind: "bool",
     required: false,
-    description: "用途：控制第一项功能。\n填写：开=启用。",
+    description: "用途：控制第一项功能\n填写：开=启用",
     env_key: "FLAG_A",
     default: true,
     current: true,
@@ -28,7 +28,7 @@ const fields = [
     label: "开关二",
     kind: "bool",
     required: false,
-    description: "用途：控制第二项功能。",
+    description: "用途：控制第二项功能",
     env_key: "FLAG_B",
     default: false,
     current: false,
@@ -79,8 +79,8 @@ it("renders all-switch groups as described switch rows", async () => {
   const switches = await screen.findByRole("region", { name: "开关设置" });
   const first = within(switches).getByRole("checkbox", { name: "开关一" });
   expect((first as HTMLInputElement).checked).toBe(true);
-  expect(within(switches).getByText("用途：控制第一项功能。")).toBeTruthy();
-  expect(within(switches).getByText("用途：控制第二项功能。")).toBeTruthy();
+  expect(within(switches).getByText("用途：控制第一项功能")).toBeTruthy();
+  expect(within(switches).getByText("用途：控制第二项功能")).toBeTruthy();
 
   await user.click(within(switches).getByRole("checkbox", { name: "开关二" }));
   expect((within(switches).getByRole("checkbox", { name: "开关二" }) as HTMLInputElement).checked).toBe(true);

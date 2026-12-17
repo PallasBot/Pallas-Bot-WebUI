@@ -213,7 +213,7 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
             </div>
           ))}
         </div>
-        {!visibleItems.length ? <p role="status" className="shrink-0 px-1 py-2 text-sm text-muted-foreground">没有匹配的插件。</p> : null}
+        {!visibleItems.length ? <p role="status" className="shrink-0 px-1 py-2 text-sm text-muted-foreground">没有匹配的插件</p> : null}
         <div aria-hidden="true" className="plugin-config-picker__shortcuts hidden shrink-0 sm:flex">
           <span><kbd>↑</kbd> <kbd>↓</kbd> <kbd>←</kbd> <kbd>→</kbd> 移动</span>
           <span><kbd>Enter</kbd> 切换</span>

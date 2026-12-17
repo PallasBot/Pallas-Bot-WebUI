@@ -209,8 +209,8 @@ export function useBotSystemRestart(options?: {
       title={restartConfirm?.workersOnly ? "重启分片节点" : "重启 Bot"}
       subtitle={
         restartConfirm?.workersOnly
-          ? "将仅重启分片节点进程，主节点与其它组件不受影响。"
-          : "将重启 Bot 进程，数秒内连接会短暂中断。"
+          ? "将仅重启分片节点进程，主节点与其它组件不受影响"
+          : "将重启 Bot 进程，数秒内连接会短暂中断"
       }
       confirmVariant="default"
       confirmLabel={restartConfirm?.workersOnly ? "确认重启节点" : "确认重启"}

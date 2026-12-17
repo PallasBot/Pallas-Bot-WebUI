@@ -151,7 +151,7 @@ export function DateRangePicker({ start, end, onRangeChange, className, disabled
         collisionPadding={8}
       >
         <span className="sr-only" aria-live="polite">
-          {anchor ? `已选 ${format(anchor, "MM-dd")}，再选一天完成区间。` : ""}
+          {anchor ? `已选 ${format(anchor, "MM-dd")}，再选一天完成区间` : ""}
         </span>
         <Calendar
           mode="range"

@@ -87,7 +87,7 @@ function RetrievalModeField({
     <fieldset className="col-span-full min-w-0 space-y-2">
       <legend className="text-sm font-medium">{title}</legend>
       <p className="text-xs leading-5 text-muted-foreground">
-        语义检索需要可用的向量服务；不可用时自动回落关键词查找。
+        语义检索需要可用的向量服务；不可用时自动回落关键词查找
       </p>
       <ChipSelectGroup
         ariaLabel={title}
@@ -288,7 +288,7 @@ export default function AiLlmFieldPanel({
         : { message: savedMessage, failed: false };
       if (gatewayGroupId === "vector" && !feedback.failed && retrievalMode(snapshot) === "local"
         && changedFields.some((field) => ["llm_embedding_provider", "llm_embedding_model"].includes(field.name))) {
-        feedback.message = "已保存本地检索配置，可在上方查看准备进度。";
+        feedback.message = "已保存本地检索配置，可在上方查看准备进度";
       }
       const snapshotText = JSON.stringify(snapshot);
       const currentDraftSaved = JSON.stringify(fieldValuesRef.current) === snapshotText;
@@ -364,9 +364,9 @@ export default function AiLlmFieldPanel({
         <fieldset key={field.name} className="col-span-full min-w-0 space-y-2">
           <legend className="sr-only">检索方式</legend>
           {[
-            ["stub", "仅关键词", "按原文查找，无需安装模型。"],
-            ["local", "本地语义检索", "在本机按意思查找，记忆不会发往远程向量服务。"],
-            ["openai", "远程语义检索", "使用兼容 OpenAI 的服务。记忆会发送到所选线路，可能计费。"],
+            ["stub", "仅关键词", "按原文查找，无需安装模型"],
+            ["local", "本地语义检索", "在本机按意思查找，记忆不会发往远程向量服务"],
+            ["openai", "远程语义检索", "使用兼容 OpenAI 的服务；记忆会发送到所选线路，可能计费"],
           ].map(([mode, label, hint]) => (
             <label key={mode} className="flex cursor-pointer items-start gap-2 py-1 text-sm">
               <input type="radio" name="memory-retrieval" className="mt-1 shrink-0" checked={retrieval === mode}
@@ -375,9 +375,9 @@ export default function AiLlmFieldPanel({
             </label>
           ))}
           {retrieval === "local" && <p className="break-words text-xs leading-5 text-muted-foreground">
-            保存后自动安装组件并下载 BGE 中文小模型，无需重启 Bot。首次准备期间仍可按关键词查找。
+            保存后自动安装组件并下载 BGE 中文小模型，无需重启 Bot；首次准备期间仍可按关键词查找
           </p>}
-          {retrieval === "openai" && <p className="text-xs text-muted-foreground">未指定线路时可能沿用对话网关。请确认线路支持向量模型。</p>}
+          {retrieval === "openai" && <p className="text-xs text-muted-foreground">未指定线路时可能沿用对话网关；请确认线路支持向量模型</p>}
         </fieldset>
       );
     }
@@ -461,7 +461,7 @@ export default function AiLlmFieldPanel({
         {masterKey && !masterOn && (
           <div className="flex items-center gap-2 rounded-pallas-lg border border-pallas-border/40 bg-pallas-muted/20 p-4 text-sm text-muted-foreground">
             <ChevronRight className="size-4 shrink-0" aria-hidden />
-            <span>{disabledHint || "已关闭；开启后可调整下方参数。"}</span>
+            <span>{disabledHint || "已关闭；开启后可调整下方参数"}</span>
           </div>
         )}
         {(!masterKey || masterOn || showFieldsWhenMasterOff) && (
@@ -499,7 +499,7 @@ export default function AiLlmFieldPanel({
                   const summaryNode = group.summary;
                   const emptyNode =
                     group.id !== gatewayGroupId || !gateways.length ? (
-                      <p className="text-sm text-muted-foreground">当前 Bot 未提供这组配置字段。</p>
+                      <p className="text-sm text-muted-foreground">当前 Bot 未提供这组配置字段</p>
                     ) : null;
                   const gatewaysNode = group.id === gatewayGroupId ? gateways : null;
                   const groupBody = (

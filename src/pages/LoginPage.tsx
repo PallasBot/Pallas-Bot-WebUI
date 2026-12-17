@@ -8,8 +8,8 @@ import { readPrefs, writePrefs, type ThemeMode } from "@/theme/applyShellTheme";
 import { PALLAS_BOT_DOC } from "@/utils/pallasExternalLinks";
 import "@/styles/login-page.css";
 
-const PASSWORD_CHANGED = "登录密钥已更新，请使用新密钥重新登录。";
-const SESSION_EXPIRED = "登录已失效，请重新登录。";
+const PASSWORD_CHANGED = "登录密钥已更新，请使用新密钥重新登录";
+const SESSION_EXPIRED = "登录已失效，请重新登录";
 const THEMES: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
   { value: "light", label: "浅色", icon: Sun },
   { value: "dark", label: "深色", icon: Moon },
@@ -19,8 +19,8 @@ const THEMES: Array<{ value: ThemeMode; label: string; icon: typeof Sun }> = [
 function initialNotice(reason: string | null): string {
   if (reason === "password_changed") return PASSWORD_CHANGED;
   if (reason === "session_expired" || reason === "未登录或会话已失效，请重新登录" ||
-      reason === "控制台登录已失效，请重新登录。" ||
-      reason === "控制台登录已失效或密钥不正确，请重新登录。") return SESSION_EXPIRED;
+      reason === "控制台登录已失效，请重新登录" ||
+      reason === "控制台登录已失效或密钥不正确，请重新登录") return SESSION_EXPIRED;
   return "";
 }
 
@@ -63,20 +63,20 @@ export default function LoginPage() {
     if (pending.current) return;
     setNotice("");
     if (!password.trim()) {
-      setError(changing ? "请输入当前密钥。" : "请输入登录密钥。");
+      setError(changing ? "请输入当前密钥" : "请输入登录密钥");
       return;
     }
     if (changing) {
       if (newPassword.trim().length < 6) {
-        setError("新密钥至少 6 个字符，首尾空格不计。");
+        setError("新密钥至少 6 个字符，首尾空格不计");
         return;
       }
       if (newPassword !== confirmation) {
-        setError("两次输入的新密钥不一致。");
+        setError("两次输入的新密钥不一致");
         return;
       }
       if (newPassword === password) {
-        setError("新密钥不能与当前密钥相同。");
+        setError("新密钥不能与当前密钥相同");
         return;
       }
     }
@@ -93,7 +93,7 @@ export default function LoginPage() {
         return;
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "操作失败，请重试。");
+      setError(err instanceof Error ? err.message : "操作失败，请重试");
     }
     pending.current = false;
     setBusy(false);
@@ -118,7 +118,7 @@ export default function LoginPage() {
         </header>
         <div className="login-page__heading">
           <h1 id="login-title">{changing ? "更换登录密钥" : "登录控制台"}</h1>
-          <p>{changing ? "验证当前密钥后即可更换。更换后，已登录的会话会失效。" : "输入登录密钥以继续。"}</p>
+          <p>{changing ? "验证当前密钥后即可更换；更换后，已登录的会话会失效" : "输入登录密钥以继续"}</p>
         </div>
 
         <form key={mode} className="login-page__form" onSubmit={(e) => void onSubmit(e)}>
@@ -134,7 +134,7 @@ export default function LoginPage() {
               <PasswordInput id="console-new-key" fieldLabel="新密钥" name="new-password" autoComplete="new-password"
                 value={newPassword} maxLength={256} disabled={busy} onChange={(e) => setNewPassword(e.target.value)}
                 aria-describedby="console-new-key-hint" />
-              <p id="console-new-key-hint">至少 6 个字符。</p>
+              <p id="console-new-key-hint">至少 6 个字符</p>
             </div>
             <div className="login-page__field">
               <label htmlFor="console-confirm-key">确认新密钥</label>

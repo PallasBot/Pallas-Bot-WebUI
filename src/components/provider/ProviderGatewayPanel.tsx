@@ -63,9 +63,9 @@ function draftMode(row: ProviderGatewayRow): GatewayMode {
 
 function validateDraft(draft: ProviderGatewayRow, allowManual: boolean): string {
   if (draft.provider_id.trim()) return "";
-  if (!allowManual) return "请选择要沿用的 Provider。";
-  if (!draft.base_url.trim()) return "请填写服务地址，或改为沿用 Provider。";
-  if (!draft.api_key.trim()) return "请填写访问密钥，或改为沿用 Provider。";
+  if (!allowManual) return "请选择要沿用的 Provider";
+  if (!draft.base_url.trim()) return "请填写服务地址，或改为沿用 Provider";
+  if (!draft.api_key.trim()) return "请填写访问密钥，或改为沿用 Provider";
   return "";
 }
 
@@ -320,7 +320,7 @@ export default function ProviderGatewayPanel({
     if (
       !(await confirm({
         title: "设为主线",
-        subtitle: "确定将该备选网关设为主线？原主网关会降为备线。",
+        subtitle: "确定将该备选网关设为主线？原主网关会降为备线",
         confirmLabel: "设为主线",
         confirmVariant: "default",
       }))
@@ -439,8 +439,8 @@ export default function ProviderGatewayPanel({
       bodyClassName="!grid-cols-1 gap-4"
       subtitle={
         <>
-          {binding.mode === "split" && !binding.backends ? "只配置一条线路，点行编辑。" : "主线优先，失败依次备线；拖动调序，点行编辑。"}
-          {allowManual ? "可沿用 Provider 或手填。" : null}
+          {binding.mode === "split" && !binding.backends ? "只配置一条线路，点行编辑" : "主线优先，失败依次备线；拖动调序，点行编辑"}
+          {allowManual ? "可沿用 Provider 或手填" : null}
           {" Provider 见 "}
           <Link
             to={aiConfigSectionPath("provider")}
@@ -448,13 +448,12 @@ export default function ProviderGatewayPanel({
           >
             大模型配置 · 接入
           </Link>
-          。
           {busy ? " 正在保存…" : null}
         </>
       }
     >
       {currencyField ? (
-        <AiConfigField label="费用币种" description="各网关共用；计费展示与统计用。">
+        <AiConfigField label="费用币种" description="各网关共用；计费展示与统计用">
           <div className="flex flex-wrap items-center gap-2">
             <AiOptionSelect
               className="h-9 min-h-9 w-full min-w-0 max-w-[12rem] sm:w-[11rem]"
@@ -643,13 +642,13 @@ export default function ProviderGatewayPanel({
               <div className="space-y-0.5 px-1">
                 <p className="text-sm font-medium">{popoverTitle}</p>
                 <p className="text-[11px] text-muted-foreground">
-                  {allowManual ? "可沿用 Provider，或手填地址与密钥。" : "选择已配置的 Provider。"}
+                  {allowManual ? "可沿用 Provider，或手填地址与密钥" : "选择已配置的 Provider"}
                 </p>
               </div>
             </div>
 
             <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain p-3">
-              <AiConfigField label="显示名称" description="留空使用 Provider id 或默认名称。">
+              <AiConfigField label="显示名称" description="留空使用 Provider id 或默认名称">
                 <Input
                   className="h-9"
                   value={draft.name}
@@ -666,8 +665,8 @@ export default function ProviderGatewayPanel({
                       providersQ.isLoading
                         ? "加载中…"
                         : enabledProviders.length
-                          ? "选择已启用的接入方。"
-                          : "暂无已启用 Provider，请先到「接入」页添加。"
+                          ? "选择已启用的接入方"
+                          : "暂无已启用 Provider，请先到「接入」页添加"
                     }
                   >
                     <AiOptionSelect
@@ -713,7 +712,7 @@ export default function ProviderGatewayPanel({
                   </AiConfigField>
                   <AiConfigField
                     label="访问密钥"
-                    description={draftKeepApiKey && !draft.api_key ? "留空则保留原密钥。" : undefined}
+                    description={draftKeepApiKey && !draft.api_key ? "留空则保留原密钥" : undefined}
                   >
                     <Input
                       className="h-9 font-mono text-sm"
@@ -731,8 +730,8 @@ export default function ProviderGatewayPanel({
                 label="模型（可选）"
                 description={
                   draft.role === "primary"
-                    ? "可搜索选择或手输；留空则用 Provider 默认。"
-                    : "可搜索选择或手输；留空则使用主线默认模型。"
+                    ? "可搜索选择或手输；留空则用 Provider 默认"
+                    : "可搜索选择或手输；留空则使用主线默认模型"
                 }
               >
                 <AiModelSelect
@@ -761,7 +760,7 @@ export default function ProviderGatewayPanel({
               {showCost ? (
                 <AiConfigField
                   label="单张费用（可选）"
-                  description="成功调用单价，0 为免费；币种见上方。"
+                  description="成功调用单价，0 为免费；币种见上方"
                 >
                   <Input
                     className="h-9 font-mono text-sm"
@@ -784,7 +783,7 @@ export default function ProviderGatewayPanel({
               {currencyField ? (
                 <AiConfigField
                   label="费用币种"
-                  description="各网关共用；保存本网关时一并落盘。"
+                  description="各网关共用；保存本网关时一并落盘"
                 >
                   <Input
                     className="h-9 font-mono text-sm uppercase"

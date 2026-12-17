@@ -100,7 +100,7 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
   const clearLabel = useMutation({
     mutationFn: async () => {
       const result = await postLlmStickerLabelManage({ action: "clear", contentHash: item.content_hash });
-      if (!("cleared" in result)) throw new Error("Bot 未确认清除结果。");
+      if (!("cleared" in result)) throw new Error("Bot 未确认清除结果");
       return result.cleared;
     },
     onSuccess: async (cleared) => {
@@ -132,7 +132,7 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>表情标签详情</DialogTitle>
-          <DialogDescription>查看牛牛为这张图片记录的含义和使用场景。</DialogDescription>
+          <DialogDescription>查看牛牛为这张图片记录的含义和使用场景</DialogDescription>
         </DialogHeader>
         <div className="grid min-h-0 gap-3 overflow-y-auto sm:grid-cols-[10rem_minmax(0,1fr)]">
           <div className="mx-auto w-full max-w-40"><StickerPreview item={item} eager /></div>
@@ -148,7 +148,7 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
           {checking ? (
             <>
               <p className="text-sm text-muted-foreground">
-                仅清除识别结果，不删除原图，之后仍可重新标注。
+                仅清除识别结果，不删除原图，之后仍可重新标注
               </p>
               {clearLabel.isError ? <p role="alert" className="text-sm text-destructive">{axiosErrorDetail(clearLabel.error)}</p> : null}
               <div className="flex flex-wrap justify-end gap-2">
@@ -183,7 +183,7 @@ export default function StickerLabelGallery() {
     <Card className="shadow-none">
       <CardHeader>
         <CardTitle className="text-base">识别结果</CardTitle>
-        <CardDescription>未缓存原图的记录仅显示标签。</CardDescription>
+        <CardDescription>未缓存原图的记录仅显示标签</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {!oldBot ? (
@@ -205,7 +205,7 @@ export default function StickerLabelGallery() {
         ) : null}
         {oldBot ? (
           <p className="rounded-pallas-md border border-pallas-border p-3 text-sm text-muted-foreground">
-            当前 Bot 尚不支持图片预览；下方标注队列仍可使用。更新 Bot 后可查看单张表情。
+            当前 Bot 尚不支持图片预览；下方标注队列仍可使用；更新 Bot 后可查看单张表情
           </p>
         ) : (
           <StateBlock loading={list.isLoading} error={list.error} empty={!list.data?.items.length}

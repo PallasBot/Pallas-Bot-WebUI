@@ -34,7 +34,7 @@ const LOG_KIND_OPTIONS = AI_EXTENSION_LOG_KINDS.map((k) => ({
   value: k.id,
   label: k.shortLabel,
   icon: LOG_KIND_ICONS[k.id],
-  lead: k.id === "uvicorn" ? "查看扩展服务 API 与启动日志。" : "查看媒体生成、下载与队列日志。",
+  lead: k.id === "uvicorn" ? "查看扩展服务 API 与启动日志" : "查看媒体生成、下载与队列日志",
 }));
 
 type ChromeHost = "config" | "observation" | "none";
@@ -181,8 +181,8 @@ export default function AiConfigLogsSection({
   const sourceLabel = logsQ.data?.source === "remote" ? "远端服务" : logsQ.data?.source === "local" ? "本机文件" : "历史快照";
   const modeLabel = live ? (streamError ? "连接异常" : streamOpen ? "实时接收" : "正在连接") : sourceLabel;
   const emptyText = search.trim() && rawLines?.length
-    ? "没有匹配的日志。试试缩短关键词，或清空搜索。"
-    : live ? (streamOpen ? "已连接，正在等待新日志。" : "正在连接，准备接收实时日志…") : "当前日志没有记录。";
+    ? "没有匹配的日志；试试缩短关键词，或清空搜索"
+    : live ? (streamOpen ? "已连接，正在等待新日志" : "正在连接，准备接收实时日志…") : "当前日志没有记录";
 
   return (
     <AiConfigSectionCard contentClassName="space-y-3">
@@ -245,7 +245,7 @@ export default function AiConfigLogsSection({
         <p className="text-xs text-muted-foreground">
           Docker 部署请确认 AI 日志目录已挂到 Bot 的{" "}
           <code className="font-mono">{AI_EXTENSION_DOCKER_LOG_MOUNT}</code>
-          ，或在媒体服务填写 Bot 可读路径。
+          ，或在媒体服务填写 Bot 可读路径
         </p>
       ) : null}
       <StateBlock
@@ -266,7 +266,7 @@ export default function AiConfigLogsSection({
       </StateBlock>
       {!live && logsQ.data?.path && <p className="break-all text-xs text-muted-foreground">来源：{logsQ.data.path}</p>}
       <p className="text-xs text-muted-foreground">日志路径可在{" "}
-        <Link to="/media?panel=service" className="text-primary underline-offset-2 hover:underline">媒体服务</Link>{" "}中配置。
+        <Link to="/media?panel=service" className="text-primary underline-offset-2 hover:underline">媒体服务</Link>{" "}中配置
       </p>
     </AiConfigSectionCard>
   );

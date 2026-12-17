@@ -86,12 +86,12 @@ export default function HelpTagOverridesPanel({ fieldValues, onFieldChange, clas
     <PluginConfigFormSection
       className={cn(className)}
       title="帮助图分组覆盖"
-      subtitle="批量指定插件的帮助图分组，保存后立即生效。"
+      subtitle="批量指定插件的帮助图分组，保存后立即生效"
       bodyClassName="!grid-cols-1 gap-3"
     >
       <div className="space-y-3">
         {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">暂无覆盖，全部使用插件默认分组。</p>
+          <p className="text-sm text-muted-foreground">暂无覆盖，全部使用插件默认分组</p>
         ) : (
           <ul className="space-y-2">
             {rows.map(([plugin, tag]) => (

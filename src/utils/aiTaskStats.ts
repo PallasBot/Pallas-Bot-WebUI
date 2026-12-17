@@ -1157,7 +1157,7 @@ export function historySparkPoints(
 }
 
 export function buildPersistenceHint(p: LlmTaskStatsData["persistence"] | null | undefined): string {
-  if (!p) return "持久化状态未知。";
+  if (!p) return "持久化状态未知";
   const parts: string[] = [];
   parts.push(p.bot_collecting ? "Bot 正在记录任务" : "Bot 暂无新任务统计");
   if (p.ai_reachable) {

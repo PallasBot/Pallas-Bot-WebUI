@@ -627,7 +627,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const visibleGatewayWidgets = showGateways ? gatewayWidgets : [];
 
   async function patchFieldValuesAndPersist(patch: Record<string, string>) {
-    if (runningAction.current) throw new Error("配置正在处理，请稍后重试。");
+    if (runningAction.current) throw new Error("配置正在处理，请稍后重试");
     runningAction.current = true;
     const snapshot = { ...fieldValuesRef.current, ...patch };
     fieldValuesRef.current = snapshot;
@@ -788,7 +788,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       {showDrawAiConfigHint && !isDialog ? (
         <p className="muted plugin-config-dialog__ai-hint">
           推荐在 <Link to="/media?panel=draw">媒体配置 · 画画</Link>
-          管理网关，两处修改的是同一份配置。
+          管理网关，两处修改的是同一份配置
         </p>
       ) : null}
 
@@ -807,7 +807,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             <div>
               <h3 className="plugin-config-page__panel-title">README</h3>
               <p className="muted plugin-config-page__panel-desc">
-                以下是插件仓库的说明。要修改设置，请切换到「插件配置」。
+                以下是插件仓库的说明；要修改设置，请切换到「插件配置」
               </p>
             </div>
           </header>
@@ -821,7 +821,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             <HelpImagePreview embedded={isDialog} defaultPlugin={name} />
           ) : null}
           {!hasConfigFields && !isHelpPlugin ? (
-            <p className="muted plugin-config-page__fields-lead">没有可用的插件配置表单。</p>
+            <p className="muted plugin-config-page__fields-lead">没有可用的插件配置表单</p>
           ) : null}
           {checkErr ? <p className="text-sm text-destructive">{checkErr}</p> : null}
           {checkLines.length ? (

@@ -645,9 +645,9 @@ export default function HomePage() {
   const botDevelopmentBuildTitle = (() => {
     const b = botUpdate;
     if (!b?.development_build) return "";
-    const parts = ["当前为开发构建，代码超前于最新发行版。"];
-    if (b.latest_tag) parts.push(`最新发行：${b.latest_tag}。`);
-    if (b.current_commit) parts.push(`commit：${b.current_commit}。`);
+    const parts = ["当前为开发构建，代码超前于最新发行版"];
+    if (b.latest_tag) parts.push(`最新发行：${b.latest_tag}`);
+    if (b.current_commit) parts.push(`commit：${b.current_commit}`);
     return parts.join("");
   })();
 
@@ -1039,7 +1039,7 @@ export default function HomePage() {
                 </CardContent>
               ) : (
                 <CardContent className={cn(HOME_PANEL_BD, "flex min-h-[120px] flex-1 items-center justify-center")}>
-                  <p className="muted">数据库中暂无牛牛账号记录，请先添加账号配置后刷新。</p>
+                  <p className="muted">数据库中暂无牛牛账号记录，请先添加账号配置后刷新</p>
                 </CardContent>
               )}
             </Card>
@@ -1062,7 +1062,7 @@ export default function HomePage() {
               <CardContent className={HOME_PANEL_BD}>
                 {!perfSampled ? (
                   <p className="muted" style={{ margin: 0 }}>
-                    当前未上报 CPU/内存/磁盘/GPU 等指标。
+                    当前未上报 CPU/内存/磁盘/GPU 等指标
                   </p>
                 ) : (
                   <div className="home-sys-grid">

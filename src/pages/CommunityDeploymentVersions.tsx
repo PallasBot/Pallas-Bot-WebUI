@@ -19,12 +19,12 @@ export default function CommunityDeploymentVersions({ rows = [], pending = false
     <section className="min-w-0 space-y-3 rounded-pallas-md border p-3 sm:px-4" aria-labelledby="community-deployment-versions">
       <div className="space-y-1">
         <h3 className="text-sm font-semibold" id="community-deployment-versions">在线版本分布</h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">占比以已上报的版本记录为准，不代表所有在线安装的版本构成。</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">占比以已上报的版本记录为准，不代表所有在线安装的版本构成</p>
       </div>
       {pending ? (
         <div className="text-sm text-muted-foreground"><PendingValue pending /></div>
       ) : unavailable ? (
-        <p className="text-sm text-muted-foreground">社区统计暂不可用。</p>
+        <p className="text-sm text-muted-foreground">社区统计暂不可用</p>
       ) : (
         <UsageShareBar
           rows={versionDistribution(rows)}
@@ -32,7 +32,7 @@ export default function CommunityDeploymentVersions({ rows = [], pending = false
           groupLabel="版本"
           totalLabel="计入版本分布"
           formatValue={formatInstallCount}
-          emptyText="当前没有版本上报记录。"
+          emptyText="当前没有版本上报记录"
         />
       )}
     </section>

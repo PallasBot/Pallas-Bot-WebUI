@@ -34,9 +34,9 @@ const DEFAULT_CAPABILITIES: SharingGroupCapability[] = [
 ];
 
 const CAPABILITY_HINTS: Record<string, string> = {
-  corpus: "接话时可参考组内其他群的语料。",
-  jargon: "匹配黑话时可读取组内其他群的词条。",
-  memory: "同一 Bot 可在组内其他群查找群记忆。",
+  corpus: "接话时可参考组内其他群的语料",
+  jargon: "匹配黑话时可读取组内其他群的词条",
+  memory: "同一 Bot 可在组内其他群查找群记忆",
 };
 
 type GroupFormState = {
@@ -221,7 +221,7 @@ export default function SharingGroupsPanel() {
   const removeGroup = async (group: SharingGroup) => {
     const ok = await confirm({
       title: "删除互通组",
-      subtitle: `将删除互通组「${group.name}」。组内原有接话语料、黑话和记忆数据不会被删除，只会停止按该组共享。`,
+      subtitle: `将删除互通组「${group.name}」；组内原有接话语料、黑话和记忆数据不会被删除，只会停止按该组共享`,
       confirmLabel: "删除互通组",
     });
     if (!ok) return;
@@ -238,7 +238,7 @@ export default function SharingGroupsPanel() {
             <div className="min-w-0 space-y-1.5">
               <CardTitle className="text-base">互通组管理</CardTitle>
               <CardDescription>
-                选择组内可共享的内容；共享仅在组内生效。
+                选择组内可共享的内容；共享仅在组内生效
               </CardDescription>
             </div>
             <Button size="sm" icon={Plus} onClick={openCreate}>
@@ -256,7 +256,7 @@ export default function SharingGroupsPanel() {
             loading={groupsQuery.isLoading}
             error={groupsQuery.error}
             empty={!groups.length}
-            emptyText="暂无互通组，新建后添加成员群并开启共享。"
+            emptyText="暂无互通组，新建后添加成员群并开启共享"
           >
             <div className="divide-y overflow-hidden rounded-pallas-md border" role="list" aria-label="互通组列表">
               {groups.map((group) => {
@@ -331,7 +331,7 @@ export default function SharingGroupsPanel() {
           <DialogHeader>
             <DialogTitle>{editing ? "编辑互通组" : "新建互通组"}</DialogTitle>
             <DialogDescription>
-              停用后仅停止共享，不删除原有数据。
+              停用后仅停止共享，不删除原有数据
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3">
@@ -382,12 +382,12 @@ export default function SharingGroupsPanel() {
                 placeholder="10001, 10002"
                 aria-describedby="sharing-group-members-hint"
               />
-              <p id="sharing-group-members-hint" className="text-xs text-muted-foreground">QQ 群号，用逗号或换行分隔。</p>
+              <p id="sharing-group-members-hint" className="text-xs text-muted-foreground">QQ 群号，用逗号或换行分隔</p>
             </div>
             <div className="flex min-h-9 items-center justify-between gap-3 rounded-pallas-md border px-3 py-2">
               <div className="min-w-0">
                 <Label htmlFor="sharing-group-enabled">启用互通组</Label>
-                <p className="mt-0.5 text-xs text-muted-foreground">关闭后停止跨群读取。</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">关闭后停止跨群读取</p>
               </div>
               <Switch
                 id="sharing-group-enabled"
@@ -405,7 +405,7 @@ export default function SharingGroupsPanel() {
                 >
                   <div className="min-w-0">
                     <Label htmlFor={`sharing-cap-${item.id}`}>{item.label}</Label>
-                    <p className="mt-0.5 text-xs text-muted-foreground">{CAPABILITY_HINTS[item.id] ?? "允许该互通组共享对应内容。"}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{CAPABILITY_HINTS[item.id] ?? "允许该互通组共享对应内容"}</p>
                   </div>
                   <Switch
                     id={`sharing-cap-${item.id}`}

@@ -67,7 +67,7 @@ it("clears only the chosen label after confirmation, without deleting an image",
   await user.click(await screen.findByRole("button", { name: "查看标签：表示赞同" }));
   const dialog = screen.getByRole("dialog");
   await user.click(within(dialog).getByRole("button", { name: "清除错误标注" }));
-  expect(within(dialog).getByText("仅清除识别结果，不删除原图，之后仍可重新标注。")).not.toBeNull();
+  expect(within(dialog).getByText("仅清除识别结果，不删除原图，之后仍可重新标注")).not.toBeNull();
   expect(api.manage).not.toHaveBeenCalled();
   await user.click(within(dialog).getByRole("button", { name: "确认清除" }));
   await waitFor(() => expect(api.manage).toHaveBeenCalledExactlyOnceWith({

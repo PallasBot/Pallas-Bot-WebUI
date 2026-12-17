@@ -95,7 +95,7 @@ describe("memory embedding backfill scope", () => {
     await waitFor(() => expect(api.backfill).toHaveBeenCalledExactlyOnceWith({
       botId: 100, groupId: 200, limit: 32, batchSize: 32,
     }));
-    expect(await screen.findByText("本批已回填 32 条，剩余 4 条。")).not.toBeNull();
+    expect(await screen.findByText("本批已回填 32 条，剩余 4 条")).not.toBeNull();
     expect((screen.getByRole("button", { name: "回填下一批" }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

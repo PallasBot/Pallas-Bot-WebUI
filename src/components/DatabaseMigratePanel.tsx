@@ -79,7 +79,7 @@ export default function DatabaseMigratePanel({ onMessage }: Props) {
       !(await confirm({
         title: "开始正式迁移",
         subtitle: "确定将 MongoDB 数据正式迁入 PostgreSQL？",
-        warnings: ["迁移期间请尽量暂停写入。"],
+        warnings: ["迁移期间请尽量暂停写入"],
         confirmLabel: "开始迁移",
       }))
     )
@@ -109,7 +109,7 @@ export default function DatabaseMigratePanel({ onMessage }: Props) {
     <div className="database-migrate-panel space-y-3">
       <ConsoleHint className="mb-0 flex-col items-stretch gap-1.5 text-xs">
         <p className="m-0">
-          将 MongoDB 数据迁入 PostgreSQL。建议先预演；正式迁移期间尽量暂停写入。
+          将 MongoDB 数据迁入 PostgreSQL；建议先预演；正式迁移期间尽量暂停写入
         </p>
         {info?.notes?.length ? (
           <ul className="m-0 list-disc space-y-0.5 pl-4">

@@ -952,7 +952,7 @@ export default function AppShell() {
           }}
         >
           <DialogPrimitive.Title className="sr-only">快速导航</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">搜索并跳转到控制台页面。</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">搜索并跳转到控制台页面</DialogPrimitive.Description>
           <Command label="搜索页面">
             <CommandInput placeholder="搜索页面或分组…" autoFocus />
             <CommandList className="shell-command-nav__list">

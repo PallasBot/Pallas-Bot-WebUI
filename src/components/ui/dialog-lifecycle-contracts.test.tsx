@@ -620,10 +620,10 @@ it("renders the AlertDialog title, description and body text", () => {
     <AlertDialogContent>
       <AlertDialogHeader>
         <AlertDialogTitle>卸载插件「牛牛唱歌」</AlertDialogTitle>
-        <AlertDialogDescription>将删除源码目录。此操作不可撤销。</AlertDialogDescription>
+        <AlertDialogDescription>将删除源码目录；此操作不可撤销</AlertDialogDescription>
       </AlertDialogHeader>
       <div className="alert-dialog__body">
-        <p>卸载会删除源码目录。确认后执行。</p>
+        <p>卸载会删除源码目录；确认后执行</p>
       </div>
       <AlertDialogFooter>
         <AlertDialogCancel>取消</AlertDialogCancel>
@@ -632,9 +632,9 @@ it("renders the AlertDialog title, description and body text", () => {
   </AlertDialog>);
 
   const dialog = screen.getByRole("alertdialog", { name: "卸载插件「牛牛唱歌」" });
-  const description = screen.getByText("将删除源码目录。此操作不可撤销。");
+  const description = screen.getByText("将删除源码目录；此操作不可撤销");
   expect(description.tagName).toBe("P");
-  expect(screen.getByText("卸载会删除源码目录。确认后执行。")).toBeTruthy();
+  expect(screen.getByText("卸载会删除源码目录；确认后执行")).toBeTruthy();
   expect(dialog.getAttribute("aria-describedby")).toBe(description.getAttribute("id"));
   expect(document.querySelector(".alert-dialog__body")).toBeTruthy();
 });

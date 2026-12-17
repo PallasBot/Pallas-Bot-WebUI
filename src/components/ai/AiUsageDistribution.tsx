@@ -88,12 +88,12 @@ export default function AiUsageDistribution({
               formatValue={(value) => value < 0.000001 ? "<0.000001" : formatMoney.format(value)}
               emptyText="暂无已记费用"
             />
-          )) : <p className="text-sm text-muted-foreground">当前区间暂无已记录的正费用。</p>}
+          )) : <p className="text-sm text-muted-foreground">当前区间暂无已记录的正费用</p>}
           <p className="text-xs leading-relaxed text-muted-foreground">
-            只计有金额的模型调用费用，不含画画；不同币种分别算占比。
+            只计有金额的模型调用费用，不含画画；不同币种分别算占比
             {cost?.groupsWithoutCost
-              ? ` 有 ${cost.groupsWithoutCost} 个${dimension === "by_task" ? "任务" : groupLabel}有用量但没有正费用记录（可能未定价或费用为零），未纳入占比。`
-              : " 未定价或费用为零的请求不纳入占比。"}
+              ? ` 有 ${cost.groupsWithoutCost} 个${dimension === "by_task" ? "任务" : groupLabel}有用量但没有正费用记录（可能未定价或费用为零），未纳入占比`
+              : " 未定价或费用为零的请求不纳入占比"}
           </p>
         </div>
       );
@@ -108,9 +108,9 @@ export default function AiUsageDistribution({
             totalLabel="账本请求次数"
             formatValue={(value) => `${formatCompactNumber(value)} 次`}
             formatFullValue={(value) => `${formatNumber.format(value)} 次`}
-            emptyText="当前区间没有可按此维度拆分的账本请求数。"
+            emptyText="当前区间没有可按此维度拆分的账本请求数"
           />
-          <p className="text-xs leading-relaxed text-muted-foreground">只计请求账本中的记录；不含未记账的失败尝试、旧版无请求数的记录，也不计检索、门控和工具执行事件。</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">只计请求账本中的记录；不含未记账的失败尝试、旧版无请求数的记录，也不计检索、门控和工具执行事件</p>
         </div>
       );
     }
@@ -139,7 +139,7 @@ export default function AiUsageDistribution({
     <Card>
       <CardHeader className="space-y-1 border-b border-pallas-border/60 p-3 sm:p-5">
         <CardTitle className="text-base">用量分布</CardTitle>
-        <CardDescription>工具执行不计入模型请求。</CardDescription>
+        <CardDescription>工具执行不计入模型请求</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-5">
         <SegTabs
@@ -166,7 +166,7 @@ export default function AiUsageDistribution({
               <TabsContent value={dimension} className="m-0 min-w-0 border-t border-pallas-border/60 pt-3 sm:col-span-2">
                 {dimension === "by_task" && (
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs text-muted-foreground">可按任务用途合并，也可查看原始任务明细。</p>
+                    <p className="text-xs text-muted-foreground">可按任务用途合并，也可查看原始任务明细</p>
                     <Select value={taskView} onValueChange={(next: typeof taskView) => setTaskView(next)}>
                       <SelectTrigger aria-label="任务显示方式" className="h-8 w-auto min-w-28 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value="grouped">任务组</SelectItem><SelectItem value="detailed">任务明细</SelectItem></SelectContent>

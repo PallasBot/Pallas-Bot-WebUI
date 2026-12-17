@@ -54,14 +54,14 @@ it("renders all-switch groups as described switch rows and small enums as choice
       kind: "bool",
       current: true,
       default: true,
-      description: "控制第一项功能。",
+      description: "控制第一项功能",
     },
     {
       ...field("flag_b", "开关二"),
       kind: "bool",
       current: false,
       default: false,
-      description: "控制第二项功能。",
+      description: "控制第二项功能",
     },
     {
       ...field("mode", "处理方式"),
@@ -86,7 +86,7 @@ it("renders all-switch groups as described switch rows and small enums as choice
 
   const switches = screen.getByRole("region", { name: "开关设置" });
   expect(within(switches).getByRole("checkbox", { name: "开关一" })).toBeTruthy();
-  expect(within(switches).getByText("控制第一项功能。")).toBeTruthy();
+  expect(within(switches).getByText("控制第一项功能")).toBeTruthy();
   await user.click(within(switches).getByRole("checkbox", { name: "开关二" }));
   expect(onFieldChange).toHaveBeenLastCalledWith("flag_b", "true");
 

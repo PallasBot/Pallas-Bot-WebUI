@@ -23,8 +23,8 @@ export default function BotRestartProgressDialog() {
   const steps = restartProgressSteps(session.phase, inProgress);
   const subtitle =
     session.phase === "timeout" || session.phase === "failed"
-      ? "重启未在预期时间内完成，请查看 Bot 日志或手动确认进程状态。"
-      : "重启期间 API 会短暂不可用，请勿关闭本页。";
+      ? "重启未在预期时间内完成，请查看 Bot 日志或手动确认进程状态"
+      : "重启期间 API 会短暂不可用，请勿关闭本页";
 
   return (
     <Dialog

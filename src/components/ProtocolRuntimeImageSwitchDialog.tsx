@@ -250,7 +250,7 @@ export default function ProtocolRuntimeImageSwitchDialog({
         >
           <DialogHeader>
             <DialogTitle>批量切换镜像</DialogTitle>
-            <DialogDescription>对全部 {runtimeCount} 个 SnowLuma Runtime 设置同一 Docker 镜像。</DialogDescription>
+            <DialogDescription>对全部 {runtimeCount} 个 SnowLuma Runtime 设置同一 Docker 镜像</DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -262,11 +262,11 @@ export default function ProtocolRuntimeImageSwitchDialog({
               <legend className="text-sm font-medium">应用方式</legend>
               <label className="protocol-runtime-image-switch-option">
                 <input type="radio" name="runtime-image-mode" checked={mode === "rebuild_all"} onChange={() => setMode("rebuild_all")} />
-                <span><strong>逐个离线重建</strong><small>运行中的 Runtime 会依次停止、重建并启动；已停止项仅保存配置。</small></span>
+                <span><strong>逐个离线重建</strong><small>运行中的 Runtime 会依次停止、重建并启动；已停止项仅保存配置</small></span>
               </label>
               <label className="protocol-runtime-image-switch-option">
                 <input type="radio" name="runtime-image-mode" checked={mode === "next_start"} onChange={() => setMode("next_start")} />
-                <span><strong>下次启动时使用</strong><small>只保存配置，不影响当前容器。</small></span>
+                <span><strong>下次启动时使用</strong><small>只保存配置，不影响当前容器</small></span>
               </label>
             </fieldset>
 
@@ -289,8 +289,8 @@ export default function ProtocolRuntimeImageSwitchDialog({
       <ConsoleConfirmModal
         open={confirmOpen}
         title="确认批量重建 Runtime"
-        subtitle="运行中的 Runtime 将逐个短暂离线；共享 Runtime 下全部 QQ 都会暂时离线。"
-        warnings={["镜像将应用到全部 SnowLuma Runtime。"]}
+        subtitle="运行中的 Runtime 将逐个短暂离线；共享 Runtime 下全部 QQ 都会暂时离线"
+        warnings={["镜像将应用到全部 SnowLuma Runtime"]}
         confirmLabel="开始逐个重建"
         confirmVariant="destructive"
         onClose={() => setConfirmOpen(false)}

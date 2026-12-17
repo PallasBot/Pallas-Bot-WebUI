@@ -96,7 +96,7 @@ export default function UserSocialConfigModal({
     }
     const uid = userId;
     if (uid == null || !Number.isFinite(uid) || uid < 1) {
-      setLoadErr("无效用户 QQ。");
+      setLoadErr("无效用户 QQ");
       return;
     }
     let cancelled = false;
@@ -178,7 +178,7 @@ export default function UserSocialConfigModal({
             </DialogTitle>
             <p className="muted text-sm">QQ · {qqLabel}</p>
             <DialogDescription className="sr-only">
-              {defaultBanned ? "为该用户添加全局封禁。" : "编辑用户全局封禁状态。"}
+              {defaultBanned ? "为该用户添加全局封禁" : "编辑用户全局封禁状态"}
             </DialogDescription>
           </DialogHeader>
 
@@ -193,7 +193,7 @@ export default function UserSocialConfigModal({
                   <div className="bot-config-dialog__section-body">
                     <BoolSwitchField
                       label="全局封禁"
-                      hint="该用户在所有群与私聊均无法触发牛牛。"
+                      hint="该用户在所有群与私聊均无法触发牛牛"
                       checked={banned}
                       onChange={setBanned}
                     />
@@ -242,7 +242,7 @@ export default function UserSocialConfigModal({
       <ConsoleDeleteConfirmModal
         open={confirmDelete}
         title="删除好友配置"
-        subtitle="将移除该好友的全部配置（含全局封禁），无法撤销。"
+        subtitle="将移除该好友的全部配置（含全局封禁），无法撤销"
         items={loadedId != null ? [{ key: String(loadedId), label: `QQ ${loadedId}` }] : []}
         listLabel="好友"
         busy={deleteBusy}
