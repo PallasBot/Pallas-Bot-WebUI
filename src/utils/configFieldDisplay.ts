@@ -1,7 +1,6 @@
 /** 弹层定位（React 侧自包含，避免 tsc 跨仓 @/） */
 
 import type { PluginConfigField } from "@/api/console";
-import { FALLBACK_FIELD_LABELS, LEGACY_FIELD_LABELS } from "@/config/configFieldLabels";
 
 const FALLBACK_ENUM_LABELS: Record<string, string> = {
   auto: "自动",
@@ -36,8 +35,7 @@ const FALLBACK_ENUM_LABELS: Record<string, string> = {
 
 export function fieldDisplayTitle(f: PluginConfigField): string {
   const fromApi = (f.label || "").trim();
-  if (fromApi && fromApi !== LEGACY_FIELD_LABELS[f.name]) return fromApi;
-  return FALLBACK_FIELD_LABELS[f.name] || f.name;
+  return fromApi || f.name;
 }
 
 export function fieldHasLocalizedTitle(f: PluginConfigField): boolean {

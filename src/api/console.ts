@@ -196,6 +196,9 @@ export type PluginConfigField = {
   ui_group?: unknown;
   ui_order?: unknown;
   ui_hidden?: unknown;
+  ui_tier?: unknown;
+  ui_surface?: unknown;
+  ui_depends_on?: Record<string, string> | null;
   ui_widget?: unknown;
   ui_gateway?: Record<string, unknown> | null;
   value_source?: string | null;
@@ -207,9 +210,44 @@ export type PluginConfigFieldGroup = {
   id: string;
   title: string;
   field_names: string[];
+  description?: string;
+  area?: string;
+  tier?: string;
+  anchor_id?: string;
   plugin_config_path?: string;
   advanced?: boolean;
   [key: string]: unknown;
+};
+
+export type LlmUiDependency = {
+  field: string;
+  depends_on?: Record<string, string>;
+  effect: "disable" | "hide";
+};
+
+export type LlmUiPanel = {
+  id: string;
+  title: string;
+  lead?: string;
+  master_field?: string;
+  master_label?: string;
+  disabled_hint?: string;
+  save_only_changed?: boolean;
+  show_application_feedback?: boolean;
+  show_fields_when_master_off?: boolean;
+  gateway_group_id?: string;
+  field_names?: string[];
+  groups?: PluginConfigFieldGroup[];
+};
+
+export type LlmUiData = {
+  strategy_areas?: Array<{ id: string; label: string }>;
+  strategy_groups?: PluginConfigFieldGroup[];
+  panels?: LlmUiPanel[];
+  media_fields?: string[];
+  tools_fields?: string[];
+  hidden_fields?: string[];
+  field_dependencies?: LlmUiDependency[];
 };
 
 export type PluginConfigData = {
@@ -217,6 +255,7 @@ export type PluginConfigData = {
   module?: string;
   fields: PluginConfigField[];
   field_groups?: PluginConfigFieldGroup[];
+  llm_ui?: LlmUiData | null;
   unexpected_keys?: unknown[];
   hot_reload?: boolean | null;
   gateway_editor?: boolean | null;

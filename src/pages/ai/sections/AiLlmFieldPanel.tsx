@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
+import { llmFieldState } from "@/utils/llmFieldDependencies";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
 import {
@@ -60,8 +61,8 @@ function fieldsByNames(fields: PluginConfigField[], names: readonly string[]): P
 type FieldGroup = {
   id: string;
   title: string;
-  description: string;
-  fields: readonly string[];
+  description?: string;
+  field_names: readonly string[];
   summary?: ReactNode;
 };
 
@@ -218,6 +219,7 @@ export default function AiLlmFieldPanel({
       (f) => f.ui_widget !== "provider_gateway" && !gatewayHidden.has(f.name),
     );
   }, [cfgQ.data?.fields, detailKeys, gatewayHidden]);
+  const fieldDependencies = cfgQ.data?.llm_ui?.field_dependencies;
 
   const saveMut = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
@@ -336,12 +338,15 @@ export default function AiLlmFieldPanel({
     const embeddingModel = field.name === "llm_embedding_model";
     if (retrieval === "stub" && (embeddingModel || field.name === "llm_vector_retrieve")) return null;
     const value = fieldValues[field.name] ?? "";
+    const fieldState = llmFieldState(field.name, fieldValues, fieldDependencies);
+    if (fieldState.hidden) return null;
     const control = (
       <PluginConfigFieldShell
         key={field.name}
         field={fieldCopy?.[field.name] ? { ...field, ...fieldCopy[field.name] } : field}
         modelValue={embeddingModel && (!value || value === "stub")
           ? retrieval === "local" ? "BAAI/bge-small-zh-v1.5" : "text-embedding-3-small" : value}
+        disabled={fieldState.disabled}
         onValueChange={(value) => setFieldValue(field.name, value)}
       />
     );
@@ -405,7 +410,7 @@ export default function AiLlmFieldPanel({
             {fieldGroups ? (
               <div className={sectionHeadings ? "space-y-5" : "divide-y overflow-hidden rounded-pallas-lg border border-pallas-border"}>
                 {fieldGroups.map((group, index) => {
-                  const fields = detailFields.filter((field) => group.fields.includes(field.name));
+                  const fields = detailFields.filter((field) => group.field_names.includes(field.name));
                   const headingId = `${groupPrefix}-${group.id}`;
                   return (
                     <section aria-labelledby={headingId} key={group.id}

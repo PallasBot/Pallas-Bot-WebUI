@@ -283,7 +283,7 @@ export default function CommonConfigForm({
             <ConfigApplicationFeedback message={saveError.message} failed />
           ) : null}
           {sectionId === "llm" ? (
-            <DialogueStrategyForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
+            <DialogueStrategyForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} llmUi={cfgQ.data?.llm_ui ?? undefined} />
           ) : sectionId === "arknights_kb" ? (
             <ArknightsKnowledgeForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
           ) : apiFieldGroups?.length ? (

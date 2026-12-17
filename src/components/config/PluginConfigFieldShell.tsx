@@ -126,10 +126,12 @@ export default function PluginConfigFieldShell({
   field,
   modelValue,
   onValueChange,
+  disabled = false,
 }: {
   field: PluginConfigField;
   modelValue: string;
   onValueChange: (value: string) => void;
+  disabled?: boolean;
 }) {
   const layout = resolveConfigFieldLayout(field);
   const title = fieldDisplayTitle(field);
@@ -270,18 +272,20 @@ export default function PluginConfigFieldShell({
         </button>
       }
     >
-      <ConfigFieldRenderer
-        field={field}
-        modelValue={modelValue}
-        onValueChange={onValueChange}
-        id={usesCompositeControl ? undefined : fieldId}
-        labelId={usesCompositeControl ? labelId : undefined}
-        ariaDescribedBy={descriptionId}
-        showLabel={false}
-        showMeta={false}
-        showDescription={false}
-        inputMaxWidth="100%"
-      />
+      <fieldset disabled={disabled} className={cn("m-0 min-w-0 border-0 p-0", disabled && "opacity-50")}>
+        <ConfigFieldRenderer
+          field={field}
+          modelValue={modelValue}
+          onValueChange={disabled ? () => undefined : onValueChange}
+          id={usesCompositeControl ? undefined : fieldId}
+          labelId={usesCompositeControl ? labelId : undefined}
+          ariaDescribedBy={descriptionId}
+          showLabel={false}
+          showMeta={false}
+          showDescription={false}
+          inputMaxWidth="100%"
+        />
+      </fieldset>
       {hasDesc ? <span id={descriptionId} className="sr-only">{field.description}</span> : null}
 
       {popoverOpen && typeof document !== "undefined"

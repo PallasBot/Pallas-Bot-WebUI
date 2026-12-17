@@ -227,6 +227,23 @@ function isPluginConfigFieldGroup(value: unknown): value is PluginConfigFieldGro
     && isStringArray(value.field_names);
 }
 
+function isLlmUiData(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!Array.isArray(value.strategy_areas) || !value.strategy_areas.every((area) =>
+    isRecord(area) && isString(area.id) && isString(area.label))) return false;
+  if (!Array.isArray(value.strategy_groups) || !value.strategy_groups.every(isPluginConfigFieldGroup)) return false;
+  if (!Array.isArray(value.panels) || !value.panels.every((panel) =>
+    isRecord(panel)
+    && isString(panel.id)
+    && isString(panel.title)
+    && isStringArray(panel.field_names)
+    && Array.isArray(panel.groups)
+    && panel.groups.every(isPluginConfigFieldGroup))) return false;
+  if (![value.media_fields, value.tools_fields, value.hidden_fields].every(isStringArray)) return false;
+  return Array.isArray(value.field_dependencies) && value.field_dependencies.every((dep) =>
+    isRecord(dep) && isString(dep.field) && isRecord(dep.depends_on) && isString(dep.effect));
+}
+
 // Config fields and optional UI metadata are plugin-extensible; validate only keys the form indexes.
 function isPluginFormConfig(value: unknown): value is PluginFormConfigData {
   if (!isRecord(value) || !isString(value.plugin) || !isString(value.module)) return false;
@@ -240,7 +257,8 @@ function isPluginFormConfig(value: unknown): value is PluginFormConfigData {
     && ["hot_reload", "gateway_editor", "supports_connectivity_check", "llm_model_admin", "dev_mode_hot_reload"]
       .every((key) => optionalIs(value, key, (flag) => flag === null || isBoolean(flag)))
     && optionalIs(value, "command_perm_ui", (ui) => ui === null || isGovernancePermUi(ui))
-    && optionalIs(value, "command_limits_ui", (ui) => ui === null || isGovernanceLimitsUi(ui));
+    && optionalIs(value, "command_limits_ui", (ui) => ui === null || isGovernanceLimitsUi(ui))
+    && optionalIs(value, "llm_ui", (ui) => ui === null || isLlmUiData(ui));
 }
 
 function parsePluginFormConfig(value: unknown): PluginFormConfigData {

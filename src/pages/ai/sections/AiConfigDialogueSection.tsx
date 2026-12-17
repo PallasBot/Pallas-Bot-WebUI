@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import {
   BookOpen, Brain, ClipboardList, FileCode2, Library, MessagesSquare, Search, Wrench, type LucideIcon,
 } from "lucide-react";
-import { fetchConversationKernelKnowledgeSources, fetchLlmToolsCatalog } from "@/api/console";
+import { fetchCommonConfig, fetchConversationKernelKnowledgeSources, fetchLlmToolsCatalog } from "@/api/console";
 import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
 import CommonConfigForm from "@/components/CommonConfigForm";
 import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
@@ -16,11 +16,6 @@ import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import AiToolsWorkspace from "./AiToolsWorkspace";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
-import {
-  LLM_MEMORY_DETAIL_KEYS,
-  LLM_SESSION_DETAIL_KEYS,
-  LLM_WEB_SEARCH_KEYS,
-} from "@/config/configFieldLabels";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
@@ -64,23 +59,6 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
   },
 ];
 
-const SEARCH_SERVICE_GROUPS = [
-  { id: "keenable", title: "1. Keenable", description: "填入搜索密钥后优先尝试。", fields: ["keenable_api_key"] },
-  { id: "deepseek", title: "2. DeepSeek Search API", description: "使用独立的搜索密钥，不是对话模型的密钥。", fields: ["deepseek_search_api_key"] },
-  { id: "tavily", title: "3. Tavily 或兼容接口", description: "地址和密钥都填了才会参与回退。", fields: ["web_search_api_url", "tavily_api_key"] },
-] as const;
-
-const MEMORY_DETAIL_KEYS = LLM_MEMORY_DETAIL_KEYS.filter((key) => key !== "llm_embedding_api_backends");
-const MEMORY_FIELD_GROUPS = [
-  { id: "vector", title: "检索方式", description: "同时用于记忆和知识库。语义服务不可用时，仍可按关键词查找。", fields: ["llm_embedding_provider", "llm_embedding_model", "llm_embedding_provider_id", "llm_embedding_base_url", "llm_embedding_api_key"] },
-  { id: "retrieve", title: "检索细节", description: "使用语义检索时，建议保留关键词匹配。", fields: ["llm_vector_retrieve", "llm_memory_rag_top_k"] },
-  { id: "retain", title: "记忆怎么存", description: "控制每群保留多少记忆、单条长度，以及自动沉淀与群事件摘要。", fields: ["llm_memory_max_per_group", "llm_memory_content_max_len", "llm_memory_auto_episode_enabled", "llm_memory_auto_episode_summary_enabled", "llm_memory_auto_episode_cooldown_sec", "llm_memory_auto_episode_daily_budget"] },
-  { id: "auto", title: "自动提炼", description: "自动提炼 IP 知识与群友长期偏好。会额外调用模型，预算项用于控制每日费用。", fields: ["llm_memory_auto_ip_enabled", "llm_memory_auto_ip_cooldown_sec", "llm_memory_auto_ip_daily_budget", "llm_memory_auto_person_facts_enabled", "llm_memory_auto_person_facts_cooldown_sec", "llm_memory_auto_person_facts_daily_budget"] },
-  { id: "graph", title: "人物与关系", description: "控制图谱抽取与检索、关系备注与好感度。自动抽取可能额外调用模型。", fields: ["llm_memory_graph_extract_enabled", "llm_memory_graph_extract_on_write", "llm_memory_graph_extract_on_write_group_ids", "llm_memory_graph_extract_daily_budget", "llm_memory_graph_retrieve_enabled", "llm_memory_hiergraph_max_layers", "llm_relationship_notes_enabled", "llm_relationship_affinity_enabled", "llm_relationship_affinity_ambient_enabled"] },
-  { id: "affinity", title: "好感度细节", description: "好感度单次变动上限、模型判定冷却、每日回落，以及低好感静默阈值与最大扣分。大模型好感判定每日上限在「调用限额」。", fields: ["llm_relationship_affinity_delta_max", "llm_relationship_affinity_llm_cooldown_s", "llm_relationship_affinity_daily_decay_step", "llm_relationship_affinity_silence_threshold", "llm_relationship_affinity_silence_max_penalty"] },
-  { id: "lifecycle", title: "淡出与命中", description: "低重要性记忆按半衰期慢慢淡出；近期被用到的记忆临时加权。", fields: ["llm_memory_decay_half_life_days", "llm_memory_decay_min_importance", "llm_memory_hit_boost_enabled", "llm_memory_hit_boost_sec"] },
-] as const;
-
 const MODE_OPTIONS = [
   { value: "form", label: "表单" },
   { value: "raw", label: "原始 TOML" },
@@ -120,6 +98,16 @@ export default function AiConfigDialogueSection() {
       );
     });
   };
+
+  const llmUiQ = useQuery({
+    queryKey: ["common-config", "llm"],
+    queryFn: () => fetchCommonConfig("llm"),
+  });
+  const llmUi = llmUiQ.data?.llm_ui;
+  const uiPanel = (id: string) => llmUi?.panels?.find((panel) => panel.id === id);
+  const sessionPanel = uiPanel("session");
+  const memoryPanel = uiPanel("memory");
+  const searchPanel = uiPanel("search");
 
   const sourcesQ = useQuery({
     queryKey: ["conversation-kernel-knowledge-sources"],
@@ -200,44 +188,52 @@ export default function AiConfigDialogueSection() {
         </div>
       ) : null}
       {contentPanel === "session" ? (
-        <AiLlmFieldPanel
-          icon={MessagesSquare}
-          title="会话"
-          lead="设置连续对话保留多少消息、何时过期，以及是否生成摘要。"
-          masterKey="llm_session_enabled"
-          masterLabel="启用会话"
-          disabledHint="已关闭多轮会话。启用后可设置保留条数、有效时间和摘要。"
-          detailKeys={LLM_SESSION_DETAIL_KEYS}
-          savedMessage="会话配置已保存"
-          showApplicationFeedback
-          inlineSave={false}
-          navigationPanel="session"
-          onSaveState={onSaveState}
-        />
+        sessionPanel ? (
+          <AiLlmFieldPanel
+            icon={MessagesSquare}
+            title={sessionPanel.title}
+            lead={sessionPanel.lead || ""}
+            masterKey={sessionPanel.master_field || undefined}
+            masterLabel={sessionPanel.master_label || undefined}
+            disabledHint={sessionPanel.disabled_hint || undefined}
+            detailKeys={sessionPanel.field_names ?? []}
+            savedMessage="会话配置已保存"
+            showApplicationFeedback={Boolean(sessionPanel.show_application_feedback)}
+            inlineSave={false}
+            navigationPanel="session"
+            onSaveState={onSaveState}
+          />
+        ) : (
+          <StateBlock loading={llmUiQ.isLoading} error={llmUiQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
+        )
       ) : null}
       {contentPanel === "memory" ? (
         <div className="space-y-4">
           <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
-          <AiLlmFieldPanel
-            icon={Brain}
-            title="记忆检索与维护"
-            lead="向量检索可按意思找回记忆。自动记录和人物关系可分别开启。"
-            masterKey="llm_memory_rag_enabled"
-            masterLabel="回复时参考记忆"
-            disabledHint="回复时不会通过这项设置检索记忆；已保存的记忆不会删除。"
-            showFieldsWhenMasterOff
-            detailKeys={MEMORY_DETAIL_KEYS}
-            fieldGroups={MEMORY_FIELD_GROUPS}
-            fieldGroupLayout="grid"
-            fieldGroupHeading="section"
-            gatewayGroupId="vector"
-            saveOnlyChanged
-            savedMessage="记忆配置已保存"
-            showApplicationFeedback
-            inlineSave={false}
-            navigationPanel="memory"
-            onSaveState={onSaveState}
-          />
+          {memoryPanel ? (
+            <AiLlmFieldPanel
+              icon={Brain}
+              title={memoryPanel.title}
+              lead={memoryPanel.lead || ""}
+              masterKey={memoryPanel.master_field || undefined}
+              masterLabel={memoryPanel.master_label || undefined}
+              disabledHint={memoryPanel.disabled_hint || undefined}
+              showFieldsWhenMasterOff={Boolean(memoryPanel.show_fields_when_master_off)}
+              detailKeys={memoryPanel.field_names ?? []}
+              fieldGroups={memoryPanel.groups ?? []}
+              fieldGroupLayout="grid"
+              fieldGroupHeading="section"
+              gatewayGroupId={memoryPanel.gateway_group_id || undefined}
+              saveOnlyChanged={Boolean(memoryPanel.save_only_changed)}
+              savedMessage="记忆配置已保存"
+              showApplicationFeedback={Boolean(memoryPanel.show_application_feedback)}
+              inlineSave={false}
+              navigationPanel="memory"
+              onSaveState={onSaveState}
+            />
+          ) : (
+            <StateBlock loading={llmUiQ.isLoading} error={llmUiQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
+          )}
         </div>
       ) : null}
       {contentPanel === "arknights" ? (
@@ -281,20 +277,24 @@ export default function AiConfigDialogueSection() {
             </div>
           </aside>
           <div className="min-w-0 lg:col-start-1 lg:row-start-1">
-            <AiLlmFieldPanel
-              icon={Search}
-              title="搜索服务"
-              lead="填写要使用的服务配置。未配置的服务会被跳过。"
-              detailKeys={LLM_WEB_SEARCH_KEYS}
-              fieldGroups={SEARCH_SERVICE_GROUPS}
-              fieldGroupHeading="section"
-              savedMessage="搜索设置已保存"
-              showApplicationFeedback
-              inlineSave={false}
-              navigationPanel="search"
-              saveOnlyChanged
-              onSaveState={onSaveState}
-            />
+            {searchPanel ? (
+              <AiLlmFieldPanel
+                icon={Search}
+                title={searchPanel.title}
+                lead={searchPanel.lead || ""}
+                detailKeys={searchPanel.field_names ?? []}
+                fieldGroups={searchPanel.groups ?? []}
+                fieldGroupHeading="section"
+                savedMessage="搜索设置已保存"
+                showApplicationFeedback={Boolean(searchPanel.show_application_feedback)}
+                inlineSave={false}
+                navigationPanel="search"
+                saveOnlyChanged={Boolean(searchPanel.save_only_changed)}
+                onSaveState={onSaveState}
+              />
+            ) : (
+              <StateBlock loading={llmUiQ.isLoading} error={llmUiQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
+            )}
           </div>
         </div>
       ) : null}

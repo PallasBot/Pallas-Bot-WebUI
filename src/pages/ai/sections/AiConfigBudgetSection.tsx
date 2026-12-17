@@ -1,22 +1,30 @@
 import { useCallback, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { SlidersHorizontal } from "lucide-react";
+import { fetchCommonConfig } from "@/api/console";
+import StateBlock from "@/components/StateBlock";
 import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
 import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
 import AiConfigSectionCard from "@/components/ai/AiConfigSectionCard";
-import { LLM_DAILY_BUDGET_DETAIL_KEYS } from "@/config/configFieldLabels";
 import AiChatBudgetUsage from "./AiChatBudgetUsage";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
 import { Button } from "@/components/ui/button";
 
-const LIMIT_GROUPS = [
-  { id: "followup", title: "Agent 主动跟进", description: "每群每天默认 3 次，填 0 关闭。重启后重新计数。此限额不影响复读主动发言和普通接话。", fields: ["llm_agent_followup_daily_limit"] },
-  { id: "chat", title: "智能对话", description: "分别限制每天的对话模型调用次数和总 Token（输入 + 输出）。任一项达到上限后，当天不再开启新的智能对话。填 0 不限。", fields: ["llm_chat_daily_calls_limit", "llm_chat_daily_tokens_limit"], summary: <AiChatBudgetUsage /> },
-  { id: "learning", title: "表达与关系学习", description: "限制表达样本标注和模型判定好感度的每日次数。填 0 不限。", fields: ["llm_semantic_style_realtime_daily_limit", "llm_relationship_affinity_llm_daily_limit"] },
-  { id: "sticker", title: "表情图标注", description: "新图实时标注、历史图补标分别计数。这里填 0 会关闭对应标注，不是不限制。", fields: ["llm_sticker_label_realtime_daily_limit", "llm_sticker_label_backfill_daily_limit"] },
-  { id: "context", title: "单次输入长度", description: "限制一次对话附带的记忆、群聊记录等上下文字符数。填 0 不限。它不是每日 Token 上限，也不改变模型本身的上下文容量。", fields: ["llm_chat_char_budget"] },
-] as const;
+const BUDGET_PANEL_ID = "budget";
 
 export default function AiConfigBudgetSection() {
+  const llmQ = useQuery({
+    queryKey: ["common-config", "llm"],
+    queryFn: () => fetchCommonConfig("llm"),
+  });
+  const panel = llmQ.data?.llm_ui?.panels?.find((item) => item.id === BUDGET_PANEL_ID);
+  const groups = useMemo(
+    () => (panel?.groups ?? []).map((group) => ({
+      ...group,
+      summary: group.id === "chat" ? <AiChatBudgetUsage /> : undefined,
+    })),
+    [panel],
+  );
   const [saveState, setSaveState] = useState<AiConfigSaveState | null>(null);
   const onSaveState = useCallback((state: AiConfigSaveState | null) => {
     setSaveState((prev) => {
@@ -52,26 +60,24 @@ export default function AiConfigBudgetSection() {
 
   return (
     <AiConfigSectionCard>
-      <AiLlmFieldPanel
-        icon={SlidersHorizontal}
-        title="限额规则"
-        lead="按任务设置每日用量上限，另设单次上下文长度。这里不设金额上限。"
-        detailKeys={LLM_DAILY_BUDGET_DETAIL_KEYS}
-        fieldGroups={LIMIT_GROUPS}
-        fieldCopy={{
-          llm_chat_daily_tokens_limit: {
-            label: "每日总 Token 上限",
-            description: "按智能对话已计入的输入和输出 Token 合计。填 0 不限；达到上限后不再开启新的智能对话。",
-          },
-        }}
-        fieldGroupLayout="grid"
-        fieldGroupHeading="section"
-        saveOnlyChanged
-        showApplicationFeedback
-        savedMessage="调用限额已保存"
-        inlineSave={false}
-        onSaveState={onSaveState}
-      />
+      {panel ? (
+        <AiLlmFieldPanel
+          icon={SlidersHorizontal}
+          title={panel.title}
+          lead={panel.lead || ""}
+          detailKeys={panel.field_names ?? []}
+          fieldGroups={groups}
+          fieldGroupLayout="grid"
+          fieldGroupHeading="section"
+          saveOnlyChanged={Boolean(panel.save_only_changed)}
+          showApplicationFeedback={Boolean(panel.show_application_feedback)}
+          savedMessage="调用限额已保存"
+          inlineSave={false}
+          onSaveState={onSaveState}
+        />
+      ) : (
+        <StateBlock loading={llmQ.isLoading} error={llmQ.error} empty emptyText="暂无可编辑字段">{null}</StateBlock>
+      )}
     </AiConfigSectionCard>
   );
 }

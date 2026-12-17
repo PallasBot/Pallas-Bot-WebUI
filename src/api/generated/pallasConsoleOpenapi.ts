@@ -5685,6 +5685,7 @@ export interface components {
             unexpected_keys?: components["schemas"]["PluginConfigUnexpectedKeyData"][];
             /** Field Groups */
             field_groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+            llm_ui?: components["schemas"]["LlmUiData"] | null;
             /** Hot Reload */
             hot_reload?: boolean | null;
             /** Gateway Editor */
@@ -6334,6 +6335,98 @@ export interface components {
              */
             mode: string;
         };
+        /** LlmUiData */
+        LlmUiData: {
+            /** Strategy Areas */
+            strategy_areas?: components["schemas"]["LlmUiStrategyAreaData"][];
+            /** Strategy Groups */
+            strategy_groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+            /** Panels */
+            panels?: components["schemas"]["LlmUiPanelData"][];
+            /** Media Fields */
+            media_fields?: string[];
+            /** Tools Fields */
+            tools_fields?: string[];
+            /** Hidden Fields */
+            hidden_fields?: string[];
+            /** Field Dependencies */
+            field_dependencies?: components["schemas"]["LlmUiDependencyData"][];
+        };
+        /** LlmUiDependencyData */
+        LlmUiDependencyData: {
+            /** Field */
+            field: string;
+            /** Depends On */
+            depends_on?: {
+                [key: string]: string;
+            };
+            /**
+             * Effect
+             * @default disable
+             * @enum {string}
+             */
+            effect: "disable" | "hide";
+        };
+        /** LlmUiPanelData */
+        LlmUiPanelData: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Lead
+             * @default
+             */
+            lead: string;
+            /**
+             * Master Field
+             * @default
+             */
+            master_field: string;
+            /**
+             * Master Label
+             * @default
+             */
+            master_label: string;
+            /**
+             * Disabled Hint
+             * @default
+             */
+            disabled_hint: string;
+            /**
+             * Save Only Changed
+             * @default false
+             */
+            save_only_changed: boolean;
+            /**
+             * Show Application Feedback
+             * @default false
+             */
+            show_application_feedback: boolean;
+            /**
+             * Show Fields When Master Off
+             * @default false
+             */
+            show_fields_when_master_off: boolean;
+            /**
+             * Gateway Group Id
+             * @default
+             */
+            gateway_group_id: string;
+            /** Field Names */
+            field_names?: string[];
+            /** Groups */
+            groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** LlmUiStrategyAreaData */
+        LlmUiStrategyAreaData: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
         /** LogEntryData */
         LogEntryData: {
             /** Id */
@@ -6619,6 +6712,7 @@ export interface components {
             unexpected_keys?: components["schemas"]["PluginConfigUnexpectedKeyData"][];
             /** Field Groups */
             field_groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+            llm_ui?: components["schemas"]["LlmUiData"] | null;
             /** Hot Reload */
             hot_reload?: boolean | null;
             /** Gateway Editor */
@@ -6689,6 +6783,7 @@ export interface components {
             unexpected_keys?: components["schemas"]["PluginConfigUnexpectedKeyData"][];
             /** Field Groups */
             field_groups?: components["schemas"]["PluginConfigFieldGroupData"][];
+            llm_ui?: components["schemas"]["LlmUiData"] | null;
             /** Hot Reload */
             hot_reload?: boolean | null;
             /** Gateway Editor */
@@ -6726,6 +6821,14 @@ export interface components {
             ui_order?: unknown;
             /** Ui Hidden */
             ui_hidden?: unknown;
+            /** Ui Tier */
+            ui_tier?: unknown;
+            /** Ui Surface */
+            ui_surface?: unknown;
+            /** Ui Depends On */
+            ui_depends_on?: {
+                [key: string]: string;
+            } | null;
             /** Ui Widget */
             ui_widget?: unknown;
             /** Ui Gateway */
@@ -6747,6 +6850,26 @@ export interface components {
             title: string;
             /** Field Names */
             field_names: string[];
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /**
+             * Area
+             * @default
+             */
+            area: string;
+            /**
+             * Tier
+             * @default
+             */
+            tier: string;
+            /**
+             * Anchor Id
+             * @default
+             */
+            anchor_id: string;
         } & {
             [key: string]: unknown;
         };
