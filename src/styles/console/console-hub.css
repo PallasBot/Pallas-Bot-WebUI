@@ -3919,10 +3919,10 @@ html[data-layout="hub"][data-surface="glass"] .charts-page__date-inp {
 
 /* SegTabs / 记忆 Tabs：轨道与选中段跟随毛玻璃 */
 html[data-layout="hub"][data-surface="glass"] [role="tablist"] {
-  background: color-mix(in srgb, var(--foreground) 7%, transparent);
-  background-color: color-mix(in srgb, var(--foreground) 7%, transparent);
-  backdrop-filter: blur(8px) saturate(var(--glass-saturate, 1.12));
-  -webkit-backdrop-filter: blur(8px) saturate(var(--glass-saturate, 1.12));
+  background: var(--surface-glass-fill);
+  background-color: var(--surface-glass-fill);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 html[data-layout="hub"][data-surface="glass"] [role="tab"][data-state="active"] {
@@ -3931,10 +3931,7 @@ html[data-layout="hub"][data-surface="glass"] [role="tab"][data-state="active"] 
   box-shadow: var(--control-shadow);
 }
 
-html[data-layout="hub"][data-theme="light"][data-surface="glass"] [role="tablist"] {
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
-  background-color: color-mix(in srgb, var(--foreground) 5%, transparent);
-}
+/* The shell and page rails use the same card-color base in both themes. */
 
 /*
  * 页面内容分段（观测统计 / 记忆等 seg-tabs--accent）：
@@ -3995,7 +3992,7 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tab
 
 html[data-layout="hub"][data-surface="glass"] .seg-tabs--routes {
   border-color: var(--surface-edge-glass, var(--border));
-  background: color-mix(in srgb, var(--foreground) 5%, transparent);
+  background: var(--surface-glass-fill);
 }
 
 html[data-layout="hub"][data-surface] .seg-tabs--routes > button[role="tab"][aria-selected="true"],
@@ -4014,11 +4011,18 @@ html[data-layout="hub"][data-surface] .seg-tabs--routes > :is(a[aria-current="pa
   box-shadow: none;
 }
 
-html[data-layout="hub"][data-surface="solid"] .seg-tabs--accent.seg-tabs--inset[role="tablist"],
-html[data-layout="hub"][data-surface="glass"] .seg-tabs--accent.seg-tabs--inset[role="tablist"] {
+html[data-layout="hub"][data-surface="solid"] .seg-tabs--accent.seg-tabs--inset[role="tablist"] {
   border-color: transparent;
   background: color-mix(in srgb, var(--foreground) 7%, var(--bg-card));
   box-shadow: none;
+}
+
+html[data-layout="hub"][data-surface="glass"] .seg-tabs--accent.seg-tabs--inset[role="tablist"] {
+  border-color: var(--surface-edge-glass, var(--border));
+  background: color-mix(in srgb, var(--surface-glass-fill) 98%, var(--foreground) 2%);
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 /* AI 观测：这里只安排导航布局，交互样式复用公共控件。 */

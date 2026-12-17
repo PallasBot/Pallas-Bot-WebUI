@@ -42,3 +42,9 @@ it("keeps the plain page strip and inset strip distinct without changing the sel
   expect(observationCss).toMatch(/\.seg-tabs--accent\.seg-tabs--inset\[role="tablist"\]\s*\{[^}]*background:\s*color-mix/);
   expect(observationCss).toMatch(/\.seg-tabs--routes > :is\(a\[aria-current="page"\], button\[aria-pressed="true"\]\)\s*\{[^}]*background:\s*var\(--accent\);[^}]*color:\s*var\(--accent-contrast, #fff\)/);
 });
+
+it("uses the global glass card color for primary rails, without a second dark overlay", () => {
+  expect(observationCss).toMatch(/data-surface="glass"\] \.seg-tabs--routes\s*\{[^}]*background:\s*var\(--surface-glass-fill\)/);
+  expect(observationCss).toMatch(/data-surface="glass"\] \[role="tablist"\]\s*\{[^}]*background:\s*var\(--surface-glass-fill\)[^}]*backdrop-filter:\s*none/);
+  expect(observationCss).toMatch(/data-surface="glass"\] \.seg-tabs--accent\.seg-tabs--inset\[role="tablist"\]\s*\{[^}]*color-mix\(in srgb, var\(--surface-glass-fill\) 98%, var\(--foreground\) 2%\)/);
+});
