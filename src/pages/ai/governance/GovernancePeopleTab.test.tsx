@@ -136,7 +136,7 @@ describe("GovernancePeopleTab", () => {
     apiMocks.fetchAgentPersonFacts
       .mockResolvedValueOnce({ items: [], count: 0 })
       .mockResolvedValue({
-        items: [{ fact_id: "new-fact", user_id: 90003, content: "喜欢被叫大佬", scope: "group", status: "active" }],
+        items: [{ fact_id: "new-fact", user_id: 90003, content: "喜欢明日方舟", scope: "group", status: "active" }],
         count: 1,
       });
     apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });
@@ -146,24 +146,24 @@ describe("GovernancePeopleTab", () => {
 
     renderRoute(fullScope);
 
-    await screen.findByText("还没有人物资料或关系备注。");
-    await user.click(screen.getByRole("button", { name: "新增资料" }));
+    await screen.findByText("还没有稳定偏好或关系备注。");
+    await user.click(screen.getByRole("button", { name: "新增偏好" }));
     await user.click(screen.getByRole("combobox", { name: "用户 QQ" }));
     const searchInput = await screen.findByPlaceholderText("搜索好友昵称 / QQ…");
     await user.type(searchInput, "90003{Enter}");
-    const contentInput = await screen.findByPlaceholderText("例如：希望被叫作小明");
-    await user.type(contentInput, "喜欢被叫大佬");
-    await user.click(screen.getByRole("button", { name: "添加人物资料" }));
+    const contentInput = await screen.findByPlaceholderText("例如：喜欢明日方舟；雷点：剧透");
+    await user.type(contentInput, "喜欢明日方舟");
+    await user.click(screen.getByRole("button", { name: "添加稳定偏好" }));
 
     await waitFor(() => {
       expect(apiMocks.saveAgentPersonFact).toHaveBeenCalledWith({
         botId: 10001,
         groupId: 20002,
         userId: 90003,
-        content: "喜欢被叫大佬",
+        content: "喜欢明日方舟",
       });
     });
-    expect(await screen.findByText("喜欢被叫大佬")).not.toBeNull();
+    expect(await screen.findByText("喜欢明日方舟")).not.toBeNull();
     expect(screen.getByText("QQ 90003")).not.toBeNull();
   });
 
@@ -172,7 +172,7 @@ describe("GovernancePeopleTab", () => {
     apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });
     renderRoute(fullScope);
 
-    expect(await screen.findByText("人物资料")).not.toBeNull();
+    expect(await screen.findByText("稳定偏好")).not.toBeNull();
     expect(screen.queryByText("待整理观察")).toBeNull();
   });
 

@@ -58,6 +58,8 @@ const postConversationKernelMemoryCorrect = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryClear = vi.fn().mockResolvedValue({ deleted: 2 });
 const postConversationKernelMemoryLifecycle = vi.fn().mockResolvedValue({});
 const postConversationKernelMemoryPreference = vi.fn().mockResolvedValue({});
+const postConversationKernelMemoryPreferenceDelete = vi.fn().mockResolvedValue({});
+const postConversationKernelMidTermDelete = vi.fn().mockResolvedValue({});
 const fetchConversationKernelMemoryPreferences = vi.fn().mockResolvedValue({ items: [] });
 const fetchConversationKernelMidTerm = vi.fn().mockResolvedValue({ items: [] });
 
@@ -71,6 +73,8 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   postConversationKernelMemoryCorrect,
   postConversationKernelMemoryLifecycle,
   postConversationKernelMemoryPreference,
+  postConversationKernelMemoryPreferenceDelete,
+  postConversationKernelMidTermDelete,
 }));
 vi.mock("@/api/memoryGraphApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/memoryGraphApi")>()),
@@ -535,11 +539,15 @@ describe("GovernanceMemoryTab", () => {
     expect(within(updated).queryByText("关键词：原始")).toBeNull();
   });
 
-  it("adds a preference rule (polarity dont)", async () => {
+  it("adds a dialogue constraint and toggles it", async () => {
+    fetchConversationKernelMemoryPreferences.mockResolvedValue({
+      items: [{ id: "p1", rule: "反复提考试", polarity: "dont", is_active: true }],
+      count: 1,
+    });
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "偏好与摘要" }));
+    await user.click(await screen.findByRole("link", { name: "对话约束与回顾" }));
     await waitFor(() =>
       expect(fetchConversationKernelMemoryPreferences).toHaveBeenCalledWith({
         botId: 10001,
@@ -547,8 +555,8 @@ describe("GovernanceMemoryTab", () => {
       }),
     );
 
-    await user.type(screen.getByRole("textbox", { name: "不要做什么" }), "少提考试");
-    await user.click(screen.getByRole("button", { name: "添加偏好" }));
+    await user.type(screen.getByRole("textbox", { name: "约束内容" }), "少提考试");
+    await user.click(screen.getByRole("button", { name: "添加约束" }));
     await waitFor(() =>
       expect(postConversationKernelMemoryPreference).toHaveBeenCalledWith(
         {
@@ -559,6 +567,42 @@ describe("GovernanceMemoryTab", () => {
         },
         expect.anything(),
       ),
+    );
+    await user.click(await screen.findByRole("button", { name: "停用" }));
+    await waitFor(() =>
+      expect(postConversationKernelMemoryPreference).toHaveBeenCalledWith(
+        {
+          botId: 10001,
+          groupId: 20002,
+          id: "p1",
+          rule: "反复提考试",
+          polarity: "dont",
+          context: "",
+          isActive: false,
+        },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it("deletes a personal session summary", async () => {
+    fetchConversationKernelMidTerm.mockResolvedValue({
+      items: [{ user_id: 42, group_id: 20002, message_id: "77", created_at: 1700000000, summary: "约好周五开黑" }],
+      count: 1,
+    });
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+    await user.click(await screen.findByRole("link", { name: "对话约束与回顾" }));
+    expect(await screen.findByText("约好周五开黑")).not.toBeNull();
+    await user.click(screen.getByRole("button", { name: "删除用户 42 的会话回顾" }));
+    await user.click(await screen.findByRole("button", { name: "确认删除" }));
+    await waitFor(() =>
+      expect(postConversationKernelMidTermDelete).toHaveBeenCalledWith({
+        botId: 10001,
+        groupId: 20002,
+        userId: 42,
+        messageId: "77",
+      }),
     );
   });
 });

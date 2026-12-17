@@ -1,6 +1,6 @@
 export const MEMORY_VIEWS = [
   { id: "records", label: "记忆查询", to: "/ai/memory" },
-  { id: "preferences", label: "偏好与摘要", to: "/ai/memory?view=preferences" },
+  { id: "preferences", label: "对话约束与回顾", to: "/ai/memory?view=preferences" },
   { id: "people", label: "人物与关系", to: "/ai/memory?view=people" },
 ] as const;
 

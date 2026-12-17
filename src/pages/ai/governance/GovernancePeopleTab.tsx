@@ -50,6 +50,12 @@ function factScopeLabel(scope: string): string {
   return scope || "—";
 }
 
+function noteSourceLabel(source: string | undefined): string {
+  return ({ teach: "明确教导", observe: "对话观察", auto: "自动更新", manual: "手动维护", rage: "情绪状态" } as Record<string, string>)[
+    String(source || "auto")
+  ] || String(source || "自动更新");
+}
+
 type PersonFactItem = {
   fact_id?: string;
   content?: string;
@@ -279,7 +285,7 @@ function PeopleForScope() {
           </CardTitle>
           <CardDescription className="flex flex-col gap-2">
             <span>
-              合并查看关系备注、好感度与人物资料；人物资料仅当前群生效。共 {profiles.length} 位，当前显示 {visibleProfiles.length} 位。
+              稳定偏好、称呼与关系备注、好感度分别维护；均仅当前群生效。共 {profiles.length} 位，当前显示 {visibleProfiles.length} 位。
             </span>
             <span className="relative max-w-xs">
               <Search
@@ -301,11 +307,11 @@ function PeopleForScope() {
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="text-sm font-medium">人物资料</div>
+            <div className="text-sm font-medium">稳定偏好</div>
             <Button type="button" variant={addingFact ? "outline" : "default"} icon={Plus} size="sm"
               aria-expanded={addingFact} aria-controls="person-fact-form"
               onClick={() => setAddingFact(!addingFact)}>
-              {addingFact ? "收起表单" : "新增资料"}
+              {addingFact ? "收起表单" : "新增偏好"}
             </Button>
           </div>
           <div id="person-fact-form" hidden={!addingFact} className="space-y-2 rounded-pallas-md border p-3">
@@ -325,7 +331,7 @@ function PeopleForScope() {
                 title={userId || undefined}
               />
               <Input
-                placeholder="例如：希望被叫作小明"
+                placeholder="例如：喜欢明日方舟；雷点：剧透"
                 value={content}
                 onChange={(e) => setContent(e.target.value)}
               />
@@ -334,10 +340,12 @@ function PeopleForScope() {
                 disabled={!content.trim() || saveFact.isPending || !userId.trim()}
                 onClick={() => saveFact.mutate()}
               >
-                添加人物资料
+                添加稳定偏好
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
+              称呼、禁称和沟通约定请写入下方关系备注；表情、说话风格与黑话不由这里维护。
+              <br />
               {friendsQuery.isError
                 ? "无法读取好友列表，仍可直接输入 QQ。"
                 : friends.length
@@ -351,7 +359,7 @@ function PeopleForScope() {
             loading={notesQuery.isLoading || factsQuery.isLoading}
             error={notesQuery.error || factsQuery.error}
             empty={!filteredProfiles.length}
-            emptyText={profileSearch.trim() ? "没有匹配的人物档案。" : "还没有人物资料或关系备注。"}
+            emptyText={profileSearch.trim() ? "没有匹配的人物档案。" : "还没有稳定偏好或关系备注。"}
           >
             <ul className="max-h-[min(32rem,65vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
               {visibleProfiles.map((profile) => {
@@ -448,9 +456,12 @@ function PeopleForScope() {
                             </Button>
                           </div>
                         ) : profile.note.content ? (
-                          <p className="text-muted-foreground">{String(profile.note.content)}</p>
+                          <div className="space-y-0.5">
+                            <p className="text-muted-foreground">{String(profile.note.content)}</p>
+                            <p className="text-[11px] text-muted-foreground">来源：{noteSourceLabel(profile.note.source)}</p>
+                          </div>
                         ) : (
-                          <p className="text-xs text-muted-foreground">暂无关系备注</p>
+                          <p className="text-xs text-muted-foreground">暂无关系备注（仅记录好感度）</p>
                         )}
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-xs font-medium text-muted-foreground">{affinityLevel(affinity)}</span>
@@ -515,7 +526,7 @@ function PeopleForScope() {
                     ) : null}
                     {profile.facts.length ? (
                       <div className="mt-2 space-y-1 border-t pt-1.5">
-                        <div className="text-xs font-medium text-muted-foreground">人物资料</div>
+                        <div className="text-xs font-medium text-muted-foreground">稳定偏好</div>
                         <ul className="space-y-1">
                           {profile.facts.map((fact, index) => (
                             <li key={String(fact.fact_id || `${profile.userId}-${index}`)} className="text-sm leading-snug">

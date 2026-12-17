@@ -27,6 +27,8 @@ import {
   fetchConversationKernelMemoryPreferences,
   fetchConversationKernelMidTerm,
   postConversationKernelMemory,
+  postConversationKernelMemoryPreferenceDelete,
+  postConversationKernelMidTermDelete,
   postConversationKernelMemoryClear,
   postConversationKernelMemoryCorrect,
   postConversationKernelMemoryDelete,
@@ -248,6 +250,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     }
   }, [isEditingEpisode]);
   const [prefRule, setPrefRule] = useState("");
+  const [prefPolarity, setPrefPolarity] = useState<"do" | "dont" | "neutral">("dont");
   const [entityName, setEntityName] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [categoryLayer, setCategoryLayer] = useState("1");
@@ -427,8 +430,25 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     mutationFn: postConversationKernelMemoryPreference,
     onSuccess: async () => {
       setPrefRule("");
-      notifyOk("偏好已保存");
+      notifyOk("对话约束已保存");
       await qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] });
+    },
+    onError: (e) => notifyErr(axiosErrorDetail(e)),
+  });
+  const prefDeleteM = useMutation({
+    mutationFn: ({ id }: { id: string }) => postConversationKernelMemoryPreferenceDelete({ botId: bot, id }),
+    onSuccess: async () => {
+      notifyOk("对话约束已删除");
+      await qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] });
+    },
+    onError: (e) => notifyErr(axiosErrorDetail(e)),
+  });
+  const midDeleteM = useMutation({
+    mutationFn: ({ userId, messageId }: { userId: number; messageId: string }) =>
+      postConversationKernelMidTermDelete({ botId: bot, groupId: group, userId, messageId }),
+    onSuccess: async () => {
+      notifyOk("会话回顾已删除");
+      await qc.invalidateQueries({ queryKey: ["conversation-kernel-mid-term"] });
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
@@ -1664,68 +1684,150 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </Card>
         </MemoryPanelContent>
 
-        <MemoryPanelContent active={activePanel} value="preferences" role="region" aria-label="偏好与摘要" tabIndex={-1} className="space-y-3">
+        <MemoryPanelContent active={activePanel} value="preferences" role="region" aria-label="对话约束与回顾" tabIndex={-1} className="space-y-3">
           <div className="console-panel-grid lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">偏好规则</CardTitle>
-                <CardDescription>为当前范围添加「不要做什么」的偏好规则。</CardDescription>
+                <CardTitle className="text-base">对话约束</CardTitle>
+                <CardDescription>只约束当前范围的回复方式，不写入人物偏好或关系备注。</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
-                <Input
-                  value={prefRule}
-                  onChange={(e) => setPrefRule(e.target.value)}
-                  aria-label="不要做什么"
-                  placeholder="例如：反复提考试"
-                />
-                <Button
-                  size="sm"
-                  icon={Plus}
-                  disabled={!prefRule.trim() || prefM.isPending}
-                  onClick={() =>
-                    prefM.mutate({
-                      botId: bot,
-                      groupId: group,
-                      rule: prefRule.trim(),
-                      polarity: "dont",
-                    })
-                  }
-                >
-                  添加偏好
-                </Button>
-                <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有偏好规则。">
+                <div className="flex flex-wrap gap-2">
+                  <select
+                    aria-label="约束类型"
+                    className="rounded border bg-background p-2 text-sm"
+                    value={prefPolarity}
+                    onChange={(e) => setPrefPolarity(e.target.value as "do" | "dont" | "neutral")}
+                  >
+                    <option value="dont">避免</option>
+                    <option value="do">偏好</option>
+                    <option value="neutral">注意</option>
+                  </select>
+                  <Input
+                    className="min-w-0 flex-1 basis-44"
+                    value={prefRule}
+                    onChange={(e) => setPrefRule(e.target.value)}
+                    aria-label="约束内容"
+                    placeholder="例如：反复提考试"
+                  />
+                  <Button
+                    size="sm"
+                    icon={Plus}
+                    disabled={!prefRule.trim() || prefM.isPending}
+                    onClick={() =>
+                      prefM.mutate({
+                        botId: bot,
+                        groupId: group,
+                        rule: prefRule.trim(),
+                        polarity: prefPolarity,
+                      })
+                    }
+                  >
+                    添加约束
+                  </Button>
+                </div>
+                <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有对话约束。">
                 <div className="divide-y rounded-pallas-md border text-sm">
-                  {prefs.map((item) => (
-                    <div key={String(item.id)} className="break-words px-3 py-2">
-                      <span className="text-xs text-muted-foreground">{item.polarity === "dont" ? "避免" : item.polarity === "do" ? "偏好" : "规则"}</span>{" "}
-                      {String(item.rule || "")}
-                    </div>
-                  ))}
+                  {prefs.map((item) => {
+                    const id = String(item.id || "");
+                    const active = item.is_active !== false;
+                    return (
+                      <div key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
+                        <div className="min-w-0 break-words">
+                          <span className="text-xs text-muted-foreground">
+                            {item.polarity === "dont" ? "避免" : item.polarity === "do" ? "偏好" : "注意"}
+                            {active ? "" : " · 已停用"}
+                          </span>{" "}
+                          {String(item.rule || "")}
+                        </div>
+                        <div className="flex shrink-0 gap-1">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs"
+                            disabled={prefM.isPending || !id}
+                            onClick={() =>
+                              prefM.mutate({
+                                botId: bot,
+                                groupId: group,
+                                id,
+                                rule: String(item.rule || ""),
+                                polarity: String(item.polarity || "dont"),
+                                context: String(item.context || ""),
+                                isActive: !active,
+                              })
+                            }
+                          >
+                            {active ? "停用" : "启用"}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs text-destructive"
+                            aria-label={`删除约束 ${String(item.rule || "")}`}
+                            disabled={prefDeleteM.isPending || !id}
+                            onClick={async () => {
+                              if (await confirm({
+                                title: "删除对话约束",
+                                subtitle: `删除约束「${String(item.rule || "")}」？`,
+                                confirmLabel: "确认删除",
+                              })) prefDeleteM.mutate({ id });
+                            }}
+                          >
+                            删除
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
                 </StateBlock>
               </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">会话摘要</CardTitle>
-                <CardDescription>会话变长后生成的简要回顾。</CardDescription>
+                <CardTitle className="text-base">个人会话回顾</CardTitle>
+                <CardDescription>按用户压缩长会话，仅用于后续对话；群共同经历请查看「记忆条目 · 群聊摘要」。删除后下次对话会重新整理。</CardDescription>
               </CardHeader>
               <CardContent>
                 <StateBlock loading={midQ.isLoading} error={midQ.error}>
-                  <div className="max-h-48 space-y-2 overflow-auto text-sm">
-                    {midItems.map((item, idx) => (
-                      <div
-                        key={`${item.user_id}-${item.created_at}-${idx}`}
-                        className="rounded-pallas-md border px-2 py-1.5"
-                      >
-                        <p className="text-xs text-muted-foreground">
-                          用户 {String(item.user_id)} · 群 {String(item.group_id)}
-                        </p>
-                        <p>{String(item.summary || "")}</p>
-                      </div>
-                    ))}
+                  <div className="max-h-64 space-y-2 overflow-auto text-sm">
+                    {midItems.map((item, idx) => {
+                      const userId = Number(item.user_id || 0);
+                      const messageId = String(item.message_id || "");
+                      return (
+                        <div
+                          key={`${userId}-${String(item.created_at)}-${messageId || idx}`}
+                          className="min-w-0 rounded-pallas-md border px-2 py-1.5"
+                        >
+                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                            <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                              用户 {userId} · 群 {String(item.group_id)} · {formatTs(Number(item.created_at))}
+                            </p>
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="h-7 px-2 text-xs text-destructive"
+                              aria-label={`删除用户 ${userId} 的会话回顾`}
+                              disabled={midDeleteM.isPending || !messageId}
+                              onClick={async () => {
+                                if (await confirm({
+                                  title: "删除会话回顾",
+                                  subtitle: `删除用户 ${userId} 的这条会话回顾？`,
+                                  warnings: ["不会删除原聊天消息；后续长会话可能重新生成回顾。"],
+                                  confirmLabel: "确认删除",
+                                })) midDeleteM.mutate({ userId, messageId });
+                              }}
+                            >
+                              删除
+                            </Button>
+                          </div>
+                          <p className="break-words">{String(item.summary || "")}</p>
+                        </div>
+                      );
+                    })}
                     {!midItems.length ? (
-                      <p className="text-sm text-muted-foreground">暂无会话摘要。</p>
+                      <p className="text-sm text-muted-foreground">暂无会话回顾。</p>
                     ) : null}
                   </div>
                 </StateBlock>

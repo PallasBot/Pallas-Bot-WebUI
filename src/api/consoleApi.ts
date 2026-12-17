@@ -2023,6 +2023,18 @@ export async function postConversationKernelMemoryPreference(body: {
   });
 }
 
+export async function postConversationKernelMemoryPreferenceDelete(body: {
+  botId: number;
+  id: string;
+}): Promise<Record<string, unknown>> {
+  return consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/preferences/delete"]["post"]
+  >("/llm/conversation-kernel/memory/preferences/delete", {
+    bot_id: body.botId,
+    id: body.id,
+  });
+}
+
 export async function fetchConversationKernelMidTerm(params: {
   botId: number;
   groupId?: number | null;
@@ -2040,6 +2052,22 @@ export async function fetchConversationKernelMidTerm(params: {
       },
     },
   )) as { items: Array<Record<string, unknown>>; count: number };
+}
+
+export async function postConversationKernelMidTermDelete(body: {
+  botId: number;
+  groupId?: number | null;
+  userId: number;
+  messageId: string;
+}): Promise<Record<string, unknown>> {
+  return consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/mid-term/delete"]["post"]
+  >("/llm/conversation-kernel/mid-term/delete", {
+    bot_id: body.botId,
+    group_id: body.groupId ?? 0,
+    user_id: body.userId,
+    message_id: body.messageId,
+  });
 }
 
 export async function fetchLlmSessionOpsConfig(): Promise<Record<string, unknown>> {
