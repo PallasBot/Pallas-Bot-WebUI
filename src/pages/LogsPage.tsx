@@ -6,7 +6,7 @@ import {
   useState,
 } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { Search, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
+import { ArrowDown, ScrollText, Search, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
 import { fetchLogs, openLogsEventSource } from "@/api/fullConsole";
 import { fetchCommonConfig, putCommonConfig } from "@/api/consoleApi";
 import { axiosErrorDetail } from "@/api/http";
@@ -883,18 +883,26 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
       <Card className="logs-page__panel flex min-h-0 flex-1 flex-col overflow-hidden shadow-none">
         <CardContent className="logs-page__panel-bd flex min-h-0 flex-1 flex-col gap-2 px-4 pb-4 pt-3">
           {payload?.max != null ? (
-            <div className="logs-page__status flex flex-wrap items-center gap-2">
-              <Badge variant={streamBadgeVariant}>{streamBadgeLabel}</Badge>
-              <span className="text-xs text-muted-foreground tabular-nums">
-                历史 {historyEntryCount}{liveExtraCount ? ` · 实时新增 ${liveExtraCount}` : ""} · 显示 {visibleCount}
-              </span>
+            <div className="logs-page__status">
+              <div className="logs-page__status-meta">
+                <Badge variant={streamBadgeVariant}>{streamBadgeLabel}</Badge>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  历史 {historyEntryCount}{liveExtraCount ? ` · 实时新增 ${liveExtraCount}` : ""} · 显示 {visibleCount}
+                </span>
+              </div>
+              {!followLogTail && visibleCount > 0 ? (
+                <Button size="sm" variant="outline" icon={ArrowDown} iconMotion="down"
+                  onClick={() => scheduleScrollActiveLogToBottom(true)}>
+                  回到最新
+                </Button>
+              ) : null}
             </div>
           ) : null}
 
           <div className="logs-page__scroll">
             {view === "feed" ? (
               !filtered.length && !loading ? (
-                <div className="muted">{diagnostic ? "最近日志里未找到匹配记录。可退出诊断筛选查看完整列表。" : entries.length ? "没有符合当前筛选条件的日志。" : "暂无运行日志。"}</div>
+                <div className="logs-page__empty"><ScrollText aria-hidden="true" />{diagnostic ? "最近日志里未找到匹配记录。可退出诊断筛选查看完整列表。" : entries.length ? "没有符合当前筛选条件的日志。" : "暂无运行日志。"}</div>
               ) : (
                 <LogVirtualFeed
                   ref={logFeedRef}
@@ -904,9 +912,9 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
                 />
               )
             ) : !lines.length && !loading ? (
-              <div className="muted">未收到原始日志，可切换到结构化视图查看。</div>
+              <div className="logs-page__empty"><ScrollText aria-hidden="true" />未收到原始日志，可切换到结构化视图查看。</div>
             ) : !filteredRawLines.length && !loading ? (
-              <div className="muted">没有符合当前筛选条件的原始日志。</div>
+              <div className="logs-page__empty"><ScrollText aria-hidden="true" />没有符合当前筛选条件的原始日志。</div>
             ) : (
               <pre
                 ref={rawScrollElRef}

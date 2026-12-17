@@ -12,7 +12,6 @@ import type { LogEntry, LogEntryLevel } from "@/api/pallasTypes";
 import {
   formatLogDisplayTime,
   formatLogScopeBadge,
-  scopeBadgeHue,
   splitLogMessagePrefix,
 } from "@/utils/logDisplay";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
@@ -72,17 +71,16 @@ function normalizeLogMessage(content: unknown): string {
   return text.replace(/^[\r\n]+|[\r\n]+$/g, "");
 }
 
-/** 消息正文：行首业务前缀 `[Label]` 用 scope 同款色相高亮，正文保持原样 */
+/** 消息正文：行首业务前缀 `[Label]` 用低强调字重区分，正文保持原样 */
 function LogMessageText({ text }: { text: string }) {
   const msg = normalizeLogMessage(text);
   const { prefix, body } = splitLogMessagePrefix(msg);
   if (!prefix) {
     return <span className="log-line__msg log-line__msg--wrap">{msg}</span>;
   }
-  const hue = scopeBadgeHue(prefix);
   return (
     <span className="log-line__msg log-line__msg--wrap">
-      <span className="log-line__prefix" style={{ ["--scope-h" as string]: String(hue) }}>
+      <span className="log-line__prefix">
         [{prefix}]
       </span>
       {body}
@@ -111,6 +109,7 @@ const LogRow = memo(function LogRow({
         pinned && "log-line--virtual-pinned",
       )}
       title="点击固定到下方查看"
+      aria-pressed={pinned}
       onClick={() => onPin(rowKey, row)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -119,7 +118,7 @@ const LogRow = memo(function LogRow({
         }
       }}
     >
-      <span className="log-line__time">{formatLogDisplayTime(row.time)}</span>
+      <span className="log-line__time" title={row.time}>{formatLogDisplayTime(row.time)}</span>
       <Badge
         variant={logLevelBadgeVariant(row.level)}
         size="compact"
@@ -240,6 +239,14 @@ const LogVirtualFeed = forwardRef<LogVirtualFeedHandle, Props>(function LogVirtu
   return (
     <div className="log-virtual-feed-wrap">
       <div ref={scrollElRef} className="log-feed log-virtual-feed" onScroll={onScroll}>
+        {rows.length ? (
+          <div className="log-virtual-feed__head" aria-hidden="true">
+            <span>时间</span>
+            <span>级别</span>
+            <span>来源</span>
+            <span>消息</span>
+          </div>
+        ) : null}
         <div className="log-virtual-feed__list">
           {rows.map((row, index) => {
             const stableKey = rowKeys[index] ?? String(index);
