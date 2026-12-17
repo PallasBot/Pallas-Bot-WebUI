@@ -25,6 +25,7 @@ import {
 import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
 import AiConfigField, { AiModelSelect } from "@/components/ai/AiConfigField";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
+import CostCurrencySelect from "@/components/ai/CostCurrencySelect";
 import AiConfigSectionCard from "@/components/ai/AiConfigSectionCard";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import TierPairCards, { TierCard } from "@/components/ai/TierPairCards";
@@ -297,12 +298,7 @@ function llmRuntimeLabel(status: LlmRuntimeStatus | undefined): string {
   return status === "reload_failed" ? "运行时重载失败" : "运行状态未知";
 }
 
-const COST_CURRENCY_OPTIONS = [
-  { value: "CNY", label: "CNY · 人民币" },
-  { value: "USD", label: "USD · 美元" },
-  { value: "EUR", label: "EUR · 欧元" },
-  { value: "JPY", label: "JPY · 日元" },
-];
+
 
 function parseModelPrice(raw: string): number {
   const text = String(raw ?? "").trim();
@@ -1648,8 +1644,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         </ChromeField> : null}
         {tab === "upstream" ? (
           <ChromeField label="费用币种">
-            <AiOptionSelect
-              className="h-9 min-h-9 w-[7.5rem] shrink-0 sm:w-[8.5rem]"
+            <CostCurrencySelect
               value={normalizeDrawCostCurrency(doc.routing.cost_currency)}
               onValueChange={(v) => {
                 setDoc((prev) => {
@@ -1661,10 +1656,6 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   return next;
                 });
               }}
-              options={COST_CURRENCY_OPTIONS}
-              placeholder="币种"
-              allowEmpty
-              emptyLabel="未设置"
             />
           </ChromeField>
         ) : null}

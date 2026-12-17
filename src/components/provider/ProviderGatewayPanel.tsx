@@ -6,6 +6,7 @@ import { fetchLlmProviderModels, fetchLlmProvidersConfig } from "@/api/consoleAp
 import type { LlmProviderConfigRow } from "@/api/pallasTypes";
 import AiConfigField, { AiModelSelect } from "@/components/ai/AiConfigField";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
+import CostCurrencySelect from "@/components/ai/CostCurrencySelect";
 import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -45,12 +46,7 @@ type Props = {
   binding?: ProviderGatewayBinding;
 };
 
-const COST_CURRENCY_OPTIONS = [
-  { value: "CNY", label: "CNY · 人民币" },
-  { value: "USD", label: "USD · 美元" },
-  { value: "EUR", label: "EUR · 欧元" },
-  { value: "JPY", label: "JPY · 日元" },
-];
+
 
 function providerSummary(row: LlmProviderConfigRow | null | undefined): string {
   if (!row) return "";
@@ -455,14 +451,9 @@ export default function ProviderGatewayPanel({
       {currencyField ? (
         <AiConfigField label="费用币种" description="各网关共用；计费展示与统计用">
           <div className="flex flex-wrap items-center gap-2">
-            <AiOptionSelect
-              className="h-9 min-h-9 w-full min-w-0 max-w-[12rem] sm:w-[11rem]"
+            <CostCurrencySelect
               value={currency}
               onValueChange={(v) => setCurrency(normalizeGatewayCostCurrency(v))}
-              options={COST_CURRENCY_OPTIONS}
-              placeholder="选择币种"
-              allowEmpty
-              emptyLabel="未设置"
               disabled={busy}
             />
             <Button
