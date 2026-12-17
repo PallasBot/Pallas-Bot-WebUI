@@ -44,6 +44,7 @@ import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import "./AiConfigPage.css";
 
 const SECTION_ITEMS = [
@@ -129,8 +130,20 @@ export default function AiConfigPage() {
   useEffect(() => {
     if (!location.hash) return;
     const rawHash = decodeURIComponent(location.hash.slice(1));
-    const target = document.getElementById(rawHash) ?? document.getElementById(`llm-group-${rawHash}`);
-    target?.scrollIntoView({ block: "start" });
+    const scroll = () => {
+      const target = document.getElementById(rawHash) ?? document.getElementById(`llm-group-${rawHash}`);
+      scrollShellMainToElement(target);
+    };
+    scroll();
+    let frame = requestAnimationFrame(() => {
+      scroll();
+      frame = requestAnimationFrame(scroll);
+    });
+    const timer = window.setTimeout(scroll, 120);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
+    };
   }, [activeId, location.hash, llmQ.data]);
 
   const refresh = () => Promise.all([

@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ACCENT_PRESET_OPTIONS } from "@/config/accentPresets";
 import { cn } from "@/lib/utils";
+import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import { PREFS_DEFAULTS, readPrefs, subscribeSidebarCollapsed, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
 
 const APPEARANCE_DEFAULTS = {
@@ -105,7 +106,7 @@ export default function PreferencesPage() {
   useEffect(() => {
     if (location.hash !== "#console-password") return;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    document.getElementById("console-password")?.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "start" });
+    scrollShellMainToElement(document.getElementById("console-password"), { smooth: !reduced });
   }, [location.hash]);
 
   function patchPrefs(patch: Partial<PrefsSlice>): boolean {

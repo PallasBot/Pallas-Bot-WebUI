@@ -168,6 +168,20 @@ describe("GovernancePeopleTab", () => {
     expect(screen.getByText("QQ 90003")).not.toBeNull();
   });
 
+  it("places the relationship settings action inside the profile card and keeps scope", async () => {
+    apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
+    apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });
+    apiMocks.fetchFriendList.mockResolvedValue({ friends: [] });
+
+    renderRoute(fullScope);
+
+    const link = await screen.findByRole("link", { name: "人物与好感度设置" });
+    expect(link.getAttribute("href")).toBe(
+      "/ai/config/memory?bot=10001&group=20002&scene=group_chat#relationship",
+    );
+    expect(link.closest(".ui-surface-card")).not.toBeNull();
+  });
+
   it("does not show the disconnected observations queue", async () => {
     apiMocks.fetchAgentPersonFacts.mockResolvedValue({ items: [], count: 0 });
     apiMocks.fetchConversationKernelRelationshipNotes.mockResolvedValue({ items: [], count: 0 });

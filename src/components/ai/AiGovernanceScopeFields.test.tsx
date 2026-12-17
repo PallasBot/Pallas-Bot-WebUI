@@ -13,7 +13,8 @@ vi.mock("@/api/fullConsole", () => apiMocks);
 vi.mock("@/hooks/useBotFavorites", () => ({ useBotFavorites: () => ({ favorites: new Set() }) }));
 
 function ScopeLocation() {
-  return <output>{useLocation().search}</output>;
+  const location = useLocation();
+  return <output>{location.search + location.hash}</output>;
 }
 
 function ScopeActions() {
@@ -67,6 +68,17 @@ describe("AiGovernanceScopeFields", () => {
 
     await waitFor(() => {
       expect(screen.getByRole("status").textContent).toBe("?bot=10002&scene=group_chat");
+    });
+  });
+
+  it("preserves the URL hash while filling the default scene", async () => {
+    apiMocks.fetchInstances.mockResolvedValue({ nonebot_bots: [], db_bot_configs: [], bot_profiles: {} });
+    apiMocks.fetchGroupList.mockResolvedValue({ groups: [] });
+
+    renderScope("/ai/governance?bot=10001#console-password");
+
+    await waitFor(() => {
+      expect(screen.getByRole("status").textContent).toBe("?bot=10001&scene=group_chat#console-password");
     });
   });
 

@@ -36,7 +36,7 @@ import AiOptionSelect from "@/components/ai/AiOptionSelect";
 import MediaServiceOverview from "@/pages/media/MediaServiceOverview";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import ConsoleHint from "@/components/ConsoleHint";
-import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
+import { preserveShellMainScroll, scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
 import { ConfigToggleRow } from "@/components/config/ConfigSwitchRows";
@@ -900,7 +900,7 @@ export default function AiConfigMediaSection() {
     } else {
       notifyOk(`「${id}」已在音频映射中`);
     }
-    singMappingSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    scrollShellMainToElement(singMappingSectionRef.current, { smooth: true });
   }, []);
   const onDrawStatusChange = useMemo(() => onPluginStatusChange(setDrawStatus), [onPluginStatusChange]);
   const onSingPluginStatusChange = useMemo(

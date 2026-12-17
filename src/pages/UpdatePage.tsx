@@ -71,6 +71,7 @@ import UiInput from "@/components/ui/UiInput";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import { botSelectDropdownLabel } from "@/utils/botDisplay";
 import { readPrefs, writePrefs } from "@/theme/applyShellTheme";
 import {
@@ -649,7 +650,7 @@ export default function UpdatePage() {
     const raw = (location.hash || "").replace(/^#/, "").trim();
     if (!raw || q.isLoading) return;
     requestAnimationFrame(() => {
-      document.getElementById(raw)?.scrollIntoView({ behavior: "smooth", block: "start" });
+      scrollShellMainToElement(document.getElementById(raw), { smooth: true });
     });
   }, [location.hash, q.isLoading, q.dataUpdatedAt]);
 

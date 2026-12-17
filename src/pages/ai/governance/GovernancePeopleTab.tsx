@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
-import { Heart, PenLine, Plus, Search, Trash2 } from "lucide-react";
+import { Heart, PenLine, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
 import { fetchAgentPersonFacts, forgetAgentPersonFact, saveAgentPersonFact } from "@/api/agentPlatformApi";
 import {
   fetchConversationKernelRelationshipNotes,
@@ -292,17 +292,18 @@ function PeopleForScope() {
 
   return (
     <div className="space-y-4">
-      <div className="flex justify-end">
-        <Link to={memorySettingsLink(location.search, "graph")}
-          className="console-route-link inline-flex min-h-8 items-center px-2 text-sm">
-          人物与好感度设置
-        </Link>
-      </div>
       <Card>
         <CardHeader className="pb-3">
-          <CardTitle className="flex items-center gap-1.5">
-            <Heart className="size-4 text-muted-foreground" /> 人物档案
-          </CardTitle>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <CardTitle className="flex items-center gap-1.5">
+              <Heart className="size-4 text-muted-foreground" /> 人物档案
+            </CardTitle>
+            <Button asChild variant="outline" size="sm">
+              <Link to={memorySettingsLink(location.search, "relationship")}>
+                <SlidersHorizontal className="size-3.5" aria-hidden />人物与好感度设置
+              </Link>
+            </Button>
+          </div>
           <CardDescription className="flex flex-col gap-2">
             <span>
               偏好、关系备注与好感度独立维护，仅当前群生效；共 {profiles.length} 位，显示 {visibleProfiles.length} 位

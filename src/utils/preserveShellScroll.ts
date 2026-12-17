@@ -78,3 +78,22 @@ export function preserveShellMainScroll(
     window.setTimeout(restore, 120);
   });
 }
+
+/** 只滚主内容容器，避免 scrollIntoView 连带滚动 overflow:hidden 的外层壳（留下半屏空白）。 */
+export function scrollShellMainToElement(target: HTMLElement | null, options?: { smooth?: boolean }): void {
+  if (!target) return;
+  const hiddenShell = document.querySelector<HTMLElement>(".shell__main");
+  if (hiddenShell && hiddenShell.scrollTop !== 0) hiddenShell.scrollTop = 0;
+  const scrollRoot = shellMainScrollRoot();
+  const rootTop = scrollRoot === document.documentElement ? 0 : scrollRoot.getBoundingClientRect().top;
+  const top = Math.max(0, scrollRoot.scrollTop + target.getBoundingClientRect().top - rootTop);
+  if (options?.smooth && typeof scrollRoot.scrollTo === "function") {
+    try {
+      scrollRoot.scrollTo({ top, behavior: "smooth" });
+      return;
+    } catch {
+      // fall through for environments without scrollTo support
+    }
+  }
+  scrollRoot.scrollTop = top;
+}

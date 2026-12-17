@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
+import { useId, useLayoutEffect, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PanelHdCollapseCaret from "@/components/PanelHdCollapseCaret";
@@ -34,6 +34,16 @@ export default function PluginConfigFormSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const headingId = useId();
+  useLayoutEffect(() => {
+    if (!id) return;
+    const sync = () => {
+      const hash = window.location.hash ? decodeURIComponent(window.location.hash.slice(1)) : "";
+      if (hash === id || hash === id.replace(/^llm-group-/, "")) setOpen(true);
+    };
+    sync();
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, [id]);
   const toggle = (
     <PanelHdCollapseCaret
       className="plugin-config-group-card__collapse"

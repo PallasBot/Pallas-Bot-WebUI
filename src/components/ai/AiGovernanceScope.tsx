@@ -1,5 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
-import { useSearchParams } from "react-router-dom";
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { parseGovernanceScope, type GovernanceScope } from "@/pages/ai/governance/governanceScope";
 
 type AiGovernanceScopeValue = {
@@ -13,21 +13,26 @@ type AiGovernanceScopeValue = {
 const AiGovernanceScopeContext = createContext<AiGovernanceScopeValue | null>(null);
 
 export function AiGovernanceScope({ children }: { children: ReactNode }) {
-  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const botId = params.get("bot") || "";
   const groupId = params.get("group") || "";
   const parsed = parseGovernanceScope({ bot: botId, group: groupId, scene: params.get("scene") });
 
+  const setParams = useCallback((mutate: (previous: URLSearchParams) => URLSearchParams) => {
+    const next = mutate(new URLSearchParams(location.search));
+    const search = next.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : "", hash: location.hash }, { replace: true });
+  }, [location.pathname, location.search, location.hash, navigate]);
+
   useEffect(() => {
     if (params.get("scene") === "group_chat") return;
-    setParams(
-      (previous) => {
-        const next = new URLSearchParams(previous);
-        next.set("scene", "group_chat");
-        return next;
-      },
-      { replace: true },
-    );
+    setParams((previous) => {
+      const next = new URLSearchParams(previous);
+      next.set("scene", "group_chat");
+      return next;
+    });
   }, [params, setParams]);
 
   const value = useMemo<AiGovernanceScopeValue>(
@@ -36,31 +41,25 @@ export function AiGovernanceScope({ children }: { children: ReactNode }) {
       groupId,
       scope: parsed.scope,
       setBotId: (nextBotId) => {
-        setParams(
-          (previous) => {
-            const next = new URLSearchParams(previous);
-            const value = nextBotId.trim();
-            if (value) next.set("bot", value);
-            else next.delete("bot");
-            if (value !== (previous.get("bot") || "")) next.delete("group");
-            next.set("scene", "group_chat");
-            return next;
-          },
-          { replace: true },
-        );
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          const value = nextBotId.trim();
+          if (value) next.set("bot", value);
+          else next.delete("bot");
+          if (value !== (previous.get("bot") || "")) next.delete("group");
+          next.set("scene", "group_chat");
+          return next;
+        });
       },
       setGroupId: (nextGroupId) => {
-        setParams(
-          (previous) => {
-            const next = new URLSearchParams(previous);
-            const value = nextGroupId.trim();
-            if (value) next.set("group", value);
-            else next.delete("group");
-            next.set("scene", "group_chat");
-            return next;
-          },
-          { replace: true },
-        );
+        setParams((previous) => {
+          const next = new URLSearchParams(previous);
+          const value = nextGroupId.trim();
+          if (value) next.set("group", value);
+          else next.delete("group");
+          next.set("scene", "group_chat");
+          return next;
+        });
       },
     }),
     [botId, groupId, parsed.scope, setParams],
