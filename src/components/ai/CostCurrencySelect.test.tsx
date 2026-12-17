@@ -13,6 +13,7 @@ it("renders a symbol and currency code without changing the saved value", async 
   render(<CostCurrencySelect value="CNY" onValueChange={onValueChange} />);
   const trigger = screen.getByRole("combobox", { name: "费用币种" });
   expect(trigger.textContent).toContain("¥");
+  expect(trigger.querySelector('span[aria-hidden="true"]')?.getAttribute("style")).toContain("var(--accent)");
   expect(trigger.textContent).toContain("CNY");
   expect(trigger.textContent).not.toContain("人民币");
   expect(onValueChange).not.toHaveBeenCalled();

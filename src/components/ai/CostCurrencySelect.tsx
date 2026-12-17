@@ -15,7 +15,7 @@ const options: ComboboxOption[] = [
     value,
     label: (
       <span className="inline-flex items-center gap-1.5 whitespace-nowrap font-medium">
-        <span className="font-bold text-emerald-600 dark:text-emerald-400" aria-hidden="true">{symbol}</span>
+        <span className="font-bold" style={{ color: "var(--accent)" }} aria-hidden="true">{symbol}</span>
         <span>{value}</span>
       </span>
     ),
