@@ -40,8 +40,8 @@ export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
   },
   {
     id: "tasks",
-    label: "AI 提醒",
-    lead: "查看提醒与会话唤醒记录",
+    label: "任务",
+    lead: "查看 AI 提醒与媒体任务",
     path: "/ai/tasks",
     scope: { bot: true, group: true },
   },

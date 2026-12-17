@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
-import { Bell, LayoutDashboard, ScrollText } from "lucide-react";
+import { LayoutDashboard, ListTodo, ScrollText } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   aiObservationMeta,
@@ -18,7 +18,7 @@ import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 
 const RUNTIME_VIEWS = [
   { id: "overview", label: "运行概览", icon: LayoutDashboard },
-  { id: "tasks", label: "AI 提醒", icon: Bell },
+  { id: "tasks", label: "任务", icon: ListTodo },
   { id: "logs", label: "运行日志", icon: ScrollText },
 ] as const;
 
@@ -26,7 +26,7 @@ const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
   overview: [["llm-task-stats"]],
   statistics: [["llm-task-stats"]],
   session: [],
-  tasks: [["agent-tasks"]],
+  tasks: [["agent-tasks"], ["media-tasks"]],
   logs: [["ai-extension-logs"]],
 };
 
@@ -74,7 +74,7 @@ export default function AiObservationLayout() {
       <AiObservationChromeProvider>
         <div data-ui-zone="ai-observe" className="console-hub-page w-full page-viewport">
           <PageMasthead
-            title={section === "tasks" ? "AI 提醒" : section === "logs" ? "运行日志" : meta.label}
+            title={section === "tasks" ? "任务" : section === "logs" ? "运行日志" : meta.label}
             description={meta.lead}
             responsiveActions
             actions={<AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} />}

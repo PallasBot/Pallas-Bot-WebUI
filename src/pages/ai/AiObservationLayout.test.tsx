@@ -52,7 +52,7 @@ it("names the task page consistently in its outer heading, runtime navigation, a
     </QueryClientProvider>,
   );
 
-  expect(screen.getByRole("heading", { name: "AI 提醒" })).not.toBeNull();
-  expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("AI 提醒");
-  expect(screen.getByText("查看提醒与会话唤醒记录")).not.toBeNull();
+  expect(screen.getByRole("heading", { name: "任务" })).not.toBeNull();
+  expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("任务");
+  expect(screen.getByText("查看 AI 提醒与媒体任务")).not.toBeNull();
 });

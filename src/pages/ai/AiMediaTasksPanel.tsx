@@ -1,0 +1,504 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Copy, ListTodo } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import {
+  fetchMediaTasks,
+  type MediaTaskCapability,
+  type MediaTaskRow,
+  type MediaTaskStateFilter,
+} from "@/api/mediaTasksApi";
+import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
+import {
+  parseScopeBotId,
+  parseScopeGroupId,
+  useAiObservationScope,
+} from "@/components/ai/AiObservationScopeContext";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
+import StateBlock from "@/components/StateBlock";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { copyTextToClipboard } from "@/utils/clipboard";
+
+const TASKS_PER_PAGE = 20;
+
+const CAPABILITY_LABELS: Record<string, string> = {
+  sing: "唱歌",
+  tts: "牛牛说",
+  request: "点歌",
+  play: "播放",
+  draw: "画画",
+};
+
+const CAPABILITY_OPTIONS: Array<{ value: MediaTaskCapability | "all"; label: string }> = [
+  { value: "all", label: "全部能力" },
+  { value: "sing", label: "唱歌" },
+  { value: "tts", label: "牛牛说" },
+  { value: "request", label: "点歌" },
+  { value: "play", label: "播放" },
+  { value: "draw", label: "画画" },
+];
+
+const STATE_OPTIONS: Array<{ value: MediaTaskStateFilter; label: string }> = [
+  { value: "all", label: "全部" },
+  { value: "active", label: "进行中" },
+  { value: "succeeded", label: "已成功" },
+  { value: "failed", label: "失败" },
+  { value: "cancelled", label: "已取消" },
+  { value: "timeout", label: "超时" },
+];
+
+const STATE_META: Record<string, { label: string; variant: BadgeProps["variant"] }> = {
+  submitted: { label: "进行中", variant: "info" },
+  succeeded: { label: "已成功", variant: "success" },
+  failed: { label: "失败", variant: "danger" },
+  cancelled: { label: "已取消", variant: "secondary" },
+  timeout: { label: "超时", variant: "warn" },
+};
+
+const STAGE_LABELS: Record<string, string> = {
+  submitted: "已提交",
+  callback_received: "收到媒体服务结果",
+  succeeded: "已送达",
+  failed: "失败",
+  cancelled: "已取消",
+  timeout: "等待超时",
+};
+
+const FAILURE_LABELS: Record<string, string> = {
+  task_failed: "媒体服务执行失败",
+  delivery_failed: "结果已返回，但发送到群聊或私聊失败",
+  cancelled: "任务在回调前已取消或提交失败",
+  timeout: "等待媒体服务回调超时",
+};
+
+const DETAIL_LABELS: Record<string, string> = {
+  song_id: "歌曲 ID",
+  song_name: "歌曲",
+  speaker: "音色",
+  chunk_index: "片段",
+  key: "音调",
+  text_chars: "文本字数",
+  prompt_chars: "提示词字数",
+  voice_only: "仅语音",
+  parent_task_type: "父任务",
+  message_id: "消息 ID",
+  file_size: "结果大小",
+};
+
+function normalizeCapability(raw: string | null): MediaTaskCapability | "all" {
+  return CAPABILITY_OPTIONS.some((item) => item.value === raw)
+    ? (raw as MediaTaskCapability | "all")
+    : "all";
+}
+
+function capabilityLabel(value: unknown): string {
+  const key = String(value || "");
+  return CAPABILITY_LABELS[key] || key || "媒体任务";
+}
+
+function stateMeta(value: unknown) {
+  const key = String(value || "");
+  return STATE_META[key] || { label: key || "未知状态", variant: "secondary" as const };
+}
+
+function formatTime(timestamp: number | null | undefined): string {
+  if (!timestamp || !Number.isFinite(timestamp)) return "—";
+  return new Intl.DateTimeFormat(undefined, {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).format(new Date(timestamp * 1000));
+}
+
+function formatDuration(ms: number | null | undefined): string | null {
+  if (ms == null || !Number.isFinite(ms) || ms < 0) return null;
+  if (ms < 1000) return `${Math.round(ms)} 毫秒`;
+  if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} 秒`;
+  return `${Math.floor(ms / 60_000)} 分 ${Math.round((ms % 60_000) / 1000)} 秒`;
+}
+
+function formatFileSize(value: unknown): string | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / 1024 / 1024).toFixed(1)} MB`;
+}
+
+function taskSummary(task: MediaTaskRow): string {
+  const details = task.details || {};
+  if (task.capability === "sing") {
+    return details.song_id != null ? `歌曲 ${String(details.song_id)}` : "翻唱";
+  }
+  if (task.capability === "request") {
+    return details.song_id != null ? `歌曲 ${String(details.song_id)}` : "点歌";
+  }
+  if (task.capability === "play") {
+    return details.speaker ? `随机播放 · ${String(details.speaker)}` : "随机播放";
+  }
+  if (task.capability === "tts") {
+    const chars = details.text_chars;
+    return chars != null ? `${String(chars)} 字` : "语音合成";
+  }
+  if (task.capability === "draw") {
+    const chars = details.prompt_chars;
+    return chars != null ? `${String(chars)} 字提示词` : "生成图片";
+  }
+  return task.request_id;
+}
+
+function failureLabel(task: MediaTaskRow): string {
+  const failureClass = String(task.failure_class || "").trim();
+  if (failureClass && FAILURE_LABELS[failureClass]) return FAILURE_LABELS[failureClass];
+  if (failureClass) return failureClass;
+  const error = String(task.error || "").trim();
+  return error || "任务失败";
+}
+
+function detailEntries(task: MediaTaskRow): Array<{ key: string; label: string; value: string }> {
+  const details = task.details || {};
+  return Object.entries(details)
+    .filter(([, value]) => value != null && typeof value !== "object")
+    .map(([key, value]) => ({
+      key,
+      label: DETAIL_LABELS[key] || key,
+      value: key === "file_size" ? (formatFileSize(value) || String(value)) : String(value),
+    }));
+}
+
+export default function AiMediaTasksPanel() {
+  const [params, setParams] = useSearchParams();
+  const { botId, groupId } = useAiObservationScope();
+  const scopeBot = parseScopeBotId(botId);
+  const scopeGroup = parseScopeGroupId(groupId);
+  const scopeIsValid = (!botId.trim() || scopeBot != null) && (!groupId.trim() || scopeGroup != null);
+  const [stateFilter, setStateFilter] = useState<MediaTaskStateFilter>("all");
+  const [capabilityFilter, setCapabilityFilter] = useState<MediaTaskCapability | "all">(() =>
+    normalizeCapability(params.get("capability")),
+  );
+  const [offset, setOffset] = useState(0);
+  const [selectedId, setSelectedId] = useState("");
+  const [copiedId, setCopiedId] = useState("");
+  const backButton = useRef<HTMLButtonElement>(null);
+  useRegisterAiObservationChrome({ middle: null });
+
+  useEffect(() => {
+    setOffset(0);
+    setSelectedId("");
+  }, [botId, groupId]);
+
+  useEffect(() => {
+    setCapabilityFilter(normalizeCapability(params.get("capability")));
+    setOffset(0);
+    setSelectedId("");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [params.get("capability")]);
+
+  useEffect(() => {
+    if (selectedId) backButton.current?.focus();
+  }, [selectedId]);
+
+  const tasksQuery = useQuery({
+    queryKey: ["media-tasks", scopeBot, scopeGroup, stateFilter, capabilityFilter, offset, TASKS_PER_PAGE],
+    queryFn: () =>
+      fetchMediaTasks({
+        botId: scopeBot,
+        groupId: scopeGroup,
+        capability: capabilityFilter === "all" ? undefined : capabilityFilter,
+        state: stateFilter,
+        offset,
+        limit: TASKS_PER_PAGE,
+      }),
+    enabled: scopeIsValid,
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      if (query.state.error || !data) return false;
+      return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : false;
+    },
+  });
+
+  const result = scopeIsValid ? tasksQuery.data : undefined;
+  const scopeMismatch = Boolean(
+    result && (result.scope.bot_id !== scopeBot || result.scope.group_id !== scopeGroup),
+  );
+  const tasks = scopeMismatch ? [] : (result?.items || []);
+  const selected = selectedId ? tasks.find((item) => item.request_id === selectedId) : undefined;
+  const counts = result?.counts;
+  const total = result?.total ?? 0;
+  const pageCount = result?.count ?? 0;
+  const canGoNext = result != null && offset + pageCount < total;
+  const scopeLabel = scopeIsValid
+    ? `${scopeBot == null ? "全部 Bot" : `Bot ${scopeBot}`} · ${
+        scopeGroup == null ? "全部群" : scopeGroup === 0 ? "私聊" : `群 ${scopeGroup}`
+      }`
+    : "筛选范围无效";
+
+  useEffect(() => {
+    if (selectedId && !selected && tasksQuery.isSuccess) setSelectedId("");
+  }, [selectedId, selected, tasksQuery.isSuccess]);
+
+  function changeState(next: MediaTaskStateFilter) {
+    setStateFilter(next);
+    setOffset(0);
+    setSelectedId("");
+  }
+
+  function changeCapability(next: MediaTaskCapability | "all") {
+    setCapabilityFilter(next);
+    setOffset(0);
+    setSelectedId("");
+    setParams((prev) => {
+      const nextParams = new URLSearchParams(prev);
+      if (next === "all") nextParams.delete("capability");
+      else nextParams.set("capability", next);
+      return nextParams;
+    }, { replace: true });
+  }
+
+  const detailEntriesList = useMemo(() => (selected ? detailEntries(selected) : []), [selected]);
+
+  return (
+    <div className="space-y-4">
+      {!scopeIsValid ? (
+        <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看媒体任务</p>
+      ) : null}
+      <Card>
+        <CardHeader className="space-y-3 border-b p-3 sm:px-5">
+          <div className="flex flex-wrap items-start justify-between gap-2.5">
+            <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
+              <PanelTitleIcon icon={ListTodo} />{scopeLabel}
+            </CardTitle>
+            <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span>
+          </div>
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div role="group" aria-label="媒体能力筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
+              {CAPABILITY_OPTIONS.map((item) => (
+                <Button
+                  key={item.value}
+                  size="sm"
+                  variant={capabilityFilter === item.value ? "default" : "ghost"}
+                  aria-pressed={capabilityFilter === item.value}
+                  className="min-h-8 whitespace-nowrap px-2 text-xs sm:px-3"
+                  onClick={() => changeCapability(item.value)}
+                >
+                  {item.label}
+                </Button>
+              ))}
+            </div>
+            <div role="group" aria-label="媒体任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
+              {STATE_OPTIONS.map((item) => (
+                <Button
+                  key={item.value}
+                  size="sm"
+                  variant={stateFilter === item.value ? "default" : "ghost"}
+                  aria-pressed={stateFilter === item.value}
+                  className="min-h-8 whitespace-nowrap px-2 text-xs tabular-nums sm:px-3"
+                  onClick={() => changeState(item.value)}
+                >
+                  {item.label}{counts ? ` ${item.value === "all" ? counts.all ?? 0 : counts[item.value] ?? 0}` : ""}
+                </Button>
+              ))}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3 p-3 sm:p-5">
+          <p className="text-xs text-muted-foreground">
+            记录唱歌、牛牛说、点歌与画画任务的提交、回调与送达结果；进行中的任务会自动刷新
+          </p>
+          {scopeMismatch ? (
+            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误判，未展示媒体任务</p>
+          ) : null}
+          {tasksQuery.isRefetchError && result ? (
+            <p className="alert alert--err" role="alert">刷新失败，仍显示上次媒体任务列表</p>
+          ) : null}
+          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result ? undefined : tasksQuery.error}>
+            {tasks.length ? (
+              selected ? (
+                <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                  <nav aria-label="切换媒体任务" className="hidden min-w-0 divide-y rounded-pallas-md border md:block">
+                    {tasks.map((task) => (
+                      <button
+                        key={task.request_id}
+                        type="button"
+                        aria-current={task.request_id === selected.request_id ? "true" : undefined}
+                        className="block w-full p-3 text-left text-sm hover:bg-muted aria-current:bg-muted"
+                        onClick={() => setSelectedId(task.request_id)}
+                      >
+                        <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                          {capabilityLabel(task.capability)} · {taskSummary(task)}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {stateMeta(task.state).label} · {task.request_id}
+                        </span>
+                      </button>
+                    ))}
+                  </nav>
+                  <div className="min-w-0 rounded-pallas-md border [overflow-wrap:anywhere]" role="region" aria-label="任务详情">
+                    <div className="flex items-center justify-between gap-2 border-b p-3">
+                      <h3 className="text-sm font-medium">任务详情</h3>
+                      <button ref={backButton} type="button" className="p-1 text-sm underline" onClick={() => setSelectedId("")}>
+                        返回列表
+                      </button>
+                    </div>
+                    <div className="space-y-3 p-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
+                        <Badge variant={stateMeta(selected.state).variant}>{stateMeta(selected.state).label}</Badge>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        <span>Bot {selected.bot_id}</span>
+                        <span>{selected.group_id === 0 ? "私聊" : `群 ${selected.group_id}`}</span>
+                        {selected.user_id != null ? <span>用户 {selected.user_id}</span> : null}
+                        <span>提交 {formatTime(selected.submitted_at)}</span>
+                        {formatDuration(selected.duration_ms) ? <span>耗时 {formatDuration(selected.duration_ms)}</span> : null}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        <span className="font-mono [overflow-wrap:anywhere]">{selected.request_id}</span>
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-xs"
+                          icon={Copy}
+                          onClick={async () => {
+                            if (await copyTextToClipboard(selected.request_id)) setCopiedId(selected.request_id);
+                          }}
+                        >
+                          {copiedId === selected.request_id ? "已复制" : "复制 ID"}
+                        </Button>
+                      </div>
+                      {selected.state === "failed" || selected.state === "cancelled" || selected.state === "timeout" ? (
+                        <div className="rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
+                          失败原因：{failureLabel(selected)}
+                        </div>
+                      ) : null}
+                      <section aria-label="任务阶段" className="space-y-1.5">
+                        <h4 className="text-xs font-medium text-muted-foreground">阶段</h4>
+                        <ol className="space-y-1.5 text-xs">
+                          {(selected.stages || []).map((stage, index) => (
+                            <li key={`${stage.event}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
+                              <span className="font-medium">{STAGE_LABELS[stage.event] || stage.event}</span>
+                              <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
+                              {stage.detail ? <span className="text-muted-foreground">{stage.detail}</span> : null}
+                            </li>
+                          ))}
+                        </ol>
+                      </section>
+                      {detailEntriesList.length ? (
+                        <section aria-label="任务参数" className="space-y-1.5">
+                          <h4 className="text-xs font-medium text-muted-foreground">参数与结果</h4>
+                          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                            {detailEntriesList.map((entry) => (
+                              <div key={entry.key} className="contents">
+                                <dt className="text-muted-foreground">{entry.label}</dt>
+                                <dd className="min-w-0 [overflow-wrap:anywhere]">{entry.value}</dd>
+                              </div>
+                            ))}
+                          </dl>
+                        </section>
+                      ) : null}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <ul className="divide-y rounded-pallas-md border">
+                  {tasks.map((task) => {
+                    const meta = stateMeta(task.state);
+                    const failed = task.state === "failed" || task.state === "cancelled" || task.state === "timeout";
+                    const duration = formatDuration(task.duration_ms);
+                    return (
+                      <li key={task.request_id} className="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="font-medium">{capabilityLabel(task.capability)}</span>
+                            <span className="min-w-0 [overflow-wrap:anywhere]">{taskSummary(task)}</span>
+                            <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
+                          </div>
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                            <span>Bot {task.bot_id}</span>
+                            <span>{task.group_id === 0 ? "私聊" : `群 ${task.group_id}`}</span>
+                            {task.user_id != null ? <span>用户 {task.user_id}</span> : null}
+                            <span className="tabular-nums">{formatTime(task.submitted_at)}</span>
+                            {duration ? <span>耗时 {duration}</span> : null}
+                          </div>
+                          {failed ? (
+                            <p className="mt-1 text-xs text-destructive [overflow-wrap:anywhere]">{failureLabel(task)}</p>
+                          ) : null}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            aria-label={`查看详情：${capabilityLabel(task.capability)} ${taskSummary(task)}`}
+                            onClick={() => setSelectedId(task.request_id)}
+                          >
+                            详情
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 px-2 text-xs"
+                            icon={Copy}
+                            onClick={async () => {
+                              if (await copyTextToClipboard(task.request_id)) setCopiedId(task.request_id);
+                            }}
+                          >
+                            {copiedId === task.request_id ? "已复制" : "复制 ID"}
+                          </Button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )
+            ) : (
+              <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+                {!scopeIsValid
+                  ? "修正上方的 Bot QQ 或群号后可查看媒体任务"
+                  : scopeMismatch
+                    ? "任务范围尚未确认"
+                    : stateFilter !== "all" || capabilityFilter !== "all"
+                      ? "当前筛选下没有媒体任务"
+                      : "当前范围还没有媒体任务"}
+              </p>
+            )}
+          </StateBlock>
+          {result && !scopeMismatch ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>
+                {pageCount ? `第 ${offset + 1}–${offset + pageCount} 条` : "暂无记录"}，共 {total} 条
+              </span>
+              <div className="flex gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={offset === 0 || tasksQuery.isFetching}
+                  onClick={() => {
+                    setOffset((value) => Math.max(0, value - TASKS_PER_PAGE));
+                    setSelectedId("");
+                  }}
+                >
+                  上一页
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={!canGoNext || tasksQuery.isFetching}
+                  onClick={() => {
+                    setOffset((value) => value + TASKS_PER_PAGE);
+                    setSelectedId("");
+                  }}
+                >
+                  下一页
+                </Button>
+              </div>
+            </div>
+          ) : null}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

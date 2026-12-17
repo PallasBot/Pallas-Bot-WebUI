@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ListTodo, Plus, X } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import SegTabs from "@/components/SegTabs";
+import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import {
   cancelAgentTask,
   createAgentReminder,
@@ -31,6 +34,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import AiMediaTasksPanel from "./AiMediaTasksPanel";
 import AiReminderEditor from "./AiReminderEditor";
 import TaskDetail from "./AiTaskDetail";
 import { copyTextToClipboard } from "@/utils/clipboard";
@@ -209,7 +213,7 @@ function localDateTimeInput(timestamp: number): string {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export default function AiTasksPage() {
+function AiRemindersPanel() {
   const qc = useQueryClient();
   const { botId, groupId } = useAiObservationScope();
   const scopeBot = parseScopeBotId(botId);
@@ -712,6 +716,39 @@ export default function AiTasksPage() {
             : "任务状态未确认，确认后可继续创建"
           : undefined}
       />
+    </div>
+  );
+}
+
+const TASK_TABS = [
+  { value: "reminders", label: "AI 提醒" },
+  { value: "media", label: "媒体任务" },
+] as const;
+
+export default function AiTasksPage() {
+  const [params, setParams] = useSearchParams();
+  const tab = params.get("tab") === "media" ? "media" : "reminders";
+  const setTab = (value: string) => {
+    preserveShellMainScroll(() => {
+      setParams((prev) => {
+        const next = new URLSearchParams(prev);
+        if (value === "media") next.set("tab", "media");
+        else next.delete("tab");
+        return next;
+      }, { replace: true });
+    });
+  };
+
+  return (
+    <div className="space-y-4">
+      <SegTabs
+        ariaLabel="任务类型"
+        tone="inset"
+        value={tab}
+        options={TASK_TABS}
+        onValueChange={setTab}
+      />
+      {tab === "media" ? <AiMediaTasksPanel /> : <AiRemindersPanel />}
     </div>
   );
 }

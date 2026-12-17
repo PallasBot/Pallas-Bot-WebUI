@@ -1,0 +1,204 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, useLocation } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
+import AiTasksPage from "./AiTasksPage";
+
+const mediaApi = vi.hoisted(() => ({
+  fetchMediaTasks: vi.fn(),
+  copyTextToClipboard: vi.fn(),
+}));
+const agentApi = vi.hoisted(() => ({
+  fetchAgentTasks: vi.fn(),
+  fetchAgentPlatformOverview: vi.fn(),
+  cancelAgentTask: vi.fn(),
+  setAgentTaskPaused: vi.fn(),
+  createAgentReminder: vi.fn(),
+}));
+
+vi.mock("@/api/mediaTasksApi", () => ({
+  fetchMediaTasks: mediaApi.fetchMediaTasks,
+}));
+vi.mock("@/api/agentPlatformApi", () => agentApi);
+vi.mock("@/utils/clipboard", () => ({ copyTextToClipboard: mediaApi.copyTextToClipboard }));
+vi.mock("@/components/ai/AiObservationChromeContext", () => ({
+  useRegisterAiObservationChrome: vi.fn(),
+}));
+
+function LocationProbe() {
+  const location = useLocation();
+  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+}
+
+function renderPage(entry: string) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[entry]}>
+        <AiObservationScopeProvider>
+          <AiTasksPage />
+          <LocationProbe />
+        </AiObservationScopeProvider>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+const baseTask = {
+  bot_id: 10001,
+  group_id: 0,
+  user_id: 20001,
+  submitted_at: 1797081000,
+  callback_received_at: 1797081010,
+  finished_at: 1797081015,
+  updated_at: 1797081015,
+  queue_wait_ms: 10000,
+  task_runtime_ms: 5000,
+  duration_ms: 15000,
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mediaApi.copyTextToClipboard.mockResolvedValue(true);
+  mediaApi.fetchMediaTasks.mockResolvedValue({
+    scope: { bot_id: 10001, group_id: 0 },
+    capability: null,
+    state: "all",
+    counts: { all: 2, active: 1, succeeded: 1, failed: 0, cancelled: 0, timeout: 0 },
+    total: 2,
+    count: 2,
+    offset: 0,
+    limit: 20,
+    items: [
+      {
+        ...baseTask,
+        request_id: "sing-1",
+        capability: "sing",
+        state: "succeeded",
+        failure_class: null,
+        error: null,
+        details: { song_id: 42, speaker: "pallas", file_size: 2048 },
+        stages: [
+          { event: "submitted", at: 1797081000 },
+          { event: "callback_received", at: 1797081010 },
+          { event: "succeeded", at: 1797081015 },
+        ],
+      },
+      {
+        ...baseTask,
+        request_id: "tts-1",
+        capability: "tts",
+        state: "submitted",
+        callback_received_at: null,
+        finished_at: null,
+        duration_ms: null,
+        failure_class: null,
+        error: null,
+        details: { text_chars: 12 },
+        stages: [{ event: "submitted", at: 1797081000 }],
+      },
+    ],
+  });
+  agentApi.fetchAgentTasks.mockResolvedValue({
+    items: [],
+    count: 0,
+    total: 0,
+    scope: { bot_id: 10001, group_id: 0 },
+    open_tasks: 0,
+    task_count: 0,
+  });
+});
+
+afterEach(cleanup);
+
+it("lists media tasks with scope, capability filters, details, stages and copy ID", async () => {
+  const user = userEvent.setup();
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+
+  expect(await screen.findByText("歌曲 42")).toBeTruthy();
+  expect(screen.getByText("12 字")).toBeTruthy();
+  expect(screen.getByText("进行中 1")).toBeTruthy();
+  expect(screen.getByText("已成功 1")).toBeTruthy();
+  expect(mediaApi.fetchMediaTasks).toHaveBeenCalledWith({
+    botId: 10001,
+    groupId: 0,
+    capability: undefined,
+    state: "all",
+    offset: 0,
+    limit: 20,
+  });
+  expect(screen.getByRole("tab", { name: "媒体任务" }).getAttribute("aria-selected")).toBe("true");
+
+  await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  const detail = screen.getByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText("收到媒体服务结果")).toBeTruthy();
+  expect(within(detail).getByText("已送达")).toBeTruthy();
+  expect(within(detail).getByText("2.0 KB")).toBeTruthy();
+  expect(within(detail).getByText("pallas")).toBeTruthy();
+  await user.click(within(detail).getByRole("button", { name: "复制 ID" }));
+  expect(mediaApi.copyTextToClipboard).toHaveBeenCalledWith("sing-1");
+  expect(within(detail).getByRole("button", { name: "已复制" })).toBeTruthy();
+
+  await user.click(screen.getByRole("button", { name: "牛牛说" }));
+  await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(
+    expect.objectContaining({ capability: "tts", offset: 0 }),
+  ));
+  expect(screen.getByTestId("location").textContent).toContain("capability=tts");
+
+  await user.click(screen.getByRole("button", { name: /已成功/ }));
+  await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(
+    expect.objectContaining({ state: "succeeded", offset: 0 }),
+  ));
+});
+
+it("shows failed media tasks with a readable reason and preserves scope validation", async () => {
+  mediaApi.fetchMediaTasks.mockResolvedValue({
+    scope: { bot_id: 10001, group_id: 0 },
+    capability: null,
+    state: "all",
+    counts: { all: 1, active: 0, succeeded: 0, failed: 1, cancelled: 0, timeout: 0 },
+    total: 1,
+    count: 1,
+    offset: 0,
+    limit: 20,
+    items: [
+      {
+        ...baseTask,
+        request_id: "tts-failed",
+        capability: "tts",
+        state: "failed",
+        failure_class: "delivery_failed",
+        error: "delivery_failed",
+        details: { text_chars: 5 },
+        stages: [
+          { event: "submitted", at: 1797081000 },
+          { event: "failed", at: 1797081015 },
+        ],
+      },
+    ],
+  });
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("结果已返回，但发送到群聊或私聊失败")).toBeTruthy();
+
+  cleanup();
+  renderPage("/ai/tasks?tab=media&bot=bad");
+  expect(await screen.findByText("Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看媒体任务")).toBeTruthy();
+  expect(mediaApi.fetchMediaTasks).toHaveBeenCalledTimes(1);
+});
+
+it("switches between AI reminders and media tasks while keeping scope", async () => {
+  const user = userEvent.setup();
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("歌曲 42")).toBeTruthy();
+
+  await user.click(screen.getByRole("tab", { name: "AI 提醒" }));
+  expect(await screen.findByRole("heading", { name: "Bot 10001 · 私聊" })).toBeTruthy();
+  expect(agentApi.fetchAgentTasks).toHaveBeenCalledWith(expect.objectContaining({
+    botId: 10001,
+    groupId: 0,
+  }));
+  expect(screen.getByTestId("location").textContent).toBe("/ai/tasks?bot=10001&group=0");
+});

@@ -3945,6 +3945,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/media-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Media Tasks List */
+        get: operations["media_tasks_list_pallas_api_llm_media_tasks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/llm/media-tasks/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Media Task Detail */
+        get: operations["media_task_detail_pallas_api_llm_media_tasks__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/logs": {
         parameters: {
             query?: never;
@@ -6505,6 +6539,81 @@ export interface components {
             /** Log Sources */
             log_sources?: string[];
         };
+        /** MediaTaskListData */
+        MediaTaskListData: {
+            /** Scope */
+            scope: {
+                [key: string]: number | null;
+            };
+            /** Capability */
+            capability?: string | null;
+            /** State */
+            state: string;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Total */
+            total: number;
+            /** Count */
+            count: number;
+            /** Offset */
+            offset: number;
+            /** Limit */
+            limit: number;
+            /** Items */
+            items: components["schemas"]["MediaTaskRow"][];
+        };
+        /** MediaTaskRow */
+        MediaTaskRow: {
+            /** Request Id */
+            request_id: string;
+            /** Capability */
+            capability: string;
+            /** State */
+            state: string;
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** User Id */
+            user_id?: number | null;
+            /** Submitted At */
+            submitted_at: number;
+            /** Callback Received At */
+            callback_received_at?: number | null;
+            /** Finished At */
+            finished_at?: number | null;
+            /** Updated At */
+            updated_at: number;
+            /** Failure Class */
+            failure_class?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            };
+            /** Stages */
+            stages?: components["schemas"]["MediaTaskStage"][];
+            /** Queue Wait Ms */
+            queue_wait_ms?: number | null;
+            /** Task Runtime Ms */
+            task_runtime_ms?: number | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+        } & {
+            [key: string]: unknown;
+        };
+        /** MediaTaskStage */
+        MediaTaskStage: {
+            /** Event */
+            event: string;
+            /** At */
+            at: number;
+            /** Detail */
+            detail?: string | null;
+        };
         /** MessageLengthDistribution */
         MessageLengthDistribution: {
             /**
@@ -7563,6 +7672,30 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["LogsData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[MediaTaskListData] */
+        _ApiOkResponse_MediaTaskListData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["MediaTaskListData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[MediaTaskRow] */
+        _ApiOkResponse_MediaTaskRow_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["MediaTaskRow"];
             /** Error */
             error?: null;
         };
@@ -20305,6 +20438,84 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_tasks_list_pallas_api_llm_media_tasks_get: {
+        parameters: {
+            query?: {
+                bot_id?: number | null;
+                group_id?: number | null;
+                capability?: ("sing" | "tts" | "play" | "request" | "draw") | null;
+                state?: "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout";
+                offset?: number;
+                limit?: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_MediaTaskListData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    media_task_detail_pallas_api_llm_media_tasks__request_id__get: {
+        parameters: {
+            query?: {
+                bot_id?: number | null;
+                group_id?: number | null;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_MediaTaskRow_"];
                 };
             };
             /** @description Validation Error */

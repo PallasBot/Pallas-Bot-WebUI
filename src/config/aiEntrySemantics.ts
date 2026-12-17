@@ -3,7 +3,7 @@ import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 /** 配置 / 治理 / 观测入口的统一说明与跳转目标 */
 export const AI_ENTRY_RUNTIME = {
   label: "AI 观测",
-  shortLead: "查看用量、会话与运行日志；媒体服务的启动和停止在「媒体配置」",
+  shortLead: "查看用量、会话、任务与运行日志；媒体服务的启动和停止在「媒体配置」",
   path: AI_OBSERVATION_DEFAULT_PATH,
 } as const;
 

@@ -1,8 +1,10 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { ListTodo } from "lucide-react";
 import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 import AiSectionNav from "@/components/ai/AiSectionNav";
+import { Button } from "@/components/ui/button";
 import {
   MEDIA_PANEL_ITEMS,
   normalizeMediaPanel,
@@ -36,7 +38,18 @@ export default function MediaPage() {
         <PageMasthead
           title="媒体"
           responsiveActions
-          actions={<AiConfigPageActions />}
+          actions={(
+            <AiConfigPageActions
+              trailing={(
+                <Button asChild size="sm" variant="outline">
+                  <Link to="/ai/tasks?tab=media">
+                    <ListTodo className="size-4" aria-hidden />
+                    媒体任务
+                  </Link>
+                </Button>
+              )}
+            />
+          )}
           description="管理唱歌、语音、画画与点歌设置"
         />
         <AiSectionNav
