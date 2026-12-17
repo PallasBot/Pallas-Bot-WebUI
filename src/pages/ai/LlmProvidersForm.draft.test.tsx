@@ -482,7 +482,8 @@ it("puts the price first and keeps price-rule order and units when editing condi
   resolveProviderSave?.();
 });
 
-it("opens the first enabled provider in its model list without writing settings or making requests", async () => {
+it("discovers the enabled provider's declared capabilities without writing settings or running inference", async () => {
+  api.fetchLlmProviderModels.mockResolvedValue({ ok: true, models: ["demo"], capabilities: { demo: ["image"] } });
   const provider = serverConfig.providers[0]!;
   serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
   renderPage(true);
@@ -494,7 +495,8 @@ it("opens the first enabled provider in its model list without writing settings 
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
   expect(api.postLlmProviderTest).not.toHaveBeenCalled();
-  expect(api.fetchLlmProviderModels).not.toHaveBeenCalled();
+  expect(api.fetchLlmProviderModels).toHaveBeenCalledExactlyOnceWith("openai");
+  expect(await screen.findByText(/demo · 图像/)).toBeTruthy();
 });
 
 it("keeps the draft when a provider switch is cancelled and discards it when confirmed", async () => {

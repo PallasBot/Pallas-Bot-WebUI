@@ -540,6 +540,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
   const [registeredModelDraft, setRegisteredModelDraft] = useState("");
   const [models, setModels] = useState<string[]>([]);
   const [modelsBusy, setModelsBusy] = useState(false);
+  const discoveryId = useRef(0);
+  const [declaredInputs, setDeclaredInputs] = useState<Record<string, LlmProviderCapability[]>>({});
+  const [discoveryHint, setDiscoveryHint] = useState("");
   const [providerModels, setProviderModels] = useState<Record<string, string[]>>({});
 
   const [localDoc, setLocalDoc] = useState<LlmLocalRoutingConfig>({});
@@ -766,6 +769,10 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     setEditBaseline(providerEditorSignature(next, keys, keepStored, envVar, false));
     setApiKeyDraftPending(false);
     setEditErr("");
+    discoveryId.current++;
+    setModelsBusy(false);
+    setDeclaredInputs({});
+    setDiscoveryHint("");
     setModels([]);
     setLibrarySearch("");
     setRegisteredModelDraft("");
@@ -844,6 +851,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       Boolean(row.api_key_set) && keys.length === 0,
       Boolean(row.api_key_env?.trim()) && !row.api_key_set && keys.length === 0,
     );
+    if (row.enabled && row.id && (row.kind === "local" || row.base_url)) {
+      void discoverModels(row.id, true);
+    }
   }
 
   function registerProviderModel(nameRaw: string) {
@@ -1392,31 +1402,49 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       pushConsoleToast("远程提供方需要填写 Base URL", "warn");
       return;
     }
+    await discoverModels(id, false);
+  }
+
+  async function discoverModels(id: string, automatic: boolean) {
+    const request = ++discoveryId.current;
     setModelsBusy(true);
-    setEditErr("");
+    setDiscoveryHint("");
+    if (!automatic) setEditErr("");
     try {
-      const discover = draftDiscoverOpts();
-      const r = await fetchLlmProviderModels(id, discover);
+      const r = automatic ? await fetchLlmProviderModels(id) : await fetchLlmProviderModels(id, draftDiscoverOpts());
+      if (request !== discoveryId.current) return;
       if (!r.ok) {
         const detail = r.error || "读取可用模型失败";
+        if (automatic) {
+          setDiscoveryHint("自动读取失败，可手动刷新或输入模型名。");
+          return;
+        }
         setEditErr(detail);
         setModels([]);
+        setDeclaredInputs({});
         pushConsoleToast(`刷新模型列表失败：${detail}`, "err");
       } else {
         const list = r.models || [];
         setModels(list);
+        setDeclaredInputs(r.capabilities || {});
+        setDiscoveryHint(list.length ? `已发现 ${list.length} 个模型` : "未发现模型，可手动输入。");
         setProviderModels((prev) => ({ ...prev, [id]: list }));
-        pushConsoleToast(
+        if (!automatic) pushConsoleToast(
           list.length ? `已发现 ${list.length} 个模型` : "未发现可用模型",
           list.length ? "ok" : "warn",
         );
       }
     } catch (e) {
+      if (request !== discoveryId.current) return;
+      if (automatic) {
+        setDiscoveryHint("自动读取失败，可手动刷新或输入模型名。");
+        return;
+      }
       const detail = axiosErrorDetail(e);
       setEditErr(detail);
       pushConsoleToast(`刷新模型列表失败：${detail}`, "err");
     } finally {
-      setModelsBusy(false);
+      if (request === discoveryId.current) setModelsBusy(false);
     }
   }
 
@@ -2273,6 +2301,19 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           isFetching={modelsBusy} onDiscover={() => void refreshModels()}
                           placeholder="选择或输入模型名以添加" onValueChange={registerProviderModel} />
                       </div>
+                      {modelsBusy && <p role="status" className="text-xs text-muted-foreground">正在读取模型列表…</p>}
+                      {!modelsBusy && discoveryHint && <p role="status" className="text-xs text-muted-foreground">{discoveryHint}</p>}
+                      {Object.keys(declaredInputs).length > 0 && (
+                        <details className="text-xs">
+                          <summary className="cursor-pointer">上游声明的输入能力 · {Object.keys(declaredInputs).length} 个模型</summary>
+                          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto break-all">
+                            {Object.entries(declaredInputs).map(([name, caps]) => (
+                              <li key={name}>{name} · {LLM_PROVIDER_CAPABILITIES.filter(c => caps.includes(c.id)).map(c => c.label).join("、")}</li>
+                            ))}
+                          </ul>
+                        </details>
+                      )}
+                      {models.length > 0 && !Object.keys(declaredInputs).length && <p className="text-xs text-muted-foreground">上游未声明输入能力，可在注册后手动设置。</p>}
                       {!draft.models?.length ? (
                         <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型。可以输入已有模型名，也可以先从提供方拉取列表。</p>
                       ) : null}

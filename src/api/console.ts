@@ -600,6 +600,7 @@ export type LlmProviderTestResult = {
 };
 
 export type LlmProviderModelsResult = {
+  capabilities?: Record<string, LlmProviderCapability[]>;
   provider_id?: string;
   ok?: boolean;
   models?: string[];
