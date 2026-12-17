@@ -1,8 +1,13 @@
 import type { CommunityPluginRow, OfficialExtensionRow, PluginRow, PluginSourceKind } from "@/api/pallasTypes";
 import brandAvatarUrl from "@/assets/brand-avatar.png?url";
 
-/** 文档站同款牛牛 mascot（1024 透明 PNG，经构建 hash 后挂载于 /pallas/assets/） */
+/** 构建时带内容哈希，避免固定路径命中旧品牌图。 */
 export const PALLAS_MASCOT_ICON_URL = brandAvatarUrl;
+
+function catalogImage(url?: string | null) {
+  const value = url?.trim();
+  return value === "/pallas/assets/brand-avatar.png" ? PALLAS_MASCOT_ICON_URL : value;
+}
 
 /** 与 Bot `plugin_matrix.CORE_PLUGIN_NAMES` 对齐 */
 const CORE_PLUGIN_IDS = new Set([
@@ -107,14 +112,14 @@ export function resolvePluginIconForRow(
 ): string {
   const id = (row.name || "").trim();
   if (!id) return "";
-  const rowIcon = row.icon?.trim();
-  const rowAvatar = row.avatar?.trim();
-  const cover = row.cover?.trim();
-  const mappedIcon = iconMap[id]?.trim();
+  const rowIcon = catalogImage(row.icon);
+  const rowAvatar = catalogImage(row.avatar);
+  const cover = catalogImage(row.cover);
+  const mappedIcon = catalogImage(iconMap[id]);
   // 管理列表头像只有约 40px：先用专用图标，一行只加载一张图，封面只兜底。
   const localIcon = rowIcon?.startsWith("/") && !rowIcon.startsWith("//");
   const remoteMap = mappedIcon && /^https?:\/\/|^\/\//i.test(mappedIcon);
-  if (rowIcon && (rowIcon !== cover || (localIcon && remoteMap))) return rowIcon;
+  if (rowIcon && rowIcon !== PALLAS_MASCOT_ICON_URL && (rowIcon !== cover || (localIcon && remoteMap))) return rowIcon;
   if (mappedIcon && mappedIcon !== PALLAS_MASCOT_ICON_URL) return mappedIcon;
   if (rowAvatar) return rowAvatar;
   if (rowIcon || cover) return rowIcon || cover || "";

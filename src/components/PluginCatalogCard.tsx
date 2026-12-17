@@ -13,7 +13,6 @@ import {
 } from "@/utils/pluginDisplayMeta";
 import {
   pluginLoadBadgeText,
-  pluginLoadProcessTags,
   pluginLoadWhere,
 } from "@/utils/pluginLoadRoleLabel";
 import {
@@ -25,7 +24,7 @@ import PluginIcon from "@/components/PluginIcon";
 import { Badge } from "@/components/ui/badge";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { cn } from "@/lib/utils";
@@ -36,6 +35,7 @@ type Props = {
   iconUrl?: string | null;
   iconLoading?: "eager" | "lazy";
   active?: boolean;
+  hasUpdate?: boolean;
   isFavorite: boolean;
   onToggleFavorite: (origin: "favorite" | "menu") => void;
   /** 全局禁用名单 revision，用于乐观并发控制 */
@@ -57,6 +57,7 @@ export default function PluginCatalogCard({
   iconUrl,
   iconLoading,
   active,
+  hasUpdate,
   isFavorite,
   onToggleFavorite,
   globalDisableRevision,
@@ -74,14 +75,12 @@ export default function PluginCatalogCard({
   const description = pluginDisplayDescription(plugin);
   const showDescription = description && description !== title && description !== subtitle;
   const pluginIdValue = pluginResolvedId(plugin);
-  const loadProcessTags = pluginLoadProcessTags(plugin);
   const loadBadge = pluginLoadBadgeText(plugin);
   const loadWhere = pluginLoadWhere(plugin);
   const sourceLabel = pluginSourceLabel(plugin.plugin_source);
   const versionLabel = pluginVersionLabel(plugin);
   const depsMissing = plugin.deps_missing ?? [];
   const globallyDisabled = Boolean(plugin.globally_disabled);
-  const hasWarning = Boolean(loadBadge || depsMissing.length);
   const hasUninstall = Boolean(plugin.uninstallable && onUninstall);
   const disableProtected = Boolean(plugin.global_disable_protected);
   const uninstallLabel = plugin.uninstall_kind === "dir" || plugin.uninstall_kind === "community" ? "删除" : "卸载";
@@ -148,29 +147,22 @@ export default function PluginCatalogCard({
 
   return (
     <li data-plugin-route-name={plugin.name} className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")} onClick={openFromRow}>
-      <button type="button" className="plugin-manage-row__tile-open" aria-label={`打开「${title}」配置`}
-        aria-description={`${globallyDisabled ? "已禁用" : "已启用"}${loadBadge ? `，${loadBadge}` : ""}${depsMissing.length ? `，缺少 ${depsMissing.length} 个依赖` : ""}`}
-        onClick={onSelect} />
-      <div className="plugin-manage-row__icon">
+      <div className="plugin-manage-row__icon" title={pluginSourceDir(plugin) || sourceLabel}>
         <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" loading={iconLoading} />
-        {hasWarning ? <span className="plugin-manage-row__tile-warning" aria-hidden /> : null}
       </div>
 
       <div className="plugin-manage-row__identity">
         <div className="plugin-manage-row__name-line">
           <h4 id={titleId} title={title}>{title}</h4>
+          {versionLabel ? <span className="plugin-manage-row__tag" title={versionLabel}>{versionLabel}</span> : null}
           {subtitle ? <span className="plugin-manage-row__module" title={subtitle}>{subtitle}</span> : null}
+          {isFavorite ? <span className="plugin-manage-row__tag">{sourceLabel}</span> : null}
         </div>
         {showDescription ? <p className="muted" title={description}>{description}</p> : null}
-        {versionLabel || sourceLabel ? (
-          <div className="plugin-manage-row__compact-meta" title={[versionLabel, sourceLabel].filter(Boolean).join(" · ")}>
-            {versionLabel ? <span className="plugin-manage-row__compact-version">{versionLabel}</span> : null}
-            {sourceLabel ? <span className={cn("plugin-manage-row__compact-source", versionLabel && "has-version")}>{sourceLabel.replace(/插件$/, "")}</span> : null}
-          </div>
-        ) : null}
       </div>
 
-      <div className="plugin-manage-row__metadata">
+      {(loadBadge || depsMissing.length > 0 || hasUpdate) && <div className="plugin-manage-row__metadata">
+        {hasUpdate ? <Badge variant="info" size="compact">可更新</Badge> : null}
         {loadBadge ? <Badge variant="warn" size="compact" title={loadWhere}>{loadBadge}</Badge> : null}
         {depsMissing.length ? (
           <button type="button" disabled={repair.isPending} onClick={() => void confirmRepair()}>
@@ -179,14 +171,7 @@ export default function PluginCatalogCard({
             </Badge>
           </button>
         ) : null}
-        {sourceLabel ? (
-          <span className="plugin-manage-row__tag" title={pluginSourceDir(plugin) || sourceLabel}>
-            {sourceLabel}
-          </span>
-        ) : null}
-        {versionLabel ? <span className="plugin-manage-row__tag" title={versionLabel}>{versionLabel}</span> : null}
-        {loadProcessTags.map((tag) => <span key={tag} className="plugin-manage-row__tag">{tag}</span>)}
-      </div>
+      </div>}
 
       <div className="plugin-manage-row__actions">
         <Button
@@ -221,25 +206,22 @@ export default function PluginCatalogCard({
           ) : null}
         </div>
         <Button type="button" size="sm" variant="outline" className="plugin-manage-row__edit" icon={Settings2} onClick={onSelect} aria-describedby={titleId}>
-          编辑
+          配置
         </Button>
         <div className="plugin-manage-row__menu-slot">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button type="button" variant="ghost" size="icon"
-                className={cn("plugin-manage-row__icon-btn", !hasUninstall && !depsMissing.length && "plugin-manage-row__compact-only")}
+                className="plugin-manage-row__icon-btn"
                 aria-label={`更多操作「${title}」`} disabled={toggleDisable.isPending}>
                 <Ellipsis aria-hidden="true" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={onSelect}>配置</DropdownMenuItem>
               {depsMissing.length > 0 && <DropdownMenuItem disabled={repair.isPending} onSelect={() => void confirmRepair()}>
                 {repair.isPending ? "修复中…" : `修复依赖 (${depsMissing.length})`}
               </DropdownMenuItem>}
-              <DropdownMenuCheckboxItem checked={!globallyDisabled} disabled={disableProtected || toggleDisable.isPending}
-                onCheckedChange={(enabled) => void setPluginEnabled(enabled)}>
-                全局启用
-              </DropdownMenuCheckboxItem>
               <DropdownMenuItem onSelect={() => onToggleFavorite("menu")}>{isFavorite ? "取消收藏" : "收藏"}</DropdownMenuItem>
               {hasUninstall ? <>
                 <DropdownMenuSeparator />

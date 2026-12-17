@@ -14,13 +14,14 @@ vi.mock("@/hooks/useConsoleConfirm", () => ({
 
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
-function renderCard(description?: string, overrides?: Partial<PluginRow>, onSelect = () => {}) {
+function renderCard(description?: string, overrides?: Partial<PluginRow>, onSelect = () => {}, hasUpdate = false) {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <ul>
         <PluginCatalogCard
           plugin={{ name: "fixture", module: "fixture", metadata: { name: "示例插件", description }, ...overrides }}
           globalDisableRevision="rev"
+          hasUpdate={hasUpdate}
           isFavorite={false}
           onToggleFavorite={() => {}}
           onSelect={onSelect}
@@ -42,6 +43,19 @@ it("repairs only after confirmation and sends the displayed requirements", async
   expect(repair).not.toHaveBeenCalled();
   fireEvent.click(button);
   await waitFor(() => expect(repair).toHaveBeenCalledWith("fixture", ["demo>=2"]));
+});
+
+it("shows one version and omits the group source in regular rows", () => {
+  renderCard("说明", { plugin_version: "1.0", plugin_source: "core" });
+  expect(screen.queryAllByText("内置插件")).toHaveLength(0);
+  expect(screen.getByText("v1.0")).toBeTruthy();
+  expect(screen.queryByText("可更新")).toBeNull();
+});
+
+it("shows available updates alongside load warnings", () => {
+  renderCard("说明", { loaded_in_process: false }, undefined, true);
+  expect(screen.getByText("可更新")).toBeTruthy();
+  expect(screen.getByText("未加载")).toBeTruthy();
 });
 
 it("shows the module label only once when no description was provided", () => {
@@ -103,6 +117,6 @@ it("opens the editor from the row content or Edit, but not from the toggle or fa
   fireEvent.click(screen.getByRole("button", { name: "收藏「示例插件」" }));
   fireEvent.click(screen.getByRole("checkbox", { name: "全局启用「示例插件」" }));
   expect(onSelect).toHaveBeenCalledTimes(1);
-  fireEvent.click(screen.getByRole("button", { name: "编辑" }));
+  fireEvent.click(screen.getByRole("button", { name: "配置" }));
   expect(onSelect).toHaveBeenCalledTimes(2);
 });

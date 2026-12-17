@@ -8,6 +8,12 @@ import {
 } from "../src/utils/pluginIconUrl";
 
 describe("pluginIconUrl", () => {
+  it("uses the bundled brand image for the catalog placeholder only", () => {
+    const row = { name: "pb_stats", icon: "/pallas/assets/brand-avatar.png" };
+    expect(resolvePluginIconForRow(row, {})).toBe(PALLAS_MASCOT_ICON_URL);
+    expect(resolvePluginIconForRow({ ...row, avatar: "/custom.png" }, {})).toBe("/custom.png");
+  });
+
   it("reuses official cover as official plugin icon when provided", () => {
     expect(
       resolveOfficialExtensionIconUrl({

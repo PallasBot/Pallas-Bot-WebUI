@@ -161,6 +161,10 @@ export default function PluginsPage() {
     [filtered, favorites, officialQ.data],
   );
 
+  const updates = new Set([
+    ...(officialQ.data ?? []).filter((row) => row.has_update).flatMap((row) => [row.package, ...(row.plugin_ids ?? [])]),
+    ...(communityQ.data?.plugins ?? []).filter((row) => row.has_update).map((row) => row.plugin_id),
+  ]);
   const eagerIcons = new Set(groupedPlugins.flatMap(({ rows }) => rows.slice(0, 4)).slice(0, 4).map(({ name }) => name));
 
   useLayoutEffect(() => {
@@ -325,6 +329,7 @@ export default function PluginsPage() {
                       <PluginCatalogCard
                         key={`${p.module}:${p.name}`}
                         plugin={p}
+                        hasUpdate={updates.has(p.name) || updates.has(pluginResolvedId(p))}
                         iconUrl={resolvePluginIconForRow(p, iconByPlugin)}
                         iconLoading={eagerIcons.has(p.name) ? "eager" : "lazy"}
                         active={selectedPluginName === p.name && configDialogOpen}

@@ -66,9 +66,10 @@ html[data-surface="glass"] .plugin-manage-list {
 
 .plugin-manage-row {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) minmax(0, 32%) auto;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  min-height: 78px;
   align-items: center;
-  gap: 10px 12px;
+  gap: 6px 12px;
   padding: 10px 12px;
   min-width: 0;
   cursor: pointer;
@@ -102,10 +103,16 @@ html[data-surface="glass"] .plugin-manage-list {
   position: relative;
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: var(--control-foundation-radius, 8px);
-  background: transparent;
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  overflow: hidden;
+}
+
+.plugin-manage-row__icon .plugin-icon {
+  width: 100%;
+  height: 100%;
 }
 
 .plugin-manage-row__identity {
@@ -123,7 +130,7 @@ html[data-surface="glass"] .plugin-manage-list {
   min-width: 0;
   max-width: 52%;
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   font-family: var(--font-mono, monospace);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -140,16 +147,20 @@ html[data-surface="glass"] .plugin-manage-list {
 
 .plugin-manage-row__identity h4 {
   min-width: 0;
-  font-size: 0.875rem;
-  font-weight: 650;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .plugin-manage-row__identity p {
-  font-size: 0.75rem;
+  margin-top: 3px;
+  font-size: 0.875rem;
   line-height: 1.45;
 }
 
 .plugin-manage-row__metadata {
+  grid-column: 2 / -1;
+  grid-row: 2;
   display: flex;
   flex-wrap: wrap;
   gap: 4px 7px;
@@ -160,14 +171,17 @@ html[data-surface="glass"] .plugin-manage-list {
 }
 
 .plugin-manage-row__tag {
-  max-width: 100%;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  max-width: 25%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Every row uses the same action slots, including when “more” is unavailable. */
 .plugin-manage-row__actions {
+  grid-column: 3;
+  grid-row: 1;
   display: grid;
   grid-template-columns: 36px 70px 76px 36px;
   align-items: center;
@@ -222,203 +236,29 @@ html[data-surface="glass"] .plugin-manage-list {
   color: var(--text-muted);
 }
 
-@container plugin-manage-list (max-width: 720px) {
+@container plugin-manage-list (max-width: 640px) {
   .plugin-manage-row {
-    grid-template-columns: 40px minmax(0, 1fr) auto;
-    gap: 6px 10px;
+    padding-inline: 8px;
+    column-gap: 8px;
   }
 
-  .plugin-manage-row__icon {
-    grid-row: 1 / span 2;
+  .plugin-manage-row__actions {
+    grid-template-columns: 60px 36px;
+  }
+
+  .plugin-manage-row__actions > .plugin-manage-row__favorite,
+  .plugin-manage-row__actions > .plugin-manage-row__edit,
+  .plugin-manage-row__module {
+    display: none;
+  }
+}
+
+@container plugin-manage-list (max-width: 400px) {
+  .plugin-manage-row__tag {
+    display: none;
   }
 
   .plugin-manage-row__metadata {
-    grid-row: 2;
-    grid-column: 2;
-  }
-
-  .plugin-manage-row__actions {
-    grid-row: 1 / span 2;
-    grid-column: 3;
-  }
-}
-
-.plugin-manage-row__tile-open,
-.plugin-manage-row__tile-warning,
-.plugin-manage-row__compact-meta,
-.plugin-manage-row .plugin-manage-row__compact-only {
-  display: none;
-}
-
-/* Compact horizontal cards on narrow screens. Keep secondary actions in the menu. */
-@container plugin-manage-list (max-width: 520px) {
-  .plugin-manage-groups {
-    gap: 15px;
-  }
-
-  .plugin-manage-list,
-  html[data-surface="glass"] .plugin-manage-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    border: 0;
-    background: transparent;
-  }
-
-  .plugin-manage-row,
-  .plugin-manage-row + .plugin-manage-row {
-    position: relative;
-    display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    grid-template-rows: auto;
-    justify-items: start;
-    align-items: center;
-    align-content: center;
-    gap: 8px;
-    min-height: 60px;
-    padding-block: 9px;
-    padding-inline: 9px 44px;
-    border: 1px solid var(--foundation-panel-edge, var(--border));
-    border-radius: var(--radius-md, 10px);
-    background: var(--foundation-panel-fill, var(--bg-card));
-  }
-
-  .plugin-manage-row.is-active {
-    background: var(--plugin-list-selection);
-    border-color: color-mix(in srgb, var(--accent) 32%, var(--foundation-panel-edge, var(--border)));
-  }
-
-  .plugin-manage-row__icon {
-    grid-area: 1 / 1;
-    width: 34px;
-    height: 34px;
-    overflow: visible;
-    background: color-mix(in srgb, var(--text) 7%, var(--foundation-field-fill, var(--bg-card)));
-  }
-
-  .plugin-manage-row__icon :is(.plugin-icon, .plugin-icon__img, .plugin-icon__fallback) {
-    width: 100%;
-    height: 100%;
-    border-radius: var(--radius-sm, 7px);
-  }
-
-  .plugin-manage-row.is-disabled .plugin-manage-row__icon {
-    opacity: 0.6;
-  }
-
-  .plugin-manage-row__identity {
-    grid-area: 1 / 2;
-    min-width: 0;
-    width: 100%;
-  }
-
-  .plugin-manage-row__identity h4 {
-    font-size: 0.8125rem;
-    line-height: 1.3;
-  }
-
-  .plugin-manage-row__compact-meta {
-    display: flex;
-    min-width: 0;
-    column-gap: 4px;
-    margin-top: 3px;
-    color: var(--text-muted);
-    font-size: 0.625rem;
-    font-variant-numeric: tabular-nums;
-    line-height: 1.35;
-  }
-
-  .plugin-manage-row__compact-meta span {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .plugin-manage-row__compact-version {
-    flex: 0 0 auto;
-    max-width: 100%;
-  }
-
-  .plugin-manage-row__compact-source.has-version::before {
-    content: "·";
-    margin-inline-end: 4px;
-  }
-
-  .plugin-manage-row__identity .plugin-manage-row__module,
-  .plugin-manage-row__identity > p,
-  .plugin-manage-row__metadata,
-  .plugin-manage-row__favorite,
-  .plugin-manage-row__actions > .plugin-manage-row__toggle,
-  .plugin-manage-row__actions > .plugin-manage-row__edit {
-    display: none;
-  }
-
-  .plugin-manage-row__tile-open {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    display: block;
-    border-radius: inherit;
-    background: transparent;
-    cursor: pointer;
-  }
-
-  .plugin-manage-row__tile-open:focus-visible {
-    outline: 2px solid var(--control-foundation-focus, var(--accent));
-    outline-offset: -3px;
-  }
-
-  .plugin-manage-row__tile-warning {
-    position: absolute;
-    inset: auto -2px -2px auto;
-    display: block;
-    width: 9px;
-    height: 9px;
-    border: 1px solid var(--foundation-field-fill, var(--bg-card));
-    border-radius: 50%;
-    background: var(--warn);
-  }
-
-  .plugin-manage-row__actions {
-    grid-area: auto;
-    display: block;
-    position: absolute;
-    inset-block-start: 0;
-    inset-inline-end: 0;
-    z-index: 2;
-  }
-
-  .plugin-manage-row__menu-slot,
-  .plugin-manage-row__actions .plugin-manage-row__menu-slot .plugin-manage-row__icon-btn {
-    width: 44px;
-    min-width: 44px;
-    min-height: 44px;
-  }
-
-  .plugin-manage-row .plugin-manage-row__compact-only {
-    display: inline-flex;
-  }
-}
-
-@container plugin-manage-list (max-width: 350px) {
-  .plugin-manage-row,
-  .plugin-manage-row + .plugin-manage-row {
-    grid-template-columns: 30px minmax(0, 1fr);
-    gap: 6px;
-    padding-inline-start: 7px;
-  }
-
-  .plugin-manage-row__icon {
-    width: 30px;
-    height: 30px;
-  }
-
-  .plugin-manage-row__identity h4 {
-    font-size: 12.5px;
-  }
-
-  .plugin-manage-row__compact-source.has-version {
-    display: none;
+    grid-column: 1 / -1;
   }
 }
