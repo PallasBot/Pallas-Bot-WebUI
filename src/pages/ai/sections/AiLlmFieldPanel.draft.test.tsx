@@ -120,8 +120,10 @@ it("shows the returned runtime status for the session config helper", async () =
   );
   const toggle = await screen.findByRole("checkbox", { name: "启用会话" });
   await user.click(toggle);
+  expect(await screen.findByText(/待保存 1 项/)).toBeTruthy();
   await user.click(await screen.findByRole("button", { name: "保存" }));
   expect(await screen.findByText("saved，重启后生效")).toBeTruthy();
+  expect(screen.queryByText(/待保存/)).toBeNull();
   await user.click(toggle);
   expect(screen.queryByText("saved，重启后生效")).toBeNull();
 });

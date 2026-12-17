@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
@@ -85,6 +85,25 @@ it("keeps same-name editors distinct and does not attach empty descriptions", ()
   expect(controls[0].id).not.toBe(controls[1].id);
   expect(controls[0].getAttribute("aria-describedby")).toBeNull();
   expect(controls[1].getAttribute("aria-describedby")).toBeNull();
+});
+
+it("shows the current value source and impact in field help", async () => {
+  const user = userEvent.setup();
+  renderFields([
+    {
+      field: field({
+        label: "主动跟进上限",
+        value_source: "webui",
+        impact: "只影响 Agent 主动跟进，不影响复读主动发言。",
+      }),
+    },
+  ]);
+  await user.click(screen.getByRole("button", { name: "查看 主动跟进上限 说明" }));
+  const tooltip = await screen.findByRole("tooltip");
+  expect(within(tooltip).getByText("当前来源")).toBeTruthy();
+  expect(within(tooltip).getByText("WebUI 已保存（webui.json）")).toBeTruthy();
+  expect(within(tooltip).getByText("影响范围")).toBeTruthy();
+  expect(within(tooltip).getByText("只影响 Agent 主动跟进，不影响复读主动发言。")).toBeTruthy();
 });
 
 it("associates the renderer-owned visible title with its control", async () => {

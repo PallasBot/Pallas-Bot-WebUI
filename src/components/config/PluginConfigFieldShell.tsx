@@ -29,8 +29,17 @@ function isMobileViewport(): boolean {
   return typeof window !== "undefined" && window.innerWidth <= 560;
 }
 
+const VALUE_SOURCE_LABELS: Record<string, string> = {
+  webui: "WebUI 已保存（webui.json）",
+  pallas_toml: "config/pallas.toml",
+  legacy_env: "遗留 .env",
+  process_env: "进程环境变量",
+  default: "默认值",
+};
+
 function FieldHelpBody({ field, title }: { field: PluginConfigField; title: string }) {
   const desc = field.description?.trim();
+  const source = field.value_source ? VALUE_SOURCE_LABELS[field.value_source] ?? field.value_source : "";
   return (
     <>
       <div className="plugin-config-field-popover__section">
@@ -57,7 +66,19 @@ function FieldHelpBody({ field, title }: { field: PluginConfigField; title: stri
             <code>{field.env_key || "—"}</code>
           </dd>
         </div>
+        {source ? (
+          <div>
+            <dt>当前来源</dt>
+            <dd>{source}</dd>
+          </div>
+        ) : null}
       </dl>
+      {field.impact ? (
+        <div className="plugin-config-field-popover__section">
+          <div className="plugin-config-field-popover__eyebrow">影响范围</div>
+          <p className="plugin-config-field-popover__desc">{field.impact}</p>
+        </div>
+      ) : null}
     </>
   );
 }
@@ -286,7 +307,7 @@ export default function PluginConfigFieldShell({
         <DialogContent className="plugin-config-field-dialog max-w-[min(760px,calc(100vw-32px))]">
           <DialogHeader>
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>查看说明、默认值与环境变量名。</DialogDescription>
+            <DialogDescription>查看说明、当前来源、影响范围、默认值与环境变量名。</DialogDescription>
           </DialogHeader>
           <div className="plugin-config-field-popover plugin-config-field-popover--dialog">
             <FieldHelpBody field={field} title={title} />

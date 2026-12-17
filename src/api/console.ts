@@ -198,6 +198,8 @@ export type PluginConfigField = {
   ui_hidden?: unknown;
   ui_widget?: unknown;
   ui_gateway?: Record<string, unknown> | null;
+  value_source?: string | null;
+  impact?: string | null;
   [key: string]: unknown;
 };
 

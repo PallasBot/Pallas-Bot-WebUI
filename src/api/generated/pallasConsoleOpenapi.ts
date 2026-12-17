@@ -6585,6 +6585,10 @@ export interface components {
             ui_gateway?: {
                 [key: string]: unknown;
             } | null;
+            /** Value Source */
+            value_source?: string | null;
+            /** Impact */
+            impact?: string | null;
         } & {
             [key: string]: unknown;
         };

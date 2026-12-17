@@ -158,6 +158,15 @@ export default function AiLlmFieldPanel({
   }, [cfgQ.data, ready, saveError, saveFeedback]);
 
   const dirty = ready && JSON.stringify(fieldValues) !== baseline;
+  const changedFields = useMemo(() => {
+    if (!ready || !dirty || !cfgQ.data?.fields) return [];
+    const before = JSON.parse(baseline || "{}") as Record<string, string>;
+    return cfgQ.data.fields.filter((field) => (fieldValues[field.name] ?? "") !== (before[field.name] ?? ""));
+  }, [ready, dirty, cfgQ.data?.fields, fieldValues, baseline]);
+  const fieldLabel = useCallback(
+    (field: PluginConfigField) => fieldCopy?.[field.name]?.label ?? field.label ?? field.name,
+    [fieldCopy],
+  );
   const shouldBlockNavigation = useCallback(
     ({ currentLocation, nextLocation }: DraftNavigation) => {
       if (currentLocation.pathname !== nextLocation.pathname) return true;
@@ -331,6 +340,12 @@ export default function AiLlmFieldPanel({
           <ConfigApplicationFeedback message={saveFeedback.message} failed={saveFeedback.failed} />
         ) : null}
         {saveError ? <ConfigApplicationFeedback message={saveError.message} failed /> : null}
+        {changedFields.length ? (
+          <p role="status" className="rounded-md border border-pallas-border bg-pallas-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            待保存 {changedFields.length} 项：{changedFields.slice(0, 4).map(fieldLabel).join("、")}
+            {changedFields.length > 4 ? " 等" : ""}
+          </p>
+        ) : null}
         {masterKey && !masterOn && (
           <div className="flex items-center gap-2 rounded-pallas-lg border border-pallas-border/40 bg-pallas-muted/20 p-4 text-sm text-muted-foreground">
             <ChevronRight className="size-4 shrink-0" aria-hidden />
