@@ -1,6 +1,6 @@
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ChevronDown,
   ChevronRight,
@@ -98,7 +98,7 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
-import { MEMORY_GRAPH_PANELS, MEMORY_MAINTENANCE_PANELS, memoryPanelFromSearch, memoryPanelSearch, type MemoryPanel as TabId } from "./memoryNavigation";
+import { MEMORY_GRAPH_PANELS, MEMORY_MAINTENANCE_PANELS, memoryPanelFromSearch, memoryPanelSearch, memorySettingsLink, type MemoryPanel as TabId } from "./memoryNavigation";
 
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
@@ -229,6 +229,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   panelHref: (tab: TabId) => string;
 }) {
   const qc = useQueryClient();
+  const location = useLocation();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const activePanel = tab === "scopes" ? "import" : tab;
   const graphSection = MEMORY_GRAPH_PANELS.some(({ id }) => id === activePanel);
@@ -787,6 +788,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 className="console-route-link inline-flex min-h-8 items-center px-3 text-sm font-medium">{label}</Link>
             ))}
           </nav>
+          <Link to={memorySettingsLink(location.search, maintenanceSection ? "retrieve" : "graph")}
+            className="console-route-link inline-flex min-h-8 items-center px-2 text-sm">
+            {maintenanceSection ? "记忆设置" : "图谱设置"}
+          </Link>
         </div>
       ) : null}
       <div className="min-w-0">

@@ -74,3 +74,12 @@ export function memoryPanelSearch(current: URLSearchParams, panel: MemoryPanel):
   }
   return params;
 }
+export function memorySettingsLink(search: string | URLSearchParams, hash = ""): string {
+  const source = new URLSearchParams(search);
+  const params = new URLSearchParams({ view: "settings" });
+  for (const key of ["bot", "group", "scene"]) {
+    const value = source.get(key);
+    if (value) params.set(key, value);
+  }
+  return `/ai/memory?${params.toString()}${hash ? `#${hash}` : ""}`;
+}

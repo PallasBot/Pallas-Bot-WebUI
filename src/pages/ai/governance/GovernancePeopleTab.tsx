@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation } from "react-router-dom";
 import { Heart, PenLine, Plus, Search, Trash2 } from "lucide-react";
 import { fetchAgentPersonFacts, forgetAgentPersonFact, saveAgentPersonFact } from "@/api/agentPlatformApi";
 import {
@@ -19,6 +20,7 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { memorySettingsLink } from "./memoryNavigation";
 
 const AFFINITY_LEVELS: Array<{ max: number; label: string }> = [
   { max: -0.5, label: "厌恶" },
@@ -79,6 +81,7 @@ export default function GovernancePeopleTab() {
 
 function PeopleForScope() {
   const qc = useQueryClient();
+  const location = useLocation();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const { scope } = useAiGovernanceScope();
   const botReady = scope != null;
@@ -289,6 +292,12 @@ function PeopleForScope() {
 
   return (
     <div className="space-y-4">
+      <div className="flex justify-end">
+        <Link to={memorySettingsLink(location.search, "graph")}
+          className="console-route-link inline-flex min-h-8 items-center px-2 text-sm">
+          人物与好感度设置
+        </Link>
+      </div>
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-1.5">

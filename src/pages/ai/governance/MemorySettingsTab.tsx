@@ -1,5 +1,7 @@
+import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Brain } from "lucide-react";
+import { useLocation } from "react-router-dom";
 import { fetchCommonConfig } from "@/api/console";
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
@@ -13,6 +15,13 @@ export default function MemorySettingsTab() {
     queryFn: () => fetchCommonConfig("llm"),
   });
   const panel = llmQ.data?.llm_ui?.panels?.find((item) => item.id === MEMORY_PANEL_ID);
+  const location = useLocation();
+
+  useEffect(() => {
+    if (!panel || !location.hash) return;
+    const target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    target?.scrollIntoView({ block: "start" });
+  }, [panel, location.hash]);
 
   if (!panel) {
     return (

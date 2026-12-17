@@ -417,7 +417,7 @@ export default function AiLlmFieldPanel({
                   const fields = detailFields.filter((field) => group.field_names.includes(field.name));
                   const headingId = `${groupPrefix}-${group.id}`;
                   return (
-                    <section aria-labelledby={headingId} key={group.id}
+                    <section id={`llm-group-${group.id}`} aria-labelledby={headingId} key={group.id}
                       className={sectionHeadings
                         ? "min-w-0 space-y-3"
                         : "grid min-w-0 gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"}>
