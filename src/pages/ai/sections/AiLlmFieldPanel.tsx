@@ -396,8 +396,11 @@ export default function AiLlmFieldPanel({
         />
       );
     }
+    const spanFull = field.kind === "json" || (field.kind === "string" && Boolean(field.multiline));
     const control = (
       <PluginConfigFieldShell
+        key={field.name}
+        className={spanFull ? "col-span-full" : undefined}
         field={fieldCopy?.[field.name] ? { ...field, ...fieldCopy[field.name] } : field}
         modelValue={embeddingModel && (!value || value === "stub")
           ? retrieval === "local" ? "BAAI/bge-small-zh-v1.5" : "text-embedding-3-small" : value}
@@ -405,15 +408,13 @@ export default function AiLlmFieldPanel({
         onValueChange={(value) => setFieldValue(field.name, value)}
       />
     );
-    const localEmbeddingDetails = embeddingModel && retrieval === "local";
-    const body = localEmbeddingDetails ? (
-      <details className="min-w-0">
+    if (!embeddingModel || retrieval !== "local") return control;
+    return (
+      <details key={field.name} className="col-span-full min-w-0">
         <summary className="cursor-pointer break-all text-sm">高级设置 · {value && value !== "stub" ? value : "BAAI/bge-small-zh-v1.5"}</summary>
         {control}
       </details>
-    ) : control;
-    const spanFull = localEmbeddingDetails || field.kind === "json" || (field.kind === "string" && Boolean(field.multiline));
-    return <div key={field.name} className={spanFull ? "col-span-full min-w-0" : "min-w-0"}>{body}</div>;
+    );
   }
 
   const gateways = gatewayWidgets.map((widget) => (

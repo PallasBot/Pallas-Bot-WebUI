@@ -68,13 +68,13 @@ export default function DynamicConfigPanel({
               />
             ) : (
               group.fields.map((f) => (
-                <div key={f.name} className={isWideConfigField(f) ? "col-span-full min-w-0" : "min-w-0"}>
-                  <PluginConfigFieldShell
-                    field={f}
-                    modelValue={fieldValues[f.name] ?? ""}
-                    onValueChange={(v) => onFieldChange(f.name, v)}
-                  />
-                </div>
+                <PluginConfigFieldShell
+                  key={f.name}
+                  className={isWideConfigField(f) ? "col-span-full" : undefined}
+                  field={f}
+                  modelValue={fieldValues[f.name] ?? ""}
+                  onValueChange={(v) => onFieldChange(f.name, v)}
+                />
               ))
             )}
           </PluginConfigFormSection>

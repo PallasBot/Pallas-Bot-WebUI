@@ -127,11 +127,13 @@ export default function PluginConfigFieldShell({
   modelValue,
   onValueChange,
   disabled = false,
+  className,
 }: {
   field: PluginConfigField;
   modelValue: string;
   onValueChange: (value: string) => void;
   disabled?: boolean;
+  className?: string;
 }) {
   const layout = resolveConfigFieldLayout(field);
   const title = fieldDisplayTitle(field);
@@ -244,7 +246,7 @@ export default function PluginConfigFieldShell({
 
   return (
     <UiField
-      className={cn("plugin-config-form-item", `plugin-config-form-item--${layout}`)}
+      className={cn("plugin-config-form-item", `plugin-config-form-item--${layout}`, className)}
       label={title}
       labelId={labelId}
       htmlFor={usesCompositeControl ? undefined : fieldId}

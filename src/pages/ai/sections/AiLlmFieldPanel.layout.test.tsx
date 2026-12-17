@@ -92,6 +92,8 @@ it("collapses metadata-advanced groups until expanded", async () => {
   renderPanel();
   await screen.findByRole("region", { name: "开关设置" });
   expect(screen.queryByLabelText("说明文本")).toBeNull();
-  await user.click(screen.getByRole("button", { name: "展开高级选项" }));
+  await user.click(screen.getByText("高级选项", { selector: "h4" }));
   expect(screen.getByLabelText("说明文本")).toBeTruthy();
+  await user.click(screen.getByText("高级选项", { selector: "h4" }));
+  expect(screen.queryByLabelText("说明文本")).toBeNull();
 });

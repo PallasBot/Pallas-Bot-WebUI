@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentType, type ReactNode, type SVGProps } from "react";
+import { useId, useState, type ComponentType, type MouseEvent, type ReactNode, type SVGProps } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PanelHdCollapseCaret from "@/components/PanelHdCollapseCaret";
@@ -45,15 +45,31 @@ export default function PluginConfigFormSection({
   if (sectionHeading) {
     return (
       <section id={id} aria-labelledby={headingId} className={cn("min-w-0 space-y-2.5", className)}>
-        <ConfigSectionHeading as="h4" id={headingId} title={title} description={subtitle} trailing={toggle} />
+        <ConfigSectionHeading
+          as="h4"
+          id={headingId}
+          title={title}
+          description={subtitle}
+          trailing={toggle}
+          onHeaderClick={() => setOpen((v) => !v)}
+        />
         {open ? <div className={cn(grid && "plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
       </section>
     );
   }
 
+  function onHeroClick(event: MouseEvent<HTMLElement>) {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest("button, a, input, textarea, select, [role='switch'], [role='combobox']")) return;
+    setOpen((v) => !v);
+  }
+
   return (
     <section id={id} className={cn("plugin-config-group-card", className)}>
-      <header className="plugin-config-group-card__hero">
+      <header
+        className="plugin-config-group-card__hero cursor-pointer select-none"
+        onClick={onHeroClick}
+      >
         <div className="plugin-config-group-card__hero-main">
           <span className="plugin-config-group-card__hero-icon" aria-hidden="true">
             <Icon className="plugin-config-group-card__hero-icon-svg" />
