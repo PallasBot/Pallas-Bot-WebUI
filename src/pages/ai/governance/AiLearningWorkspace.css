@@ -16,7 +16,7 @@
   gap: 0.5rem;
 }
 
-.ai-learning-workspace__sample-tools > input {
+.ai-learning-workspace__sample-tools > .ai-learning-workspace__sample-search {
   grid-column: 1 / -1;
 }
 
@@ -29,7 +29,7 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
   }
 
-  .ai-learning-workspace__sample-tools > input {
+  .ai-learning-workspace__sample-tools > .ai-learning-workspace__sample-search {
     grid-column: auto;
   }
 }

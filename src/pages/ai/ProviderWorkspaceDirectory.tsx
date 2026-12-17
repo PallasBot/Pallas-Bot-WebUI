@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Cloud, HardDrive, Plus, Search } from "lucide-react";
+import { Cloud, HardDrive, Plus } from "lucide-react";
 import type { LlmProviderRow } from "@/api/console";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 export default function ProviderWorkspaceDirectory({
@@ -59,11 +59,8 @@ export default function ProviderWorkspaceDirectory({
               <h2>提供方 <span>{providers.length}</span></h2>
               <Button type="button" variant="ghost" size="icon" icon={Plus} aria-label="添加提供方" disabled={busy} onClick={onAdd} />
             </div>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input type="search" className="pl-9" aria-label="搜索提供方" placeholder="搜索提供方或模型"
-                value={search} onChange={(event) => setSearch(event.target.value)} />
-            </div>
+            <AiSearchInput className="w-full" aria-label="搜索提供方" placeholder="搜索提供方或模型"
+              value={search} onValueChange={setSearch} />
             <ul aria-label="提供方列表" className="llm-provider-directory__rows">
               {entries.map(({ provider, index }) => {
                 const Icon = provider.kind === "local" ? HardDrive : Cloud;

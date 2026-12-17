@@ -2,10 +2,10 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ClipboardCheck } from "lucide-react";
 import { fetchObservations, reviewObservation, type Observation } from "@/api/agentPlatformApi";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -63,7 +63,7 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
               </SelectContent>
             </Select>
           </div>
-          <Input className="min-w-0 flex-1 basis-44" aria-label="搜索群聊发现" placeholder="搜索内容或人物 QQ" value={query} onChange={e => setQuery(e.target.value)} />
+          <AiSearchInput className="min-w-0 flex-1 basis-44" aria-label="搜索群聊发现" placeholder="搜索内容或人物 QQ" value={query} onValueChange={setQuery} />
         </div>
         {list.isError ? <p role="alert" className="py-2 text-muted-foreground">暂时无法读取群聊发现，请检查服务端版本</p> : list.isLoading ? <p role="status" className="py-2 text-muted-foreground">正在读取…</p> : !visible.length && <p className="py-2 text-muted-foreground">{rows.length ? "没有匹配的记录" : "最近 30 天暂无群聊发现"}</p>}
         {mutation.isError && <p role="alert">操作失败，记录可能已更新</p>}

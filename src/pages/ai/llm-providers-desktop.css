@@ -59,10 +59,11 @@
     width: max-content;
     max-width: 100%;
     margin-inline-start: auto;
-    padding: 0.375rem;
-    border: 1px solid var(--surface-edge, var(--border));
+    padding: 0.25rem;
+    border: 0;
     border-radius: var(--radius-control, 8px);
-    background: var(--card);
+    background: var(--bg-card, var(--card));
+    box-shadow: none;
   }
 }
 
@@ -111,7 +112,7 @@
   html[data-surface="glass"] .llm-provider-workspace__editor-actions {
     background: color-mix(in srgb, var(--bg-card) 80%, transparent);
     backdrop-filter: blur(var(--surface-blur, 12px)) saturate(var(--glass-saturate, 1.05));
-    border: 1px solid var(--surface-edge-glass, var(--border));
+    border: 0;
   }
 }
 

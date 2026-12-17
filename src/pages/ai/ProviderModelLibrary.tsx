@@ -2,6 +2,7 @@ import { useId } from "react";
 import { AudioLines, Check, ChevronDown, ImageIcon, Pencil, Plus, Trash2, Type, Video } from "lucide-react";
 import type { LlmProviderCapability, LlmProviderPricingRule, LlmProviderRow } from "@/api/console";
 import { AiModelSelect } from "@/components/ai/AiConfigField";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -47,13 +48,10 @@ export default function ProviderModelLibrary({
     model.name.toLowerCase().includes(librarySearch.trim().toLowerCase()));
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-1">
-        <h3 className="font-semibold">已注册模型 <span className="text-xs font-normal tabular-nums text-muted-foreground">{draft.models?.length ?? 0} 个</span></h3>
-        <p className="text-xs text-muted-foreground">当前提供方 · {draft.id || "未命名"}</p>
-      </div>
+      <h3 className="font-semibold">已注册模型 <span className="text-xs font-normal tabular-nums text-muted-foreground">{draft.models?.length ?? 0} 个</span></h3>
       <div className="llm-model-library__toolbar">
-        <Input type="search" aria-label="搜索已注册模型" placeholder="搜索已注册模型" value={librarySearch}
-          onChange={(event) => setLibrarySearch(event.target.value)} />
+        <AiSearchInput className="w-full" aria-label="搜索已注册模型" placeholder="搜索已注册模型"
+          value={librarySearch} onValueChange={setLibrarySearch} />
         <div className="llm-model-library__discovery">
           <AiModelSelect value={registeredModelDraft}
             options={modelDiscoveryOptionsForProvider(draft.id, [draft], { [draft.id]: models })}
@@ -65,7 +63,7 @@ export default function ProviderModelLibrary({
           ) : Object.keys(declaredInputs).length > 0 ? (
             <details key={draft.id} className="llm-model-library__discovery-details">
               <summary title="由上游声明，非实际测试结果">
-                <span role="status" className="llm-model-library__discovery-status">{discoveryHint || `已发现 ${models.length} 个模型`}</span>
+                <span role="status" className="llm-model-library__discovery-status">{discoveryHint || `上游模型 ${models.length} 个`}</span>
                 <span className="llm-model-library__discovery-toggle">
                   上游输入能力
                   {Object.keys(declaredInputs).length !== models.length && <span> · {Object.keys(declaredInputs).length}</span>}

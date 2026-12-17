@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AudioLines, Layers, ScrollText, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Layers, ScrollText, Search, X, type LucideIcon } from "lucide-react";
 import { fetchAiExtensionLogs, openAiExtensionLogsEventSource } from "@/api/console";
 import {
   useAiConfigChromeSearch,
@@ -195,13 +195,14 @@ export default function AiConfigLogsSection({
       <div className="flex flex-wrap items-center gap-2">
         {chrome !== "config" ? (
           <div className="relative min-w-[8rem] flex-1 sm:max-w-[18rem]">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
             <Input
               ref={searchInputRef}
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               aria-label="搜索日志"
               placeholder="搜索当前日志"
-              className="h-9 pr-9"
+              className="h-9 pl-8 pr-9"
             />
             {localSearch && (
               <Button type="button" variant="ghost" size="icon" aria-label="清空搜索"

@@ -11,6 +11,7 @@ import {
   postConversationKernelKnowledgeSourceRetrieve,
 } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -268,11 +269,8 @@ export default function KnowledgeSourcesTable({
             这里可以查看 Bot 和插件登记的资料，预览条目并试查
           </p>
         </div>
-        <div className="relative w-full sm:w-64">
-          <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" aria-hidden />
-          <Input aria-label="筛选语料源" placeholder="按名称、ID 或来源筛选" type="search"
-            className="pl-8" value={search} onChange={(e) => setSearch(e.target.value)} />
-        </div>
+        <AiSearchInput className="w-full sm:w-64" aria-label="筛选语料源" placeholder="按名称、ID 或来源筛选"
+          value={search} onValueChange={setSearch} />
       </header>
       <p role="status" className="text-xs tabular-nums text-muted-foreground">
         {term ? `找到 ${visible.length} / ${rows.length} 个语料源` : `共 ${rows.length} 个语料源`}

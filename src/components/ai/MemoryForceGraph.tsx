@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
-import { Minus, Plus, RotateCcw, Search } from "lucide-react";
+import { Minus, Plus, RotateCcw } from "lucide-react";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import TruncatedText from "@/components/TruncatedText";
 import type { MemoryGraphLink, MemoryGraphNode } from "@/api/memoryGraphApi";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 type Pos = { x: number; y: number };
@@ -164,16 +164,13 @@ export default function MemoryForceGraph({
   return (
     <div className={cn("space-y-2", className)}>
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-[10rem] flex-1">
-          <Search className="pointer-events-none absolute left-2 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="h-8 pl-7 text-xs"
-            placeholder="搜索节点…"
-            aria-label="搜索图谱节点"
-            value={nodeQuery}
-            onChange={(e) => setNodeQuery(e.target.value)}
-          />
-        </div>
+        <AiSearchInput
+          className="min-w-[10rem] flex-1"
+          placeholder="搜索节点…"
+          aria-label="搜索图谱节点"
+          value={nodeQuery}
+          onValueChange={setNodeQuery}
+        />
         <div className="flex items-center gap-1">
           <Button
             type="button"
