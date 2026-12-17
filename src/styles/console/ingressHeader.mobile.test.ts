@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-const appCss = readFileSync(fileURLToPath(new URL("./app.css", import.meta.url)), "utf8");
+const appCss = readFileSync(fileURLToPath(new URL("./charts-route.css", import.meta.url)), "utf8");
 
 describe("入站调度标题栏窄屏样式", () => {
   it("状态与刷新控件保持在标题同一行", () => {

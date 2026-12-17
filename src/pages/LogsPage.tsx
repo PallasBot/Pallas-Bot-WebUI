@@ -1,3 +1,4 @@
+import "@/styles/console/logs-route.css";
 import {
   useCallback,
   useEffect,

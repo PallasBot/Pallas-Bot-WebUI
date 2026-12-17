@@ -508,10 +508,6 @@ html[data-layout="hub"] .table-wrap {
   border-radius: var(--radius-shell);
 }
 
-html[data-layout="hub"] .log-error-card {
-  border-radius: var(--hub-radius-lg);
-}
-
 html[data-layout="hub"] .console-hub-page__tab-btn,
 html[data-layout="hub"] .plugin-store-page__tab-btn,
 html[data-layout="hub"] .plugins-page__plugin-tab-btn {
@@ -1992,13 +1988,6 @@ html[data-layout="hub"] .stat-card {
   box-shadow: var(--hub-shadow);
 }
 
-html[data-layout="hub"] .log-errors-page__filter-row .inp[type="search"] {
-  min-width: min(100%, 16rem);
-  border-radius: 999px;
-  min-height: var(--ui-ctrl-height, 36px);
-  height: var(--ui-ctrl-height, 36px);
-}
-
 html[data-layout="hub"] .bot-config-edit,
 html[data-layout="hub"] .ai-ext-config-form {
   gap: 14px;
@@ -2011,12 +2000,6 @@ html[data-layout="hub"] .form-field {
 
 html[data-layout="hub"] .bot-config-edit__grid {
   gap: 12px 14px;
-}
-
-html[data-layout="hub"] .logs-page__search.inp,
-html[data-layout="hub"] .logs-page__search .inp {
-  border-radius: var(--radius-control, 10px);
-  min-height: var(--ui-ctrl-height, 36px);
 }
 
 @media (max-width: 860px) {
@@ -2161,28 +2144,6 @@ html[data-layout="hub"] .logs-page__search .inp {
     padding: 10px 12px;
   }
 
-  html[data-layout="hub"] .plugin-store-page__masthead-actions.row-actions {
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-
-  html[data-layout="hub"] .plugin-store-page__masthead-actions.row-actions > .btn,
-  html[data-layout="hub"] .plugin-store-page__masthead-actions.row-actions > .ui-btn {
-    flex: 1 1 calc(50% - 4px);
-    width: auto;
-    min-width: 0;
-  }
-
-  html[data-layout="hub"] .log-error-card {
-    padding: 10px 12px;
-  }
-
-  html[data-layout="hub"] .log-error-card__type {
-    max-width: min(100%, 12rem);
-  }
-
   html[data-layout="hub"] .console-hub-page__masthead,
   html[data-layout="hub"] .plugins-page__hero,
   html[data-layout="hub"] .database-page__hero,
@@ -2260,36 +2221,6 @@ html[data-layout="hub"] .logs-page__search .inp {
 }
 
 /* 满屏：日志/报错页在 panel 内滚动（.page-fill / .console-hub-page--fill 见上） */
-
-html[data-layout="hub"] .log-errors-page__panel,
-html[data-layout="hub"] .log-errors-page > .ui-card.log-errors-page__panel,
-html[data-layout="hub"] .log-errors-page__body > .panel {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  margin-bottom: 0;
-}
-
-html[data-layout="hub"] .log-errors-page__panel.ui-card > .ui-card__content,
-html[data-layout="hub"] .log-errors-page__panel > .log-errors-page__panel-bd {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-html[data-layout="hub"] .log-errors-page__panel > .panel__bd,
-html[data-layout="hub"] .log-errors-page__panel.ui-card > .ui-card__content > .panel__bd,
-html[data-layout="hub"] .log-errors-page__body > .panel > .panel__bd {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
 
 html[data-layout="hub"] .logs-page__panel,
 html[data-layout="hub"] .logs-page > .ui-card.logs-page__panel {
@@ -3406,27 +3337,6 @@ html[data-layout="hub"] .shell__nav-group--mobile .shell-mobile-nav__link.shell_
 html[data-layout="hub"] .shell__nav-group--mobile .shell__nav-group-children {
   padding-left: 14px;
   margin-left: 12px;
-}
-
-html[data-layout="hub"] .logs-page__badge {
-  border: none;
-  border-radius: 0;
-  background: none;
-  min-height: 0;
-  padding: 0;
-  font-size: 11px;
-  font-weight: 500;
-  color: color-mix(in srgb, var(--foreground) 65%, var(--text-muted));
-}
-
-html[data-layout="hub"] .logs-page__badge--live,
-html[data-layout="hub"] .logs-page__badge--pending,
-html[data-layout="hub"] .logs-page__badge--reconnect,
-html[data-layout="hub"] .logs-page__badge--accent,
-html[data-layout="hub"] .logs-page__badge--muted {
-  background: none;
-  color: color-mix(in srgb, var(--foreground) 65%, var(--text-muted));
-  border: none;
 }
 
 html[data-layout="hub"] .home-page__hd-capsule {

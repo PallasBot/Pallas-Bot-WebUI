@@ -1,3 +1,4 @@
+import "@/styles/console/charts-route.css";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";

@@ -3,10 +3,10 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
-const appCss = readFileSync(fileURLToPath(new URL("./app.css", import.meta.url)), "utf8");
+const appCss = readFileSync(fileURLToPath(new URL("./log-errors-route.css", import.meta.url)), "utf8");
 
 function ruleFor(selector: string): string {
-  const start = appCss.lastIndexOf(`${selector} {`);
+  const start = appCss.lastIndexOf(`\n${selector} {`);
   expect(start).toBeGreaterThan(-1);
   const end = appCss.indexOf("\n}", start);
   return appCss.slice(start, end);

@@ -1,3 +1,4 @@
+import "@/styles/console/community-route.css";
 import CommunityGallerySection from "@/pages/CommunityGallerySection";
 import PageMasthead from "@/components/PageMasthead";
 import BtnIco from "@/components/BtnIco";

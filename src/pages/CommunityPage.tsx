@@ -1,3 +1,4 @@
+import "@/styles/console/community-route.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
