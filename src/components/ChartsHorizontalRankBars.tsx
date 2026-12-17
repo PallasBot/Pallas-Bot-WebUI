@@ -68,11 +68,11 @@ export default function ChartsHorizontalRankBars({
               title={`${title}: ${row.value}${unit}`}
             >
               <div
-                className="h-full rounded-full transition-[width] duration-300"
+                className="charts-rank-bars__fill h-full rounded-full motion-safe:transition-[width,opacity] duration-200"
                 style={{ width: `${pct}%`, background: accent }}
               />
             </div>
-            <span className="shrink-0 tabular-nums text-xs text-muted-foreground">
+            <span className="charts-rank-bars__value shrink-0 tabular-nums text-xs text-muted-foreground">
               {fmtTick(row.value)}
               {unit}
               {capped ? "+" : ""}

@@ -78,3 +78,15 @@
     align-items: start;
   }
 }
+
+
+/* GS series emphasis: keep bar lengths fixed; cue only the hovered reading. */
+@media (hover: hover) and (pointer: fine) {
+  .charts-rank-bars:has(.charts-rank-bars__row:hover) .charts-rank-bars__row:not(:hover) .charts-rank-bars__fill {
+    opacity: 0.55;
+  }
+
+  .charts-rank-bars__row:hover .charts-rank-bars__value {
+    color: var(--text);
+  }
+}

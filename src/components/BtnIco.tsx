@@ -14,9 +14,8 @@ export type BtnIcoMotion =
   | "forward"
   | "back";
 
-const MOTION: Record<BtnIcoMotion, string> = {
+const MOTION: Partial<Record<BtnIcoMotion, string>> = {
   scale: "motion-safe:group-hover:scale-110",
-  spin: "motion-safe:group-hover:rotate-180",
   up: "motion-safe:group-hover:-translate-y-0.5",
   down: "motion-safe:group-hover:translate-y-0.5",
   external: "motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-0.5",
@@ -36,7 +35,7 @@ type Props = {
 };
 
 /** 操作按钮左侧图标；与 `Button` 的 `icon` 属性或手动插入配合使用 */
-export default function BtnIco({ icon: Icon, motion = "scale", busy = false, className }: Props) {
+export default function BtnIco({ icon: Icon, motion, busy = false, className }: Props) {
   // 忙碌时勿叠 transition-transform，否则会与 animate-spin 抢插值、看起来发癫
   if (busy) {
     const BusyIcon = motion === "spin" ? Icon : Loader2;
@@ -47,9 +46,10 @@ export default function BtnIco({ icon: Icon, motion = "scale", busy = false, cla
     <Icon
       className={cn(
         "ui-btn__ico size-3.5 shrink-0 motion-safe:transition-transform duration-150 ease-out",
-        MOTION[motion],
+        motion ? MOTION[motion] : undefined,
         className,
       )}
+      data-icon-motion={motion ?? "auto"}
       aria-hidden
     />
   );

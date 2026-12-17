@@ -97,8 +97,31 @@
 }
 
 .gs-trend-chart__dot {
-  transition: r 0.15s ease, stroke 0.15s ease;
+  stroke: transparent;
+  transition: r 0.16s ease, stroke 0.16s ease;
   pointer-events: none;
+}
+
+.gs-trend-chart__dot--active {
+  r: 6px;
+  stroke: var(--bg-card, #fff);
+}
+
+/* Keep readings visible immediately when the OS requests reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .gs-trend-chart__line--animate {
+    animation: none;
+    stroke-dashoffset: 0;
+    stroke-dasharray: none;
+  }
+  .gs-trend-chart__area {
+    animation: none;
+    opacity: 1;
+  }
+  .gs-trend-chart__dot {
+    animation: none;
+    transition: none;
+  }
 }
 
 .gs-trend-chart__hit {
@@ -116,7 +139,6 @@
   background: color-mix(in srgb, var(--bg-card, #fff) 92%, transparent);
   box-shadow: var(--shadow-md, 0 8px 24px rgba(15, 23, 42, 0.12));
   pointer-events: none;
-  animation: gs-trend-tip-in 0.16s ease;
 }
 
 .gs-trend-chart__tooltip--below {
@@ -216,16 +238,5 @@
   }
   to {
     opacity: 1;
-  }
-}
-
-@keyframes gs-trend-tip-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
   }
 }

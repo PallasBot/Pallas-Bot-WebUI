@@ -250,12 +250,11 @@ export default function ChartsNamedSeriesTrend({
                 s.points.map((p, di) => (
                   <circle
                     key={`${s.def.id}-${di}`}
-                    className="gs-trend-chart__dot"
+                    className={cn("gs-trend-chart__dot", pin.index === di && "gs-trend-chart__dot--active")}
                     cx={p.x}
                     cy={p.y}
-                    r={pin.index === di ? 6 : 4}
+                    r={4}
                     fill={s.def.color}
-                    stroke={pin.index === di ? "var(--bg-card, #fff)" : "transparent"}
                     strokeWidth={2}
                   />
                 )),

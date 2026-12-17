@@ -148,28 +148,77 @@ html :where(
 }
 
 
-/* A fine pointer nudges actionable controls up; release, mouseout and press return
-   to the resting position. Sidebar icons retain their own subtler motion. */
+/* GS distinguishes icons by intent. Keep hit targets stationary; only selected
+   glyphs play a single short gesture. Explicit BtnIco presets take precedence. */
+:where(svg:is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw)[data-icon-motion="auto"],
+       svg[data-icon-motion="spin"],
+       svg:is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw):not([data-icon-motion])) {
+  --console-icon-gesture: console-icon-turn;
+  --console-icon-gesture-time: 330ms;
+}
+:where(svg:is(.lucide-pencil, .lucide-pen-line, .lucide-square-pen, .lucide-file-pen-line,
+              .lucide-scroll-text, .lucide-book-open):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-tilt;
+}
+:where(svg:is(.lucide-save, .lucide-save-all, .lucide-copy, .lucide-plus, .lucide-check,
+              .lucide-brain, .lucide-activity, .lucide-chart-no-axes-combined):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-pulse;
+}
+:where(svg:is(.lucide-download, .lucide-arrow-down-to-line):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-download;
+}
+:where(svg:is(.lucide-settings, .lucide-cog):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-gear;
+}
+
+/* An expanded control keeps a directional cue even when motion is reduced. */
+[role="combobox"] > .lucide-chevron-down[data-disclosure-icon] {
+  rotate: 0deg;
+}
+[role="combobox"]:is([data-state="open"], [aria-expanded="true"]) > .lucide-chevron-down[data-disclosure-icon] {
+  rotate: 180deg;
+}
+
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :is(button.console-action, a.console-action, button.ui-btn) {
-    transition-property: background, border-color, box-shadow, color, transform, scale, translate;
+    transition-property: background, border-color, box-shadow, color, transform, scale;
     transition-duration: 150ms;
   }
 
-  :is(button.console-action, a.console-action, button.ui-btn):hover:not(
-    :disabled, :active, [aria-disabled="true"], [aria-busy="true"],
-    [role="tab"], [role="switch"], .seg-tabs--routes > *, .shell__nav-link
-  ) {
-    translate: 0 -1px;
+  :where(.console-action, button.ui-btn, .ui-tab-trigger, .seg-tabs--routes > *, .shell__nav-link,
+      .shell__nav-group-toggle, .group):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"],
+      [role="switch"]) > svg:not([class*="animate-"], [class*="group-hover:"]) {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: var(--console-icon-gesture, none) var(--console-icon-gesture-time, 240ms) ease-out;
   }
+}
 
-  :is(.shell__nav-link, .shell__nav-group-toggle) .shell__nav-ico {
-    transition: translate 150ms ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  [role="combobox"] > .lucide-chevron-down[data-disclosure-icon] {
+    transition: rotate 180ms ease-out;
   }
+}
 
-  :is(.shell__nav-link, .shell__nav-group-toggle):hover .shell__nav-ico {
-    translate: 0 -1px;
-  }
+@keyframes console-icon-turn {
+  from { transform: rotate(0); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes console-icon-tilt {
+  45% { transform: rotate(-15deg); }
+}
+
+@keyframes console-icon-pulse {
+  45% { transform: scale(1.16); }
+}
+
+@keyframes console-icon-download {
+  45% { transform: translateY(2px); }
+}
+
+@keyframes console-icon-gear {
+  45% { transform: rotate(30deg); }
 }
 
 /* Keep simple color feedback, but make it immediate when motion is reduced. */
@@ -266,15 +315,7 @@ html[data-layout="hub"][data-surface] .seg-tabs--routes > a[aria-current]:focus-
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   :is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]) {
-    transition: background-color 150ms ease-out, color 150ms ease-out, translate 150ms ease-out;
-  }
-
-  /* The selected fill remains attached to its track. */
-  .ui-tab-trigger:hover:not([data-state="active"], :active, :disabled, [aria-disabled="true"]),
-  .seg-tabs--routes > :is(a:not([aria-current]), button[aria-pressed="false"]):hover:not(
-    :active, :disabled, [aria-disabled="true"], [aria-busy="true"]
-  ) {
-    translate: 0 -1px;
+    transition: background-color 150ms ease-out, color 150ms ease-out;
   }
 }
 

@@ -150,7 +150,7 @@ export function Combobox({
           {loading ? (
             <Loader2 className="h-4 w-4 shrink-0 animate-spin opacity-70" aria-hidden />
           ) : (
-            <ChevronDown className="h-4 w-4 shrink-0 self-center opacity-50" />
+            <ChevronDown data-disclosure-icon="" className="h-4 w-4 shrink-0 self-center opacity-50" aria-hidden="true" />
           )}
         </button>
       </PopoverTrigger>
