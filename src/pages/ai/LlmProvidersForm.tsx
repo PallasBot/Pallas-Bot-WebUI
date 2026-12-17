@@ -1790,11 +1790,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           <div className="min-w-0 flex-1">
             <p className="font-medium">提供方名称已改，但 Embedding 引用未确认。</p>
             <p className="mt-1 text-muted-foreground">
-              请在新标签页打开「记忆 → 记忆设置」检查 Embedding 线路。返回此页确认前，提供方保存会被阻断。
+              请在新标签页打开「AI 配置 → 记忆与向量」检查 Embedding 线路。返回此页确认前，提供方保存会被阻断。
             </p>
           </div>
           <Button asChild type="button" size="sm" variant="outline">
-            <Link to="/ai/memory?view=settings" target="_blank" rel="noreferrer">
+            <Link to="/ai/config/memory" target="_blank" rel="noreferrer">
               在新标签页核对 Embedding 线路
             </Link>
           </Button>

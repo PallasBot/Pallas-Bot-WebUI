@@ -2,21 +2,22 @@ import { describe, expect, it } from "vitest";
 import { activeAiWorkspaceItem, aiWorkspaceLink, AI_WORKSPACE_ITEMS } from "./aiWorkspaceNav";
 
 describe("AI workspace sections", () => {
-  it("shows the four agreed groups in order, keeping runtime detail pages inside overview", () => {
+  it("keeps the simplified navigation groups in order", () => {
     expect([...new Set(AI_WORKSPACE_ITEMS.map(({ section }) => section))]).toEqual([
-      "基础配置", "能力配置", "学习与记忆", "AI 观测",
+      "基础配置", "学习与记忆", "AI 观测",
     ]);
     expect(AI_WORKSPACE_ITEMS.filter(({ section }) => section === "AI 观测").map(({ label }) => label))
       .toEqual(["运行概览", "用量统计", "会话记录", "回复诊断"]);
   });
 
   it.each([
-    ["/ai/config/provider", "?panel=tasks", "任务编排"],
-    ["/ai/config/provider", "?panel=routing", "模型与提供方"],
-    ["/ai/config/persona", "", "人格配置"],
-    ["/ai/config/dialogue", "?panel=search", "联网搜索"],
-    ["/ai/config/dialogue", "?panel=sources", "知识库与语料"],
-    ["/ai/config/dialogue", "?panel=raw", "对话策略"],
+    ["/ai/config/provider", "?panel=tasks", "AI 配置"],
+    ["/ai/config/provider", "?panel=routing", "AI 配置"],
+    ["/ai/config/persona", "", "AI 配置"],
+    ["/ai/config/dialogue", "?panel=search", "AI 配置"],
+    ["/ai/config/dialogue", "?panel=sources", "AI 配置"],
+    ["/ai/config/memory", "", "AI 配置"],
+    ["/ai/config/tools", "", "AI 配置"],
     ["/ai/statistics", "", "用量统计"],
     ["/ai/tasks", "", "运行概览"],
     ["/ai/logs", "", "运行概览"],

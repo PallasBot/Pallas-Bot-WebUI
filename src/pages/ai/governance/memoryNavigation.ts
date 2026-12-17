@@ -3,7 +3,6 @@ export const MEMORY_VIEWS = [
   { id: "timeline", label: "记忆流", to: "/ai/memory?view=timeline" },
   { id: "people", label: "人物与关系", to: "/ai/memory?view=people" },
   { id: "preferences", label: "对话约束与回顾", to: "/ai/memory?view=preferences" },
-  { id: "settings", label: "记忆设置", to: "/ai/memory?view=settings" },
 ] as const;
 
 export const MEMORY_ACTIONS = [
@@ -74,12 +73,6 @@ export function memoryPanelSearch(current: URLSearchParams, panel: MemoryPanel):
   }
   return params;
 }
-export function memorySettingsLink(search: string | URLSearchParams, hash = ""): string {
-  const source = new URLSearchParams(search);
-  const params = new URLSearchParams({ view: "settings" });
-  for (const key of ["bot", "group", "scene"]) {
-    const value = source.get(key);
-    if (value) params.set(key, value);
-  }
-  return `/ai/memory?${params.toString()}${hash ? `#${hash}` : ""}`;
+export function memorySettingsLink(_search: string | URLSearchParams, hash = ""): string {
+  return `/ai/config/memory${hash ? `#${hash}` : ""}`;
 }

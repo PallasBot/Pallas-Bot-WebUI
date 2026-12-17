@@ -83,7 +83,7 @@ export default function AiConfigBudgetSection() {
         其他任务预算已迁到对应功能页：
         <Link className="mx-1 underline underline-offset-2" to="/ai/learning">学习标注预算</Link>
         <Link className="mx-1 underline underline-offset-2" to="/ai/sticker-labels">表情标注预算</Link>
-        <Link className="mx-1 underline underline-offset-2" to="/ai/memory?view=settings">好感度判定预算</Link>
+        <Link className="mx-1 underline underline-offset-2" to="/ai/config/memory">好感度判定预算</Link>
         。
       </p>
     </AiConfigSectionCard>

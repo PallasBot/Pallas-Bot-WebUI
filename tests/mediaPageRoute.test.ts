@@ -16,8 +16,9 @@ describe("媒体配置独立页面", () => {
     expect(page).toContain("hideSectionSelect");
   });
 
-  it("redirects the old AI config route and legacy gateway link", () => {
-    expect(config).toContain('to={{ pathname: "/media", search }}');
+  it("keeps media settings reachable from AI config and legacy gateway links", () => {
+    expect(config).toContain('id: "media"');
+    expect(config).toContain('panelId="drink"');
     expect(redirects).toContain('return "/media?panel=draw";');
   });
 });

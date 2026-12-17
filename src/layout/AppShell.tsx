@@ -61,7 +61,7 @@ const QUICK_NAV_ITEMS = [...SHELL_MAIN_NAV, ...AI_WORKSPACE_ITEMS];
 const AI_WORKSPACE_ENTRY = "/ai/config/provider";
 const QUICK_NAV_ALIASES: Record<string, readonly string[]> = {
   [AI_OBSERVATION_DEFAULT_PATH]: ["AI 观测", "AI 工作区"],
-  "/ai/config/provider": ["大模型配置"],
+  "/ai/config/provider": ["AI 配置", "大模型配置"],
 };
 
 function preventCurrentWorkspaceNavigation(event: MouseEvent<HTMLAnchorElement>, current: boolean) {

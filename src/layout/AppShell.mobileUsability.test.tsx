@@ -412,7 +412,7 @@ it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in 
   }).getAttribute("aria-current")).toBe("page");
 });
 
-it("switches a query-based AI section and returns to the normal menu", async () => {
+it("switches AI workspace sections and returns to the normal menu", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell("/ai/config/dialogue?panel=search");
   const open = async () => {
@@ -421,19 +421,20 @@ it("switches a query-based AI section and returns to the normal menu", async () 
     return within(drawer.getByRole("navigation", { name: "AI 工作区" }));
   };
   let ai = await open();
-  expect(ai.getByRole("link", { name: "联网搜索" }).getAttribute("aria-current")).toBe("page");
-  await user.click(ai.getByRole("link", { name: "对话策略" }));
-  await waitFor(() => expect(router.state.location.search).toBe(""));
+  expect(ai.getByRole("link", { name: "AI 配置" }).getAttribute("aria-current")).toBe("page");
+  await user.click(ai.getByRole("link", { name: "学习" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/learning"));
+  expect(router.state.location.search).toBe("");
   expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
   ai = await open();
-  expect(ai.getByRole("link", { name: "对话策略" }).getAttribute("aria-current")).toBe("page");
+  expect(ai.getByRole("link", { name: "学习" }).getAttribute("aria-current")).toBe("page");
   await user.click(screen.getByRole("link", { name: "常规" }));
   await screen.findByRole("heading", { name: "Dashboard route" });
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
   const nav = within(drawer.getByRole("navigation", { name: "主导航" }));
   expect(nav.getByRole("link", { name: "插件列表" })).toBeTruthy();
-  expect(nav.queryByRole("link", { name: "联网搜索" })).toBeNull();
+  expect(nav.queryByRole("link", { name: "AI 配置" })).toBeNull();
 });
 
 it("keeps Bot, group and scene scope on workspace observation links", async () => {
@@ -516,7 +517,7 @@ it("finds AI workspace pages and existing model names from quick navigation", as
   const dialog = within(await screen.findByRole("dialog", { name: "快速导航" }));
   const search = dialog.getByRole("combobox", { name: "搜索页面" });
   await user.type(search, "大模型配置");
-  expect(dialog.getByRole("option", { name: /模型与提供方/ })).toBeTruthy();
+  expect(dialog.getByRole("option", { name: /AI 配置/ })).toBeTruthy();
   await user.clear(search);
   await user.type(search, "学习");
   await user.click(dialog.getByRole("option", { name: /^学习 / }));

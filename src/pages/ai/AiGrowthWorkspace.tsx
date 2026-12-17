@@ -7,12 +7,11 @@ import {
   Heart,
   Layers,
   MessageSquare,
-  Settings2,
   SlidersHorizontal,
   Wrench,
   type LucideIcon,
 } from "lucide-react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
@@ -28,14 +27,12 @@ const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
 const People = lazy(() => import("./governance/GovernancePeopleTab"));
 const Memory = lazy(() => import("./governance/GovernanceMemoryTab"));
 const Timeline = lazy(() => import("./governance/MemoryTimelineTab"));
-const Settings = lazy(() => import("./governance/MemorySettingsTab"));
 
 const VIEW_ICONS: Record<string, LucideIcon> = {
   records: MessageSquare,
   timeline: Clock3,
   people: Heart,
   preferences: SlidersHorizontal,
-  settings: Settings2,
 };
 
 const TOOL_ICONS: Record<string, LucideIcon> = {
@@ -129,7 +126,8 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           </ChromeTools>
         ) : null}
         <Suspense fallback={<p className="text-sm text-muted-foreground">正在加载…</p>}>
-          {learning ? <Learning /> : memoryView === "settings" ? <Settings /> : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
+          {!learning && memoryView === "settings" ? <Navigate to="/ai/config/memory" replace /> : null}
+          {learning ? <Learning /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
       </div>
     </AiGovernanceScope>

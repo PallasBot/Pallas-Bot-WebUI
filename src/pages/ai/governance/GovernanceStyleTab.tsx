@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, ChevronDown, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X, GraduationCap} from "lucide-react";
+import { Ban, ChevronDown, CircleCheck, Ellipsis, Gauge, RefreshCw, Trash2, X } from "lucide-react";
 import {
   fetchGroupStyleGovernance,
   fetchLlmRepeaterSemanticStyle,
@@ -68,7 +68,6 @@ import { useExpressionSampleActions, type SampleScope } from "./ExpressionSample
 import ExpressionSampleList from "./ExpressionSampleList";
 import JargonReviewPanel from "./JargonReviewPanel";
 import SharingGroupsPanel from "./SharingGroupsPanel";
-import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 
 function num(value: unknown, fallback = 0): number {
   const n = Number(value);
@@ -912,7 +911,6 @@ export default function GovernanceStyleTab() {
           </Card>
         </TabsContent>
         <TabsContent value="settings" className="space-y-4 pt-2">
-          <LlmPanelSettings panelId="learning" icon={GraduationCap} savedMessage="学习预算已保存" />
           {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置。</AiScopeHint> : (
             <div className="grid gap-4 xl:grid-cols-2">
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">

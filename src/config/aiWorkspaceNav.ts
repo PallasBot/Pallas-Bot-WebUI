@@ -1,20 +1,10 @@
-import {
-  BookOpen, Brain, ChartNoAxesCombined, ClipboardList, Gauge, GitBranch, GraduationCap,
-  LayoutDashboard, ListTodo, MessagesSquare, Search, Server, Smile, UserRound, Wrench,
-} from "lucide-react";
+import { Brain, ChartNoAxesCombined, GitBranch, GraduationCap, LayoutDashboard, MessagesSquare, Server, Smile } from "lucide-react";
 import type { MainNavItem } from "@/config/mainNav";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 import { aiObservationSectionFromPath } from "@/config/aiObservationSections";
 
 export const AI_WORKSPACE_ITEMS: MainNavItem[] = [
-  { to: "/ai/config/provider", label: "模型与提供方", section: "基础配置", icon: Server },
-  { to: "/ai/config/provider?panel=tasks", label: "任务编排", section: "基础配置", icon: ListTodo },
-  { to: "/ai/config/persona", label: "人格配置", section: "基础配置", icon: UserRound },
-  { to: "/ai/config/dialogue", label: "对话策略", section: "基础配置", icon: ClipboardList },
-  { to: "/ai/config/budget", label: "调用限额", section: "基础配置", icon: Gauge },
-  { to: "/ai/config/dialogue?panel=tools", label: "工具与 MCP", section: "能力配置", icon: Wrench },
-  { to: "/ai/config/dialogue?panel=search", label: "联网搜索", section: "能力配置", icon: Search },
-  { to: "/ai/config/dialogue?panel=arknights", label: "知识库与语料", section: "能力配置", icon: BookOpen },
+  { to: "/ai/config/provider", label: "AI 配置", section: "基础配置", icon: Server },
   { to: "/ai/learning", label: "学习", section: "学习与记忆", icon: GraduationCap },
   { to: "/ai/memory", label: "记忆", section: "学习与记忆", icon: Brain },
   { to: "/ai/sticker-labels", label: "表情标注", section: "学习与记忆", icon: Smile },
@@ -73,12 +63,8 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
   let target = path;
   if (path === "/ai/config") {
     target = "/ai/config/provider";
-  } else if (path === "/ai/config/provider") {
-    if (aiProviderPanel(search) === "tasks") target += "?panel=tasks";
-  } else if (path === "/ai/config/dialogue") {
-    const panel = aiDialoguePanelFromSearch(search);
-    if (panel === "tools" || panel === "search") target += `?panel=${panel}`;
-    if (panel === "arknights" || panel === "sources") target += "?panel=arknights";
+  } else if (path.startsWith("/ai/config")) {
+    target = "/ai/config/provider";
   } else if (path === "/ai/governance") {
     const tab = new URLSearchParams(search).get("tab");
     target = tab === "style" ? "/ai/learning" : tab === "memory" || tab === "people" ? "/ai/memory" : "/ai/diagnostics";
@@ -96,7 +82,8 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
 /** 在学习、记忆、治理与观测间保留实例/群；不带走上个页面的视图筛选。 */
 export function aiWorkspaceLink(to: string, pathname: string, search: string): string {
   const scoped = (path: string) => aiObservationSectionFromPath(path) !== null
-    || ["/ai/governance", "/ai/diagnostics", "/ai/learning", "/ai/memory", "/ai/sticker-labels", "/ai/config/persona"].includes(path.replace(/\/$/, ""));
+    || ["/ai/governance", "/ai/diagnostics", "/ai/learning", "/ai/memory", "/ai/sticker-labels"].includes(path.replace(/\/$/, ""))
+    || path.startsWith("/ai/config");
   const [targetPath, targetSearch = ""] = to.split("?", 2);
   if (!scoped(targetPath) || !scoped(pathname)) return to;
   const source = new URLSearchParams(search);

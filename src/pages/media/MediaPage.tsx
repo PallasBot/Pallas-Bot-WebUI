@@ -3,8 +3,6 @@ import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
 import AiConfigChromeTools, { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
-import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
-import { SlidersHorizontal } from "lucide-react";
 
 export default function MediaPage() {
   const [search, setSearch] = useState("");
@@ -24,9 +22,6 @@ export default function MediaPage() {
           hideSectionSelect
         />
         <AiConfigMediaSection />
-        <div className="mt-4">
-          <LlmPanelSettings panelId="drink" icon={SlidersHorizontal} savedMessage="酒后对话设置已保存" />
-        </div>
       </div>
     </AiConfigChromeProvider>
   );
