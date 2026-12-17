@@ -24,6 +24,8 @@ type Props = {
   listFrameClassName?: string;
   /** 占满容器宽度，Trigger 均分（原 console-view-toggle--full） */
   full?: boolean;
+  /** 窄屏轨道撑满时，同步均分所有选项。 */
+  fullOnNarrow?: boolean;
   /** 与 default 相同；保留以免调用处改动 */
   size?: "default" | "toolbar";
   disabled?: boolean;
@@ -49,6 +51,7 @@ export default function SegTabs({
   listHeader,
   listFrameClassName,
   full = false,
+  fullOnNarrow = false,
   size = "default",
   disabled = false,
   tone = "muted",
@@ -99,6 +102,7 @@ export default function SegTabs({
         tone === "inset" && "seg-tabs--inset",
         toolbar && "ui-tabs-list--compact",
         full && "flex w-full",
+        fullOnNarrow && "seg-tabs__list--full-narrow",
         listClassName,
       )}
     >
@@ -121,7 +125,7 @@ export default function SegTabs({
     <Tabs
       value={value}
       onValueChange={onValueChange}
-      className={cn("shrink-0", full && "w-full max-w-full", className)}
+      className={cn("shrink-0", full && "w-full max-w-full", fullOnNarrow && "seg-tabs--full-narrow-root min-w-0", className)}
     >
       {listHeader || listFrameClassName ? (
         <div className={listFrameClassName}>{listHeader}{list}</div>

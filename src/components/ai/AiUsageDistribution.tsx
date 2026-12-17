@@ -150,6 +150,7 @@ export default function AiUsageDistribution({
           size="toolbar"
           tone="inset"
           className="grid min-w-0 grid-cols-1 items-start gap-2 sm:grid-cols-[max-content_minmax(0,1fr)]"
+          fullOnNarrow
           listClassName="justify-self-start"
         >
           <TabsContent value={metric} className="m-0 min-w-0 sm:contents">
@@ -161,6 +162,7 @@ export default function AiUsageDistribution({
               tone="inset"
               size="toolbar"
               className="grid min-w-0 gap-2 sm:contents"
+              fullOnNarrow
               listClassName="justify-self-start"
             >
               <TabsContent value={dimension} className="m-0 min-w-0 border-t border-pallas-border/60 pt-3 sm:col-span-2">

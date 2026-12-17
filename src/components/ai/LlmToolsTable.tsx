@@ -344,7 +344,7 @@ export default function LlmToolsTable({ items }: {
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <SegTabs size="toolbar" tone="inset" ariaLabel="工具来源" value={source} onValueChange={setSource}
-          className="max-[560px]:w-full" listClassName="max-[560px]:w-full max-[560px]:justify-between"
+          fullOnNarrow
           options={[{value:"all",label:"全部"}, {value:"builtin",label:"内置"}, {value:"plugin_command",label:"插件命令"}, {value:"mcp",label:"MCP"}]} />
         <AiSearchInput className="w-full sm:w-64" aria-label="搜索工具" placeholder="搜索工具、说明或触发词"
           value={search} onValueChange={setSearch} />

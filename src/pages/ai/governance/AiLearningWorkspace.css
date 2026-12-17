@@ -4,11 +4,6 @@
   gap: var(--hub-page-gap, 0.875rem);
 }
 
-/* The selectors are page actions (same level as Dashboard), not another card. */
-.ai-learning-workspace__scope {
-  min-width: 0;
-}
-
 .ai-learning-workspace__sample-tools {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
@@ -71,47 +66,6 @@
   }
 }
 
-@media (max-width: 560px) {
-  .ai-learning-workspace__masthead > :first-child {
-    flex: 0 0 auto;
-  }
-
-  .ai-learning-workspace__masthead > .page-masthead__actions {
-    flex: 0 1 15rem;
-    min-width: 0;
-    max-width: calc(100% - 5rem);
-    justify-content: flex-end;
-  }
-
-  .ai-learning-workspace__scope {
-    width: 100%;
-  }
-
-  .ai-learning-workspace__scope .chrome-tools__cluster {
-    display: grid;
-    width: 100%;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    gap: 0.375rem;
-  }
-
-  .ai-learning-workspace__scope .chrome-tools__field {
-    min-width: 0;
-  }
-
-  /* Both controls retain their own accessible name without the repeated visual prefixes. */
-  .ai-learning-workspace__scope .chrome-tools__field > label {
-    display: none;
-  }
-
-  .page-masthead .ai-learning-workspace__scope .chrome-tools__field > :is(input, button) {
-    flex: 1;
-    width: 100%;
-    min-width: 0;
-    max-width: 100%;
-    font-size: 0.8125rem;
-    padding-inline: 0.5rem;
-  }
-}
 
 .ai-learning-workspace__sample-panel {
   container-type: inline-size;

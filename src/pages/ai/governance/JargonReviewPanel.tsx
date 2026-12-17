@@ -328,7 +328,7 @@ export default function JargonReviewPanel() {
               options={STATUS_OPTIONS}
               size="toolbar"
               tone="inset"
-              listClassName="ai-growth-tabs"
+              fullOnNarrow
               className="min-w-0"
             />
             <AiSearchInput

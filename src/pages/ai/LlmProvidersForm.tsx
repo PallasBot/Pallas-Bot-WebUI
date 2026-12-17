@@ -1871,7 +1871,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     ariaLabel="提供方配置视图"
                     tone="inset"
                     size="toolbar"
-                    listClassName="max-[560px]:w-full"
+                    fullOnNarrow
                     value={providerView}
                     onValueChange={(value) => setProviderView(value === "library" ? "library" : "connection")}
                     options={workspaceNavigation && editIndex !== null ? [
@@ -2304,7 +2304,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             }
           />
           {ollamaPane ? (
-            <SegTabs value={tab} onValueChange={(value) => setTab(value as Tab)} tone="inset" size="toolbar" ariaLabel="Ollama 配置视图"
+            <SegTabs value={tab} onValueChange={(value) => setTab(value as Tab)} tone="inset" size="toolbar" ariaLabel="Ollama 配置视图" fullOnNarrow
               disabled={localSaving} options={[
                 { value: "runtime", label: "运行状态", icon: <Cpu size={16} aria-hidden="true" /> },
                 { value: "routing", label: "模型分档", icon: <GitBranch size={16} aria-hidden="true" /> },

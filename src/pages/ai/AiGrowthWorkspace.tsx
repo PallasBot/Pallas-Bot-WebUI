@@ -57,17 +57,13 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
           description={!learning && memoryView === "records" ? "查看记忆来源，审核或修正" : undefined}
-          responsiveActions={!learning}
-          className={learning ? "ai-learning-workspace__masthead" : undefined}
-          actions={learning ? (showLearningScope ? (
-            <section aria-label="学习范围" className="ai-learning-workspace__scope">
+          responsiveActions
+          className="ai-scope-masthead"
+          actions={(!learning || showLearningScope) ? (
+            <section aria-label={learning ? "学习范围" : "记忆范围"} className="ai-scope-masthead__scope">
               <AiGovernanceScopeFields />
             </section>
-          ) : null) : (
-            <div className="ai-memory-scope min-w-0">
-              <AiGovernanceScopeFields />
-            </div>
-          )}
+          ) : null}
         />
         {!learning ? (
           <AiSectionNav

@@ -67,7 +67,7 @@ export default function CorpusWordCloud({
   return (
     <div className="space-y-2">
       {source === "community" && showTabs ? (
-        <SegTabs ariaLabel="热词统计范围" value={tab} onValueChange={selectTab} options={COMMUNITY_HOT_TAB_OPTIONS} />
+        <SegTabs ariaLabel="热词统计范围" fullOnNarrow value={tab} onValueChange={selectTab} options={COMMUNITY_HOT_TAB_OPTIONS} />
       ) : null}
       <p className="text-xs text-muted-foreground">{scopeLabel}</p>
       {!settled ? <p className="py-3 text-sm text-muted-foreground" role="status">正在读取热词…</p>

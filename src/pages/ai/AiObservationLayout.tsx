@@ -80,7 +80,7 @@ export default function AiObservationLayout() {
             actions={<AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} />}
           />
           {RUNTIME_VIEWS.some(({ id }) => id === section) ? (
-            <nav aria-label="运行分区" className="seg-tabs--routes ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
+            <nav aria-label="运行分区" className="seg-tabs--routes seg-tabs__list--full-narrow ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
               {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
                 <Link key={id} to={workspaceLink(aiObservationSectionPath(id))}
                   aria-current={id === section ? "page" : undefined}

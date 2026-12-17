@@ -8,11 +8,16 @@
   display: block;
 }
 
-.ai-session-frame__account > :is(input, button) {
+.ai-session-frame__account > :is(input, button),
+.ai-session-frame__account > button[role="combobox"].bot-acct-sel {
   height: var(--tab-rail-compact, 36px);
   width: 100%;
   min-width: 0;
   max-width: none;
+}
+
+.ai-session-frame__account > button[role="combobox"].bot-acct-sel > span {
+  flex: 1 1 0;
 }
 
 /* Card-local filters reuse the condensed rail without inheriting a full page row. */

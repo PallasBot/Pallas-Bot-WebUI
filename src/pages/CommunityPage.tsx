@@ -509,7 +509,7 @@ export default function CommunityPage() {
           ))}
         </nav>
         {section === "hot" ? (
-          <SegTabs size="toolbar" tone="inset" ariaLabel="共享热词统计范围"
+          <SegTabs size="toolbar" tone="inset" ariaLabel="共享热词统计范围" fullOnNarrow
             value={hotTab} onValueChange={(v) => setHotTab(v as CommunityHotTab)} options={COMMUNITY_HOT_TAB_OPTIONS} />
         ) : null}
       </div>

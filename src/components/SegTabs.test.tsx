@@ -71,3 +71,12 @@ it("slides one indicator to the active tab and recalculates after resize", async
   window.dispatchEvent(new Event("resize"));
   expect(indicator?.style.width).toBe("112px");
 });
+
+it("opts into equal-width narrow rails without making compact desktop tabs full-width", () => {
+  const options = [{ value: "library", label: "模型列表" }, { value: "connection", label: "连接与密钥" }];
+  const { rerender } = render(<SegTabs value="library" onValueChange={vi.fn()} options={options} fullOnNarrow />);
+  expect(screen.getByRole("tablist").classList.contains("seg-tabs__list--full-narrow")).toBe(true);
+  expect(screen.getByRole("tablist").classList.contains("w-full")).toBe(false);
+  rerender(<SegTabs value="library" onValueChange={vi.fn()} options={options} />);
+  expect(screen.getByRole("tablist").classList.contains("seg-tabs__list--full-narrow")).toBe(false);
+});

@@ -75,7 +75,7 @@ export default function DateModeFilter({
         isDayDisabled={isDayDisabled}
         className={fieldH}
       />
-      <div className={cn("flex min-w-0 flex-wrap items-center gap-1.5", toolbar && "pl-0.5")}>
+      <div className={cn("date-mode-filter__presets flex min-w-0 flex-wrap items-center gap-1.5", toolbar && "pl-0.5")}>
         {presets.map(({ label, from, to, icon }) => {
           const active = start === from && end === to;
           return (

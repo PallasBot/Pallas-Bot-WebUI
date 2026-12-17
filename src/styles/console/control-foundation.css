@@ -342,6 +342,30 @@ html[data-layout="hub"][data-surface] .seg-tabs__list:has(> .seg-tabs__indicator
   background: transparent !important;
 }
 
+/* An expanded rail must expand its tabs as well; intrinsic rails stay compact. */
+@media (max-width: 560px) {
+  .seg-tabs--full-narrow-root {
+    width: 100%;
+    min-width: 0;
+  }
+  .seg-tabs__list--full-narrow {
+    display: flex;
+    width: 100%;
+    flex-wrap: nowrap;
+  }
+  .seg-tabs__list--full-narrow > :is(.seg-tabs__trigger, a) {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 0.375rem;
+    justify-content: center;
+  }
+  .seg-tabs__list--full-narrow .seg-tabs__label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
 .seg-tabs__list > .seg-tabs__indicator {
   background: var(--accent);
   border-radius: var(--tab-cell-radius);

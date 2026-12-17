@@ -117,6 +117,11 @@ export function DateRangePicker({ start, end, onRangeChange, className, disabled
   const label = from && to && start !== end
     ? `${format(from, "yyyy-MM-dd")} → ${format(to, from.getFullYear() === to.getFullYear() ? "MM-dd" : "yyyy-MM-dd")}`
     : from ? format(from, "yyyy-MM-dd") : to ? format(to, "yyyy-MM-dd") : "选择日期范围";
+  const single = from ?? to;
+  const compactLabel = from && to && start !== end
+    ? (from.getFullYear() === to.getFullYear() && from.getFullYear() === new Date().getFullYear()
+      ? `${format(from, "MM-dd")} → ${format(to, "MM-dd")}` : label)
+    : single?.getFullYear() === new Date().getFullYear() ? format(single, "MM-dd") : label;
   const selected = anchor ? { from: anchor } : from || to ? { from: from ?? to, to } : undefined;
 
   function updateOpen(value: boolean) {
@@ -132,13 +137,15 @@ export function DateRangePicker({ start, end, onRangeChange, className, disabled
           variant="outline"
           disabled={disabled}
           aria-label={`选择日期范围：${from && to && start !== end ? `${start} 至 ${end}` : label}`}
+          title={label}
           className={cn(
             "charts-page__date-inp inline-flex w-fit max-w-full items-center justify-start gap-2 px-2.5 py-0 text-left font-normal",
             className,
           )}
         >
           <CalendarIcon className="shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate tabular-nums">{label}</span>
+          <span className="truncate tabular-nums max-[440px]:hidden">{label}</span>
+          <span className="hidden truncate tabular-nums max-[440px]:inline">{compactLabel}</span>
           <ChevronDown className="ml-auto shrink-0 text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
