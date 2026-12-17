@@ -13,9 +13,6 @@
   flex-direction: column;
   gap: .65rem;
   padding: .85rem 1rem;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel, 12px);
-  background: var(--card);
 }
 
 .charts-dashboard__metric-card h2 {

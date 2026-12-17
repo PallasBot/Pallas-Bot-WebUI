@@ -547,23 +547,23 @@ export default function ChartsPage() {
         <div className="charts-page__layout" aria-busy={refreshing || undefined}>
           <StatsSectionLabel>概览</StatsSectionLabel>
           <div className="charts-dashboard__summary">
-            <section className="charts-dashboard__metric-card" aria-label="群聊活跃">
+            <Card className="charts-dashboard__metric-card" role="region" aria-label="群聊活跃">
               <h2><PanelTitleIcon icon={UsersRound} /> 群聊活跃</h2>
               <MetricTile label="今日活跃群" value={dagValue} />
               <div className="charts-dashboard__metric-strip">
                 <MetricTile label={`近 ${groupMetrics?.mag_days ?? 30} 天活跃群`} value={magValue} />
                 <MetricTile label="今日 / 近期活跃比例" value={dagMagRatio} />
               </div>
-            </section>
-            <section className="charts-dashboard__metric-card" aria-label="今日运行">
+            </Card>
+            <Card className="charts-dashboard__metric-card" role="region" aria-label="今日运行">
               <h2><PanelTitleIcon icon={Activity} /> 今日运行</h2>
               <MetricTile label="今日消息" value={accountTodayMsg} hint="收 / 发" />
               <div className="charts-dashboard__metric-strip">
                 <MetricTile label="今日插件处理" value={accountMatcherRuns} hint={`异常 ${accountMatcherErrors}`} />
                 <MetricTile label="今日 API" value={accountTodayApi} hint="协议调用" />
               </div>
-            </section>
-            <section className="charts-dashboard__metric-card" aria-label="所选区间">
+            </Card>
+            <Card className="charts-dashboard__metric-card" role="region" aria-label="所选区间">
               <h2><PanelTitleIcon icon={BarChart3} /> 所选区间</h2>
               <div className="charts-dashboard__metric-strip">
                 <MetricTile
@@ -577,7 +577,7 @@ export default function ChartsPage() {
                   hint={rangeTotalsPending ? "加载中" : `日均 ${Math.round(rangeApiTotal / rangeDayCount).toLocaleString()}`}
                 />
               </div>
-            </section>
+            </Card>
           </div>
 
           <StatsSectionLabel>趋势</StatsSectionLabel>
