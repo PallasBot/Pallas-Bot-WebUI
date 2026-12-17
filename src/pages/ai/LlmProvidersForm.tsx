@@ -34,11 +34,12 @@ import OllamaRoutingPanel from "./OllamaRoutingPanel";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import TagsInput, { type TagsInputHandle } from "@/components/config/TagsInput";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Badge } from "@/components/ui/badge";
 import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -59,7 +60,7 @@ import {
 } from "@/utils/llmProviderModels";
 import { cn } from "@/lib/utils";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
-import { AlertTriangle, ChevronDown, ChevronRight, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, MoreHorizontal, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, MoreHorizontal, Plus, Save, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
 import {
@@ -1244,10 +1245,10 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         const list = r.models || [];
         setModels(list);
         setDeclaredInputs(r.capabilities || {});
-        setDiscoveryHint(list.length ? `已发现 ${list.length} 个模型` : "未发现模型，可手动输入");
+        setDiscoveryHint(list.length ? `上游模型 ${list.length} 个` : "未发现模型，可手动输入");
         setProviderModels((prev) => ({ ...prev, [id]: list }));
         if (!automatic) pushConsoleToast(
-          list.length ? `已发现 ${list.length} 个模型` : "未发现可用模型",
+          list.length ? `已读取 ${list.length} 个上游模型` : "未发现可用模型",
           list.length ? "ok" : "warn",
         );
       }
@@ -1678,11 +1679,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             <CardContent className="llm-provider-workspace__items grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {doc.providers.length ? (
                 <div className="llm-provider-workspace__list-tools">
-                  <div className="relative">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                    <Input type="search" className="pl-9" aria-label="搜索提供方" placeholder="搜索名称、模型或地址"
-                      value={providerSearch} onChange={(event) => setProviderSearch(event.target.value)} />
-                  </div>
+                  <AiSearchInput className="w-full" aria-label="搜索提供方" placeholder="搜索名称、模型或地址"
+                    value={providerSearch} onValueChange={setProviderSearch} />
                   <Button type="button" size="sm" variant="secondary" icon={Plus} disabled={saving} onClick={openAdd}>
                     添加提供方
                   </Button>
@@ -1837,6 +1835,17 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                               <Button type="button" size="icon" variant="ghost" icon={MoreHorizontal} aria-label="更多提供方操作" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
+                              {doc.providers_file ? (
+                                <>
+                                  <DropdownMenuLabel
+                                    className="max-w-64 truncate font-normal text-muted-foreground"
+                                    title={doc.providers_file}
+                                  >
+                                    配置文件 · <span className="font-mono text-[11px]">{providersFileName || "llm_providers.json"}</span>
+                                  </DropdownMenuLabel>
+                                  <DropdownMenuSeparator />
+                                </>
+                              ) : null}
                               {workspaceNavigation ? (
                                 <>
                                   <DropdownMenuItem disabled={saving} onSelect={() => setDraft((provider) => ({ ...provider, enabled: !provider.enabled }))}>
@@ -1845,6 +1854,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                                   <DropdownMenuItem disabled={saving} onSelect={() => void duplicateProvider(editIndex)}>
                                     <Copy className="mr-2 size-4" />复制为新提供方
                                   </DropdownMenuItem>
+                                  <DropdownMenuSeparator />
                                 </>
                               ) : null}
                               <DropdownMenuItem disabled={saving} onSelect={() => void removeProvider(editIndex)}>
@@ -2118,8 +2128,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       setPricingRuleRanges={setPricingRuleRanges} removePricingRule={removePricingRule}
                       removeRegisteredProviderModel={removeRegisteredProviderModel} />
                   <div className="space-y-2">
-                    <Label className="flex items-center gap-2 font-semibold" htmlFor="llm-provider-model">
-                      <Server className="size-4" />
+                    <Label className="font-semibold" htmlFor="llm-provider-model">
                       默认调用模型
                     </Label>
                     <AiModelSelect
@@ -2258,14 +2267,6 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 </CardContent>
                   </>
                 )}
-            {doc.providers_file ? (
-              <CardFooter className="justify-start gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-5 py-2.5 text-xs text-muted-foreground">
-                <span className="shrink-0">配置文件路径</span>
-                <code className="min-w-0 truncate font-mono text-[11px]" title={doc.providers_file}>
-                  {providersFileName || "llm_providers.json"}
-                </code>
-              </CardFooter>
-            ) : null}
           </Card> : null}
         </div>
       ) : null}

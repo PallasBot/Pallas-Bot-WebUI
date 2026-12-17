@@ -23,7 +23,7 @@ import "./governance/AiGovernancePage.css";
 import "./governance/AiMemoryWorkspace.css";
 import "./governance/AiLearningWorkspace.css";
 import type { LearningView } from "./governance/GovernanceStyleTab";
-import { MEMORY_SECTIONS, memoryViewFromSearch } from "./governance/memoryNavigation";
+import { MEMORY_SECTIONS, memorySettingsLink, memoryViewFromSearch } from "./governance/memoryNavigation";
 
 const Learning = lazy(() => import("./governance/GovernanceStyleTab"));
 const People = lazy(() => import("./governance/GovernancePeopleTab"));
@@ -86,7 +86,9 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           key={learning ? "learning" : memoryView === "people" || memoryView === "timeline" ? memoryView : "memory"}
           fallback={<ConsolePageSkeleton panels={2} />}
         >
-          {!learning && memoryView === "settings" ? <Navigate to="/ai/config/memory" replace /> : null}
+          {!learning && memoryView === "settings"
+            ? <Navigate to={memorySettingsLink(location.search, location.hash.replace(/^#/, ""))} state={location.state} replace />
+            : null}
           {learning ? <Learning view={learningView} setView={setLearningView} /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
         </div>

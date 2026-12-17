@@ -499,7 +499,7 @@ it("discovers the enabled provider's declared capabilities without writing setti
   const summary = (await screen.findByText("上游输入能力")).closest("summary")!;
   const details = summary.closest("details")!;
   expect(details.open).toBe(false);
-  expect(within(summary).getByText("已发现 2 个模型")).toBeTruthy();
+  expect(within(summary).getByText("上游模型 2 个")).toBeTruthy();
   await userEvent.setup().click(summary);
   expect(details.open).toBe(true);
   const capabilityList = within(details).getByRole("list", { name: "上游声明的输入能力" });

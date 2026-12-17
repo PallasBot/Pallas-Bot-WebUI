@@ -298,8 +298,8 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           <TabsList aria-label="表达学习分区" className="ai-learning-workspace__tab-list seg-tabs--routes w-fit max-w-full">
             {LEARNING_ITEMS.map(({ value, label, icon: Icon }) => (
               <TabsTrigger key={value} value={value}
-                className="min-h-9 gap-1.5 whitespace-nowrap px-2 text-sm font-medium sm:px-3">
-                <Icon size={14} className="ai-learning-workspace__nav-icon shrink-0" aria-hidden />
+                className="gap-1.5 whitespace-nowrap px-2.5 text-sm font-medium">
+                <Icon className="ai-learning-workspace__nav-icon size-4 shrink-0" aria-hidden />
                 {label}
               </TabsTrigger>
             ))}
@@ -310,7 +310,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
               <SelectContent>
                 {LEARNING_ITEMS.map(({ value, label, icon: Icon }) => (
                   <SelectItem key={value} value={value}>
-                    <span className="inline-flex items-center gap-2"><Icon size={14} aria-hidden />{label}</span>
+                    <span className="inline-flex items-center gap-2"><Icon size={16} aria-hidden />{label}</span>
                   </SelectItem>
                 ))}
               </SelectContent>

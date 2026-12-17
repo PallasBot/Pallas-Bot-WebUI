@@ -113,12 +113,17 @@ export function formatPricingRuleSummary(rule: LlmProviderPricingRule, currency:
   } else {
     const hasTokenPrice = (rule.price_in ?? 0) > 0 || (rule.price_out ?? 0) > 0;
     if (hasTokenPrice) {
-      parts.push(`${prefix}${fmtPrice(rule.price_in)} / ${fmtPrice(rule.price_out)}（百万 Token）`);
+      parts.push(`输入 ${prefix}${fmtPrice(rule.price_in)} · 输出 ${prefix}${fmtPrice(rule.price_out)}（每百万 Token）`);
     }
-    if ((rule.cache_price_in ?? 0) > 0 || (rule.cache_price_out ?? 0) > 0) {
-      parts.push(`缓存 ${prefix}${fmtPrice(rule.cache_price_in)} / ${fmtPrice(rule.cache_price_out)}`);
+    const hasCachePrice = (rule.cache_price_in ?? 0) > 0 || (rule.cache_price_out ?? 0) > 0;
+    if (hasCachePrice) {
+      const cacheParts = [
+        (rule.cache_price_in ?? 0) > 0 ? `读 ${prefix}${fmtPrice(rule.cache_price_in)}` : "",
+        (rule.cache_price_out ?? 0) > 0 ? `写 ${prefix}${fmtPrice(rule.cache_price_out)}` : "",
+      ].filter(Boolean);
+      parts.push(`缓存${cacheParts.join(" · ")}（每百万 Token）`);
     }
-    if (!hasTokenPrice && !(rule.cache_price_in ?? 0) && !(rule.cache_price_out ?? 0)) {
+    if (!hasTokenPrice && !hasCachePrice) {
       parts.push("按 Token");
     }
   }
@@ -126,7 +131,7 @@ export function formatPricingRuleSummary(rule: LlmProviderPricingRule, currency:
     parts.push(`[${rule.input_tokens_min ?? ""}-${rule.input_tokens_max ?? ""}]`);
   }
   const ranges = rangesOf(rule);
-  parts.push(ranges.length ? ranges.map(([s, e]) => `${s}~${e}`).join("、") : "全天默认");
+  if (ranges.length) parts.push(`时段 ${ranges.map(([s, e]) => `${s}~${e}`).join("、")}`);
   return parts.join(" · ");
 }
 

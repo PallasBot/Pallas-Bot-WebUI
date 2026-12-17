@@ -1,8 +1,7 @@
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import type { MemoryGraphStats } from "@/api/memoryGraphApi";
-import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { ReadableRecord } from "./memoryRecordPresentation";
 
@@ -67,22 +66,14 @@ export function MemorySearchField({ label, query, onChange }: {
   onChange: (value: string) => void;
 }) {
   return (
-    <div className="relative min-w-[9rem] flex-1 basis-[12rem]">
-      <Search
-        className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-        strokeWidth={1.75}
-        aria-hidden
-      />
-      <Input
-        type="search"
-        className={CHROME_SEARCH_INPUT}
-        placeholder={`${label}…`}
-        aria-label={label}
-        autoComplete="off"
-        value={query}
-        onChange={(e) => onChange(e.target.value)}
-      />
-    </div>
+    <AiSearchInput
+      className="min-w-[9rem] flex-1 basis-[12rem]"
+      placeholder={`${label}…`}
+      aria-label={label}
+      autoComplete="off"
+      value={query}
+      onValueChange={onChange}
+    />
   );
 }
 

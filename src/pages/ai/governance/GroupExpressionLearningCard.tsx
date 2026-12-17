@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Search } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import {
   fetchLlmPersonaGroupStyle,
   fetchLlmPersonaSemanticStyleExamples,
@@ -9,10 +9,10 @@ import {
 import type {
   SemanticStyleGroupLearningData,
 } from "@/api/pallasTypes";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Button } from "@/components/ui/button";
 import StateBlock from "@/components/StateBlock";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { groupExpressionView, type GroupExpressionView } from "@/utils/groupExpressionModel";
 import { sceneLabel } from "@/utils/sceneOptions";
 import { useExpressionSampleActions } from "./ExpressionSampleActions";
@@ -206,17 +206,13 @@ export default function GroupExpressionLearningCard() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className={selected ? "relative hidden max-w-md lg:block" : "relative max-w-md"}>
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="搜索群号、Bot、接话或策略"
-            aria-label="搜索群表达学习记录"
-            className="pl-8"
-          />
-        </div>
+        <AiSearchInput
+          className={selected ? "hidden max-w-md lg:block" : "max-w-md"}
+          value={search}
+          onValueChange={setSearch}
+          placeholder="搜索群号、Bot、接话或策略"
+          aria-label="搜索群表达学习记录"
+        />
         {!selected && groups.length > 0 ? (
           <p className="text-xs text-muted-foreground" role="status">已载入 {groups.length} / {num(groupsQuery.data?.total)} 条（最多 100 条）</p>
         ) : null}

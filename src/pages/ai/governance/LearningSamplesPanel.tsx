@@ -1,10 +1,10 @@
 import { useRef, useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import type { SemanticStyleExamplesData } from "@/api/pallasTypes";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import StateBlock from "@/components/StateBlock";
 import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useExpressionSampleActions, type SampleScope } from "./ExpressionSampleActions";
 import ExpressionSampleList from "./ExpressionSampleList";
@@ -45,8 +45,8 @@ export default function SemanticStyleExamplesView({
       </div>
       {items.length ? (
         <div className="ai-learning-workspace__sample-tools">
-          <Input ref={searchField} type="search" aria-label="搜索已载入样本" placeholder="搜索前句或接话"
-            value={search} onChange={(event) => setSearch(event.target.value)} />
+          <AiSearchInput ref={searchField} className="ai-learning-workspace__sample-search"
+            aria-label="搜索已载入样本" placeholder="搜索前句或接话" value={search} onValueChange={setSearch} />
           <SegTabs ariaLabel="样本来源筛选" value={source} size="toolbar" tone="inset"
             options={[{ value: "all", label: "全部" }, { value: "observed", label: "真人接话" }, { value: "self_reflection", label: "牛牛复盘" }]}
             listClassName="ai-growth-tabs ai-learning-sample-sources"

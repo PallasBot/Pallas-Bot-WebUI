@@ -26,9 +26,10 @@ it("keeps accent tabs emphasized on glass and compact toolbars horizontally scro
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);
   expect(governanceCss).not.toMatch(/\.ai-memory-page__tabs-scroll/);
   expect(observationCss).not.toMatch(/ai-observation-layout__tools--statistics \.console-hub-page__chrome-row\s*\{\s*flex-wrap:\s*wrap;/);
-  expect(memoryPage).toContain('className="seg-tabs--routes ai-growth-tabs ai-memory-panel-links"');
+  expect(memoryPage).toContain('className="seg-tabs--routes ui-tabs-list--compact seg-tabs--inset ai-growth-tabs ai-memory-panel-links"');
   expect(memoryPage).toMatch(/<Link key=\{id\} to=\{panelHref\(id\)\} aria-current=\{id === activePanel \? "page" : undefined\}/);
   expect(memoryCss).toMatch(/\.ai-memory-panel-links\s*\{[^}]*width:\s*fit-content;[^}]*max-width:\s*100%;/);
+  expect(observationCss).toMatch(/data-theme="light"\]\[data-surface="solid"\] \.seg-tabs--routes\.seg-tabs--inset\s*\{[^}]*background:\s*#F4F4F5/);
 
 });
 

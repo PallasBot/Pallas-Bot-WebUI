@@ -703,6 +703,12 @@ export default function AiTasksPage() {
         reminderText={reminderText} setReminderText={setReminderText}
         reminderRunAt={reminderRunAt} setReminderRunAt={setReminderRunAt}
         reminderMin={reminderMin} reminderMax={reminderMax} reminderError={reminderError}
+        submitDisabled={!canCreateReminder}
+        submitDisabledReason={!canCreateReminder
+          ? tasksQuery.isRefetchError
+            ? "任务列表刷新失败，恢复连接后可继续创建"
+            : "任务状态未确认，确认后可继续创建"
+          : undefined}
       />
     </div>
   );

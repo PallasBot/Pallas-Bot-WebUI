@@ -21,12 +21,14 @@ type Props = {
   reminderMin: string;
   reminderMax: string;
   reminderError: string;
+  submitDisabled: boolean;
+  submitDisabledReason?: string;
 };
 
 export default function AiReminderEditor({
   reminderOpen, setReminderOpen, pending, submitReminder, scopeBot, scopeGroup,
   reminderUserId, setReminderUserId, reminderText, setReminderText,
-  reminderRunAt, setReminderRunAt, reminderMin, reminderMax, reminderError,
+  reminderRunAt, setReminderRunAt, reminderMin, reminderMax, reminderError, submitDisabled, submitDisabledReason,
 }: Props) {
   return (
       <AlertDialog
@@ -84,9 +86,10 @@ export default function AiReminderEditor({
               <p className="text-xs text-muted-foreground">需在现在之后、未来 7 天内</p>
             </div>
             {reminderError ? <p className="alert alert--err" role="alert">{reminderError}</p> : null}
+            {submitDisabledReason ? <p className="text-xs text-muted-foreground" role="status">{submitDisabledReason}</p> : null}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={pending}>取消</AlertDialogCancel>
-              <Button type="submit" disabled={pending}>
+              <Button type="submit" disabled={pending || submitDisabled}>
                 {pending ? "创建中…" : "创建提醒"}
               </Button>
             </AlertDialogFooter>

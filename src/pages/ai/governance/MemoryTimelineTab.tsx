@@ -1,14 +1,13 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, ChevronRight, Clock3, Search } from "lucide-react";
+import { ChevronDown, ChevronRight, Clock3 } from "lucide-react";
 import { fetchConversationKernelMemoryTimeline, type MemoryTimelineEvent } from "@/api/fullConsole";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
-import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const categories = [
@@ -114,17 +113,13 @@ export default function MemoryTimelineTab() {
                 </SelectContent>
               </Select>
             </div>
-            <span className="relative min-w-0 flex-[2] basis-56">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input
-                type="search"
-                className={CHROME_SEARCH_INPUT}
-                aria-label="搜索记忆流"
-                placeholder="搜索内容、来源或用户 QQ"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </span>
+            <AiSearchInput
+              className="min-w-0 flex-[2] basis-56"
+              aria-label="搜索记忆流"
+              placeholder="搜索内容、来源或用户 QQ"
+              value={query}
+              onValueChange={setQuery}
+            />
             <span className="text-xs text-muted-foreground">
               {list.isFetching ? "正在读取…" : list.isError ? "暂时无法读取" : `显示 ${items.length} 条`}
             </span>

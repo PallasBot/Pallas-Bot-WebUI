@@ -634,10 +634,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       {panels ? (
         <div className="ai-memory-panel-heading">
 
-          <nav aria-label={maintenanceSection ? "维护工具" : "图谱分区"} className="seg-tabs--routes ai-growth-tabs ai-memory-panel-links">
+          <nav aria-label={maintenanceSection ? "维护工具" : "图谱分区"} className="seg-tabs--routes ui-tabs-list--compact seg-tabs--inset ai-growth-tabs ai-memory-panel-links">
             {panels.map(({ id, label }) => (
               <Link key={id} to={panelHref(id)} aria-current={id === activePanel ? "page" : undefined}
-                className="console-route-link inline-flex min-h-8 items-center px-3 text-sm font-medium">{label}</Link>
+                className="console-route-link inline-flex items-center px-2.5 text-sm font-medium">{label}</Link>
             ))}
           </nav>
           <Link to={memorySettingsLink(location.search, maintenanceSection ? "retrieve" : "graph")}
@@ -652,8 +652,9 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardHeader>
               <CardTitle className="text-base">当前范围</CardTitle>
               <CardDescription>
-                {group == null ? "条目按全部群聊及全局记忆统计，图谱仅统计全局" : `群 ${group}`}
-                记忆条目最多统计最近 200 条
+                {group == null
+                  ? "条目按全部群聊及全局记忆统计，图谱仅统计全局；条目最多统计最近 200 条"
+                  : `当前群 ${group} · 条目最多统计最近 200 条`}
               </CardDescription>
             </CardHeader>
             <CardContent>

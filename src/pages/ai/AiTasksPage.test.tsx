@@ -244,6 +244,22 @@ it("keeps the current scoped rows read only when a background refresh fails", as
   expect(screen.queryByRole("button", { name: "新建提醒" })).toBeNull();
 });
 
+it("blocks reminder submission when an open draft loses its verified task scope", async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderPage(undefined, client);
+  await user.click(await screen.findByRole("button", { name: "新建提醒" }));
+  await user.type(screen.getByLabelText("用户 QQ"), "20001");
+  await user.type(screen.getByLabelText("提醒内容"), "草稿保留");
+  api.fetchAgentTasks.mockRejectedValueOnce(new Error("network failure"));
+  await act(async () => { await client.refetchQueries({ queryKey: ["agent-tasks"] }); });
+
+  expect(await screen.findByText("任务列表刷新失败，恢复连接后可继续创建")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "创建提醒" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByLabelText("提醒内容") as HTMLTextAreaElement).value).toBe("草稿保留");
+  expect(api.createAgentReminder).not.toHaveBeenCalled();
+});
+
 it("shows and copies the task id needed to query task.status", async () => {
   const user = userEvent.setup();
   renderPage();

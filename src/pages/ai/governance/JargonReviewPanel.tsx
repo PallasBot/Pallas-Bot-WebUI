@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CircleCheck, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Ban, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   createJargonEntry,
   deleteJargonEntry,
@@ -10,6 +10,7 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import type { JargonCreateBody, JargonEntry, JargonEvidence, JargonStatus, JargonUpdateBody } from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
@@ -330,17 +331,13 @@ export default function JargonReviewPanel() {
               listClassName="ai-growth-tabs"
               className="min-w-0"
             />
-            <div className="relative min-w-0 flex-1 sm:max-w-sm">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder="搜索词条或释义"
-                aria-label="搜索黑话词条"
-                className="pl-8"
-              />
-            </div>
+            <AiSearchInput
+              className="min-w-0 flex-1 sm:max-w-sm"
+              value={search}
+              onValueChange={setSearch}
+              placeholder="搜索词条或释义"
+              aria-label="搜索黑话词条"
+            />
           </div>
           {entriesQuery.data ? <p className="text-xs text-muted-foreground" role="status">
             {entriesQuery.isFetching ? "正在刷新词条…" : `显示 ${entries.length} 条`}

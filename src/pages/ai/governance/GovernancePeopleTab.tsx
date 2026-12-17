@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
-import { Heart, PenLine, Plus, Search, SlidersHorizontal, Trash2 } from "lucide-react";
+import { Heart, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
 import { fetchAgentPersonFacts, forgetAgentPersonFact, saveAgentPersonFact } from "@/api/agentPlatformApi";
 import {
   fetchConversationKernelRelationshipNotes,
@@ -12,8 +12,8 @@ import {
 import { fetchFriendList } from "@/api/console";
 import type { ConversationKernelRelationshipNote } from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 import StateBlock from "@/components/StateBlock";
-import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
@@ -308,22 +308,14 @@ function PeopleForScope() {
             <span>
               偏好、关系备注与好感度独立维护，仅当前群生效
             </span>
-            <span className="relative max-w-xs">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <Input
-                type="search"
-                className={CHROME_SEARCH_INPUT}
-                placeholder="搜索人物档案…"
-                aria-label="搜索人物档案"
-                autoComplete="off"
-                value={profileSearch}
-                onChange={(e) => setProfileSearch(e.target.value)}
-              />
-            </span>
+            <AiSearchInput
+              className="max-w-xs"
+              placeholder="搜索人物档案…"
+              aria-label="搜索人物档案"
+              autoComplete="off"
+              value={profileSearch}
+              onValueChange={setProfileSearch}
+            />
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
