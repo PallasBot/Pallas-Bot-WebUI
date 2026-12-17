@@ -61,6 +61,9 @@
   --danger: #f87171;
   --danger-foreground: #141416;
   /* 圆角约 10px 基准；胶囊仅 Switch/Chip（--radius-pill） */
+  /* Shared outer height for a page-level action row. In-card controls may opt into compact. */
+  --console-row-height: 40px;
+  --console-compact-row-height: 36px;
   --radius-lg: 12px;
   --radius-md: 10px;
   --radius-sm: 8px;

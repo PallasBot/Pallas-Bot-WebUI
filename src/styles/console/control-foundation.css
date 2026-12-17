@@ -182,8 +182,8 @@ html :where(
 /* GS density: 40px at page level, 36px in control rows, independent of font zoom tokens.
    A symmetric inset keeps the fill aligned at both ends and through wrap/reflow. */
 :root {
-  --tab-rail-default: 40px;
-  --tab-rail-compact: 36px;
+  --tab-rail-default: var(--console-row-height, 40px);
+  --tab-rail-compact: var(--console-compact-row-height, 36px);
   --tab-rail-inset: 1px;
   --tab-rail-edge: 1px;
   --tab-rail-radius: min(8px, var(--radius-control, 8px));
@@ -281,4 +281,29 @@ html[data-layout="hub"][data-surface] .seg-tabs--routes > a[aria-current]:focus-
 /* Keep the drawer's existing 44px touch target. */
 .shell-mobile-nav__panel .shell__workspace-switch > a {
   min-height: 44px;
+}
+
+/* Only action rows opt in: cards and multi-line form fields keep their own sizing. */
+.console-control-row {
+  --console-row-control-height: var(--console-row-height, 40px);
+}
+.console-control-row--compact {
+  --console-row-control-height: var(--console-compact-row-height, 36px);
+}
+.console-control-row :is(.ui-tabs-list:not(.ui-tabs-list--grouped), .seg-tabs--routes) {
+  --tab-rail-size: var(--console-row-control-height);
+}
+
+html[data-layout="hub"] :is(.console-control-row, .chrome-tools)
+  :is(button.console-action:not([role="tab"]), a.console-action, button[role="combobox"],
+      input.console-control:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), .btn, .ui-btn):not(.btn-refresh-action--embedded, [role="tab"]) {
+  box-sizing: border-box;
+  height: var(--console-row-control-height, var(--console-row-height, 40px)) !important;
+  min-height: var(--console-row-control-height, var(--console-row-height, 40px)) !important;
+}
+
+html[data-layout="hub"] :is(.console-control-row, .chrome-tools)
+  :is(.console-action[data-control-size="icon"], .btn-refresh-action--icon-only):not(.btn-refresh-action--embedded) {
+  width: var(--console-row-control-height, var(--console-row-height, 40px));
+  min-width: var(--console-row-control-height, var(--console-row-height, 40px));
 }

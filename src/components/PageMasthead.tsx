@@ -55,7 +55,7 @@ export default function PageMasthead({
         ) : null}
       </div>
       {actions ? (
-        <div className="page-masthead__actions flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">{actions}</div>
+        <div className="page-masthead__actions console-control-row flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">{actions}</div>
       ) : null}
     </header>
   );

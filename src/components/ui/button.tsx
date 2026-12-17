@@ -76,13 +76,14 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     // asChild 时 Slot 只接受单一 React 元素子节点；勿再塞 null/图标旁路
     if (asChild) {
       return (
-        <Slot className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props}>
+        <Slot data-control-size={size ?? "default"} className={cn(buttonVariants({ variant, size, className }))} ref={ref} {...props}>
           {children}
         </Slot>
       );
     }
     return (
       <button
+        data-control-size={size ?? "default"}
         className={cn(buttonVariants({ variant, size, className }), choice && "console-control-choice", withIcon && "group")}
         ref={ref}
         {...props}

@@ -140,7 +140,7 @@ export default function PluginConfigDialog({
             </button>
           ) : status.saveDirty ? "有未保存的修改" : status.hasData && !status.feedback ? "没有未保存的修改" : null}
         </div>
-        <div className="plugin-config-dialog__save-actions">
+        <div className="plugin-config-dialog__save-actions console-control-row console-control-row--compact">
           {status.supportsConfigCheck ? (
             <Button
               type="button"
@@ -212,7 +212,7 @@ export default function PluginConfigDialog({
                 </p>
               </DialogDescription>
             </div>
-            <div className="plugin-config-dialog__heading-actions">
+            <div className="plugin-config-dialog__heading-actions console-control-row">
               {showPicker && pluginChoices && onSwitchPlugin ? (
                 <PluginConfigPicker
                   currentId={pluginName}

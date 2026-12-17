@@ -944,10 +944,10 @@ html[data-layout="hub"][data-theme="light"] .plugins-page__search-input .inp {
 .chrome-tools {
   margin: 0 0 var(--console-chrome-tools-gap, var(--hub-page-gap, 18px));
   overflow: visible;
-  /* 紧凑工具条控件；TabsList 与输入同高，勿用 h-10 撑高整行 */
-  --chrome-field-h: 32px;
-  --chrome-ctrl-h: 32px;
-  --chrome-tabs-h: var(--tab-rail-compact, 36px);
+  /* Allow a compact card to use a different row size, but all peers in that row stay aligned. */
+  --chrome-field-h: var(--console-row-control-height, var(--console-row-height));
+  --chrome-ctrl-h: var(--chrome-field-h);
+  --chrome-tabs-h: var(--chrome-field-h);
   /* 行内主组间距 / 组内簇距（ChromeField、trailing、middle） */
   padding: 0.5rem 0.75rem;
   gap: 0.5rem;
@@ -1587,16 +1587,16 @@ html[data-layout="hub"] .console-hub-page__chrome-tools button[class*="inline-fl
   .console-hub-page__chrome-search .console-hub-page__search-input .inp,
   .console-hub-page__chrome-search .inp,
   .console-hub-page__chrome-search .console-hub-page__search-input {
-    height: 30px;
-    min-height: 30px;
+    height: var(--chrome-field-h, var(--console-row-height));
+    min-height: var(--chrome-field-h, var(--console-row-height));
   }
 
   .console-hub-page__chrome-sel {
     flex: 0 0 auto;
     min-width: 0;
     max-width: none;
-    height: 30px !important;
-    min-height: 30px !important;
+    height: var(--chrome-field-h, var(--console-row-height)) !important;
+    min-height: var(--chrome-field-h, var(--console-row-height)) !important;
   }
 
   .console-hub-page__chrome-actions {
@@ -1606,8 +1606,8 @@ html[data-layout="hub"] .console-hub-page__chrome-tools button[class*="inline-fl
 
   .console-hub-page__chrome-actions > .btn,
   .console-hub-page__chrome-actions > button {
-    height: 30px;
-    min-height: 30px;
+    height: var(--chrome-field-h, var(--console-row-height));
+    min-height: var(--chrome-field-h, var(--console-row-height));
   }
 
   .console-hub-page__chrome-toggle {
