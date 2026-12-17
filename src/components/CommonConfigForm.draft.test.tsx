@@ -313,4 +313,14 @@ it("does not overwrite newer configuration with stale raw TOML", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("配置已在其他表单修改");
   expect(api.putCommonConfigRaw).not.toHaveBeenCalled();
   expect(raw.value).toBe("my_draft = true");
+  await user.click(screen.getByRole("button", { name: "重新读取" }));
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "取消" }));
+  expect(raw.value).toBe("my_draft = true");
+  await user.click(screen.getByRole("button", { name: "重新读取" }));
+  const dialog = await screen.findByRole("alertdialog");
+  const confirm = Array.from(dialog.querySelectorAll("button")).find((button) => button.textContent === "重新读取")!;
+  await user.click(confirm);
+  await waitFor(() => expect(raw.value).toBe(serverRaw));
+  expect(api.putCommonConfigRaw).not.toHaveBeenCalled();
 });
