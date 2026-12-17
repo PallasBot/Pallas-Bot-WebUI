@@ -7,6 +7,7 @@ import { axiosErrorDetail } from "@/api/http";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { fetchStickerLabelItems, fetchStickerLabelPreview, type StickerLabelFilter, type StickerLabelItem } from "@/api/stickerLabels";
 import StateBlock from "@/components/StateBlock";
+import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -186,20 +187,18 @@ export default function StickerLabelGallery() {
       </CardHeader>
       <CardContent className="space-y-3">
         {!oldBot ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1" role="group" aria-label="表情标签筛选">
-              {FILTERS.map(({ value, label }) => (
-                <Button key={value} size="sm" variant={filter === value ? "default" : "ghost"}
-                  aria-pressed={filter === value} onClick={() => { setFilter(value); setPage(0); }}>
-                  {label}
-                </Button>
-              ))}
-            </div>
+          <div className="console-control-row console-control-row--compact flex flex-wrap items-center justify-between gap-2">
+            <SegTabs ariaLabel="表情标签筛选" tone="inset" size="toolbar" value={filter}
+              className="max-w-full"
+              listClassName="max-w-full"
+              options={FILTERS}
+              onValueChange={(value) => { setFilter(value as StickerLabelFilter); setPage(0); }}
+            />
             <form className="flex w-full min-w-0 gap-2 sm:w-auto" onSubmit={(event) => {
               event.preventDefault(); setTerm(input.trim()); setPage(0);
             }}>
               <Input aria-label="搜索表情标签" placeholder="搜描述或标签" maxLength={80} value={input}
-                className="h-8 min-w-0 sm:w-44" onChange={(event) => setInput(event.target.value)} />
+                className="h-9 min-w-0 sm:w-44" onChange={(event) => setInput(event.target.value)} />
               <Button type="submit" size="sm" variant="outline" icon={Search}>搜索</Button>
             </form>
           </div>

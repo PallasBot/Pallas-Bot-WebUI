@@ -49,7 +49,12 @@ it("sends only supported filters and resets pagination when searching", async ()
   await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
     { status: "sticker", q: "", limit: 12, offset: 12 }, expect.anything(),
   ));
-  await user.click(screen.getByRole("button", { name: "待复核" }));
+  const filters = screen.getByRole("tablist", { name: "表情标签筛选" });
+  expect(filters.classList.contains("seg-tabs--inset")).toBe(true);
+  expect(within(filters).getByRole("tab", { name: "表情", selected: true })).toBeTruthy();
+  const review = within(filters).getByRole("tab", { name: "待复核" });
+  await user.click(review);
+  expect(review.getAttribute("aria-selected")).toBe("true");
   await user.type(screen.getByRole("textbox", { name: "搜索表情标签" }), "赞同");
   await user.click(screen.getByRole("button", { name: "搜索" }));
   await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
@@ -68,4 +73,16 @@ it("clears only the chosen label after confirmation, without deleting an image",
   await waitFor(() => expect(api.manage).toHaveBeenCalledExactlyOnceWith({
     action: "clear", contentHash: item.content_hash,
   }));
+});
+
+
+it("supports keyboard operation of the shared compact filter tabs", async () => {
+  const user = setup();
+  const selected = await screen.findByRole("tab", { name: "表情", selected: true });
+  selected.focus();
+  await user.keyboard("{ArrowLeft}");
+  expect(screen.getByRole("tab", { name: "待复核", selected: true })).toBeTruthy();
+  await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
+    { status: "review", q: "", limit: 12, offset: 0 }, expect.anything(),
+  ));
 });
