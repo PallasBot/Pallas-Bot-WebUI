@@ -23,12 +23,15 @@ type Props = {
   reminderError: string;
   submitDisabled: boolean;
   submitDisabledReason?: string;
+  retryRefresh?: () => void;
+  refreshing: boolean;
 };
 
 export default function AiReminderEditor({
   reminderOpen, setReminderOpen, pending, submitReminder, scopeBot, scopeGroup,
   reminderUserId, setReminderUserId, reminderText, setReminderText,
   reminderRunAt, setReminderRunAt, reminderMin, reminderMax, reminderError, submitDisabled, submitDisabledReason,
+  retryRefresh, refreshing,
 }: Props) {
   return (
       <AlertDialog
@@ -87,6 +90,11 @@ export default function AiReminderEditor({
             </div>
             {reminderError ? <p className="alert alert--err" role="alert">{reminderError}</p> : null}
             {submitDisabledReason ? <p className="text-xs text-muted-foreground" role="status">{submitDisabledReason}</p> : null}
+            {retryRefresh ? (
+              <Button type="button" size="sm" variant="outline" disabled={refreshing || pending} onClick={retryRefresh}>
+                {refreshing ? "刷新中…" : "重试刷新"}
+              </Button>
+            ) : null}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={pending}>取消</AlertDialogCancel>
               <Button type="submit" disabled={pending || submitDisabled}>

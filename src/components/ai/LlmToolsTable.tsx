@@ -90,7 +90,7 @@ function asTool(row: Record<string, unknown> | LlmToolCatalogItem): LlmToolCatal
 
 function ToolStatus({ row }: { row: LlmToolCatalogItem }) {
   return row.eligible ? (
-    <span className="font-medium text-emerald-700 dark:text-emerald-400">可调用</span>
+    <span className="font-medium text-[var(--success)]">可调用</span>
   ) : (
     <span className="text-amber-700 dark:text-amber-400">{labelOf(DISABLED_REASON_LABEL, row.disabled_reason || undefined, "不可用")}</span>
   );

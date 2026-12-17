@@ -549,7 +549,7 @@ export default function AiTasksPage() {
                         </div>
                         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                           <span className="inline-flex items-center gap-1.5 font-medium">
-                            <span aria-hidden="true" className={`size-1.5 rounded-full ${status === "failed" ? "bg-destructive" : status === "running" ? "bg-sky-500" : status === "done" ? "bg-emerald-500" : "bg-muted-foreground/55"}`} />
+                            <span aria-hidden="true" className={`size-1.5 rounded-full ${status === "failed" ? "bg-destructive" : status === "running" ? "bg-primary" : status === "done" ? "bg-[var(--success)]" : "bg-muted-foreground/55"}`} />
                             {taskStatusLabel(status)}
                           </span>
                           <span>{taskNameLabel(String(item.name || ""))}</span>
@@ -704,6 +704,8 @@ export default function AiTasksPage() {
         reminderRunAt={reminderRunAt} setReminderRunAt={setReminderRunAt}
         reminderMin={reminderMin} reminderMax={reminderMax} reminderError={reminderError}
         submitDisabled={!canCreateReminder}
+        refreshing={tasksQuery.isFetching}
+        retryRefresh={tasksQuery.isRefetchError ? () => void tasksQuery.refetch() : undefined}
         submitDisabledReason={!canCreateReminder
           ? tasksQuery.isRefetchError
             ? "任务列表刷新失败，恢复连接后可继续创建"

@@ -35,7 +35,7 @@ const AiSearchInput = forwardRef<HTMLInputElement, Props>(function AiSearchInput
         className={cn("pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden", inputClassName)}
         onChange={(event) => onValueChange(event.target.value)}
       />
-      {value ? (
+      {value && !props.disabled && !props.readOnly ? (
         <button
           type="button"
           aria-label={clearLabel ?? "清除搜索"}

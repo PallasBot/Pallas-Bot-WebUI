@@ -189,7 +189,7 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
                   <DrawBreakdownTable
                     title="按服务商"
                     rows={rangeImageProviderRows}
-                    emptyText="暂无服务商 数据"
+                    emptyText="暂无服务商数据"
                   />
                   <DrawBreakdownTable
                     title="按模型"

@@ -307,7 +307,7 @@ html :where(
   border-radius: var(--tab-rail-radius);
 }
 
-.ui-tabs-list:not(.ui-tabs-list--grouped) {
+.ui-tabs-list:not(.ui-tabs-list--grouped, .seg-tabs--routes) {
   border: var(--tab-rail-edge) solid transparent;
   background: var(--bg-muted, var(--bg-elev));
 }

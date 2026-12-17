@@ -256,6 +256,8 @@ it("blocks reminder submission when an open draft loses its verified task scope"
 
   expect(await screen.findByText("任务列表刷新失败，恢复连接后可继续创建")).toBeTruthy();
   expect((screen.getByRole("button", { name: "创建提醒" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "重试刷新" }));
+  await waitFor(() => expect((screen.getByRole("button", { name: "创建提醒" }) as HTMLButtonElement).disabled).toBe(false));
   expect((screen.getByLabelText("提醒内容") as HTMLTextAreaElement).value).toBe("草稿保留");
   expect(api.createAgentReminder).not.toHaveBeenCalled();
 });

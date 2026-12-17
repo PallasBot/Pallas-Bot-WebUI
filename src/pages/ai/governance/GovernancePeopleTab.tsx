@@ -304,10 +304,8 @@ function PeopleForScope() {
               </Link>
             </Button>
           </div>
-          <CardDescription className="flex flex-col gap-2">
-            <span>
-              偏好、关系备注与好感度独立维护，仅当前群生效
-            </span>
+          <div className="flex flex-col gap-2">
+            <CardDescription>偏好、关系备注与好感度独立维护，仅当前群生效</CardDescription>
             <AiSearchInput
               className="max-w-xs"
               placeholder="搜索人物档案…"
@@ -316,7 +314,7 @@ function PeopleForScope() {
               value={profileSearch}
               onValueChange={setProfileSearch}
             />
-          </CardDescription>
+          </div>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">

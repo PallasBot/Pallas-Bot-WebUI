@@ -4,6 +4,7 @@ import { ChevronDown, ChevronRight, Clock3 } from "lucide-react";
 import { fetchConversationKernelMemoryTimeline, type MemoryTimelineEvent } from "@/api/fullConsole";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiSearchInput from "@/components/ai/AiSearchInput";
+import { formatTs, relativeTimeAgo } from "./memoryRecordPresentation";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -52,15 +53,6 @@ const sourceLabels: Record<string, string> = {
   auto: "自动更新",
   summary: "会话回顾",
 };
-
-function formatTime(ts: number): string {
-  if (!ts) return "—";
-  try {
-    return new Date(ts * 1000).toLocaleString();
-  } catch {
-    return String(ts);
-  }
-}
 
 function sourceLabel(value: unknown): string {
   const key = String(value || "");
@@ -160,7 +152,7 @@ function TimelineItem({ item, open, onToggle }: { item: MemoryTimelineEvent; ope
             <Badge variant="secondary">{categoryLabels[item.category] || item.category}</Badge>
             <Badge variant="outline">{actionLabels[item.action] || item.action}</Badge>
             {item.group_id ? <span className="text-xs text-muted-foreground">群 {item.group_id}</span> : <span className="text-xs text-muted-foreground">全部范围</span>}
-            <span className="text-xs text-muted-foreground" title={formatTime(item.time)}>{formatTime(item.time)}</span>
+            <span className="text-xs text-muted-foreground" title={formatTs(item.time)}>{relativeTimeAgo(item.time) || "—"}</span>
           </span>
           <span className="block break-words font-medium">{item.title || item.summary}</span>
         </span>
@@ -188,7 +180,7 @@ function TimelineItem({ item, open, onToggle }: { item: MemoryTimelineEvent; ope
               <div className="font-medium text-foreground">发言证据</div>
               {(evidence as Array<Record<string, unknown>>).map((row, index) => (
                 <blockquote className="border-l-2 pl-2" key={index}>
-                  {String(row.user || "")} · {formatTime(Number(row.time || 0))}：{String(row.text || "")}
+                  {String(row.user || "")} · {formatTs(Number(row.time || 0))}：{String(row.text || "")}
                 </blockquote>
               ))}
             </div>

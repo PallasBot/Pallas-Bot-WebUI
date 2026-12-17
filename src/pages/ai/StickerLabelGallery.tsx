@@ -189,7 +189,8 @@ export default function StickerLabelGallery() {
       <CardHeader>
         <div className="flex items-center justify-between gap-2">
           <CardTitle className="text-base">识别结果</CardTitle>
-          <Button size="sm" variant="outline" icon={RefreshCw} disabled={list.isFetching} onClick={() => void list.refetch()}>刷新图库</Button>
+          <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" iconBusy={list.isFetching}
+            disabled={list.isFetching} onClick={() => void list.refetch()}>刷新图库</Button>
         </div>
         <CardDescription>未缓存原图的记录仅显示标签</CardDescription>
       </CardHeader>

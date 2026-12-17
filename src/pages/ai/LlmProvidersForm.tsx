@@ -1610,9 +1610,6 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
   }
 
   const statusPending = workspaceNavigation && editIndex !== null && draft.enabled !== doc.providers[editIndex]?.enabled;
-  const providersFileName = doc.providers_file
-    ? doc.providers_file.replace(/\\/g, "/").split("/").pop() || doc.providers_file
-    : "";
 
   return (
     <div className="console-panel-stack">
@@ -1837,11 +1834,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                             <DropdownMenuContent align="end">
                               {doc.providers_file ? (
                                 <>
-                                  <DropdownMenuLabel
-                                    className="max-w-64 truncate font-normal text-muted-foreground"
-                                    title={doc.providers_file}
-                                  >
-                                    配置文件 · <span className="font-mono text-[11px]">{providersFileName || "llm_providers.json"}</span>
+                                  <DropdownMenuLabel className="max-w-64 whitespace-normal font-normal text-muted-foreground">
+                                    配置文件
+                                    <code className="block select-text break-all text-xs">{doc.providers_file}</code>
                                   </DropdownMenuLabel>
                                   <DropdownMenuSeparator />
                                 </>

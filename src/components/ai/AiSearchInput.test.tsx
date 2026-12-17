@@ -7,6 +7,11 @@ import AiSearchInput from "./AiSearchInput";
 
 afterEach(cleanup);
 
+it.each([{ disabled: true }, { readOnly: true }])("hides clear for %o", props => {
+  render(<AiSearchInput {...props} value="deep" onValueChange={() => {}} />);
+  expect(screen.queryByRole("button", { name: "清除搜索" })).toBeNull();
+});
+
 function ControlledSearch() {
   const [value, setValue] = useState("deep");
   return <AiSearchInput aria-label="搜索模型" placeholder="搜索模型" value={value} onValueChange={setValue} />;
