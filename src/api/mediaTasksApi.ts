@@ -28,12 +28,17 @@ export type MediaTaskRow = {
   queue_wait_ms?: number | null;
   task_runtime_ms?: number | null;
   duration_ms?: number | null;
+  callback_wait_ms?: number | null;
+  delivery_ms?: number | null;
 };
 
 export type MediaTaskListResult = {
   scope: { bot_id: number | null; group_id: number | null };
   capability?: MediaTaskCapability | null;
   state: MediaTaskStateFilter;
+  submitted_from?: number | null;
+  submitted_to?: number | null;
+  q?: string | null;
   counts: Record<string, number>;
   total: number;
   count: number;
@@ -55,6 +60,9 @@ export async function fetchMediaTasks(params?: {
   groupId?: number | null;
   capability?: MediaTaskCapability | null;
   state?: MediaTaskStateFilter;
+  submittedFrom?: number;
+  submittedTo?: number;
+  q?: string;
   offset?: number;
   limit?: number;
 }) {
@@ -65,6 +73,9 @@ export async function fetchMediaTasks(params?: {
         group_id: params?.groupId ?? undefined,
         capability: params?.capability ?? undefined,
         state: params?.state ?? "all",
+        submitted_from: params?.submittedFrom,
+        submitted_to: params?.submittedTo,
+        q: params?.q,
         offset: params?.offset ?? 0,
         limit: params?.limit ?? 20,
       },

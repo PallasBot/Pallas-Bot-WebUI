@@ -6549,6 +6549,12 @@ export interface components {
             capability?: string | null;
             /** State */
             state: string;
+            /** Submitted From */
+            submitted_from?: number | null;
+            /** Submitted To */
+            submitted_to?: number | null;
+            /** Q */
+            q?: string | null;
             /** Counts */
             counts: {
                 [key: string]: number;
@@ -6602,6 +6608,10 @@ export interface components {
             task_runtime_ms?: number | null;
             /** Duration Ms */
             duration_ms?: number | null;
+            /** Callback Wait Ms */
+            callback_wait_ms?: number | null;
+            /** Delivery Ms */
+            delivery_ms?: number | null;
         } & {
             [key: string]: unknown;
         };
@@ -20460,6 +20470,9 @@ export interface operations {
                 group_id?: number | null;
                 capability?: ("sing" | "tts" | "play" | "request" | "draw") | null;
                 state?: "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout";
+                submitted_from?: number | null;
+                submitted_to?: number | null;
+                q?: string | null;
                 offset?: number;
                 limit?: number;
                 token?: string | null;

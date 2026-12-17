@@ -16,6 +16,7 @@ import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 export default function MediaPage() {
   const [params, setParams] = useSearchParams();
   const activePanel = normalizeMediaPanel(params.get("panel") || "");
+  const capability = ({ sing: "sing", tts: "tts", draw: "draw", ncm: "request" } as Record<string, string>)[activePanel];
   const navItems = MEDIA_PANEL_ITEMS.map(({ id, label, icon }) => {
     const next = new URLSearchParams(params);
     next.set("panel", id);
@@ -42,7 +43,7 @@ export default function MediaPage() {
             <AiConfigPageActions
               trailing={(
                 <Button asChild variant="outline">
-                  <Link to="/ai/tasks?tab=media">
+                  <Link to={`/ai/tasks?tab=media${capability ? `&capability=${capability}` : ""}`}>
                     <ListTodo className="size-4" aria-hidden />
                     媒体任务
                   </Link>

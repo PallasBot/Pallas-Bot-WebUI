@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { axiosErrorDetail } from "@/api/http";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, ListFilter, ListTodo, Layers } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Calendar, Copy, ListFilter, ListTodo, Layers, Search, ScrollText } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   fetchMediaTasks,
+  fetchMediaTaskDetail,
   type MediaTaskCapability,
   type MediaTaskRow,
   type MediaTaskStateFilter,
@@ -22,6 +23,7 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ChromeField from "@/components/ChromeField";
+import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
@@ -182,6 +184,14 @@ function failureLabel(task: MediaTaskRow): string {
   return error || "任务失败";
 }
 
+function isMissingRoute(error: unknown) {
+  return isAxiosError(error) && error.response?.status === 404;
+}
+
+function retryDelay(failureCount: number) {
+  return Math.min(60_000, 5_000 * 2 ** Math.min(failureCount, 4));
+}
+
 function latestProgress(task: MediaTaskRow): string | null {
   if (task.state !== "submitted") return null;
   const stage = task.stages?.at(-1);
@@ -208,48 +218,74 @@ export default function AiMediaTasksPanel() {
   const scopeBot = parseScopeBotId(botId);
   const scopeGroup = parseScopeGroupId(groupId);
   const scopeIsValid = (!botId.trim() || scopeBot != null) && (!groupId.trim() || scopeGroup != null);
-  const [stateFilter, setStateFilter] = useState<MediaTaskStateFilter>("all");
-  const [capabilityFilter, setCapabilityFilter] = useState<MediaTaskCapability | "all">(() =>
-    normalizeCapability(params.get("capability")),
-  );
+  const stateParam = params.get("state");
+  const stateFilter = STATE_OPTIONS.some(item => item.value === stateParam) ? stateParam as MediaTaskStateFilter : "all";
+  const capabilityFilter = normalizeCapability(params.get("capability"));
+  const period = ["today", "yesterday", "7days", "14days"].includes(params.get("period") || "") ? params.get("period")! : "all";
+  const search = (params.get("q") || "").slice(0, 128);
+  const selectedId = params.get("request") || "";
+  const [debouncedSearch, setDebouncedSearch] = useState(search.trim());
   const [offset, setOffset] = useState(0);
-  const [selectedId, setSelectedId] = useState("");
   const [copiedId, setCopiedId] = useState("");
   const backButton = useRef<HTMLButtonElement>(null);
   useRegisterAiObservationChrome({ middle: null });
 
-  useEffect(() => {
-    setOffset(0);
-    setSelectedId("");
-  }, [botId, groupId]);
+  function updateParams(changes: Record<string, string>) {
+    setParams(prev => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(changes)) {
+        if (value && (key === "q" || key === "request" || value !== "all")) next.set(key, value);
+        else next.delete(key);
+      }
+      return next;
+    }, { replace: true });
+  }
+  function setSelectedId(value: string) { updateParams({ request: value }); }
 
   useEffect(() => {
-    setCapabilityFilter(normalizeCapability(params.get("capability")));
     setOffset(0);
-    setSelectedId("");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [params.get("capability")]);
+  }, [botId, groupId, stateFilter, capabilityFilter, period, debouncedSearch]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
   useEffect(() => {
     if (selectedId) backButton.current?.focus();
   }, [selectedId]);
 
+  const todayKey = new Date().toDateString();
+  const selectedRange = useMemo(() => {
+    if (period === "all") return {};
+    const start = new Date();
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    if (period !== "yesterday") end.setDate(end.getDate() + 1);
+    if (period === "yesterday") start.setDate(start.getDate() - 1);
+    else if (period === "7days") start.setDate(start.getDate() - 6);
+    else if (period === "14days") start.setDate(start.getDate() - 13);
+    return { submittedFrom: start.getTime() / 1000, submittedTo: end.getTime() / 1000 };
+  }, [period, todayKey]);
   const tasksQuery = useQuery({
-    queryKey: ["media-tasks", scopeBot, scopeGroup, stateFilter, capabilityFilter, offset, TASKS_PER_PAGE],
+    queryKey: ["media-tasks", scopeBot, scopeGroup, stateFilter, capabilityFilter, period, selectedRange, debouncedSearch, offset, TASKS_PER_PAGE],
     queryFn: () =>
       fetchMediaTasks({
         botId: scopeBot,
         groupId: scopeGroup,
         capability: capabilityFilter === "all" ? undefined : capabilityFilter,
         state: stateFilter,
+        ...selectedRange,
+        ...(debouncedSearch ? { q: debouncedSearch } : {}),
         offset,
         limit: TASKS_PER_PAGE,
       }),
     enabled: scopeIsValid,
-    retry: (count, error) => !(isAxiosError(error) && error.response?.status === 404) && count < 2,
+    retry: (count, error) => !isMissingRoute(error) && count < 2,
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (query.state.error || !data) return false;
+      if (isMissingRoute(query.state.error)) return false;
+      if (query.state.error || !data) return retryDelay(query.state.fetchFailureCount);
       return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : 15000;
     },
   });
@@ -258,10 +294,31 @@ export default function AiMediaTasksPanel() {
   const scopeMismatch = Boolean(
     result && (result.scope.bot_id !== scopeBot || result.scope.group_id !== scopeGroup),
   );
-  const tasks = scopeMismatch ? [] : (result?.items || []);
-  const selected = selectedId ? tasks.find((item) => item.request_id === selectedId) : undefined;
-  const counts = scopeMismatch ? undefined : result?.counts;
-  const total = scopeMismatch ? 0 : result?.total ?? 0;
+  const filterMismatch = Boolean(result && (
+    (selectedRange.submittedFrom != null && result.submitted_from !== selectedRange.submittedFrom)
+    || (selectedRange.submittedTo != null && result.submitted_to !== selectedRange.submittedTo)
+    || (debouncedSearch && result.q !== debouncedSearch)
+  ));
+  const tasks = scopeMismatch || filterMismatch ? [] : (result?.items || []);
+  const listSelected = selectedId ? tasks.find((item) => item.request_id === selectedId) : undefined;
+  const detailQuery = useQuery({
+    queryKey: ["media-tasks", "detail", scopeBot, scopeGroup, selectedId],
+    queryFn: () => fetchMediaTaskDetail(selectedId, { botId: scopeBot, groupId: scopeGroup }),
+    enabled: scopeIsValid && !scopeMismatch && !filterMismatch && !!selectedId,
+    placeholderData: listSelected,
+    retry: (count, error) => !isMissingRoute(error) && count < 2,
+    refetchInterval: query => {
+      if (isMissingRoute(query.state.error)) return false;
+      if (query.state.error) return retryDelay(query.state.fetchFailureCount);
+      return query.state.data?.state === "submitted" ? 3000 : false;
+    },
+  });
+  const detail = detailQuery.data;
+  const detailMatchesScope = detail && detail.request_id === selectedId
+    && (scopeBot == null || detail.bot_id === scopeBot) && (scopeGroup == null || detail.group_id === scopeGroup);
+  const selected = detailMatchesScope && scopeIsValid && !scopeMismatch && !filterMismatch ? detail : listSelected;
+  const counts = scopeMismatch || filterMismatch ? undefined : result?.counts;
+  const total = scopeMismatch || filterMismatch ? 0 : result?.total ?? 0;
   const pageCount = result?.count ?? 0;
   const canGoNext = result != null && offset + pageCount < total;
   const scopeLabel = scopeIsValid
@@ -270,26 +327,14 @@ export default function AiMediaTasksPanel() {
       }`
     : "筛选范围无效";
 
-  useEffect(() => {
-    if (selectedId && !selected && tasksQuery.isSuccess) setSelectedId("");
-  }, [selectedId, selected, tasksQuery.isSuccess]);
-
   function changeState(next: MediaTaskStateFilter) {
-    setStateFilter(next);
     setOffset(0);
-    setSelectedId("");
+    updateParams({ state: next, request: "" });
   }
 
   function changeCapability(next: MediaTaskCapability | "all") {
-    setCapabilityFilter(next);
     setOffset(0);
-    setSelectedId("");
-    setParams((prev) => {
-      const nextParams = new URLSearchParams(prev);
-      if (next === "all") nextParams.delete("capability");
-      else nextParams.set("capability", next);
-      return nextParams;
-    }, { replace: true });
+    updateParams({ capability: next, request: "" });
   }
 
   const detailEntriesList = useMemo(() => (selected ? detailEntries(selected) : []), [selected]);
@@ -305,7 +350,7 @@ export default function AiMediaTasksPanel() {
             <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
             </CardTitle>
-            {result && !scopeMismatch ? <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span> : null}
+            {result && !scopeMismatch && !filterMismatch ? <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span> : null}
           </div>
           <div className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <ChromeField label="媒体能力" icon={Layers} className="min-w-0">
@@ -328,12 +373,25 @@ export default function AiMediaTasksPanel() {
                 </SelectContent>
               </Select>
             </ChromeField>
+            <ChromeField label="提交时间" icon={Calendar} className="min-w-0">
+              <Select value={period} onValueChange={value => { setOffset(0); updateParams({ period: value, request: "" }); }}>
+                <SelectTrigger className="w-full sm:w-36" aria-label="提交时间"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {[[ "all", "全部时间" ], [ "today", "今日" ], [ "yesterday", "昨日" ], [ "7days", "近 7 天" ], [ "14days", "近 14 天" ]].map(([value,label]) =>
+                    <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </ChromeField>
+            <div className="relative min-w-0 sm:w-48">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+              <Input className="pl-8" value={search} maxLength={128} placeholder="搜索任务" aria-label="搜索任务"
+                onChange={event => updateParams({ q: event.target.value, request: "" })} />
+            </div>
           </div>
         </CardHeader>
         <CardContent className="space-y-3 p-3 sm:p-5">
-          <p className="text-xs text-muted-foreground">
-            最近媒体任务，自动刷新
-          </p>
+          {result && !scopeMismatch && tasksQuery.isFetching ? <p className="text-xs text-muted-foreground">正在刷新…</p> : null}
+          {filterMismatch ? <p className="alert alert--err" role="alert">当前 Bot 未确认时间或关键词筛选；同步更新后重试</p> : null}
           {scopeMismatch ? (
             <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误判，未展示媒体任务</p>
           ) : null}
@@ -344,7 +402,12 @@ export default function AiMediaTasksPanel() {
             isAxiosError(tasksQuery.error) && tasksQuery.error.response?.status === 404
               ? new Error("当前 Bot 尚不支持媒体任务接口；同步更新并重启 Bot 后重试")
               : new Error(axiosErrorDetail(tasksQuery.error) || "媒体任务暂不可用")}>
-            {tasks.length ? (
+            {selectedId && !selected ? (
+              <div className="space-y-2">
+                <Button size="sm" variant="outline" onClick={() => setSelectedId("")}>返回列表</Button>
+                <StateBlock loading={detailQuery.isFetching} error={detailQuery.error ? new Error("任务不存在或暂不可查看") : undefined} empty emptyText="当前范围没有该任务">{null}</StateBlock>
+              </div>
+            ) : tasks.length || selected ? (
               selected ? (
                 <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
                   <nav aria-label="切换媒体任务" className="hidden min-w-0 divide-y rounded-pallas-md border md:block">
@@ -368,11 +431,10 @@ export default function AiMediaTasksPanel() {
                   <div className="min-w-0 rounded-pallas-md border [overflow-wrap:anywhere]" role="region" aria-label="任务详情">
                     <div className="flex items-center justify-between gap-2 border-b p-3">
                       <h3 className="text-sm font-medium">任务详情</h3>
-                      <button ref={backButton} type="button" className="p-1 text-sm underline" onClick={() => setSelectedId("")}>
-                        返回列表
-                      </button>
+                      <Button ref={backButton} size="sm" variant="outline" onClick={() => setSelectedId("")}>返回列表</Button>
                     </div>
                     <div className="space-y-3 p-3">
+                      {detailQuery.isError ? <p role="status" className="text-xs text-muted-foreground">详情刷新失败，仍显示上次记录</p> : null}
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
                         <Badge variant={stateMeta(selected.state).variant}>{stateMeta(selected.state).label}</Badge>
@@ -397,6 +459,12 @@ export default function AiMediaTasksPanel() {
                         >
                           {copiedId === selected.request_id ? "已复制" : "复制 ID"}
                         </Button>
+                      </div>
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                        {formatDuration(selected.queue_wait_ms) ? <span>排队 {formatDuration(selected.queue_wait_ms)}</span> : null}
+                        {formatDuration(selected.callback_wait_ms) ? <span>提交至回调 {formatDuration(selected.callback_wait_ms)}</span> : null}
+                        {formatDuration(selected.delivery_ms) ? <span>回调至结束 {formatDuration(selected.delivery_ms)}</span> : null}
+                        <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
                       </div>
                       {selected.state === "failed" || selected.state === "cancelled" || selected.state === "timeout" ? (
                         <div className="rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
@@ -505,15 +573,15 @@ export default function AiMediaTasksPanel() {
               <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
                 {!scopeIsValid
                   ? "修正上方的 Bot QQ 或群号后可查看媒体任务"
-                  : scopeMismatch
-                    ? "任务范围尚未确认"
-                    : stateFilter !== "all" || capabilityFilter !== "all"
+                  : scopeMismatch || filterMismatch
+                    ? "任务筛选尚未确认"
+                    : stateFilter !== "all" || capabilityFilter !== "all" || period !== "all" || debouncedSearch !== ""
                       ? "当前筛选下没有媒体任务"
                       : "当前范围还没有媒体任务"}
               </p>
             )}
           </StateBlock>
-          {result && !scopeMismatch ? (
+          {result && !scopeMismatch && !filterMismatch ? (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>
                 {pageCount ? `第 ${offset + 1}–${offset + pageCount} 条` : "暂无记录"}，共 {total} 条

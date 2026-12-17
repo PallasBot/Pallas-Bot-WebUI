@@ -112,21 +112,22 @@ function formatLogSource(source: string): string {
 export default function LogsPage() {
   const { search } = useLocation();
   const diagnostic = useMemo(() => readLogDiagnostic(search), [search]);
-  return <LogsWorkspace key={diagnostic ? search : "all"} diagnostic={diagnostic} />;
+  const initialQuery = (new URLSearchParams(search).get("q") || "").slice(0, 128);
+  return <LogsWorkspace key={diagnostic || initialQuery ? search : "all"} diagnostic={diagnostic} initialQuery={initialQuery} />;
 }
 
-function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDiagnostic> }) {
+function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<typeof readLogDiagnostic>; initialQuery: string }) {
   const [err, setErr] = useState("");
   const [pageReady, setPageReady] = useState(false);
   const [loading, setLoading] = useState(false);
   const [scope, setScope] = useState<LogScope>("all");
-  const [logSource, setLogSource] = useState(diagnostic ? "all" : "hub");
+  const [logSource, setLogSource] = useState(diagnostic || initialQuery ? "all" : "hub");
   const [logSources, setLogSources] = useState<string[]>([]);
   const [n, setN] = useState(200);
   const [payload, setPayload] = useState<LogsData | null>(null);
   const [view, setView] = useState<"feed" | "raw">("feed");
-  const [q, setQ] = useState("");
-  const [enabledLevels, setEnabledLevels] = useState<Set<LogEntryLevel>>(() => loadLogsEnabledLevels());
+  const [q, setQ] = useState(initialQuery);
+  const [enabledLevels, setEnabledLevels] = useState<Set<LogEntryLevel>>(() => initialQuery ? new Set(LOG_ENTRY_LEVELS) : loadLogsEnabledLevels());
   const [liveEntries, setLiveEntries] = useState<LogEntry[]>([]);
   const [streamReconnectCount, setStreamReconnectCount] = useState(0);
   const [streamReconnecting, setStreamReconnecting] = useState(false);
@@ -308,7 +309,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
         if (!isCurrent()) return;
         setPayload(data);
         if (data.log_sources?.length) setLogSources(data.log_sources);
-        if (!diagnostic) logsSnapshotCache = { scope, logSource, n, payload: data };
+        if (!diagnostic && !initialQuery) logsSnapshotCache = { scope, logSource, n, payload: data };
       } catch (e) {
         if (isCurrent()) setErr(e instanceof Error ? e.message : String(e));
       } finally {
@@ -322,7 +323,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
         }
       }
     },
-    [diagnostic, logSource, n, scheduleEnterLogScroll, scope],
+    [diagnostic, initialQuery, logSource, n, scheduleEnterLogScroll, scope],
   );
 
   const loadRef = useRef(load);
@@ -438,7 +439,7 @@ function LogsWorkspace({ diagnostic }: { diagnostic: ReturnType<typeof readLogDi
 
   useEffect(() => {
     mountedRef.current = true;
-    if (!diagnostic && logsSnapshotCache) {
+    if (!diagnostic && !initialQuery && logsSnapshotCache) {
       setScope(logsSnapshotCache.scope);
       setLogSource(logsSnapshotCache.logSource);
       setN(logsSnapshotCache.n);

@@ -331,3 +331,17 @@ it("opens the error archive from the log actions toolbar and provides a return a
   await user.click(back);
   expect(await screen.findByRole("heading", { name: "运行日志" })).toBeTruthy();
 });
+
+it("opens a task-linked search in all log sources instead of showing unrelated rows", async () => {
+  api.fetchLogs.mockResolvedValue({
+    ...logs("all"),
+    entries: [
+      { id: 30, time: "2026-12-16T06:43:59Z", level: "info", scope: "work", message: "task req-media-123 finished" },
+      { id: 31, time: "2026-12-16T06:44:00Z", level: "info", scope: "hub", message: "another task finished" },
+    ],
+  });
+  render(<MemoryRouter initialEntries={["/logs?q=req-media-123"]}><LogsPage /></MemoryRouter>);
+  expect(await screen.findByRole("button", { name: /task req-media-123 finished/ })).toBeTruthy();
+  expect(screen.queryByText("another task finished")).toBeNull();
+  expect(api.fetchLogs.mock.calls.some(([, , source]) => source === undefined)).toBe(true);
+});
