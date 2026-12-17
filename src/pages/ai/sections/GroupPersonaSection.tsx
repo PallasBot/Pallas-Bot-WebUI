@@ -1,3 +1,4 @@
+import { useDraftProtection } from "@/components/DraftProtection";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpRight, RotateCcw, Save, Users } from "lucide-react";
@@ -50,10 +51,16 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
   const local = drafts[key];
   const draft = local ?? stored ?? { mode: "append", content: "" };
   const dirty = draft.mode !== (stored?.mode ?? "append") || draft.content !== (stored?.content ?? "");
+  useDraftProtection(Object.keys(drafts).length > 0);
   const usable = overridesQ.isSuccess;
   const canSave = ready && usable && dirty && (draft.mode === "disable" || !!draft.content.trim());
 
-  const setDraft = (value: PromptSectionOverride) => setDrafts((all) => ({ ...all, [key]: value }));
+  const setDraft = (value: PromptSectionOverride) => setDrafts((all) => {
+    const next = { ...all };
+    if (value.mode === (stored?.mode ?? "append") && value.content === (stored?.content ?? "")) delete next[key];
+    else next[key] = value;
+    return next;
+  });
   const clearDraft = (target: string) => setDrafts((all) => {
     const next = { ...all };
     delete next[target];

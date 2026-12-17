@@ -118,7 +118,7 @@ export default function AiLlmFieldPanel({
   showApplicationFeedback = false,
   onSaveState,
   navigationPanel,
-  saveOnlyChanged = false,
+  saveOnlyChanged = true,
   fieldGroups,
   fieldCopy,
   fieldGroupLayout = "rows",
@@ -306,8 +306,8 @@ export default function AiLlmFieldPanel({
       setBaseline(nextBaseline);
       await qc.invalidateQueries({ queryKey: ["common-config", "llm"] });
       await qc.invalidateQueries({ queryKey: ["common-config-raw", "llm"] });
-      await qc.invalidateQueries({ queryKey: ["llm-embedding-status"] });
-      await qc.invalidateQueries({ queryKey: ["llm-chat-budget-usage"] });
+      if (saveTarget === "memory") await qc.invalidateQueries({ queryKey: ["llm-embedding-status"] });
+      if (panelId === "budget") await qc.invalidateQueries({ queryKey: ["llm-chat-budget-usage"] });
     },
     onError: (e) => {
       const detail = axiosErrorDetail(e) || "保存失败";
@@ -429,7 +429,7 @@ export default function AiLlmFieldPanel({
         title={title}
         lead={lead}
         action={
-          masterKey ? (
+          masterKey && ready ? (
             <div className="flex items-center gap-2">
               {masterLabel ? <span className={showFieldsWhenMasterOff ? "max-w-16 text-xs text-muted-foreground sm:max-w-none" : "hidden text-xs text-muted-foreground sm:inline"}>{masterLabel}</span> : null}
               <Switch

@@ -276,3 +276,41 @@ it("does not let an older save response clear edits made while saving", async ()
   await screen.findByRole("button", { name: "保存" });
   expect((screen.getByRole("button", { name: "保存" }) as HTMLButtonElement).disabled).toBe(false);
 });
+
+it("saves only edited llm fields even when another field changed during the draft", async () => {
+  const user = userEvent.setup();
+  api.fetchCommonConfig.mockImplementation(async () => ({
+    fields: [
+      { name: "test_value", kind: "string", current: serverValue },
+      { name: "unrelated", kind: "string", current: "old" },
+    ],
+  }));
+  renderEditor();
+  const field = await screen.findByLabelText("test_value") as HTMLInputElement;
+  await user.clear(field);
+  await user.type(field, "my draft");
+  api.fetchCommonConfig.mockImplementation(async () => ({
+    fields: [
+      { name: "test_value", kind: "string", current: serverValue },
+      { name: "unrelated", kind: "string", current: "updated elsewhere" },
+    ],
+  }));
+  await user.click(screen.getByRole("button", { name: "refresh config" }));
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", { test_value: "my draft" }));
+});
+
+it("does not overwrite newer configuration with stale raw TOML", async () => {
+  const user = userEvent.setup();
+  renderEditor();
+  await user.click(screen.getByRole("button", { name: "toggle mode" }));
+  const raw = await screen.findByRole("textbox") as HTMLTextAreaElement;
+  await waitFor(() => expect(raw.value).toBe(serverRaw));
+  await user.clear(raw);
+  await user.type(raw, "my_draft = true");
+  serverRaw = "newer = true\n";
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("配置已在其他表单修改");
+  expect(api.putCommonConfigRaw).not.toHaveBeenCalled();
+  expect(raw.value).toBe("my_draft = true");
+});

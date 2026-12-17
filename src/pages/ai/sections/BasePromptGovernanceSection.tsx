@@ -1,3 +1,4 @@
+import { useDraftProtection } from "@/components/DraftProtection";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Globe2, History, RotateCcw, Save } from "lucide-react";
@@ -40,6 +41,7 @@ export default function BasePromptGovernanceSection() {
   const stored: Draft = { mode: data?.mode === "replace" ? "replace" : "append", text: data?.text ?? "" };
   const draft = local ?? stored;
   const dirty = draft.mode !== stored.mode || draft.text !== stored.text;
+  useDraftProtection(dirty);
   const active = data?.enabled ?? false;
   const versions = data?.versions ?? [];
 

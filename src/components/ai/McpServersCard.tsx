@@ -1,3 +1,4 @@
+import { useDraftProtection } from "@/components/DraftProtection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, Globe, Plus, Save, Terminal, Trash2 } from "lucide-react";
@@ -163,6 +164,8 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
     () => JSON.stringify({ servers, allowlist }) !== baseline,
     [servers, allowlist, baseline],
   );
+
+  useDraftProtection(Boolean(baseline) && dirty);
 
   const runtime = policy?.mcp;
   const runtimeConfigById = useMemo(

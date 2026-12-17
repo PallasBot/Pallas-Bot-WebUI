@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ListChecks, Search, Server, Shield } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
+import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import type { LlmToolCatalogData } from "@/api/console";
 import LlmToolsTable, { IntentPreviewBox } from "@/components/ai/LlmToolsTable";
 import McpServersCard from "@/components/ai/McpServersCard";
@@ -32,12 +33,16 @@ export default function AiToolsWorkspace({ data, loading, error }: {
   const initialTab: SectionKey = isSectionKey(requested) ? requested : "catalog";
   const [tab, setTab] = useState<SectionKey>(initialTab);
   const [hasOpenedMcp, setHasOpenedMcp] = useState(initialTab === "mcp");
+  const [policyDirty, setPolicyDirty] = useState(false);
+  const onPolicySaveState = useCallback<AiConfigSaveStateHandler>((state) => setPolicyDirty(Boolean(state?.dirty || state?.saving)), []);
+  const [visitedSearch, setVisitedSearch] = useState(initialTab === "search");
   const policy = data?.policy;
 
   useEffect(() => {
     if (!isSectionKey(requested)) return;
     setTab(requested);
     if (requested === "mcp") setHasOpenedMcp(true);
+    if (requested === "search") setVisitedSearch(true);
   }, [requested]);
 
   return (
@@ -45,6 +50,7 @@ export default function AiToolsWorkspace({ data, loading, error }: {
       const key = next as SectionKey;
       setTab(key);
       if (key === "mcp") setHasOpenedMcp(true);
+      if (key === "search") setVisitedSearch(true);
     }} className="min-w-0 space-y-3">
       <TabsList aria-label="工具与联网分区" className="seg-tabs--accent seg-tabs--inset h-auto gap-0.5 max-[560px]:grid max-[560px]:w-full max-[560px]:grid-cols-2">
         {SECTIONS.map(({ key, label, icon: Icon }) => (
@@ -61,12 +67,14 @@ export default function AiToolsWorkspace({ data, loading, error }: {
       <TabsContent value="mcp" forceMount hidden={tab !== "mcp"} className="data-[state=inactive]:hidden">
         {hasOpenedMcp && <McpServersCard policy={policy} />}
       </TabsContent>
-      <TabsContent value="policy" className="space-y-3">
-        <LlmPanelSettings panelId="tools" icon={Shield} savedMessage="工具策略已保存" />
+      <TabsContent value="policy" forceMount hidden={tab !== "policy"} className="space-y-3 data-[state=inactive]:hidden">
+        {(tab === "policy" || policyDirty) && <>
+        <LlmPanelSettings panelId="tools" icon={Shield} savedMessage="工具策略已保存" onSaveState={onPolicySaveState} />
         <p className="text-xs text-muted-foreground">
           全局规则仍受群聊和身份权限限制；单个工具的设置独立生效
         </p>
         <IntentPreviewBox />
+        </>}
       </TabsContent>
       <TabsContent
         value="search"
@@ -74,7 +82,7 @@ export default function AiToolsWorkspace({ data, loading, error }: {
         hidden={tab !== "search"}
         className="data-[state=inactive]:hidden"
       >
-        <AiSearchSettings />
+        {visitedSearch && <AiSearchSettings />}
       </TabsContent>
     </Tabs>
   );

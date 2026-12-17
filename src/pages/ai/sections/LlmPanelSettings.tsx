@@ -1,11 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
 import { fetchCommonConfig } from "@/api/console";
+import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import StateBlock from "@/components/StateBlock";
 import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
 
 export default function LlmPanelSettings({
   panelId,
+  onSaveState,
   icon,
   savedMessage,
   saveTarget = "llm",
@@ -13,6 +15,7 @@ export default function LlmPanelSettings({
   fieldGroupHeading = "section",
 }: {
   panelId: string;
+  onSaveState?: AiConfigSaveStateHandler;
   icon: LucideIcon;
   savedMessage: string;
   saveTarget?: "llm" | "memory";
@@ -33,6 +36,7 @@ export default function LlmPanelSettings({
   }
   return (
     <AiLlmFieldPanel
+      key={panelId}
       icon={icon}
       title={panel.title}
       lead={panel.lead || ""}
@@ -45,10 +49,11 @@ export default function LlmPanelSettings({
       fieldGroupLayout={fieldGroupLayout}
       fieldGroupHeading={fieldGroupHeading}
       gatewayGroupId={panel.gateway_group_id || undefined}
-      saveOnlyChanged={Boolean(panel.save_only_changed)}
+      saveOnlyChanged
       saveTarget={saveTarget}
       panelId={panelId}
       savedMessage={savedMessage}
+      onSaveState={onSaveState}
       showApplicationFeedback={Boolean(panel.show_application_feedback)}
       inlineSave
     />

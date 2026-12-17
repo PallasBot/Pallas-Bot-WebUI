@@ -23,6 +23,7 @@ import ArknightsKnowledgeForm from "@/pages/ai/sections/ArknightsKnowledgeForm";
 import DialogueStrategyForm from "@/pages/ai/sections/DialogueStrategyForm";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 
 export default function CommonConfigForm({
   sectionId,
@@ -41,6 +42,7 @@ export default function CommonConfigForm({
   navigationPanel?: string;
 }) {
   const qc = useQueryClient();
+  const { confirm, confirmDialog } = useConsoleConfirm();
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [formBaseline, setFormBaseline] = useState("");
   const [formReady, setFormReady] = useState(false);
@@ -94,7 +96,7 @@ export default function CommonConfigForm({
       setSaveFeedback(null);
     }
     if (
-      saveError?.sectionId === sectionId
+      mode === "form" && saveError?.sectionId === sectionId
       && cfgQ.data !== saveError.sourceData
       && nextBaseline === JSON.stringify(fieldValuesRef.current)
     ) {
@@ -109,7 +111,7 @@ export default function CommonConfigForm({
       setFormBaseline(nextBaseline);
       setFormReady(true);
     }
-  }, [cfgQ.data, formReady, saveError, saveFeedback, sectionId]);
+  }, [cfgQ.data, formReady, saveError, saveFeedback, sectionId, mode]);
 
   useEffect(() => {
     if (rawQ.data == null) return;
@@ -122,7 +124,7 @@ export default function CommonConfigForm({
       setSaveFeedback(null);
     }
     if (
-      saveError?.sectionId === sectionId
+      mode === "raw" && saveError?.sectionId === sectionId
       && rawQ.data !== saveError.sourceData
       && rawQ.data === rawRef.current
     ) {
@@ -137,7 +139,7 @@ export default function CommonConfigForm({
       setRawBaseline(rawQ.data);
       setRawReady(true);
     }
-  }, [rawQ.data, rawReady, saveError, saveFeedback, sectionId]);
+  }, [rawQ.data, rawReady, saveError, saveFeedback, sectionId, mode]);
 
   useEffect(() => {
     setSaveFeedback(null);
@@ -161,7 +163,11 @@ export default function CommonConfigForm({
   const saveForm = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
       const allFields = cfgQ.data?.fields || [];
-      return putCommonConfig(sectionId, collectFieldValues(allFields, snapshot));
+      const baseline = JSON.parse(formBaselineRef.current || "{}") as Record<string, string>;
+      const fields = sectionId === "llm"
+        ? allFields.filter((field) => snapshot[field.name] !== baseline[field.name])
+        : allFields;
+      return putCommonConfig(sectionId, collectFieldValues(fields, snapshot));
     },
     onMutate: () => {
       setSaveFeedback(null);
@@ -198,7 +204,15 @@ export default function CommonConfigForm({
   });
 
   const saveRaw = useMutation({
-    mutationFn: (snapshot: string) => putCommonConfigRaw(sectionId, snapshot),
+    mutationFn: async (snapshot: string) => {
+      if (sectionId === "llm") {
+        const current = await fetchCommonConfigRaw(sectionId);
+        if (current !== rawBaselineRef.current) {
+          throw new Error("配置已在其他表单修改，请复制草稿后重新读取 TOML");
+        }
+      }
+      return putCommonConfigRaw(sectionId, snapshot);
+    },
     onMutate: () => {
       setSaveFeedback(null);
       setSaveError(null);
@@ -225,7 +239,7 @@ export default function CommonConfigForm({
       await qc.invalidateQueries({ queryKey: ["common-config-raw", sectionId] });
     },
     onError: (e) => {
-      const detail = axiosErrorDetail(e) || "保存失败";
+      const detail = axiosErrorDetail(e) || (e instanceof Error && e.message.startsWith("配置已在其他表单修改") ? e.message : "保存失败");
       setSaveError({ message: `${detail}；草稿仍保留`, sectionId, sourceData: rawQ.data });
       pushConsoleToast(detail, "err");
     },
@@ -321,6 +335,27 @@ export default function CommonConfigForm({
           {saveError?.sectionId === sectionId ? (
             <ConfigApplicationFeedback message={saveError.message} failed />
           ) : null}
+          {sectionId === "llm" && rawDirty && (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <span>保存会提交整个 llm 段，修改期间请勿同时保存其他表单</span>
+              <UiButton variant="outline" size="sm" disabled={saving || rawQ.isFetching}
+                onClick={() => void confirm({
+                  title: "重新读取 TOML",
+                  subtitle: "将丢弃原始配置的未保存草稿；如有需要请先复制草稿",
+                  confirmLabel: "重新读取",
+                }).then(async (accepted) => {
+                  if (!accepted) return;
+                  const result = await rawQ.refetch();
+                  if (!result.isSuccess || result.data == null) return;
+                  rawRef.current = result.data;
+                  rawBaselineRef.current = result.data;
+                  setRaw(result.data);
+                  setRawBaseline(result.data);
+                  setSaveError(null);
+                  setSaveFeedback(null);
+                })}>重新读取</UiButton>
+            </div>
+          )}
           <div className="plugin-config-page__raw-toml-wrap">
             <textarea
               className="inp textarea plugin-config-page__raw-toml min-h-[22rem] w-full font-mono text-xs leading-relaxed"
@@ -338,6 +373,7 @@ export default function CommonConfigForm({
           ) : null}
         </StateBlock>
       )}
+      {confirmDialog}
     </div>
   );
 }
