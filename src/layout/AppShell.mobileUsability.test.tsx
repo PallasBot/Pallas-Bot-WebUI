@@ -186,7 +186,7 @@ it("keeps one usable dirty-route confirmation when leaving from the drawer", asy
   expect(menu.contains(document.activeElement)).toBe(true);
 
   await user.click(within(menu).getByRole("link", { name: "数据库实例" }));
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await screen.findByRole("heading", { name: "Instances route" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });

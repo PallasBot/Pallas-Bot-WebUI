@@ -104,14 +104,15 @@ it("does not block in-place filters; cancel preserves draft and URL, confirm nav
   expect(confirm.querySelector("h2")?.textContent).toBe("有未保存的配置草稿");
   expect(confirm.textContent).toContain("离开后，未保存的修改会丢失。");
   expect(screen.getByRole("button", { name: "取消" })).not.toBeNull();
-  expect(screen.getByRole("button", { name: "离开页面" })).not.toBeNull();
+  expect(screen.getByRole("button", { name: "不保存并离开" }).querySelector("svg")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "取消" }));
   expect(router.state.location.pathname).toBe("/edit");
   await user.click(screen.getByRole("button", { name: "取消" }));
   expect(router.state.location.pathname).toBe("/edit");
   expect((screen.getByLabelText("draft two") as HTMLInputElement).value).toBe("keep me");
 
   await user.click(screen.getByRole("link", { name: "leave" }));
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/next"));
 });
 
@@ -162,6 +163,6 @@ it("blocks back and forward history transitions while a persistent draft is dirt
   await user.type(screen.getByLabelText("draft persistent"), "forward");
   await router.navigate(1);
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
-  await user.click(screen.getByRole("button", { name: "离开页面" }));
+  await user.click(screen.getByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/edit"));
 });

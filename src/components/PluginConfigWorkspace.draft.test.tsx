@@ -640,7 +640,7 @@ it("confirms a route-backed plugin dialog close only once", async () => {
   const closeDialog = await screen.findByRole("alertdialog");
   expect(closeDialog.textContent).toContain("有未保存的配置草稿");
   expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
-  await user.click(screen.getByRole("button", { name: "离开页面" }));
+  await user.click(screen.getByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/plugins"));
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
@@ -704,7 +704,7 @@ it("requires one confirmation before changing plugins and keeps the draft on can
   expect(router.state.location.pathname).toBe("/plugins/draft-test");
   expect(field.value).toBe("leave this here");
   void router.navigate("/plugins/second", { replace: true });
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/plugins/second"));
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.putPluginConfig).not.toHaveBeenCalled();

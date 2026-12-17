@@ -144,7 +144,7 @@ it("confirms switching away from a dirty sing audio mapping and preserves it on 
 
   await router.navigate("/media?panel=draw-raw&filter=keep#mapping");
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.search).toBe("?panel=draw&filter=keep"));
   expect(screen.queryByLabelText("sing_speakers")).toBeNull();
 });

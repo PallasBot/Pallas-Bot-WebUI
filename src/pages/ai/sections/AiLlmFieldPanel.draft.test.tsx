@@ -97,7 +97,7 @@ it("allows same-panel query changes but confirms leaving a dirty query subpanel"
   await user.click(screen.getByRole("checkbox", { name: "启用会话" }));
   await user.click(screen.getByRole("checkbox", { name: "启用会话" }));
   await user.click(screen.getByRole("link", { name: "leave session panel" }));
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.search).toBe("?panel=arknights"));
 });
 

@@ -19,6 +19,7 @@ type Props = {
   warnings?: string[];
   confirmLabel?: string;
   busyLabel?: string;
+  hideConfirmIcon?: boolean;
   /** 默认 destructive；重启/停止等用 default */
   confirmVariant?: "destructive" | "default";
   onCloseAutoFocus?: (event: Event) => void;
@@ -36,6 +37,7 @@ export default function ConsoleConfirmModal({
   warnings,
   confirmLabel,
   busyLabel,
+  hideConfirmIcon = false,
   confirmVariant = "destructive",
   onCloseAutoFocus,
   onClose,
@@ -70,7 +72,7 @@ export default function ConsoleConfirmModal({
           <Button
             type="button"
             variant={confirmVariant}
-            icon={confirmVariant === "destructive" ? AlertTriangle : Check}
+            icon={hideConfirmIcon ? undefined : confirmVariant === "destructive" ? AlertTriangle : Check}
             iconMotion="scale"
             disabled={busy}
             onClick={onConfirm}

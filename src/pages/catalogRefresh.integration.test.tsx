@@ -310,7 +310,7 @@ it("restores plugin filters from the URL and leaves a dirty editor alone on same
   );
 
   void router.navigate("/instances");
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await screen.findByRole("heading", { name: "Instances route" });
   await router.navigate(-1);
   await screen.findByRole("heading", { name: "Demo" });
@@ -545,7 +545,7 @@ it("switches plugin configuration from searchable recents without bypassing dirt
   const second = await screen.findByRole("combobox", { name: "搜索要切换的插件" });
   await user.type(second, "other");
   await user.keyboard("{Enter}");
-  await user.click(await screen.findByRole("button", { name: "离开页面" }));
+  await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await screen.findByDisplayValue("other baseline");
   expect(router.state.location).toMatchObject({
     pathname: "/plugins/other",

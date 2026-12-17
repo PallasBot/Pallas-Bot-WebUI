@@ -6,6 +6,7 @@ export type ConsoleConfirmOptions = {
   subtitle: string;
   warnings?: string[];
   confirmLabel?: string;
+  hideConfirmIcon?: boolean;
   confirmVariant?: "destructive" | "default";
 };
 
