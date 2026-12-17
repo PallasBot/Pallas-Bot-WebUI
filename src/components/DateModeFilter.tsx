@@ -1,6 +1,6 @@
 import { Calendar, CalendarRange } from "lucide-react";
 import { format, parse, isValid, addDays } from "date-fns";
-import DatePicker from "@/components/DatePicker";
+import { DateRangePicker } from "@/components/DatePicker";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -46,19 +46,13 @@ export default function DateModeFilter({
     ? "h-[var(--chrome-field-h,36px)] min-h-[var(--chrome-field-h,36px)]"
     : undefined;
   const today = todayIso();
-  const isToday = start === today && end === today;
-  const sevenStart = shiftIso(today, -6);
-  const is7d = start === sevenStart && end === today;
-
-  function handleStartChange(iso: string) {
-    onStartChange(iso);
-    if (end && iso > end) onEndChange(iso);
-  }
-
-  function handleEndChange(iso: string) {
-    onEndChange(iso);
-    if (start && iso < start) onStartChange(iso);
-  }
+  const yesterday = shiftIso(today, -1);
+  const presets = [
+    { label: "今日", from: today, to: today, icon: Calendar },
+    { label: "昨日", from: yesterday, to: yesterday, icon: Calendar },
+    { label: "7天", from: shiftIso(today, -6), to: today, icon: CalendarRange },
+    { label: "14天", from: shiftIso(today, -13), to: today, icon: CalendarRange },
+  ];
 
   function setRange(nextStart: string, nextEnd: string) {
     onStartChange(nextStart);
@@ -68,57 +62,30 @@ export default function DateModeFilter({
   return (
     <div
       className={cn(
-        "flex min-w-0 items-center gap-2",
-        toolbar ? "shrink-0 flex-nowrap" : "flex-wrap",
+        "date-mode-filter flex min-w-0 max-w-full flex-wrap items-center gap-2",
+        toolbar && "shrink-0",
         className,
       )}
     >
-      <DatePicker
-        value={start}
-        onValueChange={handleStartChange}
-        ariaLabel="开始日期"
-        placeholder="开始日期"
+      <DateRangePicker
+        start={start}
+        end={end}
+        onRangeChange={setRange}
         disabled={disabled}
         isDayDisabled={isDayDisabled}
-        className={cn(fieldH, toolbar && "min-w-[9.5rem] shrink-0")}
+        className={fieldH}
       />
-      <span className="shrink-0 text-muted-foreground" aria-hidden>
-        ~
-      </span>
-      <DatePicker
-        value={end}
-        onValueChange={handleEndChange}
-        ariaLabel="结束日期"
-        placeholder="结束日期"
-        disabled={disabled}
-        isDayDisabled={isDayDisabled}
-        className={cn(fieldH, toolbar && "min-w-[9.5rem] shrink-0")}
-      />
-      <div className={cn("flex shrink-0 items-center gap-1.5", toolbar && "pl-0.5")}>
-        <Button
-          type="button"
-          variant={isToday ? "default" : "outline"}
-          size="sm"
-          disabled={disabled}
-          className={cn(fieldH, "px-2.5")}
-          icon={Calendar}
-          iconMotion="scale"
-          onClick={() => setRange(today, today)}
-        >
-          今日
-        </Button>
-        <Button
-          type="button"
-          variant={is7d ? "default" : "outline"}
-          size="sm"
-          disabled={disabled}
-          className={cn(fieldH, "px-2.5")}
-          icon={CalendarRange}
-          iconMotion="scale"
-          onClick={() => setRange(sevenStart, today)}
-        >
-          7天
-        </Button>
+      <div className={cn("flex min-w-0 flex-wrap items-center gap-1.5", toolbar && "pl-0.5")}>
+        {presets.map(({ label, from, to, icon }) => {
+          const active = start === from && end === to;
+          return (
+            <Button key={label} type="button" variant={active ? "default" : "outline"} size="sm"
+              disabled={disabled} aria-pressed={active}
+              className={cn(fieldH, "px-2.5")} icon={icon} iconMotion="scale" onClick={() => setRange(from, to)}>
+              {label}
+            </Button>
+          );
+        })}
       </div>
     </div>
   );
