@@ -139,12 +139,12 @@ function DailyTimeSelect({ value, onValueChange, label }: { value?: string; onVa
   const hours = Array.from({ length: 24 }, (_, hour) => `${String(hour).padStart(2, "0")}:00`);
   return <Popover>
     <PopoverTrigger asChild>
-      <Button type="button" variant="outline" className="h-8 justify-between text-xs"><span>{value || label}</span></Button>
+      <Button type="button" variant="outline" size="sm" className="justify-between text-xs"><span>{value || label}</span></Button>
     </PopoverTrigger>
     <PopoverContent className="w-56 p-2" align="start">
-      <Button type="button" variant="ghost" className="h-8 w-full justify-start text-xs" onClick={() => onValueChange("")}>全天</Button>
+      <Button type="button" variant="ghost" size="sm" className="w-full justify-start text-xs" onClick={() => onValueChange("")}>全天</Button>
       <div className="grid grid-cols-4 gap-1">
-        {hours.map((time) => <Button key={time} type="button" size="sm" variant={value === time ? "secondary" : "ghost"} className="h-7 px-1 font-mono text-xs" onClick={() => onValueChange(time)}>{time}</Button>)}
+        {hours.map((time) => <Button key={time} type="button" size="sm" variant={value === time ? "secondary" : "ghost"} className="px-1 font-mono text-xs" onClick={() => onValueChange(time)}>{time}</Button>)}
       </div>
     </PopoverContent>
   </Popover>;
@@ -181,7 +181,7 @@ export function DailyRangesEditor({ ranges, onChange }: { ranges: [string, strin
         ))}
         <Popover open={open} onOpenChange={setOpen}>
           <PopoverTrigger asChild>
-            <Button type="button" size="sm" variant="outline" className="h-6 px-1.5 text-[11px]">
+            <Button type="button" size="sm" variant="outline" className="px-1.5 text-[11px]">
               {ranges.length ? "添加时段" : "选择时段"}
             </Button>
           </PopoverTrigger>
@@ -190,7 +190,7 @@ export function DailyRangesEditor({ ranges, onChange }: { ranges: [string, strin
               <DailyTimeSelect label="开始" value={start} onValueChange={setStart} />
               <DailyTimeSelect label="结束" value={end} onValueChange={setEnd} />
             </div>
-            <Button type="button" size="sm" className="h-7 w-full text-xs" onClick={add}>添加时段</Button>
+            <Button type="button" size="sm" className="w-full text-xs" onClick={add}>添加时段</Button>
           </PopoverContent>
         </Popover>
       </div>

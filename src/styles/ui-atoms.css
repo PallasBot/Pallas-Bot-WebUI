@@ -10,7 +10,9 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: var(--ui-ctrl-height, 38px);
+  box-sizing: border-box;
+  height: var(--console-row-height);
+  min-height: var(--console-row-height);
   padding: var(--ui-btn-pad-y, 7px) var(--ui-btn-pad-x, 14px);
   font-family: var(--font-sans);
   font-size: var(--ui-btn-font, 13px);
@@ -54,15 +56,17 @@
 }
 
 .ui-btn--sm {
-  min-height: 32px;
+  height: var(--console-compact-row-height);
+  min-height: var(--console-compact-row-height);
   padding: 5px 12px;
   font-size: 12px;
   font-weight: 500;
 }
 
 .ui-btn--lg {
-  min-height: 42px;
-  padding: 9px 18px;
+  height: var(--console-row-height);
+  min-height: var(--console-row-height);
+  padding: 6px 18px;
   font-size: 14px;
 }
 
@@ -163,14 +167,15 @@ html[data-theme="light"] .ui-btn--outline:hover:not(:disabled) {
   flex-shrink: 0;
 }
 
-html[data-layout="hub"] .ui-btn:not(.btn-refresh-action--embedded) {
-  min-height: var(--ui-ctrl-height, 36px);
+html[data-layout="hub"] .ui-btn:not(.btn-refresh-action--embedded):not(.ui-btn--sm) {
+  min-height: var(--console-row-height);
   font-size: 13px;
   font-weight: 500;
 }
 
 html[data-layout="hub"] .ui-btn--sm {
-  min-height: 32px;
+  height: var(--console-compact-row-height);
+  min-height: var(--console-compact-row-height);
   font-size: 12px;
 }
 

@@ -170,7 +170,7 @@ export default function AiUsageDistribution({
                   <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs text-muted-foreground">可按任务用途合并，也可查看原始任务明细</p>
                     <Select value={taskView} onValueChange={(next: typeof taskView) => setTaskView(next)}>
-                      <SelectTrigger aria-label="任务显示方式" className="h-8 w-auto min-w-28 text-xs"><SelectValue /></SelectTrigger>
+                      <SelectTrigger aria-label="任务显示方式" className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] w-auto min-w-28 text-xs"><SelectValue /></SelectTrigger>
                       <SelectContent><SelectItem value="grouped">任务组</SelectItem><SelectItem value="detailed">任务明细</SelectItem></SelectContent>
                     </Select>
                   </div>

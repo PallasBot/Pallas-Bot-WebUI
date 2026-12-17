@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
 
 /** 与 SelectTrigger 视觉对齐，供 Combobox 触发器复用。 */
 export const COMBOBOX_TRIGGER_CLASS =
-  "flex h-9 min-h-[var(--ui-ctrl-height,36px)] w-full min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[var(--radius-control,8px)] border border-[var(--control-edge)] bg-[var(--control-bg,hsl(var(--ui-background)))] px-3 py-0 text-[length:var(--console-control-font-size,14px)] font-normal leading-snug text-[var(--text)] shadow-[var(--control-shadow)] focus:outline-none focus:border-[color-mix(in_srgb,var(--accent)_16%,var(--control-border))] focus:ring-0 focus:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_8%,transparent)] data-[state=open]:border-[color-mix(in_srgb,var(--accent)_16%,var(--control-border))] data-[state=open]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_8%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
+  "console-control flex h-[var(--console-row-height,40px)] min-h-[var(--console-row-height,40px)] w-full min-w-0 items-center justify-between gap-2 overflow-hidden rounded-[var(--radius-control,8px)] border border-[var(--control-edge)] bg-[var(--control-bg,hsl(var(--ui-background)))] px-3 py-0 text-[length:var(--console-control-font-size,14px)] font-normal leading-snug text-[var(--text)] shadow-[var(--control-shadow)] focus:outline-none focus:border-[color-mix(in_srgb,var(--accent)_16%,var(--control-border))] focus:ring-0 focus:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_8%,transparent)] data-[state=open]:border-[color-mix(in_srgb,var(--accent)_16%,var(--control-border))] data-[state=open]:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_8%,transparent)] disabled:cursor-not-allowed disabled:opacity-50";
 
 export type ComboboxOption = {
   value: string;

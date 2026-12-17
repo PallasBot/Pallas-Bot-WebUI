@@ -295,7 +295,8 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   align-items: center;
   gap: 10px;
   width: 100%;
-  min-height: 38px;
+  height: var(--console-row-height);
+  min-height: var(--console-row-height);
   padding: 7px 11px;
   border: 1px solid var(--border);
   border-radius: var(--radius-control, 10px);
@@ -363,7 +364,8 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 38px;
+  height: var(--console-row-height);
+  min-height: var(--console-row-height);
   padding: 8px 12px;
   border: 1px solid var(--border);
   border-radius: 999px;

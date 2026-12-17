@@ -216,9 +216,9 @@ export function ExpressionSampleActions({ item, scope, actions }: {
 }) {
   return (
     <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="样本操作">
-      <Button type="button" size="icon" variant="ghost" className="size-8" icon={Pencil}
+      <Button type="button" size="icon-sm" variant="ghost" icon={Pencil}
         aria-label={"编辑样本：" + item.trigger_text} title="编辑样本" onClick={(event) => actions.openEdit(item, scope, event.currentTarget)} />
-      <Button type="button" size="icon" variant="ghost" className="size-8 text-muted-foreground hover:text-destructive"
+      <Button type="button" size="icon-sm" variant="ghost" className="text-muted-foreground hover:text-destructive"
         icon={Trash2} aria-label={"删除样本：" + item.trigger_text} title="删除样本" onClick={(event) => actions.openDelete(item, scope, event.currentTarget)} />
     </div>
   );

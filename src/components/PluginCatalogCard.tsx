@@ -177,7 +177,7 @@ export default function PluginCatalogCard({
         <Button
           type="button"
           variant="ghost"
-          size="icon"
+          size="icon-sm"
           className="plugin-manage-row__icon-btn plugin-manage-row__favorite"
           aria-pressed={isFavorite}
           title={isFavorite ? "取消收藏" : "收藏"}
@@ -211,7 +211,7 @@ export default function PluginCatalogCard({
         <div className="plugin-manage-row__menu-slot">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button type="button" variant="ghost" size="icon"
+              <Button type="button" variant="ghost" size="icon-sm"
                 className="plugin-manage-row__icon-btn"
                 aria-label={`更多操作「${title}」`} disabled={toggleDisable.isPending}>
                 <Ellipsis aria-hidden="true" />

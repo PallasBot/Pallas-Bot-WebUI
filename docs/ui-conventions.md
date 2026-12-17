@@ -67,7 +67,7 @@
 ## 密度
 
 - 普通控件圆角跟随偏好；页签和有按下状态的文字选项使用更短圆角，只读标签再短一档。不改变用户的圆角偏好及可选范围。开关保留完整胶囊。
-- 高度：默认控件 `h-9` / `min-h-[var(--ui-ctrl-height)]`
+- 高度：普通 Button、输入框、下拉及 Tabs 外轨统一 `--console-row-height`（40 CSS px）；紧凑 Button size="sm" 与紧凑 Tabs 外轨统一 `--console-compact-row-height`（36 CSS px）。同行用 `console-control-row`，紧凑行额外加 `console-control-row--compact`，禁止用 rem 高度或页内独立补差；内嵌图标、日历日期格与多行控件不属于独立工具栏按钮。
 - Badge：比普通控件更小的圆角，不叠常驻阴影；只读标签不应像按钮。
 - 工具条内 `SelectTrigger` / 原生 select：显式 `w-auto` / 定宽 + `shrink-0`，避免基类 `w-full` 盖住旁路按钮
 - 刷新：`RefreshIconButton` → 内部 `Button`（outline/ghost），不要再叠 `.ui-btn` 太鼓胶囊

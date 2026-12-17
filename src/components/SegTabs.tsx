@@ -26,7 +26,7 @@ type Props = {
   full?: boolean;
   /** 窄屏轨道撑满时，同步均分所有选项。 */
   fullOnNarrow?: boolean;
-  /** 与 default 相同；保留以免调用处改动 */
+  /** default 为 40px 外轨，toolbar 为 36px 紧凑外轨。 */
   size?: "default" | "toolbar";
   disabled?: boolean;
   /**

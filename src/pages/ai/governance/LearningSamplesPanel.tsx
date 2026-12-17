@@ -65,7 +65,7 @@ export default function SemanticStyleExamplesView({
           <span role="status">
             {hasFilters ? `匹配 ${filtered.length} 组 · ` : ""}已载入 {items.length} / {data.total} 组
           </span>
-          {hasFilters ? <Button type="button" variant="ghost" size="sm" className="h-8 px-2" icon={X}
+          {hasFilters ? <Button type="button" variant="ghost" size="sm" className="px-2" icon={X}
             onClick={() => { setSearch(""); setSource("all"); searchField.current?.focus(); }}>清除筛选</Button> : null}
         </div>
       ) : null}

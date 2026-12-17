@@ -419,14 +419,14 @@ html[data-layout="hub"][data-surface] .seg-tabs--routes > a[aria-current]:focus-
 
 html[data-layout="hub"] :is(.console-control-row, .chrome-tools)
   :is(button.console-action:not([role="tab"]), a.console-action, button[role="combobox"],
-      input.console-control:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), .btn, .ui-btn):not(.btn-refresh-action--embedded, [role="tab"]) {
+      input.console-control:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]), select.console-control, .btn, .ui-btn):not(.btn-refresh-action--embedded, [role="tab"]) {
   box-sizing: border-box;
   height: var(--console-row-control-height, var(--console-row-height, 40px)) !important;
   min-height: var(--console-row-control-height, var(--console-row-height, 40px)) !important;
 }
 
 html[data-layout="hub"] :is(.console-control-row, .chrome-tools)
-  :is(.console-action[data-control-size="icon"], .btn-refresh-action--icon-only):not(.btn-refresh-action--embedded) {
+  :is(.console-action:is([data-control-size="icon"], [data-control-size="icon-sm"]), .btn-refresh-action--icon-only):not(.btn-refresh-action--embedded) {
   width: var(--console-row-control-height, var(--console-row-height, 40px));
   min-width: var(--console-row-control-height, var(--console-row-height, 40px));
 }

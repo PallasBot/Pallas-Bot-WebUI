@@ -206,7 +206,7 @@ export default function AiConfigLogsSection({
             />
             {localSearch && (
               <Button type="button" variant="ghost" size="icon" aria-label="清空搜索"
-                className="absolute right-0.5 top-0.5 size-8"
+                className="absolute right-0.5 top-1/2 size-8 min-h-8 min-w-8 -translate-y-1/2"
                 onClick={() => {
                   setLocalSearch("");
                   searchInputRef.current?.focus();

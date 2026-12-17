@@ -261,7 +261,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner) .plugin-store-card__layout {
-  padding-right: 34px;
+  padding-right: 48px;
 }
 
 .plugin-store-page--hub .plugin-store-card__cover {
@@ -346,8 +346,10 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card__menu-trigger {
-  min-width: 20px;
-  min-height: 20px;
+  width: var(--console-compact-row-height);
+  min-width: var(--console-compact-row-height);
+  height: var(--console-compact-row-height);
+  min-height: var(--console-compact-row-height);
   padding: 0;
   border-radius: calc(var(--radius-sm, 6px));
   border-color: transparent;
@@ -391,7 +393,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card__foot-main .ui-btn {
-  min-height: 38px;
+  min-height: var(--console-row-height);
   font-size: 13px;
   font-weight: 500;
 }
@@ -565,7 +567,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
   flex: 0 0 auto;
 }
 .plugin-store-page__seg-btn {
-  min-height: 38px;
+  min-height: var(--console-row-height);
   padding-inline: 14px;
 }
 .plugin-store-page__tabs {
@@ -707,7 +709,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
   padding-right: 2px;
 }
 .plugin-store-card:has(> .plugin-store-card__menu-corner) .plugin-store-card__layout {
-  padding-right: 34px;
+  padding-right: 48px;
 }
 .plugin-store-card__meta-row {
   display: flex;
@@ -887,7 +889,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 .plugin-store-card__foot-btn {
   flex: 1 1 0;
-  min-height: 38px;
+  min-height: var(--console-row-height);
   font-size: 13px;
   padding-inline: 14px;
   border-radius: var(--radius-control, 10px);
@@ -916,8 +918,10 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
   right: 0;
 }
 .plugin-store-card__menu-trigger {
-  min-width: 20px;
-  min-height: 20px;
+  width: var(--console-compact-row-height);
+  min-width: var(--console-compact-row-height);
+  height: var(--console-compact-row-height);
+  min-height: var(--console-compact-row-height);
   padding: 0;
   border-radius: calc(var(--radius-sm, 6px));
   font-size: 0.8125rem;

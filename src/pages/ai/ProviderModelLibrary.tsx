@@ -187,7 +187,7 @@ export default function ProviderModelLibrary({
                               value={model.model_effort || "default"}
                               onValueChange={(value) => setRegisteredModelEffort(model.name, value)}
                             >
-                              <SelectTrigger className="h-8 text-xs" aria-label="模型思考强度">
+                              <SelectTrigger className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] text-xs" aria-label="模型思考强度">
                                 <SelectValue placeholder="沿用提供方" />
                               </SelectTrigger>
                               <SelectContent>
@@ -231,11 +231,11 @@ export default function ProviderModelLibrary({
                                   {hasCondition ? "条件价格" : "默认价格"}
                                 </span>
                                 <Select value={rule.kind} onValueChange={(value) => setPricingRuleKind(model.name, rule.id, value as LlmProviderPricingRule["kind"])}>
-                                <SelectTrigger aria-label={`规则 ${index + 1} 计费方式`} className="h-8 min-w-0 w-28 text-xs"><SelectValue /></SelectTrigger>
+                                <SelectTrigger aria-label={`规则 ${index + 1} 计费方式`} className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] min-w-0 w-28 text-xs"><SelectValue /></SelectTrigger>
                                 <SelectContent><SelectItem value="token">按 Token</SelectItem><SelectItem value="per_request">按次</SelectItem></SelectContent>
                               </Select>
                               </div>
-                              <Button type="button" size="sm" variant="ghost" className="llm-model-price-rule__remove h-7 px-2 text-xs" icon={Trash2} aria-label={`删除价格规则 ${index + 1}`} onClick={() => removePricingRule(model.name, rule.id)}>删除</Button>
+                              <Button type="button" size="sm" variant="ghost" className="llm-model-price-rule__remove px-2 text-xs" icon={Trash2} aria-label={`删除价格规则 ${index + 1}`} onClick={() => removePricingRule(model.name, rule.id)}>删除</Button>
                             </div>
                             <p id={basisId} className="llm-model-price-basis">
                               {rule.kind === "per_request" ? "按每次请求计价" : "按每百万 Token 计价"}
@@ -270,8 +270,8 @@ export default function ProviderModelLibrary({
                                 </span>
                               </summary>
                               <div className="grid grid-cols-2 gap-2">
-                              <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_min || ""} placeholder="最少输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_min", parseModelPrice(event.target.value))} />
-                              <Input className="h-8 font-mono text-xs" inputMode="numeric" value={rule.input_tokens_max || ""} placeholder="最多输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_max", parseModelPrice(event.target.value))} />
+                              <Input className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] font-mono text-xs" inputMode="numeric" value={rule.input_tokens_min || ""} placeholder="最少输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_min", parseModelPrice(event.target.value))} />
+                              <Input className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] font-mono text-xs" inputMode="numeric" value={rule.input_tokens_max || ""} placeholder="最多输入 Token（选填）" onChange={(event) => setPricingRuleValue(model.name, rule.id, "input_tokens_max", parseModelPrice(event.target.value))} />
                             </div>
                               <p className="text-xs">不填输入长度或时段，对应条件不限</p>
                               <DailyRangesEditor ranges={timeRanges} onChange={(ranges) => setPricingRuleRanges(model.name, rule.id, ranges)} />

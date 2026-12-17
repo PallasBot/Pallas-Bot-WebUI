@@ -34,8 +34,8 @@ html[data-layout="hub"] {
   --ui-btn-pad-x: 14px;
   --ui-btn-font: 13px;
   --ui-btn-weight: 500;
-  /* 工具条高度 h-9（36px） */
-  --ui-ctrl-height: 36px;
+  /* 工具条高度与普通 Tabs 一致 */
+  --ui-ctrl-height: var(--console-row-height);
   --ui-ctrl-font: 14px;
   --ui-ctrl-pad-y: 6px;
   --ui-ctrl-pad-x: 14px;
@@ -290,8 +290,10 @@ html[data-layout="hub"] .console-hub-page__title .btn-refresh-action--icon-only:
 }
 
 /* 按钮：扁控（control 圆角 + 轻边/分层阴影，勿胶囊） */
-html[data-layout="hub"] .btn:not(.panel-hd-collapse-btn) {
-  min-height: var(--ui-ctrl-height, 36px);
+html[data-layout="hub"] .btn:not(.panel-hd-collapse-btn):not(.ui-btn--sm) {
+  box-sizing: border-box;
+  height: var(--console-row-height);
+  min-height: var(--console-row-height);
   padding: 6px 12px;
   font-size: 13px;
   font-weight: 500;
@@ -2046,8 +2048,8 @@ html[data-layout="hub"] .bot-config-edit__grid {
     padding: 8px 12px;
   }
 
-  html[data-layout="hub"] .btn:not(.panel-hd-collapse-btn) {
-    min-height: 38px;
+  html[data-layout="hub"] .btn:not(.panel-hd-collapse-btn):not(.ui-btn--sm) {
+    min-height: var(--console-row-height);
   }
 
   html[data-layout="hub"] .console-hub-page__masthead-actions.row-actions {
@@ -2723,7 +2725,8 @@ html[data-theme="dark"] .prefs-style-tile--active {
   box-sizing: border-box;
   width: 100%;
   min-width: 0;
-  min-height: 38px;
+  height: var(--console-row-height);
+  min-height: var(--console-row-height);
   padding: 8px 12px;
   font-size: 13px;
   font-weight: 500;

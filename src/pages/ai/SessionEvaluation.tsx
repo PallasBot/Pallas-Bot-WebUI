@@ -46,7 +46,7 @@ function BehaviorAnnotateControls({
           disabled={busy}
           onValueChange={(v) => onSave({ finalOutcome: v === "__empty__" ? null : v })}
         >
-          <SelectTrigger aria-label="回复评价结果" className="h-8 w-[8.5rem]">
+          <SelectTrigger aria-label="回复评价结果" className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] w-[8.5rem]">
             <SelectValue placeholder="未判定">{labelOutcome(outcomeValue)}</SelectValue>
           </SelectTrigger>
           <SelectContent>

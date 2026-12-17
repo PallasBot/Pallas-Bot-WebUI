@@ -633,7 +633,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   return (
     <div className="min-w-0 space-y-3">
       {panels ? (
-        <div className={`ai-memory-panel-heading${maintenanceSection ? " ai-memory-panel-heading--maintenance" : ""}`}>
+        <div className={`ai-memory-panel-heading console-control-row console-control-row--compact${maintenanceSection ? " ai-memory-panel-heading--maintenance" : ""}`}>
 
           <nav aria-label={maintenanceSection ? "维护工具" : "图谱分区"} className="seg-tabs--routes ui-tabs-list--compact seg-tabs--inset ai-growth-tabs ai-memory-panel-links">
             {panels.map(({ id, label }) => (
@@ -1214,7 +1214,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2 text-xs"
+                              className="px-2 text-xs"
                               icon={Undo2}
                               iconMotion="undo"
                               disabled={edgeRestoreM.isPending}
@@ -1401,7 +1401,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-7 px-2 text-xs"
+                                className="px-2 text-xs"
                                 icon={Undo2}
                                 iconMotion="undo"
                                 disabled={memTrashRestoreM.isPending}
@@ -1412,7 +1412,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                               <Button
                                 size="sm"
                                 variant="destructive"
-                                className="h-7 px-2 text-xs"
+                                className="px-2 text-xs"
                                 icon={Trash2}
                                 disabled={memTrashPurgeM.isPending}
                                 onClick={async () => {
@@ -1463,7 +1463,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2 text-xs"
+                              className="px-2 text-xs"
                               icon={Undo2}
                               iconMotion="undo"
                               disabled={trashRestoreM.isPending}
@@ -1476,7 +1476,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <Button
                               size="sm"
                               variant="destructive"
-                              className="h-7 px-2 text-xs"
+                              className="px-2 text-xs"
                               icon={Trash2}
                               disabled={trashPurgeM.isPending}
                               onClick={() => void purgeTrash("entity", ent.id, ent.name)}
@@ -1508,7 +1508,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             icon={Undo2}
                             iconMotion="undo"
                             disabled={trashRestoreM.isPending}
@@ -1545,7 +1545,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-7 px-2 text-xs"
+                              className="px-2 text-xs"
                               icon={Undo2}
                               iconMotion="undo"
                               disabled={trashRestoreM.isPending}
@@ -1562,7 +1562,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                             <Button
                               size="sm"
                               variant="destructive"
-                              className="h-7 px-2 text-xs"
+                              className="px-2 text-xs"
                               icon={Trash2}
                               disabled={trashPurgeM.isPending}
                               onClick={() => void purgeTrash("category", cat.id, cat.name)}
@@ -1665,7 +1665,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       <Button
                         size="sm"
                         variant="destructive"
-                        className="h-7 px-2 text-xs"
+                        className="px-2 text-xs"
                         icon={Trash2}
                         disabled={clearGraphM.isPending}
                         onClick={async () => {
@@ -1818,7 +1818,7 @@ function TrashLoadError({ label, error, onRetry }: { label: string; error: unkno
       <p className="min-w-0 break-words text-xs text-destructive">
         {label}加载失败：{axiosErrorDetail(error)}
       </p>
-      <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onRetry}>
+      <Button size="sm" variant="outline" className="px-2 text-xs" onClick={onRetry}>
         重试
       </Button>
     </div>

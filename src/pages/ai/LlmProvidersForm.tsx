@@ -1728,8 +1728,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
-                        className="h-7 w-7"
+                        size="icon-sm"
                         title={`复制 ${p.id} 为新提供方`}
                         aria-label={`复制 ${p.id} 为新提供方`}
                         onClick={(e) => {

@@ -44,6 +44,6 @@ export default function CostCurrencySelect({
       onValueChange={(next) => onValueChange(next === EMPTY ? "" : next)}
       options={choices} ariaLabel="费用币种" title={currency ? `${currency.name}（${currency.value}）` : current || "未设置币种"}
       placeholder="币种" disabled={disabled}
-      triggerClassName={cn("h-9 min-h-9 w-[6rem] shrink-0", className)} />
+      triggerClassName={cn("h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] w-[6rem] shrink-0", className)} />
   );
 }

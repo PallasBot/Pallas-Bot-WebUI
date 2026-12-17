@@ -166,10 +166,10 @@
   --ui-btn-font: 13px;
   --ui-btn-weight: 500;
   --ui-ctrl-font: 14px;
-  --ui-button-min-height: 36px;
+  --ui-button-min-height: var(--console-row-height);
   --ui-textarea-min-height: 80px;
-  /* 控件高度 h-9 */
-  --ui-ctrl-height: 36px;
+  /* 普通控件 40px；紧凑行显式使用 36px */
+  --ui-ctrl-height: var(--console-row-height);
   --ui-ctrl-pad-y: 6px;
   --ui-ctrl-pad-x: 14px;
   --ui-sel-min-h: var(--ui-ctrl-height);
@@ -629,8 +629,8 @@ html[data-theme="light"] .alert--ok {
 html[data-layout="hub"][data-density="compact"] {
   --ui-btn-pad-y: 6px;
   --ui-btn-pad-x: 11px;
-  --ui-button-min-height: 28px;
-  --ui-ctrl-height: 32px;
+  --ui-button-min-height: var(--console-row-height);
+  --ui-ctrl-height: var(--console-row-height);
   --ui-ctrl-font: 13px;
   --ui-ctrl-pad-y: 6px;
   --ui-ctrl-pad-x: 10px;

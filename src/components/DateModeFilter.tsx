@@ -11,7 +11,7 @@ type Props = {
   onStartChange: (iso: string) => void;
   onEndChange: (iso: string) => void;
   className?: string;
-  /** toolbar：对齐 ChromeTools h-9 */
+  /** toolbar：对齐 ChromeTools 普通控件 */
   size?: "default" | "toolbar";
   disabled?: boolean;
   /** 日历禁选：无数据日等 */
@@ -43,8 +43,8 @@ export default function DateModeFilter({
 }: Props) {
   const toolbar = size === "toolbar";
   const fieldH = toolbar
-    ? "h-[var(--chrome-field-h,36px)] min-h-[var(--chrome-field-h,36px)]"
-    : undefined;
+    ? "h-[var(--chrome-field-h,var(--console-row-height,40px))] min-h-[var(--chrome-field-h,var(--console-row-height,40px))]"
+    : "h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)]";
   const today = todayIso();
   const yesterday = shiftIso(today, -1);
   const presets = [

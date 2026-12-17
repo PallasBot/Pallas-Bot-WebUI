@@ -6,7 +6,7 @@ import BtnIco, { type BtnIcoMotion } from "@/components/BtnIco";
 import { cn } from "@/lib/utils";
 
 /**
- * 密度跟控制台 token（--radius-control / h-9）；主色 --accent。
+ * 密度跟控制台 token（40px / 36px）；主色 --accent。
  * - default：扁实心 accent + accent-contrast 字（shadcn 黑白下为深底浅字 / 浅底深字）
  * - secondary：低强调填充，用于并列的次要动作或已选项
  * - outline：细边中性底，用于刷新、筛选、返回等工具动作
@@ -32,10 +32,11 @@ const buttonVariants = cva(
         link: "border-transparent bg-transparent text-[var(--accent)] underline-offset-4 hover:underline shadow-none",
       },
       size: {
-        default: "h-9 min-h-[var(--ui-ctrl-height,36px)] px-3 py-1.5",
-        sm: "h-8 min-h-8 px-2.5 text-xs",
-        lg: "h-10 min-h-[42px] px-3.5 text-sm",
-        icon: "h-9 w-9 min-h-9 min-w-9 p-0",
+        default: "h-[var(--console-row-height,40px)] min-h-[var(--console-row-height,40px)] px-3 py-1.5",
+        sm: "h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] px-2.5 text-xs",
+        lg: "h-[var(--console-row-height,40px)] min-h-[var(--console-row-height,40px)] px-3.5 text-sm",
+        icon: "h-[var(--console-row-height,40px)] w-[var(--console-row-height,40px)] min-h-[var(--console-row-height,40px)] min-w-[var(--console-row-height,40px)] p-0",
+        "icon-sm": "h-[var(--console-compact-row-height,36px)] w-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] min-w-[var(--console-compact-row-height,36px)] p-0",
       },
     },
     defaultVariants: {
@@ -71,7 +72,7 @@ const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref,
   ) => {
     const withIcon = Boolean(icon) && !asChild;
-    const choice = props["aria-pressed"] != null && size !== "icon"
+    const choice = props["aria-pressed"] != null && size !== "icon" && size !== "icon-sm"
       && variant !== "ghost" && variant !== "link" && variant !== "destructive";
     // asChild 时 Slot 只接受单一 React 元素子节点；勿再塞 null/图标旁路
     if (asChild) {

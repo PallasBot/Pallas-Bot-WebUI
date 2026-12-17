@@ -153,7 +153,7 @@ function ModelsConfigSection() {
   const slots = useAiConfigChromeSlots();
   return (
     <>
-      <div className="ai-model-toolbar mb-4 flex flex-wrap items-center justify-between gap-2">
+      <div className="ai-model-toolbar console-control-row console-control-row--compact mb-4 flex flex-wrap items-center justify-between gap-2">
         <SegTabs
           ariaLabel="模型配置分区"
           size="toolbar"

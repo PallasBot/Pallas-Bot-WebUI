@@ -518,8 +518,8 @@ export default function AiHistoryPage() {
                   <Button
                     type="button"
                     variant="ghost"
-                    size="icon"
-                    className="h-8 w-8 shrink-0 sm:hidden"
+                    size="icon-sm"
+                    className="shrink-0 sm:hidden"
                     ref={backButton}
                     onClick={async () => { if (await allowDiscard()) clearSelection(); }}
                     aria-label="返回列表"

@@ -182,7 +182,7 @@ export function DateRangePicker({ start, end, onRangeChange, className, disabled
             row: "mt-1 flex w-full",
             head_cell: "w-9 rounded-md text-[0.8rem] font-normal text-muted-foreground max-[360px]:w-8",
             cell: "relative h-9 w-9 p-0 text-center text-sm focus-within:z-20 max-[360px]:w-8",
-            day: cn(buttonVariants({ variant: "ghost" }), "h-9 w-9 p-0 font-normal aria-selected:opacity-100 max-[360px]:w-8"),
+            day: cn(buttonVariants({ variant: "ghost" }), "h-9 min-h-9 w-9 p-0 font-normal aria-selected:opacity-100 max-[360px]:w-8"),
             day_range_start: "!bg-[var(--accent)] !text-[var(--accent-contrast,#fff)]",
             day_range_end: "!bg-[var(--accent)] !text-[var(--accent-contrast,#fff)]",
             day_range_middle: "!rounded-none !bg-[color-mix(in_srgb,var(--accent)_14%,transparent)] !text-foreground",

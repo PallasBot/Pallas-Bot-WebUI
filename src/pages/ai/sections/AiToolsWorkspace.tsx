@@ -52,10 +52,10 @@ export default function AiToolsWorkspace({ data, loading, error }: {
       if (key === "mcp") setHasOpenedMcp(true);
       if (key === "search") setVisitedSearch(true);
     }} className="min-w-0 space-y-3">
-      <TabsList aria-label="工具与联网分区" className="seg-tabs--accent seg-tabs--inset h-auto gap-0.5 max-[560px]:grid max-[560px]:w-full max-[560px]:grid-cols-2">
+      <TabsList aria-label="工具与联网分区" className="seg-tabs--accent seg-tabs--inset ui-tabs-list--compact seg-tabs__list--full-narrow">
         {SECTIONS.map(({ key, label, icon: Icon }) => (
-          <TabsTrigger key={key} value={key} className="gap-1.5 max-[560px]:flex-1 max-[560px]:px-2">
-            <Icon className="hidden size-4 min-[561px]:block" aria-hidden />{label}
+          <TabsTrigger key={key} value={key} className="gap-1.5 max-[560px]:text-xs max-[560px]:px-1">
+            <Icon className="hidden size-4 min-[561px]:block" aria-hidden /><span className="seg-tabs__label">{label}</span>
           </TabsTrigger>
         ))}
       </TabsList>

@@ -15,7 +15,7 @@ export default function PasswordInput({ fieldLabel, className, disabled, ...prop
       <Input {...props} type={visible ? "text" : "password"} disabled={disabled}
         className={cn("min-h-11 pe-12", className)} />
       <Button type="button" size="icon" variant="ghost" disabled={disabled}
-        className="absolute end-0 top-0 h-full min-w-11 rounded-s-none"
+        className="absolute end-0 top-0 h-full min-h-0 min-w-11 rounded-s-none"
         aria-label={`${visible ? "隐藏" : "显示"}${fieldLabel}`}
         onClick={() => setVisible((previous) => !previous)}>
         {visible ? <EyeOff aria-hidden /> : <Eye aria-hidden />}
