@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 const progressPath = resolve(process.cwd(), "src/components/ai/AiProgressBar.tsx");
 const tokenShareBars = readFileSync(resolve(process.cwd(), "src/components/ai/TokenShareBars.tsx"), "utf8");
-const statisticsPage = readFileSync(resolve(process.cwd(), "src/pages/ai/AiStatisticsPage.tsx"), "utf8");
+const statisticsPage = readFileSync(resolve(process.cwd(), "src/pages/ai/AiStatisticsDetailCards.tsx"), "utf8");
 
 describe("AI 观测占比条", () => {
   it("将截图中的轨道样式收敛为共享组件", () => {

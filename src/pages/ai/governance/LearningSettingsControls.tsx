@@ -126,7 +126,7 @@ export function SemanticStyleControls({
           id="gov-sem-tab-direct"
           label="直给倾向"
           hint="开启后回复更倾向直接给出结论"
-          checked={data?.direct_enabled}
+          checked={data?.direct_enabled ?? undefined}
           disabled={busy}
           onChange={(directEnabled) => onAction({ action: "direct_enabled", directEnabled })}
         />
