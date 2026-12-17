@@ -483,7 +483,7 @@ it("puts the price first and keeps price-rule order and units when editing condi
 });
 
 it("discovers the enabled provider's declared capabilities without writing settings or running inference", async () => {
-  api.fetchLlmProviderModels.mockResolvedValue({ ok: true, models: ["demo"], capabilities: { demo: ["image"] } });
+  api.fetchLlmProviderModels.mockResolvedValue({ ok: true, models: ["demo", "demo-text"], capabilities: { demo: ["text", "image"], "demo-text": ["text"] } });
   const provider = serverConfig.providers[0]!;
   serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
   renderPage(true);
@@ -496,7 +496,21 @@ it("discovers the enabled provider's declared capabilities without writing setti
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
   expect(api.postLlmProviderTest).not.toHaveBeenCalled();
   expect(api.fetchLlmProviderModels).toHaveBeenCalledExactlyOnceWith("openai");
-  expect(await screen.findByText(/demo · 图像/)).toBeTruthy();
+  const summary = (await screen.findByText("上游输入能力")).closest("summary")!;
+  const details = summary.closest("details")!;
+  expect(details.open).toBe(false);
+  expect(within(summary).getByText("已发现 2 个模型")).toBeTruthy();
+  await userEvent.setup().click(summary);
+  expect(details.open).toBe(true);
+  const capabilityList = within(details).getByRole("list", { name: "上游声明的输入能力" });
+  const rows = within(capabilityList).getAllByRole("listitem");
+  expect(within(rows[0]!).getByText("demo")).toBeTruthy();
+  expect(within(rows[0]!).getByText("文本")).toBeTruthy();
+  expect(within(rows[0]!).getByText("图像")).toBeTruthy();
+  expect(within(rows[1]!).getByText("demo-text")).toBeTruthy();
+  expect(within(rows[1]!).queryByText("图像")).toBeNull();
+  expect(api.putLlmProvider).not.toHaveBeenCalled();
+  expect(api.postLlmProviderTest).not.toHaveBeenCalled();
 });
 
 it("keeps the draft when a provider switch is cancelled and discards it when confirmed", async () => {

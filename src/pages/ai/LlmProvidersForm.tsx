@@ -58,7 +58,7 @@ import {
 } from "@/utils/llmProviderModels";
 import { cn } from "@/lib/utils";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
-import { AlertTriangle, Check, ChevronDown, Cloud, Copy, Cpu, GitBranch, HardDrive, Key, Layers, ListTree, MoreHorizontal, Pencil, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Unplug, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, AudioLines, Check, ChevronDown, Cloud, Copy, Cpu, GitBranch, HardDrive, ImageIcon, Key, Layers, ListTree, MoreHorizontal, Pencil, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Type, Unplug, Video, X, type LucideIcon } from "lucide-react";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
 import { decimalInputDraft, formatDecimalInput } from "@/utils/decimalInput";
@@ -2294,25 +2294,47 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       <div className="llm-model-library__toolbar">
                         <Input type="search" aria-label="搜索已注册模型" placeholder="搜索已注册模型" value={librarySearch}
                           onChange={(event) => setLibrarySearch(event.target.value)} />
-                        <AiModelSelect value={registeredModelDraft}
-                          options={modelDiscoveryOptionsForProvider(draft.id, [draft], { [draft.id]: models })}
-                          presetOptions={providerCommonModels(draft.id, [draft])}
-                          isFetching={modelsBusy} onDiscover={() => void refreshModels()}
-                          placeholder="选择或输入模型名以添加" onValueChange={registerProviderModel} />
+                        <div className="llm-model-library__discovery">
+                          <AiModelSelect value={registeredModelDraft}
+                            options={modelDiscoveryOptionsForProvider(draft.id, [draft], { [draft.id]: models })}
+                            presetOptions={providerCommonModels(draft.id, [draft])}
+                            isFetching={modelsBusy} onDiscover={() => void refreshModels()}
+                            placeholder="选择或输入模型名以添加" onValueChange={registerProviderModel} />
+                          {modelsBusy ? (
+                            <p role="status" className="llm-model-library__discovery-status">正在读取模型列表…</p>
+                          ) : Object.keys(declaredInputs).length > 0 ? (
+                            <details key={draft.id} className="llm-model-library__discovery-details">
+                              <summary title="由上游声明，非实际测试结果">
+                                <span role="status" className="llm-model-library__discovery-status">{discoveryHint || `已发现 ${models.length} 个模型`}</span>
+                                <span className="llm-model-library__discovery-toggle">
+                                  上游输入能力
+                                  {Object.keys(declaredInputs).length !== models.length && <span> · {Object.keys(declaredInputs).length}</span>}
+                                  <ChevronDown size={14} aria-hidden="true" />
+                                </span>
+                              </summary>
+                              <ul className="llm-model-library__discovery-list" aria-label="上游声明的输入能力">
+                                {Object.entries(declaredInputs).map(([name, caps]) => (
+                                  <li key={name}>
+                                    <span className="llm-model-library__discovery-name">{name}</span>
+                                    <span className="llm-model-library__discovery-caps">
+                                      {LLM_PROVIDER_CAPABILITIES.filter((cap) => caps.includes(cap.id)).map((cap) => {
+                                        const Icon = { text: Type, image: ImageIcon, audio: AudioLines, video: Video }[cap.id];
+                                        return <Badge key={cap.id} variant="outline" size="compact"><Icon size={12} aria-hidden="true" />{cap.label}</Badge>;
+                                      })}
+                                      {!LLM_PROVIDER_CAPABILITIES.some((cap) => caps.includes(cap.id)) && <span className="text-muted-foreground">未声明</span>}
+                                    </span>
+                                  </li>
+                                ))}
+                              </ul>
+                            </details>
+                          ) : (
+                            <>
+                              {discoveryHint && <p role="status" className="llm-model-library__discovery-status">{discoveryHint}</p>}
+                              {models.length > 0 && <p className="llm-model-library__discovery-status">上游未声明输入能力，可在注册后手动设置。</p>}
+                            </>
+                          )}
+                        </div>
                       </div>
-                      {modelsBusy && <p role="status" className="text-xs text-muted-foreground">正在读取模型列表…</p>}
-                      {!modelsBusy && discoveryHint && <p role="status" className="text-xs text-muted-foreground">{discoveryHint}</p>}
-                      {Object.keys(declaredInputs).length > 0 && (
-                        <details className="text-xs">
-                          <summary className="cursor-pointer">上游声明的输入能力 · {Object.keys(declaredInputs).length} 个模型</summary>
-                          <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto break-all">
-                            {Object.entries(declaredInputs).map(([name, caps]) => (
-                              <li key={name}>{name} · {LLM_PROVIDER_CAPABILITIES.filter(c => caps.includes(c.id)).map(c => c.label).join("、")}</li>
-                            ))}
-                          </ul>
-                        </details>
-                      )}
-                      {models.length > 0 && !Object.keys(declaredInputs).length && <p className="text-xs text-muted-foreground">上游未声明输入能力，可在注册后手动设置。</p>}
                       {!draft.models?.length ? (
                         <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型。可以输入已有模型名，也可以先从提供方拉取列表。</p>
                       ) : null}

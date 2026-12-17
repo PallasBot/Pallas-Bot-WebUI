@@ -903,3 +903,69 @@ summary.llm-provider-form-group__heading::after {
     min-width: 0;
   }
 }
+
+/* 模型发现是添加控件的辅助信息，不占用已注册模型表格的列。 */
+.llm-model-library__toolbar { align-items: start; }
+.llm-model-library__discovery {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+.llm-model-library__discovery-status {
+  margin: 0;
+  font-size: .75rem;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.llm-model-library__discovery-details {
+  min-width: 0;
+  font-size: .75rem;
+}
+.llm-model-library__discovery-details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+}
+.llm-model-library__discovery-details > summary::-webkit-details-marker { display: none; }
+.llm-model-library__discovery-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--text-muted);
+}
+.llm-model-library__discovery-details > summary:hover .llm-model-library__discovery-toggle {
+  color: var(--foreground);
+}
+.llm-model-library__discovery-details[open] .llm-model-library__discovery-toggle > svg { transform: rotate(180deg); }
+.llm-model-library__discovery-list {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  max-height: 12rem;
+  overflow-y: auto;
+}
+.llm-model-library__discovery-list > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.llm-model-library__discovery-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--font-mono, monospace);
+}
+.llm-model-library__discovery-caps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.llm-model-library__discovery-caps .badge { display: inline-flex; align-items: center; gap: 4px; }
