@@ -9626,12 +9626,6 @@ html[data-ui-preset="gs"] .panel__title .console-nav-icon {
     box-sizing: border-box;
   }
 
-  /* 运行日志：窄屏工具栏 */
-  .logs-page__chrome-tools {
-    gap: 8px;
-    padding: 8px 10px;
-  }
-
   .logs-page .panel__bd {
     padding: 8px 10px 10px;
   }

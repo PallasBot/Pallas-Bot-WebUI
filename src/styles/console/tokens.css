@@ -16,7 +16,7 @@
   --border-strong: rgba(255, 255, 255, 0.1);
   /* 抬升面描边（panel / 工具条 / Card）；暗色玻璃略淡 */
   --surface-edge: var(--border);
-  --surface-edge-glass: rgba(255, 255, 255, 0.12);
+  --surface-edge-glass: hsl(240 5% 33% / 0.4);
   --surface-divider: rgba(255, 255, 255, 0.05);
   --config-panel-edge: rgba(255, 255, 255, 0.14);
   --config-panel-shadow: 0 1px 4px color-mix(in srgb, var(--text) 10%, transparent);
@@ -547,7 +547,7 @@ html[data-theme="light"] {
   --config-panel-edge: rgba(15, 23, 42, 0.14);
   --config-panel-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
   --surface-edge: var(--border-base);
-  --surface-edge-glass: hsl(240 4% 85% / 0.4);
+  --surface-edge-glass: hsl(240 4% 83% / 0.4);
   /* 卡内分割线：对齐暗色 0.8 的轻量感 */
   --surface-divider: rgba(15, 23, 42, 0.035);
   --text: #0f172a;

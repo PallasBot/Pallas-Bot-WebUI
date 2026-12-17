@@ -146,3 +146,31 @@ html :where(
   outline: 2px solid var(--control-foundation-focus);
   outline-offset: -2px;
 }
+
+
+/* Mouse-only micro feedback: move the icon, not the target or its neighbours.
+   BtnIco keeps its existing action-specific motion and the loading spinner stays independent. */
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.console-action, .ui-btn) > svg.lucide:not(.ui-btn__ico, [class*="animate-"], [class*="group-hover:"]),
+  :is(.shell__nav-link, .shell__nav-group-toggle) .shell__nav-ico {
+    transition: translate 150ms ease-out;
+  }
+
+  :is(.console-action, .ui-btn):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"])
+    > svg.lucide:not(.ui-btn__ico, [class*="animate-"], [class*="group-hover:"]),
+  :is(.shell__nav-link, .shell__nav-group-toggle):hover .shell__nav-ico {
+    translate: 0 -1px;
+  }
+
+  :is(.console-action, .ui-btn):active:not(:disabled, [aria-disabled="true"], [aria-busy="true"])
+    > svg.lucide:not(.ui-btn__ico, [class*="animate-"], [class*="group-hover:"]) {
+    translate: 0 0;
+  }
+}
+
+/* Keep simple color feedback, but make it immediate when motion is reduced. */
+@media (prefers-reduced-motion: reduce) {
+  :is(.console-action, .console-control, .ui-btn, .shell__nav-link, .shell__nav-group-toggle, .seg-tabs [role="tab"]) {
+    transition: none !important;
+  }
+}

@@ -1,7 +1,7 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-/** 全站工具条壳：Card + p-4 + 行内统一 gap / 32px 控件。
+/** 全站工具条壳：共用紧凑内边距 + 32px 控件，不压缩触控目标。
  * 行距 / 簇距见 console-hub.css `--chrome-tools-row-gap` / `--chrome-tools-cluster-gap`。
  * 与下方面板间距 = `--hub-page-gap`（via `--console-chrome-tools-gap`）；勿再叠 Tailwind mb-*。
  * 主行 nowrap + 横向滚动（同 `.console-hub-page__chrome-row`），宽度不够时不换行。
@@ -84,7 +84,7 @@ export default function ChromeTools({
   return (
     <div
       className={cn(
-        "chrome-tools console-hub-page__chrome-tools flex min-w-0 flex-col gap-3 p-4",
+        "chrome-tools console-hub-page__chrome-tools flex min-w-0 flex-col",
         CHROME_TOOLS_SURFACE,
         sticky && "chrome-tools--sticky",
         wrapOnNarrow && "chrome-tools--wrap-narrow",
@@ -94,7 +94,7 @@ export default function ChromeTools({
     >
       <div className="console-hub-page__chrome-row">{children}</div>
       {advanced ? (
-        <div className="console-hub-page__chrome-row console-hub-page__chrome-row--advanced border-t border-pallas-border pt-3">
+        <div className="console-hub-page__chrome-row console-hub-page__chrome-row--advanced border-t border-pallas-border">
           {advanced}
         </div>
       ) : null}

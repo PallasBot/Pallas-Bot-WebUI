@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
  * - icon / iconMotion / iconBusy：为文案按钮补 Lucide 与悬停动效（asChild 时请在子节点内手写 BtnIco）
  */
 const buttonVariants = cva(
-  "console-control inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-[background,border-color,box-shadow,transform,color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_12%,transparent)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] motion-safe:active:scale-[0.98]",
+  "console-action console-control inline-flex items-center justify-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition-[background,border-color,box-shadow,transform,color] duration-150 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0 focus-visible:shadow-[0_0_0_2px_color-mix(in_srgb,var(--accent)_12%,transparent)] disabled:pointer-events-none disabled:opacity-45 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0 rounded-[var(--control-foundation-radius,var(--radius-control,8px))] motion-safe:active:scale-[0.98]",
   {
     variants: {
       variant: {
@@ -28,7 +28,7 @@ const buttonVariants = cva(
         secondary:
           "border border-[var(--control-secondary-border,color-mix(in_srgb,var(--foreground,var(--text))_10%,transparent))] bg-[var(--control-secondary-bg,var(--control-bg,#fff))] text-[var(--text)] shadow-[var(--control-foundation-secondary-shadow,0_1px_2px_color-mix(in_srgb,var(--foreground,var(--text))_4%,transparent))] hover:bg-[var(--control-secondary-hover,color-mix(in_srgb,var(--text)_4%,var(--control-bg,#fff)))] hover:border-[var(--control-secondary-border,color-mix(in_srgb,var(--foreground,var(--text))_14%,transparent))] active:bg-[var(--control-secondary-active,color-mix(in_srgb,var(--text)_7%,var(--control-bg,#fff)))]",
         ghost:
-          "border border-transparent bg-transparent text-[var(--text-muted)] shadow-none hover:bg-transparent hover:text-[var(--text)] active:bg-transparent",
+          "border border-transparent bg-transparent text-[var(--text-muted)] shadow-none hover:bg-[color-mix(in_srgb,var(--text)_6%,transparent)] hover:text-[var(--text)] active:bg-[color-mix(in_srgb,var(--text)_9%,transparent)]",
         link: "border-transparent bg-transparent text-[var(--accent)] underline-offset-4 hover:underline shadow-none",
       },
       size: {

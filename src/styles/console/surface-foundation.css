@@ -1,4 +1,4 @@
-/* Shared surface roles, scoped by the console shell. Home and public pages keep their own styling. */
+/* Shared surface roles, scoped by the console shell. Dashboard cards share the same edge token; public pages are unaffected. */
 :root {
   --foundation-shadow-rgb: 15 23 42;
   --foundation-shadow-near: 0.055;
@@ -10,11 +10,11 @@
     0 4px 12px rgb(var(--foundation-shadow-rgb) / calc(0.17 * var(--shadow-intensity, 0.55))),
     0 18px 42px -10px rgb(var(--foundation-shadow-rgb) / calc(0.27 * var(--shadow-intensity, 0.55)));
   --foundation-panel-fill: var(--bg-card);
-  --foundation-panel-edge: var(--surface-edge, var(--border));
+  /* GS-style quiet 1px edge: 40% of the theme border color, never whole-element opacity. */
+  --foundation-panel-edge: var(--surface-edge-glass, var(--border));
   --foundation-panel-filter: none;
   --foundation-inset-fill: color-mix(in srgb, var(--text) 3%, var(--bg-card));
   --foundation-field-fill: var(--bg-card);
-  --foundation-toolbar-fill: var(--foundation-panel-fill);
   --foundation-chrome-fill: var(--shell-sidebar-surface, var(--bg-card));
   --foundation-floating-fill: var(--bg-card);
   --foundation-floating-edge: var(--surface-edge, var(--border));
@@ -30,11 +30,9 @@ html[data-theme="dark"] {
 
 html[data-surface="glass"] {
   --foundation-panel-fill: var(--surface-glass-fill);
-  --foundation-panel-edge: color-mix(in srgb, var(--surface-edge, var(--border)) 57%, transparent);
   --foundation-panel-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
   --foundation-inset-fill: color-mix(in srgb, var(--text) 4%, transparent);
   --foundation-field-fill: rgb(from var(--bg-card) r g b / max(0.69, var(--card-glass-opacity, 0.25)));
-  --foundation-toolbar-fill: rgb(from var(--bg-card) r g b / max(0.48, var(--card-glass-opacity, 0.25)));
   --foundation-chrome-fill: rgb(from var(--shell-sidebar-surface, var(--bg-card)) r g b / max(0.68, var(--card-glass-opacity, 0.25)));
   --foundation-floating-fill: color-mix(in srgb, var(--bg-card) 97%, var(--bg-deep));
 }
@@ -59,7 +57,7 @@ html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-sur
 html[data-layout="hub"][data-surface] .surface-foundation-page .chrome-tools,
 html[data-layout="hub"][data-surface] .surface-foundation-page :is(.panel, .ui-surface-card.bg-card, .ui-card) .chrome-tools,
 html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog .chrome-tools {
-  background: var(--foundation-toolbar-fill);
+  background: var(--foundation-panel-fill);
   border-color: var(--foundation-panel-edge);
   box-shadow: var(--foundation-panel-shadow);
   backdrop-filter: var(--foundation-panel-filter);

@@ -14,7 +14,7 @@ html[data-layout="hub"][data-surface="glass"] .shell__main-inner--home {
  */
 html[data-layout="hub"] .home-page .home-panel {
   border-radius: var(--hub-radius-lg, var(--radius-lg));
-  border-color: var(--surface-edge, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
   background: var(--bg-card);
   box-shadow: var(--hub-shadow);
 }
@@ -29,7 +29,7 @@ html[data-layout="hub"][data-surface="glass"] .home-page .home-panel.bg-card {
   background-color: var(--surface-glass-fill);
   backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
   -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
-  border-color: var(--surface-edge-glass, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
   box-shadow: var(--glass-elev-shadow), var(--glass-inset-highlight);
 }
 
@@ -37,13 +37,13 @@ html[data-layout="hub"][data-theme="light"][data-surface="glass"] .home-page .ho
 html[data-layout="hub"][data-theme="light"][data-surface="glass"] .home-page .home-panel.bg-card {
   background: var(--surface-glass-fill);
   background-color: var(--surface-glass-fill);
-  border-color: var(--surface-edge-glass, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
   box-shadow: 0 2px 6px rgb(15 23 42 / calc(0.04 * var(--shadow-intensity, 1))),
     0 8px 24px -4px rgb(15 23 42 / calc(0.08 * var(--shadow-intensity, 1))), var(--glass-inset-highlight);
 }
 
 html[data-layout="hub"][data-surface="solid"][data-theme="light"] .home-page .home-panel {
-  border-color: var(--surface-edge, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
 }
 
 html[data-layout="hub"] .home-page .home-panel > .home-panel__hd {
@@ -79,14 +79,14 @@ html[data-layout="hub"] .home-page .home-panel .home-panel__tag.home-card__tag--
 html[data-layout="hub"] .home-page .home-card,
 html[data-layout="hub"] .home-page .home-kpi-bar {
   background: var(--bg-card);
-  border-color: var(--surface-edge, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
   box-shadow: var(--hub-shadow);
 }
 
 html[data-layout="hub"][data-theme="light"][data-surface="solid"] .home-page .home-card,
 html[data-layout="hub"][data-theme="light"][data-surface="solid"] .home-page .home-kpi-bar {
   background: var(--bg-card);
-  border-color: var(--surface-edge, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
 }
 
 html[data-layout="hub"][data-surface="glass"] .home-page .home-card,
@@ -95,7 +95,7 @@ html[data-layout="hub"][data-surface="glass"] .home-page .home-kpi-bar {
   background-color: var(--surface-glass-fill);
   backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
   -webkit-backdrop-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
-  border-color: var(--surface-edge-glass, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
   box-shadow: var(--glass-elev-shadow), var(--glass-inset-highlight);
 }
 
@@ -103,7 +103,7 @@ html[data-layout="hub"][data-theme="light"][data-surface="glass"] .home-page .ho
 html[data-layout="hub"][data-theme="light"][data-surface="glass"] .home-page .home-kpi-bar {
   background: var(--surface-glass-fill);
   background-color: var(--surface-glass-fill);
-  border-color: var(--surface-edge-glass, var(--border));
+  border-color: var(--foundation-panel-edge, var(--border));
   box-shadow: 0 2px 6px rgb(15 23 42 / calc(0.04 * var(--shadow-intensity, 1))),
     0 8px 24px -4px rgb(15 23 42 / calc(0.08 * var(--shadow-intensity, 1))), var(--glass-inset-highlight);
 }
