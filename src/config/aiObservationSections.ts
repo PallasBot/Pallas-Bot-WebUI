@@ -34,9 +34,9 @@ export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
   {
     id: "session",
     label: "会话",
-    lead: "查看所选 Bot 和群聊的会话与标注，也可试聊或清空上下文。",
+    lead: "查看各账号的群聊、私聊与回复评价，也可维护会话上下文。",
     path: "/ai/session",
-    scope: { bot: true, group: true },
+    scope: { bot: true },
   },
   {
     id: "tasks",

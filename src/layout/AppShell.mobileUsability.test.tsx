@@ -437,32 +437,32 @@ it("switches AI workspace sections and returns to the normal menu", async () => 
   expect(nav.queryByRole("link", { name: "AI 配置" })).toBeNull();
 });
 
-it("keeps Bot, group and scene scope on workspace observation links", async () => {
+it("carries the account without a stale group from the sessions page", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell("/ai/session?bot=10001&group=20002&scene=group_chat&debug=old");
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const dialog = within(await screen.findByRole("dialog", { name: "主导航" }));
   await user.click(dialog.getByRole("link", { name: "回复诊断" }));
   expect(router.state.location.pathname).toBe("/ai/diagnostics");
-  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  expect(router.state.location.search).toBe("?bot=10001");
 });
 
 
-it("opens group expression from an observation page without dropping the selected Bot and group", async () => {
+it("opens learning from sessions without inheriting a stale group", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell("/ai/session?bot=10001&group=20002&scene=group_chat");
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
   await user.click(drawer.getByRole("link", { name: "学习" }));
   expect(router.state.location.pathname).toBe("/ai/learning");
-  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  expect(router.state.location.search).toBe("?bot=10001");
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const nav = within(await screen.findByRole("dialog", { name: "主导航" }));
   expect(nav.getByRole("link", { name: "学习" }).getAttribute("aria-current")).toBe("page");
   expect(nav.getByRole("link", { name: "回复诊断" }).getAttribute("aria-current")).toBeNull();
   await user.click(nav.getByRole("link", { name: "记忆" }));
   expect(router.state.location.pathname).toBe("/ai/memory");
-  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  expect(router.state.location.search).toBe("?bot=10001");
 });
 
 
@@ -522,5 +522,5 @@ it("finds AI workspace pages and existing model names from quick navigation", as
   await user.type(search, "学习");
   await user.click(dialog.getByRole("option", { name: /^学习 / }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/ai/learning"));
-  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  expect(router.state.location.search).toBe("?bot=10001");
 });

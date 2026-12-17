@@ -5,6 +5,7 @@ import ConsoleSetupGuard from "@/components/ConsoleSetupGuard";
 import LoginPage from "@/pages/LoginPage";
 import { commonConfigLegacyRedirectPath } from "@/utils/commonConfigRedirects";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
+import { canonicalSessionSearch } from "@/config/aiWorkspaceNav";
 
 const AppShell = lazy(() => import("@/layout/AppShell"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
@@ -48,7 +49,7 @@ function CommonConfigLegacyRedirect({ fromPathParam = false }: { fromPathParam?:
 
 function AiHistoryRedirect() {
   const location = useLocation();
-  return <Navigate to={{ pathname: "/ai/session", search: location.search }} replace />;
+  return <Navigate to={{ pathname: "/ai/session", search: canonicalSessionSearch(location.search), hash: location.hash }} state={location.state} replace />;
 }
 
 /** 旧治理入口按原 tab 迁至各独立页面，保留 Bot 和群范围。 */

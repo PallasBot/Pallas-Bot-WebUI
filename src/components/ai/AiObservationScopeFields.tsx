@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useMemo, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Users } from "lucide-react";
 import { fetchGroupList, fetchInstances } from "@/api/fullConsole";
@@ -25,10 +25,12 @@ const ALL_GROUPS = "__all_groups__";
 export default function AiObservationScopeFields({
   showBot = true,
   showGroup = true,
+  compactAccount = false,
   includePrivateGroup = false,
 }: {
   showBot?: boolean;
   showGroup?: boolean;
+  compactAccount?: boolean;
   includePrivateGroup?: boolean;
 }) {
   const { botId, groupId, setBotId, setGroupId } = useAiObservationScope();
@@ -62,7 +64,7 @@ export default function AiObservationScopeFields({
   const groupsQ = useQuery({
     queryKey: ["group-list", String(botNum ?? "")],
     queryFn: () => fetchGroupList(botNum ?? 0),
-    enabled: botReady,
+    enabled: showGroup && botReady,
   });
 
   const groupOptions = useMemo(() => {
@@ -104,12 +106,15 @@ export default function AiObservationScopeFields({
   const useSelect = botOptions.length > 0;
   const selected = botOptions.find((b) => b.id === botId.trim());
 
+  const renderAccount = (control: ReactNode) => compactAccount
+    ? <div className="ai-session-frame__account">{control}</div>
+    : <ChromeField label="Bot" icon={Bot} className="shrink-0">{control}</ChromeField>;
+
   /* 须 shrink-0 + nowrap：顶栏 chrome-row 横向滚动依赖子项不被压窄换行 */
   return (
     <div className={CHROME_TOOLS_CLUSTER}>
-      {showBot ? (
-        <ChromeField label="Bot" icon={Bot} className="shrink-0">
-          {useSelect ? (
+      {showBot ? renderAccount(
+          useSelect ? (
             <BotAccountCombobox
               value={botId.trim() || ALL_BOTS}
               onValueChange={(v) => setBotId(v === ALL_BOTS ? "" : v)}
@@ -117,10 +122,11 @@ export default function AiObservationScopeFields({
               favorites={favorites}
               leadingOption={{
                 value: ALL_BOTS,
-                label: <ChromeOptionLabel icon={Bot}>全部</ChromeOptionLabel>,
+                label: compactAccount ? "全部账号" : <ChromeOptionLabel icon={Bot}>全部</ChromeOptionLabel>,
                 keywords: "全部 Bot",
               }}
-              placeholder="全部 Bot"
+              placeholder={compactAccount ? "全部账号" : "全部 Bot"}
+              ariaLabel={compactAccount ? "会话账号" : undefined}
               title={
                 selected
                   ? botSelectDropdownLabel(selected.nickname, selected.id)
@@ -133,7 +139,8 @@ export default function AiObservationScopeFields({
             <Input
               className="h-9 w-[7.5rem] shrink-0"
               inputMode="numeric"
-              placeholder="Bot QQ"
+              placeholder={compactAccount ? "全部账号（可输入 QQ）" : "Bot QQ"}
+              aria-label={compactAccount ? "会话账号" : undefined}
               value={botId}
               onFocus={() => { botEditing.current = false; }}
               onChange={(e) => {
@@ -142,8 +149,7 @@ export default function AiObservationScopeFields({
               }}
               onBlur={() => { botEditing.current = false; }}
             />
-          )}
-        </ChromeField>
+          ),
       ) : null}
 
       {showGroup ? (

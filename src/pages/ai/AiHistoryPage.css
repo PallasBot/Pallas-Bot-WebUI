@@ -1,0 +1,58 @@
+.ai-session-frame.panel {
+  min-height: 26rem;
+  height: calc(100dvh - 2 * var(--pallas-canvas-padding, 2rem));
+  padding: 0;
+}
+
+.ai-session-frame__scope .chrome-tools__cluster {
+  display: block;
+}
+
+.ai-session-frame__account > :is(input, button) {
+  height: var(--tab-rail-compact, 36px);
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+/* Card-local filters reuse the condensed rail without inheriting a full page row. */
+.ai-session-frame__kind {
+  --tab-rail-size: var(--tab-rail-compact, 36px);
+  display: flex;
+}
+.ai-session-frame__kind > button {
+  flex: 1 1 0;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.ai-session-frame__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.375rem 0.75rem;
+  flex: none;
+}
+
+/* The list type filter and detail modes are nested controls, not page tabs. */
+.ai-session-frame__header .ai-session-frame__detail-tabs[role="tablist"] {
+  --tab-rail-size: var(--tab-rail-compact, 2rem);
+}
+
+@media (max-width: 639px) {
+  .ai-session-frame.panel {
+    min-height: 20rem;
+    height: calc(100dvh - 10rem);
+  }
+
+  .ai-session-frame__actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+
+  .ai-session-frame__actions > :last-child {
+    margin-left: auto;
+  }
+}

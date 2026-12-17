@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
+  fetchGroupList,
   fetchLlmBehaviorPatterns,
   fetchLlmHistorySession,
   fetchLlmHistorySessions,
@@ -41,10 +42,10 @@ import {
   labelScene,
 } from "@/utils/aiHistoryLabels";
 import { matchBehaviorRunForAssistantTurn } from "@/utils/aiHistorySessionMatch";
-import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
+import AiObservationScopeFields from "@/components/ai/AiObservationScopeFields";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import {
   parseScopeBotId,
-  parseScopeGroupId,
   useAiObservationScope,
 } from "@/components/ai/AiObservationScopeContext";
 import AiOptionSelect from "@/components/ai/AiOptionSelect";
@@ -71,6 +72,7 @@ import {
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
+import "./AiHistoryPage.css";
 
 type SessionDetailTab = "turns" | "annotate";
 type ChatKind = "all" | "group" | "private";
@@ -293,14 +295,12 @@ function notifyErr(message: string) {
 }
 
 export default function AiHistoryPage() {
-  const { botId, groupId } = useAiObservationScope();
-  return <ScopedHistory key={JSON.stringify([botId, groupId])} />;
-}
 
-function ScopedHistory() {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
-  const { botId, groupId } = useAiObservationScope();
+  const { botId } = useAiObservationScope();
+  const botAccount = parseScopeBotId(botId);
+  const [refreshing, setRefreshing] = useState(false);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<SessionDetailTab>("turns");
   const [listQuery, setListQuery] = useState("");
@@ -319,11 +319,10 @@ function ScopedHistory() {
   const [expandedToolTrace, setExpandedToolTrace] = useState<Record<string, boolean>>({});
 
   const q = useQuery({
-    queryKey: ["llm-history-sessions", botId, groupId],
+    queryKey: ["llm-history-sessions", botAccount],
     queryFn: () =>
       fetchLlmHistorySessions({
-        botId: parseScopeBotId(botId),
-        groupId: parseScopeGroupId(groupId),
+        botId: botAccount,
         limit: SESSION_LIST_LIMIT,
       }),
   });
@@ -341,7 +340,7 @@ function ScopedHistory() {
     enabled: Boolean(selected?.bot_id && selected?.user_id),
   });
 
-  const scopeGroupId = parseScopeGroupId(groupId);
+  const scopeGroupId = selected?.group_id ?? null;
 
   const patternsQ = useQuery({
     queryKey: ["llm-behavior-patterns", scopeGroupId],
@@ -458,13 +457,36 @@ function ScopedHistory() {
     setShowLatest(false);
   }, [detailTab, selected, sessionTurnRows.length]);
 
-  const onRefresh = useCallback(() => {
-    void qc.invalidateQueries({ queryKey: ["llm-history-sessions"] });
-    void qc.invalidateQueries({ queryKey: ["llm-history-session"] });
-    void qc.invalidateQueries({ queryKey: ["llm-behavior-patterns"] });
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all(
+        ["llm-history-sessions", "llm-history-session", "llm-history-stats", "llm-behavior-patterns"]
+          .map((key) => qc.invalidateQueries({ queryKey: [key] })),
+      );
+    } finally {
+      setRefreshing(false);
+    }
   }, [qc]);
 
-  useRegisterAiObservationChrome({ onRefresh });
+  // Keep the scope controls mounted while typing a manual account number.
+  useEffect(() => {
+    setSelectedKey(null);
+    setDetailTab("turns");
+    setListQuery("");
+    setChatKind("all");
+    setMaintenanceOpen(false);
+    setShowLatest(false);
+    setRulesOpen(false);
+    setPatternEditor(EMPTY_PATTERN);
+    setTriggerFeaturesText("[]");
+    setInjectDraft("");
+    setExpandedToolTrace({});
+    activeRow.current = null;
+    initialScrollKey.current = null;
+  }, [botId]);
+
+  const refreshAction = () => <RefreshIconButton embedded busy={refreshing} onClick={() => void onRefresh()} />;
 
   function openPattern(item: LlmBehaviorPattern) {
     setPatternEditor({
@@ -475,7 +497,7 @@ function ScopedHistory() {
     setTriggerFeaturesText(JSON.stringify(item.trigger_features ?? []));
       }
 
-  function clearSelection() {
+  function clearSelection(restoreFocus = true) {
     setSelectedKey(null);
     setDetailTab("turns");
     setInjectDraft("");
@@ -483,7 +505,7 @@ function ScopedHistory() {
     setMaintenanceOpen(false);
     setShowLatest(false);
     initialScrollKey.current = null;
-    requestAnimationFrame(() => activeRow.current?.focus());
+    if (restoreFocus) requestAnimationFrame(() => activeRow.current?.focus());
   }
 
   function selectSession(key: string, button: HTMLButtonElement) {
@@ -518,6 +540,15 @@ function ScopedHistory() {
     void clearMut.mutateAsync();
   }
 
+  const groupDirectoryQ = useQuery({
+    queryKey: ["group-list", String(botAccount ?? "")],
+    queryFn: () => fetchGroupList(botAccount!),
+    enabled: botAccount !== null && chatKind !== "private" && /[^0-9\s]/.test(listQuery),
+    staleTime: 60_000,
+  });
+  const groupNames = useMemo(() => new Map(
+    (groupDirectoryQ.data?.groups ?? []).map((group) => [String(group.group_id), group.group_name]),
+  ), [groupDirectoryQ.data]);
   const sessionItems = q.data?.items ?? [];
   const filteredSessions = useMemo(() => {
     const needle = listQuery.trim().toLowerCase();
@@ -529,6 +560,7 @@ function ScopedHistory() {
         sessionTitle(s),
         sessionPlaceLabel(s),
         String(s.group_id ?? ""),
+        Number(s.bot_id) === botAccount ? groupNames.get(String(s.group_id)) ?? "" : "",
         String(s.bot_id ?? ""),
         s.last_content || "",
         s.session_key,
@@ -538,7 +570,7 @@ function ScopedHistory() {
         .toLowerCase();
       return hay.includes(needle);
     });
-  }, [sessionItems, listQuery, chatKind]);
+  }, [sessionItems, listQuery, chatKind, botAccount, groupNames]);
 
   const hasListFilters = Boolean(listQuery.trim()) || chatKind !== "all";
 
@@ -692,23 +724,31 @@ function ScopedHistory() {
     ) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
-      <div className="flex h-[min(70dvh,42rem)] min-h-[22rem] overflow-hidden rounded-pallas-lg border bg-card">
+    <div className="surface-foundation-page w-full min-w-0">
+      <div className="ai-session-frame panel flex overflow-hidden rounded-pallas-lg border bg-card">
         {/* 左栏：会话列表（窄栏） */}
         <div
           className={cn(
-            "flex min-h-0 w-full shrink-0 flex-col border-border bg-card sm:w-60 sm:border-r md:w-64 lg:w-72 xl:w-80",
+            "flex ai-session-frame__master min-h-0 w-full shrink-0 flex-col border-border sm:w-60 sm:border-r md:w-64 lg:w-72 xl:w-80",
             selected ? "hidden sm:flex" : "flex",
           )}
         >
-          <div className="space-y-2 border-b px-3 py-2.5">
-            <div className="flex items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold">会话列表</h2>
-              <span className="text-xs text-muted-foreground">
-                {filteredSessions.length}
-                {hasListFilters ? ` / ${sessionItems.length}` : ""} 条{!hasListFilters && sessionItems.length >= SESSION_LIST_LIMIT ? "（最近）" : ""}
-              </span>
+          <div className="console-control-row console-control-row--compact shrink-0 space-y-2 px-3 pt-3">
+            <div className="flex min-h-8 items-center justify-between gap-2 sm:hidden">
+              <h1 className="text-base font-semibold">会话记录</h1>
+              {refreshAction()}
             </div>
+            <div className="ai-session-frame__scope">
+              <AiObservationScopeFields showGroup={false} compactAccount />
+            </div>
+              <div className="seg-tabs--routes ai-session-frame__kind" role="group" aria-label="会话类型">
+                {CHAT_KINDS.map(({ value, label }) => (
+                  <button key={value} type="button" className="console-control"
+                    aria-pressed={chatKind === value} onClick={() => { setChatKind(value); clearSelection(false); }}>
+                    {label}
+                  </button>
+                ))}
+              </div>
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
               <Input
@@ -716,20 +756,17 @@ function ScopedHistory() {
                 aria-label="筛选会话"
                 value={listQuery}
                 onChange={(e) => setListQuery(e.target.value)}
-                placeholder="搜索 QQ、群号或内容"
+                placeholder={botAccount === null ? "搜索 QQ、群号或内容" : "搜索 QQ、群名、群号或内容"}
                 className="h-9 pl-8 text-sm"
               />
             </div>
-            {scopeGroupId == null ? (
-              <div className="flex flex-wrap gap-1" role="group" aria-label="会话类型">
-                {CHAT_KINDS.map(({ value, label }) => (
-                  <Button key={value} type="button" size="sm" variant="outline" className="h-7 min-h-7"
-                    aria-pressed={chatKind === value} onClick={() => { setChatKind(value); clearSelection(); }}>
-                    {label}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
+            <div className="flex items-baseline justify-between gap-2 pb-1">
+              <h2 className="text-xs font-medium text-muted-foreground">会话列表</h2>
+              <span className="text-xs tabular-nums text-muted-foreground">
+                {filteredSessions.length}
+                {hasListFilters ? ` / ${sessionItems.length}` : ""} 条{!hasListFilters && sessionItems.length >= SESSION_LIST_LIMIT ? "（最近）" : ""}
+              </span>
+            </div>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
@@ -742,7 +779,7 @@ function ScopedHistory() {
                   <MessageSquare className="size-6 text-muted-foreground" aria-hidden />
                   <p className="text-sm font-medium">{hasListFilters ? "没有匹配的会话" : "当前范围没有会话"}</p>
                   <p className="text-xs text-muted-foreground">
-                    {hasListFilters ? "只筛选已经加载的最近会话。" : "可以切换上方 Bot 或群号，再查看其他范围。"}
+                    {hasListFilters ? "只搜索已加载的最近会话。" : "可以切换账号，再查看其他会话。"}
                   </p>
                   {hasListFilters ? (
                     <Button type="button" size="sm" variant="ghost" onClick={() => { setListQuery(""); setChatKind("all"); }}>清除筛选</Button>
@@ -806,15 +843,15 @@ function ScopedHistory() {
               onValueChange={(tab) => setDetailTab(tab as SessionDetailTab)}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="shrink-0 space-y-1 border-b px-3 pb-2 sm:px-4">
-                <div className="flex items-center gap-2 pt-2.5">
+              <div className="ai-session-frame__header border-b px-3 py-2.5 sm:px-4">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon"
                     className="h-8 w-8 shrink-0 sm:hidden"
                     ref={backButton}
-                    onClick={clearSelection}
+                    onClick={() => clearSelection()}
                     aria-label="返回列表"
                   >
                     <ChevronLeft className="size-5" />
@@ -822,9 +859,9 @@ function ScopedHistory() {
                   <PeerPlaceholderAvatar className="hidden size-8 sm:flex" kind={selected.group_id ? "group" : "private"} />
                   <div className="min-w-0 flex-1">
                     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold tracking-tight">
+                      <h1 className="truncate text-sm font-semibold tracking-tight">
                         {sessionTitle(selected)}
-                      </span>
+                      </h1>
                       <span className="text-xs text-muted-foreground">
                         {selected.group_id ? "群聊" : "私聊"}
                       </span>
@@ -840,8 +877,8 @@ function ScopedHistory() {
                     </div>
                   </div>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-1.5">
-                <TabsList aria-label="会话详情分栏" className="seg-tabs--accent h-auto max-w-full gap-0.5">
+                <div className="ai-session-frame__actions console-control-row console-control-row--compact flex min-w-0 items-center justify-end gap-1">
+                <TabsList aria-label="会话详情分栏" className="ai-session-frame__detail-tabs seg-tabs--accent seg-tabs--inset h-8 max-w-full gap-0.5 p-0.5">
                   <TabsTrigger value="turns"><MessageSquare className="size-4 shrink-0" aria-hidden />对话</TabsTrigger>
                   <TabsTrigger value="annotate" className="gap-1">
                     <ClipboardCheck className="size-4 shrink-0" aria-hidden />评价
@@ -856,6 +893,7 @@ function ScopedHistory() {
                     上下文维护
                   </Button>
                 ) : null}
+                {refreshAction()}
                 </div>
               </div>
               <TabsContent key={detailTab} value={detailTab} className="mt-0 flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -924,11 +962,23 @@ function ScopedHistory() {
               </TabsContent>
             </Tabs>
           ) : (
-            <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
-              <MessageSquare className="size-8 opacity-65" aria-hidden />
-              <p className="text-sm font-medium text-foreground">选择一条会话</p>
-              <p className="text-xs">查看对话和回复评价。</p>
-            </div>
+            <>
+              <div className="ai-session-frame__header border-b px-3 py-2.5 sm:px-4">
+                <div className="flex min-w-0 flex-1 items-center gap-2">
+                  <PeerPlaceholderAvatar className="size-9" kind="group" />
+                  <div className="min-w-0">
+                    <h1 className="text-sm font-semibold">会话记录</h1>
+                    <p className="text-xs text-muted-foreground">AI 对话与回复评价</p>
+                  </div>
+                </div>
+                {refreshAction()}
+              </div>
+              <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 text-center text-muted-foreground">
+                <MessageSquare className="size-8 opacity-65" aria-hidden />
+                <p className="text-sm font-medium text-foreground">选择一条会话</p>
+                <p className="text-xs">从左侧列表选择，查看对话和回复评价。</p>
+              </div>
+            </>
           )}
         </div>
       </div>

@@ -79,18 +79,40 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
   return AI_WORKSPACE_ITEMS.find((item) => item.to === target);
 }
 
+/** Session tabs own the conversation type; legacy group/scene scope does not apply. */
+export function canonicalSessionSearch(search: string): string {
+  const params = new URLSearchParams(search);
+  if (!params.has("group") && !params.has("scene")) return search;
+  params.delete("group");
+  params.delete("scene");
+  return params.size ? `?${params.toString()}` : "";
+}
+
 /** 在学习、记忆、治理与观测间保留实例/群；不带走上个页面的视图筛选。 */
 export function aiWorkspaceLink(to: string, pathname: string, search: string): string {
   const scoped = (path: string) => aiObservationSectionFromPath(path) !== null
     || ["/ai/governance", "/ai/diagnostics", "/ai/learning", "/ai/memory", "/ai/sticker-labels"].includes(path.replace(/\/$/, ""))
     || path.startsWith("/ai/config");
-  const [targetPath, targetSearch = ""] = to.split("?", 2);
-  if (!scoped(targetPath) || !scoped(pathname)) return to;
-  const source = new URLSearchParams(search);
-  const scope = new URLSearchParams(targetSearch);
-  for (const key of ["bot", "group", "scene"]) {
-    const value = source.get(key);
-    if (value) scope.set(key, value);
+  const hashAt = to.indexOf("#");
+  const hash = hashAt < 0 ? "" : to.slice(hashAt);
+  const [targetPath, targetSearch = ""] = (hashAt < 0 ? to : to.slice(0, hashAt)).split("?", 2);
+  const targetsSession = aiObservationSectionFromPath(targetPath) === "session";
+  const startsAtSession = aiObservationSectionFromPath(pathname) === "session";
+  if (!scoped(targetPath) || !scoped(pathname)) {
+    return targetsSession ? targetPath + canonicalSessionSearch(targetSearch ? `?${targetSearch}` : "") + hash : to;
   }
-  return scope.size ? `${targetPath}?${scope.toString()}` : to;
+  const source = new URLSearchParams(startsAtSession ? canonicalSessionSearch(search) : search);
+  const scope = new URLSearchParams(targetSearch);
+  if (targetsSession) {
+    scope.delete("group");
+    scope.delete("scene");
+    const account = source.get("bot");
+    if (account && !scope.has("bot")) scope.set("bot", account);
+  } else {
+    for (const key of ["bot", "group", "scene"]) {
+      const value = source.get(key);
+      if (value) scope.set(key, value);
+    }
+  }
+  return `${targetPath}${scope.size ? `?${scope.toString()}` : ""}${hash}`;
 }

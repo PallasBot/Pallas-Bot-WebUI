@@ -41,12 +41,12 @@ function renderApp(initialEntry: string) {
   return router;
 }
 
-it("preserves governance scope through the history redirect", async () => {
+it("retains only the account through the history redirect", async () => {
   renderApp("/ai/history?bot=10001&group=20002&scene=group_chat");
 
   expect(
     await screen.findByText(
-      "/ai/session?bot=10001&group=20002&scene=group_chat|10001/20002",
+      "/ai/session?bot=10001|10001/",
       {},
       { timeout: 10_000 },
     ),

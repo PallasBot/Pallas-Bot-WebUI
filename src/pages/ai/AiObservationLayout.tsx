@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Link, Outlet, useLocation } from "react-router-dom";
+import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Bell, LayoutDashboard, ScrollText } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -11,7 +11,7 @@ import {
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
 import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
 import AiObservationChromeTools, { AiObservationPageActions } from "@/components/ai/AiObservationChromeTools";
-import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
+import { aiWorkspaceLink, canonicalSessionSearch } from "@/config/aiWorkspaceNav";
 import PageMasthead from "@/components/PageMasthead";
 
 const RUNTIME_VIEWS = [
@@ -23,12 +23,7 @@ const RUNTIME_VIEWS = [
 const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
   overview: [["llm-runtime-overview"], ["llm-task-stats"], ["llm-history-stats"]],
   statistics: [["llm-runtime-overview"], ["llm-task-stats"], ["llm-history-stats"]],
-  session: [
-    ["llm-history-sessions"],
-    ["llm-history-session"],
-    ["llm-history-stats"],
-    ["llm-behavior-patterns"],
-  ],
+  session: [],
   tasks: [["agent-tasks"], ["agent-platform-overview"]],
   logs: [["ai-extension-logs"]],
 };
@@ -55,12 +50,28 @@ export default function AiObservationLayout() {
     }
   }, [qc, section]);
 
+  if (section === "session") {
+    const search = canonicalSessionSearch(location.search);
+    if (search !== location.search) {
+      return <Navigate to={location.pathname + search + location.hash} state={location.state} replace />;
+    }
+    return (
+      <AiObservationScopeProvider>
+        <AiObservationChromeProvider>
+          <div data-ui-zone="ai-observe" className="console-hub-page w-full">
+            <Outlet />
+          </div>
+        </AiObservationChromeProvider>
+      </AiObservationScopeProvider>
+    );
+  }
+
   return (
     <AiObservationScopeProvider>
       <AiObservationChromeProvider>
         <div data-ui-zone="ai-observe" className="console-hub-page w-full">
           <PageMasthead
-            title={section === "session" ? "会话记录" : section === "tasks" ? "AI 提醒" : section === "logs" ? "运行日志" : meta.label}
+            title={section === "tasks" ? "AI 提醒" : section === "logs" ? "运行日志" : meta.label}
             description={meta.lead}
             responsiveActions
             actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}

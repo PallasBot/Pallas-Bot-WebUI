@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeAiWorkspaceItem, aiWorkspaceLink, AI_WORKSPACE_ITEMS } from "./aiWorkspaceNav";
+import { activeAiWorkspaceItem, canonicalSessionSearch, aiWorkspaceLink, AI_WORKSPACE_ITEMS } from "./aiWorkspaceNav";
 
 describe("AI workspace sections", () => {
   it("keeps the simplified navigation groups in order", () => {
@@ -38,4 +38,12 @@ it("adds emoji labeling to the AI workspace without losing group context on retu
   expect(url).toBe("/ai/sticker-labels?bot=10001&group=20002");
   expect(aiWorkspaceLink("/ai/learning", "/ai/sticker-labels", new URL(url, "https://example.invalid").search))
     .toBe("/ai/learning?bot=10001&group=20002");
+});
+
+it("uses only the account when entering or leaving the session workspace", () => {
+  expect(aiWorkspaceLink("/ai/session#list", "/ai/learning", "?bot=10001&group=20002&scene=group_chat"))
+    .toBe("/ai/session?bot=10001#list");
+  expect(canonicalSessionSearch("?bot=10001&group=20002&scene=group_chat&view=recent")).toBe("?bot=10001&view=recent");
+  expect(aiWorkspaceLink("/ai/memory", "/ai/session", "?bot=10001&group=20002")).toBe("/ai/memory?bot=10001");
+  expect(aiWorkspaceLink("/ai/session?bot=10002", "/ai/learning", "?bot=10001&group=20002")).toBe("/ai/session?bot=10002");
 });

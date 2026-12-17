@@ -34,7 +34,7 @@ it("reads observation scope from the deep link without duplicating the shell nav
     </QueryClientProvider>,
   );
 
-  expect(await screen.findByText("/ai/session?bot=10001&group=20002&scene=group_chat|10001/20002")).not.toBeNull();
+  expect(await screen.findByText("/ai/session?bot=10001|10001/")).not.toBeNull();
   expect(screen.queryByRole("navigation", { name: "AI 观测导航" })).toBeNull();
 });
 

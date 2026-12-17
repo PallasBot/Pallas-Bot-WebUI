@@ -25,6 +25,12 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   fetchLlmHistorySessions,
   fetchLlmHistorySession,
   fetchLlmBehaviorPatterns,
+  fetchInstances: vi.fn().mockResolvedValue({ nonebot_bots: [], db_bot_configs: [] }),
+  fetchGroupList: vi.fn().mockResolvedValue({ groups: [{ group_id: 20002, group_name: "牛牛测试群" }] }),
+}));
+
+vi.mock("@/hooks/useBotFavorites", () => ({
+  useBotFavorites: () => ({ favorites: [], toggleFavorite: vi.fn() }),
 }));
 
 function renderPage(sessions: object[], search = "?bot=10001&group=20002") {
@@ -35,7 +41,7 @@ function renderPage(sessions: object[], search = "?bot=10001&group=20002") {
       <MemoryRouter initialEntries={[`/ai/history${search}`]}>
         <AiObservationScopeProvider>
           <AiObservationChromeProvider>
-            <Link to="/ai/session?bot=10001&group=20003">换群</Link>
+            <Link to="/ai/session?bot=10002">换账号</Link>
             <AiHistoryPage />
           </AiObservationChromeProvider>
         </AiObservationScopeProvider>
@@ -49,9 +55,10 @@ describe("AiHistoryPage", () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    fetchLlmHistorySessions.mockReset();
   });
 
-  it("keeps detail navigation keyboard-accessible and returns to the new list when the group changes", async () => {
+  it("keeps detail navigation keyboard-accessible and returns to the new list when the account changes", async () => {
     const user = userEvent.setup();
     renderPage([
       { session_key: "bot-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
@@ -63,7 +70,7 @@ describe("AiHistoryPage", () => {
     await user.keyboard("{ArrowRight}");
     expect(screen.getByRole("tab", { name: "评价", selected: true })).toBeTruthy();
     expect(screen.getByRole("tabpanel", { name: "评价" })).toBeTruthy();
-    await user.click(screen.getByRole("link", { name: "换群" }));
+    await user.click(screen.getByRole("link", { name: "换账号" }));
     expect(await screen.findByText("当前范围没有会话")).toBeTruthy();
     expect(screen.queryByRole("tab", { name: "评价" })).toBeNull();
   });
@@ -85,6 +92,19 @@ describe("AiHistoryPage", () => {
     expect(screen.getByText("测试原消息").closest("details")?.open).toBe(true);
   });
 
+  it("keeps the manual account field focused as each digit changes the URL", async () => {
+    const user = userEvent.setup();
+    renderPage([], "");
+    fetchLlmHistorySessions.mockResolvedValue({ items: [] });
+    const account = await screen.findByRole("textbox", { name: "会话账号" });
+    await user.type(account, "20003");
+    expect((account as HTMLInputElement).value).toBe("20003");
+    expect(document.activeElement).toBe(account);
+    expect(fetchLlmHistorySessions).toHaveBeenLastCalledWith(
+      { botId: 20003, limit: 40 },
+    );
+  });
+
   it("shows the list-only filter and lets the user clear it", async () => {
     const user = userEvent.setup();
     renderPage([
@@ -97,18 +117,33 @@ describe("AiHistoryPage", () => {
     expect(screen.getByTitle(/用户 30001/)).toBeTruthy();
   });
 
-  it("filters loaded group and private sessions independently outside an explicit group scope", async () => {
+  it("filters loaded group and private sessions even when an old URL still has a group", async () => {
     const user = userEvent.setup();
     renderPage([
       { session_key: "group-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
       { session_key: "private-1", bot_id: 10001, group_id: 0, user_id: 30002, turn_count: 1 },
-    ], "?bot=10001");
+    ]);
+    expect(fetchLlmHistorySessions).toHaveBeenCalledWith({ botId: 10001, limit: 40 });
+    expect(screen.queryByPlaceholderText("群号可空")).toBeNull();
+    expect(screen.queryByText("Bot", { exact: true })).toBeNull();
     const privateButton = await screen.findByRole("button", { name: /^私聊$/ });
     await user.click(privateButton);
     expect(privateButton.getAttribute("aria-pressed")).toBe("true");
     expect(screen.queryByTitle(/用户 30001/)).toBeNull();
     await user.click(screen.getByTitle(/用户 30002/));
     expect(screen.queryByRole("tab", { name: "纠错" })).toBeNull();
+  });
+
+  it("finds a loaded group session by the selected account’s group name", async () => {
+    const user = userEvent.setup();
+    renderPage([
+      { session_key: "group-1", bot_id: 10001, group_id: 20002, user_id: 30001, turn_count: 1 },
+      { session_key: "group-2", bot_id: 10001, group_id: 20003, user_id: 30002, turn_count: 1 },
+    ]);
+    await screen.findByTitle(/用户 30001/);
+    await user.type(screen.getByRole("searchbox", { name: "筛选会话" }), "牛牛测试群");
+    expect(await screen.findByTitle(/用户 30001/)).toBeTruthy();
+    expect(screen.queryByTitle(/用户 30002/)).toBeNull();
   });
 
   it("adds dates and keeps context maintenance closed until requested", async () => {
