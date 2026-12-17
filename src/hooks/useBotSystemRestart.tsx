@@ -19,10 +19,6 @@ import { syncRestartSession } from "@/state/botRestartSession";
 
 export type { BotRestartPhase };
 
-/** 与首页 `["bot-update-check"]` 共用，避免壳层再打一枪 */
-export const BOT_UPDATE_CHECK_QUERY_KEY = ["bot-update-check"] as const;
-export const BOT_UPDATE_CHECK_STALE_MS = 10 * 60 * 1000;
-
 /** 壳层侧栏重启按钮能力探测：轻量、无 GitHub 等网络请求 */
 export const SYSTEM_RESTART_AVAILABILITY_KEY = ["system-restart-availability"] as const;
 export const SYSTEM_RESTART_AVAILABILITY_STALE_MS = 60 * 1000;

@@ -383,21 +383,25 @@ export default function AppShell() {
     window.addEventListener(NAVIGATION_NOTICE_SEEN_EVENT, onSeen);
     return () => window.removeEventListener(NAVIGATION_NOTICE_SEEN_EVENT, onSeen);
   }, []);
+  // Update and store badges only appear in regular navigation, not the AI workspace.
+  const showRegularNavNotices = !aiActive;
   const healthQ = useQuery({ queryKey: ["health"], queryFn: () => fetchHealth(), refetchInterval: 15_000 });
   const autoUpdateQ = useQuery({
     queryKey: ["webui-auto-update-status"],
     queryFn: fetchWebuiAutoUpdateStatus,
+    enabled: showRegularNavNotices,
     refetchInterval: 60_000,
   });
   const updateCheckQ = useQuery({
     queryKey: ["update-check-all"],
     queryFn: fetchUpdateCheckAll,
     staleTime: 60_000,
-    enabled: deferred,
+    enabled: deferred && showRegularNavNotices,
   });
   const aiInstallQ = useQuery({
     queryKey: ["ai-install"],
     queryFn: fetchAiInstallStatus,
+    enabled: showRegularNavNotices,
     staleTime: 60_000,
   });
   const communityStoreQ = useQuery({
@@ -406,7 +410,7 @@ export default function AppShell() {
     refetchInterval: 180_000,
     staleTime: 120_000,
     retry: 1,
-    enabled: deferred,
+    enabled: deferred && showRegularNavNotices,
   });
   const officialStoreQ = useQuery({
     queryKey: ["plugins-official-extensions", "nav-notice"],
@@ -414,7 +418,7 @@ export default function AppShell() {
     refetchInterval: 180_000,
     staleTime: 120_000,
     retry: 1,
-    enabled: deferred,
+    enabled: deferred && showRegularNavNotices,
   });
   const updateNotice = useMemo(() => {
     const n =

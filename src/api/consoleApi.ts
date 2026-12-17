@@ -4349,10 +4349,18 @@ let updateCheckAllInflight: Promise<UpdateCheckAllData> | null = null;
 
 export async function fetchUpdateCheckAll(): Promise<UpdateCheckAllData> {
   if (!updateCheckAllInflight) {
-    updateCheckAllInflight = (async () =>
-      (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check-all"]["get"]>(
-        "/update/check-all",
-      )) as UpdateCheckAllData)().finally(() => {
+    updateCheckAllInflight = (async () => {
+      try {
+        return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check-all"]["get"]>(
+          "/update/check-all",
+        )) as UpdateCheckAllData;
+      } catch (err) {
+        // Old Bot versions may only expose the two independent readers. Never mask auth or network errors.
+        if (!isAxiosError(err) || (err.response?.status !== 404 && err.response?.status !== 405)) throw err;
+        const [webui, bot] = await Promise.all([fetchUpdateCheck(), fetchBotUpdateCheck()]);
+        return { webui, bot, checked_at: Math.max(webui.checked_at || 0, bot.checked_at || 0) || Date.now() / 1_000 };
+      }
+    })().finally(() => {
       updateCheckAllInflight = null;
     });
   }

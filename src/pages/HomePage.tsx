@@ -6,7 +6,6 @@ import { Bot, MessagesSquare, Puzzle, Zap, Activity, Package, Server } from "luc
 import "@/styles/home-page.css";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
-  fetchBotUpdateCheck,
   fetchCommunityStats,
   fetchFriendList,
   fetchGroupList,
@@ -15,7 +14,7 @@ import {
   fetchPluginRunStats,
   fetchRequestOverview,
   fetchSystem,
-  fetchUpdateCheck,
+  fetchUpdateCheckAll,
   fetchWebuiAutoUpdateStatus,
   peekHomeOverviewCache,
   peekInstancesCache,
@@ -35,10 +34,6 @@ import {
 } from "@/utils/versionDisplay";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import {
-  BOT_UPDATE_CHECK_QUERY_KEY,
-  BOT_UPDATE_CHECK_STALE_MS,
-} from "@/hooks/useBotSystemRestart";
-import {
   isHomeActionDismissed,
   loadHomeActionDismissals,
   saveHomeActionDismissal,
@@ -56,7 +51,7 @@ import { cn } from "@/lib/utils";
 /** 首屏后资源轮询；overview 已带一份快照 */
 const HOME_SYSTEM_POLL_MS = 30_000;
 const HOME_THROUGHPUT_POLL_MS = 5 * 60 * 1000;
-const HOME_UPDATE_STALE_MS = BOT_UPDATE_CHECK_STALE_MS;
+const HOME_UPDATE_STALE_MS = 10 * 60 * 1000;
 const HOME_CONN_DURATION_TICK_MS = 1000;
 const RESOURCE_WARN_PCT = 90;
 /** 仪表盘只展示数量；过大列表拖慢首屏，截断时 UI 显示 N+ */
@@ -248,15 +243,9 @@ export default function HomePage() {
   });
   const overviewSettled = querySettled(overviewQ);
 
-  const botUpdateQ = useQuery({
-    queryKey: BOT_UPDATE_CHECK_QUERY_KEY,
-    queryFn: fetchBotUpdateCheck,
-    enabled: overviewSettled,
-    staleTime: HOME_UPDATE_STALE_MS,
-  });
-  const webUpdateQ = useQuery({
-    queryKey: ["web-update-check"],
-    queryFn: fetchUpdateCheck,
+  const versionsQ = useQuery({
+    queryKey: ["update-check-all"],
+    queryFn: fetchUpdateCheckAll,
     enabled: overviewSettled,
     staleTime: HOME_UPDATE_STALE_MS,
   });
@@ -311,8 +300,8 @@ export default function HomePage() {
   const stats = overviewQ.data?.message_stats;
   const pluginRunStats = overviewQ.data?.plugin_run_stats;
   const communityStats = communityQ.data ?? overviewQ.data?.community_stats;
-  const botUpdate = botUpdateQ.data;
-  const webUpdate = webUpdateQ.data;
+  const botUpdate = versionsQ.data?.bot;
+  const webUpdate = versionsQ.data?.webui;
   const autoUpdateNotice = pendingAutoUpdateLabel(autoUpdateQ.data?.pending_notice);
 
   const throughputQ = useQuery({
@@ -666,8 +655,7 @@ export default function HomePage() {
     try {
       const [overviewResult] = await Promise.all([
         overviewQ.refetch(),
-        botUpdateQ.refetch(),
-        webUpdateQ.refetch(),
+        versionsQ.refetch(),
         systemQ.refetch(),
         communityQ.refetch(),
         throughputQ.refetch(),
@@ -691,7 +679,7 @@ export default function HomePage() {
 
   const pageReady = Boolean(overviewQ.data);
   const overviewRefreshing = overviewQ.isFetching && Boolean(overviewQ.data);
-  const versionMetaPending = botUpdateQ.isFetching || webUpdateQ.isFetching;
+  const versionMetaPending = versionsQ.isFetching;
 
   return (
     <div className="home-page console-hub-page" aria-busy={overviewQ.isFetching && !overviewQ.data || undefined}>

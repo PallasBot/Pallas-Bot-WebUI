@@ -45,7 +45,6 @@ vi.mock("@/api/console", async (importOriginal) => ({
 
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
-  fetchBotUpdateCheck: vi.fn(async () => ({})),
   fetchCommunityStats: vi.fn(async () => ({})),
   fetchConsoleDailyStats: vi.fn(async () => ({})),
   fetchFriendList: vi.fn(async () => ({})),
@@ -59,7 +58,7 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   })),
   fetchRequestOverview: vi.fn(async () => ({})),
   fetchSystem: vi.fn(async () => ({})),
-  fetchUpdateCheck: vi.fn(async () => ({})),
+  fetchUpdateCheckAll: vi.fn(async () => ({})),
   fetchWebuiAutoUpdateStatus: vi.fn(async () => ({})),
 }));
 

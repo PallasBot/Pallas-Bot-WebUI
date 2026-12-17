@@ -121,6 +121,20 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it("pauses regular notices on AI pages and resumes them when returning", async () => {
+  const { router } = renderShell("/ai/learning");
+  await waitFor(() => expect(api.fetchHealth).toHaveBeenCalled());
+  expect(api.fetchWebuiAutoUpdateStatus).not.toHaveBeenCalled();
+  expect(api.fetchAiInstallStatus).not.toHaveBeenCalled();
+
+  await act(async () => { await router.navigate("/plugins"); });
+  await waitFor(() => expect(api.fetchWebuiAutoUpdateStatus).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(api.fetchAiInstallStatus).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(api.fetchUpdateCheckAll).toHaveBeenCalledTimes(1), { timeout: 3_000 });
+  expect(api.fetchCommunityPluginStore).toHaveBeenCalledTimes(1);
+  expect(api.fetchOfficialExtensions).toHaveBeenCalledTimes(1);
+});
+
 it("traps menu focus, closes on Escape/backdrop, restores focus and releases modal effects on unmount", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const result = renderShell();
