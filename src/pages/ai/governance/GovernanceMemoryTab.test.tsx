@@ -4,6 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, Outlet, RouterProvider } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
+import { DraftProtectionProvider } from "@/components/DraftProtection";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 const fetchMemoryGraphStats = vi.fn().mockResolvedValue({
@@ -142,10 +143,10 @@ beforeAll(() => {
 
 const App = lazy(() => import("@/App"));
 
-function renderRoute(entry: string) {
+function renderRoute(entry: string, protectDraft = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter(
-    [{ path: "*", element: <Suspense fallback={null}><App /></Suspense> }],
+    [{ path: "*", element: <Suspense fallback={null}>{protectDraft ? <DraftProtectionProvider><App /></DraftProtectionProvider> : <App />}</Suspense> }],
     { initialEntries: [entry] },
   );
   const view = render(
@@ -190,9 +191,29 @@ describe("GovernanceMemoryTab", () => {
     expect(router.state.location.search).toContain("group=20002");
     await act(() => router.navigate(-1));
     await waitFor(() => expectMemoryPage("记忆检修"));
-    expect(await screen.findByRole("link", { name: "回收站", current: "page" })).not.toBeNull();
+    expect(router.state.location.search).toContain("panel=trash");
+    expect(await screen.findByRole("link", { name: "回收站", current: "page" }, { timeout: 15000 })).not.toBeNull();
   }, 20000);
 
+
+  it("retains a memory draft when canceling a section change and discards after confirming", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope, true);
+    await user.click(await screen.findByRole("button", { name: "写入记忆" }, { timeout: 15000 }));
+    await user.type(screen.getByRole("textbox", { name: "记忆内容" }), "仍未保存的草稿");
+    await selectMemoryPage(user, "知识图谱");
+    const confirm = await screen.findByRole("alertdialog");
+    await user.click(within(confirm).getByRole("button", { name: "取消" }));
+    expectMemoryPage("记忆查询");
+    expect(screen.getByRole("textbox", { name: "记忆内容" })).toHaveProperty("value", "仍未保存的草稿");
+    await selectMemoryPage(user, "知识图谱");
+    await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "不保存并离开" }));
+    await waitFor(() => expectMemoryPage("知识图谱"));
+    await selectMemoryPage(user, "记忆查询");
+    await user.click(await screen.findByRole("button", { name: "写入记忆" }));
+    expect(screen.getByRole("textbox", { name: "记忆内容" })).toHaveProperty("value", "");
+    expect(postConversationKernelMemory).not.toHaveBeenCalled();
+  }, 20000);
 
   it("asks for a Bot before rendering memory controls", async () => {
     renderRoute("/ai/memory?scene=group_chat");

@@ -23,16 +23,11 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import { ObservationReview } from "./ObservationReview";
 import {
-  fetchConversationKernelMemoryPreferences,
-  fetchConversationKernelMidTerm,
   postConversationKernelMemory,
-  postConversationKernelMemoryPreferenceDelete,
-  postConversationKernelMidTermDelete,
   postConversationKernelMemoryClear,
   postConversationKernelMemoryCorrect,
   postConversationKernelMemoryDelete,
   postConversationKernelMemoryLifecycle,
-  postConversationKernelMemoryPreference,
   postConversationKernelMemoryRetrieve,
   postConversationKernelMemoryTrashPurge,
   postConversationKernelMemoryTrashRestore,
@@ -94,6 +89,7 @@ import { MEMORY_GRAPH_PANELS, MEMORY_MAINTENANCE_PANELS, memoryPanelFromSearch, 
 
 import { type ReadableRecord, episodeRecord, relativeTimeAgo, formatTs, memorySourceLabel } from "./memoryRecordPresentation";
 import MemoryRecordReader from "./MemoryRecordReader";
+import MemoryConversationReview from "./MemoryConversationReview";
 
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
@@ -207,8 +203,6 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       editAction.current?.focus();
     }
   }, [isEditingEpisode]);
-  const [prefRule, setPrefRule] = useState("");
-  const [prefPolarity, setPrefPolarity] = useState<"do" | "dont" | "neutral">("dont");
   const [retrieveQuery, setRetrieveQuery] = useState("");
   const [retrieveResult, setRetrieveResult] = useState<Record<string, unknown> | null>(null);
   const [correctionPreviewing, setCorrectionPreviewing] = useState(false);
@@ -289,26 +283,6 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     retry: 2,
     queryFn: () => fetchConversationKernelMemoryTrash({ botId: bot, groupId: group }),
   });
-  const prefsQ = useQuery({
-    queryKey: ["conversation-kernel-memory-preferences", bot || null, group],
-    enabled: tab === "preferences",
-    queryFn: () =>
-      fetchConversationKernelMemoryPreferences({
-        botId: bot,
-        groupId: group,
-      }),
-  });
-  const midQ = useQuery({
-    queryKey: ["conversation-kernel-mid-term", bot || null, group],
-    enabled: tab === "preferences",
-    queryFn: () =>
-      fetchConversationKernelMidTerm({
-        botId: bot,
-        groupId: group,
-        limit: 30,
-      }),
-  });
-
   const invalidateGraph = useCallback(async () => {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["memory-graph-stats"] }),
@@ -474,41 +448,6 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
-  const prefM = useMutation({
-    mutationFn: postConversationKernelMemoryPreference,
-    onSuccess: async () => {
-      setPrefRule("");
-      notifyOk("对话约束已保存");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] }),
-        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
-      ]);
-    },
-    onError: (e) => notifyErr(axiosErrorDetail(e)),
-  });
-  const prefDeleteM = useMutation({
-    mutationFn: ({ id }: { id: string }) => postConversationKernelMemoryPreferenceDelete({ botId: bot, id }),
-    onSuccess: async () => {
-      notifyOk("对话约束已删除");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["conversation-kernel-memory-preferences"] }),
-        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
-      ]);
-    },
-    onError: (e) => notifyErr(axiosErrorDetail(e)),
-  });
-  const midDeleteM = useMutation({
-    mutationFn: ({ userId, messageId }: { userId: number; messageId: string }) =>
-      postConversationKernelMidTermDelete({ botId: bot, groupId: group, userId, messageId }),
-    onSuccess: async () => {
-      notifyOk("会话回顾已删除");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["conversation-kernel-mid-term"] }),
-        qc.invalidateQueries({ queryKey: ["memory-timeline"] }),
-      ]);
-    },
-    onError: (e) => notifyErr(axiosErrorDetail(e)),
-  });
   const entityM = useMutation({
     mutationFn: postMemoryGraphEntity,
     onSuccess: async () => {
@@ -671,8 +610,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     trashPurgeM.mutate({ kind, id, botId: bot });
   }
 
-  const prefs = prefsQ.data?.items ?? [];
-  const midItems = midQ.data?.items ?? [];
+
   const entities = entitiesQ.data?.items ?? [];
   const edges = edgesQ.data?.items ?? [];
   const edgeKeyword = edgeQuery.trim().toLocaleLowerCase();
@@ -1891,160 +1829,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         </MemoryPanelContent>
 
         <MemoryPanelContent active={activePanel} value="preferences" role="region" aria-label="对话约束与回顾" tabIndex={-1} className="space-y-3">
-          <div className="console-panel-grid lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">对话约束</CardTitle>
-                <CardDescription>仅约束当前范围的回复方式</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex flex-wrap gap-2">
-                  <div className="w-full min-w-0 sm:w-28">
-                    <Select
-                      value={prefPolarity}
-                      onValueChange={(value) => setPrefPolarity(value as "do" | "dont" | "neutral")}
-                    >
-                      <SelectTrigger aria-label="约束类型">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="dont">避免</SelectItem>
-                        <SelectItem value="do">偏好</SelectItem>
-                        <SelectItem value="neutral">注意</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <Input
-                    className="min-w-0 flex-1 basis-44"
-                    value={prefRule}
-                    onChange={(e) => setPrefRule(e.target.value)}
-                    aria-label="约束内容"
-                    placeholder="例如：反复提考试"
-                  />
-                  <Button
-                    size="sm"
-                    icon={Plus}
-                    disabled={!prefRule.trim() || prefM.isPending}
-                    onClick={() =>
-                      prefM.mutate({
-                        botId: bot,
-                        groupId: group,
-                        rule: prefRule.trim(),
-                        polarity: prefPolarity,
-                      })
-                    }
-                  >
-                    添加约束
-                  </Button>
-                </div>
-                <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有对话约束">
-                <div className="divide-y rounded-pallas-md border text-sm">
-                  {prefs.map((item) => {
-                    const id = String(item.id || "");
-                    const active = item.is_active !== false;
-                    return (
-                      <div key={id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2">
-                        <div className="min-w-0 break-words">
-                          <span className="text-xs text-muted-foreground">
-                            {item.polarity === "dont" ? "避免" : item.polarity === "do" ? "偏好" : "注意"}
-                            {active ? "" : " · 已停用"}
-                          </span>{" "}
-                          {String(item.rule || "")}
-                        </div>
-                        <div className="flex shrink-0 gap-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="h-7 px-2 text-xs"
-                            disabled={prefM.isPending || !id}
-                            onClick={() =>
-                              prefM.mutate({
-                                botId: bot,
-                                groupId: group,
-                                id,
-                                rule: String(item.rule || ""),
-                                polarity: String(item.polarity || "dont"),
-                                context: String(item.context || ""),
-                                isActive: !active,
-                              })
-                            }
-                          >
-                            {active ? "停用" : "启用"}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            className="h-7 px-2 text-xs text-destructive"
-                            aria-label={`删除约束 ${String(item.rule || "")}`}
-                            disabled={prefDeleteM.isPending || !id}
-                            onClick={async () => {
-                              if (await confirm({
-                                title: "删除对话约束",
-                                subtitle: `删除约束「${String(item.rule || "")}」？`,
-                                confirmLabel: "确认删除",
-                              })) prefDeleteM.mutate({ id });
-                            }}
-                          >
-                            删除
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-                </StateBlock>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">个人会话回顾</CardTitle>
-                <CardDescription>按用户压缩长会话；删除后下次对话会重建；群摘要见「记忆条目」</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <StateBlock loading={midQ.isLoading} error={midQ.error}>
-                  <div className="max-h-64 space-y-2 overflow-auto text-sm">
-                    {midItems.map((item, idx) => {
-                      const userId = Number(item.user_id || 0);
-                      const messageId = String(item.message_id || "");
-                      return (
-                        <div
-                          key={`${userId}-${String(item.created_at)}-${messageId || idx}`}
-                          className="min-w-0 rounded-pallas-md border px-2 py-1.5"
-                        >
-                          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                            <p className="min-w-0 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                              用户 {userId} · 群 {String(item.group_id)} · {formatTs(Number(item.created_at))}
-                            </p>
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="h-7 px-2 text-xs text-destructive"
-                              aria-label={`删除用户 ${userId} 的会话回顾`}
-                              disabled={midDeleteM.isPending || !messageId}
-                              onClick={async () => {
-                                if (await confirm({
-                                  title: "删除会话回顾",
-                                  subtitle: `删除用户 ${userId} 的这条会话回顾？`,
-                                  warnings: ["不会删除原聊天消息；后续长会话可能重新生成回顾"],
-                                  confirmLabel: "确认删除",
-                                })) midDeleteM.mutate({ userId, messageId });
-                              }}
-                            >
-                              删除
-                            </Button>
-                          </div>
-                          <p className="break-words">{String(item.summary || "")}</p>
-                        </div>
-                      );
-                    })}
-                    {!midItems.length ? (
-                      <p className="text-sm text-muted-foreground">暂无会话回顾</p>
-                    ) : null}
-                  </div>
-                </StateBlock>
-              </CardContent>
-            </Card>
-          </div>
+          <MemoryConversationReview bot={bot} group={group} />
         </MemoryPanelContent>
       </div>
       <MemoryRecordReader
