@@ -549,6 +549,15 @@ it("places Ollama in the provider rail and groups the running and routing views"
   expect(screen.getByRole("checkbox", { name: "启用 Ollama 多模型" })).toBeTruthy();
   const save = screen.getByRole("button", { name: "保存 Ollama 分档" });
   expect(save.closest(".llm-provider-workspace")).toBeTruthy();
+  const entry = () => screen.getByRole("button", { name: "Ollama 运行" });
+  await user.click(entry());
+  expect(router.state.location.search).not.toContain("panel=");
+  expect(entry().getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByRole("tablist", { name: "Ollama 配置视图" })).toBeNull();
+  await user.click(entry());
+  expect(router.state.location.search).toContain("panel=runtime");
+  await user.click(entry());
+  expect(router.state.location.search).not.toContain("panel=");
   expect(api.putLlmLocalRoutingConfig).not.toHaveBeenCalled();
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
 });

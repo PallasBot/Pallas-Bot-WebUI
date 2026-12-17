@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { fetchMemoryGraph } from "@/api/memoryGraphApi";
 import MemoryForceGraph from "@/components/ai/MemoryForceGraph";
@@ -6,11 +8,12 @@ import StateBlock from "@/components/StateBlock";
 import { Card, CardContent, CardHeader, CardDescription, CardTitle } from "@/components/ui/card";
 
 /** Mounted only when inspecting the graph; query scope belongs to this panel. */
-export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName }: {
+export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName, settingsHref }: {
   bot: number;
   group: number | null;
   scopeName: string;
   graphScopeName: string;
+  settingsHref: string;
 }) {
   const graphQ = useQuery({
     queryKey: ["memory-graph", bot || null, group],
@@ -25,7 +28,12 @@ export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName
   return (
           <Card>
             <CardHeader>
+              <div className="flex min-w-0 items-center justify-between gap-2">
               <CardTitle className="text-base">图谱视图</CardTitle>
+              <Button asChild variant="outline" size="sm" className="shrink-0">
+                <Link to={settingsHref}>图谱设置</Link>
+              </Button>
+              </div>
               <CardDescription>
                 {graphQ.data
                   ? `${graphScopeName} · ${graphQ.data.nodes.length} 个节点 · ${graphLinksOnScreen.length} 条连线`

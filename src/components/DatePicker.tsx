@@ -120,7 +120,7 @@ export function DateRangePicker({ start, end, onRangeChange, className, disabled
   const single = from ?? to;
   const compactLabel = from && to && start !== end
     ? (from.getFullYear() === to.getFullYear() && from.getFullYear() === new Date().getFullYear()
-      ? `${format(from, "MM-dd")} → ${format(to, "MM-dd")}` : label)
+      ? `${format(from, "MM-dd")}→${format(to, "MM-dd")}` : label)
     : single?.getFullYear() === new Date().getFullYear() ? format(single, "MM-dd") : label;
   const selected = anchor ? { from: anchor } : from || to ? { from: from ?? to, to } : undefined;
 
@@ -144,9 +144,9 @@ export function DateRangePicker({ start, end, onRangeChange, className, disabled
           )}
         >
           <CalendarIcon className="shrink-0 text-muted-foreground" aria-hidden />
-          <span className="truncate tabular-nums max-[440px]:hidden">{label}</span>
-          <span className="hidden truncate tabular-nums max-[440px]:inline">{compactLabel}</span>
-          <ChevronDown className="ml-auto shrink-0 text-muted-foreground" aria-hidden />
+          <span className="date-range-label truncate tabular-nums">{label}</span>
+          <span className="date-range-label--compact hidden truncate tabular-nums">{compactLabel}</span>
+          <ChevronDown className="date-range-chevron ml-auto shrink-0 text-muted-foreground" aria-hidden />
         </Button>
       </PopoverTrigger>
       <PopoverContent

@@ -613,6 +613,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     ? matchingSearch.episodes.length + matchingSearch.entities.length + matchingSearch.edges.length
     : 0;
   const scopeName = group == null ? "全部群聊及全局记忆" : `群 ${group}`;
+  const graphSettingsHref = memorySettingsLink(location.search, "graph");
   const graphScopeName = group == null ? "全局图谱（不含各群图谱）" : `群 ${group}`;
 
   async function rebuildCategories() {
@@ -632,7 +633,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   return (
     <div className="min-w-0 space-y-3">
       {panels ? (
-        <div className="ai-memory-panel-heading">
+        <div className={`ai-memory-panel-heading${maintenanceSection ? " ai-memory-panel-heading--maintenance" : ""}`}>
 
           <nav aria-label={maintenanceSection ? "维护工具" : "图谱分区"} className="seg-tabs--routes ui-tabs-list--compact seg-tabs--inset ai-growth-tabs ai-memory-panel-links">
             {panels.map(({ id, label }) => (
@@ -640,10 +641,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 className="console-route-link inline-flex items-center px-2.5 text-sm font-medium">{label}</Link>
             ))}
           </nav>
-          <Link to={memorySettingsLink(location.search, maintenanceSection ? "retrieve" : "graph")}
-            className="console-route-link inline-flex min-h-8 items-center px-2 text-sm">
-            {maintenanceSection ? "记忆设置" : "图谱设置"}
-          </Link>
+          {maintenanceSection ? (
+            <Button asChild variant="outline" size="sm" className="shrink-0">
+              <Link to={memorySettingsLink(location.search, "retrieve")}>记忆设置</Link>
+            </Button>
+          ) : null}
         </div>
       ) : null}
       <div className="min-w-0">
@@ -802,7 +804,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         </MemoryPanelContent>
 
         <MemoryPanelContent active={activePanel} value="graph" aria-label="图谱视图">
-          <MemoryGraphPanel bot={bot} group={group} scopeName={scopeName} graphScopeName={graphScopeName} />
+          <MemoryGraphPanel bot={bot} group={group} scopeName={scopeName} graphScopeName={graphScopeName} settingsHref={graphSettingsHref} />
         </MemoryPanelContent>
 
         <MemoryPanelContent active={activePanel} value="episodes" role="region" aria-label="记忆查询" tabIndex={-1} className="ai-memory-workbench">
@@ -1296,7 +1298,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">分类</CardTitle>
+              <div className="flex min-w-0 items-center justify-between gap-2">
+                <CardTitle className="text-base">分类</CardTitle>
+                <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={graphSettingsHref}>图谱设置</Link></Button>
+              </div>
               <CardDescription>分类层级与成员数量</CardDescription>
             </CardHeader>
             <CardContent>

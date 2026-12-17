@@ -2,8 +2,7 @@ import { useSearchParams } from "react-router-dom";
 import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import PageMasthead from "@/components/PageMasthead";
-import SegTabs from "@/components/SegTabs";
-import { TabsContent } from "@/components/ui/tabs";
+import AiSectionNav from "@/components/ai/AiSectionNav";
 import {
   MEDIA_PANEL_ITEMS,
   normalizeMediaPanel,
@@ -12,15 +11,14 @@ import {
 import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 
-const MEDIA_TABS = MEDIA_PANEL_ITEMS.map(({ id, label, icon: Icon }) => ({
-  value: id,
-  label,
-  icon: <Icon className="hidden size-4 sm:block" aria-hidden />,
-}));
-
 export default function MediaPage() {
   const [params, setParams] = useSearchParams();
   const activePanel = normalizeMediaPanel(params.get("panel") || "");
+  const navItems = MEDIA_PANEL_ITEMS.map(({ id, label, icon }) => {
+    const next = new URLSearchParams(params);
+    next.set("panel", id);
+    return { id, label, icon, to: `/media?${next.toString()}` };
+  });
 
   const setPanel = (id: MediaPanelId) => {
     preserveShellMainScroll(() => {
@@ -29,33 +27,31 @@ export default function MediaPage() {
         next.set("panel", id);
         return next;
       }, { replace: true });
-    });
+    }, ".media-panel-nav");
   };
 
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <div className="console-hub-page page-viewport-chain">
+      <div className="console-hub-page page-viewport">
         <PageMasthead
           title="媒体"
           responsiveActions
           actions={<AiConfigPageActions />}
           description="管理唱歌、语音、画画与点歌设置"
         />
-        <SegTabs
-          className="page-viewport"
+        <AiSectionNav
+          className="media-panel-nav"
           ariaLabel="媒体配置分区"
-          tone="accent"
-          value={activePanel}
-          options={MEDIA_TABS}
-          onValueChange={(value) => setPanel(normalizeMediaPanel(value))}
-          listClassName="grid h-auto w-full grid-cols-3 lg:grid-cols-6"
-        >
-          <div className="page-viewport__body">
-          <TabsContent value={activePanel} className="min-h-[30rem] min-w-0 rounded-pallas-lg border bg-card p-3 sm:p-5">
+          activeId={activePanel}
+          items={navItems}
+          onSelect={(id) => setPanel(normalizeMediaPanel(id))}
+        />
+        <div className="page-viewport__body">
+          <section aria-label={MEDIA_PANEL_ITEMS.find((item) => item.id === activePanel)?.label}
+            className="min-h-[30rem] min-w-0 rounded-pallas-lg border bg-card p-3 sm:p-5">
             <AiConfigMediaSection />
-          </TabsContent>
-          </div>
-        </SegTabs>
+          </section>
+        </div>
       </div>
     </AiConfigChromeProvider>
   );

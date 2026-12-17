@@ -233,6 +233,15 @@ html[data-theme="dark"] .ai-growth-status-dot[data-tone="attention"] { color: #e
   flex-wrap: wrap;
 }
 
+@media (max-width: 640px) {
+  .ai-memory-panel-heading--maintenance { column-gap: .375rem; }
+  .ai-memory-panel-heading--maintenance .ai-memory-panel-links > a {
+    padding-inline: .25rem;
+    font-size: .75rem;
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 360px) {
   .ai-memory-actions { width: 100%; gap: 0; }
   .ai-memory-action { padding-inline: 0.375rem; font-size: 0.75rem; }

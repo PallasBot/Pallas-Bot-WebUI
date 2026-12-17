@@ -1585,10 +1585,16 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       <Card className="llm-provider-workspace__ollama-card">
         <button type="button" className="llm-provider-workspace__ollama-entry" aria-pressed={ollamaPane}
           disabled={saving || localSaving}
-          onClick={() => { if (!ollamaPane) setTab("runtime"); }}>
+          onClick={() => {
+            if (ollamaPane) {
+              setTab("upstream", initialNavigation.current ?? undefined);
+            } else {
+              setTab("runtime", editIndex !== null ? { llmProviderId: doc.providers[editIndex]?.id } : undefined);
+            }
+          }}>
           <Cpu size={19} aria-hidden="true" />
           <span className="min-w-0"><strong>Ollama 运行</strong></span>
-          <ChevronRight size={16} aria-hidden="true" />
+          {ollamaPane ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
         </button>
       </Card>
     </aside>
@@ -2304,7 +2310,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             }
           />
           {ollamaPane ? (
-            <SegTabs value={tab} onValueChange={(value) => setTab(value as Tab)} tone="inset" size="toolbar" ariaLabel="Ollama 配置视图" fullOnNarrow
+            <SegTabs value={tab} onValueChange={(value) => setTab(value as Tab, initialNavigation.current ?? undefined)} tone="inset" size="toolbar" ariaLabel="Ollama 配置视图" fullOnNarrow
               disabled={localSaving} options={[
                 { value: "runtime", label: "运行状态", icon: <Cpu size={16} aria-hidden="true" /> },
                 { value: "routing", label: "模型分档", icon: <GitBranch size={16} aria-hidden="true" /> },

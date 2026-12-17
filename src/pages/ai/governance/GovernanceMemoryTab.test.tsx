@@ -280,6 +280,20 @@ describe("GovernanceMemoryTab", () => {
     expect(await screen.findByRole("link", { name: "回收站", current: "page" })).not.toBeNull();
   });
 
+  it("places graph settings inside the active card and retains the scope", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope + "&view=graph");
+    const nav = await screen.findByRole("navigation", { name: "图谱分区" });
+    const graph = await screen.findByRole("region", { name: "图谱视图" });
+    const settings = within(graph).getByRole("link", { name: "图谱设置" });
+    expect(settings.getAttribute("href")).toContain("bot=10001&group=20002&scene=group_chat#graph");
+    expect(settings.closest(".ui-surface-card")).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "图谱设置" })).toBeNull();
+    await user.click(within(nav).getByRole("link", { name: "分类" }));
+    const categories = await screen.findByRole("region", { name: "图谱分类" });
+    expect(within(categories).getByRole("link", { name: "图谱设置" }).closest(".ui-surface-card")).toBeTruthy();
+  });
+
   it("returns to the previous maintenance tab after one panel change", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute(fullScope + "&view=maintenance");
