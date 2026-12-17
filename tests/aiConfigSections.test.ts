@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AI_CONFIG_SECTIONS,
   aiConfigSectionMeta,
+  aiDialoguePanelFromSearch,
   normalizeAiConfigSection,
   legacyAiConfigPanel,
 } from "../src/config/aiConfigSections";
@@ -17,5 +18,9 @@ describe("aiConfigSections", () => {
     expect(normalizeAiConfigSection("connection")).toBe("media");
     expect(legacyAiConfigPanel("draw")).toBe("draw");
     expect(aiConfigSectionMeta("dialogue").label).toBe("对话策略");
+  });
+
+  it("falls back to form when old context-length dialogue panel is requested", () => {
+    expect(aiDialoguePanelFromSearch("?panel=budget")).toBe("form");
   });
 });

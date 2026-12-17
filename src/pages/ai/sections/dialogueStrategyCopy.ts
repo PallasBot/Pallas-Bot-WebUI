@@ -28,6 +28,10 @@ export const DIALOGUE_STRATEGY_COPY: Partial<Record<string, { label: string; des
     label: "跳过不需要回复的消息",
     description: "在生成前过滤纯表情、无关片段和没说完的话等，减少打扰与模型调用。关闭后仍有其他回复规则。",
   },
+  llm_governance_enabled: {
+    label: "对话限流与保护",
+    description: "启用并发、排队、冷却与背压保护，避免群很热闹时把模型额度刷爆。这里不控制单次回复字数；字数由回复门控和单次输入长度限制管理。",
+  },
   llm_speak_ambient_rate: {
     label: "主动接话概率",
     description: "消息通过评分和频次限制后，再按这个概率决定是否触发。填 0.08 表示 8%，不是每 100 条消息一定回复 8 条。",

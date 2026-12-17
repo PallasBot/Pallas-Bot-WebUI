@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  BookOpen, Brain, ClipboardList, FileCode2, Gauge, Library, MessagesSquare, Search, Wrench, type LucideIcon,
+  BookOpen, Brain, ClipboardList, FileCode2, Library, MessagesSquare, Search, Wrench, type LucideIcon,
 } from "lucide-react";
 import { fetchConversationKernelKnowledgeSources, fetchLlmToolsCatalog } from "@/api/console";
 import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
@@ -17,7 +17,6 @@ import AiToolsWorkspace from "./AiToolsWorkspace";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import {
-  LLM_BUDGET_DETAIL_KEYS,
   LLM_MEMORY_DETAIL_KEYS,
   LLM_SESSION_DETAIL_KEYS,
   LLM_WEB_SEARCH_KEYS,
@@ -49,12 +48,6 @@ const SELECT_OPTIONS: Array<{ value: ContentPanel; label: string; icon: LucideIc
     icon: Brain,
     lead: "「记住：」怎么检索、每群存多少、是否自动沉淀与抽关系。",
   },
-  {
-    value: "budget",
-    label: "上下文长度",
-    icon: Gauge,
-    lead: "单次对话最多注入多少字的记忆、旁听与说明，防止撑爆模型。",
-  },
   { value: "arknights", label: "方舟知识库", icon: BookOpen, lead: "明日方舟相关知识的检索与注入。" },
   { value: "sources", label: "语料源", icon: Library, lead: "当前已登记、可供接话选用的语料来源。" },
   {
@@ -83,7 +76,8 @@ const MEMORY_FIELD_GROUPS = [
   { id: "retrieve", title: "检索细节", description: "使用语义检索时，建议保留关键词匹配。", fields: ["llm_vector_retrieve", "llm_memory_rag_top_k"] },
   { id: "retain", title: "记忆怎么存", description: "控制每群保留多少记忆、单条长度，以及自动沉淀与群事件摘要。", fields: ["llm_memory_max_per_group", "llm_memory_content_max_len", "llm_memory_auto_episode_enabled", "llm_memory_auto_episode_summary_enabled", "llm_memory_auto_episode_cooldown_sec", "llm_memory_auto_episode_daily_budget"] },
   { id: "auto", title: "自动提炼", description: "自动提炼 IP 知识与群友长期偏好。会额外调用模型，预算项用于控制每日费用。", fields: ["llm_memory_auto_ip_enabled", "llm_memory_auto_ip_cooldown_sec", "llm_memory_auto_ip_daily_budget", "llm_memory_auto_person_facts_enabled", "llm_memory_auto_person_facts_cooldown_sec", "llm_memory_auto_person_facts_daily_budget"] },
-  { id: "graph", title: "人物与关系", description: "控制图谱抽取与检索、关系备注与好感度。自动抽取可能额外调用模型。", fields: ["llm_memory_graph_extract_enabled", "llm_memory_graph_extract_on_write", "llm_memory_graph_extract_daily_budget", "llm_memory_graph_retrieve_enabled", "llm_memory_hiergraph_max_layers", "llm_relationship_notes_enabled", "llm_relationship_affinity_enabled", "llm_relationship_affinity_ambient_enabled"] },
+  { id: "graph", title: "人物与关系", description: "控制图谱抽取与检索、关系备注与好感度。自动抽取可能额外调用模型。", fields: ["llm_memory_graph_extract_enabled", "llm_memory_graph_extract_on_write", "llm_memory_graph_extract_on_write_group_ids", "llm_memory_graph_extract_daily_budget", "llm_memory_graph_retrieve_enabled", "llm_memory_hiergraph_max_layers", "llm_relationship_notes_enabled", "llm_relationship_affinity_enabled", "llm_relationship_affinity_ambient_enabled"] },
+  { id: "affinity", title: "好感度细节", description: "好感度单次变动上限、模型判定冷却、每日回落，以及低好感静默阈值与最大扣分。大模型好感判定每日上限在「调用限额」。", fields: ["llm_relationship_affinity_delta_max", "llm_relationship_affinity_llm_cooldown_s", "llm_relationship_affinity_daily_decay_step", "llm_relationship_affinity_silence_threshold", "llm_relationship_affinity_silence_max_penalty"] },
   { id: "lifecycle", title: "淡出与命中", description: "低重要性记忆按半衰期慢慢淡出；近期被用到的记忆临时加权。", fields: ["llm_memory_decay_half_life_days", "llm_memory_decay_min_importance", "llm_memory_hit_boost_enabled", "llm_memory_hit_boost_sec"] },
 ] as const;
 
@@ -158,9 +152,7 @@ export default function AiConfigDialogueSection() {
           ? "保存会话设置"
           : contentPanel === "memory"
             ? "保存记忆设置"
-            : contentPanel === "budget"
-              ? "保存上下文设置"
-              : contentPanel === "search" ? "保存搜索设置" : "保存配置";
+            : contentPanel === "search" ? "保存搜索设置" : "保存配置";
     return (
       <Button
         type="button"
@@ -184,7 +176,7 @@ export default function AiConfigDialogueSection() {
       : SELECT_OPTIONS.find((p) => p.value === contentPanel) || SELECT_OPTIONS[0];
 
   // AiLlmFieldPanel 已有图标段头，外层不重复。
-  const fieldPanelIds = new Set<ContentPanel>(["session", "memory", "budget", "search"]);
+  const fieldPanelIds = new Set<ContentPanel>(["session", "memory", "search"]);
   const showCardHeader = !fieldPanelIds.has(contentPanel);
 
   return (
@@ -247,18 +239,6 @@ export default function AiConfigDialogueSection() {
             onSaveState={onSaveState}
           />
         </div>
-      ) : null}
-      {contentPanel === "budget" ? (
-        <AiLlmFieldPanel
-          icon={Gauge}
-          title="上下文长度"
-          lead="限制一次模型对话附带的上下文字符数。填 0 表示此项不限。"
-          detailKeys={LLM_BUDGET_DETAIL_KEYS}
-          savedMessage="上下文长度已保存"
-          inlineSave={false}
-          navigationPanel="budget"
-          onSaveState={onSaveState}
-        />
       ) : null}
       {contentPanel === "arknights" ? (
         <CommonConfigForm

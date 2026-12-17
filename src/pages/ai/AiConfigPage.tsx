@@ -54,6 +54,7 @@ export default function AiConfigPage() {
   const Body = SECTION_BODY[section] ?? AiConfigProviderSection;
   const selected = activeAiWorkspaceItem(location.pathname, location.search);
   const panel = aiDialoguePanelFromSearch(location.search);
+  const rawPanel = new URLSearchParams(location.search).get("panel");
   const panelNav = aiConfigPanelNav(section, location.search);
   const isSubsection = section === "dialogue" && panel !== "form" && panel !== "raw"
     || selected?.to.endsWith("?panel=tasks");
@@ -76,6 +77,9 @@ export default function AiConfigPage() {
   }
   if (rawSection === "logs") {
     return <Navigate to={AI_CONFIG_LOGS_REDIRECT} replace />;
+  }
+  if (section === "dialogue" && rawPanel === "budget") {
+    return <Navigate to={aiConfigSectionPath("budget")} replace />;
   }
   if (section === "media") {
     const params = new URLSearchParams(location.search);

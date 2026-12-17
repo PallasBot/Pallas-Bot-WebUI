@@ -145,7 +145,7 @@ export function aiConfigSectionPathFromRoute(path: string): AiConfigSectionId | 
 }
 
 export const AI_DIALOGUE_PANELS = [
-  "form", "raw", "session", "memory", "budget", "arknights", "sources", "tools", "search",
+  "form", "raw", "session", "memory", "arknights", "sources", "tools", "search",
 ] as const;
 export type AiDialoguePanel = (typeof AI_DIALOGUE_PANELS)[number];
 const AI_DIALOGUE_PANEL_SET: ReadonlySet<string> = new Set(AI_DIALOGUE_PANELS);
