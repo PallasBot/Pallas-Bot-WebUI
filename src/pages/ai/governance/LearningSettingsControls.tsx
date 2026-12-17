@@ -20,7 +20,7 @@ function ToggleRow({
   id: string;
   label: string;
   hint?: string;
-  checked: boolean;
+  checked: boolean | undefined;
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
@@ -32,7 +32,9 @@ function ToggleRow({
         </label>
         {hint ? <p className="text-xs leading-4 text-muted-foreground">{hint}</p> : null}
       </div>
-      <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      {typeof checked === "boolean" ? (
+        <Switch id={id} checked={checked} disabled={disabled} onCheckedChange={onChange} />
+      ) : <span className="shrink-0 text-xs text-muted-foreground" role="status">未确认</span>}
     </div>
   );
 }
@@ -55,7 +57,7 @@ export function GroupStyleControls({
           id="gov-style-tab-collection"
           label="继续采集"
           hint="关闭后不再从本群收集新的对话样本"
-          checked={data?.collection_enabled === true}
+          checked={data?.collection_enabled}
           disabled={busy || typeof data?.collection_enabled !== "boolean"}
           onChange={(value) => onAction("collection", value)}
         />
@@ -63,7 +65,7 @@ export function GroupStyleControls({
           id="gov-style-tab-injection"
           label="参与注入"
           hint="关闭后群风格画像不进入回复提示词"
-          checked={data?.injection_enabled === true}
+          checked={data?.injection_enabled}
           disabled={busy || typeof data?.injection_enabled !== "boolean"}
           onChange={(value) => onAction("injection", value)}
         />
@@ -108,7 +110,7 @@ export function SemanticStyleControls({
           id="gov-sem-tab-collection"
           label="继续学习"
           hint="关闭后不再收集新的语义样例"
-          checked={data?.collection_enabled === true}
+          checked={data?.collection_enabled}
           disabled={busy || governanceUnknown}
           onChange={(collectionEnabled) => onAction({ action: "set_governance", collectionEnabled })}
         />
@@ -116,7 +118,7 @@ export function SemanticStyleControls({
           id="gov-sem-tab-injection"
           label="参与注入"
           hint="关闭后语义参考不进入回复提示词"
-          checked={data?.injection_enabled === true}
+          checked={data?.injection_enabled}
           disabled={busy || governanceUnknown}
           onChange={(injectionEnabled) => onAction({ action: "set_governance", injectionEnabled })}
         />
@@ -124,7 +126,7 @@ export function SemanticStyleControls({
           id="gov-sem-tab-direct"
           label="直给倾向"
           hint="开启后回复更倾向直接给出结论"
-          checked={data?.direct_enabled !== false}
+          checked={data?.direct_enabled}
           disabled={busy}
           onChange={(directEnabled) => onAction({ action: "direct_enabled", directEnabled })}
         />
