@@ -152,6 +152,20 @@ function renderRoute(entry: string) {
   return { ...view, client, router };
 }
 
+async function selectMemoryPage(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(await screen.findByRole("combobox", { name: "记忆页面" }));
+  await user.click(await screen.findByRole("option", { name: label }));
+}
+
+async function selectMemoryTool(user: ReturnType<typeof userEvent.setup>, label: string) {
+  await user.click(await screen.findByRole("combobox", { name: "记忆维护工具" }));
+  await user.click(await screen.findByRole("option", { name: label }));
+}
+
+function expectMemoryPage(label: string) {
+  expect(screen.getByRole("combobox", { name: "记忆页面" }).textContent).toContain(label);
+}
+
 const fullScope = "/ai/memory?bot=10001&group=20002&scene=group_chat";
 const botOnlyScope = "/ai/memory?bot=10001&scene=group_chat";
 
@@ -180,7 +194,7 @@ describe("GovernanceMemoryTab", () => {
   it("warns that clearing episodes without a group removes every group", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
-    await user.click(await screen.findByRole("link", { name: "记忆检修" }));
+    await selectMemoryTool(user, "记忆检修");
     await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     const dialog = await screen.findByRole("alertdialog");
@@ -208,7 +222,7 @@ describe("GovernanceMemoryTab", () => {
       }),
     );
 
-    await user.click(screen.getByRole("link", { name: "知识图谱" }));
+    await selectMemoryTool(user, "知识图谱");
     expect(await screen.findByTestId("memory-force-graph")).not.toBeNull();
   });
 
@@ -220,7 +234,7 @@ describe("GovernanceMemoryTab", () => {
     await waitFor(() =>
       expect(fetchMemoryGraphTrash).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, limit: 100 }),
     );
-    await user.click(screen.getByRole("link", { name: "知识图谱" }));
+    await selectMemoryTool(user, "知识图谱");
     expect(await screen.findByRole("link", { name: "图谱视图", current: "page" })).not.toBeNull();
     await act(() => router.navigate(-1));
     expect(await screen.findByRole("link", { name: "回收站", current: "page" })).not.toBeNull();
@@ -265,7 +279,7 @@ describe("GovernanceMemoryTab", () => {
     expect(screen.getByRole("link", { name: "导入导出", current: "page" })).not.toBeNull();
     await act(() => router.navigate(fullScope + "&view=graph&panel=entities"));
     expect(await screen.findByText("老周")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expectMemoryPage("记忆查询");
     expect(fetchMemoryGraphEntities).toHaveBeenCalledWith({ botId: 10001, groupId: 20002, query: "", limit: 80 });
   });
 
@@ -281,7 +295,7 @@ describe("GovernanceMemoryTab", () => {
     expect(await screen.findByText("老周喜欢奶茶")).not.toBeNull();
     await user.type(screen.getByRole("searchbox", { name: "筛选已加载关系" }), "奶茶");
     expect(screen.queryByText("老周周末有空")).toBeNull();
-    expect(screen.getByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expectMemoryPage("记忆查询");
   });
 
   it("submits one cross-type search field with Enter", async () => {
@@ -310,7 +324,7 @@ describe("GovernanceMemoryTab", () => {
     );
 
     await act(() => router.navigate("/ai/memory?bot=10001&group=20003&scene=group_chat"));
-    expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expectMemoryPage("记忆查询");
     expect(screen.queryByText("周末记忆结果")).toBeNull();
   });
 
@@ -318,9 +332,9 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    expect(await screen.findByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expectMemoryPage("记忆查询");
     expect(screen.queryByRole("button", { name: "清空记忆条目" })).toBeNull();
-    await user.click(screen.getByRole("link", { name: "记忆检修" }));
+    await selectMemoryTool(user, "记忆检修");
     await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空记忆条目" }));
     expect(postConversationKernelMemoryClear).not.toHaveBeenCalled();
@@ -416,7 +430,7 @@ describe("GovernanceMemoryTab", () => {
     await user.click(await screen.findByRole("combobox", { name: "记录类型" }));
     await user.click(await screen.findByRole("option", { name: "实体" }));
     expect(await screen.findByText("老周")).not.toBeNull();
-    expect(screen.getByRole("link", { name: "记忆查询", current: "page" })).not.toBeNull();
+    expectMemoryPage("记忆查询");
     expect(screen.queryByRole("navigation", { name: "维护工具" })).toBeNull();
     await user.click(screen.getByText("新建实体"));
     await user.type(screen.getByPlaceholderText("实体名称"), "奶茶店");
@@ -447,7 +461,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "记忆检修" }));
+    await selectMemoryTool(user, "记忆检修");
     await user.click(screen.getByRole("link", { name: "回收站" }));
     await user.click(screen.getByRole("button", { name: "清空当前图谱" }));
 
@@ -472,7 +486,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "记忆检修" }));
+    await selectMemoryTool(user, "记忆检修");
     await user.click(screen.getByRole("link", { name: "回收站" }));
     expect(await screen.findByText("废弃实体")).not.toBeNull();
 
@@ -571,7 +585,7 @@ describe("GovernanceMemoryTab", () => {
     const user = userEvent.setup();
     renderRoute(fullScope);
 
-    await user.click(await screen.findByRole("link", { name: "对话约束与回顾" }));
+    await selectMemoryPage(user, "对话约束与回顾");
     await waitFor(() =>
       expect(fetchConversationKernelMemoryPreferences).toHaveBeenCalledWith({
         botId: 10001,
@@ -616,7 +630,7 @@ describe("GovernanceMemoryTab", () => {
     });
     const user = userEvent.setup();
     renderRoute(fullScope);
-    await user.click(await screen.findByRole("link", { name: "对话约束与回顾" }));
+    await selectMemoryPage(user, "对话约束与回顾");
     expect(await screen.findByText("约好周五开黑")).not.toBeNull();
     await user.click(screen.getByRole("button", { name: "删除用户 42 的会话回顾" }));
     await user.click(await screen.findByRole("button", { name: "确认删除" }));

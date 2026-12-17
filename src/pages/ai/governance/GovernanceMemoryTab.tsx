@@ -341,11 +341,13 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const trashQ = useQuery({
     queryKey: ["memory-graph-trash", bot || null, group],
     enabled: tab === "trash",
+    retry: 2,
     queryFn: () => fetchMemoryGraphTrash({ botId: bot, groupId: group, limit: 100 }),
   });
   const memTrashQ = useQuery({
     queryKey: ["conversation-kernel-memory-trash", bot || null, group],
     enabled: tab === "trash",
+    retry: 2,
     queryFn: () => fetchConversationKernelMemoryTrash({ botId: bot, groupId: group }),
   });
   const prefsQ = useQuery({
@@ -1527,12 +1529,20 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <StateBlock loading={trashQ.isLoading || memTrashQ.isLoading} error={trashQ.error || memTrashQ.error}>
-                <div className="space-y-4 text-sm">
+              <div className="space-y-4 text-sm">
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
-                      记忆条目 · {(memTrashQ.data?.items ?? []).length}
+                      记忆条目 · {memTrashQ.data ? (memTrashQ.data.items ?? []).length : "—"}
                     </div>
+                    {memTrashQ.isLoading ? (
+                      <p className="text-sm text-muted-foreground">正在读取记忆条目回收站…</p>
+                    ) : memTrashQ.isError ? (
+                      <TrashLoadError
+                        label="记忆条目回收站"
+                        error={memTrashQ.error}
+                        onRetry={() => void memTrashQ.refetch()}
+                      />
+                    ) : (
                     <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
                       {(memTrashQ.data?.items ?? []).map((raw) => {
                         const trashId = String(raw.trash_id || "");
@@ -1582,7 +1592,18 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除记忆条目。</p>
                       ) : null}
                     </div>
+                    )}
                   </div>
+                  {trashQ.isLoading ? (
+                    <p className="text-sm text-muted-foreground">正在读取图谱回收站…</p>
+                  ) : trashQ.isError ? (
+                    <TrashLoadError
+                      label="图谱回收站"
+                      error={trashQ.error}
+                      onRetry={() => void trashQ.refetch()}
+                    />
+                  ) : (
+                  <>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       实体 · {(trash?.entities ?? []).length}
@@ -1715,8 +1736,9 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       ) : null}
                     </div>
                   </div>
+                  </>
+                  )}
                 </div>
-              </StateBlock>
             </CardContent>
           </Card>
           <Card>
@@ -2165,6 +2187,19 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     </div>
   );
 }
+function TrashLoadError({ label, error, onRetry }: { label: string; error: unknown; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border border-destructive/30 p-3">
+      <p className="min-w-0 break-words text-xs text-destructive">
+        {label}加载失败：{axiosErrorDetail(error)}
+      </p>
+      <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={onRetry}>
+        重试
+      </Button>
+    </div>
+  );
+}
+
 function MemoryPanelContent({ active, value, ...props }: ComponentProps<"section"> & {
   active: TabId;
   value: TabId;
