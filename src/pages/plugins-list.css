@@ -31,13 +31,12 @@
 
 .plugin-manage-list {
   min-width: 0;
-  border: 1px solid var(--surface-edge, var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-md, 10px);
   background: var(--surface-elevated, var(--bg-card));
 }
 
 html[data-surface="glass"] .plugin-manage-list {
-  border-color: var(--surface-edge-glass, var(--border));
   background: var(--surface-glass-fill);
 }
 
@@ -217,7 +216,7 @@ html[data-surface="glass"] .plugin-manage-list {
 
 .plugin-manage-row__toggle-lock {
   position: absolute;
-  inset-inline-end: 0;
+  inset-inline-start: calc(50% - 38px);
   top: 50%;
   translate: 0 -50%;
   pointer-events: none;
