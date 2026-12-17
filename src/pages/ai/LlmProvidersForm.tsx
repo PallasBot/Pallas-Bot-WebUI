@@ -1740,8 +1740,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       return;
     }
     closeEditor();
-    void load();
-    void qc.invalidateQueries({ queryKey: ["llm-model-admin"] });
+    await Promise.all([load(), qc.invalidateQueries({ queryKey: ["llm-model-admin"] })]);
   }, [qc, saving, localSaving, dirty, localDirty, providerDraftDirty, confirm, closeEditor]);
 
   useRegisterAiConfigChrome({

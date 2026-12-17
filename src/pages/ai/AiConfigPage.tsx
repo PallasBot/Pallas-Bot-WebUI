@@ -12,7 +12,6 @@ import {
   History,
   ListChecks,
   MessagesSquare,
-  RefreshCw,
   Server,
   Settings2,
   SlidersHorizontal,
@@ -35,8 +34,8 @@ import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import PageMasthead from "@/components/PageMasthead";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import { Switch } from "@/components/ui/switch";
 import AiToolsWorkspace from "@/pages/ai/sections/AiToolsWorkspace";
 import AiChatBudgetUsage from "@/pages/ai/sections/AiChatBudgetUsage";
@@ -136,14 +135,14 @@ export default function AiConfigPage() {
     target?.scrollIntoView({ block: "start" });
   }, [activeId, location.hash, llmQ.data]);
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["common-config", "llm"] });
-    void queryClient.invalidateQueries({ queryKey: ["common-config-raw", "llm"] });
-    void queryClient.invalidateQueries({ queryKey: ["llm-providers-config"] });
-    void queryClient.invalidateQueries({ queryKey: ["llm-tools-catalog"] });
-    void queryClient.invalidateQueries({ queryKey: ["llm-embedding-status"] });
-    void queryClient.invalidateQueries({ queryKey: ["conversation-kernel-knowledge-sources"] });
-  };
+  const refresh = () => Promise.all([
+    queryClient.invalidateQueries({ queryKey: ["common-config", "llm"] }),
+    queryClient.invalidateQueries({ queryKey: ["common-config-raw", "llm"] }),
+    queryClient.invalidateQueries({ queryKey: ["llm-providers-config"] }),
+    queryClient.invalidateQueries({ queryKey: ["llm-tools-catalog"] }),
+    queryClient.invalidateQueries({ queryKey: ["llm-embedding-status"] }),
+    queryClient.invalidateQueries({ queryKey: ["conversation-kernel-knowledge-sources"] }),
+  ]);
 
   if (rawKey === "logs") {
     return <Navigate to="/ai/logs" replace />;
@@ -175,7 +174,7 @@ export default function AiConfigPage() {
                   onCheckedChange={(checked) => toggleChat.mutate(checked)}
                 />
               </label>
-              <AiConfigHeaderActions refresh={refresh} />
+              <AiConfigPageActions onRefresh={refresh} showLabel />
             </>
           }
         />
@@ -212,18 +211,6 @@ export default function AiConfigPage() {
         </div>
       </div>
     </AiConfigChromeProvider>
-  );
-}
-
-function AiConfigHeaderActions({ refresh }: { refresh: () => void }) {
-  const slots = useAiConfigChromeSlots();
-  return (
-    <>
-      {slots.trailing}
-      <Button type="button" variant="outline" size="sm" icon={RefreshCw} onClick={() => slots.onRefresh?.() ?? refresh()}>
-        刷新
-      </Button>
-    </>
   );
 }
 

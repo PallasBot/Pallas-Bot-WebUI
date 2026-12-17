@@ -98,7 +98,7 @@ export function ChipSelectGroup({
             {orderIndex === 0 && mode === "multiple" && isSelected ? (
               <Check className="size-3.5 shrink-0" aria-hidden />
             ) : null}
-            {option.icon ? <span className="shrink-0" aria-hidden>{option.icon}</span> : null}
+            {option.icon ? <span className="shrink-0" data-motion-icon-wrapper="" aria-hidden>{option.icon}</span> : null}
             <span className="min-w-0 truncate">{option.label}</span>
           </button>
         );

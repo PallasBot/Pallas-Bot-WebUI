@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { AiConfigChromeProvider, useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
 import AiConfigChromeTools, { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import PageMasthead from "@/components/PageMasthead";
 
 const customRefresh = vi.fn();
 const defaultRefresh = vi.fn();
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 const testAction = <button type="button">测试所有提供方</button>;
 
 function Section() {
@@ -38,4 +39,31 @@ it("puts page actions only in the masthead while leaving selectors in a wrapping
   expect(defaultRefresh).not.toHaveBeenCalled();
   expect(screen.getByRole("combobox", { name: "配置分段" }).closest(".chrome-tools--wrap-narrow")).toBeTruthy();
   expect(within(header).queryByRole("combobox")).toBeNull();
+});
+
+
+it("uses the refresh icon and keeps it busy for the actual override request", async () => {
+  let finish!: () => void;
+  const deferred = new Promise<void>((resolve) => { finish = resolve; });
+  customRefresh.mockReturnValueOnce(deferred);
+  render(
+    <MemoryRouter>
+      <AiConfigChromeProvider search="" setSearch={() => undefined}>
+        <PageMasthead title="AI 配置" actions={<AiConfigPageActions onRefresh={defaultRefresh} showLabel />} />
+        <Section />
+      </AiConfigChromeProvider>
+    </MemoryRouter>,
+  );
+  const button = screen.getByRole("button", { name: "刷新" });
+  expect(button.querySelector("svg")?.getAttribute("data-icon-motion")).toBe("spin");
+  fireEvent.click(button);
+  expect(button.getAttribute("aria-busy")).toBe("true");
+  expect((button as HTMLButtonElement).disabled).toBe(true);
+  expect(button.querySelector("svg")?.classList.contains("motion-safe:animate-spin")).toBe(true);
+  fireEvent.click(button);
+  expect(customRefresh).toHaveBeenCalledOnce();
+  expect(defaultRefresh).not.toHaveBeenCalled();
+  await act(async () => finish());
+  await waitFor(() => expect(button.getAttribute("aria-busy")).toBe("false"));
+  expect(button.querySelector("svg")?.getAttribute("data-icon-motion")).toBe("spin");
 });

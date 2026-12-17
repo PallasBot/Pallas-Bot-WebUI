@@ -150,6 +150,15 @@ html :where(
 
 /* GS distinguishes icons by intent. Keep hit targets stationary; only selected
    glyphs play a single short gesture. Explicit BtnIco presets take precedence. */
+/* A semantic icon that has no dedicated gesture should still acknowledge a
+   control hover. Only the interactive-owner selector below plays the gesture;
+   titles, charts, icons in ordinary text, spinners and disclosure indicators do not. */
+:where(svg.lucide:is([data-icon-motion="auto"], :not([data-icon-motion])):not(
+  [data-disclosure-icon], .lucide-chevron-down, .lucide-chevron-up, .lucide-chevron-left,
+  .lucide-chevron-right, .lucide-chevrons-up-down, .lucide-loader, .lucide-loader-circle
+)) {
+  --console-icon-gesture: console-icon-pulse;
+}
 :where(svg:is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw)[data-icon-motion="auto"],
        svg[data-icon-motion="spin"],
        svg:is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw):not([data-icon-motion])) {
@@ -167,8 +176,40 @@ html :where(
 :where(svg:is(.lucide-download, .lucide-arrow-down-to-line):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
   --console-icon-gesture: console-icon-download;
 }
-:where(svg:is(.lucide-settings, .lucide-cog):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+:where(svg:is(.lucide-settings, .lucide-settings-2, .lucide-settings2, .lucide-cog):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
   --console-icon-gesture: console-icon-gear;
+}
+
+/* Fill gaps in the intent map for configuration, sidebar and toolbar actions. */
+:where(svg:is(.lucide-wrench, .lucide-unplug, .lucide-plug, .lucide-filter, .lucide-sliders-horizontal,
+              .lucide-trash-2, .lucide-trash, .lucide-key, .lucide-git-branch, .lucide-bug,
+              .lucide-gauge, .lucide-palette, .lucide-bell):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-wiggle;
+}
+:where(svg:is(.lucide-search, .lucide-server, .lucide-database, .lucide-hard-drive, .lucide-cpu,
+              .lucide-layout-grid, .lucide-layout-dashboard, .lucide-user-round, .lucide-users,
+              .lucide-list-checks, .lucide-package, .lucide-shield, .lucide-image, .lucide-eye,
+              .lucide-circle-check, .lucide-check-circle, .lucide-bot, .lucide-book,
+              .lucide-blocks, .lucide-layers, .lucide-images, .lucide-radio, .lucide-network,
+              .lucide-cloud, .lucide-sparkles, .lucide-chart-line, .lucide-chart-column,
+              .lucide-audio-lines, .lucide-music, .lucide-music2, .lucide-music-2, .lucide-flame):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-pulse;
+}
+:where(svg:is(.lucide-file-text, .lucide-folder, .lucide-folder-open, .lucide-bookmark, .lucide-tag,
+              .lucide-tags, .lucide-archive, .lucide-file-code, .lucide-library):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-tilt;
+}
+:where(svg:is(.lucide-house, .lucide-home, .lucide-smile, .lucide-store, .lucide-star,
+              .lucide-calendar, .lucide-calendar-days, .lucide-upload, .lucide-graduation-cap, .lucide-coins):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-bounce;
+}
+:where(svg:is(.lucide-history, .lucide-clock, .lucide-pie-chart, .lucide-globe, .lucide-earth):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-gear;
+}
+:where(svg:is(.lucide-send, .lucide-log-out, .lucide-external-link, .lucide-link, .lucide-link2, .lucide-link-2,
+              .lucide-play, .lucide-message-square, .lucide-messages-square, .lucide-panel-left-close,
+              .lucide-panel-left-open):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-nudge;
 }
 
 /* An expanded control keeps a directional cue even when motion is reduced. */
@@ -185,9 +226,15 @@ html :where(
     transition-duration: 150ms;
   }
 
-  :where(.console-action, button.ui-btn, .ui-tab-trigger, .seg-tabs--routes > *, .shell__nav-link,
-      .shell__nav-group-toggle, .group):hover:not(:disabled, [aria-disabled="true"], [aria-busy="true"],
-      [role="switch"]) > svg:not([class*="animate-"], [class*="group-hover:"]) {
+  :where(button, a[href], [role="button"], [role="menuitem"], [role="tab"], .console-action,
+      .ui-tab-trigger, .seg-tabs--routes > *, .shell__nav-link, .shell__nav-group-toggle):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [aria-busy="true"], [data-disabled],
+      [role="switch"], [role="checkbox"], [role="radio"]) >
+      svg.lucide:not([data-disclosure-icon], [data-motion-static], [class*="animate-"], [class*="group-hover:"]),
+  :where(button):is(:hover, :focus-visible):not(:disabled, [aria-disabled="true"], [aria-busy="true"], [data-disabled]) >
+      [data-motion-icon-wrapper] > svg.lucide:not([data-motion-static], [class*="animate-"], [class*="group-hover:"]),
+  :where([role="option"], [role="combobox"]):is(:hover, :focus-visible, [data-highlighted]):not(
+      :disabled, [aria-disabled="true"], [aria-busy="true"], [data-disabled])
+      svg[data-motion-icon]:not([data-disclosure-icon], [data-motion-static], [class*="animate-"], [class*="group-hover:"]) {
     transform-box: fill-box;
     transform-origin: center;
     animation: var(--console-icon-gesture, none) var(--console-icon-gesture-time, 240ms) ease-out;
@@ -219,6 +266,17 @@ html :where(
 
 @keyframes console-icon-gear {
   45% { transform: rotate(30deg); }
+}
+
+@keyframes console-icon-wiggle {
+  32% { transform: rotate(-12deg); }
+  68% { transform: rotate(10deg); }
+}
+@keyframes console-icon-bounce {
+  45% { transform: translateY(-2px); }
+}
+@keyframes console-icon-nudge {
+  45% { transform: translateX(2px); }
 }
 
 /* Keep simple color feedback, but make it immediate when motion is reduced. */

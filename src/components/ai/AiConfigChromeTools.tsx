@@ -93,10 +93,12 @@ export function AiConfigPageActions({
   onRefresh,
   refreshing = false,
   trailing,
+  showLabel = false,
 }: {
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
   refreshing?: boolean;
   trailing?: ReactNode;
+  showLabel?: boolean;
 }) {
   const slots = useAiConfigChromeSlots();
   const refresh = slots.onRefresh ?? onRefresh;
@@ -105,7 +107,7 @@ export function AiConfigPageActions({
       {slots.trailing}
       {trailing}
       {refresh ? (
-        <RefreshIconButton busy={refreshing} label="刷新" onClick={refresh} />
+        <RefreshIconButton busy={refreshing} label="刷新" showLabel={showLabel} onClick={refresh} />
       ) : null}
     </>
   );

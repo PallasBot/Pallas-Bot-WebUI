@@ -1,4 +1,6 @@
 import { RefreshCw } from "lucide-react";
+import { useRef, useState } from "react";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -24,11 +26,24 @@ export default function RefreshIconButton({
   /** true：幽灵图标按钮（面板标题栏）；工具条请保持 false（outline 实体） */
   embedded?: boolean;
   className?: string;
-  onClick?: () => void;
+  onClick?: () => void | Promise<unknown>;
 }) {
+  const [pending, setPending] = useState(false);
+  const inFlight = useRef(false);
+  const refreshing = busy || pending;
+
   function handleClick() {
-    if (busy || disabled) return;
-    onClick?.();
+    if (refreshing || disabled || inFlight.current) return;
+    const result = onClick?.();
+    if (!result || typeof result.then !== "function") return;
+    inFlight.current = true;
+    setPending(true);
+    void Promise.resolve(result).catch(() => {
+      pushConsoleToast("刷新失败，请重试", "err");
+    }).finally(() => {
+      inFlight.current = false;
+      setPending(false);
+    });
   }
 
   return (
@@ -38,21 +53,22 @@ export default function RefreshIconButton({
       size={showLabel ? "sm" : "icon"}
       icon={RefreshCw}
       iconMotion="spin"
-      iconBusy={busy}
+      iconBusy={refreshing}
       className={cn(
         "btn-refresh-action shrink-0",
         embedded && "btn-refresh-action--embedded",
-        busy && "btn-refresh-action--busy",
+        refreshing && "btn-refresh-action--busy",
         !showLabel && "btn-refresh-action--icon-only",
         showLabel && "gap-1.5",
         className,
       )}
-      disabled={disabled || busy}
+      disabled={disabled || refreshing}
+      aria-busy={refreshing}
       aria-label={label}
       title={label}
       onClick={handleClick}
     >
-      {showLabel ? <span className="btn-refresh-action__text">{busy ? busyLabel : label}</span> : null}
+      {showLabel ? <span className="btn-refresh-action__text">{refreshing ? busyLabel : label}</span> : null}
     </Button>
   );
 }

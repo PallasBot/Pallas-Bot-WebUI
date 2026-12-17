@@ -13,7 +13,7 @@ export type AiConfigChromeSlots = {
   middle?: ReactNode;
   trailing?: ReactNode;
   /** 覆盖壳默认刷新（如接入段改为重新加载 providers） */
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
 };
 
 type AiConfigChromeCtx = {
@@ -77,7 +77,7 @@ export function useRegisterAiConfigChrome(slots: AiConfigChromeSlots) {
   onRefreshRef.current = onRefresh;
 
   const stableRefresh = useCallback(() => {
-    onRefreshRef.current?.();
+    return onRefreshRef.current?.();
   }, []);
 
   const hasRefresh = Boolean(onRefresh);
