@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Clipboard, Eye, EyeOff, Play, RotateCcw, Save } from "lucide-react";
+import { EyeOff, Play, RotateCcw } from "lucide-react";
+import { PromptSection, PipelineStageNav } from "./PromptPipelineSections";
 import {
   fetchLlmPromptOverrides,
   fetchLlmPromptPreview,
@@ -13,6 +14,7 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import CopyIconButton from "@/components/CopyIconButton";
 import StateBlock from "@/components/StateBlock";
+import { useDraftProtection } from "@/components/DraftProtection";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -43,134 +45,6 @@ function sectionPrompt(
     .join("\n\n");
 }
 
-function PromptSection({
-  section,
-  included,
-  onToggle,
-  draft,
-  onDraftChange,
-  onSave,
-  saving,
-  dynamic,
-}: {
-  section: PromptPreviewSection;
-  included: boolean;
-  onToggle: () => void;
-  draft: PromptSectionOverride;
-  onDraftChange: (draft: PromptSectionOverride) => void;
-  onSave: () => void;
-  saving: boolean;
-  dynamic: boolean;
-}) {
-  const copy = async () => {
-    await navigator.clipboard?.writeText(section.content);
-    pushConsoleToast("已复制片段", "ok");
-  };
-  return (
-    <article className="ai-governance-prompt-section">
-      <div className="ai-governance-prompt-section__body">
-         <div className="ai-governance-prompt-section__editor">
-           <fieldset className="ai-governance-prompt-section__modes">
-             <legend>
-               <span>覆盖策略</span>
-               {section.active && (
-                 <Button type="button" size="icon" variant="ghost" aria-label={included ? `从预览移除${section.title}` : `加入预览${section.title}`} onClick={onToggle}>
-                   {included ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
-                 </Button>
-               )}
-             </legend>
-            {([
-              ["replace", "替换原片段", "完全使用下面的内容"],
-              ["append", "追加到原片段", "保留原片段，再接上下面的内容"],
-              ["disable", "不注入本段", "发送给模型时跳过这一段"],
-            ] as const).map(([value, label, description]) => (
-              <label key={value} className={`ai-governance-prompt-section__mode${draft.mode === value ? " is-selected" : ""}`}>
-                <input
-                  type="radio"
-                  name={`${section.id}-override-mode`}
-                  value={value}
-                  checked={draft.mode === value}
-                  onChange={() => onDraftChange({ ...draft, mode: value })}
-                />
-                <span>
-                  <strong>{label}</strong>
-                  <small>{description}</small>
-                </span>
-              </label>
-            ))}
-          </fieldset>
-          <Textarea
-            aria-label={`${section.title}覆盖内容`}
-            rows={6}
-            value={draft.content}
-            disabled={draft.mode === "disable"}
-            placeholder={draft.mode === "append" ? "追加给模型的规则或上下文" : "输入保存后要发送给模型的本段内容"}
-            onChange={(event) => onDraftChange({ ...draft, content: event.target.value })}
-          />
-          {!section.content && dynamic && (
-            <p className="text-xs text-muted-foreground">填写消息并刷新后可查看</p>
-          )}
-          <details className="ai-governance-prompt-section__original">
-            <summary>查看本轮原始片段</summary>
-            <pre>{section.content || "本轮没有检索到内容"}</pre>
-          </details>
-          <div className="ai-governance-prompt-section__actions">
-            <Button type="button" size="sm" icon={Save} disabled={saving} onClick={onSave}>
-              {saving ? "保存中…" : `保存${section.title}覆盖`}
-            </Button>
-            <Button type="button" size="sm" variant="ghost" icon={Clipboard} onClick={copy}>复制原片段</Button>
-          </div>
-        </div>
-      </div>
-    </article>
-  );
-}
-
-function PipelineStageNav({
-  sections,
-  activeSectionId,
-  drafts,
-  included,
-  onSelect,
-}: {
-  sections: PromptPreviewSection[];
-  activeSectionId: string;
-  drafts: Record<string, PromptSectionOverride>;
-  included: Set<string>;
-  onSelect: (sectionId: string) => void;
-}) {
-  return (
-    <nav className="ai-governance-workbench__stages" aria-label="回复流水线阶段">
-      <div className="ai-governance-workbench__stages-heading">
-        <span>回复阶段</span>
-        <span className="text-xs text-muted-foreground">固定注入</span>
-      </div>
-      <div className="ai-governance-workbench__stage-list">
-        {sections.map((section, index) => {
-          const selected = section.id === activeSectionId;
-          const draft = drafts[section.id];
-          return (
-            <button
-              key={section.id}
-              type="button"
-              className={`ai-governance-workbench__stage${selected ? " is-active" : ""}`}
-              aria-current={selected ? "true" : undefined}
-              aria-label={`切换到${section.title}`}
-              onClick={() => onSelect(section.id)}
-            >
-              <span className="ai-governance-workbench__stage-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="min-w-0 text-left">
-                <strong>{section.title}</strong>
-                <small>{draft?.mode === "disable" ? "已禁用" : !section.active ? "本轮未注入" : included.has(section.id) ? "已注入" : "本地已移除"}</small>
-              </span>
-            </button>
-          );
-        })}
-      </div>
-    </nav>
-  );
-}
-
 export default function GovernancePipelineTab() {
   const { scope } = useAiGovernanceScope();
   const botReady = scope != null;
@@ -180,6 +54,12 @@ export default function GovernancePipelineTab() {
   const [preview, setPreview] = useState<PromptPreviewData | null>(null);
   const [previewInputs, setPreviewInputs] = useState<{ message: string; userId: number } | null>(null);
   const dirtySections = useRef(new Set<string>());
+  const [dirty, setDirty] = useState(false);
+  useDraftProtection(dirty, ({ currentLocation, nextLocation }) => {
+    const current = new URLSearchParams(currentLocation.search);
+    const next = new URLSearchParams(nextLocation.search);
+    return currentLocation.pathname !== nextLocation.pathname || current.get("bot") !== next.get("bot") || current.get("group") !== next.get("group");
+  });
   const parsedUserId = Number(userId.trim());
   const hasUserId = /^\d+$/.test(userId.trim()) && Number.isSafeInteger(parsedUserId) && parsedUserId > 0;
   const normalizedUserId = hasUserId ? parsedUserId : 0;
@@ -204,18 +84,24 @@ export default function GovernancePipelineTab() {
     enabled: groupReady,
   });
   const displayPreview = preview ?? staticPreviewQ.data ?? null;
+  const staticIncluded = useRef(false);
   useEffect(() => {
     if (preview || !staticPreviewQ.data) return;
-    setIncluded(new Set(staticPreviewQ.data.sections.filter((section) => section.active).map((section) => section.id)));
+    if (!staticIncluded.current) {
+      setIncluded(new Set(staticPreviewQ.data.sections.filter((section) => section.active).map((section) => section.id)));
+      staticIncluded.current = true;
+    }
     if (!staticPreviewQ.data.sections.some((section) => section.id === activeSectionId && FIXED_SECTION_IDS.has(section.id))) {
       setActiveSectionId(staticPreviewQ.data.sections.find((section) => FIXED_SECTION_IDS.has(section.id))?.id ?? "persona");
     }
     const sections = staticPreviewQ.data.sections;
-    setDrafts((current) => Object.fromEntries(sections.map((section) => [
-      section.id,
-      (dirtySections.current.has(section.id) ? current[section.id] : undefined)
-        ?? overridesQ.data?.[section.id] ?? { mode: "replace", content: section.content },
-    ])));
+    setDrafts((current) => ({ ...Object.fromEntries(Object.entries(current).filter(([id]) => dirtySections.current.has(id))),
+      ...Object.fromEntries(sections.map((section) => [
+        section.id,
+        (dirtySections.current.has(section.id) ? current[section.id] : undefined)
+          ?? overridesQ.data?.[section.id] ?? { mode: "replace", content: section.content },
+      ])),
+    }));
   }, [overridesQ.data, preview, staticPreviewQ.data]);
   const previewMut = useMutation({
     mutationFn: ({ message, userId }: { message: string; userId: number }) => {
@@ -254,6 +140,7 @@ export default function GovernancePipelineTab() {
       setDrafts((current) => {
         if (current[variables.id] !== variables.override && dirtySections.current.has(variables.id)) return current;
         dirtySections.current.delete(variables.id);
+        setDirty(dirtySections.current.size > 0);
         return { ...current, [variables.id]: data[variables.id] ?? variables.override };
       });
       pushConsoleToast("提示词覆盖已保存", "ok");
@@ -310,7 +197,7 @@ export default function GovernancePipelineTab() {
               if (disabledReason != null || tryMut.isPending) return;
               tryMut.mutate({ message, userId: normalizedUserId, prompt: assembledPrompt, recalled: previewInputs != null });
             }}>{tryMut.isPending ? "试答中…" : tryMut.isError ? "重新试答" : "调用模型试答"}</Button>
-            {preview && <Button type="button" variant="ghost" size="icon" aria-label="返回固定片段预览" disabled={previewMut.isPending || tryMut.isPending} title="返回固定片段预览" icon={EyeOff} onClick={() => { setPreview(null); setPreviewInputs(null); setIncluded(new Set()); }} />}
+            {preview && <Button type="button" variant="ghost" size="icon" aria-label="返回固定片段预览" disabled={previewMut.isPending || tryMut.isPending} title="返回固定片段预览" icon={EyeOff} onClick={() => { setPreview(null); setPreviewInputs(null); staticIncluded.current = false; setIncluded(new Set()); }} />}
           </div>
           <p id="ai-prompt-trial-guidance" className="col-span-full text-xs leading-relaxed text-muted-foreground">
             {disabledReason ?? (previewInputs ? "使用已召回的上下文和当前组装内容" : "未刷新上下文时，只测试固定片段")}
@@ -361,7 +248,7 @@ export default function GovernancePipelineTab() {
                       aria-current={activePanel === "assembled" ? "page" : undefined}
                       onClick={() => setActivePanel("assembled")}
                     >
-                      <span><strong>当前组装结果</strong><small>查看发送给模型的 Prompt</small></span>
+                      <span><strong>当前组装结果</strong><small>查看当前试答使用的 Prompt</small></span>
                     </button>
                   </nav>
                   {activePanel === "pipeline" && (
@@ -374,7 +261,7 @@ export default function GovernancePipelineTab() {
               <main className="ai-governance-workbench__assembled-panel">
                 <Card className="ai-governance-prompt-result-card ai-governance-inspector">
                   <CardHeader className="ai-governance-inspector__heading">
-                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>仅影响本地预览，不改实际配置</CardDescription></div>
+                    <div><CardTitle>当前组装结果</CardTitle><CardDescription>此组装结果仅用于试答，不代表历史回复</CardDescription></div>
                     <CopyIconButton
                       label="复制组装结果"
                       disabled={!assembledPrompt}
@@ -410,7 +297,7 @@ export default function GovernancePipelineTab() {
                         </div>
                       )}
                     </div>
-                    <CardDescription>切换阶段会保留草稿</CardDescription>
+                    <CardDescription>预览开关只影响本轮；覆盖保存到当前 Bot 与群</CardDescription>
                   </div>
                  </CardHeader>
                 <CardContent>{activeSection ? (
@@ -421,11 +308,13 @@ export default function GovernancePipelineTab() {
                   saving={overrideMut.isPending && overrideMut.variables?.id === activeSection.id}
                   onDraftChange={(draft) => {
                     dirtySections.current.add(activeSection.id);
+                    setDirty(true);
                     setDrafts((current) => ({ ...current, [activeSection.id]: draft }));
                   }}
                   onSave={() => overrideMut.mutate({ id: activeSection.id, override: drafts[activeSection.id] ?? { mode: "replace", content: activeSection.content } })}
                   onToggle={() => setIncluded((current) => { const next = new Set(current); if (next.has(activeSection.id)) next.delete(activeSection.id); else next.add(activeSection.id); return next; })}
                   dynamic={false}
+                  scopeLabel={scope ? `Bot ${scope.botId} · 群 ${scope.groupId ?? "未选择"}` : "未选择范围"}
                 />
                 ) : <p className="text-sm text-muted-foreground">当前没有可编辑的固定提示词片段</p>}</CardContent>
               </Card>
@@ -439,7 +328,20 @@ export default function GovernancePipelineTab() {
                     {dynamicSections.map((section) => (
                       <div key={section.id} className="ai-governance-workbench__dynamic-item">
                         <div><strong>{section.title}</strong><span>{section.active ? "已召回" : "未召回"}</span></div>
-                        <p>{section.content || "本轮没有检索到内容"}</p>
+                        <p className="text-xs text-muted-foreground">来源：{section.source || "未记录"}</p>
+                        {section.content.length > 280 ? (
+                          <details className="min-w-0">
+                            <summary className="cursor-pointer text-sm">展开片段（{section.content.length} 字符）</summary>
+                            <pre className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{section.content}</pre>
+                          </details>
+                        ) : <p className="[overflow-wrap:anywhere]">{section.content || "本轮没有检索到内容"}</p>}
+                        {section.content && <CopyIconButton label={`复制${section.title}`} onClick={async () => {
+                          try {
+                            if (!navigator.clipboard) throw new Error("剪贴板不可用");
+                            await navigator.clipboard.writeText(section.content);
+                            return true;
+                          } catch { pushConsoleToast("复制失败，可手动选中文字", "err"); return false; }
+                        }} />}
                       </div>
                     ))}
                   </CardContent>

@@ -1,0 +1,139 @@
+import { Clipboard, Eye, EyeOff, Save } from "lucide-react";
+import type { PromptPreviewSection, PromptSectionOverride } from "@/api/console";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { pushConsoleToast } from "@/utils/consoleToast";
+
+export function PromptSection({
+  section,
+  included,
+  onToggle,
+  draft,
+  onDraftChange,
+  onSave,
+  saving,
+  dynamic,
+  scopeLabel,
+}: {
+  section: PromptPreviewSection;
+  included: boolean;
+  onToggle: () => void;
+  draft: PromptSectionOverride;
+  onDraftChange: (draft: PromptSectionOverride) => void;
+  onSave: () => void;
+  saving: boolean;
+  dynamic: boolean;
+  scopeLabel: string;
+}) {
+  const copy = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error("剪贴板不可用");
+      await navigator.clipboard.writeText(section.content);
+      pushConsoleToast("已复制片段", "ok");
+    } catch { pushConsoleToast("复制失败，可手动选中文字", "err"); }
+  };
+  return (
+    <article className="ai-governance-prompt-section">
+      <div className="ai-governance-prompt-section__body">
+         <div className="ai-governance-prompt-section__editor">
+           <fieldset className="ai-governance-prompt-section__modes">
+             <legend>
+               <span>覆盖策略</span>
+               {section.active && (
+                 <Button type="button" size="icon" variant="ghost" aria-label={included ? `从预览移除${section.title}` : `加入预览${section.title}`} onClick={onToggle}>
+                   {included ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
+                 </Button>
+               )}
+             </legend>
+            {([
+              ["replace", "替换原片段", "完全使用下面的内容"],
+              ["append", "追加到原片段", "保留原片段，再接上下面的内容"],
+              ["disable", "不注入本段", "发送给模型时跳过这一段"],
+            ] as const).map(([value, label, description]) => (
+              <label key={value} className={`ai-governance-prompt-section__mode${draft.mode === value ? " is-selected" : ""}`}>
+                <input
+                  type="radio"
+                  name={`${section.id}-override-mode`}
+                  value={value}
+                  checked={draft.mode === value}
+                  onChange={() => onDraftChange({ ...draft, mode: value })}
+                />
+                <span>
+                  <strong>{label}</strong>
+                  <small>{description}</small>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+          <Textarea
+            aria-label={`${section.title}覆盖内容`}
+            rows={6}
+            value={draft.content}
+            disabled={draft.mode === "disable"}
+            placeholder={draft.mode === "append" ? "追加给模型的规则或上下文" : "输入保存后要发送给模型的本段内容"}
+            onChange={(event) => onDraftChange({ ...draft, content: event.target.value })}
+          />
+          {!section.content && dynamic && (
+            <p className="text-xs text-muted-foreground">填写消息并刷新后可查看</p>
+          )}
+          <details className="ai-governance-prompt-section__original">
+            <summary>查看本轮原始片段</summary>
+            <pre>{section.content || "本轮没有检索到内容"}</pre>
+          </details>
+          <p className="text-xs text-muted-foreground">覆盖保存范围：{scopeLabel}</p>
+          <div className="ai-governance-prompt-section__actions">
+            <Button type="button" size="sm" icon={Save} disabled={saving} onClick={onSave}>
+              {saving ? "保存中…" : `保存${section.title}覆盖`}
+            </Button>
+            <Button type="button" size="sm" variant="ghost" icon={Clipboard} onClick={copy}>复制原片段</Button>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+export function PipelineStageNav({
+  sections,
+  activeSectionId,
+  drafts,
+  included,
+  onSelect,
+}: {
+  sections: PromptPreviewSection[];
+  activeSectionId: string;
+  drafts: Record<string, PromptSectionOverride>;
+  included: Set<string>;
+  onSelect: (sectionId: string) => void;
+}) {
+  return (
+    <nav className="ai-governance-workbench__stages" aria-label="回复流水线阶段">
+      <div className="ai-governance-workbench__stages-heading">
+        <span>回复阶段</span>
+        <span className="text-xs text-muted-foreground">固定注入</span>
+      </div>
+      <div className="ai-governance-workbench__stage-list">
+        {sections.map((section, index) => {
+          const selected = section.id === activeSectionId;
+          const draft = drafts[section.id];
+          return (
+            <button
+              key={section.id}
+              type="button"
+              className={`ai-governance-workbench__stage${selected ? " is-active" : ""}`}
+              aria-current={selected ? "true" : undefined}
+              aria-label={`切换到${section.title}`}
+              onClick={() => onSelect(section.id)}
+            >
+              <span className="ai-governance-workbench__stage-index">{String(index + 1).padStart(2, "0")}</span>
+              <span className="min-w-0 text-left">
+                <strong>{section.title}</strong>
+                <small>{draft?.mode === "disable" ? "已禁用" : !section.active ? "本轮未注入" : included.has(section.id) ? "已注入" : "本地已移除"}</small>
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}

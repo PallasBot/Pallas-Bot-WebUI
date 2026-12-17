@@ -33,7 +33,10 @@ vi.mock("@/api/console", async (importOriginal) => ({
   tryLlmPrompt,
 }));
 vi.mock("@/components/ConsoleSetupGuard", () => ({ default: ({ children }: { children: React.ReactNode }) => children }));
-vi.mock("@/layout/AppShell", () => ({ default: () => <Outlet /> }));
+vi.mock("@/layout/AppShell", async () => {
+  const { DraftProtectionProvider } = await import("@/components/DraftProtection");
+  return { default: () => <DraftProtectionProvider><Outlet /></DraftProtectionProvider> };
+});
 vi.mock("@/components/ai/AiGovernanceScopeFields", () => ({ default: () => <div /> }));
 
 const App = lazy(() => import("@/App"));
@@ -49,7 +52,7 @@ function renderRoute(entry: string) {
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
-  return { ...view, client };
+  return { ...view, client, router };
 }
 
 describe("AiGovernancePage route", () => {
@@ -238,4 +241,18 @@ describe("AiGovernancePage route", () => {
     expect(screen.queryByRole("textbox", { name: "人设覆盖内容" })).toBeNull();
     expect(screen.getByRole("heading", { name: "当前组装结果" })).not.toBeNull();
   });
+  it("protects a saved-scope override draft if the target group changes", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute("/ai/governance?bot=10001&group=20002&scene=group_chat");
+    const editor = await screen.findByRole("textbox", { name: "人设覆盖内容" }, { timeout: 10000 });
+    await user.clear(editor);
+    await user.type(editor, "群 A 草稿");
+    void router.navigate("/ai/diagnostics?bot=10001&group=20003&scene=group_chat");
+    expect(await screen.findByText("有未保存的配置草稿")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(router.state.location.search).toContain("group=20002");
+    expect((editor as HTMLTextAreaElement).value).toBe("群 A 草稿");
+    expect(saveLlmPromptOverrides).not.toHaveBeenCalled();
+  });
+
 });
