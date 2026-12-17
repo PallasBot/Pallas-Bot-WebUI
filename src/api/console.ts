@@ -1849,3 +1849,22 @@ export function formatCount(n?: number | null): string {
   if (n == null || !Number.isFinite(n)) return "—";
   return new Intl.NumberFormat("zh-CN").format(n);
 }
+export type KnowledgeResources = {
+  enabled: boolean;
+  ready: boolean;
+  stage: "idle" | "structured" | "corpus" | "checking" | "failed";
+  operators: number;
+  enemies: number;
+  packs: number;
+  documents: number;
+};
+
+const knowledgeResourcesPath = "/common-config/arknights_kb/resources";
+
+export async function fetchKnowledgeResources() {
+  return envelopeData<KnowledgeResources>((await http.get(knowledgeResourcesPath)).data);
+}
+
+export async function prepareKnowledgeResources() {
+  return envelopeData<KnowledgeResources>((await http.post(knowledgeResourcesPath)).data);
+}
