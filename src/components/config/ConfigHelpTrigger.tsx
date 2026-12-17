@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { CircleHelp } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -189,7 +190,7 @@ export default function ConfigHelpTrigger({
         onMouseEnter={onHelpHover}
         onMouseLeave={onHelpHoverLeave}
       >
-        ?
+        <CircleHelp className="plugin-config-form-item__help-icon" aria-hidden="true" />
       </button>
 
       {popoverOpen && container

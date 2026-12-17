@@ -370,6 +370,13 @@ html[data-layout="hub"] .ui-btn--sm {
     background-color 0.15s ease;
 }
 
+.plugin-config-form-item__help-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke-width: 1.6;
+}
+
 .plugin-config-form-item__help-btn:hover,
 .plugin-config-form-item__help-btn[aria-expanded="true"] {
   opacity: 1;

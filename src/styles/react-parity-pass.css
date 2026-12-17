@@ -256,10 +256,9 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   padding-inline-start: 1.5rem;
 }
 
-@media (width > 560px) {
-  :is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading ~ div {
-    padding-inline-start: 1.5rem;
-  }
+/* Section content aligns with the title text, including on narrow screens. */
+:is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading ~ div {
+  padding-inline-start: 1.5rem;
 }
 
 .plugin-config-form-grid {
@@ -353,7 +352,7 @@ html[data-theme="light"] .plugin-config-form-item {
 }
 
 .plugin-config-form-item__help-btn {
-  border: 1px solid currentColor;
+  border: none;
   opacity: 0.4;
   color: var(--text-dim, var(--text-muted));
   background: transparent;
@@ -544,12 +543,19 @@ html[data-theme="light"] .plugin-config-form-item .config-field-renderer__step {
 @media (pointer: coarse) {
   .shell__mobile-topbar-btn,
   .shell-mobile-nav__close,
-  .plugin-config-form-item__help-btn,
   .ui-surface-dialog .ui-surface-dialog__close {
     width: 44px;
     min-width: 44px;
     height: 44px;
     min-height: 44px;
+  }
+
+  /* Keep a comfortable tap area separate from the small help glyph. */
+  .plugin-config-form-item__help-btn {
+    width: 28px;
+    min-width: 28px;
+    height: 28px;
+    min-height: 28px;
   }
 
   .shell-mobile-nav__links .shell-mobile-nav__link {
