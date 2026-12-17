@@ -970,3 +970,17 @@ summary.llm-provider-form-group__heading::after {
   }
 }
 @media (prefers-reduced-motion: reduce) { .llm-provider-workspace__ollama-entry { transition: none; } }
+
+/* The parent owns the pinned title/toolbar now; sticky provider rail offsets
+   are relative to the content scroller, not the whole viewport. */
+@media (min-width: 1180px) and (min-height: 540px) {
+  .page-viewport__body .llm-provider-workspace[data-has-editor="true"] .llm-provider-workspace__list {
+    top: 0;
+    max-height: calc(100dvh - 15rem);
+  }
+}
+
+@media (min-width: 1180px) and (min-height: 540px) {
+  .page-viewport__body .llm-provider-workspace--directory[data-has-editor="true"] > .llm-provider-workspace__rail { top: 0; }
+  .page-viewport__body .llm-provider-workspace--directory[data-has-editor="true"] .llm-provider-workspace__rail > .llm-provider-workspace__list { max-height: calc(100dvh - 15rem); }
+}

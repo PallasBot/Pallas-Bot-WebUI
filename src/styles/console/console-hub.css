@@ -4259,3 +4259,67 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     width: 100%;
   }
 }
+
+/*
+ * GS-style title pages: header + operation row stay outside the body scroll.
+ * The shell already owns the viewport. Only enable this on opted-in pages;
+ * the log/file/session-specific full-height layouts keep their own scroll.
+ * Small or short windows fall back to document scrolling.
+ */
+.page-viewport__body {
+  display: contents;
+}
+
+@media (min-width: 768px) and (min-height: 540px) {
+  html[data-layout="hub"] .shell__main-inner:has(> :is(.page-viewport, .page-viewport-chain)),
+  html[data-layout="hub"] .shell__main-inner:has(> [data-ui-zone="ai-native"] > :is(.page-viewport, .page-viewport-chain)) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  :is(.page-viewport, .page-viewport-chain),
+  [data-ui-zone="ai-native"]:has(> :is(.page-viewport, .page-viewport-chain)) {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  :is(.page-viewport, .page-viewport-chain) > :not(.page-viewport__body, .page-viewport, .page-viewport-chain) {
+    flex-shrink: 0;
+  }
+
+  .page-viewport__body {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--console-panel-gap, var(--hub-page-gap, 18px));
+    overflow: auto;
+    overscroll-behavior-y: contain;
+    /* room for panel shadows, focus outlines and the scrollbar */
+    padding: 8px 10px 10px;
+    margin: -8px -20px -10px -10px;
+    scrollbar-gutter: stable;
+  }
+
+  :is(.page-viewport, .page-viewport-chain) > :is(.page-masthead, .chrome-tools, nav, .ai-config-nav, .ai-model-toolbar, .community-workspace__toolbar, .page-pinned, [role="tablist"]) {
+    position: relative;
+    z-index: 20;
+  }
+
+  .page-viewport__body > * {
+    flex-shrink: 0;
+  }
+
+  .page-viewport__body .chrome-tools--sticky {
+    position: static;
+  }
+
+  .ai-learning-workspace.page-viewport-chain {
+    display: flex;
+  }
+}

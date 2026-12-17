@@ -1374,7 +1374,7 @@ export default function PluginStorePage() {
     : null;
 
   return (
-    <div className="console-hub-page plugin-store-page plugin-store-page--hub">
+    <div className="console-hub-page plugin-store-page plugin-store-page--hub page-viewport">
       <PageMasthead title="插件商店" description={pageLead} actions={mastheadActions} responsiveActions />
 
       <ChromeTools className="plugin-store-page__filters">
@@ -1471,6 +1471,7 @@ export default function PluginStorePage() {
         </ChromeField>
       </ChromeTools>
 
+      <div className="page-viewport__body">
       <div className="plugin-store-page__results">
         <p className="muted text-sm">共 {resultCount} 项</p>
         {storeSection !== "local" && (
@@ -1710,6 +1711,7 @@ export default function PluginStorePage() {
         </div>
       )}
 
+      </div>
       <Dialog
         open={detailOpen && Boolean(detailTarget)}
         onOpenChange={(next) => {

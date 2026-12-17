@@ -13,12 +13,14 @@ function ScopedPipeline() {
 export default function AiGovernancePage() {
   return (
     <AiGovernanceScope>
-      <div data-ui-zone="ai-governance" className="console-hub-page ai-governance-page w-full">
+      <div data-ui-zone="ai-governance" className="console-hub-page ai-governance-page w-full page-viewport">
         <PageMasthead title="回复诊断" description="复现回复流程，检查注入并预览试答" />
         <ChromeTools className="ai-governance-page__scope">
           <AiGovernanceScopeFields />
         </ChromeTools>
+      <div className="page-viewport__body">
         <ScopedPipeline />
+      </div>
       </div>
     </AiGovernanceScope>
   );

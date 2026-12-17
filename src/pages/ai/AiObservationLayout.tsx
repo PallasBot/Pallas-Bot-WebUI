@@ -72,7 +72,7 @@ export default function AiObservationLayout() {
   return (
     <AiObservationScopeProvider>
       <AiObservationChromeProvider>
-        <div data-ui-zone="ai-observe" className="console-hub-page w-full">
+        <div data-ui-zone="ai-observe" className="console-hub-page w-full page-viewport">
           <PageMasthead
             title={section === "tasks" ? "AI 提醒" : section === "logs" ? "运行日志" : meta.label}
             description={meta.lead}
@@ -98,7 +98,7 @@ export default function AiObservationLayout() {
             className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
             section={section}
           />
-          <Outlet />
+          <div className="page-viewport__body"><Outlet /></div>
         </div>
       </AiObservationChromeProvider>
     </AiObservationScopeProvider>

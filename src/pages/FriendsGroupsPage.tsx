@@ -513,7 +513,7 @@ export default function FriendsGroupsPage() {
         };
 
   return (
-    <div className="friends-groups-page console-hub-page flex min-w-0 flex-col">
+    <div className="friends-groups-page console-hub-page flex min-w-0 flex-col page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
       {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
@@ -558,7 +558,7 @@ export default function FriendsGroupsPage() {
         }
       />
 
-      <ChromeTools sticky wrapOnNarrow>
+      <ChromeTools wrapOnNarrow>
         <ChromeField label="选择" icon={Layers} className="shrink-0">
           <Select value={section} onValueChange={(v) => selectSection(v as FgSectionId)}>
             <SelectTrigger className={FG_SECTION_SEL} aria-label="好友或群聊">
@@ -631,6 +631,7 @@ export default function FriendsGroupsPage() {
         </div>
       </ChromeTools>
 
+      <div className="page-viewport__body">
       {section === "friends" ? (
         <>
           <Card id="fg-friends" className={FG_PANEL}>
@@ -1074,6 +1075,7 @@ export default function FriendsGroupsPage() {
         </>
       )}
 
+      </div>
       <GroupSocialConfigModal
         open={groupModal != null}
         groupId={groupModal?.id ?? null}

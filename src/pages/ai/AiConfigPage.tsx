@@ -169,7 +169,7 @@ export default function AiConfigPage() {
 
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <div className="console-hub-page ai-config-form-page">
+      <div className="console-hub-page ai-config-form-page page-viewport">
         <PageMasthead
           showNavIcon={false}
           title={<><Bot className="size-[1.15em] shrink-0" aria-hidden />AI 配置</>}
@@ -189,11 +189,7 @@ export default function AiConfigPage() {
             </>
           }
         />
-        <div className="min-w-0 space-y-4">
-          {chatField && !aiEnabled && (
-            <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效</p>
-          )}
-          <div className="ai-config-nav">
+        <div className="ai-config-nav">
             <nav aria-label="AI 配置分区" className="seg-tabs--routes inline-flex w-fit">
               {SECTION_ITEMS.map(({ id, label, icon: Icon, path }) => (
                 <Link key={id} to={workspaceLink(path)} aria-current={activeId === id ? "page" : undefined}
@@ -218,6 +214,10 @@ export default function AiConfigPage() {
               </SelectContent>
             </Select>
           </div>
+        <div className={activeId === "models" ? "page-viewport-chain min-w-0" : "page-viewport__body min-w-0 space-y-4"}>
+          {chatField && !aiEnabled && (
+            <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效</p>
+          )}
           <ConfigSectionBody activeId={activeId} />
         </div>
       </div>
@@ -255,7 +255,7 @@ function ModelsConfigSection() {
         />
         {slots.middle ? <div className="flex flex-wrap items-center gap-2">{slots.middle}</div> : null}
       </div>
-      <AiConfigProviderSection />
+      <div className="page-viewport__body"><AiConfigProviderSection /></div>
     </>
   );
 }

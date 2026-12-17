@@ -860,8 +860,8 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
   );
 
   return (
-    <div className="ai-learning-workspace">
-      <Tabs value={view} onValueChange={(value) => setView(value as LearningView)} className="min-w-0">
+    <div className="ai-learning-workspace page-viewport-chain">
+      <Tabs value={view} onValueChange={(value) => setView(value as LearningView)} className="min-w-0 page-viewport">
         <TabsList aria-label="表达学习分区"
           className="ui-tabs-list--grouped flex h-auto w-full flex-wrap items-start justify-start gap-2.5 rounded-none bg-transparent p-0">
           {LEARNING_GROUPS.map(({ label, items }) => (
@@ -877,6 +877,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
             </div>
           ))}
         </TabsList>
+        <div className="page-viewport__body">
         <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">
             <CardContent className="p-3 sm:p-4">
@@ -993,6 +994,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
             </section>
           )}
         </TabsContent>
+        </div>
       </Tabs>
 
       <AlertDialog

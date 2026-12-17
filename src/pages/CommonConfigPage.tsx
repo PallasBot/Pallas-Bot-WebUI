@@ -32,7 +32,7 @@ export default function CommonConfigPage() {
 
   if (!sectionId) {
     return (
-      <div className="common-config-page console-hub-page">
+      <div className="common-config-page console-hub-page page-viewport">
         <PageMasthead title="通用配置" />
         <ChromeTools>
           <div className="relative min-w-[8rem] flex-1">
@@ -52,6 +52,7 @@ export default function CommonConfigPage() {
             />
           </div>
         </ChromeTools>
+        <div className="page-viewport__body">
         <StateBlock loading={sectionsQ.isLoading} error={sectionsQ.error} empty={!filtered.length}>
           <div className="common-config-page__grid">
             {filtered.map((s) => (
@@ -66,12 +67,13 @@ export default function CommonConfigPage() {
             ))}
           </div>
         </StateBlock>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="common-config-page console-hub-page">
+    <div className="common-config-page console-hub-page page-viewport">
       <PageMasthead
         title={sectionId}
         actions={
@@ -99,11 +101,13 @@ export default function CommonConfigPage() {
           />
         </div>
       </section>
+      <div className="page-viewport__body">
       <section className="panel common-config-page__card">
         <div className="panel__bd">
           <CommonConfigForm sectionId={sectionId} mode={mode} savedMessage={mode === "raw" ? "原始配置已保存" : "已保存"} />
         </div>
       </section>
+      </div>
     </div>
   );
 }

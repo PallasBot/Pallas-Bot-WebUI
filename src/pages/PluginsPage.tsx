@@ -220,8 +220,8 @@ export default function PluginsPage() {
   }
 
   return (
-    <div className="plugins-page plugins-page--hub console-hub-page">
-      <div className="plugins-page__body">
+    <div className="plugins-page plugins-page--hub console-hub-page page-viewport-chain">
+      <div className="plugins-page__body page-viewport">
         <PageMasthead
           title="插件管理"
           description="管理插件状态、权限、冷却与参数"
@@ -297,6 +297,7 @@ export default function PluginsPage() {
           </ChromeField>
         </ChromeTools>
 
+      <div className="page-viewport__body">
         {pluginsQ.isError ? (
           <p className="alert alert--err text-sm">加载失败：{(pluginsQ.error as Error).message}</p>
         ) : null}
@@ -349,6 +350,7 @@ export default function PluginsPage() {
             </div>
           )}
         </section>
+      </div>
       </div>
 
       <PluginConfigDialog

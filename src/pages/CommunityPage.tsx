@@ -471,7 +471,7 @@ export default function CommunityPage() {
   }
 
   return (
-    <div className="community-page console-hub-page">
+    <div className="community-page console-hub-page page-viewport">
       <PageMasthead
         title="统计与语料"
         className="community-workspace__masthead"
@@ -514,6 +514,7 @@ export default function CommunityPage() {
         ) : null}
       </div>
 
+      <div className="page-viewport__body">
       {err ? <p className="alert alert--err community-page__alert">{err}</p> : null}
 
       {statsUnavailable ? (
@@ -975,6 +976,7 @@ export default function CommunityPage() {
           </section>
         </>
       ) : null}
+      </div>
     </div>
   );
 }

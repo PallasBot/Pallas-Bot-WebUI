@@ -1035,7 +1035,7 @@ export default function UpdatePage() {
   const botReleaseHref = (bot?.release_url || "").trim() || BOT_RELEASES_PAGE;
 
   return (
-    <div className="update-page console-hub-page">
+    <div className="update-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">
         <p role="alert">{err}</p>
         {botLogAt && botLogAt.message === err ? <DiagnosticLogLink topic="bot" at={botLogAt.at} /> : null}
@@ -1086,6 +1086,7 @@ export default function UpdatePage() {
         }
       />
 
+      <div className="page-viewport__body">
       {q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
       <div className="update-page__panels">
         <Card id="console-update-webui" className={UPDATE_PANEL}>
@@ -1620,6 +1621,7 @@ export default function UpdatePage() {
         </div>
       </details>
 
+      </div>
       <Dialog
         open={changelog != null}
         onOpenChange={(open) => {

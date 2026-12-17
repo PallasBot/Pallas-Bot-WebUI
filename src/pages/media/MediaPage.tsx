@@ -34,7 +34,7 @@ export default function MediaPage() {
 
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <div className="console-hub-page">
+      <div className="console-hub-page page-viewport-chain">
         <PageMasthead
           title="媒体"
           responsiveActions
@@ -42,6 +42,7 @@ export default function MediaPage() {
           description="管理唱歌、语音、画画与点歌设置"
         />
         <SegTabs
+          className="page-viewport"
           ariaLabel="媒体配置分区"
           tone="accent"
           value={activePanel}
@@ -49,9 +50,11 @@ export default function MediaPage() {
           onValueChange={(value) => setPanel(normalizeMediaPanel(value))}
           listClassName="grid h-auto w-full grid-cols-3 lg:grid-cols-6"
         >
+          <div className="page-viewport__body">
           <TabsContent value={activePanel} className="min-h-[30rem] min-w-0 rounded-pallas-lg border bg-card p-3 sm:p-5">
             <AiConfigMediaSection />
           </TabsContent>
+          </div>
         </SegTabs>
       </div>
     </AiConfigChromeProvider>

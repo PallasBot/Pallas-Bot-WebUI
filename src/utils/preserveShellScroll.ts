@@ -1,6 +1,9 @@
 /** 控制台主滚动容器（见 app.css `.shell__main-inner`）。 */
 export function shellMainScrollRoot(): HTMLElement {
-  return document.querySelector<HTMLElement>(".shell__main-inner") ?? document.documentElement;
+  const shell = document.querySelector<HTMLElement>(".shell__main-inner");
+  const body = shell?.querySelector<HTMLElement>(".page-viewport__body");
+  if (body && getComputedStyle(body).overflowY === "auto") return body;
+  return shell ?? document.documentElement;
 }
 
 export function readShellMainScrollTop(): number {

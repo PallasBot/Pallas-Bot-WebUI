@@ -155,7 +155,7 @@ export default function AiStickerLabelsPage() {
   });
 
   return (
-    <div className="console-hub-page w-full">
+    <div className="console-hub-page w-full page-viewport">
       <PageMasthead
         showNavIcon={false}
         responsiveActions
@@ -165,6 +165,7 @@ export default function AiStickerLabelsPage() {
         actions={<Button variant="outline" size="sm" icon={RefreshCw} iconMotion="spin"
           disabled={overview.isFetching || manage.isPending} onClick={() => void overview.refetch()}>刷新</Button>}
       />
+      <div className="page-viewport__body">
       <StickerLabelGallery />
       <Card className="shadow-none">
         <CardHeader>
@@ -179,6 +180,7 @@ export default function AiStickerLabelsPage() {
           </StateBlock>
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

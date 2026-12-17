@@ -59,7 +59,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
   const Icon = learning ? GraduationCap : Brain;
   return (
     <AiGovernanceScope>
-      <div data-ui-zone="ai-governance" data-growth-workspace className="console-hub-page ai-governance-page w-full">
+      <div data-ui-zone="ai-governance" data-growth-workspace className={learning ? "console-hub-page ai-governance-page w-full page-viewport-chain" : "console-hub-page ai-governance-page w-full page-viewport"}>
         <PageMasthead
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
@@ -134,6 +134,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
             </ChromeField>
           </ChromeTools>
         ) : null}
+        <div className={learning ? "page-viewport-chain" : "page-viewport__body"}>
         <Suspense
           key={learning ? "learning" : memoryView === "people" || memoryView === "timeline" ? memoryView : "memory"}
           fallback={<ConsolePageSkeleton panels={2} />}
@@ -141,6 +142,7 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
           {!learning && memoryView === "settings" ? <Navigate to="/ai/config/memory" replace /> : null}
           {learning ? <Learning view={learningView} setView={setLearningView} /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
+        </div>
       </div>
     </AiGovernanceScope>
   );

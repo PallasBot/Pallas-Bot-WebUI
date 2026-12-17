@@ -328,7 +328,7 @@ export default function InstancesPage() {
   }
 
   return (
-    <div className="instances-page console-hub-page">
+    <div className="instances-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
 
       <PageMasthead
@@ -375,6 +375,7 @@ export default function InstancesPage() {
               disabled
             />
           </ChromeTools>
+          <div className="page-viewport__body">
           <Card className={cn(INST_PANEL, "inst-db-panel")}>
             <CardHeader className={INST_PANEL_HD}>
               <CardTitle className="panel__title flex flex-wrap items-center gap-1.5">
@@ -393,6 +394,7 @@ export default function InstancesPage() {
               </p>
             </CardContent>
           </Card>
+          </div>
         </>
       ) : data ? (
         <>
@@ -464,6 +466,7 @@ export default function InstancesPage() {
               </DropdownMenuContent>
             </DropdownMenu>
           </ChromeTools>
+          <div className="page-viewport__body">
 
           <Card className={cn(INST_PANEL, "inst-db-panel")}>
             <CardHeader className={INST_PANEL_HD}>
@@ -723,6 +726,7 @@ export default function InstancesPage() {
               </CardContent>
             ) : null}
           </Card>
+          </div>
         </>
       ) : (
         <Card className={INST_PANEL}>

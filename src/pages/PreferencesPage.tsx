@@ -152,9 +152,10 @@ export default function PreferencesPage() {
   }
 
   return (
-    <div className="console-hub-page prefs-page">
+    <div className="console-hub-page prefs-page page-viewport">
       <PageMasthead title="偏好与密钥" description="浏览器偏好与控制台密钥" />
 
+      <div className="page-viewport__body">
       {setupQ.data?.requires_setup ? (
         <div className="alert alert--warn">
           {setupQ.data.default_password_active ? "默认密钥仍有效，请完成首次设置" : "请先完成控制台首次设置"}
@@ -284,6 +285,7 @@ export default function PreferencesPage() {
           </PrefsSettingCard>
         </div>
       </section>
+      </div>
     </div>
   );
 }

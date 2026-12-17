@@ -39,7 +39,7 @@ export default function ProtocolPage() {
 
   return (
     <ProtocolChromeProvider>
-      <div className="protocol-page console-hub-page">
+      <div className="protocol-page console-hub-page page-viewport">
         <PageMasthead
           title="协议连接"
           description="管理本机托管账号，或查看、断开外部连接"
@@ -59,6 +59,7 @@ export default function ProtocolPage() {
           }
         />
 
+      <div className="page-viewport__body">
         {err ? <p className="alert alert--err">{err}</p> : null}
 
         {!pageReady ? (
@@ -77,6 +78,7 @@ export default function ProtocolPage() {
             }}
           />
         )}
+      </div>
       </div>
     </ProtocolChromeProvider>
   );

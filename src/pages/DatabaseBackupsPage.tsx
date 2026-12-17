@@ -397,7 +397,7 @@ export default function DatabaseBackupsPage() {
   }
 
   return (
-    <div className="database-backups-page console-hub-page">
+    <div className="database-backups-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
       {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
@@ -428,6 +428,7 @@ export default function DatabaseBackupsPage() {
         }
       />
 
+      <div className="page-viewport__body">
       {pageReady || runs.length ? (
         <>
           <section className="database-backups-page__kpi home-kpi-bar">
@@ -839,6 +840,7 @@ export default function DatabaseBackupsPage() {
         <ConsolePageSkeleton panels={3} />
       )}
 
+      </div>
       <BackupDirPicker
         open={dirPickerOpen}
         initialPath={backup.outputParent}

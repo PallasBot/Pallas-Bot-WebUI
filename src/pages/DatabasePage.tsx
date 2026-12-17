@@ -728,7 +728,7 @@ export default function DatabasePage() {
   }
 
   return (
-    <div className="database-page console-hub-page">
+    <div className="database-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
       {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
@@ -740,48 +740,6 @@ export default function DatabasePage() {
           <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
         }
       />
-
-      <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
-        <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center">
-          <div className="min-w-0 space-y-1">
-            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
-              <Database size={14} aria-hidden /> 当前后端
-            </p>
-            <p className="break-words text-base font-semibold">{backendLabel}</p>
-            {backendNote ? <p className="break-words text-xs leading-relaxed text-muted-foreground">{backendNote}</p> : null}
-          </div>
-          <div className="min-w-0 space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">运行健康</p>
-            {health && !healthQ.isError ? (
-              <>
-                {health.status === "healthy" ? (
-                  <p className="text-sm font-medium">{healthStatusLabel(health.status)}</p>
-                ) : (
-                  <Badge variant={healthBadgeVariant(health.status)} size="compact">{healthStatusLabel(health.status)}</Badge>
-                )}
-                {poolUtil !== "—" ? <p className="text-xs tabular-nums text-muted-foreground">连接池使用率 {poolUtil}</p> : null}
-              </>
-            ) : (
-              <p className={cn("text-sm font-medium", healthQ.isError && "text-muted-foreground")}>
-                {healthQ.isError ? "健康状态未更新" : "读取中…"}
-              </p>
-            )}
-          </div>
-          {(totalDocuments != null || totalRows != null) ? (
-            <div className="min-w-0 space-y-1">
-              <p className="text-xs font-medium text-muted-foreground">{totalDocuments != null ? "文档合计" : "行数合计"}</p>
-              <p className="break-words text-base font-semibold tabular-nums">{estimatesIncluded ? "≈" : ""}{nf.format(totalDocuments ?? totalRows ?? 0)}</p>
-              <p className="text-xs text-muted-foreground">{totalDocuments != null ? `${mongoCollections.length} 个集合${estimatesIncluded ? " · 含估算" : ""}` : `${pgTables.length} 张表`}</p>
-            </div>
-          ) : <div className="hidden lg:block" />}
-          <Button asChild variant="outline" size="sm" className="col-span-2 justify-self-start sm:col-span-1 lg:col-start-4">
-            <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 备份管理</Link>
-          </Button>
-        </div>
-        {health?.reason && !healthQ.isError ? (
-          <p className="border-t border-pallas-border px-3.5 py-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4">{health.reason}</p>
-        ) : null}
-      </section>
 
       <nav aria-label="数据库分区" className="flex flex-wrap items-start gap-2.5">
         {([
@@ -935,6 +893,49 @@ export default function DatabasePage() {
         ) : null}
       </ChromeTools>
       ) : null}
+
+      <div className="page-viewport__body">
+      <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
+        <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center">
+          <div className="min-w-0 space-y-1">
+            <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Database size={14} aria-hidden /> 当前后端
+            </p>
+            <p className="break-words text-base font-semibold">{backendLabel}</p>
+            {backendNote ? <p className="break-words text-xs leading-relaxed text-muted-foreground">{backendNote}</p> : null}
+          </div>
+          <div className="min-w-0 space-y-1">
+            <p className="text-xs font-medium text-muted-foreground">运行健康</p>
+            {health && !healthQ.isError ? (
+              <>
+                {health.status === "healthy" ? (
+                  <p className="text-sm font-medium">{healthStatusLabel(health.status)}</p>
+                ) : (
+                  <Badge variant={healthBadgeVariant(health.status)} size="compact">{healthStatusLabel(health.status)}</Badge>
+                )}
+                {poolUtil !== "—" ? <p className="text-xs tabular-nums text-muted-foreground">连接池使用率 {poolUtil}</p> : null}
+              </>
+            ) : (
+              <p className={cn("text-sm font-medium", healthQ.isError && "text-muted-foreground")}>
+                {healthQ.isError ? "健康状态未更新" : "读取中…"}
+              </p>
+            )}
+          </div>
+          {(totalDocuments != null || totalRows != null) ? (
+            <div className="min-w-0 space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">{totalDocuments != null ? "文档合计" : "行数合计"}</p>
+              <p className="break-words text-base font-semibold tabular-nums">{estimatesIncluded ? "≈" : ""}{nf.format(totalDocuments ?? totalRows ?? 0)}</p>
+              <p className="text-xs text-muted-foreground">{totalDocuments != null ? `${mongoCollections.length} 个集合${estimatesIncluded ? " · 含估算" : ""}` : `${pgTables.length} 张表`}</p>
+            </div>
+          ) : <div className="hidden lg:block" />}
+          <Button asChild variant="outline" size="sm" className="col-span-2 justify-self-start sm:col-span-1 lg:col-start-4">
+            <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 备份管理</Link>
+          </Button>
+        </div>
+        {health?.reason && !healthQ.isError ? (
+          <p className="border-t border-pallas-border px-3.5 py-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4">{health.reason}</p>
+        ) : null}
+      </section>
 
       <Card id={activeMeta.panelId} className={DB_PANEL}>
         <CardHeader className={DB_PANEL_HD}>
@@ -1422,6 +1423,7 @@ export default function DatabasePage() {
         </CardContent>
       </Card>
 
+      </div>
       <GroupSocialConfigModal
         open={groupModalId != null}
         groupId={groupModalId}

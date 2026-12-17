@@ -294,7 +294,7 @@ export default function FileManagerPage() {
   };
 
   return (
-    <PageFill className="file-manager">
+    <PageFill className="file-manager page-viewport">
       <PagePinned>
         <PageMasthead
           title="文件管理"
@@ -344,6 +344,7 @@ export default function FileManagerPage() {
         </ChromeTools>
       </PagePinned>
 
+      <div className="page-viewport__body">
       {error ? <div className="alert alert--err">{error}</div> : null}
       {listQ.isLoading ? (
         <p className="muted">正在读取目录…</p>
@@ -396,6 +397,7 @@ export default function FileManagerPage() {
         </div>
       )}
 
+      </div>
       <Dialog open={Boolean(editPath)} onOpenChange={(open) => !open && setEditPath(null)}>
         <DialogContent className="file-manager__edit-dialog gap-0 overflow-hidden bg-card p-0">
           <DialogHeader className="border-b px-4 py-3 text-left">

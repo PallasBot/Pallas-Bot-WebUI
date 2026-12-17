@@ -460,7 +460,7 @@ export default function ChartsPage() {
   );
 
   return (
-    <div className="charts-page charts-page--dashboard">
+    <div className="charts-page charts-page--dashboard page-viewport">
       <PageMasthead
         className="charts-page__masthead"
         title="数据看板"
@@ -489,7 +489,7 @@ export default function ChartsPage() {
           />
       </ChromeTools>
 
-      <div className="charts-page__layout" aria-busy={refreshing || undefined}>
+      <div className="charts-page__layout page-viewport__body" aria-busy={refreshing || undefined}>
           <StatsSectionLabel>概览</StatsSectionLabel>
           <div className="charts-dashboard__summary">
             <Card className="charts-dashboard__metric-card" role="region" aria-label="群聊活跃">
