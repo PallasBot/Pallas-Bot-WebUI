@@ -232,6 +232,18 @@ it("does not cancel a reminder that has already stopped being open while confirm
   expect(api.cancelAgentTask).not.toHaveBeenCalled();
 });
 
+it("keeps the current scoped rows read only when a background refresh fails", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderPage(undefined, client);
+  expect(await screen.findByText("私聊提醒")).toBeTruthy();
+  api.fetchAgentTasks.mockRejectedValueOnce(new Error("network failure"));
+  await act(async () => { await client.refetchQueries({ queryKey: ["agent-tasks"] }); });
+  expect(await screen.findByText(/刷新失败，仍显示上次任务列表/)).toBeTruthy();
+  expect(screen.getByText("私聊提醒")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "取消" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "新建提醒" })).toBeNull();
+});
+
 it("shows and copies the task id needed to query task.status", async () => {
   const user = userEvent.setup();
   renderPage();

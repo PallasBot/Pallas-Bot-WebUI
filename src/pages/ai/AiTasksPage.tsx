@@ -299,19 +299,20 @@ export default function AiTasksPage() {
     },
   });
 
-  const result = scopeIsValid && tasksQuery.isSuccess ? tasksQuery.data : undefined;
+  const result = scopeIsValid ? tasksQuery.data : undefined;
   const tasks = result?.items || [];
   const modern = isModernTaskResult(result);
-  const scopeVerified = tasksQuery.isSuccess && modern && matchesScope(result.scope, scopeBot, scopeGroup);
+  const scopeVerified = modern && matchesScope(result.scope, scopeBot, scopeGroup);
+  const canManage = scopeVerified && tasksQuery.isSuccess;
   const research = scopeVerified && Array.isArray(result.research)
     ? result.research.filter(item => hasTaskOwner(item) && taskMatchesScope(item, scopeBot, scopeGroup))
     : [];
-  const scopeUnsupported = tasksQuery.isSuccess && scopeIsValid && !modern && (scopeBot != null || scopeGroup != null);
-  const scopeMismatch = tasksQuery.isSuccess && modern && !scopeVerified;
-  const legacy = tasksQuery.isSuccess && Boolean(result && !modern);
+  const scopeUnsupported = Boolean(result) && scopeIsValid && !modern && (scopeBot != null || scopeGroup != null);
+  const scopeMismatch = modern && !scopeVerified;
+  const legacy = Boolean(result && !modern);
   const canCreateReminder =
     modern
-    && scopeVerified
+    && canManage
     && scopeIsValid
     && scopeBot != null
     && scopeGroup != null;
@@ -337,10 +338,10 @@ export default function AiTasksPage() {
   );
   const canGoNext = modern && offset + pageCount < total;
   useEffect(() => {
-    if (scopeVerified && !rowScopeMismatch && offset > 0 && pageCount === 0) {
+    if (canManage && !rowScopeMismatch && offset > 0 && pageCount === 0) {
       setOffset(value => Math.max(0, Math.min(value - TASKS_PER_PAGE, Math.floor(Math.max(0, total - 1) / TASKS_PER_PAGE) * TASKS_PER_PAGE)));
     }
-  }, [scopeVerified, rowScopeMismatch, offset, pageCount, total]);
+  }, [canManage, rowScopeMismatch, offset, pageCount, total]);
   const selected = selectedId ? filteredTasks.find(item => String(item.task_id || "") === selectedId) : undefined;
   useEffect(() => setSelectedId(""), [botId, groupId, taskFilter, offset]);
   useEffect(() => {
@@ -351,13 +352,13 @@ export default function AiTasksPage() {
   }, [selectedId]);
 
   function requestCancel(item: TaskRow) {
-    if (!scopeIsValid || !scopeVerified || !isOpenTask(String(item.status || ""))) return;
+    if (!scopeIsValid || !canManage || !isOpenTask(String(item.status || ""))) return;
     const target = taskCancelTarget(item);
     if (target) setCancelTarget(target);
   }
 
   function confirmCancel() {
-    if (!cancelTarget || !scopeIsValid || !scopeVerified) return;
+    if (!cancelTarget || !scopeIsValid || !canManage) return;
     const current = filteredTasks.find(item => {
       const target = taskCancelTarget(item);
       return target && target.taskId === cancelTarget.taskId && target.botId === cancelTarget.botId
@@ -463,7 +464,7 @@ export default function AiTasksPage() {
                   </Button>
                 ))}
               </div>
-              {!canCreateReminder && scopeVerified
+              {!canCreateReminder && canManage
                 ? <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒</p>
                 : null}
           </div>
@@ -492,7 +493,8 @@ export default function AiTasksPage() {
               取消任务失败：{cancelMutation.error instanceof Error ? cancelMutation.error.message : "请稍后重试"}
             </p>
           ) : null}
-          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={tasksQuery.error}>
+          {tasksQuery.isRefetchError && result ? <p className="alert alert--err" role="alert">刷新失败，仍显示上次任务列表；刷新成功后才能操作</p> : null}
+          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result ? undefined : tasksQuery.error}>
             {research.length ? <ResearchProgress items={research} /> : null}
             {filteredTasks.length ? (
               <div className={selected ? "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}>
@@ -525,7 +527,7 @@ export default function AiTasksPage() {
                   const status = String(item.status || "");
                   const summary = taskPayloadSummary(item);
                   const owner = taskCancelTarget(item);
-                  const canCancel = !legacy && scopeVerified && taskMatchesScope(item, scopeBot, scopeGroup)
+                  const canCancel = !legacy && canManage && taskMatchesScope(item, scopeBot, scopeGroup)
                     && scopeIsValid && owner != null && isOpenTask(status);
                   const group = validId(item.group_id, true);
                   const taskId = String(item.task_id || "");
@@ -682,7 +684,7 @@ export default function AiTasksPage() {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={cancelMutation.isPending}>先不取消</AlertDialogCancel>
             <AlertDialogAction
-              disabled={cancelMutation.isPending || !cancelTarget || !scopeIsValid || !scopeVerified}
+              disabled={cancelMutation.isPending || !cancelTarget || !scopeIsValid || !canManage}
               onClick={(event) => {
                 event.preventDefault();
                 confirmCancel();
