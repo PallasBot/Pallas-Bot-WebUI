@@ -59,7 +59,7 @@ it("keeps the instances destination disabled while initial setup is required", a
 
 it("keeps the home protocol label as plain status text, not a managed-page link", () => {
   const source = readFileSync(resolve(process.cwd(), "src/pages/HomePage.tsx"), "utf8");
-  expect(source).toContain('<span className="home-acct-meta__tag">');
+  expect(source).toMatch(/<(?:span|Badge)\b[^>]*className="home-acct-meta__tag"[^>]*>\s*(?:<span>)?协议 · \{accountAdapterDisplay\}/);
   expect(source).toContain("已连接");
   expect(source).toContain("未连接");
   expect(source).not.toMatch(/<Link[^>]*to="\/protocol"/);

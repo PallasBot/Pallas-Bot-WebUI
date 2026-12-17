@@ -30,6 +30,7 @@ import { DraftProtectionProvider } from "@/components/DraftProtection";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
 import StatusTone from "@/components/StatusTone";
+import { Badge } from "@/components/ui/badge";
 import MobileTabBar from "@/layout/MobileTabBar";
 import { useBotSystemRestart } from "@/hooks/useBotSystemRestart";
 import { cn } from "@/lib/utils";
@@ -616,9 +617,9 @@ export default function AppShell() {
             <img className="shell__mobile-topbar-mark" src={brandMarkUrl} alt="" width={28} height={28} />
             <div className="shell__brand-title-row shell__mobile-topbar-title-row">
               <span className="shell__mobile-topbar-title">Pallas-Bot</span>
-              <span className="shell__brand-badge shell__mobile-topbar-version" title="控制台前端版本">
+              <Badge variant="version" size="compact" className="shell__brand-badge shell__mobile-topbar-version" title="控制台前端版本">
                 {brandVersionDisplay}
-              </span>
+              </Badge>
             </div>
           </div>
         </div>
@@ -663,13 +664,14 @@ export default function AppShell() {
                 <div className="shell__brand-meta">
                   <StatusTone
                     className="shell__sidebar-conn shell__sidebar-conn--brand"
+                    presentation="outline"
                     pending={connPending}
                     ok={connOk}
                     offLabel={connText}
                   />
-                  <span className="shell__brand-badge" title="控制台前端版本">
+                  <Badge variant="version" size="compact" className="shell__brand-badge" title="控制台前端版本">
                     {brandVersionDisplay}
-                  </span>
+                  </Badge>
                 </div>
               </div>
               {!isNarrow ? (
@@ -809,13 +811,14 @@ export default function AppShell() {
                 <div className="shell-mobile-nav__brand-text">
                   <div className="shell__brand-title-row">
                     <span className="shell-mobile-nav__brand">PBWebUI</span>
-                    <span className="shell__brand-badge" title="控制台前端版本">
+                    <Badge variant="version" size="compact" className="shell__brand-badge" title="控制台前端版本">
                       {brandVersionDisplay}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="shell__brand-meta shell__brand-meta--mobile">
                     <StatusTone
                       className="shell__sidebar-conn shell__sidebar-conn--brand"
+                      presentation="outline"
                       pending={connPending}
                       ok={connOk}
                       offLabel={connText}

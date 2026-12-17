@@ -6,7 +6,6 @@
 ) {
   --control-foundation-radius: var(--radius-control, 10px);
   --control-foundation-choice-radius: min(0.625rem, calc(var(--control-foundation-radius) * 0.75));
-  --control-foundation-label-radius: min(var(--control-foundation-radius), clamp(0.25rem, calc(var(--control-foundation-radius) / 2), 0.375rem));
   --control-foundation-focus: color-mix(in srgb, var(--accent) 72%, var(--text));
   --control-foundation-secondary-shadow: none;
   --control-secondary-border: transparent;
@@ -48,33 +47,6 @@
   body:has(.shell__main-inner:not(.shell__main-inner--home)) .ui-surface-dialog
 ) .console-bool-switch__input:focus-visible + .console-bool-switch__track {
   outline-color: var(--control-foundation-focus);
-}
-
-:where(
-  .shell__main-inner:not(.shell__main-inner--home),
-  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
-) .console-control-label.badge:not(.chip) {
-  border-radius: var(--control-foundation-label-radius);
-  box-shadow: none;
-  --badge-color: var(--status-label-neutral);
-  --badge-surface: transparent;
-  --badge-border: var(--border);
-}
-
-:where(
-  .shell__main-inner:not(.shell__main-inner--home),
-  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
-) .console-control-label.badge:is(.badge--success, .badge--ok, .badge--warning, .badge--warn, .badge--danger, .badge--err, .badge--info, .badge--dev) {
-  --badge-color: var(--status-label-foreground);
-  --badge-surface: color-mix(in srgb, var(--status-label-tint) 9%, transparent);
-  --badge-border: color-mix(in srgb, var(--status-label-tint) 24%, var(--border));
-}
-
-:where(
-  .shell__main-inner:not(.shell__main-inner--home),
-  body:has(.shell__main-inner:not(.shell__main-inner--home)) :is(.ui-surface-dialog, .ui-surface-popover)
-) .console-control-label.badge:is(.badge--muted, .badge--pending) {
-  --badge-border: transparent;
 }
 
 /* Read-only status colors are independent of the user's button accent. */

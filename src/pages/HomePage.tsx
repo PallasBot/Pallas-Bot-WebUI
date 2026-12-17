@@ -48,6 +48,7 @@ import RefreshIconButton from "@/components/RefreshIconButton";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import PendingValue from "@/components/PendingValue";
 import StatusTone from "@/components/StatusTone";
+import { Badge } from "@/components/ui/badge";
 import { querySettled } from "@/utils/querySettled";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -206,13 +207,11 @@ function ConnSessionLine({
     const id = window.setInterval(() => setNowMs(Date.now()), HOME_CONN_DURATION_TICK_MS);
     return () => window.clearInterval(id);
   }, [connected, anchorUnix]);
-  const duration =
-    connected && anchorUnix != null
-      ? formatZhConnDuration(Math.max(0, Math.floor(nowMs / 1000) - anchorUnix))
-      : "—";
+  if (!connected || anchorUnix == null || dateDisplay === "—") return null;
+  const duration = formatZhConnDuration(Math.max(0, Math.floor(nowMs / 1000) - anchorUnix));
   return (
     <div className="home-acct__session muted">
-      已连接 {duration} · {dateDisplay}
+      连接时长 {duration} · {dateDisplay}
     </div>
   );
 }
@@ -442,7 +441,7 @@ export default function HomePage() {
 
   const selectedConnAnchorUnix = (() => {
     const ts = selectedNonebotRuntimeBot?.connected_at_unix;
-    if (ts == null || !Number.isFinite(Number(ts))) return null;
+    if (ts == null || !Number.isFinite(Number(ts)) || Number(ts) <= 0) return null;
     return Math.floor(Number(ts));
   })();
 
@@ -897,9 +896,9 @@ export default function HomePage() {
                   {selectedAccount != null ? (
                     <StatusTone
                       className="home-acct__conn"
+                      presentation="outline"
                       pending={!overviewSettled}
                       ok={selectedConnected}
-                      showDot
                       pendingLabel="探测中"
                       okLabel="已连接"
                       offLabel="未连接"
@@ -917,16 +916,16 @@ export default function HomePage() {
               {selectedAccount != null ? (
                 <CardContent className={cn(HOME_PANEL_BD, "home-acct__bd flex flex-1 flex-col")}>
                   <div className="home-acct-meta">
-                    <span className="home-acct-meta__tag">
-                      协议 · {accountAdapterDisplay}
-                    </span>
-                    <span className="home-acct-meta__tag home-acct-meta__tag--muted" title={selectedAdminsTitle}>
+                    <Badge variant="outline" className="home-acct-meta__tag">
+                      <span>协议 · {accountAdapterDisplay}</span>
+                    </Badge>
+                    <Badge variant="outline" className="home-acct-meta__tag" title={selectedAdminsTitle}>
                       {selectedAdminsLabel == null ? (
                         <PendingValue pending narrow />
                       ) : (
-                        selectedAdminsLabel
+                        <span>{selectedAdminsLabel}</span>
                       )}
-                    </span>
+                    </Badge>
                   </div>
                   <div className="home-acct-grid">
                       <div className="home-acct-tile">
@@ -1266,7 +1265,7 @@ export default function HomePage() {
                           );
                         })()}
                         <span className="home-ver-dl__meta">
-                          <span className="home-ver-dl__tag">Nonebot</span>
+                          <Badge variant="outline" size="compact">Nonebot</Badge>
                         </span>
                       </dd>
                     </div>
@@ -1295,7 +1294,7 @@ export default function HomePage() {
                               开发构建
                             </span>
                           ) : null}
-                          <span className="home-ver-dl__tag">core</span>
+                          <Badge variant="outline" size="compact">core</Badge>
                         </span>
                       </dd>
                     </div>
@@ -1358,7 +1357,7 @@ export default function HomePage() {
                   环境
                 </CardTitle>
                 {health?.ok ? (
-                  <span className={cn(HOME_PANEL_TAG, "home-card__tag--ok")}>API 已连接</span>
+                  <StatusTone presentation="outline" ok okLabel="API 已连接" />
                 ) : null}
               </CardHeader>
               <CardContent className={HOME_PANEL_BD}>

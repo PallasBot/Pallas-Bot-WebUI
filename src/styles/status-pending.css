@@ -47,6 +47,16 @@
   gap: 5px;
 }
 
+.badge:not(.chip).status-tone--connected {
+  --badge-color: var(--primary, var(--text));
+  --badge-border: color-mix(in srgb, var(--primary, var(--text)) 28%, var(--border));
+}
+
+.status-tone--connected .status-tone__dot {
+  width: 7px;
+  height: 7px;
+}
+
 .status-tone--pending {
   animation: status-tone-pending-breathe 1.35s ease-in-out infinite;
 }
@@ -86,34 +96,4 @@
     transform: scale(1);
     opacity: 1;
   }
-}
-
-/* 总览账号头仅处理位置。 */
-.home-acct__conn.status-tone {
-  font-size: 0.6875rem;
-}
-
-/* 协议弹窗仅放宽字号，不重定义标签外观。 */
-.protocol-account-config-dialog__pill.status-tone {
-  gap: 6px;
-  font-size: inherit;
-  line-height: inherit;
-  width: auto;
-}
-
-.data-conn-capsule.status-tone {
-  width: max-content;
-}
-
-/* 实例 / 协议账号卡片：胶囊更紧凑；弹窗 pill 不受影响 */
-.data-summary-card--bot .data-conn-capsule,
-.data-summary-card--bot .data-conn-capsule.status-tone {
-  min-width: 0;
-  gap: 3px;
-}
-
-.data-summary-card--bot .data-conn-capsule.status-tone--pending .status-tone__dot,
-.data-summary-card--bot .data-conn-capsule.status-tone__dot {
-  width: 4px;
-  height: 4px;
 }

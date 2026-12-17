@@ -1122,7 +1122,8 @@ export default function ProtocolAccountsTab() {
                         </div>
                         <div className="data-summary-card__head-badges">
                           <StatusTone
-                            className="data-conn-capsule"
+                            presentation="outline"
+                            className="data-summary-card__title-status"
                             ok={a.connected === true}
                             pendingLabel="探测中"
                             okLabel="已连接"

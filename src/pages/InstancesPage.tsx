@@ -567,6 +567,7 @@ export default function InstancesPage() {
                               </button>
                               <StatusTone
                                 size="compact"
+                                presentation="outline"
                                 className="data-summary-card__title-status"
                                 ok={isBotConnected(c.account)}
                                 pendingLabel="探测中"

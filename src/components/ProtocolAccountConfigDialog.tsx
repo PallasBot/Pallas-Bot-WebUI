@@ -145,7 +145,7 @@ export default function ProtocolAccountConfigDialog({
                   </p>
                   <div className="protocol-account-config-dialog__pills" aria-label="账号状态">
                     <StatusTone
-                      className="protocol-account-config-dialog__pill data-conn-capsule"
+                      presentation="outline"
                       pending={headerPending}
                       ok={headerProfile.connected}
                       showDot

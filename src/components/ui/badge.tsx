@@ -8,7 +8,8 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "badge--info",
-        secondary: "badge--neutral",
+        version: "badge--version",
+        secondary: "badge--neutral badge--secondary",
         destructive: "badge--danger",
         danger: "badge--danger",
         outline: "badge--outline",

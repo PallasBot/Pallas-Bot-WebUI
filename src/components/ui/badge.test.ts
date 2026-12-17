@@ -8,7 +8,8 @@ describe("Badge", () => {
   it("retains content, supported variants, sizes, and forwarded attributes", () => {
     const variants = [
       ["default", "regular", "badge--info"],
-      ["secondary", "compact", "badge--neutral"],
+      ["version", "compact", "badge--version"],
+      ["secondary", "compact", "badge--secondary"],
       ["destructive", "regular", "badge--danger"],
       ["danger", "compact", "badge--danger"],
       ["outline", "regular", "badge--outline"],
