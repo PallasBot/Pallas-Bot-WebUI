@@ -88,33 +88,6 @@ function notifyErr(message: string) {
   pushConsoleToast(message || "操作失败", "err");
 }
 
-function AiRuntimeNotReadyBlock({
-  canManage,
-  busy,
-  onGoService,
-  onStart,
-}: {
-  canManage: boolean;
-  busy: boolean;
-  onGoService: () => void;
-  onStart: () => void;
-}) {
-  return (
-    <div className="space-y-3">
-      <ConsoleHint>
-        请先在「媒体服务」完成安装和启动，等服务可用后再回来操作。
-      </ConsoleHint>
-      <div className="flex flex-wrap gap-2">
-        <Button size="sm" icon={ArrowRight} iconMotion="forward" onClick={onGoService}>前往媒体服务</Button>
-        {canManage ? (
-          <Button size="sm" variant="outline" icon={Play} disabled={busy} onClick={onStart}>
-            启动媒体服务
-          </Button>
-        ) : null}
-      </div>
-    </div>
-  );
-}
 
 /** URL / 内部 panel；connection、runtime 为旧深链别名，归一到 service；draw-raw → draw。 */
 type Panel = "service" | "connection" | "runtime" | "assets" | "sing" | "tts" | "draw" | "ncm";
@@ -523,7 +496,7 @@ export default function AiConfigMediaSection() {
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
   const installMut = useMutation({
-    mutationFn: async (action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update") => {
+    mutationFn: async (action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update" | "prepare") => {
       const controller = new AbortController();
       jobWatchersRef.current.add(controller);
       setInstallProgress("已排队…");
@@ -532,8 +505,8 @@ export default function AiConfigMediaSection() {
       setInstallFailTail("");
       try {
         const job = await postAiInstall({
-          action,
-          no_start: noStart,
+          action: action === "prepare" ? (installQ.data?.can_clone ? "clone_and_bootstrap" : "bootstrap") : action,
+          no_start: action === "prepare" ? false : noStart,
           use_gpu: useGpu,
         });
         return await waitForInstallJob(job.job_id, openAiInstallJobEventSource, (p) => {
@@ -1200,6 +1173,34 @@ export default function AiConfigMediaSection() {
     return null;
   }, [contentPanel, singModelsAbs, singModelsRel]);
 
+  async function installForFeature() {
+    if (!(await confirm({
+      title: "安装媒体服务",
+      subtitle: `将在本机下载并安装${useGpu ? " GPU " : " CPU "}版媒体服务及依赖，完成后自动启动。`,
+      warnings: ["需要联网和可用磁盘空间。首次安装可能需要几分钟。"],
+      confirmLabel: "确认安装",
+    }))) return;
+    setNoStart(false);
+    installMut.mutate("prepare");
+  }
+
+  const canInstallHere = !inDocker && runtimeLayout !== "remote" && (canClone || canBootstrap);
+  const runtimePrompt = (
+    <div className="space-y-3">
+      <ConsoleHint>
+        {awaitingRuntimeUp ? "正在等待媒体服务就绪，完成后自动显示当前功能。"
+          : dockerOrRemoteHint || "此功能需要媒体服务。服务就绪后会自动显示设置。"}
+      </ConsoleHint>
+      <div className="flex flex-wrap gap-2">
+        {canManageRuntime && !canClone && <Button size="sm" icon={Play} disabled={busy || awaitingRuntimeUp}
+          onClick={() => startMut.mutate()}>启动媒体服务</Button>}
+        {canInstallHere && <Button size="sm" icon={Package} disabled={busy || awaitingRuntimeUp}
+          onClick={() => void installForFeature()}>{canClone ? "安装并启动媒体服务" : "补装依赖并启动"}</Button>}
+        <Button size="sm" variant="outline" icon={ArrowRight} onClick={() => setPanel("service")}>前往媒体服务</Button>
+      </div>
+    </div>
+  );
+
   return <><AiConfigSectionCard contentClassName="space-y-4">
     <AiSectionHeader
       icon={panelMeta.icon}
@@ -1485,12 +1486,7 @@ export default function AiConfigMediaSection() {
       !runtimeProbeDone ? (
         <StateBlock loading error={null}><span /></StateBlock>
       ) : !runtimeReady ? (
-        <AiRuntimeNotReadyBlock
-          canManage={canManageRuntime}
-          busy={busy}
-          onGoService={() => setPanel("service")}
-          onStart={() => { void startMut.mutateAsync(); }}
-        />
+        runtimePrompt
       ) : (
       <StateBlock loading={mediaQ.isLoading} error={mediaQ.error}>
         <div className="space-y-4">
@@ -1599,12 +1595,7 @@ export default function AiConfigMediaSection() {
       !runtimeProbeDone ? (
         <StateBlock loading error={null}><span /></StateBlock>
       ) : !runtimeReady ? (
-        <AiRuntimeNotReadyBlock
-          canManage={canManageRuntime}
-          busy={busy}
-          onGoService={() => setPanel("service")}
-          onStart={() => { void startMut.mutateAsync(); }}
-        />
+        runtimePrompt
       ) : (
       <div className="space-y-4">
         <StateBlock loading={singQ.isLoading} error={singQ.error}>
@@ -1780,12 +1771,7 @@ export default function AiConfigMediaSection() {
       !runtimeProbeDone ? (
         <StateBlock loading error={null}><span /></StateBlock>
       ) : !runtimeReady ? (
-        <AiRuntimeNotReadyBlock
-          canManage={canManageRuntime}
-          busy={busy}
-          onGoService={() => setPanel("service")}
-          onStart={() => { void startMut.mutateAsync(); }}
-        />
+        runtimePrompt
       ) : (
       <div className="space-y-4">
         <StateBlock loading={ttsQ.isLoading} error={ttsQ.error}>
@@ -1988,12 +1974,7 @@ export default function AiConfigMediaSection() {
       !runtimeProbeDone ? (
         <StateBlock loading error={null}><span /></StateBlock>
       ) : !runtimeReady ? (
-        <AiRuntimeNotReadyBlock
-          canManage={canManageRuntime}
-          busy={busy}
-          onGoService={() => setPanel("service")}
-          onStart={() => { void startMut.mutateAsync(); }}
-        />
+        runtimePrompt
       ) : (
       <div className="space-y-4">
         <PluginConfigFormSection

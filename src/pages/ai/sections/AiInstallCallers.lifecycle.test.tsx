@@ -36,9 +36,6 @@ vi.mock("@/api/consoleApi", async (importOriginal) => ({
   fetchAiInstallJobActive: api.installActive,
 }));
 
-vi.mock("@/hooks/useConsoleConfirm", () => ({
-  useConsoleConfirm: () => ({ confirm: vi.fn(async () => false), confirmDialog: null }),
-}));
 vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
 
 function ChromeSlot() {
@@ -70,7 +67,9 @@ afterEach(cleanup);
 it.each([
   ["connection", "/connection", <AiConfigConnectionSection />],
   ["media", "/media?panel=service", <AiConfigMediaSection />],
+  ["sing", "/media?panel=sing", <AiConfigMediaSection />],
 ])("cancels the %s install watcher on unmount, not the job", async (_name, path, section) => {
+  if (_name === "sing") api.runtime.mockResolvedValue({ running: false, can_manage: false, health: { ok: false } });
   const user = userEvent.setup();
   const stream = new StubEventSource();
   api.open.mockReturnValue(stream);
@@ -93,7 +92,13 @@ it.each([
   );
 
   if (_name === "connection") await user.click(await screen.findByRole("tab", { name: "运行时" }));
-  await user.click(await screen.findByRole("button", { name: "下载并安装" }));
+  if (_name === "sing") {
+    await user.click(await screen.findByRole("button", { name: "安装并启动媒体服务" }));
+    expect(api.install).not.toHaveBeenCalled();
+    await user.click(await screen.findByRole("button", { name: "确认安装" }));
+  } else {
+    await user.click(await screen.findByRole("button", { name: "下载并安装" }));
+  }
   await waitFor(() => expect(api.open).toHaveBeenCalledWith("ai-install-job"));
   expect(getActiveJob("ai-install")?.jobId).toBe("ai-install-job");
 
