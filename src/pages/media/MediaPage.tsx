@@ -1,8 +1,9 @@
 import { useSearchParams } from "react-router-dom";
 import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
-import ConfigSectionSidebar from "@/components/config/ConfigSectionSidebar";
 import PageMasthead from "@/components/PageMasthead";
+import SegTabs from "@/components/SegTabs";
+import { TabsContent } from "@/components/ui/tabs";
 import {
   MEDIA_PANEL_ITEMS,
   normalizeMediaPanel,
@@ -11,11 +12,10 @@ import {
 import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 
-const SIDEBAR_ITEMS = MEDIA_PANEL_ITEMS.map((item) => ({
-  id: item.id,
-  label: item.label,
-  icon: item.icon,
-  path: `/media?panel=${item.id}`,
+const MEDIA_TABS = MEDIA_PANEL_ITEMS.map(({ id, label, icon: Icon }) => ({
+  value: id,
+  label,
+  icon: <Icon className="hidden size-4 sm:block" aria-hidden />,
 }));
 
 export default function MediaPage() {
@@ -41,17 +41,18 @@ export default function MediaPage() {
           actions={<AiConfigPageActions />}
           description="设置唱歌、语音、画画与点歌功能，管理媒体服务和模型文件。"
         />
-        <div className="flex min-h-[30rem] overflow-hidden rounded-pallas-lg border bg-card">
-          <ConfigSectionSidebar
-            ariaLabel="媒体配置分区"
-            items={SIDEBAR_ITEMS}
-            activeId={activePanel}
-            onSelect={(item) => setPanel(item.id as MediaPanelId)}
-          />
-          <div className="min-w-0 flex-1 p-3 sm:p-5">
+        <SegTabs
+          ariaLabel="媒体配置分区"
+          tone="accent"
+          value={activePanel}
+          options={MEDIA_TABS}
+          onValueChange={(value) => setPanel(normalizeMediaPanel(value))}
+          listClassName="grid h-auto w-full grid-cols-3 lg:grid-cols-6"
+        >
+          <TabsContent value={activePanel} className="min-h-[30rem] min-w-0 rounded-pallas-lg border bg-card p-3 sm:p-5">
             <AiConfigMediaSection />
-          </div>
-        </div>
+          </TabsContent>
+        </SegTabs>
       </div>
     </AiConfigChromeProvider>
   );

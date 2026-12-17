@@ -131,8 +131,9 @@ it("confirms switching away from a dirty sing audio mapping and preserves it on 
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(field.value).toBe('{"speaker-a":"draft.wav"}');
 
-  const sidebar = within(await screen.findByRole("navigation", { name: "媒体配置分区" }));
-  await user.click(sidebar.getByRole("button", { name: "画画" }));
+  const tabs = within(await screen.findByRole("tablist", { name: "媒体配置分区" }));
+  expect(tabs.getAllByRole("tab")).toHaveLength(6);
+  await user.click(tabs.getByRole("tab", { name: "画画" }));
 
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
   expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
