@@ -8,6 +8,7 @@ import { axiosErrorDetail } from "@/api/http";
 import ConsoleDevModePanel from "@/components/ConsoleDevModePanel";
 import PageMasthead from "@/components/PageMasthead";
 import PrefsAppearancePreview from "@/components/PrefsAppearancePreview";
+import PrefsFontStatus from "@/components/PrefsFontStatus";
 import PrefsSettingCard from "@/components/PrefsSettingCard";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
@@ -201,6 +202,7 @@ export default function PreferencesPage() {
               </div>
               <PrefsAppearancePreview glass={prefs.surfaceStyle === "glass"} />
             </div>
+            <PrefsFontStatus />
             <details className="prefs-appearance__advanced">
               <summary><ChevronDown size={15} aria-hidden /> 圆角、阴影与玻璃细节</summary>
               <div className="prefs-appearance__sliders">
