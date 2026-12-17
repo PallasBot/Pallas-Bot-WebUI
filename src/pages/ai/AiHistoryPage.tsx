@@ -4,6 +4,7 @@ import {
   ArrowDown,
   Bot,
   ChevronLeft,
+  ClipboardCheck,
   Eraser,
   MessageSquare,
   Save,
@@ -841,11 +842,11 @@ function ScopedHistory() {
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-1.5">
                 <TabsList aria-label="会话详情分栏" className="seg-tabs--accent h-auto max-w-full gap-0.5">
-                  <TabsTrigger value="turns">对话</TabsTrigger>
+                  <TabsTrigger value="turns"><MessageSquare className="size-4 shrink-0" aria-hidden />对话</TabsTrigger>
                   <TabsTrigger value="annotate" className="gap-1">
-                    评价
+                    <ClipboardCheck className="size-4 shrink-0" aria-hidden />评价
                     {sessionBehaviorRuns.length ? (
-                      <span className="text-[10px] tabular-nums text-muted-foreground">{sessionBehaviorRuns.length}</span>
+                      <span className="text-[10px] tabular-nums text-current opacity-75">{sessionBehaviorRuns.length}</span>
                     ) : null}
                   </TabsTrigger>
                 </TabsList>

@@ -166,7 +166,7 @@ export default function ProtocolAccountConfigDialog({
               </div>
             </div>
             <div
-              className="protocol-account-workspace__portal-tabs shrink-0"
+              className="ui-tabs-list ui-tabs-list--compact seg-tabs--accent seg-tabs--inset protocol-account-workspace__portal-tabs shrink-0"
               role="tablist"
               aria-label="账号分区"
             >
@@ -181,7 +181,7 @@ export default function ProtocolAccountConfigDialog({
                     aria-selected={on}
                     variant={on ? "secondary" : "ghost"}
                     className={cn(
-                      "h-8 min-w-[4.5rem] px-3 text-xs max-[560px]:h-10 max-[560px]:min-w-0 max-[560px]:flex-1 max-[560px]:text-sm",
+                      "ui-tab-trigger min-w-[4.5rem] px-3 text-xs max-[560px]:min-w-0 max-[560px]:flex-1 max-[560px]:text-sm",
                       on ? "font-medium" : "text-muted-foreground",
                     )}
                     onClick={() => setActiveTab(tab.id)}

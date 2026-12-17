@@ -174,3 +174,105 @@ html :where(
     transition: none !important;
   }
 }
+
+/* GS density: 40px at page level, 36px in control rows, independent of font zoom tokens.
+   A symmetric inset keeps the fill aligned at both ends and through wrap/reflow. */
+:root {
+  --tab-rail-default: 40px;
+  --tab-rail-compact: 36px;
+  --tab-rail-inset: 1px;
+  --tab-rail-edge: 1px;
+  --tab-rail-radius: min(8px, var(--radius-control, 8px));
+  --tab-cell-radius: max(0px, calc(var(--tab-rail-radius) - var(--tab-rail-inset) - var(--tab-rail-edge)));
+}
+
+:is(.ui-tabs-list:not(.ui-tabs-list--grouped), .seg-tabs--routes) {
+  box-sizing: border-box;
+  min-height: var(--tab-rail-size, var(--tab-rail-default));
+  height: auto;
+  padding: var(--tab-rail-inset);
+  gap: 2px;
+  align-items: stretch;
+  border-radius: var(--tab-rail-radius);
+}
+
+.ui-tabs-list:not(.ui-tabs-list--grouped) {
+  border: var(--tab-rail-edge) solid transparent;
+  background: var(--bg-muted, var(--bg-elev));
+}
+.ui-tabs-list--compact {
+  --tab-rail-size: var(--tab-rail-compact);
+}
+html[data-layout="hub"][data-surface="glass"] .ui-tabs-list--grouped[role="tablist"] {
+  background: transparent;
+  backdrop-filter: none;
+}
+
+:is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]) {
+  box-sizing: border-box;
+  min-height: calc(var(--tab-rail-size, var(--tab-rail-default)) - 2 * (var(--tab-rail-inset) + var(--tab-rail-edge)));
+  height: auto;
+  padding-block: 0;
+  border-radius: var(--tab-cell-radius);
+  align-items: center;
+  justify-content: center;
+  column-gap: 0.375rem;
+  text-align: center;
+  line-height: 1.2;
+}
+
+html[data-layout="hub"][data-surface] .ui-tab-trigger[data-state="active"] {
+  background: var(--accent) !important;
+  color: var(--accent-contrast, #fff) !important;
+  box-shadow: none !important;
+}
+
+html[data-layout="hub"][data-surface] .seg-tabs__list:has(> .seg-tabs__indicator[data-ready="true"]) > .ui-tab-trigger[data-state="active"] {
+  background: transparent !important;
+}
+
+.seg-tabs__list > .seg-tabs__indicator {
+  background: var(--accent);
+  border-radius: var(--tab-cell-radius);
+}
+
+.ui-tab-trigger:focus-visible {
+  outline: 2px solid var(--control-foundation-focus, var(--accent));
+  outline-offset: -3px;
+  box-shadow: none;
+}
+html[data-layout="hub"][data-surface] .ui-tab-trigger[data-state="active"]:focus-visible,
+html[data-layout="hub"][data-surface] .seg-tabs--routes > a[aria-current]:focus-visible {
+  outline: 2px solid var(--accent-contrast, #fff);
+  outline-offset: -3px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed])
+    :where(svg.lucide) {
+    flex-shrink: 0;
+  }
+
+  .ui-tab-trigger:not([data-state="active"], :disabled):hover,
+  .seg-tabs--routes > :is(a:not([aria-current]), button[aria-pressed="false"]:not(:disabled)):hover {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: var(--text);
+  }
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  :is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]) {
+    transition: background-color 150ms ease-out, color 150ms ease-out;
+  }
+  :is(.ui-tab-trigger, .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]) svg.lucide {
+    transition: translate 150ms ease-out;
+  }
+  :is(.ui-tab-trigger:not(:disabled), .seg-tabs--routes > a, .seg-tabs--routes > button[aria-pressed]:not(:disabled)):hover svg.lucide {
+    translate: 0 -1px;
+  }
+}
+
+/* Keep the drawer's existing 44px touch target. */
+.shell-mobile-nav__panel .shell__workspace-switch > a {
+  min-height: 44px;
+}

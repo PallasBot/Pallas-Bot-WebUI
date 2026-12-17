@@ -18,6 +18,7 @@ import {
   Library,
   LineChart,
   MessageCircle,
+  Search,
   Send,
   Wifi,
   WifiOff,
@@ -130,10 +131,10 @@ const EMPTY_STICKER_VISION: LlmStickerVisionStats = {
   recent: [],
 };
 const TAB_OPTIONS = [
-  { value: "token", label: "用量" },
-  { value: "cost", label: "费用" },
-  { value: "rag", label: "检索" },
-  { value: "calls", label: "调用" },
+  { value: "token", label: "用量", icon: <ChartColumn className="size-4 shrink-0 max-[360px]:hidden" aria-hidden /> },
+  { value: "cost", label: "费用", icon: <Coins className="size-4 shrink-0 max-[360px]:hidden" aria-hidden /> },
+  { value: "rag", label: "检索", icon: <Search className="size-4 shrink-0 max-[360px]:hidden" aria-hidden /> },
+  { value: "calls", label: "调用", icon: <Activity className="size-4 shrink-0 max-[360px]:hidden" aria-hidden /> },
 ] as const;
 
 

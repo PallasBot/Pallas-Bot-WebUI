@@ -12302,19 +12302,11 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
     align-self: stretch;
     width: 100%;
     display: flex;
-    gap: 4px;
-    padding: 4px;
   }
 
-  .protocol-account-config-dialog__head-row .protocol-account-workspace__portal-tabs > .ui-btn,
   .protocol-account-config-dialog__head-row .protocol-account-workspace__portal-tabs > button {
     flex: 1 1 0;
     min-width: 0;
-    height: 2.5rem;
-    min-height: 2.5rem;
-    padding-inline: 0.75rem;
-    font-size: 0.875rem;
-    justify-content: center;
   }
 }
 

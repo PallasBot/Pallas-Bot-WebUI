@@ -54,6 +54,14 @@ html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-sur
   -webkit-backdrop-filter: none;
 }
 
+/* Standalone navigation rails (Database, Learning, Observation) sit alongside cards.
+   In-card tabs and the sidebar mode switch stay on their separate, low-contrast rails. */
+html[data-layout="hub"][data-surface] .surface-foundation-page
+  .seg-tabs--routes:not(:where(.bg-card *, .panel *, .ui-card *)) {
+  background: var(--foundation-panel-fill);
+  border-color: var(--foundation-panel-edge);
+}
+
 html[data-layout="hub"][data-surface] .surface-foundation-page .chrome-tools,
 html[data-layout="hub"][data-surface] .surface-foundation-page :is(.panel, .ui-surface-card.bg-card, .ui-card) .chrome-tools,
 html[data-layout="hub"][data-surface] body:has(.surface-foundation-page) .ui-surface-dialog .chrome-tools {

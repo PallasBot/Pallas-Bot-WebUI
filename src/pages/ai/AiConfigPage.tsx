@@ -5,7 +5,9 @@ import {
   BookOpen,
   Bot,
   Brain,
+  Cpu,
   Database,
+  GitBranch,
   Gauge,
   ListChecks,
   MessagesSquare,
@@ -232,10 +234,10 @@ function AiConfigHeaderActions({ refresh }: { refresh: () => void }) {
 }
 
 const PROVIDER_PANELS = [
-  { id: "upstream", label: "模型与提供方", path: "/ai/config/provider" },
-  { id: "tasks", label: "任务编排", path: "/ai/config/provider?panel=tasks" },
-  { id: "runtime", label: "Ollama 运行", path: "/ai/config/provider?panel=runtime" },
-  { id: "routing", label: "Ollama 分档", path: "/ai/config/provider?panel=routing" },
+  { id: "upstream", label: "模型与提供方", icon: Server, path: "/ai/config/provider" },
+  { id: "tasks", label: "任务编排", icon: ListChecks, path: "/ai/config/provider?panel=tasks" },
+  { id: "runtime", label: "Ollama 运行", icon: Cpu, path: "/ai/config/provider?panel=runtime" },
+  { id: "routing", label: "Ollama 分档", icon: GitBranch, path: "/ai/config/provider?panel=routing" },
 ] as const;
 
 function ModelsConfigSection({ activeId }: { activeId: string }) {
@@ -247,10 +249,11 @@ function ModelsConfigSection({ activeId }: { activeId: string }) {
       <SectionHeading activeId={activeId} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <nav aria-label="模型配置分区" className="seg-tabs--routes flex flex-wrap gap-1 p-1">
-          {PROVIDER_PANELS.map((item) => (
-            <Link key={item.id} to={item.path} aria-current={panel === item.id ? "page" : undefined}
-              className="console-route-link inline-flex min-h-8 items-center px-2.5 text-sm font-medium">
-              {item.label}
+          {PROVIDER_PANELS.map(({ id, path, icon: Icon, label }) => (
+            <Link key={id} to={path} aria-current={panel === id ? "page" : undefined}
+              className="console-route-link inline-flex items-center px-2.5 text-sm font-medium">
+              <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />
+              {label}
             </Link>
           ))}
         </nav>

@@ -654,21 +654,6 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
   line-height: 1.2;
 }
 
-.seg-tabs__list > [role="tab"][data-state="active"] {
-  background: transparent !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-}
-
-html[data-layout="hub"][data-surface="glass"] .seg-tabs__list > [role="tab"][data-state="active"],
-html[data-layout="hub"][data-surface="solid"] .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"],
-html[data-ui-preset="shadcn"][data-surface="solid"] .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"],
-html[data-theme="light"][data-ui-preset="shadcn"][data-surface="solid"] .seg-tabs__list.seg-tabs--accent > [role="tab"][data-state="active"] {
-  background: transparent !important;
-  background-color: transparent !important;
-  box-shadow: none !important;
-}
-
 .seg-tabs__indicator {
   position: absolute;
   z-index: 0;

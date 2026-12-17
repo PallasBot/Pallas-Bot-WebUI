@@ -25,10 +25,6 @@
 
 .protocol-account-workspace__portal-tabs {
   display: inline-flex;
-  gap: 2px;
-  padding: 3px;
-  border-radius: calc(var(--radius) - 2px);
-  background: color-mix(in srgb, var(--pallas-muted, var(--text)) 12%, transparent);
 }
 
 .protocol-account-workspace__section {
@@ -849,19 +845,11 @@ html[data-theme="light"] .protocol-account-workspace__meta {
   .protocol-account-workspace__portal-tabs {
     display: flex;
     width: 100%;
-    gap: 4px;
-    padding: 4px;
   }
 
-  .protocol-account-workspace__portal-tabs > .ui-btn,
   .protocol-account-workspace__portal-tabs > button {
     flex: 1 1 0;
     min-width: 0;
-    height: 2.5rem;
-    min-height: 2.5rem;
-    padding-inline: 0.75rem;
-    font-size: 0.875rem;
-    justify-content: center;
   }
 
   .protocol-account-workspace__toolbar {

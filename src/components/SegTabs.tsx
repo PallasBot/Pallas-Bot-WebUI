@@ -6,6 +6,7 @@ export type SegTabOption = {
   value: string;
   label: string;
   className?: string;
+  icon?: ReactNode;
 };
 
 type Props = {
@@ -35,7 +36,7 @@ type Props = {
 
 /**
  * 分段 Tabs（TabsList + TabsTrigger）。
- * default：h-10 + p-1；toolbar：与 chrome 控件同高 h-9，避免撑高工具条。
+ * 高度和内边距由共用 tab token 定义；可按页面保留自适应分行。
  */
 export default function SegTabs({
   value,
@@ -96,8 +97,8 @@ export default function SegTabs({
         "seg-tabs__list relative",
         tone !== "muted" && "seg-tabs--accent",
         tone === "inset" && "seg-tabs--inset",
-        toolbar && "h-9 p-0.5",
-        full && (toolbar ? "flex h-9 w-full" : "flex h-10 w-full"),
+        toolbar && "ui-tabs-list--compact",
+        full && "flex w-full",
         listClassName,
       )}
     >
@@ -107,8 +108,9 @@ export default function SegTabs({
           key={opt.value}
           value={opt.value}
           disabled={disabled}
-          className={cn("seg-tabs__trigger relative z-[1]", full && "flex-1", toolbar && "px-2.5 py-1", opt.className)}
+          className={cn("seg-tabs__trigger relative z-[1]", full && "flex-1", toolbar && "px-2.5", opt.className)}
         >
+          {opt.icon}
           <span className="seg-tabs__label">{opt.label}</span>
         </TabsTrigger>
       ))}

@@ -1,5 +1,6 @@
 import { useCallback, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import { Bell, LayoutDashboard, ScrollText } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   aiObservationMeta,
@@ -12,6 +13,12 @@ import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeCo
 import AiObservationChromeTools, { AiObservationPageActions } from "@/components/ai/AiObservationChromeTools";
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import PageMasthead from "@/components/PageMasthead";
+
+const RUNTIME_VIEWS = [
+  { id: "overview", label: "运行概览", icon: LayoutDashboard },
+  { id: "tasks", label: "AI 提醒", icon: Bell },
+  { id: "logs", label: "运行日志", icon: ScrollText },
+] as const;
 
 const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
   overview: [["llm-runtime-overview"], ["llm-task-stats"], ["llm-history-stats"]],
@@ -37,7 +44,6 @@ export default function AiObservationLayout() {
 
   const section = aiObservationSectionFromPath(location.pathname) ?? "statistics";
   const meta = aiObservationMeta(section);
-  const runtimeViews = ["overview", "tasks", "logs"] as const;
 
   const onRefresh = useCallback(async () => {
     const keys = SECTION_REFRESH_KEYS[section] || [];
@@ -59,13 +65,14 @@ export default function AiObservationLayout() {
             responsiveActions
             actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
           />
-          {runtimeViews.some((item) => item === section) ? (
-            <nav aria-label="运行分区" className="seg-tabs--routes flex flex-wrap gap-1 p-1.5">
-              {runtimeViews.map((id) => (
+          {RUNTIME_VIEWS.some(({ id }) => id === section) ? (
+            <nav aria-label="运行分区" className="seg-tabs--routes ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
+              {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
                 <Link key={id} to={aiWorkspaceLink(aiObservationSectionPath(id), location.pathname, location.search)}
                   aria-current={id === section ? "page" : undefined}
-                  className="console-route-link inline-flex min-h-9 items-center px-3 text-sm font-medium">
-                  {id === "overview" ? "运行概览" : id === "tasks" ? "AI 提醒" : "运行日志"}
+                  className="console-route-link inline-flex items-center px-3 text-sm font-medium">
+                  <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />
+                  {label}
                 </Link>
               ))}
             </nav>
