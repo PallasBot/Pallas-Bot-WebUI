@@ -33,9 +33,7 @@ import {
   fillDailyRows,
   monthBounds,
   parseBotAccountId,
-  readSavedHomeAccount,
   todayIso,
-  writeSavedHomeAccount,
 } from "@/utils/chartsPageHelpers";
 import {
   readChartsPluginFilter,
@@ -46,6 +44,7 @@ import {
 } from "@/utils/chartsPluginFilter";
 import { matcherPluginDisplayName } from "@/utils/pluginDisplayLabel";
 import type { NamedSeriesInput } from "@/utils/namedSeriesTrend";
+import { aggregateDailyChartRows } from "@/utils/chartsAggregation";
 import { querySettled } from "@/utils/querySettled";
 import { ingressCapacityMetrics, ingressPassiveMetrics, ingressSchedulerMetrics, ingressWorkAuxMetrics } from "@/utils/ingressDispatchWorkQueue";
 import {
@@ -63,6 +62,7 @@ const CHART_PANEL_BD = "panel__bd space-y-3 px-4 pb-4 pt-3";
 /** 与区间趋势 Matcher 序列同色，柱图不跟主题走 */
 const PLUGIN_TODAY_BAR_ACCENT = "#7c3aed";
 const INGRESS_POLL_MS = 15_000;
+const ALL_BOTS = "__aggregate__";
 
 function MetricTile({
   label,
@@ -88,29 +88,26 @@ function MetricTile({
 
 export default function ChartsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const accountFromQuery = parseBotAccountId(searchParams.get("self_id"));
+  const selectedAccount = parseBotAccountId(searchParams.get("self_id"));
   const [rangeStart, setRangeStart] = useState(() => monthBounds(currentMonthIso()).start);
   const [rangeEnd, setRangeEnd] = useState(todayIso);
-  const [selectedAccount, setSelectedAccount] = useState<number | null>(
-    () => accountFromQuery ?? readSavedHomeAccount(),
-  );
   const [rankFilterOpen, setRankFilterOpen] = useState(false);
   const [matcherFilterOpen, setMatcherFilterOpen] = useState(false);
   const [ingressHistoryWindowSec, setIngressHistoryWindowSec] = useState(DEFAULT_INGRESS_HISTORY_WINDOW_SEC);
   const [rankFilter, setRankFilter] = useState<ChartsPluginFilterState>(() =>
-    readChartsPluginFilter(accountFromQuery ?? readSavedHomeAccount(), "rank"),
+    readChartsPluginFilter(selectedAccount, "rank"),
   );
   const [matcherFilter, setMatcherFilter] = useState<ChartsPluginFilterState>(() =>
-    readChartsPluginFilter(accountFromQuery ?? readSavedHomeAccount(), "matcher"),
+    readChartsPluginFilter(selectedAccount, "matcher"),
   );
 
   function selectAccount(next: number | null) {
-    setSelectedAccount(next);
-    if (searchParams.has("self_id")) {
-      const nextParams = new URLSearchParams(searchParams);
-      nextParams.delete("self_id");
-      setSearchParams(nextParams, { replace: true });
-    }
+    setSearchParams((params) => {
+      const result = new URLSearchParams(params);
+      if (next == null) result.delete("self_id");
+      else result.set("self_id", String(next));
+      return result;
+    }, { replace: true });
   }
 
   const { favorites } = useBotFavorites();
@@ -145,7 +142,6 @@ export default function ChartsPage() {
         end: queryRange.end,
         ...(selectedAccount != null ? { selfId: selectedAccount } : {}),
       }),
-    enabled: selectedAccount != null,
   });
 
   const {
@@ -155,14 +151,8 @@ export default function ChartsPage() {
     scopedMatcherRunsByPlugin,
     scopedPluginRunRow,
     scopedBotStatsRow,
-    consoleDailyStats,
     refreshChartStats,
-    ensurePluginsList,
   } = useAccountPluginCharts(selectedAccount);
-
-  useEffect(() => {
-    void ensurePluginsList();
-  }, [ensurePluginsList]);
 
   const sortedBots = useMemo(() => {
     const rows = [...((instQ.data?.db_bot_configs || []) as BotConfigPublic[])];
@@ -178,49 +168,24 @@ export default function ChartsPage() {
     return rows;
   }, [favorites, instQ.data]);
 
-  const instancesPending = !querySettled(instQ);
-  const botsResolved = querySettled(instQ);
-
   useEffect(() => {
-    // 实例列表未返回前不要当成「无 Bot」，否则会闪「未配置」并打断已选账号的图表请求
-    if (!botsResolved) return;
-    if (!sortedBots.length) {
-      setSelectedAccount(null);
-      return;
-    }
-    const inList = (acc: number | null) =>
-      acc != null && sortedBots.some((r) => r.account === acc);
-    // 优先 URL（仪表盘跳转）→ 当前选择 → 与仪表盘共用的本地记忆 → 列表第一项
-    if (inList(accountFromQuery)) {
-      if (selectedAccount !== accountFromQuery) setSelectedAccount(accountFromQuery);
-      return;
-    }
-    if (inList(selectedAccount)) return;
-    const saved = readSavedHomeAccount();
-    if (inList(saved)) {
-      setSelectedAccount(saved);
-      return;
-    }
-    setSelectedAccount(sortedBots[0]!.account);
-  }, [accountFromQuery, botsResolved, sortedBots, selectedAccount]);
-
-  useEffect(() => {
-    // 列表未就绪时不要把仪表盘已选账号写成 null
-    if (selectedAccount != null) writeSavedHomeAccount(selectedAccount);
-    else if (botsResolved && !sortedBots.length) writeSavedHomeAccount(null);
     setRankFilter(readChartsPluginFilter(selectedAccount, "rank"));
     setMatcherFilter(readChartsPluginFilter(selectedAccount, "matcher"));
-  }, [botsResolved, selectedAccount, sortedBots.length]);
+  }, [selectedAccount]);
 
   const dailyRowsScoped = useMemo((): ConsoleDailyStatRow[] => {
-    const src = dailyRangeQ.data?.rows ?? consoleDailyStats?.rows ?? [];
-    return [...src].sort((a, b) => a.date.localeCompare(b.date));
-  }, [consoleDailyStats?.rows, dailyRangeQ.data?.rows]);
+    const rows = dailyRangeQ.data?.rows ?? [];
+    return selectedAccount == null
+      ? aggregateDailyChartRows(rows)
+      : [...rows].sort((a, b) => a.date.localeCompare(b.date));
+  }, [dailyRangeQ.data?.rows, selectedAccount]);
 
-  const monthlyDailyRows = useMemo(() => {
-    if (selectedAccount == null) return [] as ConsoleDailyStatRow[];
-    return fillDailyRows(dailyRowsScoped, queryRange.start, queryRange.end, String(selectedAccount));
-  }, [dailyRowsScoped, queryRange.end, queryRange.start, selectedAccount]);
+  const monthlyDailyRows = useMemo(
+    () => dailyRowsScoped.length
+      ? fillDailyRows(dailyRowsScoped, queryRange.start, queryRange.end, selectedAccount == null ? "all" : String(selectedAccount))
+      : [],
+    [dailyRowsScoped, queryRange.end, queryRange.start, selectedAccount],
+  );
 
   const rangeCommandTotal = useMemo(
     () => dailyRowsScoped.reduce((s, r) => s + (r.matcher_runs || 0), 0),
@@ -230,7 +195,7 @@ export default function ChartsPage() {
     () => dailyRowsScoped.reduce((s, r) => s + (r.api_calls ?? 0), 0),
     [dailyRowsScoped],
   );
-  const rangeDayCount = Math.max(1, dailyRowsScoped.length);
+  const rangeDayCount = Math.max(1, monthlyDailyRows.length);
 
   const pluginCandidates = useMemo(() => {
     const byId = new Map<string, { id: string; label: string; runsToday: number }>();
@@ -295,7 +260,7 @@ export default function ChartsPage() {
   }, [pluginCandidates, rankIdSet]);
 
   const groupMetrics = dailyRangeQ.data?.group_metrics;
-  const groupMetricsPending = Boolean(selectedAccount) && !querySettled(dailyRangeQ);
+  const groupMetricsPending = !querySettled(dailyRangeQ);
   const dagValue = groupMetricsPending ? (
     <PendingValue pending />
   ) : groupMetrics && Number.isFinite(groupMetrics.dag) ? (
@@ -319,20 +284,14 @@ export default function ChartsPage() {
   );
 
   const dagTrendSeries = useMemo((): NamedSeriesInput[] => {
-    const byDate = new Map<string, number>();
-    for (const row of dailyRowsScoped) {
-      const date = String(row.date || "").slice(0, 10);
-      if (!date) continue;
-      byDate.set(date, (byDate.get(date) || 0) + (Number(row.active_groups) || 0));
-    }
-    const points = [...byDate.entries()]
-      .sort((a, b) => a[0].localeCompare(b[0]))
-      .map(([date, total]) => ({
-        at: Math.floor(new Date(`${date}T12:00:00`).getTime() / 1000),
-        total,
-      }));
+    // Counts from separate Bots cannot be summed: they may observe the same group.
+    const rows = selectedAccount == null ? dailyRangeQ.data?.active_groups_by_day ?? [] : dailyRowsScoped;
+    const points = rows.flatMap(({ date, active_groups }) => {
+      const at = Math.floor(new Date(`${date}T12:00:00`).getTime() / 1000);
+      return typeof active_groups === "number" && Number.isFinite(at) ? [{ at, total: active_groups }] : [];
+    }).sort((a, b) => a.at - b.at);
     return [{ id: "dag", label: "活跃群", points }];
-  }, [dailyRowsScoped]);
+  }, [dailyRowsScoped, dailyRangeQ.data?.active_groups_by_day, selectedAccount]);
 
   const matcherTrendSeries = useMemo(() => {
     return matcherPluginIds
@@ -393,8 +352,8 @@ export default function ChartsPage() {
     return new Set(matcherPluginIds);
   }, [matcherFilter, matcherPluginIds]);
 
-  const accountKpiPending = Boolean(selectedAccount) && chartsBusy && !scopedBotStatsRow;
-  const accountTodayMsg = scopedBotStatsRow
+  const accountKpiPending = chartsBusy && !scopedBotStatsRow;
+  const accountTodayMsg = scopedBotStatsRow && (scopedBotStatsRow.today_received != null || scopedBotStatsRow.today_sent != null)
     ? `${scopedBotStatsRow.today_received ?? "—"} / ${scopedBotStatsRow.today_sent ?? "—"}`
     : accountKpiPending
       ? <PendingValue pending />
@@ -460,7 +419,7 @@ export default function ChartsPage() {
           : "入站调度存在需要关注的状态。";
 
   const rangeBusy = dailyRangeQ.isFetching;
-  const rangeTotalsPending = Boolean(selectedAccount) && rangeBusy && !dailyRangeQ.data;
+  const rangeTotalsPending = !querySettled(dailyRangeQ);
   const refreshing = instQ.isFetching || ingressQ.isFetching || ingressHistoryQ.isFetching || chartsBusy || rangeBusy;
 
   async function refreshAll() {
@@ -481,23 +440,23 @@ export default function ChartsPage() {
     return botSelectDropdownLabel(botNick(account) || "BOT", account);
   }
 
-  const mastheadBot =
-    sortedBots.length > 1 ? (
+  const mastheadBot = (
       <ChromeField label="账号" icon={Bot} className="shrink-0">
         <BotAccountCombobox
-          value={selectedAccount != null ? String(selectedAccount) : ""}
-          onValueChange={(v) => selectAccount(Number(v) || null)}
+          value={selectedAccount != null ? String(selectedAccount) : ALL_BOTS}
+          onValueChange={(v) => selectAccount(v === ALL_BOTS ? null : parseBotAccountId(v))}
+          leadingOption={{ value: ALL_BOTS, label: "汇总", keywords: "全部账号 所有 Bot" }}
           bots={sortedBots.map((b) => ({
             id: String(b.account),
             nickname: botNick(b.account) || "BOT",
           }))}
           favorites={favorites}
-          placeholder="选择账号"
+          placeholder="汇总"
           ariaLabel="选择 Bot 账号"
           title={selectedAccount != null ? botTitle(selectedAccount) : undefined}
         />
       </ChromeField>
-    ) : null;
+  );
 
   return (
     <div className="charts-page charts-page--dashboard">
@@ -509,20 +468,17 @@ export default function ChartsPage() {
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             {mastheadBot}
-            {sortedBots.length || (selectedAccount != null && instancesPending) ? (
-              <RefreshIconButton
+            <RefreshIconButton
                 busy={refreshing}
                 label="刷新"
                 showLabel
                 onClick={() => void refreshAll()}
-              />
-            ) : null}
+            />
           </div>
         }
       />
 
-      {sortedBots.length || (selectedAccount != null && instancesPending) ? (
-        <ChromeTools wrapOnNarrow>
+      <ChromeTools wrapOnNarrow>
           <DateModeFilter
             size="toolbar"
             start={rangeStart}
@@ -530,21 +486,9 @@ export default function ChartsPage() {
             onStartChange={setRangeStart}
             onEndChange={setRangeEnd}
           />
-        </ChromeTools>
-      ) : null}
+      </ChromeTools>
 
-      {instancesPending && selectedAccount == null ? (
-        <p className="muted charts-page__empty" role="status" aria-busy="true">
-          账号列表加载中 <PendingValue pending />
-        </p>
-      ) : null}
-
-      {botsResolved && !sortedBots.length ? (
-        <p className="muted charts-page__empty">数据库中暂无 Bot 配置。请先在「数据库实例」创建账号。</p>
-      ) : null}
-
-      {selectedAccount != null ? (
-        <div className="charts-page__layout" aria-busy={refreshing || undefined}>
+      <div className="charts-page__layout" aria-busy={refreshing || undefined}>
           <StatsSectionLabel>概览</StatsSectionLabel>
           <div className="charts-dashboard__summary">
             <Card className="charts-dashboard__metric-card" role="region" aria-label="群聊活跃">
@@ -568,13 +512,13 @@ export default function ChartsPage() {
               <div className="charts-dashboard__metric-strip">
                 <MetricTile
                   label="区间插件处理"
-                  value={rangeTotalsPending ? <PendingValue pending /> : rangeCommandTotal.toLocaleString()}
-                  hint={rangeTotalsPending ? "加载中" : `日均 ${Math.round(rangeCommandTotal / rangeDayCount).toLocaleString()}`}
+                  value={rangeTotalsPending ? <PendingValue pending /> : dailyRangeQ.isError ? "—" : rangeCommandTotal.toLocaleString()}
+                  hint={rangeTotalsPending ? "加载中" : dailyRangeQ.isError ? "数据暂不可用" : `日均 ${Math.round(rangeCommandTotal / rangeDayCount).toLocaleString()}`}
                 />
                 <MetricTile
                   label="区间 API"
-                  value={rangeTotalsPending ? <PendingValue pending /> : rangeApiTotal.toLocaleString()}
-                  hint={rangeTotalsPending ? "加载中" : `日均 ${Math.round(rangeApiTotal / rangeDayCount).toLocaleString()}`}
+                  value={rangeTotalsPending ? <PendingValue pending /> : dailyRangeQ.isError ? "—" : rangeApiTotal.toLocaleString()}
+                  hint={rangeTotalsPending ? "加载中" : dailyRangeQ.isError ? "数据暂不可用" : `日均 ${Math.round(rangeApiTotal / rangeDayCount).toLocaleString()}`}
                 />
               </div>
             </Card>
@@ -613,7 +557,9 @@ export default function ChartsPage() {
                     busy={rangeBusy}
                     showSummary={false}
                     axisUnit=""
-                    emptyText="暂无活跃群数据"
+                    emptyText={selectedAccount == null && dailyRangeQ.data && !dailyRangeQ.data.active_groups_by_day
+                      ? "当前 Bot 版本未提供去重后的汇总趋势；切换到单个账号可查看。"
+                      : "暂无活跃群数据"}
                     compact
                   />
                 </CardContent>
@@ -763,8 +709,7 @@ export default function ChartsPage() {
             ) : null}
           </section>
 
-        </div>
-      ) : null}
+      </div>
     </div>
   );
 }

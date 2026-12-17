@@ -386,6 +386,8 @@ export interface ConsoleDailyStatsData {
   live_today: Record<string, { received: number; sent: number; matcher_runs: number }>;
   server_date: string;
   group_metrics?: ConsoleGroupMetrics;
+  /** 跨 Bot 按天去重；旧后端不提供，不可用单账号群数相加代替。 */
+  active_groups_by_day?: { date: string; active_groups: number }[];
 }
 
 export interface PluginRunStatsData {

@@ -38,13 +38,12 @@ export function readChartsPluginFilter(
   account: number | null,
   scope: ChartsPluginFilterScope,
 ): ChartsPluginFilterState {
-  if (account == null) return { mode: "auto", selected: [] };
   try {
-    const key = chartsPluginFilterStorageKey(account, scope);
+    const key = account == null ? `${CHARTS_PLUGIN_FILTER_KEY_PREFIX}${scope}.all` : chartsPluginFilterStorageKey(account, scope);
     const raw = localStorage.getItem(key);
     if (raw) return parseFilterRaw(raw);
     // 兼容：旧版无 scope 的键当作 rank 初始值
-    if (scope === "rank") {
+    if (scope === "rank" && account != null) {
       const legacy = localStorage.getItem(
         `${CHARTS_PLUGIN_FILTER_LEGACY_PREFIX}${Math.floor(account)}`,
       );
@@ -61,9 +60,8 @@ export function writeChartsPluginFilter(
   scope: ChartsPluginFilterScope,
   state: ChartsPluginFilterState,
 ): void {
-  if (account == null) return;
   try {
-    localStorage.setItem(chartsPluginFilterStorageKey(account, scope), JSON.stringify(state));
+    localStorage.setItem(account == null ? `${CHARTS_PLUGIN_FILTER_KEY_PREFIX}${scope}.all` : chartsPluginFilterStorageKey(account, scope), JSON.stringify(state));
   } catch {
     /* ignore */
   }
