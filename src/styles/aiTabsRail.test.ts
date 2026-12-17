@@ -14,8 +14,10 @@ const indexCss = readFileSync(fileURLToPath(new URL("../index.css", import.meta.
 
 it("offers AI configuration routes as tabs and a compact selector", () => {
   const page = readFileSync(new URL("../pages/ai/AiConfigPage.tsx", import.meta.url), "utf8");
-  expect(page).toMatch(/<nav aria-label="AI 配置分区" className="seg-tabs--routes/);
-  expect(page).toContain('<SelectTrigger aria-label="AI 配置分区">');
+  expect(page).toContain('<AiSectionNav ariaLabel="AI 配置分区"');
+  const nav = readFileSync(new URL("../components/ai/AiSectionNav.tsx", import.meta.url), "utf8");
+  expect(nav).toContain('<nav aria-label={ariaLabel} className="seg-tabs--routes');
+  expect(nav).toContain('<SelectTrigger aria-label={ariaLabel}');
   expect(page).not.toContain("ConfigSectionSidebar");
 });
 

@@ -1,3 +1,4 @@
+import { BookOpen, Brain, Gauge, History, MessagesSquare, Server, Settings2, Smile, UserRound, Wrench } from "lucide-react";
 import type { ConsoleNavIconId } from "@/config/consoleNavIcons";
 
 export interface AiConfigSectionDef {
@@ -153,4 +154,47 @@ const AI_DIALOGUE_PANEL_SET: ReadonlySet<string> = new Set(AI_DIALOGUE_PANELS);
 export function aiDialoguePanelFromSearch(search: string | URLSearchParams): AiDialoguePanel {
   const panel = new URLSearchParams(search).get("panel") ?? "";
   return AI_DIALOGUE_PANEL_SET.has(panel) ? panel as AiDialoguePanel : "form";
+}
+
+export const AI_CONFIG_ROUTE_ITEMS = [
+  { id: "models", label: "模型", icon: Server, path: "/ai/config/provider" },
+  { id: "dialogue", label: "对话", icon: MessagesSquare, path: "/ai/config/dialogue" },
+  { id: "persona", label: "人格", icon: UserRound, path: "/ai/config/persona" },
+  { id: "session", label: "会话", icon: History, path: "/ai/config/session" },
+  { id: "memory", label: "记忆", icon: Brain, path: "/ai/config/memory" },
+  { id: "tools", label: "工具", icon: Wrench, path: "/ai/config/tools" },
+  { id: "knowledge", label: "知识库", icon: BookOpen, path: "/ai/config/knowledge" },
+  { id: "sticker", label: "表情", icon: Smile, path: "/ai/config/sticker" },
+  { id: "budget", label: "限额", icon: Gauge, path: "/ai/config/budget" },
+  { id: "advanced", label: "高级", icon: Settings2, path: "/ai/config/advanced" },
+];
+
+const ROUTE_SECTION_IDS = new Set(AI_CONFIG_ROUTE_ITEMS.map((item) => item.id));
+
+export const AI_CONFIG_ROUTE_REDIRECTS: Record<string, string> = {
+  search: "/ai/config/tools?panel=search",
+  learning: "/ai/config/budget",
+  diagnostics: "/ai/config/advanced#adv-request",
+  media: "/ai/config/advanced#adv-drink",
+};
+
+export function resolveConfigSection(rawSection: string | undefined, search: string): string | null {
+  const raw = String(rawSection || "").trim().toLowerCase();
+  const panel = new URLSearchParams(search).get("panel");
+  if (raw === "logs") return null;
+  if (!raw || raw === "provider" || raw === "models") return "models";
+  if (raw === "dialogue") {
+    if (panel === "session") return "session";
+    if (panel === "memory") return "memory";
+    if (panel === "search" || panel === "tools") return "tools";
+    if (panel === "arknights" || panel === "sources") return "knowledge";
+    if (panel === "budget") return "budget";
+    if (panel === "raw" || panel === "advanced") return "advanced";
+    return "dialogue";
+  }
+  if (raw === "search") return "tools";
+  if (raw === "learning") return "budget";
+  if (raw === "diagnostics" || raw === "media") return "advanced";
+  if (ROUTE_SECTION_IDS.has(raw)) return raw;
+  return "models";
 }

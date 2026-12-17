@@ -7,15 +7,11 @@ import {
   Brain,
   Database,
   Gauge,
-  History,
   ListChecks,
   MessagesSquare,
   Server,
-  Settings2,
   SlidersHorizontal,
   Smile,
-  UserRound,
-  Wrench,
 } from "lucide-react";
 import {
   fetchCommonConfig,
@@ -32,7 +28,7 @@ import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import PageMasthead from "@/components/PageMasthead";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import AiSectionNav from "@/components/ai/AiSectionNav";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import { Switch } from "@/components/ui/switch";
 import AiToolsWorkspace from "@/pages/ai/sections/AiToolsWorkspace";
@@ -42,65 +38,25 @@ import AiConfigProviderSection from "@/pages/ai/sections/AiConfigProviderSection
 import AiEmbeddingStatusCard from "@/pages/ai/sections/AiEmbeddingStatusCard";
 import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
+import { AI_CONFIG_ROUTE_ITEMS, AI_CONFIG_ROUTE_REDIRECTS, resolveConfigSection } from "@/config/aiConfigSections";
+import { configRefreshKeys } from "@/config/aiConfigRefresh";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import "./AiConfigPage.css";
 
-const SECTION_ITEMS = [
-  { id: "models", label: "模型", icon: Server, path: "/ai/config/provider" },
-  { id: "dialogue", label: "对话", icon: MessagesSquare, path: "/ai/config/dialogue" },
-  { id: "persona", label: "人格", icon: UserRound, path: "/ai/config/persona" },
-  { id: "session", label: "会话", icon: History, path: "/ai/config/session" },
-  { id: "memory", label: "记忆", icon: Brain, path: "/ai/config/memory" },
-  { id: "tools", label: "工具", icon: Wrench, path: "/ai/config/tools" },
-  { id: "knowledge", label: "知识库", icon: BookOpen, path: "/ai/config/knowledge" },
-  { id: "sticker", label: "表情", icon: Smile, path: "/ai/config/sticker" },
-  { id: "budget", label: "限额", icon: Gauge, path: "/ai/config/budget" },
-  { id: "advanced", label: "高级", icon: Settings2, path: "/ai/config/advanced" },
-];
-
-const SECTION_IDS = new Set(SECTION_ITEMS.map((item) => item.id));
-
-const SECTION_REDIRECTS: Record<string, string> = {
-  search: "/ai/config/tools?panel=search",
-  learning: "/ai/config/budget",
-  diagnostics: "/ai/config/advanced#adv-request",
-  media: "/ai/config/advanced#adv-drink",
-};
-
-function resolveConfigSection(rawSection: string | undefined, search: string): string | null {
-  const raw = String(rawSection || "").trim().toLowerCase();
-  const panel = new URLSearchParams(search).get("panel");
-  if (raw === "logs") return null;
-  if (!raw || raw === "provider" || raw === "models") return "models";
-  if (raw === "dialogue") {
-    if (panel === "session") return "session";
-    if (panel === "memory") return "memory";
-    if (panel === "search" || panel === "tools") return "tools";
-    if (panel === "arknights" || panel === "sources") return "knowledge";
-    if (panel === "budget") return "budget";
-    if (panel === "raw" || panel === "advanced") return "advanced";
-    return "dialogue";
-  }
-  if (raw === "search") return "tools";
-  if (raw === "learning") return "budget";
-  if (raw === "diagnostics" || raw === "media") return "advanced";
-  if (SECTION_IDS.has(raw)) return raw;
-  return "models";
-}
-
-function fieldFlag(field: PluginConfigField | undefined): boolean {
+function fieldFlag(field: PluginConfigField | undefined): boolean | undefined {
   const raw = field?.current;
   if (typeof raw === "boolean") return raw;
   const text = String(raw ?? "").trim().toLowerCase();
-  return text === "true" || text === "1" || text === "on" || text === "yes";
+  if (["true", "1", "on", "yes"].includes(text)) return true;
+  if (["false", "0", "off", "no"].includes(text)) return false;
+  return undefined;
 }
 
 export default function AiConfigPage() {
   const { section: rawSection } = useParams();
   const location = useLocation();
-  const navigate = useNavigate();
   const workspaceLink = useAiWorkspaceLink();
   const queryClient = useQueryClient();
   const rawKey = String(rawSection || "").trim().toLowerCase();
@@ -129,7 +85,8 @@ export default function AiConfigPage() {
 
   useEffect(() => {
     if (!location.hash) return;
-    const rawHash = decodeURIComponent(location.hash.slice(1));
+    let rawHash: string;
+    try { rawHash = decodeURIComponent(location.hash.slice(1)); } catch { return; }
     const scroll = () => {
       const target = document.getElementById(rawHash) ?? document.getElementById(`llm-group-${rawHash}`);
       scrollShellMainToElement(target);
@@ -146,22 +103,19 @@ export default function AiConfigPage() {
     };
   }, [activeId, location.hash, llmQ.data]);
 
-  const refresh = () => Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["common-config", "llm"] }),
-    queryClient.invalidateQueries({ queryKey: ["common-config-raw", "llm"] }),
-    queryClient.invalidateQueries({ queryKey: ["llm-providers-config"] }),
-    queryClient.invalidateQueries({ queryKey: ["llm-tools-catalog"] }),
-    queryClient.invalidateQueries({ queryKey: ["llm-embedding-status"] }),
-    queryClient.invalidateQueries({ queryKey: ["conversation-kernel-knowledge-sources"] }),
-  ]);
+  const refresh = () => Promise.all(
+    configRefreshKeys(activeId).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
+  );
 
   if (rawKey === "logs") {
-    return <Navigate to="/ai/logs" replace />;
+    return <Navigate to="/ai/logs" state={location.state} replace />;
   }
-  const redirect = SECTION_REDIRECTS[rawKey];
+  const redirect = AI_CONFIG_ROUTE_REDIRECTS[rawKey];
   if (redirect) {
-    const [pathname, hash] = redirect.split("#", 2);
-    return <Navigate to={hash ? { pathname, hash } : pathname} replace />;
+    const [target, defaultHash] = redirect.split("#", 2);
+    const [pathname, search] = target.split("?", 2);
+    const hash = location.hash || (defaultHash ? `#${defaultHash}` : "");
+    return <Navigate to={{ pathname, search: search ? `?${search}` : "", hash }} state={location.state} replace />;
   }
   if (!activeId) {
     return <Navigate to="/ai/config/provider" replace />;
@@ -178,44 +132,24 @@ export default function AiConfigPage() {
             <>
               <label className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
                 AI 服务
-                <Switch
+                {aiEnabled === undefined ? (
+                  <span className="text-muted-foreground" role="status">{llmQ.isPending ? "读取中…" : "状态未知"}</span>
+                ) : <Switch
                   checked={aiEnabled}
                   disabled={toggleChat.isPending || !chatField}
                   aria-label="启用 AI 功能"
                   onCheckedChange={(checked) => toggleChat.mutate(checked)}
-                />
+                />}
               </label>
               <AiConfigPageActions onRefresh={refresh} showLabel />
             </>
           }
         />
-        <div className="ai-config-nav">
-            <nav aria-label="AI 配置分区" className="seg-tabs--routes inline-flex w-fit">
-              {SECTION_ITEMS.map(({ id, label, icon: Icon, path }) => (
-                <Link key={id} to={workspaceLink(path)} aria-current={activeId === id ? "page" : undefined}
-                  className="console-route-link inline-flex items-center gap-1.5 px-2.5 text-sm font-medium">
-                  <Icon className="size-4 shrink-0" aria-hidden />
-                  {label}
-                </Link>
-              ))}
-            </nav>
-            <Select
-              value={activeId}
-              onValueChange={(value) => {
-                const item = SECTION_ITEMS.find(({ id }) => id === value);
-                if (item) navigate(workspaceLink(item.path));
-              }}
-            >
-              <SelectTrigger aria-label="AI 配置分区">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {SECTION_ITEMS.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
+        <AiSectionNav ariaLabel="AI 配置分区" activeId={activeId} className="ai-config-nav"
+          items={AI_CONFIG_ROUTE_ITEMS.map(({ id, label, icon, path }) => ({ id, label, icon, to: workspaceLink(path) }))}
+        />
         <div className={activeId === "models" ? "page-viewport-chain min-w-0" : "page-viewport__body min-w-0 space-y-4"}>
-          {chatField && !aiEnabled && (
+          {aiEnabled === false && (
             <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效</p>
           )}
           <ConfigSectionBody activeId={activeId} />
