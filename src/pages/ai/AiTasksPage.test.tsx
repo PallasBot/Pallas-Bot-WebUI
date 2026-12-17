@@ -101,6 +101,22 @@ it("requests the selected scope and server-side page/state, and displays server 
   expect(screen.getAllByText(/^计划时间/).some((node) => (node.textContent || "").length > 12)).toBe(true);
 });
 
+it("labels authorized proactive followups and allows revoking them", async () => {
+  api.fetchAgentTasks.mockResolvedValue({
+    items: [{
+      task_id: "follow-1", name: "followup", status: "pending", payload: { text: "问问面试结果" },
+      bot_id: 10001, group_id: 20002, user_id: 20001, run_at: 1797081000,
+    }],
+    count: 1, total: 1, scope: { bot_id: 10001, group_id: 20002 }, open_tasks: 1, task_count: 1,
+  });
+  renderPage("/ai/tasks?bot=10001&group=20002");
+  expect(await screen.findByText("主动跟进")).toBeTruthy();
+  expect(screen.getByText(/主动跟进需用户确认/)).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "取消" }));
+  await userEvent.click(await screen.findByRole("button", { name: "确认取消" }));
+  expect(api.cancelAgentTask).toHaveBeenCalledWith({ taskId: "follow-1", botId: 10001, groupId: 20002, userId: 20001 });
+});
+
 it("shows real error and artifacts, distinguishes historical task types, and explains unowned pending reminders", async () => {
   api.fetchAgentTasks.mockResolvedValue({
     items: [

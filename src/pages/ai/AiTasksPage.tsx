@@ -38,7 +38,7 @@ import { copyTextToClipboard } from "@/utils/clipboard";
 
 const TASKS_PER_PAGE = 20;
 type TaskRow = Record<string, unknown>;
-const SUPPORTED_TASK_NAMES = new Set(["reminder", "task.wait", "task.schedule"]);
+const SUPPORTED_TASK_NAMES = new Set(["reminder", "task.wait", "task.schedule", "followup"]);
 
 const researchLabels = { completed: "已完成", timeout: "超时", empty: "无匹配结果", pending: "等待中" };
 
@@ -101,6 +101,7 @@ function taskNameLabel(name: string): string {
   const labels: Record<string, string> = {
     once: "一次性",
     reminder: "提醒",
+    followup: "主动跟进",
     research: "调研",
     remind: "提醒",
     schedule: "定时",
@@ -433,7 +434,7 @@ export default function AiTasksPage() {
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs text-muted-foreground">
-                提醒到期后发回原群或私聊。下方计数不含后台调研，也不包含 Bot 的其他后台任务。
+                提醒到期后发回原群或私聊；主动跟进需用户确认，可在列表暂停或取消。下方计数不含后台调研，也不包含 Bot 的其他后台任务。
               </p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
