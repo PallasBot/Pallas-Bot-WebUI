@@ -783,13 +783,13 @@ export default function DatabasePage() {
         ) : null}
       </section>
 
-      <nav aria-label="数据库分区" className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_auto]">
+      <nav aria-label="数据库分区" className="flex flex-wrap items-start gap-2.5">
         {([
           { title: "查看与配置", ids: ["tables", "group", "user", ...(showAggregate ? ["aggregate" as const] : [])] },
           { title: "存储维护", ids: ["lifecycle", "backend"] },
         ] as { title: string; ids: DbSectionId[] }[]).map(({ title, ids }) => (
-          <div key={title} className="seg-tabs--routes flex min-w-0 flex-wrap items-center gap-1 px-1.5 py-1.5">
-            <span className="px-2 py-1 text-xs font-medium text-muted-foreground max-[560px]:w-full">{title}</span>
+          <div key={title} role="group" aria-label={title}
+            className="seg-tabs--routes flex min-w-0 max-w-full flex-wrap items-center">
             {ids.map((id) => {
               const { label, icon: Icon } = SECTION_META[id];
               return (
