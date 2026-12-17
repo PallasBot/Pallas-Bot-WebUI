@@ -743,6 +743,7 @@ export default function AiTasksPage() {
     <div className="space-y-4">
       <SegTabs
         ariaLabel="任务类型"
+        fullOnNarrow
         tone="inset"
         value={tab}
         options={TASK_TABS}

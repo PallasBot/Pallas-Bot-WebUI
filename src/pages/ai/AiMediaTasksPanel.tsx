@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isAxiosError } from "axios";
+import { axiosErrorDetail } from "@/api/http";
 import { useQuery } from "@tanstack/react-query";
-import { Copy, ListTodo } from "lucide-react";
+import { Copy, ListFilter, ListTodo, Layers } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import {
   fetchMediaTasks,
@@ -18,6 +20,8 @@ import PanelTitleIcon from "@/components/PanelTitleIcon";
 import StateBlock from "@/components/StateBlock";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import ChromeField from "@/components/ChromeField";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
@@ -178,6 +182,15 @@ function failureLabel(task: MediaTaskRow): string {
   return error || "任务失败";
 }
 
+function latestProgress(task: MediaTaskRow): string | null {
+  if (task.state !== "submitted") return null;
+  const stage = task.stages?.at(-1);
+  if (!stage) return null;
+  if (stage.event !== "stage") return STAGE_LABELS[stage.event] || null;
+  const label = PROGRESS_STAGE_LABELS[stage.detail || ""] || stage.detail || "媒体处理";
+  return stage.status ? `${label} · ${PROGRESS_STATUS_LABELS[stage.status] || stage.status}` : label;
+}
+
 function detailEntries(task: MediaTaskRow): Array<{ key: string; label: string; value: string }> {
   const details = task.details || {};
   return Object.entries(details)
@@ -233,10 +246,11 @@ export default function AiMediaTasksPanel() {
         limit: TASKS_PER_PAGE,
       }),
     enabled: scopeIsValid,
+    retry: (count, error) => !(isAxiosError(error) && error.response?.status === 404) && count < 2,
     refetchInterval: (query) => {
       const data = query.state.data;
       if (query.state.error || !data) return false;
-      return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : false;
+      return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : 15000;
     },
   });
 
@@ -246,13 +260,13 @@ export default function AiMediaTasksPanel() {
   );
   const tasks = scopeMismatch ? [] : (result?.items || []);
   const selected = selectedId ? tasks.find((item) => item.request_id === selectedId) : undefined;
-  const counts = result?.counts;
-  const total = result?.total ?? 0;
+  const counts = scopeMismatch ? undefined : result?.counts;
+  const total = scopeMismatch ? 0 : result?.total ?? 0;
   const pageCount = result?.count ?? 0;
   const canGoNext = result != null && offset + pageCount < total;
   const scopeLabel = scopeIsValid
-    ? `${scopeBot == null ? "全部 Bot" : `Bot ${scopeBot}`} · ${
-        scopeGroup == null ? "全部群" : scopeGroup === 0 ? "私聊" : `群 ${scopeGroup}`
+    ? `${scopeBot == null ? "全部账号" : `Bot ${scopeBot}`} · ${
+        scopeGroup == null ? "全部会话" : scopeGroup === 0 ? "私聊" : `群 ${scopeGroup}`
       }`
     : "筛选范围无效";
 
@@ -291,42 +305,34 @@ export default function AiMediaTasksPanel() {
             <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
             </CardTitle>
-            <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span>
+            {result && !scopeMismatch ? <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span> : null}
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-            <div role="group" aria-label="媒体能力筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
-              {CAPABILITY_OPTIONS.map((item) => (
-                <Button
-                  key={item.value}
-                  size="sm"
-                  variant={capabilityFilter === item.value ? "default" : "ghost"}
-                  aria-pressed={capabilityFilter === item.value}
-                  className="min-h-8 whitespace-nowrap px-2 text-xs sm:px-3"
-                  onClick={() => changeCapability(item.value)}
-                >
-                  {item.label}
-                </Button>
-              ))}
-            </div>
-            <div role="group" aria-label="媒体任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
-              {STATE_OPTIONS.map((item) => (
-                <Button
-                  key={item.value}
-                  size="sm"
-                  variant={stateFilter === item.value ? "default" : "ghost"}
-                  aria-pressed={stateFilter === item.value}
-                  className="min-h-8 whitespace-nowrap px-2 text-xs tabular-nums sm:px-3"
-                  onClick={() => changeState(item.value)}
-                >
-                  {item.label}{counts ? ` ${item.value === "all" ? counts.all ?? 0 : counts[item.value] ?? 0}` : ""}
-                </Button>
-              ))}
-            </div>
+          <div className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+            <ChromeField label="媒体能力" icon={Layers} className="min-w-0">
+              <Select value={capabilityFilter} onValueChange={(value) => changeCapability(value as MediaTaskCapability | "all")}>
+                <SelectTrigger className="w-full sm:w-40" aria-label="媒体能力筛选"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {CAPABILITY_OPTIONS.map((item) => <SelectItem key={item.value} value={item.value}>{item.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </ChromeField>
+            <ChromeField label="任务状态" icon={ListFilter} className="min-w-0">
+              <Select value={stateFilter} onValueChange={(value) => changeState(value as MediaTaskStateFilter)}>
+                <SelectTrigger className="w-full sm:w-44" aria-label="媒体任务状态筛选"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {STATE_OPTIONS.map((item) => (
+                    <SelectItem key={item.value} value={item.value}>
+                      {item.value === "all" ? "全部状态" : item.label}{counts ? ` ${counts[item.value] ?? 0}` : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </ChromeField>
           </div>
         </CardHeader>
         <CardContent className="space-y-3 p-3 sm:p-5">
           <p className="text-xs text-muted-foreground">
-            记录唱歌、牛牛说、点歌与画画任务的提交、回调与送达结果；进行中的任务会自动刷新
+            最近媒体任务，自动刷新
           </p>
           {scopeMismatch ? (
             <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误判，未展示媒体任务</p>
@@ -334,7 +340,10 @@ export default function AiMediaTasksPanel() {
           {tasksQuery.isRefetchError && result ? (
             <p className="alert alert--err" role="alert">刷新失败，仍显示上次媒体任务列表</p>
           ) : null}
-          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result ? undefined : tasksQuery.error}>
+          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result || !tasksQuery.error ? undefined :
+            isAxiosError(tasksQuery.error) && tasksQuery.error.response?.status === 404
+              ? new Error("当前 Bot 尚不支持媒体任务接口；同步更新并重启 Bot 后重试")
+              : new Error(axiosErrorDetail(tasksQuery.error) || "媒体任务暂不可用")}>
             {tasks.length ? (
               selected ? (
                 <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
@@ -380,7 +389,7 @@ export default function AiMediaTasksPanel() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-7 px-2 text-xs"
+                          className="px-2 text-xs"
                           icon={Copy}
                           onClick={async () => {
                             if (await copyTextToClipboard(selected.request_id)) setCopiedId(selected.request_id);
@@ -460,6 +469,7 @@ export default function AiMediaTasksPanel() {
                             <span className="tabular-nums">{formatTime(task.submitted_at)}</span>
                             {duration ? <span>耗时 {duration}</span> : null}
                           </div>
+                          {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
                           {failed ? (
                             <p className="mt-1 text-xs text-destructive [overflow-wrap:anywhere]">{failureLabel(task)}</p>
                           ) : null}
@@ -468,7 +478,7 @@ export default function AiMediaTasksPanel() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             aria-label={`查看详情：${capabilityLabel(task.capability)} ${taskSummary(task)}`}
                             onClick={() => setSelectedId(task.request_id)}
                           >
@@ -477,7 +487,7 @@ export default function AiMediaTasksPanel() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             icon={Copy}
                             onClick={async () => {
                               if (await copyTextToClipboard(task.request_id)) setCopiedId(task.request_id);

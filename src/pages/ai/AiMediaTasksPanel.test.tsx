@@ -99,7 +99,7 @@ beforeEach(() => {
         failure_class: null,
         error: null,
         details: { text_chars: 12 },
-        stages: [{ event: "submitted", at: 1797081000 }],
+        stages: [{ event: "submitted", at: 1797081000 }, { event: "stage", at: 1797081001, detail: "synthesize", status: "started" }],
       },
     ],
   });
@@ -121,8 +121,8 @@ it("lists media tasks with scope, capability filters, details, stages and copy I
 
   expect(await screen.findByText("歌曲 42")).toBeTruthy();
   expect(screen.getByText("12 字")).toBeTruthy();
-  expect(screen.getByText("进行中 1")).toBeTruthy();
-  expect(screen.getByText("已成功 1")).toBeTruthy();
+  expect(screen.getByText("语音合成 · 进行中")).toBeTruthy();
+  expect(screen.getByRole("combobox", { name: "媒体任务状态筛选" }).textContent).toContain("全部状态 2");
   expect(mediaApi.fetchMediaTasks).toHaveBeenCalledWith({
     botId: 10001,
     groupId: 0,
@@ -145,13 +145,20 @@ it("lists media tasks with scope, capability filters, details, stages and copy I
   expect(mediaApi.copyTextToClipboard).toHaveBeenCalledWith("sing-1");
   expect(within(detail).getByRole("button", { name: "已复制" })).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "牛牛说" }));
+  const capability = screen.getByRole("combobox", { name: "媒体能力筛选" });
+  capability.focus();
+  await user.keyboard("{ArrowDown}");
+  await user.click(await screen.findByRole("option", { name: "牛牛说" }));
   await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(
     expect.objectContaining({ capability: "tts", offset: 0 }),
   ));
   expect(screen.getByTestId("location").textContent).toContain("capability=tts");
 
-  await user.click(screen.getByRole("button", { name: /已成功/ }));
+  const state = screen.getByRole("combobox", { name: "媒体任务状态筛选" });
+  state.focus();
+  await user.keyboard("{ArrowDown}");
+  expect(await screen.findByRole("option", { name: "进行中 1" })).toBeTruthy();
+  await user.click(screen.getByRole("option", { name: "已成功 1" }));
   await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(
     expect.objectContaining({ state: "succeeded", offset: 0 }),
   ));
@@ -204,4 +211,14 @@ it("switches between AI reminders and media tasks while keeping scope", async ()
     groupId: 0,
   }));
   expect(screen.getByTestId("location").textContent).toBe("/ai/tasks?bot=10001&group=0");
+});
+
+it("explains missing media-task routes without showing a false zero count", async () => {
+  mediaApi.fetchMediaTasks.mockRejectedValue(Object.assign(new Error("Request failed with status code 404"), {
+    isAxiosError: true,
+    response: { status: 404 },
+  }));
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText(/当前 Bot 尚不支持媒体任务接口/)).toBeTruthy();
+  expect(screen.queryByText("共 0 条")).toBeNull();
 });

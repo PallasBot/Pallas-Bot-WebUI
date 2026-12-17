@@ -74,7 +74,8 @@ export default function AiObservationLayout() {
       <AiObservationChromeProvider>
         <div data-ui-zone="ai-observe" className="console-hub-page w-full page-viewport">
           <PageMasthead
-            title={section === "tasks" ? "任务" : section === "logs" ? "运行日志" : meta.label}
+            showNavIcon={section !== "tasks" && section !== "logs"}
+            title={section === "tasks" ? <><ListTodo className="panel__title-ico size-[1.15em] shrink-0 opacity-80" aria-hidden />任务</> : section === "logs" ? <><ScrollText className="panel__title-ico size-[1.15em] shrink-0 opacity-80" aria-hidden />运行日志</> : meta.label}
             description={meta.lead}
             responsiveActions
             actions={<AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} />}

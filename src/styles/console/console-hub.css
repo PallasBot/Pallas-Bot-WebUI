@@ -4404,3 +4404,32 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     display: flex;
   }
 }
+
+
+/* 任务范围在手机端同排等宽，避免留下一段无意义空白。 */
+@media (max-width: 560px) {
+  .ai-observation-layout__tools--tasks .chrome-tools__cluster {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .ai-observation-layout__tools--tasks .chrome-tools__field,
+  .ai-observation-layout__tools--tasks .chrome-tools__field > :is(input, [role="combobox"]),
+  .ai-observation-layout__tools--tasks .chrome-tools__field > button[role="combobox"].bot-acct-sel {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+
+@media (max-width: 560px) {
+  .ai-observation-layout__tools--tasks .chrome-tools__field > button[role="combobox"].bot-acct-sel > span {
+    flex: 1 1 0%;
+  }
+
+  .ai-observation-layout__tools--tasks .chrome-tools__field > button[role="combobox"].bot-acct-sel {
+    justify-content: space-between;
+  }
+}

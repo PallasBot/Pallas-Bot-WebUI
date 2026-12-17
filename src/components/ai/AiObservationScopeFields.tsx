@@ -71,8 +71,8 @@ export default function AiObservationScopeFields({
     const out: ComboboxOption[] = [
       {
         value: ALL_GROUPS,
-        label: <ChromeOptionLabel icon={Users}>全部群</ChromeOptionLabel>,
-        keywords: "全部群",
+        label: <ChromeOptionLabel icon={Users}>{includePrivateGroup ? "全部会话" : "全部群"}</ChromeOptionLabel>,
+        keywords: "全部群 全部会话",
       },
     ];
     if (includePrivateGroup) {
@@ -139,7 +139,7 @@ export default function AiObservationScopeFields({
             <Input
               className="h-9 w-[7.5rem] shrink-0"
               inputMode="numeric"
-              placeholder={compactAccount ? "全部账号（可输入 QQ）" : "Bot QQ"}
+              placeholder={compactAccount || includePrivateGroup ? "全部账号" : "Bot QQ"}
               aria-label={compactAccount ? "会话账号" : "Bot QQ"}
               value={botId}
               onFocus={() => { botEditing.current = false; }}
@@ -154,12 +154,12 @@ export default function AiObservationScopeFields({
 
       {showGroup ? (
         <ChromeField label="群" icon={Users} className="shrink-0">
-          {botReady ? (
+          {botReady || includePrivateGroup ? (
             <Combobox
               value={groupId.trim() || ALL_GROUPS}
               onValueChange={(v) => setGroupId(v === ALL_GROUPS ? "" : v)}
               options={groupOptions}
-              placeholder="全部群"
+              placeholder={includePrivateGroup ? "全部会话" : "全部群"}
               searchPlaceholder="搜索或输入群号…"
               emptyText="无匹配群"
               searchCount={(groupsQ.data?.groups ?? []).length}

@@ -41,7 +41,7 @@ export default function MediaPage() {
           actions={(
             <AiConfigPageActions
               trailing={(
-                <Button asChild size="sm" variant="outline">
+                <Button asChild variant="outline">
                   <Link to="/ai/tasks?tab=media">
                     <ListTodo className="size-4" aria-hidden />
                     媒体任务
