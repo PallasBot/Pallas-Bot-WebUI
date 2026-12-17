@@ -8,7 +8,6 @@ import {
   Ellipsis,
   GitBranchPlus,
   Layers,
-  MessageSquare,
   Pencil,
   Plus,
   Save,
@@ -68,6 +67,7 @@ import {
   type MemoryEpisode,
   type MemoryGraphStats,
 } from "@/api/memoryGraphApi";
+import { useDraftProtection } from "@/components/DraftProtection";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import MemoryForceGraph, { memoryNodeKindLabel } from "@/components/ai/MemoryForceGraph";
 import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
@@ -83,14 +83,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -99,6 +91,9 @@ import { Label } from "@/components/ui/label";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { MEMORY_GRAPH_PANELS, MEMORY_MAINTENANCE_PANELS, memoryPanelFromSearch, memoryPanelSearch, memorySettingsLink, type MemoryPanel as TabId } from "./memoryNavigation";
+
+import { type ReadableRecord, episodeRecord, relativeTimeAgo, formatTs, memorySourceLabel } from "./memoryRecordPresentation";
+import MemoryRecordReader from "./MemoryRecordReader";
 
 function num(v: unknown, fallback = 0): number {
   const n = Number(v);
@@ -113,73 +108,6 @@ const MEMORY_RECORD_TYPES = [
 ] as const;
 
 type MemoryRecordType = (typeof MEMORY_RECORD_TYPES)[number]["id"];
-
-type ReadableRecord = {
-  kind: string;
-  id: string;
-  title?: string;
-  content: string;
-  source?: string;
-  sourceGroup?: number;
-  time?: string;
-  keywords?: string;
-  editableEpisodeId?: number;
-};
-
-function episodeRecord(item: MemoryEpisode): ReadableRecord {
-  const id = Number(item.id);
-  return {
-    kind: "记忆条目",
-    id: item.id,
-    content: item.content,
-    source: item.source,
-    sourceGroup: item.group_id,
-    time: formatTs(item.updated_at ?? item.created_at),
-    keywords: item.keywords,
-    editableEpisodeId: Number.isSafeInteger(id) && id > 0 ? id : undefined,
-  };
-}
-
-function relativeTimeAgo(raw: string | number | null | undefined): string {
-  if (!raw) return "";
-  const ts = Number(raw);
-  if (!Number.isFinite(ts) || ts <= 0) return "";
-  const sec = Math.max(0, Math.floor(Date.now() / 1000 - ts));
-  if (sec < 60) return "刚刚";
-  const min = Math.floor(sec / 60);
-  if (min < 60) return `${min} 分钟前`;
-  const hour = Math.floor(min / 60);
-  if (hour < 24) return `${hour} 小时前`;
-  const day = Math.floor(hour / 24);
-  if (day < 30) return `${day} 天前`;
-  const month = Math.floor(day / 30);
-  if (month < 12) return `${month} 个月前`;
-  return `${Math.floor(month / 12)} 年前`;
-}
-
-function formatTs(ts?: number | null): string {
-  if (!ts) return "—";
-  try {
-    return new Date(ts * 1000).toLocaleString();
-  } catch {
-    return String(ts);
-  }
-}
-
-function memorySourceLabel(value: unknown): string {
-  const key = String(value || "");
-  const labels: Record<string, string> = {
-    auto_ip_knowledge: "IP 知识",
-    auto_ip_knowledg: "IP 知识",
-    auto_episode: "群聊事件",
-    auto_episode_summary: "群聊摘要",
-    auto_episode_sum: "群聊摘要",
-    episode_note: "群聊事件",
-    teach: "明确教导",
-    memory: "长期记忆",
-  };
-  return labels[key] || key || "记忆";
-}
 
 function groupCategoriesByLayer(items: MemoryCategory[]): { layer: number; items: MemoryCategory[] }[] {
   const map = new Map<number, MemoryCategory[]>();
@@ -257,6 +185,16 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const [draft, setDraft] = useState("");
   const [episodeDraft, setEpisodeDraft] = useState<string | null>(null);
   const [episodeEditError, setEpisodeEditError] = useState("");
+  // Route blockers run before the selected panel changes; a confirmed transition
+  // discards that panel's unsaved record draft, but retains its search filters.
+  useEffect(() => {
+    setDraft("");
+    setComposeOpen(false);
+    setOpenRecord(null);
+    setEpisodeDraft(null);
+    setEpisodeEditError("");
+  }, [tab]);
+  useDraftProtection(Boolean(draft.trim() || (episodeDraft != null && episodeDraft.trim() !== openRecord?.content.trim())), ({ currentLocation, nextLocation }) => currentLocation.pathname !== nextLocation.pathname || currentLocation.search !== nextLocation.search);
   const editorInput = useRef<HTMLTextAreaElement>(null);
   const editAction = useRef<HTMLButtonElement>(null);
   const rowMenuTriggers = useRef(new Map<string, HTMLButtonElement>());
@@ -779,7 +717,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
     <div className="min-w-0 space-y-3">
       {panels ? (
         <div className="ai-memory-panel-heading">
-          <h2 className="text-base font-semibold">{maintenanceSection ? "记忆检修" : "知识图谱"}</h2>
+
           <nav aria-label={maintenanceSection ? "维护工具" : "图谱分区"} className="seg-tabs--routes ai-growth-tabs ai-memory-panel-links">
             {panels.map(({ id, label }) => (
               <Link key={id} to={panelHref(id)} aria-current={id === activePanel ? "page" : undefined}
@@ -794,14 +732,6 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       ) : null}
       <div className="min-w-0">
         <MemoryPanelContent active={activePanel} value="overview" aria-label="索引与抽取" className="space-y-3">
-          <Card className="shadow-none">
-            <CardHeader>
-              <CardTitle className="text-base">记忆检修</CardTitle>
-              <CardDescription>
-                索引、检索、回收站与导入导出
-              </CardDescription>
-            </CardHeader>
-          </Card>
           <Card className="shadow-none">
             <CardHeader>
               <CardTitle className="text-base">当前范围</CardTitle>
@@ -1120,9 +1050,6 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <ul aria-label="记忆条目" className="divide-y divide-border">
                       {episodes.map((item) => (
                         <li key={item.id} className="flex items-start gap-2 px-4 py-3 sm:gap-3 sm:px-5">
-                          <span className="hidden rounded-pallas-md bg-muted p-2 text-muted-foreground sm:inline-flex">
-                            <MessageSquare className="size-4" aria-hidden />
-                          </span>
                           <button type="button" className="ai-memory-workbench__record console-route-link min-w-0 flex-1 space-y-1 p-1 text-left"
                             aria-label={`查看记忆条目 ${item.id}`}
                             onClick={({ currentTarget }) => readRecord(episodeRecord(item), currentTarget)}>
@@ -2120,78 +2047,15 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </div>
         </MemoryPanelContent>
       </div>
-      <Dialog open={openRecord != null} onOpenChange={(open) => {
-        if (!open && !correctionM.isPending) {
-          if (isEditingEpisode) cancelCorrection();
-          else setOpenRecord(null);
-        }
-      }}>
-        {openRecord ? (
-          <DialogContent
-            className="ai-memory-workbench__reader ai-growth-dialog"
-            onPointerDownOutside={(event) => { if (isEditingEpisode) event.preventDefault(); }}
-            onCloseAutoFocus={(event) => {
-              if (recordTrigger.current?.isConnected) {
-                event.preventDefault();
-                recordTrigger.current.focus();
-              }
-            }}>
-            <DialogHeader className="ai-memory-workbench__dialog-header">
-              <DialogTitle>{isEditingEpisode ? "编辑记忆条目" : openRecord.title || openRecord.kind}</DialogTitle>
-              <DialogDescription className="flex flex-wrap gap-x-2 gap-y-0.5 text-xs">
-                <span>#{openRecord.id} · {scopeName}</span>
-                {openRecord.sourceGroup && openRecord.sourceGroup !== group ? <span>来源群 {openRecord.sourceGroup}</span> : null}
-                {openRecord.source ? <span className="break-all">{memorySourceLabel(openRecord.source)}</span> : null}
-                {openRecord.time && openRecord.time !== "—" ? <span title="记录时间">{openRecord.time}</span> : null}
-              </DialogDescription>
-            </DialogHeader>
-            {isEditingEpisode ? (
-              <>
-                <form id="memory-correction-form" className="ai-memory-workbench__dialog-body min-h-0 space-y-2" onSubmit={(event) => {
-                  event.preventDefault();
-                  void previewAndCorrect();
-                }}>
-                  <Label htmlFor="memory-correction-content">记忆内容</Label>
-                  <Textarea
-                    id="memory-correction-content"
-                    ref={editorInput}
-                    value={episodeDraft}
-                    onChange={(event) => { setEpisodeDraft(event.target.value); setEpisodeEditError(""); }}
-                    rows={4}
-                    disabled={correctionM.isPending}
-                    aria-describedby={episodeEditError ? "memory-correction-hint memory-correction-error" : "memory-correction-hint"}
-                  />
-                  <p id="memory-correction-hint" className="text-xs leading-relaxed text-muted-foreground">
-                    保存前会先展示图谱影响并确认；确认后更新检索关键词，并移除旧内容派生的图谱关联
-                  </p>
-                  {episodeEditError ? <p id="memory-correction-error" role="alert" className="text-sm text-destructive">{episodeEditError}</p> : null}
-                </form>
-                <DialogFooter className="ai-memory-workbench__dialog-footer">
-                  <Button type="button" size="sm" variant="ghost" disabled={correctionM.isPending} onClick={cancelCorrection}>
-                    取消
-                  </Button>
-                  <Button type="submit" size="sm" form="memory-correction-form" disabled={!canCorrect}>
-                    {correctionM.isPending ? "保存中…" : correctionPreviewing ? "检查影响中…" : "保存"}
-                  </Button>
-                </DialogFooter>
-              </>
-            ) : (
-              <>
-                <div className="ai-memory-workbench__dialog-body min-h-0 space-y-2">
-                  <p className="ai-growth-primary-text whitespace-pre-wrap break-words text-sm leading-relaxed">
-                    {openRecord.content || "这条记录没有附加说明"}
-                  </p>
-                  {openRecord.keywords ? <p className="break-words text-xs text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
-                </div>
-                {openRecord.editableEpisodeId ? <DialogFooter className="ai-memory-workbench__dialog-footer">
-                  <Button ref={editAction} type="button" size="sm" variant="outline" icon={Pencil}
-                    onClick={() => beginCorrection(openRecord)}>更正内容</Button>
-                </DialogFooter> : null}
-              </>
-            )}
-          </DialogContent>
-        ) : null}
-      </Dialog>
+      <MemoryRecordReader
+        openRecord={openRecord} isEditingEpisode={isEditingEpisode} pending={correctionM.isPending}
+        correctionPreviewing={correctionPreviewing} canCorrect={canCorrect} episodeDraft={episodeDraft}
+        episodeEditError={episodeEditError} editorInput={editorInput} editAction={editAction}
+        recordTrigger={recordTrigger} scopeName={scopeName} group={group}
+        onClose={() => setOpenRecord(null)} onCancel={cancelCorrection} onSave={() => { void previewAndCorrect(); }}
+        onEdit={(value) => { setEpisodeDraft(value); setEpisodeEditError(""); }}
+        onBegin={beginCorrection}
+      />
       {confirmDialog}
     </div>
   );

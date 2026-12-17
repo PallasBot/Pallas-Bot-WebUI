@@ -306,7 +306,7 @@ function PeopleForScope() {
           </div>
           <CardDescription className="flex flex-col gap-2">
             <span>
-              偏好、关系备注与好感度独立维护，仅当前群生效；共 {profiles.length} 位，显示 {visibleProfiles.length} 位
+              偏好、关系备注与好感度独立维护，仅当前群生效
             </span>
             <span className="relative max-w-xs">
               <Search
@@ -382,6 +382,7 @@ function PeopleForScope() {
             empty={!filteredProfiles.length}
             emptyText={profileSearch.trim() ? "没有匹配的档案" : "还没有稳定偏好或关系备注"}
           >
+            <p className="mb-2 text-xs text-muted-foreground" role="status">共 {profiles.length} 位，显示 {visibleProfiles.length} 位</p>
             <ul className="max-h-[min(32rem,65vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
               {visibleProfiles.map((profile) => {
                 const id = Number(profile.note?.id ?? 0);

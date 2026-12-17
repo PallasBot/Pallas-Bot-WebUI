@@ -1,11 +1,8 @@
-export const MEMORY_VIEWS = [
+export const MEMORY_SECTIONS = [
   { id: "records", label: "记忆查询", to: "/ai/memory" },
   { id: "timeline", label: "记忆流", to: "/ai/memory?view=timeline" },
   { id: "people", label: "人物与关系", to: "/ai/memory?view=people" },
   { id: "preferences", label: "对话约束与回顾", to: "/ai/memory?view=preferences" },
-] as const;
-
-export const MEMORY_ACTIONS = [
   { id: "graph", label: "知识图谱", to: "/ai/memory?view=graph" },
   { id: "maintenance", label: "记忆检修", to: "/ai/memory?view=maintenance" },
 ] as const;
