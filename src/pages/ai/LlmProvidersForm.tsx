@@ -5,7 +5,7 @@ import ProviderWorkspaceDirectory from "./ProviderWorkspaceDirectory";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchLlmLocalRoutingConfig,
@@ -59,7 +59,7 @@ import {
 } from "@/utils/llmProviderModels";
 import { cn } from "@/lib/utils";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
-import { AlertTriangle, AudioLines, Check, ChevronDown, Cloud, Copy, Cpu, GitBranch, HardDrive, ImageIcon, Key, Layers, ListTree, MoreHorizontal, Pencil, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Type, Unplug, Video, X, type LucideIcon } from "lucide-react";
+import { AlertTriangle, AudioLines, Check, ChevronDown, ChevronRight, Cloud, Copy, Cpu, GitBranch, HardDrive, ImageIcon, Key, Layers, ListTree, MoreHorizontal, Pencil, Plus, Save, Search, Server, SlidersHorizontal, Trash2, Type, Unplug, Video, X, type LucideIcon } from "lucide-react";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
 import { decimalInputDraft, formatDecimalInput } from "@/utils/decimalInput";
@@ -98,6 +98,7 @@ import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { useDraftProtection } from "@/components/DraftProtection";
 
 type Tab = AiProviderPanel;
+type ProviderNavigationState = { llmProviderId?: string; llmCreateProvider?: boolean };
 type TasksViewMode = "overview" | "tiers" | "all";
 type LlmSaveStep = "providers" | "embedding_provider" | "local_routing";
 type LlmRuntimeStatus = "unknown" | "reload_failed";
@@ -386,7 +387,7 @@ function fmtPrice(v: number | undefined): string {
   return String(parseFloat(v.toFixed(6)));
 }
 
-/** 兼容读取：优先 daily_ranges，缺失时回退旧的 daily_start/daily_end 单段。 */
+/** 兼容读取：优先 daily_ranges，缺失时回退旧的 daily_start/daily_end 单段 */
 function rangesOf(rule: LlmProviderPricingRule): [string, string][] {
   if (rule.daily_ranges?.length) return rule.daily_ranges;
   if (rule.daily_start || rule.daily_end) {
@@ -494,8 +495,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
   const [providerSearch, setProviderSearch] = useState("");
   const [localTab, setLocalTab] = useState<Tab>("upstream");
   const [params, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const initialNavigation = useRef(location.state as ProviderNavigationState | null);
   const tab = workspaceNavigation ? aiProviderPanel(params) : localTab;
-  const setTab = useCallback((next: Tab) => {
+  const ollamaPane = workspaceNavigation && (tab === "runtime" || tab === "routing");
+  const setTab = useCallback((next: Tab, state?: ProviderNavigationState) => {
     if (!workspaceNavigation) {
       setLocalTab(next);
       return;
@@ -505,7 +509,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       if (next === "upstream") params.delete("panel");
       else params.set("panel", next);
       return params;
-    }, { replace: true });
+    }, { replace: true, state });
   }, [setSearchParams, workspaceNavigation]);
   const [tasksViewMode, setTasksViewMode] = useState<TasksViewMode>("overview");
   const [doc, setDoc] = useState<LlmProvidersConfig>(emptyDoc());
@@ -614,11 +618,18 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       setLocalBaseline(JSON.stringify(local));
       if (workspaceNavigation && tab === "upstream" && !initializedProviderDirectory.current) {
         initializedProviderDirectory.current = true;
-        const index = next.providers.findIndex((provider) => provider.enabled);
-        const row = next.providers[index >= 0 ? index : 0];
-        if (row) {
-          populateProviderEditor(row, index >= 0 ? index : 0);
-          setProviderView("library");
+        const requested = initialNavigation.current;
+        if (requested?.llmCreateProvider === true) {
+          setProviderEditor(blankProvider(), null, "", [], false, false);
+        } else {
+          const requestedIndex = next.providers.findIndex((provider) => provider.id === requested?.llmProviderId);
+          const enabledIndex = next.providers.findIndex((provider) => provider.enabled);
+          const index = requestedIndex >= 0 ? requestedIndex : Math.max(0, enabledIndex);
+          const row = next.providers[index];
+          if (row) {
+            populateProviderEditor(row, index);
+            setProviderView("library");
+          }
         }
       }
     } catch (e) {
@@ -1663,10 +1674,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     [tab, doc.routing.cost_currency, saving, setTab, workspaceNavigation],
   );
 
-  /** 标题旁的操作按当前接入分区标明保存或测试范围。 */
+  /** 标题旁的操作按当前接入分区标明保存或测试范围 */
   const chromeTrailing = useMemo(() => {
     if (tab === "runtime") return null;
     if (tab === "routing") {
+      if (workspaceNavigation) return null;
       return (
         <Button
           type="button"
@@ -1760,6 +1772,34 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     );
   }
 
+  const workspaceSidebar = workspaceNavigation ? (
+    <aside className="llm-provider-workspace__rail" aria-label="提供方与本地运行">
+      <ProviderWorkspaceDirectory
+        providers={doc.providers}
+        selectedIndex={tab === "upstream" && editing ? editIndex : null}
+        creating={tab === "upstream" && editing && editIndex === null}
+        busy={saving || localSaving}
+        onChoose={(index) => {
+          if (tab === "upstream") void openEdit(index);
+          else setTab("upstream", { llmProviderId: doc.providers[index]?.id });
+        }}
+        onAdd={() => {
+          if (tab === "upstream") void openAdd();
+          else setTab("upstream", { llmCreateProvider: true });
+        }}
+      />
+      <Card className="llm-provider-workspace__ollama-card">
+        <button type="button" className="llm-provider-workspace__ollama-entry" aria-pressed={ollamaPane}
+          disabled={saving || localSaving}
+          onClick={() => { if (!ollamaPane) setTab("runtime"); }}>
+          <Cpu size={19} aria-hidden="true" />
+          <span className="min-w-0"><strong>Ollama 运行</strong></span>
+          <ChevronRight size={16} aria-hidden="true" />
+        </button>
+      </Card>
+    </aside>
+  ) : null;
+
   const visibleLibraryModels = (draft.models || []).filter((model) =>
     model.name.toLowerCase().includes(librarySearch.trim().toLowerCase()),
   );
@@ -1824,17 +1864,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
       {tab === "upstream" ? (
         <div className={cn("llm-provider-workspace", workspaceNavigation && "llm-provider-workspace--directory")}
-          data-has-editor={editing || doc.providers.length > 0}>
-          {workspaceNavigation ? (
-            <ProviderWorkspaceDirectory
-              providers={doc.providers}
-              selectedIndex={editing ? editIndex : null}
-              creating={editing && editIndex === null}
-              busy={saving}
-              onChoose={(index) => void openEdit(index)}
-              onAdd={() => void openAdd()}
-            />
-          ) : <Card className="llm-provider-workspace__list">
+          data-has-editor={workspaceNavigation || editing || doc.providers.length > 0}>
+          {workspaceNavigation ? workspaceSidebar : <Card className="llm-provider-workspace__list">
             <CardHeader>
               <div className="flex items-start justify-between gap-2">
                 <AiSectionHeader
@@ -2696,25 +2727,29 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       ) : null}
 
       {tab !== "upstream" ? (
-        <AiConfigSectionCard contentClassName="space-y-5">
+        <div className={cn(ollamaPane && "llm-provider-workspace llm-provider-workspace--directory")} data-has-editor={ollamaPane || undefined}>
+          {ollamaPane ? workspaceSidebar : null}
+        <AiConfigSectionCard className={ollamaPane ? "min-w-0" : undefined} contentClassName="space-y-5">
           <AiSectionHeader
-            icon={activeTabMeta.icon}
-            title={activeTabMeta.label}
+            icon={ollamaPane ? Cpu : activeTabMeta.icon}
+            title={ollamaPane ? "Ollama 运行" : activeTabMeta.label}
             lead={
-              tab === "tasks"
+              ollamaPane ? undefined : tab === "tasks"
                 ? "先查看各任务会选哪个模型，再按档位批量调整或单独指定"
                 : tab === "runtime"
                   ? "管理当前运行的本机 Ollama 模型，操作立即生效，不会改动分档配置"
                   : activeTabMeta.lead
             }
+            help={ollamaPane ? "运行操作即时生效；模型分档须保存后生效" : undefined}
             action={
               tab === "routing" ? (
                 <div className="flex items-center gap-2">
                   <Label htmlFor="llm-local-multi-model" className="text-xs font-normal text-muted-foreground">
-                    启用 Ollama 多模型
+                    {ollamaPane ? "启用多模型" : "启用 Ollama 多模型"}
                   </Label>
                   <Switch
                     id="llm-local-multi-model"
+                    aria-label="启用 Ollama 多模型"
                     checked={Boolean(localDoc.local_multi_model_enabled)}
                     onCheckedChange={(checked) =>
                       setLocalDoc((d) => ({ ...d, local_multi_model_enabled: checked }))
@@ -2728,6 +2763,13 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               ) : undefined
             }
           />
+          {ollamaPane ? (
+            <SegTabs value={tab} onValueChange={(value) => setTab(value as Tab)} tone="inset" size="toolbar" ariaLabel="Ollama 配置视图"
+              disabled={localSaving} options={[
+                { value: "runtime", label: "运行状态", icon: <Cpu size={16} aria-hidden="true" /> },
+                { value: "routing", label: "模型分档", icon: <GitBranch size={16} aria-hidden="true" /> },
+              ]} />
+          ) : null}
           {tab === "tasks" ? (
             <div className="space-y-4">
               {providerIds.length === 0 ? (
@@ -2826,7 +2868,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {tab === "routing" ? (
             <div className="space-y-4">
               {!localDoc.local_multi_model_enabled ? (
-                <AiConfigField label="默认 Ollama 模型" description="关闭多模型时统一使用此模型">
+                <AiConfigField label={ollamaPane ? "默认模型" : "默认 Ollama 模型"} description="关闭多模型时统一使用此模型">
                   <AiModelSelect
                     value={localDoc.llm_model || ""}
                     options={ollamaModels}
@@ -2838,12 +2880,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   high={
                     <TierCard
                       kind="high"
-                      title="重负载模型（Ollama）"
-                      description="本机复杂推理与看图"
+                      title="重负载模型"
+                      description="复杂推理、识图"
                       primaryLabel="复杂档"
-                      primaryDescription="处理偏重文本推理"
                       backupLabel="视觉档"
-                      backupDescription="处理识图请求，留空则共用复杂档"
+                      backupDescription="留空则共用复杂档"
                       primaryInvalid={!localTiers.high.primary}
                       primary={
                         <AiModelSelect
@@ -2876,12 +2917,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   low={
                     <TierCard
                       kind="low"
-                      title="轻负载模型（Ollama）"
-                      description="本机日常问答与快速响应"
+                      title="轻负载模型"
+                      description="日常对话、快速响应"
                       primaryLabel="中等档"
-                      primaryDescription="处理普通聊天与中等难度请求"
                       backupLabel="简单档"
-                      backupDescription="处理最轻量请求，留空则共用中等档"
+                      backupDescription="留空则共用中等档"
                       primaryInvalid={!localTiers.low.primary}
                       primary={
                         <AiModelSelect
@@ -2913,10 +2953,19 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   }
                 />
               )}
-              {localDirty ? <Badge variant="warn">Ollama 分档未保存</Badge> : null}
+              {workspaceNavigation ? (
+                <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+                  {localDirty ? <Badge variant="warn" className="mr-auto">未保存</Badge> : null}
+                  <Button type="button" size="sm" icon={Save} iconMotion="scale" disabled={!localDirty || localSaving}
+                    aria-label="保存 Ollama 分档" onClick={() => void saveLocal()}>
+                    {localSaving ? "保存中…" : "保存"}
+                  </Button>
+                </div>
+              ) : localDirty ? <Badge variant="warn">Ollama 分档未保存</Badge> : null}
             </div>
           ) : null}
         </AiConfigSectionCard>
+        </div>
       ) : null}
       {confirmDialog}
     </div>

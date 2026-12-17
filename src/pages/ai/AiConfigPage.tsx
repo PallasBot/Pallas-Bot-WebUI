@@ -5,9 +5,7 @@ import {
   BookOpen,
   Bot,
   Brain,
-  Cpu,
   Database,
-  GitBranch,
   Gauge,
   History,
   ListChecks,
@@ -217,8 +215,6 @@ export default function AiConfigPage() {
 const PROVIDER_PANELS = [
   { id: "upstream", label: "模型与提供方", icon: Server, path: "/ai/config/provider" },
   { id: "tasks", label: "任务编排", icon: ListChecks, path: "/ai/config/provider?panel=tasks" },
-  { id: "runtime", label: "Ollama 运行", icon: Cpu, path: "/ai/config/provider?panel=runtime" },
-  { id: "routing", label: "Ollama 分档", icon: GitBranch, path: "/ai/config/provider?panel=routing" },
 ] as const;
 
 function ModelsConfigSection() {
@@ -235,7 +231,7 @@ function ModelsConfigSection() {
           tone="inset"
           className="min-w-0 max-w-full"
           listClassName="flex-wrap"
-          value={panel}
+          value={panel === "tasks" ? "tasks" : "upstream"}
           options={PROVIDER_PANELS.map(({ id, label, icon: Icon }) => ({
             value: id, label, icon: <Icon className="size-4 max-[360px]:hidden" aria-hidden />,
           }))}

@@ -532,3 +532,23 @@ it("keeps the draft when a provider switch is cancelled and discards it when con
   expect(other.getAttribute("aria-pressed")).toBe("true");
   expect(api.putLlmProvider).not.toHaveBeenCalled();
 });
+
+it("places Ollama in the provider rail and groups the running and routing views", async () => {
+  const user = userEvent.setup();
+  const router = renderPage(true);
+  await screen.findByRole("list", { name: "提供方列表" });
+  const rail = screen.getByRole("complementary", { name: "提供方与本地运行" });
+  const ollama = within(rail).getByRole("button", { name: /Ollama 运行/ });
+  expect(ollama.getAttribute("aria-pressed")).toBe("false");
+  await user.click(ollama);
+  expect(router.state.location.search).toContain("panel=runtime");
+  const tabs = await screen.findByRole("tablist", { name: "Ollama 配置视图" });
+  expect(within(tabs).getByRole("tab", { name: "运行状态" }).getAttribute("aria-selected")).toBe("true");
+  await user.click(within(tabs).getByRole("tab", { name: "模型分档" }));
+  expect(router.state.location.search).toContain("panel=routing");
+  expect(screen.getByRole("checkbox", { name: "启用 Ollama 多模型" })).toBeTruthy();
+  const save = screen.getByRole("button", { name: "保存 Ollama 分档" });
+  expect(save.closest(".llm-provider-workspace")).toBeTruthy();
+  expect(api.putLlmLocalRoutingConfig).not.toHaveBeenCalled();
+  expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
+});
