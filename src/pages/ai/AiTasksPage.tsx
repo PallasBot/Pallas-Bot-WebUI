@@ -229,6 +229,8 @@ export default function AiTasksPage() {
   const scopeIsValid = (!botId.trim() || scopeBot != null) && (!groupId.trim() || scopeGroup != null);
   const [taskFilter, setTaskFilter] = useState<AgentTaskState>("open");
   const [offset, setOffset] = useState(0);
+  const [selectedId, setSelectedId] = useState("");
+  const backButton = useRef<HTMLButtonElement>(null);
   const [cancelTarget, setCancelTarget] = useState<AgentTaskTarget | null>(null);
   const [reminderOpen, setReminderOpen] = useState(false);
   const [reminderUserId, setReminderUserId] = useState("");
@@ -345,6 +347,14 @@ export default function AiTasksPage() {
     [displayedTasks, legacy, taskFilter],
   );
   const canGoNext = modern && offset + pageCount < total;
+  const selected = selectedId ? filteredTasks.find(item => String(item.task_id || "") === selectedId) : undefined;
+  useEffect(() => setSelectedId(""), [botId, groupId, taskFilter, offset]);
+  useEffect(() => {
+    if (selectedId && !selected && tasksQuery.isSuccess) setSelectedId("");
+  }, [selectedId, selected, tasksQuery.isSuccess]);
+  useEffect(() => {
+    if (selectedId) backButton.current?.focus();
+  }, [selectedId]);
 
   function requestCancel(item: TaskRow) {
     if (!scopeIsValid || !scopeVerified || !isOpenTask(String(item.status || ""))) return;
@@ -481,8 +491,33 @@ export default function AiTasksPage() {
           <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={tasksQuery.error}>
             {research.length ? <ResearchProgress items={research} /> : null}
             {filteredTasks.length ? (
-              <ul className="divide-y rounded-pallas-md border">
-                {filteredTasks.map((item, index) => {
+              <div className={selected ? "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}>
+                {selected ? (
+                  <nav aria-label="切换任务" className="hidden min-w-0 divide-y rounded-pallas-md border md:block">
+                    {filteredTasks.map((task, index) => (
+                      <button
+                        key={String(task.task_id || index)}
+                        type="button"
+                        disabled={!task.task_id}
+                        aria-current={task === selected ? "true" : undefined}
+                        className="block w-full p-3 text-left text-sm hover:bg-muted aria-current:bg-muted"
+                        onClick={() => setSelectedId(String(task.task_id))}
+                      >
+                        <span className="line-clamp-2 [overflow-wrap:anywhere]">{taskPayloadSummary(task)}</span>
+                        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{taskStatusLabel(task.status)} · {String(task.task_id || "无 ID")}</span>
+                      </button>
+                    ))}
+                  </nav>
+                ) : null}
+                <div className="min-w-0 rounded-pallas-md border [overflow-wrap:anywhere]" role={selected ? "region" : undefined} aria-label={selected ? "任务详情" : undefined}>
+                  {selected ? (
+                    <div className="flex items-center justify-between gap-2 border-b p-3">
+                      <h3 className="text-sm font-medium">任务详情</h3>
+                      <button ref={backButton} type="button" className="p-1 text-sm underline" onClick={() => setSelectedId("")}>返回列表</button>
+                    </div>
+                  ) : null}
+              <ul className="divide-y">
+                {(selected ? [selected] : filteredTasks).map((item, index) => {
                   const status = String(item.status || "");
                   const summary = taskPayloadSummary(item);
                   const owner = taskCancelTarget(item);
@@ -499,7 +534,7 @@ export default function AiTasksPage() {
                   return (
                     <li
                       key={taskId || `${item.name || "task"}-${index}`}
-                      className="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3 sm:px-3"
+                      className={`flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:px-3 ${selected ? "" : "lg:flex-row lg:items-center lg:justify-between lg:gap-3"}`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -531,18 +566,22 @@ export default function AiTasksPage() {
                             </span>
                           ) : null}
                         </div>
+                        {selected ? <p className="mt-2 text-xs text-muted-foreground">任务 ID：{taskId}</p> : null}
                         {status === "failed" && error ? (
                           <div className="mt-2 rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
-                            <TaskDetail label="失败原因" text={error} />
+                            {selected ? <p className="whitespace-pre-wrap">失败原因：{error}</p> : <TaskDetail label="失败原因" text={error} />}
                           </div>
                         ) : null}
                         {artifacts.length ? (
                           <div className="mt-2 rounded-pallas-md border bg-pallas-muted/20 px-2.5 py-2 text-xs [overflow-wrap:anywhere]">
-                            <TaskDetail label="执行结果" text={artifacts.join("\n\n")} />
+                            {selected ? <p className="whitespace-pre-wrap">执行结果：{artifacts.join("\n\n")}</p> : <TaskDetail label="执行结果" text={artifacts.join("\n\n")} />}
                           </div>
                         ) : null}
                       </div>
                       <div className="flex shrink-0 flex-wrap gap-1">
+                        {!selected && taskId ? (
+                          <Button size="sm" variant="ghost" aria-label={`查看详情：${summary}`} onClick={() => setSelectedId(taskId)}>详情</Button>
+                        ) : null}
                         {taskId ? (
                           <Button
                             size="sm"
@@ -586,6 +625,8 @@ export default function AiTasksPage() {
                   );
                 })}
               </ul>
+                </div>
+              </div>
             ) : research.length ? null : (
               <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
                 {!scopeIsValid

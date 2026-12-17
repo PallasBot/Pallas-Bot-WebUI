@@ -136,6 +136,25 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
   expect(within(scheduleRow!).queryByText(/其他任务类型/)).toBeNull();
 });
 
+it("switches task details and returns to the same list", async () => {
+  const items = ["查公告", "查天气"].map(text => ({
+    task_id: text, name: "reminder", payload: { text }, status: "pending",
+    bot_id: 10001, group_id: 20002, user_id: 20003,
+  }));
+  api.fetchAgentTasks.mockResolvedValue({
+    items, count: 2, total: 2, scope: { bot_id: null, group_id: null }, open_tasks: 2, task_count: 2,
+  });
+  renderPage("/ai/tasks");
+  await userEvent.click(await screen.findByRole("button", { name: "查看详情：查公告" }));
+  const panel = screen.getByRole("region", { name: "任务详情" });
+  expect(within(panel).getByText("查公告")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /查天气/ }));
+  expect(within(panel).getByText("查天气")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
+  expect(screen.queryByRole("region", { name: "任务详情" })).toBeNull();
+  expect(screen.getAllByRole("button", { name: /查看详情/ })).toHaveLength(2);
+});
+
 it("shows background research progress only for the verified scope", async () => {
   const row = {task_id: "a", bot_id: 10001, group_id: 0, user_id: 20001, statuses: ["empty", "timeout", "pending"]};
   api.fetchAgentTasks.mockResolvedValue({
