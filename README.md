@@ -1,113 +1,158 @@
+<div align="center">
+
+<img src="public/assets/brand-avatar.png" width="88" alt="Pallas-Bot">
+
 # Pallas-Bot-WebUI
 
-面向 [**Pallas-Bot**](https://github.com/PallasBot/Pallas-Bot) 的独立 Web 控制台前端：React 18、TypeScript、Vite、react-router-dom、TanStack Query。构建产物由主仓插件 **`pb_webui`** 挂载，浏览器访问路径与 API 前缀均以 **`/pallas/`** 为基址。
+**帕拉斯（牛牛）的网页控制台**
 
-历史 Vue 实现见分支 [`archive/vue`](https://github.com/PallasBot/Pallas-Bot-WebUI/tree/archive/vue)。
+在浏览器中管理 Bot 账号、插件、配置、数据与 AI 工作区。
 
-## 与主仓的关系
+[使用文档](https://PallasBot.github.io/Pallas-Bot-Docs/guide/web-console) ·
+[Bot 本体](https://github.com/PallasBot/Pallas-Bot) ·
+[下载发布版本](https://github.com/PallasBot/Pallas-Bot-WebUI/releases)
 
-| 项目 | 说明 |
+</div>
+
+本仓库是 Pallas-Bot 的独立前端项目，由主仓的 `pb_webui` 插件提供静态托管与后端 API，不需要单独部署前端服务。
+
+## 功能一览
+
+| 模块 | 能做什么 |
 | --- | --- |
-| **本仓库** | 前端源码与发版产物（如 `dist.zip`） |
-| **Pallas-Bot** | NoneBot2 运行时、`/pallas/api` 与静态资源托管（插件包名 `pb_webui`） |
-| **典型访问** | `http://<主机>:<端口>/pallas/`（端口见主仓 `config/pallas.toml` 中 `[bootstrap] port`，默认多为 `8088`） |
-| **运行产物目录** | 默认 `data/pb_webui/public-react/`（`pallas_webui_frontend=react`） |
+| 运行与观测 | 仪表盘、消息与插件统计、群活跃趋势、实时日志与报错 |
+| 接入与社交 | 管理 Bot 实例、协议连接、好友与群聊 |
+| 插件与配置 | 插件商店、安装与更新、按实例启停、插件配置与命令权限 |
+| 数据管理 | 数据库浏览、群与好友配置、文件管理、备份与恢复、统计与语料 |
+| AI 工作区 | 模型和提供方、任务编排、人格与对话策略、工具、知识库、调用限额；表达学习、群黑话、记忆、表情标注、会话与用量统计 |
+| 运维设置 | 媒体服务、更新与镜像源、控制台安全与外观偏好 |
 
-文档入口：[网页控制台](https://PallasBot.github.io/Pallas-Bot-Docs/guide/web-console)、[快速开始](https://PallasBot.github.io/Pallas-Bot-Docs/guide/quickstart)、[FAQ](https://PallasBot.github.io/Pallas-Bot-Docs/deploy/faq)。
+支持深浅色、强调色、纯色或毛玻璃面板以及窄屏布局。实际可用的功能取决于 Bot 版本、已安装插件与外部服务。
 
-## 控制台预览
+## 界面预览
 
-以下界面使用脱敏演示数据：仪表盘汇总 Bot 状态、消息收发、插件与社区统计；插件商店展示官方扩展的实际图标、GitHub、版本与安装动作。
+以下截图取自当前开发分支的真实前端，使用黑白纯色主题和模拟数据；不含真实账号、群号、密钥或聊天记录。
 
-![仪表盘](docs/assets/console-dashboard.png)
+**仪表盘**
 
-![插件商店](docs/assets/console-plugin-store.png)
+![仪表盘：Bot 在线状态、消息统计和运行信息](docs/assets/console-dashboard.png)
 
-## 仓库结构（简要）
+| 数据看板 | 插件商店 |
+| :---: | :---: |
+| ![数据看板](docs/assets/console-charts.png) | ![插件商店](docs/assets/console-plugin-store.png) |
 
-```
-src/
-  api/           # HTTP 封装与 OpenAPI 生成类型
-  components/    # 可复用组件（含 ui/ shadcn）
-  layout/        # 控制台壳层
-  pages/         # 功能页面
-  styles/        # 全局与控制台样式
-  config/        # 导航与配置段元数据
-scripts/         # OpenAPI 同步、版本写入等
-docs/            # 控件约定等
-```
+**AI 工作区 · 模型与提供方**
 
-## 环境要求
+![AI 配置：模型与提供方](docs/assets/console-ai-config.png)
 
-- **Node.js**：建议 **20 LTS** 或更新
-- **包管理器**：npm
+<details>
+<summary>手机端预览</summary>
+
+<img src="docs/assets/console-mobile.png" width="360" alt="手机端数据看板">
+
+</details>
+
+## 使用控制台
+
+1. 按 [快速开始](https://PallasBot.github.io/Pallas-Bot-Docs/guide/quickstart) 部署并启动 Pallas-Bot。
+2. 打开 `http://127.0.0.1:8088/pallas/`；远程访问时替换为 Bot 所在主机地址。端口对应主仓 `config/pallas.toml` 中的 `[bootstrap] port`。
+3. 输入 Bot 启动日志中的初始控制台密钥，并按指引设置自己的密钥。
+4. 接入协议端、连接 Bot 账号，开始管理插件与各项配置。
+
+WebUI 由 Bot 自动获取和挂载，日常使用者无需安装 Node.js。更新时优先使用控制台的「更新」页面或 Bot 的配套发布版本。
+
+**兼容性：** 当前 WebUI v0.9.37 需要 Bot v4.5.0（或包含同等兼容提交的版本）。`release-manifest.json` 声明最低 Bot 提交，发布说明会列明要求。请先确认后端兼容性，不要仅升级控制台。
+
+如需配置远程访问，请使用强密钥并通过 HTTPS 反向代理，不要将未保护的控制台直接暴露到公网。
 
 ## 本地开发
 
-1. 先启动 **Pallas-Bot**，保证本机可访问其 HTTP（默认 `http://127.0.0.1:8088`）。
-2. 在本仓库根目录：
+技术栈：**React 19 · TypeScript · Vite · React Router · TanStack Query · shadcn/ui · Tailwind CSS**
+
+建议使用 Node.js 20 LTS 或更新版本。先启动本地 Pallas-Bot（默认 HTTP 端口 8088），再运行：
 
 ```bash
-npm install
+git clone https://github.com/PallasBot/Pallas-Bot-WebUI.git
+cd Pallas-Bot-WebUI
+npm ci
 npm run dev
 ```
 
-Vite 默认开发端口为 **5173**，并将 **`/pallas/api`** 代理到后端（见 `vite.config.ts`）。后端端口非 `8088` 时：
+打开 `http://localhost:5173/pallas/`。Vite 会代理 `/pallas/api` 至 Bot 后端。端口不同时，可在环境变量中指定代理目标，例如：
 
 ```bash
-VITE_PROXY_TARGET=http://127.0.0.1:<port> npm run dev
+VITE_PROXY_TARGET=http://127.0.0.1:9000 npm run dev
 ```
 
-控制台 OpenAPI 类型（同级需有 [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot)）：
+PowerShell：
 
-```bash
-npm run sync:console-openapi-types
+```powershell
+$env:VITE_PROXY_TARGET = "http://127.0.0.1:9000"
+npm run dev
 ```
 
-路径可用 `PALLAS_BOT_ROOT`。Bot 侧改 API 后优先在主仓跑 `uv run python tools/sync_console_openapi.py`。
+常用命令：
 
-## 构建与集成
+| 命令 | 说明 |
+| --- | --- |
+| `npm run test:smoke` | 运行 Vitest 测试 |
+| `npm run build` | TypeScript 类型检查、Vite 生产构建、写入版本清单 |
+| `npm run preview` | 本地预览生产构建 |
+| `npm run sync:console-openapi-types` | 从主仓 OpenAPI 更新前端接口类型 |
+| `npm run check:console-openapi-types` | 校验生成类型与 API 契约 |
+
+OpenAPI 同步默认寻找同级 Pallas-Bot 仓库，也可通过 `PALLAS_BOT_ROOT` 指定路径。Bot 接口有变更时，先在 Bot 主仓同步 `openspec`，再更新前端类型。见 [WebUI 开发文档](https://PallasBot.github.io/Pallas-Bot-Docs/developer/webui)。
+
+## 构建与部署
 
 ```bash
 npm run build
 ```
 
-类型检查（`tsc -b`）+ Vite 打包，并写入 `dist/console-version.json`。
+构建结果位于 `dist/`，由主仓 `pb_webui` 托管：
 
-将 **`dist/`** 同步到主仓 **`data/pb_webui/public-react/`**，或将本仓 Release 的 `dist.zip`（zip 根为构建产物内容）解压到 `data/pb_webui/public-react/`。Bot Release 附带的 zip 以 `public-react/` 为根，可解压到 `data/pb_webui/`。更新静态资源后需**重启** Pallas-Bot。
-
-### 界面字体 MiSans
-
-控制台优先用 MiSans，代码、日志等仍用等宽字。安装了 MiSans 的客户端会直接使用本机字体；需要让未安装字体的手机也显示一致时，可在构建前放置 [小米官方下载](https://hyperos.mi.com/font/zh/download/) 的未修改可变字体和原许可文件：
-
-- 将压缩包中的原版 `MiSansVF.ttf` 放到 `public/fonts/misans/MiSans-VF.ttf`；若取得小米原版可变 WOFF2，则优先用 `public/fonts/misans/MiSans-VF.woff2`。
-- `public/fonts/misans/LICENSE.pdf`，保留字体包自带的官方许可协议。
-
-字体文件和协议不提交到源码仓库。构建后从控制台自身域名加载；未配置时直接回退，不访问第三方字体服务。请保留 [MiSans 官方许可协议](https://hyperos.mi.com/font-download/MiSans%E5%AD%97%E4%BD%93%E7%9F%A5%E8%AF%86%E4%BA%A7%E6%9D%83%E8%AE%B8%E5%8F%AF%E5%8D%8F%E8%AE%AE.pdf) 及版权声明。
-
-## 与后端的约定
-
-| 项 | 值 |
+| 来源 | 放置位置 |
 | --- | --- |
-| 应用 `base` / 路由前缀 | `/pallas/` |
-| 控制台 API | `/pallas/api`（开发时由 Vite 代理） |
-| 写操作鉴权 | 主仓可配置 `PALLAS_WEBUI_API_TOKEN` |
-| 健康检查 | `GET /pallas/api/health` |
+| 本仓 `dist/` 或 WebUI Release 的 `dist.zip` 中的内容 | Bot 根目录下的 `data/pb_webui/public-react/` |
+| Bot Release 附带、以 `public-react/` 为根的前端包 | Bot 根目录下的 `data/pb_webui/` |
 
-控件约定见 [docs/ui-conventions.md](./docs/ui-conventions.md)。
+最终应存在 `data/pb_webui/public-react/index.html`。手动更新静态资源后重启 Bot。
 
-## 发版
+应用基址为 `/pallas/`，API 前缀为 `/pallas/api`，健康检查为 `GET /pallas/api/health`。
 
-推送 **`v*`** tag，或合并进 `main` 的 PR（默认 patch；标签 `bump:minor` / `bump:major` 可改递增）时，Actions 构建并上传 **`dist.zip`**。
+### 字体
 
-## 相关仓库
+界面优先使用 MiSans，代码与日志使用等宽字体。已安装 MiSans 的设备可直接使用本机字体；也支持构建前放置小米官方未修改的可变字体：
 
-| 仓库 | 说明 |
-| --- | --- |
-| [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot) | Bot 本体（挂载本仓构建产物） |
-| [Pallas-Bot-AI](https://github.com/PallasBot/Pallas-Bot-AI) | 媒体后端（唱歌 / TTS 等） |
-| [Pallas-Bot-Docs](https://github.com/PallasBot/Pallas-Bot-Docs) | 文档站 |
+- `public/fonts/misans/MiSans-VF.ttf`（或小米原版 `MiSans-VF.woff2`）
+- `public/fonts/misans/LICENSE.pdf`（字体包自带的许可文件）
+
+字体文件与许可不提交到源码仓库。未配置时回退系统字体，控制台不会向第三方字体服务请求字体。下载与许可见 [MiSans 官网](https://hyperos.mi.com/font/zh/download/)。
+
+## 项目结构
+
+```text
+src/
+  api/           HTTP 封装与生成的 OpenAPI 类型
+  components/    公共控件和功能组件
+  config/        导航与配置元数据
+  layout/        控制台壳层与移动端导航
+  pages/         常规页面与 AI 工作区
+  styles/        全局样式、主题与页面样式
+scripts/         构建、版本和接口同步
+docs/            控件规范和界面截图
+```
+
+贡献前阅读 [AGENTS.md](AGENTS.md) 和 [控件约定](docs/ui-conventions.md)。CI 校验测试、类型、API 契约和构建。
+
+正式版本由 GitHub Actions 发布，产出 `dist.zip`。同仓 PR 合入 `main` 或推送正式 `v*` tag 可触发发版，默认 patch 递增；PR 标签 `bump:minor`、`bump:major` 用于调整递增方式。请勿手动改版本号。历史 Vue 实现保留在 [archive/vue](https://github.com/PallasBot/Pallas-Bot-WebUI/tree/archive/vue)。
+
+## 相关项目
+
+- [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot) — Bot 本体、WebUI 后端与静态资源托管
+- [Pallas-Bot-Docs](https://github.com/PallasBot/Pallas-Bot-Docs) — 项目文档
+- [Pallas-Bot-AI](https://github.com/PallasBot/Pallas-Bot-AI) — 媒体能力后端
 
 ## 许可证
 
-以 `package.json` 中 **`license`** 字段为准（当前为 **MIT**）。
+[MIT License](LICENSE)。
