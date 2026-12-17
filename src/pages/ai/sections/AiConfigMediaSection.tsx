@@ -20,6 +20,9 @@ import {
   Unplug,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
+import { isAxiosError } from "axios";
+import { alignMediaToken, fetchMediaReadiness } from "@/api/mediaReadinessApi";
+import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
 import {
   fetchAiExtensionConfig, fetchAiInstallStatus, fetchAiNcmStatus, fetchAiRuntimeStatus,
   fetchMediaAssetsDownloadActive, fetchMediaAssetsDownloadJob, fetchMediaAssetsStatus, fetchSingBackends, fetchSingSpeakers,
@@ -81,6 +84,39 @@ function notifyOk(message: string) {
 
 function notifyErr(message: string) {
   pushConsoleToast(message || "操作失败", "err");
+}
+
+const INSTALL_STEP_LABELS: Record<string, string> = {
+  preflight: "环境预检", clone: "获取运行时", update: "更新运行时", token: "补齐鉴权",
+  bootstrap: "准备依赖", writeback: "连接配置", verify: "运行检查", capabilities: "准备能力",
+};
+
+type InstallCapability = "sing" | "tts" | "request" | "play";
+const INSTALL_CAPABILITY_LABELS: Record<InstallCapability, string> = { sing: "唱歌", tts: "牛牛说", request: "点歌", play: "播放" };
+type CapabilityPreparation = {
+  selected: InstallCapability[];
+  required_assets: string[];
+  missing_assets: string[];
+  unknown_assets: string[];
+  extension_state: string;
+  restart_required: boolean;
+  download_allowed: boolean;
+};
+function readCapabilityPreparation(result: unknown): CapabilityPreparation | null {
+  if (!result || typeof result !== "object") return null;
+  const item = (result as Record<string, unknown>).capability_preparation;
+  if (!item || typeof item !== "object") return null;
+  const record = item as CapabilityPreparation;
+  return Array.isArray(record.selected) && Array.isArray(record.required_assets) && Array.isArray(record.missing_assets)
+    && Array.isArray(record.unknown_assets) ? record : null;
+}
+
+function installFailureText(error: InstallJobFailedError): string {
+  const preflight = error.result?.preflight;
+  const issues = Array.isArray(preflight) ? preflight
+    .filter(item => item && typeof item === "object" && item.required !== false && item.status !== "ok")
+    .map(item => `${String(item.label || "")}：${String(item.reason || "")}`) : [];
+  return [error.step ? `${INSTALL_STEP_LABELS[error.step] || error.step}：${error.message}` : error.message, ...issues, String(error.result?.output_tail || "").trim() || error.logLines.join("\n")].filter(Boolean).join("\n");
 }
 
 
@@ -187,6 +223,15 @@ export default function AiConfigMediaSection() {
     },
   });
   const installQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
+  const readinessQ = useQuery({
+    queryKey: ["media-readiness"],
+    queryFn: fetchMediaReadiness,
+    enabled: panel === "service" || (["sing", "tts", "ncm"].includes(panel) && runtimeQ.data?.health?.ok !== true),
+    retry: false,
+    refetchInterval: query => query.state.error ? false : 60_000,
+  });
+
+  const canPrepareManaged = readinessQ.data?.mode === "local" && (installQ.data?.can_clone === true || installQ.data?.is_managed === true);
 
   useEffect(() => {
     if (!awaitingRuntimeUp) return;
@@ -240,6 +285,8 @@ export default function AiConfigMediaSection() {
   const [installPercent, setInstallPercent] = useState(0);
   const [installLogLines, setInstallLogLines] = useState<string[]>([]);
   const [installFailTail, setInstallFailTail] = useState("");
+  const [installCapabilities, setInstallCapabilities] = useState<InstallCapability[]>([]);
+  const [preparedCapabilities, setPreparedCapabilities] = useState<CapabilityPreparation | null>(null);
   const [useGpu, setUseGpu] = useState(false);
   const [noStart, setNoStart] = useState(false);
   const [jobLines, setJobLines] = useState<string[]>([]);
@@ -357,6 +404,7 @@ export default function AiConfigMediaSection() {
     qc.invalidateQueries({ queryKey: ["ai-runtime"] }),
     qc.invalidateQueries({ queryKey: ["ai-install"] }),
     qc.invalidateQueries({ queryKey: ["media-assets"] }),
+    qc.invalidateQueries({ queryKey: ["media-readiness"] }),
     qc.invalidateQueries({ queryKey: ["sing-models"] }),
     qc.invalidateQueries({ queryKey: ["tts-voices"] }),
     qc.invalidateQueries({ queryKey: ["ai-ncm"] }),
@@ -467,23 +515,34 @@ export default function AiConfigMediaSection() {
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
+  const tokenAlignMut = useMutation({
+    mutationFn: alignMediaToken,
+    onSuccess: async result => {
+      notifyOk(result.restart_required ? "已补齐共享密钥；重启媒体服务后生效" : result.changed ? "已补齐共享密钥" : "共享密钥已一致");
+      await invalidate();
+    },
+    onError: e => notifyErr(axiosErrorDetail(e)),
+  });
   const installMut = useMutation({
-    mutationFn: async (action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update" | "prepare") => {
+    mutationFn: async ({ action, capabilities }: { action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update" | "prepare"; capabilities: InstallCapability[] }) => {
       const controller = new AbortController();
       jobWatchersRef.current.add(controller);
       setInstallProgress("已排队…");
       setInstallPercent(0);
       setInstallLogLines([]);
       setInstallFailTail("");
+      setPreparedCapabilities(null);
       try {
         const job = await postAiInstall({
           action: action === "prepare" ? (installQ.data?.can_clone ? "clone_and_bootstrap" : "bootstrap") : action,
           no_start: action === "prepare" ? false : noStart,
           use_gpu: useGpu,
+          prepare_media_token: canPrepareManaged && ["prepare", "bootstrap", "clone_and_bootstrap"].includes(action),
+          ...(capabilities.length ? { prepare_capabilities: capabilities } : {}),
         });
         return await waitForInstallJob(job.job_id, openAiInstallJobEventSource, (p) => {
           setInstallPercent(p.percent);
-          if (p.message) setInstallProgress(p.message);
+          if (p.step || p.message) setInstallProgress(INSTALL_STEP_LABELS[p.step || ""] || p.message);
           if (p.line != null && p.line !== "") {
             setInstallLogLines((prev) => {
               const next = [...prev, p.line as string];
@@ -495,9 +554,10 @@ export default function AiConfigMediaSection() {
         jobWatchersRef.current.delete(controller);
       }
     },
-    onSuccess: async () => {
+    onSuccess: async result => {
       if (!mountedRef.current) return;
-      notifyOk("安装任务完成");
+      notifyOk(result.message || "安装任务完成；请核对能力就绪");
+      setPreparedCapabilities(readCapabilityPreparation(result.result));
       setInstallProgress("");
       setInstallPercent(0);
       setInstallLogLines([]);
@@ -512,11 +572,11 @@ export default function AiConfigMediaSection() {
         return;
       }
       if (e instanceof InstallJobFailedError) {
-        const tail = String(e.result?.output_tail || "").trim();
-        if (tail) setInstallFailTail(tail);
-        else if (e.logLines.length) setInstallFailTail(e.logLines.join("\n"));
+        setInstallFailTail(installFailureText(e));
+        setPreparedCapabilities(readCapabilityPreparation(e.result));
         notifyErr(e.message);
       } else {
+        setInstallFailTail(axiosErrorDetail(e) || "安装失败");
         notifyErr(axiosErrorDetail(e));
       }
       setInstallProgress("");
@@ -651,7 +711,7 @@ export default function AiConfigMediaSection() {
       void waitForInstallJob(jobId, openAiInstallJobEventSource, (p) => {
         if (cancelled || watcher?.signal.aborted) return;
         setInstallPercent(p.percent);
-        if (p.message) setInstallProgress(p.message);
+        if (p.step || p.message) setInstallProgress(INSTALL_STEP_LABELS[p.step || ""] || p.message);
         if (p.line != null && p.line !== "") {
           setInstallLogLines((prev) => {
             const next = [...prev, p.line as string];
@@ -659,9 +719,10 @@ export default function AiConfigMediaSection() {
           });
         }
       }, watcher.signal)
-        .then(async () => {
+        .then(async result => {
           if (cancelled || watcher?.signal.aborted) return;
-          notifyOk("安装任务完成");
+          notifyOk(result.message || "安装任务完成；请核对能力就绪");
+          setPreparedCapabilities(readCapabilityPreparation(result.result));
           setInstallProgress("");
           setInstallPercent(0);
           await invalidate();
@@ -670,8 +731,11 @@ export default function AiConfigMediaSection() {
           if (cancelled || e instanceof InstallJobStreamCancelledError || e instanceof InstallJobStreamInterruptedError) return;
           if (!mountedRef.current) return;
           if (e instanceof InstallJobFailedError) {
+            setInstallFailTail(installFailureText(e));
+            setPreparedCapabilities(readCapabilityPreparation(e.result));
             notifyErr(e.message);
           } else {
+            setInstallFailTail(axiosErrorDetail(e) || "安装失败");
             notifyErr(axiosErrorDetail(e));
           }
           setInstallProgress("");
@@ -802,7 +866,8 @@ export default function AiConfigMediaSection() {
     onSuccess: async (r) => { if (r.ok) notifyOk("已登出"); else notifyErr(r.error || "登出失败"); await statusQ.refetch(); },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
-  const busy = saveMut.isPending || testMut.isPending || startMut.isPending || stopMut.isPending || restartMut.isPending || installMut.isPending ||
+  const installBusy = installMut.isPending || Boolean(installProgress);
+  const busy = tokenAlignMut.isPending || installBusy || saveMut.isPending || testMut.isPending || startMut.isPending || stopMut.isPending || restartMut.isPending || installMut.isPending ||
     callbackMut.isPending ||
     downloadMut.isPending || assetDlActive || deleteMut.isPending || singMut.isPending || ttsMut.isPending ||
     ttsTranslatorMut.isPending ||
@@ -1108,16 +1173,25 @@ export default function AiConfigMediaSection() {
     return null;
   }, [contentPanel, singModelsAbs, singModelsRel]);
 
-  async function installForFeature() {
+  async function confirmMediaInstall(action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update" | "prepare") {
+    const preparesToken = canPrepareManaged && ["prepare", "bootstrap", "clone_and_bootstrap"].includes(action);
+    const featureCapability: InstallCapability | undefined = panel === "sing" ? "sing" : panel === "tts" ? "tts" : panel === "ncm" ? "request" : undefined;
+    const capabilities = preparesToken && readinessQ.data?.capability_preparation_supported && (action === "prepare" || !noStart)
+      ? action === "prepare" && featureCapability ? [featureCapability] : installCapabilities : [];
     if (!(await confirm({
-      title: "安装媒体服务",
-      subtitle: `将在本机下载并安装${useGpu ? " GPU " : " CPU "}版媒体服务及依赖，完成后自动启动`,
-      warnings: ["需要联网和可用磁盘空间；首次安装可能需要几分钟"],
-      confirmLabel: "确认安装",
+      title: action === "update" ? "更新媒体服务" : "安装媒体服务",
+      subtitle: `在本机准备${useGpu ? " GPU " : " CPU "}版媒体服务及依赖${action === "prepare" || !noStart ? "，必要时启动媒体进程" : ""}`,
+      warnings: [
+        "需要联网和可用磁盘空间",
+        ...(preparesToken ? ["自动补齐本机共享密钥；已有冲突时停止，不覆盖旧密钥"] : []),
+        ...(capabilities.length ? [`准备 ${capabilities.map(value => INSTALL_CAPABILITY_LABELS[value]).join("、")} 的官方扩展与模型清单；不会自动下载权重或重启 Bot`] : ["不会自动安装 Bot 插件或重启 Bot"]),
+      ],
+      confirmLabel: action === "update" ? "确认更新" : "确认安装",
     }))) return;
-    setNoStart(false);
-    installMut.mutate("prepare");
+    if (action === "prepare") setNoStart(false);
+    installMut.mutate({ action, capabilities });
   }
+  async function installForFeature() { await confirmMediaInstall("prepare"); }
 
   const canInstallHere = !inDocker && runtimeLayout !== "remote" && (canClone || canBootstrap);
   const runtimePrompt = (
@@ -1145,6 +1219,17 @@ export default function AiConfigMediaSection() {
       helpTitle={panelMeta.label}
     />
     {panel === "service" ? (
+      <MediaReadinessPanel
+        data={readinessQ.data}
+        loading={readinessQ.isLoading}
+        refreshing={readinessQ.isFetching}
+        error={readinessQ.isError ? isAxiosError(readinessQ.error) && readinessQ.error.response?.status === 404
+          ? "同步更新 Bot 后可检查能力就绪"
+          : readinessQ.data ? "刷新失败，仍显示上次检查结果" : axiosErrorDetail(readinessQ.error) || "能力检查暂不可用" : undefined}
+        onChoose={setPanel}
+      />
+    ) : null}
+    {panel === "service" ? (
       <MediaServiceOverview
         runtime={runtimeQ.data}
         loading={runtimeQ.isPending}
@@ -1155,19 +1240,36 @@ export default function AiConfigMediaSection() {
         onChoose={setPanel}
       />
     ) : null}
-    {installMut.isPending || installFailTail ? (
+    {installBusy || installFailTail ? (
       <AiJobProgressBlock
-        label={installMut.isPending ? (installProgress || "安装中…") : "安装失败"}
+        label={installBusy ? (installProgress || "安装中…") : "安装失败"}
         percent={installPercent}
         lines={installLogLines}
-        failedTail={installMut.isPending ? undefined : installFailTail}
-        failed={!installMut.isPending && Boolean(installFailTail)}
+        failedTail={installBusy ? undefined : installFailTail}
+        failed={!installBusy && Boolean(installFailTail)}
       />
+    ) : null}
+    {preparedCapabilities ? (
+      <div className="space-y-2 rounded-lg border p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold">能力准备结果</h4>
+          <Badge variant="warn" size="compact">待核验</Badge>
+        </div>
+        <p className="text-xs text-muted-foreground">{preparedCapabilities.selected.map(value => INSTALL_CAPABILITY_LABELS[value] || value).join("、")}</p>
+        <p className="text-sm">{preparedCapabilities.restart_required ? "扩展已处理，需重启 Bot 后加载" : preparedCapabilities.extension_state === "enabled" ? "扩展已启用" : "请核对扩展的安装和启用状态"}</p>
+        {preparedCapabilities.missing_assets.length ? <p className="text-xs text-muted-foreground">待下载：{preparedCapabilities.missing_assets.join("、")}</p> : null}
+        {preparedCapabilities.unknown_assets.length ? <p className="text-xs text-muted-foreground">状态未知：{preparedCapabilities.unknown_assets.join("、")}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          {preparedCapabilities.required_assets.length ? <Button size="sm" variant="outline" onClick={() => setPanel("assets")}>媒体资产</Button> : null}
+          {preparedCapabilities.extension_state !== "enabled" ? <Button size="sm" variant="outline" asChild><Link to="/plugins">插件列表</Link></Button> : null}
+        </div>
+      </div>
     ) : null}
     {panel === "service" ? (
       <StateBlock loading={serviceLoading} error={serviceError}>
         <div className="space-y-4">
           <PluginConfigFormSection
+            id="media-install-runtime"
             title="安装与运行"
             subtitle={
               <>
@@ -1202,6 +1304,15 @@ export default function AiConfigMediaSection() {
                     );
                   })}
                 </div>
+                {canPrepareManaged && readinessQ.data?.capability_preparation_supported && (canClone || canBootstrap) && !noStart ? (
+                  <div className="space-y-1.5">
+                    <span className="text-sm font-medium">准备能力（可选）</span>
+                    <ChipSelectGroup mode="multiple" allowEmpty ariaLabel="准备能力" className="[&_button]:h-[36px] [&_button]:min-h-[36px]" value={installCapabilities}
+                      onValueChange={values => setInstallCapabilities(values as InstallCapability[])}
+                      options={Object.entries(INSTALL_CAPABILITY_LABELS).map(([value, label]) => ({ value, label, disabled: busy }))} />
+                    <p className="text-xs text-muted-foreground">准备官方扩展与模型清单，不自动下载权重</p>
+                  </div>
+                ) : null}
                 <div className="flex flex-wrap gap-2">
                   <Button
                     size="sm"
@@ -1234,7 +1345,7 @@ export default function AiConfigMediaSection() {
                       }
                       disabled={busy || !installPrimary.enabled}
                       title={installPrimary.title}
-                      onClick={() => installMut.mutate(installPrimary.action)}
+                      onClick={() => void confirmMediaInstall(installPrimary.action)}
                     >
                       {installPrimary.label}
                     </Button>
@@ -1246,7 +1357,7 @@ export default function AiConfigMediaSection() {
                       icon={Package}
                       disabled={busy || !canBootstrap}
                       title="重新安装依赖，不更新源码；适合修复依赖或切换 GPU 后使用"
-                      onClick={() => installMut.mutate("bootstrap")}
+                      onClick={() => void confirmMediaInstall("bootstrap")}
                     >
                       仅重装依赖
                     </Button>
@@ -1261,6 +1372,7 @@ export default function AiConfigMediaSection() {
           </PluginConfigFormSection>
 
           <PluginConfigFormSection
+            id="media-callback-runtime"
             title="回调（AI → Bot）"
             subtitle="媒体完成后回调 Bot，端口需与 Bot 一致（默认 8088）"
             bodyClassName="!grid-cols-1 gap-3"
@@ -1374,6 +1486,7 @@ export default function AiConfigMediaSection() {
           </PluginConfigFormSection>
 
           <PluginConfigFormSection
+            id="media-connect-runtime"
             title="连接"
             subtitle={
               localInstallUi
@@ -1406,6 +1519,17 @@ export default function AiConfigMediaSection() {
             <div className="flex flex-wrap gap-2">
               <Button size="sm" icon={Save} disabled={busy} onClick={() => { void saveMut.mutateAsync(); }}>保存连接配置</Button>
               <Button size="sm" variant="outline" icon={Unplug} disabled={busy} onClick={() => { void testMut.mutateAsync(); }}>测试连通</Button>
+              {readinessQ.data?.mode === "local" && installQ.data?.is_managed === true ? (
+                <Button size="sm" variant="outline" icon={ShieldCheck}
+                  disabled={busy || bearerToken.trim() !== (aiCfgQ.data?.token || "").trim()}
+                  onClick={() => void (async () => {
+                    if (await confirm({
+                      title: "补齐共享密钥",
+                      subtitle: "只填补本机缺失的密钥，已有冲突时停止；重启媒体服务后生效",
+                      confirmLabel: "确认补齐",
+                    })) tokenAlignMut.mutate();
+                  })()}>补齐密钥</Button>
+              ) : null}
             </div>
           </PluginConfigFormSection>
         </div>

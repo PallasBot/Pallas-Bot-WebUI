@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
@@ -37,6 +37,10 @@ vi.mock("@/api/consoleApi", async (importOriginal) => ({
 }));
 
 vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
+vi.mock("@/api/mediaReadinessApi", () => ({
+  fetchMediaReadiness: vi.fn(async () => ({ mode: "local", capability_preparation_supported: true, capabilities: [], preflight: [] })),
+  alignMediaToken: vi.fn(),
+}));
 
 function ChromeSlot() {
   return <div>{useAiConfigChromeSlots().middle}</div>;
@@ -97,8 +101,17 @@ it.each([
     expect(api.install).not.toHaveBeenCalled();
     await user.click(await screen.findByRole("button", { name: "确认安装" }));
   } else {
+    if (_name === "media") {
+      const chooser = await screen.findByRole("group", { name: "准备能力" });
+      await user.click(within(chooser).getByRole("button", { name: "唱歌" }));
+    }
     await user.click(await screen.findByRole("button", { name: "下载并安装" }));
+    if (_name === "media") {
+      expect(api.install).not.toHaveBeenCalled();
+      await user.click(await screen.findByRole("button", { name: "确认安装" }));
+    }
   }
+  if (_name === "media" || _name === "sing") await waitFor(() => expect(api.install).toHaveBeenCalledWith(expect.objectContaining({ prepare_media_token: true, prepare_capabilities: ["sing"] })));
   await waitFor(() => expect(api.open).toHaveBeenCalledWith("ai-install-job"));
   expect(getActiveJob("ai-install")?.jobId).toBe("ai-install-job");
 

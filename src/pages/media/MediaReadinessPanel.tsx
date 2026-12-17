@@ -1,0 +1,110 @@
+import { ChevronRight, Download, ShieldCheck, type LucideIcon, Music2, AudioLines, Play, Cloud } from "lucide-react";
+import type { MediaReadiness, ReadinessCheck } from "@/api/mediaReadinessApi";
+import { Link } from "react-router-dom";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
+import type { MediaPanelId } from "@/config/mediaPanels";
+
+const STATE: Record<string, { label: string; variant: BadgeProps["variant"] }> = {
+  ready: { label: "可用", variant: "success" },
+  missing: { label: "待配置", variant: "warn" },
+  stopped: { label: "未运行", variant: "secondary" },
+  error: { label: "异常", variant: "danger" },
+  unknown: { label: "待确认", variant: "secondary" },
+};
+const CHECK: Record<string, { label: string; variant: BadgeProps["variant"] }> = {
+  ok: { label: "正常", variant: "success" },
+  missing: { label: "缺少", variant: "warn" },
+  failed: { label: "异常", variant: "danger" },
+  unknown: { label: "未知", variant: "secondary" },
+};
+const ICONS: Record<string, LucideIcon> = { sing: Music2, tts: AudioLines, request: Cloud, play: Play };
+const ACTIONS: Record<string, { label: string; panel?: MediaPanelId; anchor?: string; route?: string }> = {
+  install_runtime: { label: "安装与运行", anchor: "media-install-runtime" },
+  start_runtime: { label: "启动服务", anchor: "media-install-runtime" },
+  configure_runtime: { label: "运行设置", anchor: "media-install-runtime" },
+  connect_runtime: { label: "连接设置", anchor: "media-connect-runtime" },
+  configure_token: { label: "连接设置", anchor: "media-connect-runtime" },
+  align_callback: { label: "回调设置", anchor: "media-callback-runtime" },
+  install_extension: { label: "插件商店", route: "/plugin-store" },
+  download_assets: { label: "媒体资产", panel: "assets" },
+  enable_sing: { label: "唱歌设置", panel: "sing" },
+  enable_tts: { label: "语音设置", panel: "tts" },
+  login_ncm: { label: "点歌设置", panel: "ncm" },
+};
+
+function CheckRows({ checks, onChoose }: { checks: ReadinessCheck[]; onChoose: (panel: MediaPanelId) => void }) {
+  return <ul className="divide-y text-sm">
+    {checks.map(check => {
+      const state = CHECK[check.status] || CHECK.unknown;
+      const action = check.action ? ACTIONS[check.action] : undefined;
+      return <li key={check.id} className="flex min-w-0 items-start justify-between gap-2 py-2.5">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-medium">{check.label}</span>
+            <Badge variant={state.variant} size="compact">{state.label}</Badge>
+          </div>
+          <p className="break-words text-xs text-muted-foreground">{check.reason}</p>
+        </div>
+        {action && check.status !== "ok" ? action.panel ? (
+          <Button size="sm" variant="outline" onClick={() => onChoose(action.panel!)}>{action.label}</Button>
+        ) : action.route ? (
+          <Button size="sm" variant="outline" asChild><Link to={action.route}>{action.label}</Link></Button>
+        ) : action.anchor ? (
+          <Button size="sm" variant="outline" asChild><a href={`#${action.anchor}`}>{action.label}</a></Button>
+        ) : null : null}
+      </li>;
+    })}
+  </ul>;
+}
+
+export default function MediaReadinessPanel({ data, loading, error, refreshing, onChoose }: {
+  data?: MediaReadiness; loading: boolean; error?: string; refreshing?: boolean;
+  onChoose: (panel: MediaPanelId) => void;
+}) {
+  return <Card aria-label="能力就绪">
+    <CardContent className="space-y-2 p-3 sm:p-4">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden />能力就绪</h4>
+        {data ? <span className="text-xs text-muted-foreground">{refreshing ? "检查中…" : data.mode === "connect" ? "连接已有服务" : "本机托管"}</span> : null}
+      </div>
+      {error ? <p className="text-xs text-muted-foreground" role="status">{error}</p> : null}
+      {loading && !data ? <ConsoleBlockSkeleton lines={3} label="检查能力中" /> : null}
+      {data ? <>
+        <div className="divide-y">
+          {data.capabilities.map(cap => {
+            const Icon = ICONS[cap.id] || ShieldCheck;
+            const state = STATE[cap.state] || STATE.unknown;
+            const outstanding = cap.checks.filter(check => check.required && check.status !== "ok").length;
+            return <details key={cap.id} className="group">
+              <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+                <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className="min-w-0 flex-1 font-medium">{cap.label}</span>
+                {outstanding > 0 ? <span className="text-xs text-muted-foreground">{outstanding} 项待确认</span> : null}
+                <Badge variant={state.variant} size="compact">{state.label}</Badge>
+                <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+              </summary>
+              <CheckRows checks={[...cap.checks].sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok"))} onChoose={onChoose} />
+            </details>;
+          })}
+          <details className="group">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              环境预检 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+            </summary>
+            <CheckRows checks={data.preflight} onChoose={onChoose} />
+          </details>
+        </div>
+        {data.mode === "connect" ? <div className="space-y-2 border-t pt-2.5">
+          <p className="text-xs text-muted-foreground">Docker 媒体编排目前支持 Linux/amd64 + NVIDIA GPU，需要兼容的 Bot 镜像</p>
+          <div className="console-control-row console-control-row--compact flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" asChild><a href="https://raw.githubusercontent.com/PallasBot/Pallas-Bot/dev/docker-compose.media.yml" target="_blank" rel="noreferrer"><Download className="size-4" aria-hidden />编排模板</a></Button>
+            <Button size="sm" variant="outline" asChild><a href="https://raw.githubusercontent.com/PallasBot/Pallas-Bot/dev/config/compose.media.env.example" target="_blank" rel="noreferrer"><Download className="size-4" aria-hidden />环境示例</a></Button>
+            <Button size="sm" variant="ghost" asChild><a href="https://github.com/PallasBot/Pallas-Bot/blob/dev/docs/maintainer/deploy/docker.md" target="_blank" rel="noreferrer">部署说明</a></Button>
+          </div>
+        </div> : null}
+      </> : null}
+    </CardContent>
+  </Card>;
+}

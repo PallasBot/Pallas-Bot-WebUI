@@ -344,6 +344,7 @@ export type AiInstallStatus = {
   layout?: string;
   bootstrap_ready?: boolean;
   deployment?: string;
+  is_managed?: boolean;
   can_clone?: boolean;
   can_bootstrap?: boolean;
   can_update?: boolean;
@@ -1166,6 +1167,8 @@ export async function postAiInstall(body: {
   remote_only?: boolean;
   with_media?: boolean;
   use_gpu?: boolean;
+  prepare_media_token?: boolean;
+  prepare_capabilities?: Array<"sing" | "tts" | "request" | "play">;
 }): Promise<{ job_id: string; action?: string }> {
   const { data: res } = await http.post("/ai-extension/install", body, { timeout: 60_000 });
   return envelopeData(res) || res;

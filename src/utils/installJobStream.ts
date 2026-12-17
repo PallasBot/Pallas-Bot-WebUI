@@ -6,12 +6,14 @@ export type InstallJobProgress = {
   percent: number;
   message: string;
   phase: string;
+  step?: string;
   line?: string;
 };
 
 export type InstallJobCompletePayload = {
   type?: string;
   phase?: string;
+  step?: string;
   message?: string;
   error?: string;
   progress_percent?: number;
@@ -30,16 +32,19 @@ export type InstallJobCompletePayload = {
 export class InstallJobFailedError extends Error {
   result: InstallJobCompletePayload["result"];
   logLines: string[];
+  step?: string;
 
   constructor(
     message: string,
     result: InstallJobCompletePayload["result"] = null,
     logLines: string[] = [],
+    step?: string,
   ) {
     super(message);
     this.name = "InstallJobFailedError";
     this.result = result;
     this.logLines = logLines;
+    this.step = step;
   }
 }
 
@@ -109,6 +114,7 @@ export function waitForInstallJob(
             percent: Math.max(0, Math.min(100, Number(payload.progress_percent) || 0)),
             message: payload.message || "",
             phase: payload.phase || "running",
+            ...(payload.step ? { step: payload.step } : {}),
             line: typeof payload.line === "string" ? payload.line : undefined,
           });
         }
@@ -120,6 +126,7 @@ export function waitForInstallJob(
                 payload.error || payload.message || "安装失败",
                 payload.result,
                 Array.isArray(payload.log_lines) ? payload.log_lines.map(String) : [],
+                payload.step,
               ),
             );
             return;

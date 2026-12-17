@@ -4852,6 +4852,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/ai-extension/readiness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ai Extension Readiness */
+        get: operations["_ai_extension_readiness_pallas_api_ai_extension_readiness_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/ai-extension/install/status": {
         parameters: {
             query?: never;
@@ -4931,6 +4948,23 @@ export interface paths {
         get: operations["_ai_extension_install_job_stream_pallas_api_ai_extension_install_jobs__job_id__stream_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/ai-extension/runtime/token/align": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Extension Token Align */
+        post: operations["_ai_extension_token_align_pallas_api_ai_extension_runtime_token_align_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6539,6 +6573,61 @@ export interface components {
             /** Log Sources */
             log_sources?: string[];
         };
+        /** MediaCapabilityReadiness */
+        MediaCapabilityReadiness: {
+            /**
+             * Id
+             * @enum {string}
+             */
+            id: "sing" | "tts" | "request" | "play";
+            /** Label */
+            label: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "ready" | "missing" | "stopped" | "error" | "unknown";
+            /** Checks */
+            checks: components["schemas"]["MediaReadinessCheck"][];
+        };
+        /** MediaReadinessCheck */
+        MediaReadinessCheck: {
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "missing" | "failed" | "unknown";
+            /** Reason */
+            reason: string;
+            /**
+             * Required
+             * @default true
+             */
+            required: boolean;
+            /** Action */
+            action?: string | null;
+        };
+        /** MediaReadinessData */
+        MediaReadinessData: {
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "local" | "connect";
+            /**
+             * Capability Preparation Supported
+             * @default true
+             */
+            capability_preparation_supported: boolean;
+            /** Capabilities */
+            capabilities: components["schemas"]["MediaCapabilityReadiness"][];
+            /** Preflight */
+            preflight: components["schemas"]["MediaReadinessCheck"][];
+        };
         /** MediaTaskListData */
         MediaTaskListData: {
             /** Scope */
@@ -6625,6 +6714,15 @@ export interface components {
             detail?: string | null;
             /** Status */
             status?: string | null;
+        };
+        /** MediaTokenSyncResult */
+        MediaTokenSyncResult: {
+            /** Changed */
+            changed: boolean;
+            /** Generated */
+            generated: boolean;
+            /** Restart Required */
+            restart_required: boolean;
         };
         /** MessageLengthDistribution */
         MessageLengthDistribution: {
@@ -7523,6 +7621,13 @@ export interface components {
              * @default false
              */
             use_gpu: boolean;
+            /**
+             * Prepare Media Token
+             * @default false
+             */
+            prepare_media_token: boolean;
+            /** Prepare Capabilities */
+            prepare_capabilities?: ("sing" | "tts" | "request" | "play")[];
         };
         /** _AiNcmSendSmsBody */
         _AiNcmSendSmsBody: {
@@ -7687,6 +7792,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[MediaReadinessData] */
+        _ApiOkResponse_MediaReadinessData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["MediaReadinessData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[MediaTaskListData] */
         _ApiOkResponse_MediaTaskListData_: {
             /**
@@ -7708,6 +7825,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["MediaTaskRow"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[MediaTokenSyncResult] */
+        _ApiOkResponse_MediaTokenSyncResult_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["MediaTokenSyncResult"];
             /** Error */
             error?: null;
         };
@@ -22664,6 +22793,40 @@ export interface operations {
             };
         };
     };
+    _ai_extension_readiness_pallas_api_ai_extension_readiness_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_MediaReadinessData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     _ai_extension_install_status_pallas_api_ai_extension_install_status_get: {
         parameters: {
             query?: {
@@ -22829,6 +22992,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_token_align_pallas_api_ai_extension_runtime_token_align_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_MediaTokenSyncResult_"];
                 };
             };
             /** @description Validation Error */

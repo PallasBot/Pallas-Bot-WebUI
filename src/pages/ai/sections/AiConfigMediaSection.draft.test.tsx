@@ -120,6 +120,8 @@ beforeEach(() => {
   api.fetchAiInstallJobActive.mockResolvedValue(null);
 });
 
+vi.mock("@/api/mediaReadinessApi", () => ({ fetchMediaReadiness: vi.fn(async () => ({ mode: "local", capabilities: [], preflight: [] })), alignMediaToken: vi.fn() }));
+
 afterEach(cleanup);
 
 it("confirms switching away from a dirty sing audio mapping and preserves it on cancel", async () => {
@@ -131,9 +133,9 @@ it("confirms switching away from a dirty sing audio mapping and preserves it on 
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(field.value).toBe('{"speaker-a":"draft.wav"}');
 
-  const tabs = within(await screen.findByRole("tablist", { name: "媒体配置分区" }));
-  expect(tabs.getAllByRole("tab")).toHaveLength(6);
-  await user.click(tabs.getByRole("tab", { name: "画画" }));
+  const sections = within(await screen.findByRole("navigation", { name: "媒体配置分区" }));
+  expect(sections.getAllByRole("link")).toHaveLength(6);
+  await user.click(sections.getByRole("link", { name: "画画" }));
 
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
   expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
