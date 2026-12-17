@@ -242,7 +242,7 @@ export default function AiHistoryPage() {
 
   const clearMut = useMutation({
     mutationFn: (session: LlmHistorySessionSummary) => {
-      if (!session.bot_id) {
+      if (!session.bot_id || !session.user_id) {
         throw new Error("请先选择会话");
       }
       return postLlmHistorySessionClear({
@@ -370,7 +370,7 @@ export default function AiHistoryPage() {
     if (
       !(await confirm({
         title: "清空会话上下文",
-        subtitle: "确定清空当前会话上下文？",
+        subtitle: `清空 Bot ${selected.bot_id} · ${selected.group_id ? `群 ${selected.group_id}` : "私聊"} · 用户 ${selected.user_id} 的上下文，无法撤销`,
         confirmLabel: "清空",
       }))
     )
@@ -670,6 +670,7 @@ export default function AiHistoryPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-3">
+            <p className="text-xs text-muted-foreground">规则保存范围：{patternEditor.scope_group_id ? `群 ${patternEditor.scope_group_id}` : "全局"}</p>
             <div className="grid gap-2 sm:grid-cols-2">
               <label className="grid gap-1 text-xs text-muted-foreground">
                 规则 ID（英文短名）
