@@ -4,14 +4,16 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import StickerLabelGallery from "./StickerLabelGallery";
+import AiStickerLabelsPage from "./AiStickerLabelsPage";
+import { MemoryRouter } from "react-router-dom";
 
-const api = vi.hoisted(() => ({ items: vi.fn(), preview: vi.fn(), manage: vi.fn() }));
+const api = vi.hoisted(() => ({ items: vi.fn(), preview: vi.fn(), manage: vi.fn(), overview: vi.fn() }));
 vi.mock("@/api/stickerLabels", () => ({
   fetchStickerLabelItems: api.items,
   fetchStickerLabelPreview: api.preview,
 }));
 
-vi.mock("@/api/console", () => ({ postLlmStickerLabelManage: api.manage }));
+vi.mock("@/api/console", () => ({ postLlmStickerLabelManage: api.manage, fetchLlmStickerLabelOverview: api.overview }));
 
 const item = {
   content_hash: "a".repeat(64), kind: "sticker", description: "表示赞同", confidence: 0.78,
@@ -20,6 +22,7 @@ const item = {
 
 beforeEach(() => {
   api.items.mockReset();
+  api.overview.mockReset().mockResolvedValue(null);
   api.preview.mockReset();
   api.manage.mockReset().mockResolvedValue({ cleared: true });
   api.items.mockResolvedValue({ items: [item], has_more: true });
@@ -55,8 +58,8 @@ it("sends only supported filters and resets pagination when searching", async ()
   const review = within(filters).getByRole("tab", { name: "待复核" });
   await user.click(review);
   expect(review.getAttribute("aria-selected")).toBe("true");
-  await user.type(screen.getByRole("textbox", { name: "搜索表情标签" }), "赞同");
-  await user.click(screen.getByRole("button", { name: "搜索" }));
+  await user.type(screen.getByRole("searchbox", { name: "搜索表情标签" }), "赞同");
+  expect(screen.queryByRole("button", { name: "搜索" })).toBeNull();
   await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
     { status: "review", q: "赞同", limit: 12, offset: 0 }, expect.anything(),
   ));
@@ -87,8 +90,10 @@ it("supports keyboard operation of the shared compact filter tabs", async () => 
   ));
 });
 
-it("refreshes the gallery independently and returns to a valid page when the last page is gone", async () => {
-  const user = setup();
+it("refreshes both the gallery and overview through the single page action", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={client}><MemoryRouter><AiStickerLabelsPage /></MemoryRouter></QueryClientProvider>);
   api.items.mockImplementation(async ({ offset }: {offset: number}) => ({
     items: offset === 0 ? [item] : [], has_more: offset === 0,
   }));
@@ -97,7 +102,12 @@ it("refreshes the gallery independently and returns to a valid page when the las
     {status: "sticker", q: "", limit: 12, offset: 12}, expect.anything(),
   ));
   expect(await screen.findByRole("button", {name: "查看标签：表示赞同"})).toBeTruthy();
-  await user.click(screen.getByRole("button", {name: "刷新图库"}));
+  expect(screen.queryByRole("button", {name: "刷新图库"})).toBeNull();
+  const galleryCount = api.items.mock.calls.length;
+  const overviewCount = api.overview.mock.calls.length;
+  await user.click(screen.getByRole("button", {name: "刷新"}));
+  await waitFor(() => expect(api.items.mock.calls.length).toBeGreaterThan(galleryCount));
+  await waitFor(() => expect(api.overview.mock.calls.length).toBeGreaterThan(overviewCount));
   await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
     {status: "sticker", q: "", limit: 12, offset: 0}, expect.anything(),
   ));

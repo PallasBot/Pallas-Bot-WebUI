@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, RefreshCw, Smile } from "lucide-react";
 import { fetchLlmStickerLabelOverview, postLlmStickerLabelManage } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
@@ -8,7 +8,7 @@ import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import StickerLabelGallery from "./StickerLabelGallery";
+import StickerLabelGallery, { stickerGalleryQueryKey } from "./StickerLabelGallery";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
 const labelQueryKey = ["llm-sticker-label-overview"] as const;
@@ -145,6 +145,8 @@ function StickerLabelCard({
 export default function AiStickerLabelsPage() {
   const client = useQueryClient();
   const overview = useQuery({ queryKey: labelQueryKey, queryFn: fetchLlmStickerLabelOverview });
+  const galleryFetching = useIsFetching({ queryKey: stickerGalleryQueryKey }) > 0;
+  const refreshing = overview.isFetching || galleryFetching;
   const manage = useMutation({
     mutationFn: (action: QueueAction) => postLlmStickerLabelManage(action),
     onSuccess: async (_data, variables) => {
@@ -163,7 +165,10 @@ export default function AiStickerLabelsPage() {
         title={<><Smile className="size-[1.1em] shrink-0" aria-hidden />表情标注</>}
         description="识别结果与标注进度，标注全局共用"
         actions={<Button variant="outline" size="sm" icon={RefreshCw} iconMotion="spin"
-          disabled={overview.isFetching || manage.isPending} onClick={() => void overview.refetch()}>刷新</Button>}
+          iconBusy={refreshing} disabled={refreshing || manage.isPending} onClick={() => void Promise.all([
+            overview.refetch(),
+            client.invalidateQueries({ queryKey: stickerGalleryQueryKey }),
+          ])}>刷新</Button>}
       />
       <div className="page-viewport__body">
       <StickerLabelGallery />

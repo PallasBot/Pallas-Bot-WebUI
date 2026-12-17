@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageOff, Search, Smile, RefreshCw } from "lucide-react";
+import { ImageOff, Smile } from "lucide-react";
 import { isAxiosError } from "axios";
 import { postLlmStickerLabelManage } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
@@ -11,8 +11,9 @@ import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
+import AiSearchInput from "@/components/ai/AiSearchInput";
 
+export const stickerGalleryQueryKey = ["sticker-label-items"] as const;
 const LIMIT = 12;
 const FILTERS: Array<{ value: StickerLabelFilter; label: string }> = [
   { value: "all", label: "全部" },
@@ -108,7 +109,7 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
       setChecking(false);
       pushConsoleToast(cleared ? "已清除这张图的标注" : "这条标注已不存在", "ok");
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["sticker-label-items"] }),
+        qc.invalidateQueries({ queryKey: stickerGalleryQueryKey }),
         qc.invalidateQueries({ queryKey: ["llm-sticker-label-overview"] }),
       ]);
     },
@@ -172,13 +173,23 @@ export default function StickerLabelGallery() {
   const [filter, setFilter] = useState<StickerLabelFilter>("sticker");
   const [input, setInput] = useState("");
   const [term, setTerm] = useState("");
+  const [composing, setComposing] = useState(false);
   const [page, setPage] = useState(0);
   const list = useQuery({
-    queryKey: ["sticker-label-items", filter, term, page],
+    queryKey: [...stickerGalleryQueryKey, filter, term, page],
     queryFn: ({ signal }) => fetchStickerLabelItems({ status: filter, q: term, limit: LIMIT, offset: page * LIMIT }, signal),
     retry: false,
   });
   const oldBot = isAxiosError(list.error) && [404, 405].includes(list.error.response?.status ?? 0);
+
+  useEffect(() => {
+    if (composing || input.trim() === term) return;
+    const timer = setTimeout(() => {
+      setTerm(input.trim());
+      setPage(0);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [input, term, composing]);
 
   useEffect(() => {
     if (page > 0 && list.isSuccess && list.data.items.length === 0) setPage(n => Math.max(0, n - 1));
@@ -187,11 +198,7 @@ export default function StickerLabelGallery() {
   return (
     <Card className="shadow-none">
       <CardHeader>
-        <div className="flex items-center justify-between gap-2">
-          <CardTitle className="text-base">识别结果</CardTitle>
-          <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" iconBusy={list.isFetching}
-            disabled={list.isFetching} onClick={() => void list.refetch()}>刷新图库</Button>
-        </div>
+        <CardTitle className="text-base">识别结果</CardTitle>
         <CardDescription>未缓存原图的记录仅显示标签</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -199,17 +206,22 @@ export default function StickerLabelGallery() {
           <div className="console-control-row console-control-row--compact flex flex-wrap items-center justify-between gap-2">
             <SegTabs ariaLabel="表情标签筛选" tone="inset" size="toolbar" value={filter}
               className="max-w-full"
-              listClassName="max-w-full"
+              fullOnNarrow
               options={FILTERS}
               onValueChange={(value) => { setFilter(value as StickerLabelFilter); setPage(0); }}
             />
-            <form className="flex w-full min-w-0 gap-2 sm:w-auto" onSubmit={(event) => {
-              event.preventDefault(); setTerm(input.trim()); setPage(0);
-            }}>
-              <Input aria-label="搜索表情标签" placeholder="搜描述或标签" maxLength={80} value={input}
-                className="h-9 min-w-0 sm:w-44" onChange={(event) => setInput(event.target.value)} />
-              <Button type="submit" size="sm" variant="outline" icon={Search}>搜索</Button>
-            </form>
+            <AiSearchInput aria-label="搜索表情标签" placeholder="搜描述或标签" maxLength={80}
+              className="w-full sm:w-64" value={input} onValueChange={(value) => {
+                setInput(value);
+                if (!value.trim()) { setTerm(""); setPage(0); }
+              }}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+                  setTerm(input.trim()); setPage(0);
+                }
+              }} />
           </div>
         ) : null}
         {oldBot ? (
