@@ -302,6 +302,8 @@
   outline-offset: -2px;
 }
 
+.ai-reply-profile__overview { container: reply-profile-overview / inline-size; }
+
 .ai-reply-profile__charts {
   --profile-series-1: var(--pallas-primary, var(--primary));
   --profile-series-2: color-mix(in srgb, #729bb3 77%, var(--profile-series-1));
@@ -309,7 +311,7 @@
   --profile-series-4: var(--muted-foreground);
   container: reply-profile / inline-size;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -489,4 +491,8 @@
   border: 1px solid var(--pallas-border, var(--border));
   border-radius: var(--pallas-radius-md, 0.5rem);
   padding: .75rem;
+}
+
+@container reply-profile-overview (min-width: 40rem) {
+  .ai-reply-profile__charts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

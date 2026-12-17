@@ -119,7 +119,7 @@ export default function GroupExpressionViewCard({
   const exampleSceneLabel = data.exampleScene ? sceneLabel(data.exampleScene) : "";
   return (
     <div className="space-y-3">
-      <section aria-label="习惯概览" className="space-y-3">
+      <section aria-label="习惯概览" className="ai-reply-profile__overview space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <div className="space-y-1">
 
