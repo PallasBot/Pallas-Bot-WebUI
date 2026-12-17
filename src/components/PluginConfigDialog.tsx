@@ -53,6 +53,7 @@ export default function PluginConfigDialog({
   onSwitchPlugin,
 }: Props) {
   const workspaceRef = useRef<PluginConfigWorkspaceHandle>(null);
+  const [workspaceSlot, setWorkspaceSlot] = useState<HTMLDivElement | null>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [status, setStatus] = useState<PluginConfigWorkspaceStatus>({
@@ -76,6 +77,7 @@ export default function PluginConfigDialog({
         prev.hasData === next.hasData &&
         prev.supportsConfigCheck === next.supportsConfigCheck &&
         prev.inactiveDraft === next.inactiveDraft &&
+        prev.governance === next.governance &&
         prev.feedback === next.feedback
       ) {
         return prev;
@@ -123,7 +125,7 @@ export default function PluginConfigDialog({
   const draftLabel = draftScope === "raw" ? "TOML" : "表单";
   const footer = (
     <DialogFooter className="plugin-config-dialog__foot plugin-config-dialog__savebar border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-3 py-2.5 sm:px-4">
-      {status.feedback ? (
+      {!status.governance && status.feedback ? (
         <div className="plugin-config-dialog__save-feedback">
           <ConfigApplicationFeedback message={status.feedback.message} failed={status.feedback.failed} />
           {status.feedback.occurredAt ? (
@@ -140,7 +142,7 @@ export default function PluginConfigDialog({
             </button>
           ) : status.saveDirty ? "有未保存的修改" : status.hasData && !status.feedback ? "没有未保存的修改" : null}
         </div>
-        <div className="plugin-config-dialog__save-actions console-control-row console-control-row--compact">
+        {!status.governance && <div className="plugin-config-dialog__save-actions console-control-row console-control-row--compact">
           {status.supportsConfigCheck ? (
             <Button
               type="button"
@@ -165,7 +167,7 @@ export default function PluginConfigDialog({
           >
             {status.saving ? "保存中…" : "保存"}
           </Button>
-        </div>
+        </div>}
       </div>
     </DialogFooter>
   );
@@ -212,6 +214,7 @@ export default function PluginConfigDialog({
                 </p>
               </DialogDescription>
             </div>
+            <div ref={setWorkspaceSlot} className="plugin-config-dialog__workspace-slot" />
             <div className="plugin-config-dialog__heading-actions console-control-row">
               {showPicker && pluginChoices && onSwitchPlugin ? (
                 <PluginConfigPicker
@@ -246,6 +249,7 @@ export default function PluginConfigDialog({
               key={pluginName}
               ref={workspaceRef}
               presentation="dialog"
+              workspaceSlot={workspaceSlot}
               pluginName={pluginName}
               initialPluginRow={pluginRow}
               readmeTarget={readmeTarget}
@@ -254,7 +258,7 @@ export default function PluginConfigDialog({
           ) : null}
         </div>
 
-        {footer}
+        {(!status.governance || draftScope) && footer}
       </DialogContent>
       {confirmDialog}
     </Dialog>

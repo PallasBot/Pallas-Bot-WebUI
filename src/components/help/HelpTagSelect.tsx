@@ -57,7 +57,7 @@ export default function HelpTagSelect({
       value={value}
       onValueChange={(next) => onValueChange(next.trim().toLowerCase())}
       options={options}
-      placeholder="选择或输入分组"
+      placeholder={allowEmpty ? emptyLabel : "选择或输入分组"}
       inputPlaceholder="输入分组 id，Enter 确认"
       allowEmpty={allowEmpty}
       emptyLabel={emptyLabel}

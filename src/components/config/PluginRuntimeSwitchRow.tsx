@@ -17,7 +17,6 @@ export default function PluginRuntimeSwitchRow({
   onCheckedChange: (next: boolean) => void;
   children?: ReactNode;
 }) {
-  const switchLabel = checked ? "开启" : "关闭";
   return (
     <div
       className={cn(
@@ -30,7 +29,7 @@ export default function PluginRuntimeSwitchRow({
         <span className="plugin-runtime-switch__title">{title}</span>
         <ConsoleSwitch
           checked={checked}
-          label={switchLabel}
+          ariaLabel={title}
           disabled={disabled}
           onCheckedChange={onCheckedChange}
         />

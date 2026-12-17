@@ -2,15 +2,13 @@
  * 单个插件的帮助图分组：写入 help 插件的 help_tag_overrides[pluginId]。
  * 保存即生效（与画图网关面板同为立即落盘）。
  */
-import { useMemo } from "react";
+import { useId, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Tags } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { fetchPluginConfig, putPluginConfig } from "@/api/console";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
-import PluginConfigFormSection from "@/components/config/PluginConfigFormSection";
-import { HelpField } from "@/components/help/HelpPortalSelect";
 import HelpTagSelect from "@/components/help/HelpTagSelect";
 import { cn } from "@/lib/utils";
 import {
@@ -49,6 +47,7 @@ export default function PluginHelpTagField({
   selectClassName,
 }: Props) {
   const qc = useQueryClient();
+  const selectId = useId();
   const id = pluginId.trim();
   const lookupKeys = useMemo(() => {
     const keys = [id, ...(aliasIds || []).map((x) => String(x || "").trim())].filter(Boolean);
@@ -101,27 +100,19 @@ export default function PluginHelpTagField({
   if (!id) return null;
 
   return (
-    <PluginConfigFormSection
-      className={cn(className)}
-      title="帮助图分组"
-      icon={Tags}
-      bodyClassName="!grid-cols-1 gap-3"
-      subtitle="决定本插件在帮助图总览里落在哪一组；不选则用插件自带默认。改完即生效。"
-    >
-      <HelpField
-        label="分组"
-        description={
-          currentOverride
-            ? `当前为覆盖值；插件默认：${helpTagLabel(defaultTag)}`
-            : `当前使用插件默认：${helpTagLabel(defaultTag)}`
-        }
-      >
+    <div className={cn("flex min-w-0 items-center gap-3", className)}>
+      <label htmlFor={selectId} className="flex shrink-0 items-center gap-2 text-sm font-semibold">
+        <Tags className="size-4" aria-hidden />
+        帮助图分组
+      </label>
+      <div className="min-w-0 max-w-64 flex-1">
         <HelpTagSelect
+          id={selectId}
           className={selectClassName}
           value={currentOverride}
           extraTags={extraTags}
           allowEmpty
-          emptyLabel={`使用默认（${helpTagLabel(defaultTag)}）`}
+          emptyLabel={`默认：${helpTagLabel(defaultTag)}`}
           disabled={saveMut.isPending || helpCfgQ.isLoading}
           onValueChange={(v) => {
             const next = v.trim().toLowerCase();
@@ -130,7 +121,8 @@ export default function PluginHelpTagField({
             void saveMut.mutateAsync(next);
           }}
         />
-      </HelpField>
-    </PluginConfigFormSection>
+      </div>
+      <span className="shrink-0 text-xs text-muted-foreground max-[560px]:sr-only">修改后立即生效</span>
+    </div>
   );
 }

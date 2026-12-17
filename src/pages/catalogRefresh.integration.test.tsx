@@ -269,7 +269,7 @@ it("restores plugin filters from the URL and leaves a dirty editor alone on same
     "/plugins?keep=yes&category=core&q=dem#section",
   );
 
-  await user.click(screen.getByRole("button", { name: "编辑" }));
+  await user.click(screen.getByRole("button", { name: "配置" }));
   await screen.findByDisplayValue("before");
   expect(screen.getByTestId("current-location").textContent).toBe(
     "/plugins/demo?keep=yes&category=core&q=dem#section",
@@ -281,7 +281,7 @@ it("restores plugin filters from the URL and leaves a dirty editor alone on same
     );
   });
 
-  await user.click(screen.getByRole("button", { name: "编辑" }));
+  await user.click(screen.getByRole("button", { name: "配置" }));
   const editor = await screen.findByDisplayValue("before");
   await user.clear(editor);
   await user.type(editor, "edited draft");
@@ -523,6 +523,16 @@ it("switches plugin configuration from searchable recents without bypassing dirt
   await user.clear(input);
   await user.type(input, "unsaved draft");
   const pickerButton = screen.getByRole("button", { name: "切换插件" });
+  const workspace = screen.getByRole("combobox", { name: "工作区" });
+  expect(screen.getByRole("combobox", { name: "帮助图分组" }).textContent).toContain("默认：");
+  expect(workspace.closest(".plugin-config-dialog__head")).toBe(pickerButton.closest(".plugin-config-dialog__head"));
+  const filter = screen.getByRole("searchbox", { name: "搜索配置项" });
+  await user.type(filter, "missing");
+  expect(screen.getByText("没有匹配的配置项")).toBeTruthy();
+  expect(screen.queryByDisplayValue("unsaved draft")).toBeNull();
+  await user.clear(filter);
+  await user.type(filter, "DEMO_DISPLAY_NAME");
+  expect(screen.getByDisplayValue("unsaved draft")).toBeTruthy();
   await user.click(pickerButton);
   const search = await screen.findByRole("combobox", { name: "搜索要切换的插件" });
   expect(document.activeElement).toBe(search);

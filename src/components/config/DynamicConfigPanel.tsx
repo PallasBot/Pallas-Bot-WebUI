@@ -4,10 +4,12 @@ import PluginConfigFormSection from "@/components/config/PluginConfigFormSection
 import type { PluginConfigField } from "@/api/console";
 import type { PluginConfigFieldGroup } from "@/api/pallasTypes";
 import { buildDynamicConfigGroups } from "@/utils/dynamicConfigPanelModel";
+import { fieldDisplayTitle } from "@/utils/configFieldDisplay";
 import { isWideConfigField } from "@/utils/pluginConfigFieldModel";
 
 export default function DynamicConfigPanel({
   fields,
+  search = "",
   fieldGroups,
   fieldValues,
   onFieldChange,
@@ -17,6 +19,7 @@ export default function DynamicConfigPanel({
   defaultOpen = true,
 }: {
   fields: PluginConfigField[];
+  search?: string;
   fieldGroups?: PluginConfigFieldGroup[];
   fieldValues: Record<string, string>;
   onFieldChange: (name: string, value: string) => void;
@@ -29,12 +32,23 @@ export default function DynamicConfigPanel({
   defaultOpen?: boolean;
 }) {
   const groups = buildDynamicConfigGroups(fields, fieldGroups);
+  const matches = groups.map((group) => {
+    const title = groupTitles?.[group.id] ?? groupTitles?.[group.title] ?? group.title;
+    const visible = !search || title.toLowerCase().includes(search) ? group.fields : group.fields.filter(
+      (field) => [fieldDisplayTitle(field), field.name, field.env_key, field.description]
+        .some((text) => text?.toLowerCase().includes(search)),
+    );
+    return { group, title, visible };
+  }).filter(({ visible }) => visible.length);
+  if (search && !matches.length) {
+    return <p role="status" className="text-sm text-muted-foreground">没有匹配的配置项</p>;
+  }
 
   if (hideGroupHeaders) {
     return (
       <>
-        {groups.flatMap((group) =>
-          group.fields.map((f) => (
+        {matches.flatMap(({ visible }) =>
+          visible.map((f) => (
             <PluginConfigFieldShell
               key={f.name}
               field={f}
@@ -49,25 +63,25 @@ export default function DynamicConfigPanel({
 
   return (
     <div className={groups.length > 1 ? "space-y-5" : "space-y-4"}>
-      {groups.map((group) => {
-        const allSwitch = group.fields.length > 0 && group.fields.every(isSwitchField);
+      {matches.map(({ group, title, visible }) => {
+        const allSwitch = group.fields.every(isSwitchField);
         return (
           <PluginConfigFormSection
-            key={group.id}
-            title={groupTitles?.[group.id] ?? groupTitles?.[group.title] ?? group.title}
-            subtitle={groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
-            defaultOpen={defaultOpen && !group.advanced}
+            key={`${group.id}:${Boolean(search)}`}
+            title={title}
+            subtitle={search ? `匹配 ${visible.length} 项` : groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
+            defaultOpen={Boolean(search) || (defaultOpen && !group.advanced)}
             sectionHeading={groups.length > 1}
             grid={!allSwitch}
           >
             {allSwitch ? (
               <ConfigSwitchRows
-                fields={group.fields}
+                fields={visible}
                 fieldValues={fieldValues}
                 onValueChange={onFieldChange}
               />
             ) : (
-              group.fields.map((f) => (
+              visible.map((f) => (
                 <PluginConfigFieldShell
                   key={f.name}
                   className={isWideConfigField(f) ? "col-span-full" : undefined}

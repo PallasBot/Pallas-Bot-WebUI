@@ -138,9 +138,14 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
 
 .plugin-config-dialog__heading-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
   column-gap: 12px;
+}
+
+.plugin-config-dialog__workspace-slot > button {
+  min-width: 0;
+  width: auto;
 }
 
 .plugin-config-dialog__heading-actions {
@@ -163,7 +168,16 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
 }
 
 @media (max-width: 560px) {
-  .plugin-config-dialog__heading-row { column-gap: 8px; }
+  .plugin-config-dialog__heading-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+  }
+  .plugin-config-dialog__head-text { grid-column: 1 / -1; }
+  .plugin-config-dialog__workspace-slot > button {
+    max-width: 100%;
+    min-height: 44px;
+    padding-inline: 8px;
+  }
   .plugin-config-dialog__heading-actions { gap: 6px; }
   .plugin-config-dialog__heading-actions .plugin-config-dialog__switch-button,
   .plugin-config-dialog__heading-actions .plugin-config-dialog__close-button {
@@ -241,39 +255,4 @@ html[data-layout][data-surface] .ui-surface-dialog[role="dialog"].plugin-config-
 .plugin-config-dialog .plugin-config-group-card__hero,
 .plugin-config-dialog .plugin-config-group-card__hero-main {
   gap: 8px;
-}
-
-.plugin-config-dialog .plugin-config-workspace__chrome .console-hub-page__chrome-row {
-  padding-block: 4px;
-  row-gap: 6px;
-}
-
-
-html[data-layout][data-surface] .plugin-config-dialog .plugin-config-workspace__chrome
-  .console-hub-page__chrome-row > .chrome-tools__trailing {
-  position: static;
-  margin-block: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-@media (max-width: 560px) {
-  .plugin-config-dialog .plugin-config-workspace__chrome .console-hub-page__chrome-row {
-    flex-wrap: wrap;
-    overflow: visible;
-    column-gap: 6px;
-  }
-
-  .plugin-config-dialog .plugin-config-workspace__chrome .chrome-tools__field > label {
-    display: none; /* Select keeps its programmatic 工作区 label on mobile. */
-  }
-
-  .plugin-config-dialog .plugin-config-workspace__chrome .console-hub-page__chrome-row > .chrome-tools__trailing {
-    width: auto;
-    margin-inline-start: auto;
-  }
 }

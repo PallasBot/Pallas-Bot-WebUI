@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Power, Search, Terminal, Users } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginGovernance,
@@ -59,6 +60,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const isDialog = presentation === "dialog";
+  const [search, setSearch] = useState("");
   const [permSelections, setPermSelections] = useState<Record<string, string>>({});
   const [limitSelections, setLimitSelections] = useState<Record<string, string>>({});
   const [blockedUserIds, setBlockedUserIds] = useState<number[]>([]);
@@ -119,8 +121,8 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
       for (const pg of g.limits_ui_filtered?.plugins || []) {
         for (const c of pg.commands) {
           const raw = (limitSelections[c.command_id] ?? String(c.effective_cd_sec)).trim();
-          const parsed = Number.parseInt(raw === "" ? String(c.default_cd_sec) : raw, 10);
-          const safe = Number.isFinite(parsed) && parsed >= 0 ? parsed : c.default_cd_sec;
+          const parsed = raw === "" ? c.default_cd_sec : Number(raw);
+          const safe = Number.isSafeInteger(parsed) && parsed >= 0 ? parsed : c.effective_cd_sec;
           if (safe !== c.default_cd_sec) limitOverrides[c.command_id] = safe;
         }
       }
@@ -140,7 +142,12 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
         qc.invalidateQueries({ queryKey: ["plugins-help-menu-visibility"] }),
       ]);
     },
-    onError: (e) => notifyErr(axiosErrorDetail(e)),
+    onError: (e) => {
+      setPermSelections({});
+      setLimitSelections({});
+      setBlockedUserIds(govQ.data?.blocked_user_ids ?? []);
+      notifyErr(axiosErrorDetail(e));
+    },
   });
 
   const saveFleet = useMutation({
@@ -175,7 +182,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
       }))
     )
       return;
-    await saveGov.mutateAsync({
+    saveGov.mutate({
       action: {
         kind,
         value: next,
@@ -184,9 +191,9 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
     });
   }
 
-  async function persistBlocked(next: number[]) {
+  function persistBlocked(next: number[]) {
     setBlockedUserIds(next);
-    await saveGov.mutateAsync({ action: { kind: "blocked_user_ids", value: next } });
+    saveGov.mutate({ action: { kind: "blocked_user_ids", value: next } });
   }
 
   function cloneFleetEntries(): GroupFleetWhitelistEntry[] {
@@ -196,7 +203,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
     }));
   }
 
-  async function syncFleetGroups(nextIds: number[]) {
+  function syncFleetGroups(nextIds: number[]) {
     const nextSet = new Set(nextIds.filter((n) => Number.isFinite(n) && n >= 1));
     const prev = whitelistedGroupIds;
     if (prev.length === nextSet.size && prev.every((id) => nextSet.has(id))) return;
@@ -226,12 +233,37 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
       }
     }
     entries.sort((a, b) => a.group_id - b.group_id);
-    await saveFleet.mutateAsync(entries);
+    saveFleet.mutate(entries);
   }
 
-  const permPlugin = g?.perm_ui_filtered?.plugins?.[0];
-  const limitsPlugin = g?.limits_ui_filtered?.plugins?.[0];
-  const switchVariant = isDialog ? "plain" : "card";
+  const permissions = new Map(g?.perm_ui_filtered?.plugins.flatMap((plugin) =>
+    plugin.commands.map((cmd) => [cmd.command_id, cmd] as const)));
+  const limits = new Map(g?.limits_ui_filtered?.plugins.flatMap((plugin) =>
+    plugin.commands.map((cmd) => [cmd.command_id, cmd] as const)));
+  const commandIds = new Set([...permissions.keys(), ...limits.keys()]);
+  const query = search.trim().toLowerCase();
+  const rows = Array.from(commandIds, (id) => {
+    const permission = permissions.get(id);
+    const limit = limits.get(id);
+    const label = permission?.label || limit?.label || id;
+    const trigger = permission?.trigger_condition || limit?.trigger_condition || id;
+    return { id, label, trigger, permission, limit };
+  }).filter(({ id, label, trigger }) => [id, label, trigger].some((text) => text.toLowerCase().includes(query)));
+
+  function changePermission(id: string, value: string) {
+    const next = { ...permSelections, [id]: value };
+    setPermSelections(next);
+    saveGov.mutate({ action: { kind: "permissions" }, permSelectionsOverride: next });
+  }
+
+  function saveCooldown(id: string, input: HTMLInputElement, current: number) {
+    if (!input.validity.valid || (input.value && !Number.isSafeInteger(input.valueAsNumber))) {
+      setLimitSelections((prev) => ({ ...prev, [id]: String(current) }));
+      notifyErr("冷却时间请填写非负整数，或留空恢复默认值");
+      return;
+    }
+    if (input.value !== String(current)) saveGov.mutate({ action: { kind: "limits" } });
+  }
 
   return (
     <StateBlock loading={govQ.isLoading} error={govQ.error} empty={!g} emptyText="该插件暂无治理配置">
@@ -242,7 +274,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
               <div>
                 <h3 className="plugin-governance-panel__title">治理面板</h3>
                 <p className="muted plugin-governance-panel__desc">
-                  同屏调整运行开关、命令权限与命令冷却；改动会自动保存到治理接口。
+                  修改后自动保存。
                 </p>
               </div>
               <div className="plugin-governance-panel__badges">
@@ -258,8 +290,9 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
                 ) : null}
               </div>
             </header>
-          ) : g.reload_policy || g.activation_policy ? (
+          ) : (
             <div className="plugin-governance-panel__dialog-meta">
+              <span className="text-xs text-muted-foreground">修改后自动保存</span>
               {g.reload_policy ? (
                 <Badge variant="info" size="compact" className="plugin-governance-panel__badge">
                   热更新：{reloadPolicyLabel(g.reload_policy)}
@@ -271,149 +304,103 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
                 </Badge>
               ) : null}
             </div>
-          ) : null}
+          )}
 
-          <PluginGovernanceGroup
-            title="运行控制"
-            description="控制插件是否运行，以及是否出现在帮助菜单；两项共用同一份全局配置。"
-          >
+          <PluginGovernanceGroup title="运行控制" icon={Power}>
             <div className="plugin-governance-panel__switches">
               <PluginRuntimeSwitchRow
-                title="禁用此插件"
-                checked={Boolean(g.runtime.global_disable)}
-                variant={switchVariant}
+                title="启用插件"
+                checked={!g.runtime.global_disable}
+                variant="plain"
                 disabled={saveGov.isPending || globalDisableProtected}
-                onCheckedChange={(v) => void toggleRuntime("global_disable", v)}
+                onCheckedChange={(enabled) => void toggleRuntime("global_disable", !enabled)}
               >
-                <p>
-                  {globalDisableProtected
-                    ? "基础设施插件，不能禁用。"
-                    : Boolean(g.runtime.global_disable)
-                      ? "已禁用：所有实例、所有群都不会再跑此插件。"
-                      : "开启后全实例停用；下方白名单群仍可例外放行。"}
-                </p>
+                {globalDisableProtected ? "基础设施插件，不能禁用。" : g.runtime.global_disable ? "已全局禁用，白名单群除外。" : null}
               </PluginRuntimeSwitchRow>
               <PluginRuntimeSwitchRow
-                title="在帮助菜单中显示"
+                title="帮助菜单中显示"
                 checked={showInFlowHelpMenu}
-                variant={switchVariant}
+                variant="plain"
                 disabled={saveGov.isPending || helpIgnored}
-                onCheckedChange={(v) => void toggleRuntime("help_hidden", !v)}
+                onCheckedChange={(visible) => void toggleRuntime("help_hidden", !visible)}
               >
-                <p>
-                  {helpIgnored
-                    ? "此插件被帮助系统忽略，无法出现在帮助菜单。"
-                    : showInFlowHelpMenu
-                      ? "会出现在「牛牛帮助」。关掉只藏帮助条目，不影响命令是否还能用。"
-                      : "已从「牛牛帮助」隐藏；插件本身是否运行看上面的禁用开关。"}
-                </p>
+                {helpIgnored ? "帮助系统忽略了此插件。" : !showInFlowHelpMenu ? "已隐藏帮助条目，不影响命令使用。" : null}
               </PluginRuntimeSwitchRow>
             </div>
           </PluginGovernanceGroup>
 
-          <PluginGovernanceGroup
-            title="群级白名单"
-            description="全实例禁用后，白名单群仍可使用该插件。"
-          >
-            <IdChipsInput
-              value={whitelistedGroupIds}
-              onChange={(ids) => void syncFleetGroups(ids)}
-              placeholder="群号"
-              emptyText="暂无白名单群"
-              disabled={saveFleet.isPending}
-            />
+          <PluginGovernanceGroup title="使用范围" icon={Users}>
+            <div className="grid min-w-0 gap-4 min-[561px]:grid-cols-2">
+              <div className="min-w-0 space-y-2">
+                <h5 className="text-sm font-medium">群白名单</h5>
+                <p className="text-xs text-muted-foreground">全局禁用后，这些群仍可使用插件。</p>
+                <IdChipsInput value={whitelistedGroupIds} onChange={syncFleetGroups}
+                  placeholder="输入群号" disabled={saveFleet.isPending || !fleetQ.data}
+                  errorText={fleetQ.isError ? "群白名单加载失败" : undefined} />
+              </div>
+              <div className="min-w-0 space-y-2">
+                <h5 className="text-sm font-medium">用户黑名单</h5>
+                <p className="text-xs text-muted-foreground">这些用户无法使用插件，号主除外。</p>
+                <IdChipsInput value={blockedUserIds} onChange={persistBlocked}
+                  placeholder="输入 QQ 号" disabled={saveGov.isPending} />
+              </div>
+            </div>
           </PluginGovernanceGroup>
 
-          <PluginGovernanceGroup
-            title="用户禁用"
-            description="名单中的 QQ 无法使用该插件（号主除外）。"
-          >
-            <IdChipsInput
-              value={blockedUserIds}
-              onChange={(ids) => void persistBlocked(ids)}
-              placeholder="QQ 号"
-              emptyText="暂无"
-              disabled={saveGov.isPending}
-            />
-          </PluginGovernanceGroup>
-
-          <PluginGovernanceGroup
-            title="命令权限"
-            description="展示命令中文名与实际触发命令；帮助图中的「何人可用」会随这里的配置同步变化。"
-          >
-            {permPlugin?.commands?.length ? (
-              permPlugin.commands.map((cmd) => (
-                <div key={cmd.command_id} className="plugin-governance-panel__cmd-row">
-                  <div className="plugin-governance-panel__cmd-text min-w-0">
-                    <div className="plugin-governance-panel__cmd-title">{cmd.label || cmd.command_id}</div>
-                    <div className="plugin-governance-panel__cmd-meta">
-                      {cmd.trigger_condition || cmd.command_id}
-                    </div>
+          <PluginGovernanceGroup title="命令管理" icon={Terminal}>
+            {commandIds.size > 0 ? (
+              <>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="relative w-full min-[561px]:max-w-xs">
+                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <Input className="pl-9" type="search" aria-label="搜索命令" placeholder="搜索命令、触发方式或 ID"
+                      value={search} onChange={(event) => setSearch(event.target.value)} />
                   </div>
-                  <Select
-                    value={permSelections[cmd.command_id] ?? cmd.effective_level}
-                    disabled={saveGov.isPending}
-                    onValueChange={(v) => {
-                      const next = { ...permSelections, [cmd.command_id]: v };
-                      setPermSelections(next);
-                      void saveGov.mutateAsync({
-                        action: { kind: "permissions" },
-                        permSelectionsOverride: next,
-                      });
-                    }}
-                  >
-                    <SelectTrigger
-                      className="plugin-governance-panel__cmd-control"
-                      aria-label={`${cmd.label || cmd.command_id} 权限`}
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent align="end">
-                      {(g.perm_ui_filtered?.levels || []).map((lv) => (
-                        <SelectItem key={lv.id} value={lv.id}>
-                          {lv.label || lv.id}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <span className="text-xs text-muted-foreground">冷却留空恢复默认值</span>
                 </div>
-              ))
-            ) : (
-              <p className="muted plugin-governance-panel__empty">该插件暂无命令权限声明。</p>
-            )}
-          </PluginGovernanceGroup>
-
-          <PluginGovernanceGroup
-            title="命令冷却"
-            description="输入秒数后自动保存；留空或设为默认值表示不覆盖默认冷却。"
-          >
-            {limitsPlugin?.commands?.length ? (
-              limitsPlugin.commands.map((cmd) => (
-                <div key={cmd.command_id} className="plugin-governance-panel__cmd-row plugin-governance-panel__cmd-row--limits">
-                  <div className="plugin-governance-panel__cmd-text min-w-0">
-                    <div className="plugin-governance-panel__cmd-title">{cmd.label || cmd.command_id}</div>
-                    <div className="plugin-governance-panel__cmd-meta">
-                      {cmd.trigger_condition || cmd.command_id}
+                {rows.length ? (
+                  <div>
+                    <div className="plugin-governance-panel__columns text-xs text-muted-foreground" aria-hidden>
+                      <span>命令</span><span>使用权限</span><span>冷却时间</span>
                     </div>
+                    {rows.map(({ id, label, trigger, permission, limit }) => (
+                      <div key={id} className="plugin-governance-panel__cmd-row">
+                        <div className="plugin-governance-panel__cmd-text">
+                          <div className="plugin-governance-panel__cmd-title">{label}</div>
+                          {trigger !== label && <div className="plugin-governance-panel__cmd-meta">{trigger}</div>}
+                        </div>
+                        {permission ? (
+                          <Select value={permSelections[id] ?? permission.effective_level} disabled={saveGov.isPending}
+                            onValueChange={(value) => changePermission(id, value)}>
+                            <SelectTrigger className="plugin-governance-panel__cmd-control" aria-label={`${label} 权限`}>
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent align="end">
+                              {g.perm_ui_filtered.levels.map((level) => (
+                                <SelectItem key={level.id} value={level.id}>{level.label || level.id}</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : <span className="text-muted-foreground" aria-label="未声明权限">—</span>}
+                        {limit ? (
+                          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
+                            <Input type="number" min={0} step={1} aria-label={`${label} 冷却秒数`}
+                              placeholder={String(limit.default_cd_sec)} disabled={saveGov.isPending}
+                              value={limitSelections[id] ?? String(limit.effective_cd_sec)}
+                              onChange={(event) => setLimitSelections((prev) => ({ ...prev, [id]: event.target.value }))}
+                              onBlur={(event) => saveCooldown(id, event.currentTarget, limit.effective_cd_sec)} />
+                            秒
+                          </div>
+                        ) : <span className="text-muted-foreground" aria-label="未声明冷却">—</span>}
+                      </div>
+                    ))}
                   </div>
-                  <Input
-                    className="plugin-governance-panel__cmd-control"
-                    type="number"
-                    value={limitSelections[cmd.command_id] ?? String(cmd.effective_cd_sec)}
-                    disabled={saveGov.isPending}
-                    onChange={(e) =>
-                      setLimitSelections((prev) => ({ ...prev, [cmd.command_id]: e.target.value }))
-                    }
-                    onBlur={() => void saveGov.mutateAsync({ action: { kind: "limits" } })}
-                  />
-                </div>
-              ))
-            ) : (
-              <p className="muted plugin-governance-panel__empty">该插件暂无命令冷却声明。</p>
-            )}
+                ) : <p role="status" className="plugin-governance-panel__empty">没有匹配的命令</p>}
+              </>
+            ) : <p className="plugin-governance-panel__empty">此插件未声明命令权限或冷却时间。</p>}
           </PluginGovernanceGroup>
 
-          {saveGov.isPending ? <p className="muted plugin-governance-panel__saving">保存中…</p> : null}
+          {(saveGov.isPending || saveFleet.isPending) && <p role="status" className="plugin-governance-panel__saving">保存中…</p>}
         </section>
       ) : null}
       {confirmDialog}

@@ -8,9 +8,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { FileText, Layers, Search, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginConfig,
@@ -25,6 +26,7 @@ import {
   postPluginConfigCheck,
 } from "@/api/fullConsole";
 import type { PluginRow } from "@/api/pallasTypes";
+import { Input } from "@/components/ui/input";
 import HelpImagePreview from "@/components/HelpImagePreview";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import ChromeTools, { CHROME_SELECT_TRIGGER, CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
@@ -181,6 +183,7 @@ export type PluginConfigWorkspaceHandle = {
   hasData: boolean;
   supportsConfigCheck: boolean;
   inactiveDraft?: "form" | "raw";
+  governance?: boolean;
   feedback?: { message: string; failed: boolean; occurredAt?: number };
 };
 
@@ -211,6 +214,7 @@ type Props = {
   groupSubtitles?: Record<string, string>;
   /** 嵌入外层分区时去掉内部分组标题 */
   hideGroupHeaders?: boolean;
+  workspaceSlot?: HTMLDivElement | null;
 };
 
 function PluginBundledReadme({
@@ -273,6 +277,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     groupTitles,
     groupSubtitles: groupSubtitlesProp,
     hideGroupHeaders = false,
+    workspaceSlot,
   },
   ref,
 ) {
@@ -315,6 +320,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     message: string;
     occurredAt: number;
   } | null>(null);
+  const [fieldSearch, setFieldSearch] = useState("");
   const [detailTab, setDetailTab] = useState<ConfigTab>("config");
   const fieldValuesRef = useRef(fieldValues);
   fieldValuesRef.current = fieldValues;
@@ -696,8 +702,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   }));
 
   useLayoutEffect(() => {
-    onStatusChange?.({ dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback });
-  }, [dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, onStatusChange]);
+    onStatusChange?.({ dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, governance: detailTab === "governance" });
+  }, [dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, onStatusChange, detailTab]);
 
   const tabButtons: Array<{ id: ConfigTab; label: string; show: boolean }> = [
     { id: "governance", label: "治理", show: hasGovernanceTab },
@@ -712,56 +718,72 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const currentWorkspaceLabel =
     workspaceTabOptions.find((t) => t.value === detailTab)?.label ?? "插件配置";
 
+  const workspaceSelect = (
+    <Select
+      value={detailTab}
+      onValueChange={(v) => {
+        preserveShellMainScroll(() => setDetailTab(v as ConfigTab));
+      }}
+    >
+      <SelectTrigger
+        className={CHROME_SELECT_TRIGGER}
+        aria-label="工作区"
+      >
+        <SelectValue placeholder="工作区">{currentWorkspaceLabel}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align="start">
+        {workspaceTabOptions.map((t) => (
+          <SelectItem key={t.value} value={t.value}>
+            <ChromeOptionLabel icon={WORKSPACE_TAB_ICONS[t.value]}>
+              {t.label}
+            </ChromeOptionLabel>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+  const modeToggle = detailTab === "config" && hasConfigFields && canUseRaw ? (
+    <SegTabs
+      className="plugin-config-page__mode-toggle"
+      size="toolbar"
+      tone="inset"
+      ariaLabel="配置编辑模式"
+      value={mode}
+      onValueChange={(v) => setMode(v === "raw" ? "raw" : "form")}
+      options={[
+        { value: "form", label: "表单" },
+        { value: "raw", label: "Raw TOML", className: "plugin-config-page__mode-tab--raw" },
+      ]}
+    />
+  ) : null;
+  const inConfigDialog = workspaceSlot !== undefined && !compact;
+  const showSearch = inConfigDialog && activeEditor && editorMode === "form" && formFields.length > 0;
+  const query = showSearch ? fieldSearch.trim().toLowerCase() : "";
+
   const configBody = (
     <>
       {!isDialog && feedback ? (
         <ConfigApplicationFeedback message={feedback.message} failed={feedback.failed} />
       ) : null}
-      {!compact ? (
+      {!compact && isDialog && workspaceSlot && createPortal(workspaceSelect, workspaceSlot)}
+      {!compact && !inConfigDialog && (
         <ChromeTools className="plugin-config-workspace__chrome">
-          <ChromeField label="工作区" icon={Layers} className="shrink-0">
-            <Select
-              value={detailTab}
-              onValueChange={(v) => {
-                preserveShellMainScroll(() => setDetailTab(v as ConfigTab));
-              }}
-            >
-              <SelectTrigger
-                className={CHROME_SELECT_TRIGGER}
-                aria-label="工作区"
-              >
-                <SelectValue placeholder="工作区">{currentWorkspaceLabel}</SelectValue>
-              </SelectTrigger>
-              <SelectContent align="start">
-                {workspaceTabOptions.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    <ChromeOptionLabel icon={WORKSPACE_TAB_ICONS[t.value]}>
-                      {t.label}
-                    </ChromeOptionLabel>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </ChromeField>
-
-          {detailTab === "config" && hasConfigFields && canUseRaw ? (
-            <div className={CHROME_TOOLS_TRAILING}>
-              <SegTabs
-                className="plugin-config-page__mode-toggle"
-                size="toolbar"
-                tone="inset"
-                ariaLabel="配置编辑模式"
-                value={mode}
-                onValueChange={(v) => setMode(v === "raw" ? "raw" : "form")}
-                options={[
-                  { value: "form", label: "表单" },
-                  { value: "raw", label: "Raw TOML", className: "plugin-config-page__mode-tab--raw" },
-                ]}
-              />
-            </div>
-          ) : null}
+          <ChromeField label="工作区" icon={Layers} className="shrink-0">{workspaceSelect}</ChromeField>
+          {modeToggle && <div className={CHROME_TOOLS_TRAILING}>{modeToggle}</div>}
         </ChromeTools>
-      ) : null}
+      )}
+      {inConfigDialog && (showSearch || modeToggle) && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
+          {showSearch && (
+            <div className="relative min-w-0 flex-[1_1_14rem]">
+              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input type="search" aria-label="搜索配置项" placeholder="搜索配置项、键名或说明"
+                className="pl-9" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
+            </div>
+          )}
+          {modeToggle}
+        </div>
+      )}
 
       {showDrawAiConfigHint && !isDialog ? (
         <p className="muted plugin-config-dialog__ai-hint">
@@ -795,7 +817,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
 
       {detailTab === "config" ? (
         <>
-          {isHelpPlugin && editorMode === "form" && !compact ? (
+          {isHelpPlugin && editorMode === "form" && !compact && !query ? (
             <HelpImagePreview embedded={isDialog} defaultPlugin={name} />
           ) : null}
           {!hasConfigFields && !isHelpPlugin ? (
@@ -807,7 +829,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           ) : null}
           {editorMode === "form" ? (
             <>
-              {pluginResolvedId && !compact ? (
+              {pluginResolvedId && !compact && !query ? (
                 <PluginHelpTagField
                   className="mb-4"
                   selectClassName={isDialog ? "plugin-config-dialog__help-tag-select" : undefined}
@@ -837,7 +859,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   empty={false}
                   emptyText="此插件没有可编辑的设置"
                 >
-                  {visibleGatewayWidgets.map((widget) => (
+                  {!query && visibleGatewayWidgets.map((widget) => (
                     <ProviderGatewayPanel
                       key={widget.anchor}
                       className="mb-4"
@@ -847,7 +869,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       binding={widget.binding}
                     />
                   ))}
-                  {usesHelpTagOverridesPanel && !compact ? (
+                  {usesHelpTagOverridesPanel && !compact && !query ? (
                     <HelpTagOverridesPanel
                       className="mb-4"
                       fieldValues={fieldValues}
@@ -858,6 +880,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   ) : null}
                   {formFields.length ? (
                     <DynamicConfigPanel
+                      search={query}
                       fields={formFields}
                       fieldGroups={cfgQ.data?.field_groups}
                       fieldValues={fieldValues}
