@@ -31,9 +31,8 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
+import AiReminderEditor from "./AiReminderEditor";
+import TaskDetail from "./AiTaskDetail";
 import { copyTextToClipboard } from "@/utils/clipboard";
 
 const TASKS_PER_PAGE = 20;
@@ -123,18 +122,6 @@ function taskArtifacts(item: TaskRow): string[] {
     const content = (artifact as Record<string, unknown>).content;
     return typeof content === "string" && content.trim() ? [content.trim()] : [];
   });
-}
-
-function TaskDetail({ label, text }: { label: string; text: string }) {
-  if (text.length <= 120 && text.split("\n").length <= 3) {
-    return <p className="whitespace-pre-wrap">{label}：{text}</p>;
-  }
-  return (
-    <details>
-      <summary className="cursor-pointer py-1 font-medium">{label}</summary>
-      <p className="mt-1 whitespace-pre-wrap">{text}</p>
-    </details>
-  );
 }
 
 function taskRunAtLabel(raw: unknown): string | null {
@@ -306,7 +293,8 @@ export default function AiTasksPage() {
       }
       await refreshTasks();
     },
-    onError: (error) => {
+    onError: (error, variables) => {
+      if (scopeRef.current.botId !== variables.botId || scopeRef.current.groupId !== variables.groupId) return;
       setReminderError(axiosErrorDetail(error) || "创建提醒失败，请稍后重试");
     },
   });
@@ -348,6 +336,11 @@ export default function AiTasksPage() {
     [displayedTasks, legacy, taskFilter],
   );
   const canGoNext = modern && offset + pageCount < total;
+  useEffect(() => {
+    if (scopeVerified && !rowScopeMismatch && offset > 0 && pageCount === 0) {
+      setOffset(value => Math.max(0, Math.min(value - TASKS_PER_PAGE, Math.floor(Math.max(0, total - 1) / TASKS_PER_PAGE) * TASKS_PER_PAGE)));
+    }
+  }, [scopeVerified, rowScopeMismatch, offset, pageCount, total]);
   const selected = selectedId ? filteredTasks.find(item => String(item.task_id || "") === selectedId) : undefined;
   useEffect(() => setSelectedId(""), [botId, groupId, taskFilter, offset]);
   useEffect(() => {
@@ -365,6 +358,16 @@ export default function AiTasksPage() {
 
   function confirmCancel() {
     if (!cancelTarget || !scopeIsValid || !scopeVerified) return;
+    const current = filteredTasks.find(item => {
+      const target = taskCancelTarget(item);
+      return target && target.taskId === cancelTarget.taskId && target.botId === cancelTarget.botId
+        && target.groupId === cancelTarget.groupId && target.userId === cancelTarget.userId
+        && isOpenTask(String(item.status || ""));
+    });
+    if (!current || (String(current.status) === "running" && SUPPORTED_TASK_NAMES.has(String(current.name)))) {
+      setCancelTarget(null);
+      return;
+    }
     cancelMutation.mutate(cancelTarget);
   }
 
@@ -691,70 +694,14 @@ export default function AiTasksPage() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog
-        open={reminderOpen}
-        onOpenChange={(open) => {
-          if (!reminderMutation.isPending) setReminderOpen(open);
-        }}
-      >
-        <AlertDialogContent>
-          <form className="space-y-4" noValidate onSubmit={submitReminder}>
-            <AlertDialogHeader>
-              <AlertDialogTitle>新建到期提醒</AlertDialogTitle>
-              <AlertDialogDescription>
-                到期后会主动发送到所选群聊或私聊，并在此记录状态和结果
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="rounded-pallas-md border bg-pallas-muted/20 px-3 py-2 text-sm" aria-live="polite">
-              Bot {scopeBot} · {scopeGroup === 0 ? "私聊（群 0）" : `群 ${scopeGroup}`}
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="agent-reminder-user">用户 QQ</Label>
-              <Input
-                id="agent-reminder-user"
-                inputMode="numeric"
-                autoComplete="off"
-                value={reminderUserId}
-                onChange={(event) => setReminderUserId(event.target.value)}
-                placeholder="提醒对象的 QQ 号"
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="agent-reminder-text">提醒内容</Label>
-              <Textarea
-                id="agent-reminder-text"
-                value={reminderText}
-                onChange={(event) => setReminderText(event.target.value)}
-                rows={3}
-                placeholder="输入到期后要提醒对方的内容"
-                required
-              />
-              <p className="text-right text-xs text-muted-foreground">{[...reminderText.trim()].length}/200</p>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="agent-reminder-time">提醒时间（本地时间）</Label>
-              <Input
-                id="agent-reminder-time"
-                type="datetime-local"
-                min={reminderMin}
-                max={reminderMax}
-                value={reminderRunAt}
-                onChange={(event) => setReminderRunAt(event.target.value)}
-                required
-              />
-              <p className="text-xs text-muted-foreground">需在现在之后、未来 7 天内</p>
-            </div>
-            {reminderError ? <p className="alert alert--err" role="alert">{reminderError}</p> : null}
-            <AlertDialogFooter>
-              <AlertDialogCancel disabled={reminderMutation.isPending}>取消</AlertDialogCancel>
-              <Button type="submit" disabled={reminderMutation.isPending}>
-                {reminderMutation.isPending ? "创建中…" : "创建提醒"}
-              </Button>
-            </AlertDialogFooter>
-          </form>
-        </AlertDialogContent>
-      </AlertDialog>
+      <AiReminderEditor
+        reminderOpen={reminderOpen} setReminderOpen={setReminderOpen} pending={reminderMutation.isPending}
+        submitReminder={submitReminder} scopeBot={scopeBot} scopeGroup={scopeGroup}
+        reminderUserId={reminderUserId} setReminderUserId={setReminderUserId}
+        reminderText={reminderText} setReminderText={setReminderText}
+        reminderRunAt={reminderRunAt} setReminderRunAt={setReminderRunAt}
+        reminderMin={reminderMin} reminderMax={reminderMax} reminderError={reminderError}
+      />
     </div>
   );
 }

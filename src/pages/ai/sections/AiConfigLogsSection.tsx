@@ -162,7 +162,7 @@ export default function AiConfigLogsSection({
   );
 
   const chromeRefresh = useCallback(() => {
-    if (!live) void logsQ.refetch();
+    if (!live) return logsQ.refetch();
   }, [live, logsQ]);
 
   useRegisterAiConfigChrome(
@@ -248,9 +248,10 @@ export default function AiConfigLogsSection({
           ，或在媒体服务填写 Bot 可读路径
         </p>
       ) : null}
+      {logsQ.isRefetchError && !live && rawLines ? <p role="alert" className="text-sm text-destructive">刷新失败，仍显示上次读取的日志</p> : null}
       <StateBlock
         loading={!live && logsQ.isLoading}
-        error={queryError}
+        error={rawLines ? undefined : queryError}
         empty={empty}
         emptyText={emptyText}
       >
@@ -260,7 +261,7 @@ export default function AiConfigLogsSection({
             const el = event.currentTarget;
             setNearEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
           }}
-          className="max-h-[28rem] min-w-0 overflow-auto rounded-[var(--radius-control,8px)] border bg-pallas-muted/25 p-3 font-mono text-xs leading-relaxed">
+          className="max-h-[28rem] w-full max-w-full min-w-0 overflow-auto rounded-[var(--radius-control,8px)] border bg-pallas-muted/25 p-3 font-mono text-xs leading-relaxed">
           {displayLines.join("\n") || "（空）"}
         </pre>
       </StateBlock>

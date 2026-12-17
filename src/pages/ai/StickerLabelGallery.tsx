@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ImageOff, Search, Smile } from "lucide-react";
+import { ImageOff, Search, Smile, RefreshCw } from "lucide-react";
 import { isAxiosError } from "axios";
 import { postLlmStickerLabelManage } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
@@ -150,6 +150,7 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
               <p className="text-sm text-muted-foreground">
                 仅清除识别结果，不删除原图，之后仍可重新标注
               </p>
+              <p className="text-sm text-muted-foreground">此标签全局共用，清除将影响所有 Bot 和群</p>
               {clearLabel.isError ? <p role="alert" className="text-sm text-destructive">{axiosErrorDetail(clearLabel.error)}</p> : null}
               <div className="flex flex-wrap justify-end gap-2">
                 <Button type="button" size="sm" variant="outline" disabled={clearLabel.isPending}
@@ -179,10 +180,17 @@ export default function StickerLabelGallery() {
   });
   const oldBot = isAxiosError(list.error) && [404, 405].includes(list.error.response?.status ?? 0);
 
+  useEffect(() => {
+    if (page > 0 && list.isSuccess && list.data.items.length === 0) setPage(n => Math.max(0, n - 1));
+  }, [page, list.isSuccess, list.data]);
+
   return (
     <Card className="shadow-none">
       <CardHeader>
-        <CardTitle className="text-base">识别结果</CardTitle>
+        <div className="flex items-center justify-between gap-2">
+          <CardTitle className="text-base">识别结果</CardTitle>
+          <Button size="sm" variant="outline" icon={RefreshCw} disabled={list.isFetching} onClick={() => void list.refetch()}>刷新图库</Button>
+        </div>
         <CardDescription>未缓存原图的记录仅显示标签</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -208,18 +216,21 @@ export default function StickerLabelGallery() {
             当前 Bot 尚不支持图片预览；下方标注队列仍可使用；更新 Bot 后可查看单张表情
           </p>
         ) : (
-          <StateBlock loading={list.isLoading} error={list.error} empty={!list.data?.items.length}
+          <>
+          {list.isRefetchError && list.data ? <p role="alert" className="text-sm text-destructive">刷新失败，仍显示上次识别记录</p> : null}
+          <StateBlock loading={list.isLoading} error={list.data ? undefined : list.error} empty={!list.data?.items.length}
             emptyText={filter === "sticker" && !term ? "暂无识别记录" : "没有匹配的记录"}>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
               {list.data?.items.map((item) => <StickerTile key={item.content_hash} item={item} />)}
             </div>
           </StateBlock>
+          </>
         )}
         {page > 0 || list.data?.has_more ? (
           <div className="flex items-center justify-between gap-2">
-            <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage((n) => Math.max(0, n - 1))}>上一页</Button>
+            <Button size="sm" variant="outline" disabled={page === 0 || list.isFetching} onClick={() => setPage((n) => Math.max(0, n - 1))}>上一页</Button>
             <span className="text-xs text-muted-foreground">第 {page + 1} 页</span>
-            <Button size="sm" variant="outline" disabled={!list.data?.has_more} onClick={() => setPage((n) => n + 1)}>下一页</Button>
+            <Button size="sm" variant="outline" disabled={!list.data?.has_more || list.isFetching} onClick={() => setPage((n) => n + 1)}>下一页</Button>
           </div>
         ) : null}
       </CardContent>

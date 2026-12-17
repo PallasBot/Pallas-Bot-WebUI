@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -217,6 +217,21 @@ it("passes the actual row ownership after an explicit cancel confirmation", asyn
   }));
 });
 
+it("does not cancel a reminder that has already stopped being open while confirmation is displayed", async () => {
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderPage(undefined, client);
+  await user.click(await screen.findByRole("button", { name: "取消" }));
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  await act(async () => {
+    client.setQueriesData({queryKey: ["agent-tasks"]}, (old: unknown) => {
+      return old && typeof old === "object" ? { ...old, items: [] } : old;
+    });
+  });
+  await user.click(screen.getByRole("button", { name: "确认取消" }));
+  expect(api.cancelAgentTask).not.toHaveBeenCalled();
+});
+
 it("shows and copies the task id needed to query task.status", async () => {
   const user = userEvent.setup();
   renderPage();
@@ -392,7 +407,7 @@ it("rejects empty reminder text and times outside the next seven days", async ()
 });
 
 it("shows the full reminder content after creation", async () => {
-  const user = userEvent.setup();
+  const user = userEvent.setup({ delay: null });
   const fullText = "长".repeat(200);
   api.createAgentReminder.mockResolvedValue({
     task_id: "full-reminder",

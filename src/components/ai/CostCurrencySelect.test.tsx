@@ -31,3 +31,13 @@ it("retains an existing unknown code and supports clearing it", async () => {
   await userEvent.setup().click(screen.getByRole("option", { name: "未设置" }));
   expect(onValueChange).toHaveBeenCalledWith("");
 });
+
+it("limits statistics options to actual recorded currencies, including unknown codes", async () => {
+  const onValueChange = vi.fn();
+  render(<CostCurrencySelect value="CNY" onValueChange={onValueChange} availableCurrencies={["CNY", "币种未标注"]} />);
+  await userEvent.setup().click(screen.getByRole("combobox", { name: "费用币种" }));
+  expect(screen.queryByRole("option", { name: "USD" })).toBeNull();
+  expect(screen.queryByRole("option", { name: "未设置" })).toBeNull();
+  await userEvent.setup().click(screen.getByRole("option", { name: "币种未标注" }));
+  expect(onValueChange).toHaveBeenCalledWith("币种未标注");
+});

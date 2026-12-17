@@ -25,16 +25,20 @@ const options: ComboboxOption[] = [
 
 /** 仅变更计费币种的显示，不转换价格或覆盖未识别的已有币种。 */
 export default function CostCurrencySelect({
-  value, onValueChange, disabled, className,
+  value, onValueChange, disabled, className, availableCurrencies,
 }: {
   value: string;
   onValueChange: (value: string) => void;
   disabled?: boolean;
   className?: string;
+  /** 统计只展示本区间中实际有记录的币种，不提供未设置项。 */
+  availableCurrencies?: readonly string[];
 }) {
-  const current = value.trim().toUpperCase();
+  const current = availableCurrencies ? value : value.trim().toUpperCase();
   const currency = currencies.find((item) => item.value === current);
-  const choices = current && !currency ? [...options, { value: current, label: current }] : options;
+  const choices = availableCurrencies
+    ? availableCurrencies.map(code => options.find(option => option.value === code) ?? { value: code, label: code })
+    : current && !currency ? [...options, { value: current, label: current }] : options;
   return (
     <Combobox value={current || EMPTY}
       onValueChange={(next) => onValueChange(next === EMPTY ? "" : next)}

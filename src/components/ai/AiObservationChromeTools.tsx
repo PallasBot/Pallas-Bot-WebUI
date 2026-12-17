@@ -43,7 +43,7 @@ export function AiObservationPageActions({
   refreshing = false,
   trailing,
 }: {
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
   refreshing?: boolean;
   trailing?: ReactNode;
 }) {

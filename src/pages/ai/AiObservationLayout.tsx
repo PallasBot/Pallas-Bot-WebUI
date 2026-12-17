@@ -23,10 +23,10 @@ const RUNTIME_VIEWS = [
 ] as const;
 
 const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
-  overview: [["llm-runtime-overview"], ["llm-task-stats"], ["llm-history-stats"]],
-  statistics: [["llm-runtime-overview"], ["llm-task-stats"], ["llm-history-stats"]],
+  overview: [["llm-task-stats"]],
+  statistics: [["llm-task-stats"]],
   session: [],
-  tasks: [["agent-tasks"], ["agent-platform-overview"]],
+  tasks: [["agent-tasks"]],
   logs: [["ai-extension-logs"]],
 };
 
@@ -77,7 +77,7 @@ export default function AiObservationLayout() {
             title={section === "tasks" ? "AI 提醒" : section === "logs" ? "运行日志" : meta.label}
             description={meta.lead}
             responsiveActions
-            actions={<AiObservationPageActions onRefresh={() => void onRefresh()} refreshing={refreshing} />}
+            actions={<AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} />}
           />
           {RUNTIME_VIEWS.some(({ id }) => id === section) ? (
             <nav aria-label="运行分区" className="seg-tabs--routes ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">

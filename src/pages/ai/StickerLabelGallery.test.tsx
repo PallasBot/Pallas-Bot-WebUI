@@ -86,3 +86,19 @@ it("supports keyboard operation of the shared compact filter tabs", async () => 
     { status: "review", q: "", limit: 12, offset: 0 }, expect.anything(),
   ));
 });
+
+it("refreshes the gallery independently and returns to a valid page when the last page is gone", async () => {
+  const user = setup();
+  api.items.mockImplementation(async ({ offset }: {offset: number}) => ({
+    items: offset === 0 ? [item] : [], has_more: offset === 0,
+  }));
+  await user.click(await screen.findByRole("button", { name: "下一页" }));
+  await waitFor(() => expect(api.items).toHaveBeenCalledWith(
+    {status: "sticker", q: "", limit: 12, offset: 12}, expect.anything(),
+  ));
+  expect(await screen.findByRole("button", {name: "查看标签：表示赞同"})).toBeTruthy();
+  await user.click(screen.getByRole("button", {name: "刷新图库"}));
+  await waitFor(() => expect(api.items).toHaveBeenLastCalledWith(
+    {status: "sticker", q: "", limit: 12, offset: 0}, expect.anything(),
+  ));
+});

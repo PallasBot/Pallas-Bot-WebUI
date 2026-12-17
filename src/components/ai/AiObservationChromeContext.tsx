@@ -12,7 +12,7 @@ import {
 export type AiObservationChromeSlots = {
   middle?: ReactNode;
   trailing?: ReactNode;
-  onRefresh?: () => void;
+  onRefresh?: () => void | Promise<unknown>;
 };
 
 type AiObservationChromeCtx = {
@@ -57,7 +57,7 @@ export function useRegisterAiObservationChrome(slots: AiObservationChromeSlots) 
   onRefreshRef.current = onRefresh;
 
   const stableRefresh = useCallback(() => {
-    onRefreshRef.current?.();
+    return onRefreshRef.current?.();
   }, []);
 
   const hasRefresh = Boolean(onRefresh);

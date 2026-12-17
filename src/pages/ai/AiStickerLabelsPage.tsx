@@ -115,7 +115,7 @@ function StickerLabelCard({
       </details>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy} onClick={() => onManage({ action: "requeue" })}>
-          重新排队过期标签
+          全局重新排队过期标签
         </Button>
         <Button size="sm" variant={data.lazy_labels_paused ? "default" : "outline"} icon={Ban} disabled={busy} onClick={() => onManage({ action: "pause", paused: !data.lazy_labels_paused })}>
           {data.lazy_labels_paused ? "恢复按需标注" : "暂停按需标注"}
@@ -170,12 +170,13 @@ export default function AiStickerLabelsPage() {
       <Card className="shadow-none">
         <CardHeader>
           <CardTitle className="text-base">标注概览</CardTitle>
-          <CardDescription>过期标签可重新处理；暂停不删除已有结果</CardDescription>
+          <CardDescription>全局标注队列；重新排队或暂停影响所有 Bot，已有标签保留</CardDescription>
         </CardHeader>
         <CardContent>
-          <StateBlock loading={overview.isLoading} error={overview.error} empty={!overview.data}
+          {overview.isRefetchError && overview.data ? <p role="alert" className="mb-2 text-sm text-destructive">刷新失败，仍显示上次标注统计</p> : null}
+          <StateBlock loading={overview.isLoading} error={overview.data ? undefined : overview.error} empty={!overview.data}
             emptyText="暂无标注数据">
-            {overview.data ? <StickerLabelCard data={overview.data} busy={manage.isPending}
+            {overview.data ? <StickerLabelCard data={overview.data} busy={manage.isPending || overview.isError}
               onManage={(action) => manage.mutate(action)} /> : null}
           </StateBlock>
         </CardContent>
