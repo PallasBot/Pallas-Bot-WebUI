@@ -36,7 +36,7 @@ export function dismissConsoleToast(id: number): void {
   emit();
 }
 
-/** 右下角轻提示，与内嵌控制台 notify 行为相近 */
+/** 页面轻提示，与内嵌控制台 notify 行为相近 */
 export function pushConsoleToast(
   message: string,
   level: ConsoleToastLevel = "ok",

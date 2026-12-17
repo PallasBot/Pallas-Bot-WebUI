@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from "react";
+import { Check, CircleX, TriangleAlert, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import {
   dismissConsoleToast,
@@ -18,6 +19,10 @@ export default function ConsoleToastHost() {
       <div className="console-toast-host">
         {items.map((item) => (
           <div key={item.id} className={`console-toast console-toast--${item.level}`}>
+            <span className="console-toast__icon" aria-hidden="true">
+              {item.level === "ok" ? <Check size={11} strokeWidth={2.5} />
+                : item.level === "warn" ? <TriangleAlert size={17} /> : <CircleX size={17} />}
+            </span>
             <span className="console-toast__msg">{item.message}</span>
             <button
               type="button"
@@ -25,7 +30,7 @@ export default function ConsoleToastHost() {
               aria-label="关闭提示"
               onClick={() => dismissConsoleToast(item.id)}
             >
-              ×
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
         ))}
