@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { ChevronDown, Eye, ListChecks, MessageCircle, Pencil, Plus, ScrollText, Sparkles } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { TASK_ROUTE_META, type RoutableTask } from "@/utils/llmTierRouting";
 import type { TaskRoutingOverviewRow } from "@/utils/llmRoutingOverview";
@@ -15,9 +14,8 @@ const COMMON = {
 } as const;
 
 const order = Object.keys(COMMON) as Array<keyof typeof COMMON>;
-const scopes = { high: "高档", low: "低档", vision: "独立配置" } as const;
 
-function AssignmentCard({
+function AssignmentRow({
   row,
   renderEditor,
 }: {
@@ -32,40 +30,31 @@ function AssignmentCard({
   const [preferred, ...backups] = row.candidates;
   const explicit = preferred?.source === "任务主线路";
   const action = explicit ? "调整模型" : "指定模型";
-  const status = row.skippedPrimary
-    ? "主线路不可用"
-    : explicit
-      ? "已指定"
-      : preferred
-        ? "使用备用或默认线路"
-        : "未分配";
 
   return (
-    <Card className="panel ui-card--glass llm-assignment-card" data-missing-route={!preferred}>
-      <div className="llm-assignment-card__heading">
-        <Icon className="llm-assignment-card__icon size-4 shrink-0" aria-hidden />
+    <li className="llm-assignment-row">
+      <div className="llm-assignment-row__heading">
+        <Icon className="llm-assignment-row__icon size-4 shrink-0" aria-hidden />
         <div className="min-w-0">
           <h4 className="text-sm font-semibold">{title}</h4>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
         </div>
       </div>
-      <div className="llm-assignment-card__route">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {row.skippedPrimary || !preferred ? <Badge variant="warn">{status}</Badge> : <span className="text-xs font-medium text-muted-foreground">{status}</span>}
-          <span className="text-xs text-muted-foreground" aria-hidden>·</span>
-          <span className="text-xs text-muted-foreground">{scopes[meta.kind]}</span>
-        </div>
+      <div className="space-y-1">
+        {(row.skippedPrimary || !preferred) && (
+          <Badge variant="warn">{row.skippedPrimary ? "主线路不可用" : "未分配"}</Badge>
+        )}
         {preferred ? (
           <>
-            <p className="mt-2 break-all font-medium" title={preferred.model}>{preferred.model}</p>
-            <p className="mt-0.5 break-all text-xs text-muted-foreground">{preferred.providerId}{!explicit ? ` · ${preferred.source}` : ""}</p>
+            <p className="break-all text-sm font-medium" title={preferred.model}>{preferred.model}</p>
+            <p className="break-all text-xs text-muted-foreground">{preferred.providerId}{!explicit ? ` · ${preferred.source}` : ""}</p>
           </>
         ) : <p className="mt-2 text-xs text-muted-foreground">为这项任务选一个模型。</p>}
         {row.skippedPrimary ? <p className="mt-1 break-all text-xs text-muted-foreground">已跳过 {row.assignedProvider}</p> : null}
       </div>
-      <div className="llm-assignment-card__footer">
+      <div className="llm-assignment-row__footer">
         {backups.length ? (
-          <details className="llm-assignment-card__fallback">
+          <details className="llm-assignment-row__fallback">
             <summary className="cursor-pointer text-xs text-muted-foreground">备用 {backups.length} 个</summary>
             <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs">
               {backups.map(({ providerId, model, source }) => (
@@ -75,7 +64,7 @@ function AssignmentCard({
               ))}
             </ol>
           </details>
-        ) : <span className="text-xs text-muted-foreground">没有备用模型</span>}
+        ) : <span className="text-xs text-muted-foreground">无备用</span>}
         <Dialog>
           <DialogTrigger asChild>
             <Button type="button" size="sm" variant={explicit ? "ghost" : "outline"} icon={explicit ? Pencil : Plus} aria-label={`${action}：${title}`}>
@@ -91,12 +80,12 @@ function AssignmentCard({
               {renderEditor(row.task)}
             </div>
             <DialogFooter>
-              <DialogClose asChild><Button type="button">返回分工</Button></DialogClose>
+              <DialogClose asChild><Button type="button">返回列表</Button></DialogClose>
             </DialogFooter>
           </DialogContent>
         </Dialog>
       </div>
-    </Card>
+    </li>
   );
 }
 
@@ -116,13 +105,13 @@ export default function TaskRoutingOverview({
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div>
           <h3 className="text-base font-semibold">常用任务</h3>
-          <p className="mt-1 text-xs text-muted-foreground">根据{draft ? "当前草稿" : "已保存的配置"}预览首选和备用模型，不是实际调用记录。</p>
+          <p className="mt-1 text-xs text-muted-foreground">{draft ? "草稿" : "已保存配置"} · 首选与备用模型预览</p>
         </div>
         {draft ? <Badge variant="warn">未保存</Badge> : null}
       </div>
-      <div className="llm-assignment-board__grid" aria-label="常用任务">
-        {common.map((row) => <AssignmentCard key={row.task} row={row} renderEditor={renderEditor} />)}
-      </div>
+      <ul className="llm-assignment-board__list" aria-label="常用任务">
+        {common.map((row) => <AssignmentRow key={row.task} row={row} renderEditor={renderEditor} />)}
+      </ul>
       {advanced.length ? (
         <details className="llm-assignment-board__advanced">
           <summary className="llm-assignment-board__advanced-toggle">
@@ -130,9 +119,9 @@ export default function TaskRoutingOverview({
             <span className="text-xs text-muted-foreground">{advanced.length} 项 · 记忆、群情感等</span>
             <ChevronDown className="llm-assignment-board__chevron ml-auto size-4 text-muted-foreground" aria-hidden />
           </summary>
-          <div className="llm-assignment-board__grid llm-assignment-board__advanced-grid">
-            {advanced.map((row) => <AssignmentCard key={row.task} row={row} renderEditor={renderEditor} />)}
-          </div>
+          <ul className="llm-assignment-board__list" aria-label="其他任务">
+            {advanced.map((row) => <AssignmentRow key={row.task} row={row} renderEditor={renderEditor} />)}
+          </ul>
         </details>
       ) : null}
     </section>

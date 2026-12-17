@@ -246,7 +246,7 @@ export default function AiSearchSettings() {
         <AiSectionHeader
           icon={Search}
           title="联网搜索"
-          lead="选择主用服务与失败回退顺序，再配置各服务的密钥；未配置的服务会被跳过。"
+          lead="搜索时自动跳过未配置的服务。"
           action={
             <Badge variant={configuredCount ? "success" : "secondary"} size="compact">
               {configuredCount ? `已配置 ${configuredCount} 个服务` : "尚未配置"}
@@ -328,9 +328,6 @@ export default function AiSearchSettings() {
         <section aria-label="搜索服务配置" className="space-y-3 border-t border-pallas-border/50 pt-4">
           <div>
             <h3 className="text-sm font-semibold">服务配置</h3>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              按上方选中的主用与备用服务切换页签，填写对应密钥。
-            </p>
           </div>
           <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 gap-3">
             <TabsList aria-label="搜索服务配置" className="h-auto flex-wrap justify-start gap-1">

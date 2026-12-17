@@ -1,0 +1,34 @@
+.ai-config-nav,
+.ai-model-toolbar {
+  container-type: inline-size;
+}
+
+@container (width < 32rem) {
+  .ai-model-toolbar > [data-orientation] {
+    width: 100%;
+  }
+
+  .ai-model-toolbar .seg-tabs__list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+}
+
+@container (width < 51rem) {
+  .ai-config-nav > nav svg {
+    display: none;
+  }
+}
+
+@container (width < 40rem) {
+  .ai-config-nav > nav.seg-tabs--routes {
+    display: none;
+  }
+}
+
+@container (width >= 40rem) {
+  .ai-config-nav > button[role="combobox"] {
+    display: none;
+  }
+}

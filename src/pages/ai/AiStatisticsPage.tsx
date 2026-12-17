@@ -1328,7 +1328,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
                 </Card>
               </div>
             </ObservationDetailGroup>
-            <ObservationDetailGroup title="固定周期对照" description="按日历统计近 7 天和近 30 天的 Token，不随上方筛选日期变化">
+            <ObservationDetailGroup title="固定周期对照" description="近 7 天与近 30 天的 Token 用量，不受日期筛选影响">
               <div className="console-panel-grid grid-cols-1 sm:grid-cols-2">
                 <RangeMetricCard
                   label="近 7 天"
@@ -1349,7 +1349,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
           <TabsContent value="token" className="m-0 space-y-3">
             <ObservationMetricBand
               title="Token 用量"
-              description={`${rangeLabel} · 按区间汇总`}
+              description={rangeLabel}
               metrics={[
                 { label: AI_TOKEN_METRIC_LABELS.total, value: formatCompactNumber(selectedRange.totalTokens) },
                 { label: AI_TOKEN_METRIC_LABELS.prompt, value: formatCompactNumber(selectedRange.promptTokens) },
@@ -1551,7 +1551,7 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
             ) : null}
             <ObservationMetricBand
               title="费用汇总"
-              description={`${rangeLabel}${selectedCurrency ? ` · ${selectedCurrency}` : ""} · 按已记录的费用统计，不等同于服务商账单`}
+              description={`${rangeLabel}${selectedCurrency ? ` · ${selectedCurrency}` : ""} · 实际费用以服务商账单为准`}
               metrics={[
                 { label: "已记录费用", value: formatCostAmount(billing.totalCost), hint: !selectedCurrency ? "所选日期没有费用记录" : undefined },
                 { label: "Token 费用", value: formatCostAmount(billing.tokenCost), hint: billing.tokenCost <= 0 ? "没有记录到正费用" : undefined },

@@ -32,6 +32,7 @@ import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import TagsInput, { type TagsInputHandle } from "@/components/config/TagsInput";
 import { Badge } from "@/components/ui/badge";
+import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -1778,6 +1779,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     });
   }
 
+  const statusPending = workspaceNavigation && editIndex !== null && draft.enabled !== doc.providers[editIndex]?.enabled;
   const providersFileName = doc.providers_file
     ? doc.providers_file.replace(/\\/g, "/").split("/").pop() || doc.providers_file
     : "";
@@ -2003,11 +2005,11 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       </CardDescription>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
-                      <span className={draft.enabled ? "text-xs font-medium text-emerald-700 dark:text-emerald-400" : "text-xs text-muted-foreground"}>
-                        {workspaceNavigation && editIndex !== null && draft.enabled !== doc.providers[editIndex]?.enabled
+                      <Badge size="compact" variant={statusPending ? "pending" : draft.enabled ? "success" : "secondary"}>
+                        {statusPending
                           ? draft.enabled ? "待启用" : "待停用"
                           : draft.enabled ? "已启用" : "已停用"}
-                      </span>
+                      </Badge>
                       {editIndex !== null ? (
                         <span className="llm-provider-workspace__editor-more">
                           <DropdownMenu>
@@ -2040,20 +2042,21 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   {workspaceNavigation && editIndex !== null && testHint[editOriginalId]
                     ? <p className="break-words text-xs text-muted-foreground" role="status">{testHint[editOriginalId]}</p>
                     : null}
-                  <Tabs value={providerView} onValueChange={(value) => setProviderView(value === "library" ? "library" : "connection")}>
-                    <TabsList aria-label="提供方配置视图" className="llm-model-library__tabs seg-tabs--accent">
-                      {workspaceNavigation && editIndex !== null ? (
-                        <>
-                          <TabsTrigger value="library">模型列表</TabsTrigger>
-                          <TabsTrigger value="connection">连接与密钥</TabsTrigger>
-                        </>
-                      ) : (
-                        <>
-                          <TabsTrigger value="connection">连接配置</TabsTrigger>
-                          <TabsTrigger value="library">模型库</TabsTrigger>
-                        </>
-                      )}
-                    </TabsList>
+                  <SegTabs
+                    ariaLabel="提供方配置视图"
+                    tone="inset"
+                    size="toolbar"
+                    listClassName="max-[560px]:w-full"
+                    value={providerView}
+                    onValueChange={(value) => setProviderView(value === "library" ? "library" : "connection")}
+                    options={workspaceNavigation && editIndex !== null ? [
+                      { value: "library", label: "模型列表" },
+                      { value: "connection", label: "连接与密钥" },
+                    ] : [
+                      { value: "connection", label: "连接配置" },
+                      { value: "library", label: "模型库" },
+                    ]}
+                  >
                     <TabsContent value="connection" forceMount hidden={providerView !== "connection"} className="space-y-4">
                   <div className="llm-provider-workspace__connection-guide">
                     {editIndex === null ? (
@@ -2624,7 +2627,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
                     </details>
                     </TabsContent>
-                  </Tabs>
+                  </SegTabs>
 
                   {embeddingReferenceReviewRequired ? (
                     <p className="mb-3 w-full rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium">

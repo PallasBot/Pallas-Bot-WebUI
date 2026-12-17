@@ -46,7 +46,7 @@ export default function AiToolsWorkspace({ data, loading, error }: {
       setTab(key);
       if (key === "mcp") setHasOpenedMcp(true);
     }} className="min-w-0 space-y-3">
-      <TabsList aria-label="工具与联网分区" className="seg-tabs--accent h-auto gap-0.5 max-[560px]:w-full">
+      <TabsList aria-label="工具与联网分区" className="seg-tabs--accent seg-tabs--inset h-auto gap-0.5 max-[560px]:grid max-[560px]:w-full max-[560px]:grid-cols-2">
         {SECTIONS.map(({ key, label, icon: Icon }) => (
           <TabsTrigger key={key} value={key} className="gap-1.5 max-[560px]:flex-1 max-[560px]:px-2">
             <Icon className="hidden size-4 min-[561px]:block" aria-hidden />{label}
@@ -64,7 +64,7 @@ export default function AiToolsWorkspace({ data, loading, error }: {
       <TabsContent value="policy" className="space-y-3">
         <LlmPanelSettings panelId="tools" icon={Shield} savedMessage="工具策略已保存" />
         <p className="text-xs text-muted-foreground">
-          这是 Bot 的全局策略，不代表任何群、身份或工具都被授权；工具目录的单项覆盖仍独立生效。
+          全局规则仍受群聊和身份权限限制。单个工具的设置独立生效。
         </p>
         <IntentPreviewBox />
       </TabsContent>

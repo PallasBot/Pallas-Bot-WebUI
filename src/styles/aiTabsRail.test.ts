@@ -12,6 +12,13 @@ const governancePage = readFileSync(fileURLToPath(new URL("../pages/ai/governanc
 const parityCss = readFileSync(fileURLToPath(new URL("./react-parity-pass.css", import.meta.url)), "utf8");
 const indexCss = readFileSync(fileURLToPath(new URL("../index.css", import.meta.url)), "utf8");
 
+it("offers AI configuration routes as tabs and a compact selector", () => {
+  const page = readFileSync(new URL("../pages/ai/AiConfigPage.tsx", import.meta.url), "utf8");
+  expect(page).toMatch(/<nav aria-label="AI 配置分区" className="seg-tabs--routes/);
+  expect(page).toContain('<SelectTrigger aria-label="AI 配置分区">');
+  expect(page).not.toContain("ConfigSectionSidebar");
+});
+
 it("keeps accent tabs emphasized on glass and compact toolbars horizontally scrollable", () => {
   expect(observationCss).toMatch(/data-surface="glass"\] \.seg-tabs--accent\[role="tablist"\] > \[role="tab"\]\[data-state="active"\]\s*\{[^}]*background:\s*var\(--accent\) !important;[^}]*color:\s*var\(--accent-contrast, #fff\) !important;/);
   expect(indexCss).toMatch(/\.seg-tabs__indicator\s*\{[^}]*position:\s*absolute;[^}]*pointer-events:\s*none;/);

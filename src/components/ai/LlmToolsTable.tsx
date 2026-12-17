@@ -99,7 +99,8 @@ export function IntentPreviewBox() {
 
   return (
     <div className="space-y-2 rounded-[var(--radius-control,8px)] border p-3">
-      <div className="text-sm font-medium">工具匹配预览</div><p className="text-xs text-muted-foreground">只查看这句话可能匹配哪些工具，不会运行工具，也不等于授权。</p>
+      <div className="text-sm font-medium">工具匹配预览</div>
+      <p className="text-xs text-muted-foreground">预览只显示匹配结果，不会授权或执行工具。</p>
       <div className="flex flex-col gap-2 min-[561px]:flex-row min-[561px]:items-center">
         <Input
           value={text}
@@ -278,7 +279,7 @@ export default function LlmToolsTable({
           ) : null}
         </div>
       </div>
-      <p className="text-xs text-muted-foreground">这里显示注册和配置状态。是否能在具体对话中调用，还取决于当轮内容、权限和确认规则。</p>
+      <p className="text-xs text-muted-foreground">实际调用取决于对话内容、权限和确认规则。</p>
       {!rows.length && <p className="rounded-pallas-md border p-4 text-sm text-muted-foreground">这个来源还没有注册工具。</p>}
 
       <ul className="hidden max-[560px]:flex max-[560px]:flex-col max-[560px]:gap-2.5" aria-label="工具列表">

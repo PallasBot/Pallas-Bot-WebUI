@@ -55,7 +55,9 @@ export default function DialogueStrategyForm({
     area: llmUi ? "advanced" : "service",
     fields: rest,
   });
-  const areas = (llmUi?.strategy_areas ?? []).filter((area) => groups.some((group) => group.area === area.id));
+  const areas = (llmUi?.strategy_areas ?? []).filter(
+    ({ id }) => id !== "advanced" && id !== "service" && groups.some((group) => group.area === id),
+  );
   const active = areas.some((area) => area.id === panel) ? panel : areas[0]?.id;
   const dependencies = llmUi?.field_dependencies;
   const presets = llmUi?.presets ?? [];
@@ -94,7 +96,7 @@ export default function DialogueStrategyForm({
   return (
     <div className="dialogue-strategy">
       {renderArea("service")}
-      {active && (
+      {areas.length === 1 ? renderArea(areas[0].id) : active && (
         <Tabs value={active} onValueChange={setPanel}>
           <TabsList aria-label="对话策略分组" className="seg-tabs--accent seg-tabs--inset dialogue-strategy__tabs">
             {areas.map(({ id, label }) => {
@@ -108,6 +110,12 @@ export default function DialogueStrategyForm({
             </TabsContent>
           ))}
         </Tabs>
+      )}
+      {groups.some((group) => group.area === "advanced") && (
+        <details className="border-t pt-3">
+          <summary className="cursor-pointer py-1 text-sm font-medium">进阶设置</summary>
+          {renderArea("advanced")}
+        </details>
       )}
     </div>
   );

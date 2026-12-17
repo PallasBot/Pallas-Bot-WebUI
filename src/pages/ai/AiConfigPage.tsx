@@ -9,6 +9,7 @@ import {
   Database,
   GitBranch,
   Gauge,
+  History,
   ListChecks,
   MessagesSquare,
   RefreshCw,
@@ -27,16 +28,15 @@ import {
   type PluginConfigField,
 } from "@/api/console";
 import { AiConfigChromeProvider, useAiConfigChromeSlots } from "@/components/ai/AiConfigChromeContext";
-import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import AiConfigCard from "@/components/ai/AiConfigCard";
-import ConfigSectionSidebar, { type ConfigSectionNavItem } from "@/components/config/ConfigSectionSidebar";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import CommonConfigForm from "@/components/CommonConfigForm";
 import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import PageMasthead from "@/components/PageMasthead";
+import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import AiToolsWorkspace from "@/pages/ai/sections/AiToolsWorkspace";
 import AiChatBudgetUsage from "@/pages/ai/sections/AiChatBudgetUsage";
@@ -47,32 +47,20 @@ import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import "./AiConfigPage.css";
 
-const SECTION_ITEMS: readonly ConfigSectionNavItem[] = [
-  { id: "models", label: "模型与任务", icon: Server, path: "/ai/config/provider" },
-  { id: "dialogue", label: "对话策略", icon: ListChecks, path: "/ai/config/dialogue" },
-  { id: "session", label: "会话与上下文", icon: MessagesSquare, path: "/ai/config/session" },
-  { id: "memory", label: "记忆与向量", icon: Brain, path: "/ai/config/memory" },
-  { id: "tools", label: "工具与联网", icon: Wrench, path: "/ai/config/tools" },
-  { id: "knowledge", label: "知识库与语料", icon: BookOpen, path: "/ai/config/knowledge" },
-  { id: "sticker", label: "表情与标注", icon: Smile, path: "/ai/config/sticker" },
-  { id: "budget", label: "调用限额", icon: Gauge, path: "/ai/config/budget" },
-  { id: "persona", label: "人格配置", icon: UserRound, path: "/ai/config/persona" },
-  { id: "advanced", label: "高级设置", icon: Settings2, path: "/ai/config/advanced" },
+const SECTION_ITEMS = [
+  { id: "models", label: "模型", icon: Server, path: "/ai/config/provider" },
+  { id: "dialogue", label: "对话", icon: MessagesSquare, path: "/ai/config/dialogue" },
+  { id: "persona", label: "人格", icon: UserRound, path: "/ai/config/persona" },
+  { id: "session", label: "会话", icon: History, path: "/ai/config/session" },
+  { id: "memory", label: "记忆", icon: Brain, path: "/ai/config/memory" },
+  { id: "tools", label: "工具", icon: Wrench, path: "/ai/config/tools" },
+  { id: "knowledge", label: "知识库", icon: BookOpen, path: "/ai/config/knowledge" },
+  { id: "sticker", label: "表情", icon: Smile, path: "/ai/config/sticker" },
+  { id: "budget", label: "限额", icon: Gauge, path: "/ai/config/budget" },
+  { id: "advanced", label: "高级", icon: Settings2, path: "/ai/config/advanced" },
 ];
-
-const SECTION_DESCRIPTIONS: Record<string, string> = {
-  models: "接入模型提供方，并为不同任务选择模型与备用线路。",
-  dialogue: "控制牛牛何时接话、怎么回复；排队并发与格式细项收在页内「进阶设置」。",
-  session: "设置连续对话保留多少消息、过期时间与会话摘要。",
-  memory: "管理记忆检索、向量服务、自动提炼与人物关系；冷却、衰减等细项在「高级设置」。",
-  tools: "管理工具调用、MCP 服务器与联网搜索服务。",
-  knowledge: "配置方舟知识库与查看已登记的语料来源。",
-  sticker: "设置表情图跟随、视觉选图、标签标注与表情库；细项调优在「高级设置」。",
-  budget: "设置每日调用次数、Token、上下文长度与各功能任务预算。",
-  persona: "设置牛牛的默认人设，也可以为指定群聊单独调整。",
-  advanced: "集中放置调试、酒后对话与专家调优选项；也可直接编辑 llm 段原始 TOML。",
-};
 
 const SECTION_IDS = new Set(SECTION_ITEMS.map((item) => item.id));
 
@@ -171,53 +159,56 @@ export default function AiConfigPage() {
 
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <div className="console-hub-page">
+      <div className="console-hub-page ai-config-form-page">
         <PageMasthead
           showNavIcon={false}
           title={<><Bot className="size-[1.15em] shrink-0" aria-hidden />AI 配置</>}
-          description="配置 AI 服务的行为和能力"
           responsiveActions
-          actions={<AiConfigHeaderActions refresh={refresh} />}
+          actions={
+            <>
+              <label className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
+                AI 服务
+                <Switch
+                  checked={aiEnabled}
+                  disabled={toggleChat.isPending || !chatField}
+                  aria-label="启用 AI 功能"
+                  onCheckedChange={(checked) => toggleChat.mutate(checked)}
+                />
+              </label>
+              <AiConfigHeaderActions refresh={refresh} />
+            </>
+          }
         />
-        <div className="space-y-4">
-          <section aria-label="AI 服务总开关" className="rounded-pallas-lg border bg-card p-3 sm:p-4">
-            <div className="flex flex-wrap items-center gap-3 sm:gap-4">
-              <div className={aiEnabled ? "text-primary" : "text-muted-foreground"}>
-                <Brain className="size-7" strokeWidth={1.6} aria-hidden />
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-sm font-semibold sm:text-base">启用 AI 功能</h2>
-                  <Badge variant={aiEnabled ? "default" : "secondary"} size="compact">
-                    {aiEnabled ? "已开启" : "已关闭"}
-                  </Badge>
-                </div>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                  {aiEnabled
-                    ? "智能对话已开启。下方各分区可分别配置模型、记忆与工具能力。"
-                    : "智能对话已关闭；模型、记忆与工具配置仍可提前准备，开启后生效。"}
-                </p>
-              </div>
-              <Switch
-                checked={aiEnabled}
-                disabled={toggleChat.isPending || !chatField}
-                aria-label="启用 AI 功能"
-                onCheckedChange={(checked) => toggleChat.mutate(checked)}
-              />
-            </div>
-          </section>
-
-          <div className="flex min-h-[30rem] overflow-hidden rounded-pallas-lg border bg-card">
-            <ConfigSectionSidebar
-              ariaLabel="AI 配置分区"
-              items={SECTION_ITEMS}
-              activeId={activeId}
-              onSelect={(item) => navigate(workspaceLink(item.path))}
-            />
-            <div className="min-w-0 flex-1 p-3 sm:p-5">
-              <ConfigSectionBody activeId={activeId} />
-            </div>
+        <div className="min-w-0 space-y-4">
+          {chatField && !aiEnabled && (
+            <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效。</p>
+          )}
+          <div className="ai-config-nav">
+            <nav aria-label="AI 配置分区" className="seg-tabs--routes inline-flex w-fit">
+              {SECTION_ITEMS.map(({ id, label, icon: Icon, path }) => (
+                <Link key={id} to={workspaceLink(path)} aria-current={activeId === id ? "page" : undefined}
+                  className="console-route-link inline-flex items-center gap-1.5 px-2.5 text-sm font-medium">
+                  <Icon className="size-4 shrink-0" aria-hidden />
+                  {label}
+                </Link>
+              ))}
+            </nav>
+            <Select
+              value={activeId}
+              onValueChange={(value) => {
+                const item = SECTION_ITEMS.find(({ id }) => id === value);
+                if (item) navigate(workspaceLink(item.path));
+              }}
+            >
+              <SelectTrigger aria-label="AI 配置分区">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {SECTION_ITEMS.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
+          <ConfigSectionBody activeId={activeId} />
         </div>
       </div>
     </AiConfigChromeProvider>
@@ -243,23 +234,29 @@ const PROVIDER_PANELS = [
   { id: "routing", label: "Ollama 分档", icon: GitBranch, path: "/ai/config/provider?panel=routing" },
 ] as const;
 
-function ModelsConfigSection({ activeId }: { activeId: string }) {
+function ModelsConfigSection() {
   const [params] = useSearchParams();
+  const navigate = useNavigate();
   const panel = aiProviderPanel(params);
   const slots = useAiConfigChromeSlots();
   return (
     <>
-      <SectionHeading activeId={activeId} />
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <nav aria-label="模型配置分区" className="seg-tabs--routes flex flex-wrap gap-1 p-1">
-          {PROVIDER_PANELS.map(({ id, path, icon: Icon, label }) => (
-            <Link key={id} to={path} aria-current={panel === id ? "page" : undefined}
-              className="console-route-link inline-flex items-center px-2.5 text-sm font-medium">
-              <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />
-              {label}
-            </Link>
-          ))}
-        </nav>
+      <div className="ai-model-toolbar mb-4 flex flex-wrap items-center justify-between gap-2">
+        <SegTabs
+          ariaLabel="模型配置分区"
+          size="toolbar"
+          tone="inset"
+          className="min-w-0 max-w-full"
+          listClassName="flex-wrap"
+          value={panel}
+          options={PROVIDER_PANELS.map(({ id, label, icon: Icon }) => ({
+            value: id, label, icon: <Icon className="size-4 max-[360px]:hidden" aria-hidden />,
+          }))}
+          onValueChange={(value) => {
+            const item = PROVIDER_PANELS.find(({ id }) => id === value);
+            if (item) navigate(item.path);
+          }}
+        />
         {slots.middle ? <div className="flex flex-wrap items-center gap-2">{slots.middle}</div> : null}
       </div>
       <AiConfigProviderSection />
@@ -267,33 +264,15 @@ function ModelsConfigSection({ activeId }: { activeId: string }) {
   );
 }
 
-function SectionHeading({ activeId }: { activeId: string }) {
-  const item = SECTION_ITEMS.find((entry) => entry.id === activeId);
-  const Icon = item?.icon ?? Settings2;
-  return (
-    <AiSectionHeader
-      className="mb-5"
-      icon={Icon}
-      title={item?.label ?? ""}
-      lead={SECTION_DESCRIPTIONS[activeId] ?? ""}
-    />
-  );
-}
-
 function ConfigSectionBody({ activeId }: { activeId: string }) {
   if (activeId === "models") {
-    return <ModelsConfigSection activeId={activeId} />;
+    return <ModelsConfigSection />;
   }
   if (activeId === "dialogue") {
-    return (
-      <>
-        <SectionHeading activeId={activeId} />
-        <CommonConfigForm sectionId="llm" mode="form" savedMessage="对话配置已保存" inlineSave />
-      </>
-    );
+    return <CommonConfigForm sectionId="llm" mode="form" savedMessage="对话配置已保存" inlineSave />;
   }
   if (activeId === "persona") {
-    return <><SectionHeading activeId={activeId} /><AiConfigPersonaSection /></>;
+    return <AiConfigPersonaSection />;
   }
   if (activeId === "session") {
     return <LlmPanelSettings panelId="session" icon={MessagesSquare} savedMessage="会话配置已保存" />;
@@ -307,26 +286,18 @@ function ConfigSectionBody({ activeId }: { activeId: string }) {
     );
   }
   if (activeId === "tools") {
-    return (
-      <>
-        <SectionHeading activeId={activeId} />
-        <ToolsConfigSection />
-      </>
-    );
+    return <ToolsConfigSection />;
   }
   if (activeId === "knowledge") {
     return (
-      <>
-        <SectionHeading activeId={activeId} />
-        <div className="space-y-4">
-          <AiConfigCard icon={BookOpen} title="方舟知识库" description="配置资料查询与自动同步。">
-            <CommonConfigForm sectionId="arknights_kb" savedMessage="方舟知识库配置已保存" inlineSave />
-          </AiConfigCard>
-          <AiConfigCard icon={Database} title="语料源" description="当前已登记、可供接话选用的语料来源。">
-            <KnowledgeSourcesPanel />
-          </AiConfigCard>
-        </div>
-      </>
+      <div className="space-y-4">
+        <AiConfigCard icon={BookOpen} title="方舟知识库" description="配置资料查询与自动同步。">
+          <CommonConfigForm sectionId="arknights_kb" savedMessage="方舟知识库配置已保存" inlineSave />
+        </AiConfigCard>
+        <AiConfigCard icon={Database} title="语料源" description="当前已登记、可供接话选用的语料来源。">
+          <KnowledgeSourcesPanel />
+        </AiConfigCard>
+      </div>
     );
   }
   if (activeId === "sticker") {
@@ -370,12 +341,7 @@ function ConfigSectionBody({ activeId }: { activeId: string }) {
       </>
     );
   }
-  return (
-    <>
-      <SectionHeading activeId={activeId} />
-      <LlmPanelSettings panelId={activeId} icon={SlidersHorizontal} savedMessage="配置已保存" />
-    </>
-  );
+  return <LlmPanelSettings panelId={activeId} icon={SlidersHorizontal} savedMessage="配置已保存" />;
 }
 
 function SectionLink({ to, label }: { to: string; label: string }) {
