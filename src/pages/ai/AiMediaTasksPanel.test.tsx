@@ -4,7 +4,7 @@ import { act, cleanup, render, screen, waitFor, within } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
+import { AiObservationScopeProvider, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import AiTasksPage from "./AiTasksPage";
 
 const mediaApi = vi.hoisted(() => ({
@@ -35,13 +35,19 @@ function LocationProbe() {
   return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
 }
 
-function renderPage(entry: string) {
+function ScopeProbe() {
+  const { setBotId, setGroupId } = useAiObservationScope();
+  return <><button onClick={() => setBotId("10002")}>切换测试 Bot</button><button onClick={() => setGroupId("20003")}>切换测试群</button></>;
+}
+
+function renderPage(entry: string, scopeProbe = false) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const rendered = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <AiObservationScopeProvider>
           <AiTasksPage />
+          {scopeProbe ? <ScopeProbe /> : null}
           <LocationProbe />
         </AiObservationScopeProvider>
       </MemoryRouter>
@@ -198,7 +204,7 @@ it("shows failed media tasks with a readable reason and preserves scope validati
     ],
   });
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
-  expect(await screen.findByText("结果已返回，但发送到群聊或私聊失败")).toBeTruthy();
+  expect(await screen.findByText("媒体未能送达")).toBeTruthy();
 
   cleanup();
   renderPage("/ai/tasks?tab=media&bot=bad");
@@ -285,4 +291,219 @@ it("retries polling after a temporary 503 instead of permanently stopping", asyn
   } finally {
     vi.useRealTimers();
   }
+});
+
+function mockMediaRows(items: Array<Record<string, unknown>>) {
+  mediaApi.fetchMediaTasks.mockResolvedValue({
+    scope: { bot_id: 10001, group_id: 0 }, state: "all", capability: null,
+    counts: { all: items.length, active: 0 }, items, total: items.length, count: items.length, offset: 0, limit: 20,
+  });
+}
+
+it.each([
+  ["submit_failed", "提交失败", "检查连接及服务日志"],
+  ["connect_failed", "未建立媒体服务连接", "检查媒体服务地址及网络"],
+  ["submit_rejected", "媒体服务拒绝提交", "检查请求参数及服务日志"],
+  ["connect_error", "媒体服务连接失败", "检查媒体服务地址及网络"],
+  ["auth_failed", "媒体服务鉴权失败", "检查服务密钥"],
+  ["queue_failed", "未能入队", "检查执行队列及服务日志"],
+  ["download_failed", "原曲下载失败", "检查歌曲来源及网络"],
+  ["separation_failed", "人声分离失败", "检查分离模型及服务日志"],
+  ["synthesis_failed", "语音合成失败", "检查语音模型及服务日志"],
+  ["model_unavailable", "模型不可用", "检查模型就绪情况"],
+  ["worker_lost", "执行进程中断", "检查 Worker 及服务日志"],
+  ["delivery_failed", "媒体未能送达", "检查账号及发送日志"],
+  ["delivery_unknown", "无法确认是否送达", "先查看聊天记录，避免重复发送"],
+  ["timeout", "等待结果超时", "检查任务阶段及服务日志，避免重复提交"],
+  ["task_failed", "媒体服务执行失败", "查看相关日志"],
+])("uses the same safe diagnosis for %s in the list and detail", async (failure, label, hint) => {
+  const user = userEvent.setup();
+  const state = failure === "delivery_unknown" ? "interrupted" : failure === "timeout" ? "timeout" : "failed";
+  mockMediaRows([{ ...baseTask, request_id: "diagnostic-1", capability: "tts", state, failure_class: failure, error: "raw upstream exception SECRET", details: { text_chars: 7 } }]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText(label)).toBeTruthy();
+  expect(screen.getByText(hint)).toBeTruthy();
+  expect(screen.queryByText(/SECRET|明确拒绝提交/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "查看详情：牛牛说 7 字" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText(label)).toBeTruthy();
+  expect(within(detail).getByText(hint)).toBeTruthy();
+  expect(within(detail).queryByText(/SECRET/)).toBeNull();
+});
+
+it("never renders unknown error/stage/status or raw terminal details", async () => {
+  const user = userEvent.setup();
+  mockMediaRows([{ ...baseTask, request_id: "opaque-1", capability: "sing", state: "failed", failure_class: "X_SECRET_CLASS", error: "/var/private/SECRET", details: { song_id: 42 }, stages: [
+    { event: "submitted", at: 1797081000, detail: "X_SECRET_LOCAL" },
+    { event: "stage", detail: "X_SECRET_STAGE", status: "X_SECRET_STATUS", at: 1797081005 },
+    { event: "stage", detail: "load_model", status: "X_SECRET_STATUS", at: 1797081006 },
+    { event: "X_SECRET_EVENT", at: 1797081007, detail: "X_SECRET_EX" },
+    { event: "failed", detail: "X_SECRET_DETAIL", at: 1797081010 },
+  ] }]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("任务失败")).toBeTruthy();
+  expect(screen.queryByText(/SECRET/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText("加载模型")).toBeTruthy();
+  expect(within(detail).queryByText(/SECRET/)).toBeNull();
+});
+
+it.each(["interrupted", "timeout"])("shows the last known non-terminal stage for %s without leaking newer unknown stages", async state => {
+  const user = userEvent.setup();
+  mockMediaRows([{ ...baseTask, request_id: "terminal-1", capability: "sing", state, callback_received_at: null, failure_class: state === "interrupted" ? "delivery_unknown" : "timeout", details: { song_id: 42 }, stages: [
+    { event: "submitted", at: 1797081000 },
+    { event: "stage", detail: "separate", status: "completed", at: 1797081003 },
+    { event: "stage", detail: "load_model", status: "started", at: 1797081005 },
+    { event: "stage", detail: "unknown-raw", status: "started", at: 1797081007 },
+    { event: state, at: 1797081010 },
+  ] }]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  const latest = "最近阶段：加载模型 · 进行中";
+  expect(await screen.findByText(latest)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText(latest)).toBeTruthy();
+  expect(within(detail).queryByText(/unknown-raw/)).toBeNull();
+});
+
+it.each([
+  { name: "new confirmed zero send", fields: { delivery_started_at: 1797081010, delivery_finished_at: 1797081010, delivery_ms: 0 }, expected: "投递 0 毫秒", hidden: "回调至结束" },
+  { name: "legacy callback interval", fields: { delivery_ms: 1234 }, expected: "回调至结束 1.2 秒", hidden: "投递" },
+  { name: "new unknown send", fields: { delivery_started_at: 1797081010, delivery_finished_at: null, delivery_ms: null }, expected: null, hidden: "投递" },
+  { name: "new pre-send failure", fields: { delivery_started_at: null, delivery_finished_at: null, delivery_ms: null }, expected: null, hidden: "回调至结束" },
+  { name: "invalid duration", fields: { delivery_started_at: 1797081015, delivery_finished_at: 1797081010, delivery_ms: 0 }, expected: null, hidden: "投递" },
+])("distinguishes delivery timing from legacy timing: $name", async ({ fields, expected, hidden }) => {
+  mockMediaRows([]);
+  mediaApi.fetchMediaTaskDetail.mockResolvedValue({ ...baseTask, request_id: "timing-1", capability: "tts", state: "failed", failure_class: "delivery_failed", details: {}, queue_wait_ms: 0, callback_wait_ms: 0, task_runtime_ms: 0, duration_ms: null, ...fields });
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=timing-1");
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText("排队 0 毫秒")).toBeTruthy();
+  expect(within(detail).getByText("执行 0 毫秒")).toBeTruthy();
+  expect(within(detail).getByText("提交至回调 0 毫秒")).toBeTruthy();
+  if (expected) expect(within(detail).getByText(expected)).toBeTruthy();
+  expect(within(detail).queryByText(new RegExp(`^${hidden} \\d`))).toBeNull();
+  expect(within(detail).queryByText(/^耗时 /)).toBeNull();
+});
+
+it("returns keyboard focus to the row opening detail, and to search when the row disappears", async () => {
+  const user = userEvent.setup();
+  const { client } = renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  const open = await screen.findByRole("button", { name: "查看详情：唱歌 歌曲 42" });
+  await user.click(open);
+  let back = screen.getByRole("button", { name: "返回列表" });
+  expect(document.activeElement).toBe(back);
+  await user.click(back);
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  await act(async () => {
+    const list = client.getQueryCache().findAll({ queryKey: ["media-tasks"] }).find(q => q.queryKey[1] !== "detail");
+    if (!list) throw new Error("missing task list query");
+    const data = list.state.data as { items: Array<Record<string, unknown>> };
+    client.setQueryData(list.queryKey, { ...data, items: data.items.filter(item => item.request_id !== "sing-1"), count: 1, total: 1 });
+  });
+  back = screen.getByRole("button", { name: "返回列表" });
+  await user.click(back);
+  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "搜索任务" }));
+});
+
+it("keeps the selected detail across pagination even when the current page no longer contains it", async () => {
+  const user = userEvent.setup();
+  const first = { ...baseTask, request_id: "first-page", capability: "sing", state: "succeeded", details: { song_id: 42 } };
+  mediaApi.fetchMediaTasks.mockImplementation(async params => ({
+    scope: { bot_id: 10001, group_id: 0 }, state: params.state,
+    counts: { all: 21, active: 0 }, items: params.offset === 0 ? [first] : [{ ...first, request_id: "second-page", details: { song_id: 43 } }],
+    total: 21, count: params.offset === 0 ? 20 : 1, offset: params.offset, limit: 20,
+  }));
+  mediaApi.fetchMediaTaskDetail.mockResolvedValue(first);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  await user.click(await screen.findByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  await user.click(screen.getByRole("button", { name: "下一页" }));
+  await screen.findByText("第 21–21 条，共 21 条");
+  expect(within(screen.getByRole("region", { name: "任务详情" })).getByText("first-page")).toBeTruthy();
+  expect(screen.getByTestId("location").textContent).toContain("request=first-page");
+});
+
+it("uses persisted local send evidence when a terminal legacy timeline lacks the delivery stage", async () => {
+  mockMediaRows([]);
+  mediaApi.fetchMediaTaskDetail.mockResolvedValue({ ...baseTask, request_id: "claimed-old", capability: "tts", state: "interrupted", failure_class: "delivery_unknown", delivery_started_at: 1797081011, delivery_finished_at: null, stages: [{ event: "submitted", at: 1797081000 }] });
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=claimed-old");
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText("最近阶段：开始投递")).toBeTruthy();
+  expect(within(detail).getByText("先查看聊天记录，避免重复发送")).toBeTruthy();
+});
+
+it("clears detail and rejects mismatched items when the Bot or group changes", async () => {
+  const user = userEvent.setup();
+  const old = { ...baseTask, request_id: "old-scope", capability: "sing", state: "succeeded", details: { song_id: 42 } };
+  mediaApi.fetchMediaTasks.mockImplementation(async params => ({
+    scope: { bot_id: params.botId, group_id: params.groupId }, state: params.state,
+    counts: { all: 1, active: 0 }, items: [old], total: 1, count: 1, offset: params.offset, limit: 20,
+  }));
+  mediaApi.fetchMediaTaskDetail.mockResolvedValue(old);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=old-scope", true);
+  expect(await screen.findByRole("region", { name: "任务详情" })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "切换测试 Bot" }));
+  await screen.findByText("部分任务归属与所选范围不一致，已隐藏");
+  expect(screen.queryByRole("region", { name: "任务详情" })).toBeNull();
+  expect(screen.queryByText("歌曲 42")).toBeNull();
+  expect(screen.getByTestId("location").textContent).not.toContain("request=");
+  await user.click(screen.getByRole("button", { name: "切换测试群" }));
+  await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(expect.objectContaining({ botId: 10002, groupId: 20003 })));
+  expect(screen.queryByText("歌曲 42")).toBeNull();
+  expect(mediaApi.fetchMediaTaskDetail).toHaveBeenCalledTimes(1);
+});
+
+it("does not leak unknown API errors in the list", async () => {
+  mediaApi.fetchMediaTasks.mockRejectedValue(Object.assign(new Error("/var/private/SECRET"), {
+    isAxiosError: true, response: { status: 403, data: { detail: "raw SECRET" } },
+  }));
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText(/媒体任务暂不可用/)).toBeTruthy();
+  expect(screen.queryByText(/SECRET/)).toBeNull();
+});
+
+it("backs off a detail request failure and resumes without clearing selection, then stops active detail polling", async () => {
+  vi.useFakeTimers();
+  try {
+    const transient = Object.assign(new Error("upstream SECRET"), { isAxiosError: true, response: { status: 503 } });
+    const terminal = { ...baseTask, request_id: "recover-detail", capability: "tts", state: "interrupted", failure_class: "delivery_unknown" };
+    mockMediaRows([]);
+    mediaApi.fetchMediaTaskDetail.mockReset().mockRejectedValueOnce(transient).mockRejectedValueOnce(transient).mockRejectedValueOnce(transient).mockResolvedValue(terminal);
+    renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=recover-detail");
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(mediaApi.fetchMediaTaskDetail.mock.calls.length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByTestId("location").textContent).toContain("request=recover-detail");
+    expect(screen.queryByText(/SECRET/)).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(65000); });
+    expect(screen.getByRole("region", { name: "任务详情" })).toBeTruthy();
+    expect(screen.getByText("无法确认是否送达")).toBeTruthy();
+    const calls = mediaApi.fetchMediaTaskDetail.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+    expect(mediaApi.fetchMediaTaskDetail.mock.calls.length).toBe(calls);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it.each([true, false, null, undefined])("only shows non-deliverable when hard local expiry is proven (%s)", async expired => {
+  const user = userEvent.setup();
+  const task = { ...baseTask, request_id: "timeout-binding", capability: "sing", state: "timeout", failure_class: "timeout", details: { song_id: 44 }, ...(expired === undefined ? {} : { callback_binding_expired: expired }) };
+  mockMediaRows([task]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("等待结果超时")).toBeTruthy();
+  const message = "Bot 回调登记已过期，不可再投递";
+  expect(screen.queryByText(message) != null).toBe(expired === true);
+  expect(screen.queryByText(/可以再投递|可重发/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 44" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).queryByText(message) != null).toBe(expired === true);
+});
+
+it("does not assert delivery failure for an interrupted legacy row with conflicting failure code", async () => {
+  mockMediaRows([{ ...baseTask, request_id: "legacy-contradiction", capability: "tts", state: "interrupted", failure_class: "delivery_failed", callback_received_at: null }]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("无法确认是否送达")).toBeTruthy();
+  expect(screen.getByText("最近阶段：已提交")).toBeTruthy();
+  expect(screen.queryByText("媒体未能送达")).toBeNull();
 });

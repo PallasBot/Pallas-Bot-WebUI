@@ -6694,6 +6694,12 @@ export interface components {
             submitted_at: number;
             /** Callback Received At */
             callback_received_at?: number | null;
+            /** Callback Binding Expired */
+            callback_binding_expired?: boolean | null;
+            /** Delivery Started At */
+            delivery_started_at?: number | null;
+            /** Delivery Finished At */
+            delivery_finished_at?: number | null;
             /** Finished At */
             finished_at?: number | null;
             /** Updated At */
