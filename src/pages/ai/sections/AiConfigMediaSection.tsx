@@ -23,8 +23,9 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import { isAxiosError } from "axios";
 import { alignMediaToken, fetchMediaReadiness, probeMediaReadiness } from "@/api/mediaReadinessApi";
+import MediaRedisSettings from "@/pages/media/MediaRedisSettings";
 import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
-import { installConflict, planBlockers, planSummary, redisSummary } from "@/pages/media/mediaInstallPlan";
+import { installConflict, planBlockers, planSummary, redisSummary, planHasRedisBlocker, MEDIA_REDIS_HREF } from "@/pages/media/mediaInstallPlan";
 import { isActiveInstall, useMediaInstallJob } from "@/pages/media/useMediaInstallJob";
 import {
   fetchAiExtensionConfig, fetchAiInstallStatus, fetchAiNcmStatus, fetchAiRuntimeStatus,
@@ -308,7 +309,10 @@ export default function AiConfigMediaSection() {
     // layout effect commits, otherwise the old shorter scroll range clamps the jump.
     const frame = requestAnimationFrame(() => {
       const target = document.getElementById(location.hash.slice(1));
-      if (target) scrollShellMainToElement(target, { smooth: false });
+      if (target) {
+        if (location.hash === "#media-redis") target.focus({ preventScroll: true });
+        scrollShellMainToElement(target, { smooth: false });
+      }
     });
     return () => cancelAnimationFrame(frame);
   }, [panel, location.hash, location.key, runtimeQ.isLoading, aiCfgQ.isLoading, installQ.isLoading, readinessQ.isLoading]);
@@ -1214,6 +1218,7 @@ export default function AiConfigMediaSection() {
       }
       if (!mountedRef.current) return;
       const blockers = plan ? planBlockers(plan) : [];
+      if (plan && planHasRedisBlocker(plan)) blockers.push("任务队列设置");
       if (blockers.length) {
         setPlanIssues(blockers);
         return;
@@ -1304,9 +1309,10 @@ export default function AiConfigMediaSection() {
     ) : null}
     {planIssues.length ? <div className="space-y-2 rounded-lg border p-3" role="alert">
       <h4 className="text-sm font-semibold">安装预检未通过</h4>
-      <ul className="space-y-1 text-sm text-muted-foreground">{planIssues.map((issue, index) => <li className="[overflow-wrap:anywhere]" key={index}>{issue}</li>)}</ul>
+      <ul className="space-y-1 text-sm text-muted-foreground">{planIssues.map((issue, index) => <li className="[overflow-wrap:anywhere]" key={index}>{issue === "任务队列设置" ? <Link to={MEDIA_REDIS_HREF}>任务队列设置</Link> : issue}</li>)}</ul>
       <Button size="sm" variant="outline" disabled={readinessProbeMut.isPending} onClick={recheckReadiness}>复检能力</Button>
     </div> : null}
+    {panel === "service" ? <MediaRedisSettings onRecheck={recheckReadiness} rechecking={readinessProbeMut.isPending} /> : null}
     {panel === "service" && (serviceLoading || serviceError) ? installTaskStatus : null}
     {panel === "service" && preparedCapabilities ? (
       <div className="space-y-2 rounded-lg border p-3">

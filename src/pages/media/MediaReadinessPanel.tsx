@@ -7,6 +7,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import type { MediaPanelId } from "@/config/mediaPanels";
 
+import { MEDIA_REDIS_HREF } from "./mediaInstallPlan";
+
 const STATE: Record<string, { label: string; variant: BadgeProps["variant"] }> = {
   ready: { label: "可用", variant: "success" },
   missing: { label: "待配置", variant: "warn" },
@@ -49,7 +51,8 @@ function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; 
   return <ul className="divide-y text-sm">
     {checks.map(check => {
       const state = CHECK[check.status] || CHECK.unknown;
-      const action = check.action ? ACTIONS[check.action] : undefined;
+      const redis = check.id === "redis" && check.status !== "ok";
+      const action = !redis && check.action ? ACTIONS[check.action] : undefined;
       const actionStatus = check.status === "ok" ? undefined : ({ download_assets: "待下载", restart_bot: "等待重启", enable_extension: "待启用", enable_sing: "待启用", enable_tts: "待启用", recheck: "待复检", probe: "待复检" } as Record<string, string>)[check.action || ""];
       return <li key={check.id} className="flex min-w-0 items-start justify-between gap-2 py-2.5">
         <div className="min-w-0 flex-1 space-y-1">
@@ -59,7 +62,8 @@ function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; 
           </div>
           <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">{check.reason}</p>
         </div>
-        {!action && check.status !== "ok" && ["recheck", "probe"].includes(check.action || "") && onRecheck ? <Button size="sm" variant="outline" onClick={onRecheck}>复检</Button> : null}
+        {redis ? <Button size="sm" variant="outline" asChild><Link to={MEDIA_REDIS_HREF}>任务队列设置</Link></Button> : null}
+        {!redis && !action && check.status !== "ok" && ["recheck", "probe"].includes(check.action || "") && onRecheck ? <Button size="sm" variant="outline" onClick={onRecheck}>复检</Button> : null}
         {action && check.status !== "ok" ? action.panel ? (
           <Button size="sm" variant="outline" onClick={() => onChoose(action.panel!)}>{action.label}</Button>
         ) : action.route ? (
