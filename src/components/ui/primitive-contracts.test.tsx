@@ -328,6 +328,10 @@ describe("Tabs", () => {
     const panel = document.getElementById(details.getAttribute("aria-controls") ?? "");
     expect(panel?.getAttribute("role")).toBe("tabpanel");
     expect(panel?.textContent).toContain("Details panel");
+    expect(panel?.classList.contains("ui-tab-content")).toBe(true);
+    expect(panel?.hasAttribute("hidden")).toBe(false);
+    expect(document.getElementById(overview.getAttribute("aria-controls") ?? "")?.hasAttribute("hidden")).toBe(true);
+    expect(document.activeElement).toBe(details);
   });
 });
 

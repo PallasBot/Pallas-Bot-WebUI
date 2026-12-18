@@ -1,0 +1,108 @@
+/* Shared finite component motion. Positioning transforms stay owned by Radix
+   and the shell; never animate list layout, route skeletons or scroll offsets. */
+:root {
+  --motion-enter: 180ms;
+  --motion-exit: 110ms;
+  --motion-disclosure: 140ms;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-motion="gentle"] {
+  --motion-enter: 120ms;
+  --motion-exit: 80ms;
+  --motion-disclosure: 100ms;
+}
+
+@keyframes ui-disclosure-in {
+  from { opacity: 0.88; }
+  to { opacity: 1; }
+}
+@keyframes ui-layer-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes ui-layer-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Radix suppresses initial TabsContent animation with its inline duration.
+     Only animate active panels; focus, hidden semantics and layout remain intact. */
+  .ui-tab-content[data-state="active"]:not([hidden]),
+  .prefs-appearance__advanced[open] > .prefs-appearance__sliders {
+    animation: ui-disclosure-in var(--motion-disclosure) var(--motion-ease);
+  }
+
+  .ui-motion-layer[data-state="open"],
+  .ui-dialog-fade[data-state="open"],
+  .shell-mobile-nav__backdrop,
+  .shell-mobile-nav__panel,
+  .shell-command-nav__overlay,
+  .shell-command-nav__content {
+    animation-duration: var(--motion-enter);
+    animation-timing-function: var(--motion-ease);
+  }
+  .shell-mobile-nav[data-state="closed"],
+  .shell-mobile-nav__backdrop[data-state="closed"] {
+    animation: ui-layer-out var(--motion-exit) ease-in both;
+  }
+  .shell-mobile-nav[data-state="closed"] .shell-mobile-nav__panel {
+    pointer-events: none;
+    animation: none;
+  }
+  .ui-motion-layer[data-state="closed"],
+  .ui-dialog-fade[data-state="closed"] {
+    animation-duration: var(--motion-exit);
+  }
+
+  /* Gentle uses fades rather than large spatial entrances. It still
+     retains disclosure, toggle and static state feedback. */
+  html[data-motion="gentle"] :is(.ui-motion-layer[data-state="open"],
+    .shell-mobile-nav__panel, .shell-command-nav__content) {
+    animation-name: ui-layer-in;
+  }
+  html[data-motion="gentle"] .ui-motion-layer[data-state="closed"] {
+    animation-name: ui-layer-out;
+  }
+  /* Existing dashboard/corpus reveals have staggered spatial motion.
+     In gentle mode show them immediately rather than replay the sequence. */
+  html[data-motion="gentle"] :is(.home-dashboard__section, .charts-page,
+    .charts-page__kpi.home-kpi-bar, .charts-page__board,
+    .corpus-hot__cloud--tab-enter .corpus-hot__pill) {
+    animation: none;
+  }
+  html[data-motion="gentle"] svg.lucide {
+    --console-icon-gesture: none;
+  }
+}
+
+/* No-motion mode applies even to lazy route styles and portal content.
+   Disable animation/transition only, not static transforms used by menus. */
+html[data-motion="off"] *,
+html[data-motion="off"] *::before,
+html[data-motion="off"] *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+html[data-motion="off"] :is(.ui-btn__ico[class*="group-hover:"],
+  svg[class*="group-hover:translate"], svg[class*="group-hover:-translate"],
+  svg[class*="group-hover:scale"], svg[class*="group-hover:rotate"],
+  svg[class*="group-hover:-rotate"]) {
+  translate: none !important;
+  rotate: none !important;
+  scale: none !important;
+  transform: none !important;
+}
+html[data-motion="off"] button[class*="active:scale"]:active {
+  scale: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html *, html *::before, html *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

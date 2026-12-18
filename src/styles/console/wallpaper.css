@@ -55,6 +55,14 @@ html[data-layout="hub"][data-surface="solid"] .shell:has(.console-wallpaper) .sh
   display: grid;
   place-items: center;
 }
+html[data-surface="glass"] .prefs-wallpaper__preview > span.muted {
+  background: var(--surface-glass-fill);
+}
+
+.prefs-wallpaper__preview > .prefs-appearance__field {
+  width: 100%;
+}
+
 .prefs-wallpaper__controls {
   display: grid;
   gap: 8px;

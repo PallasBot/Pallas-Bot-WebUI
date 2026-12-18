@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { scrollShellMainToElement } from "./preserveShellScroll";
 
 afterEach(() => {
   document.body.innerHTML = "";
+  delete document.documentElement.dataset.motion;
+  vi.unstubAllGlobals();
 });
 
 it("scrolls only the main content container and resets the hidden shell", () => {
@@ -48,4 +50,26 @@ it("scrolls the pinned body without moving its fixed header", () => {
 
   expect(inner.scrollTop).toBe(0);
   expect(body.scrollTop).toBe(220);
+});
+
+it.each([
+  ["standard", false, true],
+  ["gentle", false, true],
+  ["off", false, false],
+  ["standard", true, false],
+])("respects motion %s and system reduction %s when scrolling to an anchor", (motion, systemReduced, smooth) => {
+  document.documentElement.dataset.motion = motion;
+  vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: systemReduced })));
+  document.body.innerHTML = '<div class="shell__main-inner"><div id="target"></div></div>';
+  const inner = document.querySelector<HTMLElement>(".shell__main-inner")!;
+  const target = document.getElementById("target")!;
+  inner.getBoundingClientRect = () => ({ top: 0 } as DOMRect);
+  target.getBoundingClientRect = () => ({ top: 300 } as DOMRect);
+  inner.scrollTo = vi.fn();
+  scrollShellMainToElement(target, { smooth: true });
+  if (smooth) expect(inner.scrollTo).toHaveBeenCalledWith({ top: 300, behavior: "smooth" });
+  else {
+    expect(inner.scrollTo).not.toHaveBeenCalled();
+    expect(inner.scrollTop).toBe(300);
+  }
 });

@@ -46,8 +46,6 @@ export default function WallpaperSettings() {
             {busy ? "更换图片" : prefs.image ? "更换图片" : "选择图片"}
           </Button>
           <span className="sr-only" role="status">{busy ? "正在读取图片" : enabled ? "背景已设置" : "使用默认背景"}</span>
-        </div>
-        <div className="prefs-wallpaper__controls">
           <div className="prefs-appearance__field">
             <div className="prefs-appearance__label">预设背景</div>
             <div className="prefs-segment prefs-segment--fill" role="group" aria-label="预设背景">
@@ -57,6 +55,8 @@ export default function WallpaperSettings() {
                   onClick={() => { ++request.current; setBusy(false); patch({ image: "", preset: value }); }}>{label}</button>)}
             </div>
           </div>
+        </div>
+        <div className="prefs-wallpaper__controls">
           <div className="prefs-appearance__field">
             <div className="prefs-appearance__label">图片适配</div>
             <div className="prefs-segment prefs-segment--fill" role="group" aria-label="图片适配">

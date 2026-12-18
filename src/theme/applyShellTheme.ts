@@ -11,6 +11,7 @@ export type SurfaceStyle = "solid" | "glass";
 export type SidebarLayout = "docked" | "floating" | "line";
 export type SidebarWidth = "compact" | "default" | "wide";
 export type WorkspaceSwitchMode = "tabs" | "dropdown" | "bottom";
+export type MotionPreference = "standard" | "gentle" | "off";
 export type DensityMode = "comfortable" | "compact";
 export type UiPreset = "gs" | "shadcn";
 export type AccentPreset = "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet";
@@ -21,6 +22,7 @@ export type PrefsSlice = {
   radius: RadiusMode;
   surfaceStyle: SurfaceStyle;
   density: DensityMode;
+  motionPreference: MotionPreference;
   accentPreset: AccentPreset;
   uiPreset: UiPreset;
   sidebarCollapsed: boolean;
@@ -41,6 +43,7 @@ const DEFAULTS: PrefsSlice = {
   radius: "default",
   surfaceStyle: "glass",
   density: "comfortable",
+  motionPreference: "standard",
   accentPreset: "violet",
   uiPreset: "shadcn",
   sidebarCollapsed: false,
@@ -112,6 +115,7 @@ export function readPrefs(): PrefsSlice {
           : radiusModeFromControlPx(controlRadius),
       surfaceStyle: parsed.surfaceStyle === "solid" || parsed.surfaceStyle === "glass" ? parsed.surfaceStyle : DEFAULTS.surfaceStyle,
       density: parsed.density === "compact" || parsed.density === "comfortable" ? parsed.density : DEFAULTS.density,
+      motionPreference: parsed.motionPreference === "off" || parsed.motionPreference === "gentle" ? parsed.motionPreference : DEFAULTS.motionPreference,
       accentPreset: accent,
       uiPreset: parsed.uiPreset === "gs" || parsed.uiPreset === "shadcn" ? parsed.uiPreset : DEFAULTS.uiPreset,
       sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
@@ -249,6 +253,7 @@ export function applyShellTheme(): void {
   el.dataset.radius = prefs.radius;
   el.dataset.surface = prefs.surfaceStyle;
   el.dataset.density = prefs.density;
+  el.dataset.motion = prefs.motionPreference;
   el.dataset.accent = prefs.accentPreset;
   el.dataset.uiPreset = prefs.uiPreset;
   el.dataset.layout = "hub";

@@ -17,12 +17,14 @@ import { ACCENT_PRESET_OPTIONS } from "@/config/accentPresets";
 import { cn } from "@/lib/utils";
 import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import { PREFS_DEFAULTS, readPrefs, subscribeSidebarCollapsed, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
+import { APPEARANCE_SCHEMES, activeAppearanceScheme } from "@/theme/appearanceSchemes";
 
 const APPEARANCE_DEFAULTS = {
   theme: PREFS_DEFAULTS.theme,
   uiPreset: PREFS_DEFAULTS.uiPreset,
   accentPreset: PREFS_DEFAULTS.accentPreset,
   surfaceStyle: PREFS_DEFAULTS.surfaceStyle,
+  motionPreference: PREFS_DEFAULTS.motionPreference,
   radius: PREFS_DEFAULTS.radius,
   controlRadius: PREFS_DEFAULTS.controlRadius,
   glassBlur: PREFS_DEFAULTS.glassBlur,
@@ -181,8 +183,12 @@ export default function PreferencesPage() {
               <div className="prefs-appearance__controls">
                 <PrefsChoice label="主题" options={[["light", "浅色"], ["dark", "深色"], ["system", "跟随系统"]] as const}
                   value={prefs.theme} onChange={(theme) => patchPrefs({ theme })} />
-                <PrefsChoice label="配色" options={[["shadcn", "黑白"], ["gs", "彩色"]] as const}
-                  value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
+                <div className="prefs-appearance__compact-row">
+                  <PrefsChoice label="配色" options={[["shadcn", "黑白"], ["gs", "彩色"]] as const}
+                    value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
+                  <PrefsChoice label="面板风格" options={[["solid", "纯色"], ["glass", "毛玻璃"]] as const}
+                    value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
+                </div>
                 <fieldset className="prefs-appearance__field">
                   <legend className="prefs-appearance__label">强调色</legend>
                   <p className="muted prefs-appearance__hint">
@@ -200,12 +206,37 @@ export default function PreferencesPage() {
                     ))}
                   </div>
                 </fieldset>
-                <PrefsChoice label="面板风格" options={[["solid", "纯色"], ["glass", "毛玻璃"]] as const}
-                  value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
+                <PrefsFontStatus />
               </div>
-              <PrefsAppearancePreview glass={prefs.surfaceStyle === "glass"} />
+              <div className="prefs-appearance__controls prefs-appearance__side">
+                <div className="prefs-appearance__field">
+                  <div className="prefs-appearance__label">外观方案</div>
+                  <div className="prefs-scheme-grid" role="group" aria-label="外观方案">
+                    {Object.entries(APPEARANCE_SCHEMES).map(([key, scheme]) => {
+                      const selected = activeAppearanceScheme(prefs) === key;
+                      return (
+                        <button key={key} type="button" aria-pressed={selected} aria-label={scheme.label}
+                          aria-describedby={`prefs-scheme-${key}-description`}
+                          className="prefs-scheme-card"
+                          onClick={() => { if (!selected) patchPrefs(scheme.prefs); }}>
+                          <span className={`prefs-scheme-preview prefs-scheme-preview--${key}`} aria-hidden>
+                            <span className="prefs-scheme-preview__nav"><i /><i /><i /></span>
+                            <span className="prefs-scheme-preview__body"><i /><i /><i /></span>
+                          </span>
+                          <span className="prefs-scheme-card__label">{scheme.label}</span>
+                          <span id={`prefs-scheme-${key}-description`} className="prefs-scheme-card__description">{scheme.description}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <p className="muted prefs-appearance__hint">只切换主题、面板风格与侧栏，不改动背景或其他偏好</p>
+                </div>
+                <PrefsAppearancePreview glass={prefs.surfaceStyle === "glass"} />
+                <PrefsChoice label="组件动效" options={[["off", "关闭"], ["gentle", "轻柔"], ["standard", "标准"]] as const}
+                  value={prefs.motionPreference} onChange={(motionPreference) => patchPrefs({ motionPreference })} />
+                <p className="muted prefs-appearance__hint">系统减少动态效果开启时，始终关闭动效</p>
+              </div>
             </div>
-            <PrefsFontStatus />
             <details className="prefs-appearance__advanced">
               <summary><ChevronDown size={15} aria-hidden /> 圆角、阴影与玻璃细节</summary>
               <div className="prefs-appearance__sliders">
@@ -230,7 +261,7 @@ export default function PreferencesPage() {
 
           <WallpaperSettings />
 
-          <PrefsSettingCard title="布局与导航" headerAction={
+          <PrefsSettingCard title="布局与导航" wide headerAction={
             <Button type="button" variant="outline" icon={RotateCcw} size="sm"
               onClick={() => patchPrefs({ sidebarLayout: PREFS_DEFAULTS.sidebarLayout, sidebarWidth: PREFS_DEFAULTS.sidebarWidth,
                 workspaceSwitchMode: PREFS_DEFAULTS.workspaceSwitchMode, sidebarCollapsed: PREFS_DEFAULTS.sidebarCollapsed,
@@ -238,32 +269,32 @@ export default function PreferencesPage() {
               恢复默认
             </Button>
           }>
-            <div className="prefs-appearance__controls">
+            <div className="prefs-layout-options">
               <PrefsChoice label="桌面侧栏" options={[["docked", "贴边"], ["floating", "悬浮"], ["line", "简线"]] as const}
                 value={prefs.sidebarLayout} onChange={(sidebarLayout) => patchPrefs({ sidebarLayout })} />
               <PrefsChoice label="侧栏宽度" options={[["compact", "紧凑"], ["default", "默认"], ["wide", "加宽"]] as const}
                 value={prefs.sidebarWidth} onChange={(sidebarWidth) => patchPrefs({ sidebarWidth })} />
               <PrefsChoice label="桌面工作区切换" options={[["tabs", "标签"], ["dropdown", "下拉"], ["bottom", "底部按钮"]] as const}
                 value={prefs.workspaceSwitchMode} onChange={(workspaceSwitchMode) => patchPrefs({ workspaceSwitchMode })} />
-              <p className="muted text-xs">手机保留抽屉式导航</p>
             </div>
-            <div className="prefs-switch-row">
-              <label className="prefs-switch-row__label" htmlFor="prefs-density">紧凑布局</label>
-              <Switch id="prefs-density" checked={prefs.density === "compact"}
-                onCheckedChange={(on) => patchPrefs({ density: on ? "compact" : "comfortable" })} />
-            </div>
-            <div className="prefs-switch-row">
-              <label className="prefs-switch-row__label" htmlFor="prefs-sidebar">收起桌面侧栏</label>
-              <Switch id="prefs-sidebar" checked={prefs.sidebarCollapsed}
-                onCheckedChange={(sidebarCollapsed) => patchPrefs({ sidebarCollapsed })} />
-            </div>
-          </PrefsSettingCard>
-
-          <PrefsSettingCard title="更新提示" lead="仅影响此浏览器的更新提示">
-            <div className="prefs-switch-row">
-              <label className="prefs-switch-row__label" htmlFor="prefs-update-changelog">更新后显示更新日志</label>
-              <Switch id="prefs-update-changelog" checked={prefs.showUpdateChangelog}
-                onCheckedChange={(showUpdateChangelog) => patchPrefs({ showUpdateChangelog })} />
+            <p className="muted prefs-appearance__hint">手机保留抽屉式导航</p>
+            <div className="prefs-appearance__label prefs-layout-usage-label">使用偏好</div>
+            <div className="prefs-layout-switches">
+              <div className="prefs-switch-row">
+                <label className="prefs-switch-row__label" htmlFor="prefs-density">紧凑布局</label>
+                <Switch id="prefs-density" checked={prefs.density === "compact"}
+                  onCheckedChange={(on) => patchPrefs({ density: on ? "compact" : "comfortable" })} />
+              </div>
+              <div className="prefs-switch-row">
+                <label className="prefs-switch-row__label" htmlFor="prefs-sidebar">收起桌面侧栏</label>
+                <Switch id="prefs-sidebar" checked={prefs.sidebarCollapsed}
+                  onCheckedChange={(sidebarCollapsed) => patchPrefs({ sidebarCollapsed })} />
+              </div>
+              <div className="prefs-switch-row">
+                <label className="prefs-switch-row__label" htmlFor="prefs-update-changelog">更新后显示更新日志</label>
+                <Switch id="prefs-update-changelog" checked={prefs.showUpdateChangelog}
+                  onCheckedChange={(showUpdateChangelog) => patchPrefs({ showUpdateChangelog })} />
+              </div>
             </div>
           </PrefsSettingCard>
         </div>

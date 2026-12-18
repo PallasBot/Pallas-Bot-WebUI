@@ -90,7 +90,9 @@ export function scrollShellMainToElement(target: HTMLElement | null, options?: {
   const scrollRoot = shellMainScrollRoot();
   const rootTop = scrollRoot === document.documentElement ? 0 : scrollRoot.getBoundingClientRect().top;
   const top = Math.max(0, scrollRoot.scrollTop + target.getBoundingClientRect().top - rootTop);
-  if (options?.smooth && typeof scrollRoot.scrollTo === "function") {
+  const reduced = document.documentElement.dataset.motion === "off" ||
+    (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  if (options?.smooth && !reduced && typeof scrollRoot.scrollTo === "function") {
     try {
       scrollRoot.scrollTo({ top, behavior: "smooth" });
       return;

@@ -19,6 +19,7 @@ import "./styles/react-parity-pass.css";
 import "./index.css";
 import "./styles/console/control-foundation.css";
 import "./styles/console/surface-foundation.css";
+import "./styles/console/motion.css";
 import App from "./App";
 import { applyShellTheme, installSystemThemeWatcher } from "./theme/applyShellTheme";
 

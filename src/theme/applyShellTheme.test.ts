@@ -70,3 +70,17 @@ it("defaults to a desktop workspace dropdown but preserves an explicit tabs pref
   localStorage.setItem(storageKey, JSON.stringify({ tablePageSize: 24 }));
   expect(readPrefs().workspaceSwitchMode).toBe("dropdown");
 });
+
+it("stores motion locally, defaults legacy values and resets only appearance", () => {
+  localStorage.setItem(storageKey, JSON.stringify({ motionPreference: "invalid", tablePageSize: 24 }));
+  expect(readPrefs().motionPreference).toBe("standard");
+  writePrefs({ motionPreference: "gentle", sidebarLayout: "floating" });
+  expect(document.documentElement.dataset.motion).toBe("gentle");
+  expect(readPrefs().motionPreference).toBe("gentle");
+  writePrefs({ motionPreference: "off" });
+  expect(document.documentElement.dataset.motion).toBe("off");
+  writePrefs({ motionPreference: PREFS_DEFAULTS.motionPreference });
+  expect(document.documentElement.dataset.motion).toBe("standard");
+  expect(readPrefs()).toMatchObject({ motionPreference: "standard", sidebarLayout: "floating" });
+  expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}").tablePageSize).toBe(24);
+});
