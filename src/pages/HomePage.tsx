@@ -21,7 +21,7 @@ import {
   peekInstancesCache,
   peekPluginsCache,
 } from "@/api/fullConsole";
-import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
+import { pendingAutoUpdateItems, pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
 import type { BotConfigPublic, InstancesData } from "@/api/pallasTypes";
 import { accountHasNonebotBot } from "@/utils/botConnection";
 import { qqAvatarUrl } from "@/utils/botDisplay";
@@ -31,8 +31,11 @@ import { pluginCountsAsLoadedInCatalog } from "@/utils/pluginLoadRoleLabel";
 import {
   consoleResourceVersionLabel,
   displayVersionWithoutSha,
-  pallasBotVersionLabel,
 } from "@/utils/versionDisplay";
+import { copyTextToClipboard } from "@/utils/clipboard";
+import { Button } from "@/components/ui/button";
+import { dashboardVersionDisplay } from "@/utils/dashboardVersionDisplay";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import {
   isHomeActionDismissed,
@@ -48,6 +51,41 @@ import { Badge } from "@/components/ui/badge";
 import { querySettled } from "@/utils/querySettled";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+
+function DashboardVersionValue({ label, value, display = value, suffix, detail, commit }: {
+  label: string;
+  value: string;
+  display?: string;
+  suffix?: string;
+  detail?: string;
+  commit?: string | null;
+}) {
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  if (value === "—") return <span className="home-ver-dl__val">{value}</span>;
+  return (
+    <Popover onOpenChange={open => { if (open) setCopyState("idle"); }}>
+      <PopoverTrigger asChild>
+        <button type="button" className="home-ver-dl__trigger"
+          title={[value, detail, commit].filter(Boolean).join(" · ")}
+          aria-label={`${label}：${value}，完整版本信息`}>
+          <span className="home-ver-dl__val">{display}</span>
+          {suffix && <span className="home-ver-dl__suffix">{suffix}</span>}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="max-w-[calc(100vw-2rem)]">
+        <div className="mb-2 text-sm font-semibold">{label}</div>
+        <div className="select-all break-all font-mono text-sm">{value}</div>
+        {detail && <p className="mt-2 text-xs text-muted-foreground">{detail}</p>}
+        {commit && <div className="mt-2 select-all break-all font-mono text-xs text-muted-foreground">{commit}</div>}
+        <Button type="button" variant="outline" size="sm" className="mt-3"
+          onClick={async () => setCopyState(await copyTextToClipboard(value) ? "copied" : "failed")}>
+          复制完整版本
+        </Button>
+        <span className="ml-2 text-xs" role="status">{copyState === "copied" ? "已复制" : copyState === "failed" ? "复制失败" : ""}</span>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 /** 首屏后资源轮询；overview 已带一份快照 */
 const HOME_SYSTEM_POLL_MS = 30_000;
@@ -667,14 +705,18 @@ export default function HomePage() {
 
   const gpuDevices = runtime?.gpu?.available ? runtime.gpu.devices ?? [] : [];
 
-  const botDevelopmentBuildTitle = (() => {
-    const b = botUpdate;
-    if (!b?.development_build) return "";
-    const parts = ["当前为开发构建，代码超前于最新发行版"];
-    if (b.latest_tag) parts.push(`最新发行：${b.latest_tag}`);
-    if (b.current_commit) parts.push(`commit：${b.current_commit}`);
-    return parts.join("");
-  })();
+  const botVersion = dashboardVersionDisplay(botUpdate?.current_tag?.trim() || health?.pallas_bot, {
+    commit: botUpdate?.current_commit,
+    development: botUpdate?.development_build,
+    dirty: botUpdate?.dirty,
+  });
+  const autoUpdateDetails = pendingAutoUpdateItems(autoUpdateQ.data?.pending_notice)
+    .map(item => pendingAutoUpdateLabel(item)).filter(Boolean).join("；");
+  const updateTargets = [botUpdate?.has_update && "Pallas-Bot", webUpdate?.has_update && "控制台资源"]
+    .filter(Boolean).join("、");
+  const updateHref = botUpdate?.has_update && webUpdate?.has_update ? "/update"
+    : botUpdate?.has_update ? "/update#console-update-bot" : "/update#console-update-webui";
+
 
   async function refreshAll(force = false) {
     forceOverviewFetch.current = force;
@@ -1260,15 +1302,36 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <Card className={cn(HOME_PANEL, environmentClass)} style={{ gridArea: "verL" }}>
+            <Card className={cn(HOME_PANEL, environmentClass, "home-card--versions")} style={{ gridArea: "verL" }}>
               <CardHeader className={HOME_PANEL_HD}>
                 <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
                   <PanelTitleIcon icon={Package} />
                   版本
                 </CardTitle>
-                {botUpdate?.has_update || webUpdate?.has_update ? (
-                  <span className="badge badge--warn">有更新</span>
-                ) : null}
+                <div className="home-ver-dl__statuses">
+                  {autoUpdateNotice && (
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <button type="button" className="badge badge--ok home-ver-dl__status-trigger"
+                          title={autoUpdateDetails || autoUpdateNotice} aria-label={autoUpdateDetails || autoUpdateNotice}>
+                          已自动更新
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent align="end" className="max-w-[calc(100vw-2rem)]">
+                        <p className="break-all text-sm">{autoUpdateDetails || autoUpdateNotice}</p>
+                        <Link className="mt-3 inline-block text-sm underline underline-offset-4" to="/update#console-update-auto">
+                          自动更新详情
+                        </Link>
+                      </PopoverContent>
+                    </Popover>
+                  )}
+                  {updateTargets && (
+                    <Link className="home-ver-dl__link" to={updateHref}
+                      title={`${updateTargets}有更新`} aria-label={`${updateTargets}有更新`}>
+                      <span className="badge badge--warn">有更新</span>
+                    </Link>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className={HOME_PANEL_BD}>
                   <dl className="home-ver-dl">
@@ -1293,30 +1356,16 @@ export default function HomePage() {
                     <div className="home-ver-dl__row">
                       <dt>Pallas-Bot</dt>
                       <dd>
-                        {(() => {
-                          const label = pallasBotVersionLabel(health ?? null, botUpdate ?? null);
-                          return (
-                            <span className="home-ver-dl__val" title={label && label !== "—" ? label : undefined}>
-                              {versionMetaPending && !botUpdate && label === "—" ? (
-                                <PendingValue pending />
-                              ) : (
-                                label
-                              )}
-                            </span>
-                          );
-                        })()}
-                        <span className="home-ver-dl__meta">
-                          {botUpdate?.has_update ? (
-                            <Link className="home-ver-dl__link" to="/update#console-update-bot">
-                              <span className="badge badge--warn">有更新</span>
-                            </Link>
-                          ) : botUpdate?.development_build ? (
-                            <span className="badge badge--secondary" title={botDevelopmentBuildTitle}>
-                              开发构建
-                            </span>
-                          ) : null}
-                          <Badge variant="outline" size="compact">core</Badge>
-                        </span>
+                        {versionMetaPending && !botUpdate && botVersion.raw === "—" ? (
+                          <PendingValue pending />
+                        ) : (
+                          <DashboardVersionValue label="Pallas-Bot" value={botVersion.raw}
+                            display={botVersion.version}
+                            suffix={[botVersion.hash, botVersion.dirty ? "修改" : botVersion.development ? "开发" : ""].filter(Boolean).join(" · ")}
+                            detail={botVersion.dirty ? "工作区有修改" : botVersion.development ? "开发构建" : undefined}
+                            commit={botUpdate?.current_commit}
+                          />
+                        )}
                       </dd>
                     </div>
                     <div className="home-ver-dl__row">
@@ -1336,19 +1385,6 @@ export default function HomePage() {
                             </span>
                           );
                         })()}
-                        {webUpdate?.has_update ? (
-                          <span className="home-ver-dl__meta">
-                            <Link className="home-ver-dl__link" to="/update#console-update-webui">
-                              <span className="badge badge--warn">有更新</span>
-                            </Link>
-                          </span>
-                        ) : autoUpdateNotice ? (
-                          <span className="home-ver-dl__meta">
-                            <Link className="home-ver-dl__link" to="/update#console-update-auto">
-                              <span className="badge badge--ok">{autoUpdateNotice}</span>
-                            </Link>
-                          </span>
-                        ) : null}
                       </dd>
                     </div>
                     <div className="home-ver-dl__row">
@@ -1369,15 +1405,21 @@ export default function HomePage() {
                     </div>
                   {isDocker && (
                     <>
-                      {[
+                      {([
                         ["镜像版本", dockerImageVersion],
                         ["运行版本", dockerRuntimeVersion],
-                      ].map(([label, value]) => (
-                        <div key={label} className="home-ver-dl__row">
-                          <dt>{label}</dt>
-                          <dd><span className="home-ver-dl__val" title={value ?? undefined}>{value || "—"}</span></dd>
-                        </div>
-                      ))}
+                      ] as const).map(([label, value]) => {
+                        const formatted = label === "运行版本" ? dashboardVersionDisplay(value) : null;
+                        return (
+                          <div key={label} className="home-ver-dl__row">
+                            <dt>{label}</dt>
+                            <dd><DashboardVersionValue label={label} value={value || "—"}
+                              display={formatted?.version}
+                              suffix={formatted ? [formatted.hash, formatted.dirty ? "修改" : formatted.development ? "开发" : ""].filter(Boolean).join(" · ") : undefined}
+                            /></dd>
+                          </div>
+                        );
+                      })}
                     </>
                   )}
                   </dl>

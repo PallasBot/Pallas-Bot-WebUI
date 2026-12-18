@@ -1120,3 +1120,59 @@ html[data-layout="hub"][data-surface="glass"] .home-acct-pending-pill:hover {
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* Keep dashboard metadata within its own grid cell, even with long git tags. */
+.home-ver-dl {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.home-ver-dl__row,
+.home-ver-dl__row dt {
+  min-width: 0;
+}
+
+.home-ver-dl__statuses {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: 0;
+  gap: 4px;
+}
+
+.home-ver-dl__statuses .badge {
+  white-space: nowrap;
+}
+
+.home-ver-dl__trigger {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  text-align: start;
+  cursor: pointer;
+}
+
+.home-ver-dl__trigger .home-ver-dl__val,
+.home-card--docker .home-ver-dl__trigger .home-ver-dl__val {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-ver-dl__suffix {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  font-size: 0.625rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.home-card--docker.home-card--versions .home-ver-dl__val {
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.home-ver-dl__status-trigger { cursor: pointer; }
