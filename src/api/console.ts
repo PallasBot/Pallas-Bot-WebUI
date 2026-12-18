@@ -672,7 +672,7 @@ export type LlmLocalRoutingConfig = {
   env_file?: string;
 };
 
-/** 改提供方 ID：后端同步更新该行与 routing / 主配置里的引用。 */
+/** 改服务商 ID：后端同步更新该行与 routing / 主配置里的引用。 */
 export async function renameLlmProvider(oldId: string, newId: string): Promise<LlmProvidersSaveResult> {
   const from = String(oldId || "").trim();
   const to = String(newId || "").trim();

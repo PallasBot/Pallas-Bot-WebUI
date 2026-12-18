@@ -1,6 +1,5 @@
 import StateBlock from "@/components/StateBlock";
-import SegTabs from "@/components/SegTabs";
-import useAiStatisticsModel, { TAB_OPTIONS } from "./useAiStatisticsModel";
+import useAiStatisticsModel from "./useAiStatisticsModel";
 import AiOverviewContent from "./AiOverviewContent";
 import AiTokenContent from "./AiTokenContent";
 import AiCostContent from "./AiCostContent";
@@ -9,7 +8,7 @@ import AiCallsContent from "./AiCallsContent";
 
 export default function AiStatisticsPage({ view }: { view: "overview" | "usage" }) {
   const model = useAiStatisticsModel({ view });
-  const { loading, taskStatsQ, hasRangeRecords, usageTab, onTabChange } = model;
+  const { loading, taskStatsQ, hasRangeRecords } = model;
   const content = (
       <StateBlock loading={loading} error={taskStatsQ.data ? undefined : taskStatsQ.error}>
         {taskStatsQ.isRefetchError ? <p role="alert" className="text-sm text-destructive">刷新失败，当前显示上次成功的数据</p> : taskStatsQ.isFetching && !loading ? <p role="status" className="text-xs text-muted-foreground">正在刷新用量数据…</p> : null}
@@ -22,17 +21,5 @@ export default function AiStatisticsPage({ view }: { view: "overview" | "usage" 
       </StateBlock>
   );
 
-  return view === "overview" ? content : (
-    <SegTabs
-      value={usageTab}
-      onValueChange={onTabChange}
-      options={TAB_OPTIONS}
-      ariaLabel="AI 统计分类"
-      tone="accent"
-      className="min-w-0 space-y-3"
-      listClassName="ai-observation-statistics-tabs"
-    >
-      {content}
-    </SegTabs>
-  );
+  return content;
 }

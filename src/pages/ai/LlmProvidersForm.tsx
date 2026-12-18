@@ -126,7 +126,7 @@ function persistEmbeddingReferenceReviewRequired(required: boolean): void {
 const PROVIDER_TABS: Array<{ id: Tab; label: string; icon: LucideIcon; lead: string }> = [
   {
     id: "upstream",
-    label: "提供方",
+    label: "服务商",
     icon: Cloud,
     lead: "管理云端模型与本机 Ollama 连接",
   },
@@ -198,7 +198,7 @@ function emptyDoc(): LlmProvidersConfig {
 
 function providerIdLengthError(id: string): string {
   return id.length > PROVIDER_ID_MAX_LENGTH
-    ? `提供方 ID 最多 ${PROVIDER_ID_MAX_LENGTH} 个字符`
+    ? `服务商 ID 最多 ${PROVIDER_ID_MAX_LENGTH} 个字符`
     : "";
 }
 
@@ -244,11 +244,11 @@ function llmSaveFailure(error: unknown): {
 function llmSaveFailureNotice(error: unknown): SaveNotice {
   const failure = llmSaveFailure(error);
   const failedStep = failure?.failedStep === "providers_write"
-    ? "提供方配置写入"
+    ? "服务商配置写入"
     : failure?.failedStep === "providers_store_response"
-      ? "提供方保存结果确认"
+      ? "服务商保存结果确认"
       : failure?.failedStep === "provider_cache_refresh"
-        ? "提供方缓存刷新"
+        ? "服务商缓存刷新"
         : failure?.failedStep === "embedding_provider"
           ? "Embedding 配置应用"
           : failure?.failedStep === "local_routing_write"
@@ -259,7 +259,7 @@ function llmSaveFailureNotice(error: unknown): SaveNotice {
                 ? "运行时模型应用"
                 : "";
   const savedSteps = failure?.savedSteps.map((step) => ({
-    providers: "提供方配置",
+    providers: "服务商配置",
     embedding_provider: "Embedding 配置",
     local_routing: "本地路由",
   })[step]);
@@ -489,10 +489,10 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       const label =
         tabRef.current === "tasks"
           ? "已保存任务编排"
-          : "已保存提供方配置";
+          : "已保存服务商配置";
       setBaseline(snapshotSignature);
       try {
-        // 只静默拉回提供方文档，避免整页 loading，也不误伤 Ollama 分档未保存草稿
+        // 只静默拉回服务商文档，避免整页 loading，也不误伤 Ollama 分档未保存草稿
         const providers = await fetchLlmProvidersConfig();
         const next = cloneDoc(providers);
         if (JSON.stringify(docRef.current) === snapshotSignature) {
@@ -563,8 +563,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     if (saving) return false;
     if (!providerDraftDirty) return true;
     return confirm({
-      title: "放弃提供方草稿？",
-      subtitle: "当前提供方的更改尚未保存",
+      title: "放弃服务商草稿？",
+      subtitle: "当前服务商的更改尚未保存",
       confirmLabel: "放弃草稿",
       confirmVariant: "default",
     });
@@ -797,7 +797,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     const id = draft.id.trim();
     const renamed = !wasNew && Boolean(originalId) && id !== originalId;
     if (!id) {
-      setEditErr("请填写提供方 ID");
+      setEditErr("请填写服务商 ID");
       return;
     }
     const idError = (wasNew || renamed) ? providerIdLengthError(id) : "";
@@ -806,12 +806,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       return;
     }
     if ((wasNew || renamed) && providerIds.includes(id)) {
-      setEditErr(`提供方 ID「${id}」已存在`);
+      setEditErr(`服务商 ID「${id}」已存在`);
       return;
     }
     const kind = draft.kind === "local" ? "local" : draft.kind || "remote";
     if (kind !== "local" && !draft.base_url.trim()) {
-      setEditErr("远程提供方需要填写 Base URL");
+      setEditErr("远程服务商需要填写 Base URL");
       return;
     }
     // 保存前把 TagsInput 未回车的草稿一并提交，避免密钥只在输入框里却未入库
@@ -879,7 +879,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         runtimeStatus = llmRuntimeStatus(result);
         renameConfirmed = true;
       }
-      // 单条 upsert：不整表回写，避免把其他提供方的脱敏空密钥写盘擦掉
+      // 单条 upsert：不整表回写，避免把其他服务商的脱敏空密钥写盘擦掉
       phase = "upsert";
       const upsertResult = await putLlmProvider(row);
       const upsertRuntimeStatus = llmRuntimeStatus(upsertResult);
@@ -970,8 +970,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         if (idx >= 0) setEditIndex(idx);
       }
       const message = wasNew
-        ? "提供方已添加并保存"
-        : "提供方已保存";
+        ? "服务商已添加并保存"
+        : "服务商已保存";
       const notice = llmSaveNotice(message, runtimeStatus);
       setSaveNotice(notice);
       pushConsoleToast(notice.message, runtimeStatus === "reload_failed" ? "warn" : "ok");
@@ -1009,23 +1009,23 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         persistEmbeddingReferenceReviewRequired(true);
         setEmbeddingReferenceReviewRequired(true);
         setSaveNotice(null);
-        pushConsoleToast("提供方已改名；Embedding 引用待核对，提供方保存已阻断", "warn");
+        pushConsoleToast("服务商已改名；Embedding 引用待核对，服务商保存已阻断", "warn");
         return;
       }
 
       let notice: SaveNotice;
       if (renameConfirmed && !upsertConfirmed) {
         notice = {
-          message: "提供方已改名，但后续配置更新未完成；新 ID 草稿已保留；请刷新核对后再继续",
+          message: "服务商已改名，但后续配置更新未完成；新 ID 草稿已保留；请刷新核对后再继续",
           failed: true,
         };
       } else if (upsertConfirmed) {
         setEditBaseline(submittedEditorSignature);
         const message = phase === "providers_put"
-          ? "提供方已写入，但后续配置同步未完成；草稿已保留；请刷新核对后再继续"
+          ? "服务商已写入，但后续配置同步未完成；草稿已保留；请刷新核对后再继续"
           : phase === "providers_get_after_put"
-            ? "提供方已写入，配置同步已完成，但刷新核对失败；草稿已保留；请刷新核对后再继续"
-            : "提供方已写入，但刷新核对失败；已提交内容已保留；请刷新核对后再继续";
+            ? "服务商已写入，配置同步已完成，但刷新核对失败；草稿已保留；请刷新核对后再继续"
+            : "服务商已写入，但刷新核对失败；已提交内容已保留；请刷新核对后再继续";
         notice = phase === "upsert" && failure ? llmSaveFailureNotice(e) : { message, failed: true };
       } else {
         notice = llmSaveFailureNotice(e);
@@ -1044,8 +1044,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     if (editing && editIndex === index && !(await confirmDiscardProviderDraft())) return;
     if (
       !(await confirm({
-        title: "删除提供方",
-        subtitle: `删除提供方「${row.id}」？`,
+        title: "删除服务商",
+        subtitle: `删除服务商「${row.id}」？`,
         confirmLabel: "删除",
       }))
     )
@@ -1090,7 +1090,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     const quiet = Boolean(opts?.quiet);
     const pid = id.trim();
     if (!pid) {
-      if (!quiet) pushConsoleToast("请先填写提供方 ID", "warn");
+      if (!quiet) pushConsoleToast("请先填写服务商 ID", "warn");
       return false;
     }
     if (!quiet) setTestBusy(pid);
@@ -1150,13 +1150,13 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       return;
     }
     if (!id) {
-      setEditErr("请先填写提供方 ID");
-      pushConsoleToast("请先填写提供方 ID", "warn");
+      setEditErr("请先填写服务商 ID");
+      pushConsoleToast("请先填写服务商 ID", "warn");
       return;
     }
     if (draft.kind !== "local" && !draft.base_url.trim()) {
-      setEditErr("远程提供方需要填写 Base URL");
-      pushConsoleToast("远程提供方需要填写 Base URL", "warn");
+      setEditErr("远程服务商需要填写 Base URL");
+      pushConsoleToast("远程服务商需要填写 Base URL", "warn");
       return;
     }
     await testProvider(id, draftDiscoverOpts());
@@ -1171,7 +1171,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       return Boolean(p.base_url.trim());
     });
     if (!targets.length) {
-      pushConsoleToast("暂无已启用的提供方可测", "warn");
+      pushConsoleToast("暂无已启用的服务商可测", "warn");
       return;
     }
     setTestBusy("__all__");
@@ -1211,13 +1211,13 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       return;
     }
     if (!id) {
-      setEditErr("请先填写提供方 ID");
-      pushConsoleToast("请先填写提供方 ID", "warn");
+      setEditErr("请先填写服务商 ID");
+      pushConsoleToast("请先填写服务商 ID", "warn");
       return;
     }
     if (draft.kind !== "local" && !draft.base_url.trim()) {
-      setEditErr("远程提供方需要填写 Base URL");
-      pushConsoleToast("远程提供方需要填写 Base URL", "warn");
+      setEditErr("远程服务商需要填写 Base URL");
+      pushConsoleToast("远程服务商需要填写 Base URL", "warn");
       return;
     }
     await discoverModels(id, false);
@@ -1299,7 +1299,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         patch.providerId !== current.providerId &&
         !Object.prototype.hasOwnProperty.call(patch, "model")
       ) {
-        // 换提供方时清空模型，避免沿用上一提供方的模型名
+        // 换服务商时清空模型，避免沿用上一服务商的模型名
         nextSlot.model = "";
       }
       return {
@@ -1348,7 +1348,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           value={opts.providerId}
           onValueChange={(providerId) => {
             opts.onProviderChange(providerId);
-            // update*Slot 换提供方时会先清空 model；此处按新提供方决定保留或维持清空
+            // update*Slot 换服务商时会先清空 model；此处按新服务商决定保留或维持清空
             opts.onModelChange(
               modelAfterProviderChange(providerId, opts.model, doc.providers, providerModels),
             );
@@ -1358,7 +1358,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             value: p.id,
             label: p.enabled ? p.id : `${p.id} (停用)`,
           }))}
-          placeholder="选择提供方"
+          placeholder="选择服务商"
           emptyLabel="（未指定）"
           ariaLabel={opts.providerAria}
         />
@@ -1390,7 +1390,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         primary={renderProviderModelSlot({
           providerId: slot.primary.providerId,
           model: slot.primary.model,
-          providerAria: `${meta.title}主提供方`,
+          providerAria: `${meta.title}主服务商`,
           modelPlaceholder: "任务模型（可空）",
           requiredCapability: meta.capability,
           onProviderChange: (providerId) => updateRoutableTaskSlot(task, "primary", { providerId }),
@@ -1399,7 +1399,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         backup={renderProviderModelSlot({
           providerId: slot.backup.providerId,
           model: slot.backup.model,
-          providerAria: `${meta.title}备用提供方`,
+          providerAria: `${meta.title}备用服务商`,
           modelPlaceholder: "备用模型（可空）",
           requiredCapability: meta.capability,
           onProviderChange: (providerId) => updateRoutableTaskSlot(task, "backup", { providerId }),
@@ -1498,7 +1498,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           disabled={!dirty || saving || embeddingReferenceReviewRequired}
           onClick={() => void saveProviders()}
         >
-          {saving ? "保存中…" : tab === "tasks" ? "保存任务编排" : "保存提供方"}
+          {saving ? "保存中…" : tab === "tasks" ? "保存任务编排" : "保存服务商"}
         </Button>
       );
     }
@@ -1510,13 +1510,13 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         className="shrink-0"
         icon={Unplug}
         variant={workspaceNavigation ? "outline" : "default"}
-        aria-label={testBusy === "__all__" ? "正在测试所有提供方" : "测试所有提供方"}
-        title="测试所有提供方"
+        aria-label={testBusy === "__all__" ? "正在测试所有服务商" : "测试所有服务商"}
+        title="测试所有服务商"
         disabled={Boolean(testBusy)}
         onClick={() => void testAllProviders()}
       >
         <span className={workspaceNavigation ? "hidden sm:inline" : undefined}>
-          {testBusy === "__all__" ? "测试中…" : "测试所有提供方"}
+          {testBusy === "__all__" ? "测试中…" : "测试所有服务商"}
         </span>
       </Button>
     );
@@ -1538,7 +1538,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       (dirty || localDirty || providerDraftDirty) &&
       !(await confirm({
         title: "刷新并丢弃未保存草稿？",
-        subtitle: "刷新会重新载入提供方与 Ollama 分档配置",
+        subtitle: "刷新会重新载入服务商与 Ollama 分档配置",
         confirmLabel: "刷新并丢弃",
         confirmVariant: "default",
       }))
@@ -1567,7 +1567,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
   }
 
   const workspaceSidebar = workspaceNavigation ? (
-    <aside className="llm-provider-workspace__rail" aria-label="提供方与本地运行">
+    <aside className="llm-provider-workspace__rail" aria-label="服务商与本地运行">
       <ProviderWorkspaceDirectory
         providers={doc.providers}
         selectedIndex={tab === "upstream" && editing ? editIndex : null}
@@ -1622,9 +1622,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
       {embeddingReferenceReviewRequired ? (
         <section className="flex flex-wrap items-start gap-3 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="alert">
           <div className="min-w-0 flex-1">
-            <p className="font-medium">提供方名称已改，但 Embedding 引用未确认</p>
+            <p className="font-medium">服务商名称已改，但 Embedding 引用未确认</p>
             <p className="mt-1 text-muted-foreground">
-              请在新标签页打开「AI 配置 → 记忆与向量」检查 Embedding 线路；返回此页确认前，提供方保存会被阻断
+              请在新标签页打开「AI 配置 → 记忆与向量」检查 Embedding 线路；返回此页确认前，服务商保存会被阻断
             </p>
           </div>
           <Button asChild type="button" size="sm" variant="outline">
@@ -1638,7 +1638,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             onClick={() => {
               persistEmbeddingReferenceReviewRequired(false);
               setEmbeddingReferenceReviewRequired(false);
-              setSaveNotice({ message: "已确认向量设置所用的提供方，可以继续保存", failed: false });
+              setSaveNotice({ message: "已确认向量设置所用的服务商，可以继续保存", failed: false });
             }}
           >
             已核对 Embedding 线路
@@ -1664,8 +1664,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               <div className="flex items-start justify-between gap-2">
                 <AiSectionHeader
                   icon={Cloud}
-                  title="模型提供方"
-                  lead="选择提供方，管理连接与模型"
+                  title="模型服务商"
+                  lead="选择服务商，管理连接与模型"
                 />
                 <div className="flex shrink-0 items-center gap-2 pt-0.5">
                   <span className="text-xs tabular-nums text-muted-foreground">{doc.providers.length} 个</span>
@@ -1682,16 +1682,16 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             <CardContent className="llm-provider-workspace__items grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
               {doc.providers.length ? (
                 <div className="llm-provider-workspace__list-tools">
-                  <AiSearchInput className="w-full" aria-label="搜索提供方" placeholder="搜索名称、模型或地址"
+                  <AiSearchInput className="w-full" aria-label="搜索服务商" placeholder="搜索名称、模型或地址"
                     value={providerSearch} onValueChange={setProviderSearch} />
                   <Button type="button" size="sm" variant="secondary" icon={Plus} disabled={saving} onClick={openAdd}>
-                    添加提供方
+                    添加服务商
                   </Button>
                 </div>
               ) : null}
               {term && !doc.providers.some(matchesProvider) ? (
                 <p className="llm-provider-workspace__no-results text-sm text-muted-foreground" role="status">
-                  没有符合条件的提供方
+                  没有符合条件的服务商
                 </p>
               ) : null}
               {doc.providers.map((p, index) => (
@@ -1729,8 +1729,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        title={`复制 ${p.id} 为新提供方`}
-                        aria-label={`复制 ${p.id} 为新提供方`}
+                        title={`复制 ${p.id} 为新服务商`}
+                        aria-label={`复制 ${p.id} 为新服务商`}
                         onClick={(e) => {
                           e.stopPropagation();
                           duplicateProvider(index);
@@ -1778,7 +1778,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               {!doc.providers.length ? (
                 <div className="col-span-full">
                   <Button type="button" icon={Plus} onClick={openAdd}>
-                    添加提供方
+                    添加服务商
                   </Button>
                 </div>
               ) : (
@@ -1793,7 +1793,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   onClick={openAdd}
                 >
                   <Plus className="mb-3 size-5" />
-                  <div className="font-medium">添加提供方</div>
+                  <div className="font-medium">添加服务商</div>
                   <div className="mt-1 text-xs text-muted-foreground">新增配置</div>
                 </button>
               )}
@@ -1803,7 +1803,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
               <CardContent className="flex min-h-60 items-center justify-center text-sm text-muted-foreground">
-                请选择提供方或点击添加
+                请选择服务商或点击添加
               </CardContent>
             ) : (
               <>
@@ -1815,7 +1815,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           ? <HardDrive className="size-5 shrink-0" aria-hidden />
                           : <Cloud className="size-5 shrink-0" aria-hidden />}
                         <span className="min-w-0 break-words">
-                          {editIndex === null ? "新增提供方" : workspaceNavigation ? (draft.id || "未命名提供方") : `编辑 ${draft.id}`}
+                          {editIndex === null ? "新增服务商" : workspaceNavigation ? (draft.id || "未命名服务商") : `编辑 ${draft.id}`}
                         </span>
                       </CardTitle>
                       <CardDescription className="break-all">
@@ -1834,7 +1834,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                         <span className="llm-provider-workspace__editor-more">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button type="button" size="icon" variant="ghost" icon={MoreHorizontal} aria-label="更多提供方操作" />
+                              <Button type="button" size="icon" variant="ghost" icon={MoreHorizontal} aria-label="更多服务商操作" />
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               {doc.providers_file ? (
@@ -1849,16 +1849,16 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                               {workspaceNavigation ? (
                                 <>
                                   <DropdownMenuItem disabled={saving} onSelect={() => setDraft((provider) => ({ ...provider, enabled: !provider.enabled }))}>
-                                    {draft.enabled ? "停用提供方" : "启用提供方"}
+                                    {draft.enabled ? "停用服务商" : "启用服务商"}
                                   </DropdownMenuItem>
                                   <DropdownMenuItem disabled={saving} onSelect={() => void duplicateProvider(editIndex)}>
-                                    <Copy className="mr-2 size-4" />复制为新提供方
+                                    <Copy className="mr-2 size-4" />复制为新服务商
                                   </DropdownMenuItem>
                                   <DropdownMenuSeparator />
                                 </>
                               ) : null}
                               <DropdownMenuItem disabled={saving} onSelect={() => void removeProvider(editIndex)}>
-                                <Trash2 className="mr-2 size-4 text-destructive" />删除提供方
+                                <Trash2 className="mr-2 size-4 text-destructive" />删除服务商
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
@@ -1873,7 +1873,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     ? <p className="break-words text-xs text-muted-foreground" role="status">{testHint[editOriginalId]}</p>
                     : null}
                   <SegTabs
-                    ariaLabel="提供方配置视图"
+                    ariaLabel="服务商配置视图"
                     tone="inset"
                     size="toolbar"
                     fullOnNarrow
@@ -1903,7 +1903,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     </Button>
                   </div>
 
-                  <ProviderConnectionSection title="提供方">
+                  <ProviderConnectionSection title="服务商">
                   <div className="space-y-2">
                     <Label className="font-semibold">类型</Label>
                     <div className="flex gap-2">
@@ -2024,7 +2024,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       <p className="text-xs text-muted-foreground">直连本地 Ollama 服务</p>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        未填写接口路径时会补 /v1；若提供方要求 /v4 或 /openai 等路径，请填写完整地址
+                        未填写接口路径时会补 /v1；若服务商要求 /v4 或 /openai 等路径，请填写完整地址
                       </p>
                     )}
                     {draft.kind !== "local" && baseUrlHasTrailingSlash(draft.base_url) ? (
@@ -2144,7 +2144,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   </div>
 
                     <details className="llm-model-library__advanced">
-                      <summary><ChevronDown className="size-3.5" aria-hidden />提供方默认设置</summary>
+                      <summary><ChevronDown className="size-3.5" aria-hidden />服务商默认设置</summary>
                   <div className="space-y-2">
                     <Label className="flex items-center gap-2 font-semibold">
                       <span className="inline-flex size-4 items-center justify-center text-xs font-semibold">✦</span>
@@ -2198,7 +2198,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
-                      设置答复前的推理强度；实际效果因提供方而异，不支持的模型会忽略此项
+                      设置答复前的推理强度；实际效果因服务商而异，不支持的模型会忽略此项
                     </p>
                     {selectedPreset === "deepseek" ? (
                       <p className="text-xs text-muted-foreground">
@@ -2214,7 +2214,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
                   {embeddingReferenceReviewRequired ? (
                     <p className="mb-3 w-full rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium">
-                      请先核对哪些向量设置引用了这个提供方，再保存
+                      请先核对哪些向量设置引用了这个服务商，再保存
                     </p>
                   ) : null}
                   <div className="llm-provider-workspace__editor-actions flex flex-wrap justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] pt-3">
@@ -2229,7 +2229,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           disabled={Boolean(testBusy)}
                           onClick={() => void testDraftProvider()}
                         >
-                          {testBusy ? "测试中…" : "测试提供方"}
+                          {testBusy ? "测试中…" : "测试服务商"}
                         </Button>
                         {editIndex !== null && !workspaceNavigation ? (
                           <Button type="button" variant="destructive" size="sm" className="llm-provider-workspace__mobile-editor-action" icon={Trash2} onClick={() => void removeProvider(editIndex)}>
@@ -2261,7 +2261,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                         || (workspaceNavigation && editIndex !== null && !providerDraftDirty)}
                       onClick={() => void submitEdit()}
                     >
-                      {saving ? "保存中…" : "保存提供方"}
+                      {saving ? "保存中…" : "保存服务商"}
                     </Button>
                   </div>
                 </CardContent>
@@ -2303,7 +2303,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 </div>
               ) : tab === "tasks" ? (
                 <Button type="button" size="sm" variant="outline" icon={SlidersHorizontal} iconMotion="settings" onClick={() => setTab("upstream")}>
-                  管理提供方
+                  管理服务商
                 </Button>
               ) : undefined
             }

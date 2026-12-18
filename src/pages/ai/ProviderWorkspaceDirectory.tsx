@@ -39,8 +39,8 @@ export default function ProviderWorkspaceDirectory({
               disabled={busy}
               onValueChange={(value) => onChoose(Number(value))}
             >
-              <SelectTrigger aria-label="切换提供方" className="min-w-0">
-                <SelectValue placeholder={creating ? "新增提供方" : "选择提供方"} />
+              <SelectTrigger aria-label="切换服务商" className="min-w-0">
+                <SelectValue placeholder={creating ? "新增服务商" : "选择服务商"} />
               </SelectTrigger>
               <SelectContent align="start">
                 {providers.map((provider, index) => (
@@ -51,17 +51,17 @@ export default function ProviderWorkspaceDirectory({
               </SelectContent>
             </Select>
             <Button type="button" variant="secondary" size="sm" icon={Plus} disabled={busy} onClick={onAdd}>
-              添加提供方
+              添加服务商
             </Button>
           </div>
           <CardContent className="llm-provider-directory__desktop">
             <div className="llm-provider-directory__head">
-              <h2>提供方 <span>{providers.length}</span></h2>
-              <Button type="button" variant="ghost" size="icon" icon={Plus} aria-label="添加提供方" disabled={busy} onClick={onAdd} />
+              <h2>服务商 <span>{providers.length}</span></h2>
+              <Button type="button" variant="ghost" size="icon" icon={Plus} aria-label="添加服务商" disabled={busy} onClick={onAdd} />
             </div>
-            <AiSearchInput className="w-full" aria-label="搜索提供方" placeholder="搜索提供方或模型"
+            <AiSearchInput className="w-full" aria-label="搜索服务商" placeholder="搜索服务商或模型"
               value={search} onValueChange={setSearch} />
-            <ul aria-label="提供方列表" className="llm-provider-directory__rows">
+            <ul aria-label="服务商列表" className="llm-provider-directory__rows">
               {entries.map(({ provider, index }) => {
                 const Icon = provider.kind === "local" ? HardDrive : Cloud;
                 const selected = selectedIndex === index;
@@ -88,13 +88,13 @@ export default function ProviderWorkspaceDirectory({
                 );
               })}
             </ul>
-            {!entries.length ? <p role="status" className="text-xs text-muted-foreground">没有匹配的提供方</p> : null}
+            {!entries.length ? <p role="status" className="text-xs text-muted-foreground">没有匹配的服务商</p> : null}
           </CardContent>
         </>
       ) : (
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-sm text-muted-foreground">添加提供方后，就可以登记模型并分配给任务</p>
-          <Button type="button" icon={Plus} disabled={busy} onClick={onAdd}>添加提供方</Button>
+          <p className="text-sm text-muted-foreground">添加服务商后，就可以登记模型并分配给任务</p>
+          <Button type="button" icon={Plus} disabled={busy} onClick={onAdd}>添加服务商</Button>
         </CardContent>
       )}
     </Card>

@@ -479,7 +479,7 @@ export default function AiLlmFieldPanel({
             ) : null}
             {!gatewayGroupId && gateways}
             {fieldGroups ? (
-              <div className={sectionHeadings ? "space-y-5" : "divide-y overflow-hidden rounded-pallas-lg border border-pallas-border"}>
+              <div className={sectionHeadings ? "space-y-5" : "divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)]"}>
                 {fieldGroups.map((group, index) => {
                   const fields = detailFields.filter(
                     (field) => group.field_names.includes(field.name)

@@ -1,3 +1,5 @@
+import useAiConfigSaveRegistration from "@/components/ai/useAiConfigSaveRegistration";
+import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import { useDraftProtection } from "@/components/DraftProtection";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -32,7 +34,7 @@ function formatUpdatedAt(value: string): string {
   return Number.isFinite(time) ? new Date(time).toLocaleString() : value || "未保存";
 }
 
-export default function BasePromptGovernanceSection() {
+export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?: AiConfigSaveStateHandler} = {}) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [local, setLocal] = useState<Draft | null>(null);
@@ -75,7 +77,9 @@ export default function BasePromptGovernanceSection() {
   });
   const busy = mutation.isPending;
 
+  const canSave = !!data && dirty && (draft.mode !== "replace" || !!draft.text.trim()) && !busy;
   const save = async () => {
+    if (!canSave) return;
     if (draft.mode === "replace" && !await confirm({
       title: "替换基础提示词",
       subtitle: "启用后，沿用基础提示词的会话会改用下方的自定义内容，不再使用内置文本",
@@ -84,6 +88,8 @@ export default function BasePromptGovernanceSection() {
     })) return;
     mutation.mutate({ type: "save", draft });
   };
+
+  useAiConfigSaveRegistration(onSaveState, { dirty: canSave, saving: busy, label: "保存并启用", save: () => void save() });
 
   return (
     <Card className="ai-persona-card">
@@ -126,9 +132,9 @@ export default function BasePromptGovernanceSection() {
             </span>
             <div className="flex flex-wrap items-center gap-2">
               {dirty && <Button size="sm" variant="ghost" disabled={busy} onClick={() => setLocal(null)}>放弃草稿</Button>}
-              <Button size="sm" icon={Save} disabled={!data || !dirty || (draft.mode === "replace" && !draft.text.trim()) || busy} onClick={() => void save()}>
+              {!onSaveState && <Button size="sm" icon={Save} disabled={!canSave} onClick={() => void save()}>
                 {mutation.isPending && mutation.variables.type === "save" ? "保存中…" : "保存并启用"}
-              </Button>
+              </Button>}
             </div>
           </div>
           {(data?.updated_at || versions.length > 0) && <details className="ai-persona-history">

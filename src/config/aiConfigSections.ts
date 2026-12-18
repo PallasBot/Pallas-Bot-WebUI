@@ -15,7 +15,7 @@ export interface AiConfigSectionDef {
 export const AI_CONFIG_SECTIONS: AiConfigSectionDef[] = [
   {
     id: "provider",
-    label: "模型与提供方",
+    label: "模型与服务商",
     lead: "接入云端模型或本机 Ollama，再到「任务编排」为不同任务选择模型",
     icon: "server",
   },

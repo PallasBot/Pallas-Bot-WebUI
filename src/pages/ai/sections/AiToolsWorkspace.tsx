@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { ListChecks, Search, Server, Shield } from "lucide-react";
+import { useCallback, useEffect, useLayoutEffect, useState, type ReactNode } from "react";
+import { Shield } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
-import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
+import type { AiConfigSaveState, AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import type { LlmToolCatalogData } from "@/api/console";
 import LlmToolsTable, { IntentPreviewBox } from "@/components/ai/LlmToolsTable";
 import McpServersCard from "@/components/ai/McpServersCard";
@@ -10,44 +10,66 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AiSearchSettings from "@/pages/ai/sections/AiSearchSettings";
 import LlmPanelSettings from "@/pages/ai/sections/LlmPanelSettings";
 
-const SECTIONS = [
-  { key: "catalog", label: "工具目录", icon: ListChecks },
-  { key: "policy", label: "调用规则", icon: Shield },
-  { key: "mcp", label: "MCP 服务器", icon: Server },
-  { key: "search", label: "联网搜索", icon: Search },
-] as const;
+import { AI_TOOL_PANELS as SECTIONS, aiToolPanel, type AiToolPanel as SectionKey } from "@/config/aiToolPanels";
 
-type SectionKey = (typeof SECTIONS)[number]["key"];
-
-function isSectionKey(value: string | null): value is SectionKey {
-  return SECTIONS.some((section) => section.key === value);
-}
-
-export default function AiToolsWorkspace({ data, loading, error }: {
+export default function AiToolsWorkspace({ data, loading, error, embeddedNav = false, onSaveState }: {
   data?: LlmToolCatalogData;
   loading: boolean;
   error: unknown;
+  embeddedNav?: boolean;
+  onSaveState?: AiConfigSaveStateHandler;
 }) {
   const [params] = useSearchParams();
   const requested = params.get("tab") ?? params.get("panel");
-  const initialTab: SectionKey = isSectionKey(requested) ? requested : "catalog";
+  const initialTab: SectionKey = aiToolPanel(requested);
   const [tab, setTab] = useState<SectionKey>(initialTab);
   const [hasOpenedMcp, setHasOpenedMcp] = useState(initialTab === "mcp");
   const [policyDirty, setPolicyDirty] = useState(false);
-  const onPolicySaveState = useCallback<AiConfigSaveStateHandler>((state) => setPolicyDirty(Boolean(state?.dirty || state?.saving)), []);
+  const [policySave, setPolicySave] = useState<AiConfigSaveState | null>(null);
+  const [searchSave, setSearchSave] = useState<AiConfigSaveState | null>(null);
+  const onPolicySaveState = useCallback<AiConfigSaveStateHandler>((state) => {
+    setPolicyDirty(Boolean(state?.dirty || state?.saving));
+    setPolicySave(state);
+  }, []);
+  const visibleTab = embeddedNav ? aiToolPanel(requested) : tab;
+  const activeSave = visibleTab === "policy" ? policySave : visibleTab === "search" ? searchSave : null;
+  useLayoutEffect(() => { onSaveState?.(activeSave); }, [onSaveState, activeSave]);
+  useLayoutEffect(() => () => onSaveState?.(null), [onSaveState]);
   const [visitedSearch, setVisitedSearch] = useState(initialTab === "search");
   const policy = data?.policy;
 
   useEffect(() => {
-    if (!isSectionKey(requested)) return;
-    setTab(requested);
-    if (requested === "mcp") setHasOpenedMcp(true);
-    if (requested === "search") setVisitedSearch(true);
-  }, [requested]);
+    if (!embeddedNav && !SECTIONS.some(section => section.key === requested)) return;
+    const selected = aiToolPanel(requested);
+    setTab(selected);
+    if (selected === "mcp") setHasOpenedMcp(true);
+    if (selected === "search") setVisitedSearch(true);
+  }, [requested, embeddedNav]);
 
+  const panels = <>
+      <ToolPanel embedded={embeddedNav} active={visibleTab} value="catalog" label="工具目录">
+        <StateBlock loading={loading} error={error} empty={!data?.items?.length} emptyText="暂无已注册的工具">
+          <LlmToolsTable items={data?.items ?? []} />
+        </StateBlock>
+      </ToolPanel>
+      <ToolPanel embedded={embeddedNav} active={visibleTab} value="mcp" label="MCP 服务器" keepMounted>
+        {hasOpenedMcp && <McpServersCard policy={policy} />}
+      </ToolPanel>
+      <ToolPanel embedded={embeddedNav} active={visibleTab} value="policy" label="调用规则" keepMounted>
+        {(visibleTab === "policy" || policyDirty) && <>
+          <LlmPanelSettings panelId="tools" icon={Shield} savedMessage="工具策略已保存" onSaveState={onPolicySaveState} inlineSave={!onSaveState} />
+          <p className="text-xs text-muted-foreground">全局规则仍受群聊和身份权限限制；单个工具的设置独立生效</p>
+          <IntentPreviewBox />
+        </>}
+      </ToolPanel>
+      <ToolPanel embedded={embeddedNav} active={visibleTab} value="search" label="联网搜索" keepMounted>
+        {visitedSearch && <AiSearchSettings onSaveState={onSaveState ? setSearchSave : undefined} />}
+      </ToolPanel>
+    </>;
+  if (embeddedNav) return <div className="min-w-0 space-y-3">{panels}</div>;
   return (
     <Tabs value={tab} onValueChange={(next) => {
-      const key = next as SectionKey;
+      const key = aiToolPanel(next);
       setTab(key);
       if (key === "mcp") setHasOpenedMcp(true);
       if (key === "search") setVisitedSearch(true);
@@ -59,31 +81,21 @@ export default function AiToolsWorkspace({ data, loading, error }: {
           </TabsTrigger>
         ))}
       </TabsList>
-      <TabsContent value="catalog">
-        <StateBlock loading={loading} error={error} empty={!data?.items?.length} emptyText="暂无已注册的工具">
-          <LlmToolsTable items={data?.items ?? []} />
-        </StateBlock>
-      </TabsContent>
-      <TabsContent value="mcp" forceMount hidden={tab !== "mcp"} className="data-[state=inactive]:hidden">
-        {hasOpenedMcp && <McpServersCard policy={policy} />}
-      </TabsContent>
-      <TabsContent value="policy" forceMount hidden={tab !== "policy"} className="space-y-3 data-[state=inactive]:hidden">
-        {(tab === "policy" || policyDirty) && <>
-        <LlmPanelSettings panelId="tools" icon={Shield} savedMessage="工具策略已保存" onSaveState={onPolicySaveState} />
-        <p className="text-xs text-muted-foreground">
-          全局规则仍受群聊和身份权限限制；单个工具的设置独立生效
-        </p>
-        <IntentPreviewBox />
-        </>}
-      </TabsContent>
-      <TabsContent
-        value="search"
-        forceMount
-        hidden={tab !== "search"}
-        className="data-[state=inactive]:hidden"
-      >
-        {visitedSearch && <AiSearchSettings />}
-      </TabsContent>
+      {panels}
     </Tabs>
   );
+}
+
+function ToolPanel({ embedded, active, value, label, keepMounted, children }: {
+  embedded: boolean;
+  active: SectionKey;
+  value: SectionKey;
+  label: string;
+  keepMounted?: boolean;
+  children: ReactNode;
+}) {
+  const hidden = active !== value;
+  if (!embedded) return <TabsContent value={value} forceMount={keepMounted ? true : undefined} hidden={keepMounted ? hidden : undefined} className="space-y-3 data-[state=inactive]:hidden">{children}</TabsContent>;
+  if (hidden && !keepMounted) return null;
+  return <section aria-label={label} hidden={hidden} className={hidden ? "hidden" : "space-y-3"}>{children}</section>;
 }

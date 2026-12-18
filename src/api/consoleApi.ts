@@ -1592,7 +1592,7 @@ export async function putLlmProvidersConfig(
   return parseLlmProvidersSaveResult(result);
 }
 
-/** 只保存单个提供方，避免整表 PUT 误擦其他提供方已存密钥。 */
+/** 只保存单个服务商，避免整表 PUT 误擦其他服务商已存密钥。 */
 export async function putLlmProvider(row: LlmProviderRow): Promise<LlmProvidersSaveResult> {
   const id = String(row.id || "").trim();
   if (!id) throw new Error("provider id is required");

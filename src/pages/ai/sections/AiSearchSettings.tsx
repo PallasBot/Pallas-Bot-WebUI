@@ -1,3 +1,5 @@
+import useAiConfigSaveRegistration from "@/components/ai/useAiConfigSaveRegistration";
+import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -101,7 +103,7 @@ function PolicyRow({
   );
 }
 
-export default function AiSearchSettings() {
+export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigSaveStateHandler} = {}) {
   const queryClient = useQueryClient();
   const cfgQ = useQuery({
     queryKey: ["common-config", "llm"],
@@ -178,6 +180,8 @@ export default function AiSearchSettings() {
   const save = useCallback(() => {
     void saveMut.mutateAsync({ ...valuesRef.current }).catch(() => undefined);
   }, [saveMut]);
+
+  useAiConfigSaveRegistration(onSaveState, { dirty, saving: saveMut.isPending, save, label: "保存搜索设置" });
 
   function setValue(name: string, value: string) {
     setFeedback(null);
@@ -267,7 +271,7 @@ export default function AiSearchSettings() {
           </p>
         ) : null}
 
-        <div className="divide-y divide-pallas-border/50 overflow-hidden rounded-pallas-lg border border-pallas-border/70 bg-pallas-muted/10">
+        <div className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)] bg-pallas-muted/10">
           <PolicyRow
             icon={Layers}
             title="主用搜索服务"
@@ -394,7 +398,7 @@ export default function AiSearchSettings() {
           </Tabs>
         </section>
 
-        <div className="flex justify-end pt-1">
+        {!onSaveState && <div className="flex justify-end pt-1">
           <Button
             type="button"
             size="sm"
@@ -406,7 +410,7 @@ export default function AiSearchSettings() {
           >
             {saveMut.isPending ? "保存中…" : dirty ? "保存" : "已是最新"}
           </Button>
-        </div>
+        </div>}
       </div>
     </StateBlock>
   );

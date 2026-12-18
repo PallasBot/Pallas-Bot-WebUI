@@ -98,7 +98,7 @@ export function CostDetailTable({
       </CardHeader>
       <CardContent className="p-3 sm:p-6">
         {rows.length ? <>
-          <ul className="divide-y divide-pallas-border/60 sm:hidden">
+          <ul className="divide-y divide-[var(--surface-divider)] sm:hidden">
             {rows.map((row, i) => {
               const volume = kind === "token" ? (row as TokenRow).totalTokens : (row as ImageRow).imageCount;
               const share = totalVolume > 0 ? 100 * volume / totalVolume : 0;
@@ -336,7 +336,7 @@ export function CallBreakdownTable({
       <CardContent className="p-3 sm:p-6">
         {shown.length ? (
           <>
-          <ul className="divide-y divide-pallas-border/60 sm:hidden">
+          <ul className="divide-y divide-[var(--surface-divider)] sm:hidden">
             {shown.map((row) => (
               <li key={row.key} className="space-y-1.5 py-2.5 first:pt-0 last:pb-0">
                 <div className="flex items-baseline justify-between gap-3">

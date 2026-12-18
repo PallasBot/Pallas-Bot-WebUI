@@ -22,7 +22,7 @@ export type UsageDimension = TokenBreakdownDimension | "by_group";
 const DIMENSIONS = [
   { value: "by_task", label: "任务" },
   { value: "by_model", label: "模型" },
-  { value: "by_provider", label: "提供方" },
+  { value: "by_provider", label: "服务商" },
   { value: "by_group", label: "群" },
 ] as const;
 

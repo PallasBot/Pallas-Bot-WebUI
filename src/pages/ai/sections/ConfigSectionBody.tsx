@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, Brain, Database, Gauge, MessagesSquare, SlidersHorizontal, Smile } from "lucide-react";
 import { fetchConversationKernelKnowledgeSources, fetchLlmToolsCatalog } from "@/api/console";
+import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import AiConfigCard from "@/components/ai/AiConfigCard";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
@@ -15,36 +16,36 @@ import AiConfigPersonaSection from "./AiConfigPersonaSection";
 import AiEmbeddingStatusCard from "./AiEmbeddingStatusCard";
 import LlmPanelSettings from "./LlmPanelSettings";
 
-export default function ConfigSectionBody({ activeId, models }: { activeId: string; models: ReactNode }) {
+export default function ConfigSectionBody({ activeId, models, onSaveState }: { activeId: string; models: ReactNode; onSaveState?: AiConfigSaveStateHandler }) {
   if (activeId === "models") {
     return <>{models}</>;
   }
   if (activeId === "dialogue") {
-    return <CommonConfigForm sectionId="llm" mode="form" savedMessage="对话配置已保存" inlineSave />;
+    return <CommonConfigForm sectionId="llm" mode="form" savedMessage="对话配置已保存" inlineSave={!onSaveState} onSaveState={onSaveState} />;
   }
   if (activeId === "persona") {
-    return <AiConfigPersonaSection />;
+    return <AiConfigPersonaSection onSaveState={onSaveState} />;
   }
   if (activeId === "session") {
-    return <LlmPanelSettings panelId="session" icon={MessagesSquare} savedMessage="会话配置已保存" />;
+    return <LlmPanelSettings onSaveState={onSaveState} inlineSave={!onSaveState} panelId="session" icon={MessagesSquare} savedMessage="会话配置已保存" />;
   }
   if (activeId === "memory") {
     return (
       <div className="space-y-4">
         <AiGovernanceScope><AiEmbeddingStatusCard /></AiGovernanceScope>
         <p className="text-xs text-muted-foreground">下方参数全局生效，向量状态可按群检查</p>
-        <LlmPanelSettings panelId="memory" icon={Brain} savedMessage="记忆配置已保存" saveTarget="memory" />
+        <LlmPanelSettings onSaveState={onSaveState} inlineSave={!onSaveState} panelId="memory" icon={Brain} savedMessage="记忆配置已保存" saveTarget="memory" />
       </div>
     );
   }
   if (activeId === "tools") {
-    return <ToolsConfigSection />;
+    return <ToolsConfigSection onSaveState={onSaveState} />;
   }
   if (activeId === "knowledge") {
     return (
       <div className="space-y-4">
         <AiConfigCard icon={BookOpen} title="方舟知识库" description="知识库资料查询与同步">
-          <CommonConfigForm sectionId="arknights_kb" savedMessage="方舟知识库配置已保存" inlineSave />
+          <CommonConfigForm sectionId="arknights_kb" savedMessage="方舟知识库配置已保存" inlineSave={!onSaveState} onSaveState={onSaveState} />
         </AiConfigCard>
         <AiConfigCard icon={Database} title="语料源" description="可供接话的已登记语料">
           <KnowledgeSourcesPanel />
@@ -55,7 +56,7 @@ export default function ConfigSectionBody({ activeId, models }: { activeId: stri
   if (activeId === "sticker") {
     return (
       <>
-        <LlmPanelSettings panelId="sticker" icon={Smile} savedMessage="表情设置已保存" />
+        <LlmPanelSettings onSaveState={onSaveState} inlineSave={!onSaveState} panelId="sticker" icon={Smile} savedMessage="表情设置已保存" />
         <SectionLink to="/ai/sticker-labels" label="全局表情标注（图库与统计）" />
       </>
     );
@@ -64,7 +65,7 @@ export default function ConfigSectionBody({ activeId, models }: { activeId: stri
     return (
       <>
         <div className="mb-4"><AiChatBudgetUsage /></div>
-        <LlmPanelSettings panelId="budget" icon={Gauge} savedMessage="调用限额已保存" />
+        <LlmPanelSettings onSaveState={onSaveState} inlineSave={!onSaveState} panelId="budget" icon={Gauge} savedMessage="调用限额已保存" />
         <SectionLink to="/ai/learning" label="打开学习页（分群采集与注入设置）" />
       </>
     );
@@ -72,7 +73,7 @@ export default function ConfigSectionBody({ activeId, models }: { activeId: stri
   if (activeId === "advanced") {
     return (
       <>
-        <LlmPanelSettings panelId="advanced" icon={SlidersHorizontal} savedMessage="高级配置已保存" />
+        <LlmPanelSettings onSaveState={onSaveState} inlineSave={!onSaveState} panelId="advanced" icon={SlidersHorizontal} savedMessage="高级配置已保存" />
         <AdvancedRawEditor />
         <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs">
           <Link to="/ai/diagnostics" className="console-route-link underline underline-offset-2">
@@ -85,7 +86,7 @@ export default function ConfigSectionBody({ activeId, models }: { activeId: stri
       </>
     );
   }
-  return <LlmPanelSettings panelId={activeId} icon={SlidersHorizontal} savedMessage="配置已保存" />;
+  return <LlmPanelSettings onSaveState={onSaveState} inlineSave={!onSaveState} panelId={activeId} icon={SlidersHorizontal} savedMessage="配置已保存" />;
 }
 
 function SectionLink({ to, label }: { to: string; label: string }) {
@@ -97,13 +98,13 @@ function SectionLink({ to, label }: { to: string; label: string }) {
   );
 }
 
-function ToolsConfigSection() {
+function ToolsConfigSection({onSaveState}: {onSaveState?: AiConfigSaveStateHandler}) {
   const toolsQ = useQuery({
     queryKey: ["llm-tools-catalog"],
     queryFn: fetchLlmToolsCatalog,
   });
   return (
-    <AiToolsWorkspace loading={toolsQ.isLoading} error={toolsQ.error} data={toolsQ.data} />
+    <AiToolsWorkspace embeddedNav onSaveState={onSaveState} loading={toolsQ.isLoading} error={toolsQ.error} data={toolsQ.data} />
   );
 }
 

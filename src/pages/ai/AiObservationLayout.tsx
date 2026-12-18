@@ -81,24 +81,27 @@ export default function AiObservationLayout() {
             actions={<AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} />}
           />
           {RUNTIME_VIEWS.some(({ id }) => id === section) ? (
-            <nav aria-label="运行分区" className="seg-tabs--routes seg-tabs__list--full-narrow ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
-              {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
-                <Link key={id} to={workspaceLink(aiObservationSectionPath(id))}
-                  aria-current={id === section ? "page" : undefined}
-                  onMouseEnter={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
-                  onFocus={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
-                  onTouchStart={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
-                  className="console-route-link inline-flex items-center px-3 text-sm font-medium">
-                  <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />
-                  {label}
-                </Link>
-              ))}
-            </nav>
+            <div className="console-control-row flex min-w-0 flex-wrap items-center gap-2">
+              <nav aria-label="运行分区" className="seg-tabs--routes seg-tabs__list--full-narrow ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
+                {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
+                  <Link key={id} to={workspaceLink(aiObservationSectionPath(id))}
+                    aria-current={id === section ? "page" : undefined}
+                    onMouseEnter={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
+                    onFocus={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
+                    onTouchStart={() => { if (id !== section) prefetchRouteChunk(aiObservationSectionPath(id)); }}
+                    className="console-route-link inline-flex items-center px-3 text-sm font-medium">
+                    <Icon className="size-4 shrink-0 max-[360px]:hidden" aria-hidden />
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+              {section === "logs" ? <AiObservationChromeTools inline className="flex min-w-0 items-center" section={section} /> : null}
+            </div>
           ) : null}
-          <AiObservationChromeTools
+          {section !== "logs" ? <AiObservationChromeTools
             className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
             section={section}
-          />
+          /> : null}
           <div className="page-viewport__body"><Outlet /></div>
         </div>
       </AiObservationChromeProvider>

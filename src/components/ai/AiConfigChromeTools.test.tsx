@@ -9,7 +9,7 @@ import PageMasthead from "@/components/PageMasthead";
 const customRefresh = vi.fn();
 const defaultRefresh = vi.fn();
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
-const testAction = <button type="button">测试所有提供方</button>;
+const testAction = <button type="button">测试所有服务商</button>;
 
 function Section() {
   useRegisterAiConfigChrome({ trailing: testAction, onRefresh: customRefresh });
@@ -32,7 +32,7 @@ it("puts page actions only in the masthead while leaving selectors in a wrapping
   );
 
   const header = screen.getByRole("banner");
-  expect(within(header).getByRole("button", { name: "测试所有提供方" })).toBeTruthy();
+  expect(within(header).getByRole("button", { name: "测试所有服务商" })).toBeTruthy();
   expect(screen.getAllByRole("button", { name: "刷新" })).toHaveLength(1);
   fireEvent.click(within(header).getByRole("button", { name: "刷新" }));
   expect(customRefresh).toHaveBeenCalledOnce();

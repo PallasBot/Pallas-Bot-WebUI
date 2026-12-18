@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import AiObservationLayout from "./AiObservationLayout";
 
+afterEach(cleanup);
+
 vi.mock("@/components/ai/AiObservationChromeTools", () => ({
   AiObservationPageActions: () => null,
-  default: () => null,
+  default: ({ inline }: { inline?: boolean }) => <div data-testid={inline ? "inline-tools" : "separate-tools"} />,
 }));
 
 function ScopeLocationProbe() {
@@ -55,4 +57,18 @@ it("names the task page consistently in its outer heading, runtime navigation, a
   expect(screen.getByRole("heading", { name: "任务" })).not.toBeNull();
   expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("任务");
   expect(screen.getByText("查看 AI 提醒与媒体任务")).not.toBeNull();
+});
+
+it("places the log source beside runtime navigation without a second toolbar", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/ai/logs?kind=celery-fast"]}>
+        <Routes><Route path="/ai" element={<AiObservationLayout />}><Route path="logs" element={<div>日志内容</div>} /></Route></Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const nav = screen.getByRole("navigation", { name: "运行分区" });
+  expect(nav.parentElement?.contains(screen.getByTestId("inline-tools"))).toBe(true);
+  expect(screen.queryByTestId("separate-tools")).toBeNull();
 });

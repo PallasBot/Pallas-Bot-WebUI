@@ -21,7 +21,7 @@ function values(bucket: Map<string, number>): UsageValue[] {
     .sort((a, b) => b.value - a.value || a.key.localeCompare(b.key, "zh-CN"));
 }
 
-/** 三个维度同用账本分桶的请求计数，避免把任务完成数与提供方尝试次数混算。 */
+/** 三个维度同用账本分桶的请求计数，避免把任务完成数与服务商尝试次数混算。 */
 export function aggregateUsageRequests(
   history: LlmTaskStatsHistoryRow[] | undefined,
   start: string,

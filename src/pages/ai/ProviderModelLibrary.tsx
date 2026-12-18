@@ -94,7 +94,7 @@ export default function ProviderModelLibrary({
         </div>
       </div>
       {!draft.models?.length ? (
-        <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型；可以输入已有模型名，也可以先从提供方拉取列表</p>
+        <p className="llm-model-library__empty text-xs text-muted-foreground">还没有注册模型；可以输入已有模型名，也可以先从服务商拉取列表</p>
       ) : null}
       {draft.models?.length && !visibleLibraryModels.length ? (
         <p className="llm-model-library__empty text-xs text-muted-foreground" role="status">没有匹配的已注册模型</p>
@@ -136,7 +136,7 @@ export default function ProviderModelLibrary({
                     <DialogTitle className="llm-model-library__dialog-title">
                       <span className="sr-only">编辑模型：</span>{model.name}
                     </DialogTitle>
-                    <DialogDescription>更改暂存在草稿，返回模型库后保存提供方才会生效</DialogDescription>
+                    <DialogDescription>更改暂存在草稿，返回模型库后保存服务商才会生效</DialogDescription>
                   </DialogHeader>
                   <div className="min-h-0 space-y-3 overflow-y-auto px-0.5 py-1">
                     <div className="llm-model-library__editor-grid">
@@ -148,7 +148,7 @@ export default function ProviderModelLibrary({
                           )}
                         </div>
                         <dl className="llm-model-price-sequence__identity">
-                          <dt>提供方</dt><dd>{draft.id}</dd>
+                          <dt>服务商</dt><dd>{draft.id}</dd>
                           <dt>模型标识符</dt><dd className="font-mono">{model.name}</dd>
                         </dl>
                         <h4 className="llm-model-price-sequence__heading">模型能力</h4>
@@ -175,7 +175,7 @@ export default function ProviderModelLibrary({
                           </div>
                           <p className="text-xs text-muted-foreground">{(model.capabilities || []).length
                             ? "此模型使用上面的能力设置"
-                            : `未单独指定，沿用提供方${(draft.capabilities || []).length ? "：" + (draft.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") : "默认设置"}`}</p>
+                            : `未单独指定，沿用服务商${(draft.capabilities || []).length ? "：" + (draft.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") : "默认设置"}`}</p>
                         </div>
                         <details className="llm-model-library__advanced llm-model-library__rule">
                           <summary><ChevronDown className="size-3.5" aria-hidden />进阶参数
@@ -188,12 +188,12 @@ export default function ProviderModelLibrary({
                               onValueChange={(value) => setRegisteredModelEffort(model.name, value)}
                             >
                               <SelectTrigger className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] text-xs" aria-label="模型思考强度">
-                                <SelectValue placeholder="沿用提供方" />
+                                <SelectValue placeholder="沿用服务商" />
                               </SelectTrigger>
                               <SelectContent>
                                 {LLM_PROVIDER_MODEL_EFFORTS.map((item) => (
                                   <SelectItem key={item.id || "default"} value={item.id || "default"}>
-                                    {item.id ? item.label : `沿用提供方${draft.model_effort ? "：" + (LLM_PROVIDER_MODEL_EFFORTS.find((preset) => preset.id === draft.model_effort)?.label ?? draft.model_effort) : "默认"}`}
+                                    {item.id ? item.label : `沿用服务商${draft.model_effort ? "：" + (LLM_PROVIDER_MODEL_EFFORTS.find((preset) => preset.id === draft.model_effort)?.label ?? draft.model_effort) : "默认"}`}
                                   </SelectItem>
                                 ))}
                               </SelectContent>

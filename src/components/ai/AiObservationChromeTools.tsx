@@ -11,9 +11,11 @@ import RefreshIconButton from "@/components/RefreshIconButton";
 export default function AiObservationChromeTools({
   section,
   className,
+  inline = false,
 }: {
   section: AiObservationSectionId;
   className?: string;
+  inline?: boolean;
 }) {
   const slots = useAiObservationChromeSlots();
   const middle = slots.middle;
@@ -22,9 +24,11 @@ export default function AiObservationChromeTools({
   const showGroup = Boolean(scope?.group);
   const showScope = showBot || showGroup;
 
-  if (!showScope && !middle) return null;
+  if (!showScope && !middle && !slots.side) return null;
 
-  return (
+  if (inline && !showScope) return <div className={className}>{middle}</div>;
+
+  const toolbar = (
     <ChromeTools wrapOnNarrow className={className}>
       {showScope ? (
         <AiObservationScopeFields
@@ -36,6 +40,10 @@ export default function AiObservationChromeTools({
       {middle}
     </ChromeTools>
   );
+  return slots.side ? <div className="ai-observation-filter-row flex min-w-0 flex-wrap items-center justify-between gap-2">
+    {toolbar}
+    <div className="ml-auto flex shrink-0 items-center">{slots.side}</div>
+  </div> : toolbar;
 }
 
 export function AiObservationPageActions({

@@ -110,7 +110,7 @@ export default function OllamaRoutingPanel({
         />
       )}
       {workspaceNavigation ? (
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-t-[var(--surface-divider)] pt-3">
           {localDirty ? <Badge variant="warn" className="mr-auto">未保存</Badge> : null}
           <Button type="button" size="sm" icon={Save} iconMotion="scale" disabled={!localDirty || localSaving}
             aria-label="保存 Ollama 分档" onClick={onSave}>

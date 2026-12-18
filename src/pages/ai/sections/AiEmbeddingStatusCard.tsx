@@ -156,7 +156,7 @@ export default function AiEmbeddingStatusCard() {
           {!ready && !keyword && !preparing && <CircleAlert className="size-4 shrink-0" aria-hidden />}{state}
         </p>
         <dl className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {provider && <div><dt className="mr-1 inline text-muted-foreground">提供方</dt><dd className="inline">{PROVIDER_LABEL[provider] ?? provider}</dd></div>}
+          {provider && <div><dt className="mr-1 inline text-muted-foreground">服务商</dt><dd className="inline">{PROVIDER_LABEL[provider] ?? provider}</dd></div>}
           {!keyword && (data?.resolved_model || data?.embedding_model) && <div className="break-all"><dt className="mr-1 inline text-muted-foreground">模型</dt><dd className="inline">{data.resolved_model || data.embedding_model}</dd></div>}
           {data?.endpoint_provider_id && <div className="break-all"><dt className="mr-1 inline text-muted-foreground">线路</dt><dd className="inline">{data.endpoint_provider_id}</dd></div>}
           {data?.probe_ms != null && <div><dt className="mr-1 inline text-muted-foreground">最近测试</dt><dd className="inline">{probeSucceeded ? "成功" : "未取得语义向量"}{probeSucceeded && data.probe_dims != null ? ` · ${data.probe_dims} 维` : ""} · {data.probe_ms} ms</dd></div>}

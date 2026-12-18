@@ -4,7 +4,6 @@ import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import CostCurrencySelect from "@/components/ai/CostCurrencySelect";
 import SegTabs from "@/components/SegTabs";
 import ObservationMetricBand from "@/components/ai/ObservationMetricBand";
-import { TabsContent } from "@/components/ui/tabs";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCostAmount, CostDetailTable } from "./AiStatisticsDetailCards";
@@ -12,7 +11,7 @@ import type { AiStatisticsModel } from "./useAiStatisticsModel";
 
 export default function AiCostContent({ start, end, setRequestedCurrency, costDimension, setCostDimension, imageCostDimension, setImageCostDimension, rangeLabel, costGroups, selectedCurrency, billing, billingTrend, billedTokenRows, billedImageRows, hasDrawInRange }: Pick<AiStatisticsModel, "start" | "end" | "setRequestedCurrency" | "costDimension" | "setCostDimension" | "imageCostDimension" | "setImageCostDimension" | "rangeLabel" | "costGroups" | "selectedCurrency" | "billing" | "billingTrend" | "billedTokenRows" | "billedImageRows" | "hasDrawInRange">) {
   return (
-          <TabsContent value="cost" className="m-0 space-y-3">
+          <section aria-label="费用统计" className="m-0 space-y-3">
             {costGroups.length > 1 ? (
               <Card>
                 <CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
@@ -67,6 +66,6 @@ export default function AiCostContent({ start, end, setRequestedCurrency, costDi
                 <CostDetailTable title="图片生成费用" rows={billedImageRows} kind="image" currency={selectedCurrency} />
               </div>
             ) : null}
-          </TabsContent>
+          </section>
   );
 }

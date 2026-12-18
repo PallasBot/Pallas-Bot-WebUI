@@ -120,7 +120,7 @@ export function dimensionRows(
 
 export type DimensionBreakdown = "provider_stats" | "model_stats";
 
-/** 从 history.rows 聚合区间内提供方/模型调用统计。 */
+/** 从 history.rows 聚合区间内服务商/模型调用统计。 */
 export function aggregateHistoryDimensionRows(
   rows: LlmTaskStatsHistoryRow[] | undefined,
   start: string,
@@ -928,7 +928,7 @@ export function daysWithTokenActivity(
   return out;
 }
 
-/** 按提供方拆分的日 Token 序列（缺日补 0 后可堆叠）。 */
+/** 按服务商拆分的日 Token 序列（缺日补 0 后可堆叠）。 */
 export function dailyProviderTokenSeries(
   rows: LlmTaskStatsHistoryRow[] | undefined,
   start: string,

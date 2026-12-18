@@ -1,10 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
   ListChecks,
   Server,
+  Save,
 } from "lucide-react";
 import {
   fetchCommonConfig,
@@ -16,9 +17,12 @@ import PageMasthead from "@/components/PageMasthead";
 import SegTabs from "@/components/SegTabs";
 import AiSectionNav from "@/components/ai/AiSectionNav";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
+import { Button } from "@/components/ui/button";
+import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
 import { Switch } from "@/components/ui/switch";
 import ConfigSectionBody from "@/pages/ai/sections/ConfigSectionBody";
 import AiConfigProviderSection from "@/pages/ai/sections/AiConfigProviderSection";
+import { AI_TOOL_PANELS, aiToolPanel } from "@/config/aiToolPanels";
 import { aiProviderPanel } from "@/config/aiWorkspaceNav";
 import { AI_CONFIG_ROUTE_ITEMS, AI_CONFIG_ROUTE_REDIRECTS, resolveConfigSection } from "@/config/aiConfigSections";
 import { configRefreshKeys } from "@/config/aiConfigRefresh";
@@ -39,10 +43,17 @@ function fieldFlag(field: PluginConfigField | undefined): boolean | undefined {
 export default function AiConfigPage() {
   const { section: rawSection } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const workspaceLink = useAiWorkspaceLink();
   const queryClient = useQueryClient();
   const rawKey = String(rawSection || "").trim().toLowerCase();
   const activeId = resolveConfigSection(rawSection, location.search);
+  const saveScope = `${activeId}:${location.search}`;
+  const [registeredSave, setRegisteredSave] = useState<{ scope: string; state: AiConfigSaveState } | null>(null);
+  const onSaveState = useCallback((state: AiConfigSaveState | null) => {
+    setRegisteredSave(previous => state ? { scope: saveScope, state } : previous?.scope === saveScope ? null : previous);
+  }, [saveScope]);
+  const currentSave = registeredSave?.scope === saveScope ? registeredSave.state : null;
 
   const llmQ = useQuery({
     queryKey: ["common-config", "llm"],
@@ -127,14 +138,27 @@ export default function AiConfigPage() {
             </>
           }
         />
-        <AiSectionNav ariaLabel="AI 配置分区" activeId={activeId} className="ai-config-nav"
+        <div className="console-control-row flex min-w-0 flex-wrap items-start gap-2">
+        <AiSectionNav ariaLabel="AI 配置分区" activeId={activeId} className="ai-config-nav min-w-0 flex-1"
           items={AI_CONFIG_ROUTE_ITEMS.map(({ id, label, icon, path }) => ({ id, label, icon, to: workspaceLink(path) }))}
+          splitItem={{
+            id: "tools", label: "工具分区",
+            value: aiToolPanel(activeId === "tools" ? new URLSearchParams(location.search).get("tab") ?? new URLSearchParams(location.search).get("panel") : null),
+            options: AI_TOOL_PANELS.map(({ key, label, icon: Icon }) => ({ value: key, label, icon: <Icon className="size-4 shrink-0" aria-hidden /> })),
+            primaryHref: workspaceLink("/ai/config/tools?panel=catalog"),
+            onValueChange: panel => navigate(workspaceLink(`/ai/config/tools?panel=${aiToolPanel(panel)}`)),
+          }}
         />
+        {currentSave ? <Button className="ml-auto shrink-0" icon={Save} iconMotion="scale" iconBusy={currentSave.saving}
+          disabled={!currentSave.dirty || currentSave.saving} onClick={currentSave.save}>
+          {currentSave.saving ? "保存中…" : currentSave.label ?? "保存"}
+        </Button> : null}
+        </div>
         <div className={activeId === "models" ? "page-viewport-chain min-w-0" : "page-viewport__body min-w-0 space-y-4"}>
           {aiEnabled === false && (
             <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效</p>
           )}
-          <ConfigSectionBody key={activeId} activeId={activeId} models={<ModelsConfigSection />} />
+          <ConfigSectionBody key={activeId} activeId={activeId} onSaveState={onSaveState} models={<ModelsConfigSection />} />
         </div>
       </div>
     </AiConfigChromeProvider>
@@ -142,7 +166,7 @@ export default function AiConfigPage() {
 }
 
 const PROVIDER_PANELS = [
-  { id: "upstream", label: "模型与提供方", icon: Server, path: "/ai/config/provider" },
+  { id: "upstream", label: "模型与服务商", icon: Server, path: "/ai/config/provider" },
   { id: "tasks", label: "任务编排", icon: ListChecks, path: "/ai/config/provider?panel=tasks" },
 ] as const;
 

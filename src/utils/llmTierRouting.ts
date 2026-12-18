@@ -145,11 +145,11 @@ type ProvidersDocLike<P extends ProviderLike = ProviderLike> = {
   routing: {
     chain_fallback: string[];
     tasks: Record<string, string>;
-    /** 高低档备用提供方；可与主配置相同（同提供方不同模型） */
+    /** 高低档备用服务商；可与主配置相同（同服务商不同模型） */
     tier_backups?: { high?: string; low?: string };
-    /** 高低档备用模型；同提供方时必须靠此字段，避免覆盖主配置 task_models */
+    /** 高低档备用模型；同服务商时必须靠此字段，避免覆盖主配置 task_models */
     tier_backup_models?: { high?: string; low?: string };
-    /** 全任务编排：按任务覆盖备用提供方 */
+    /** 全任务编排：按任务覆盖备用服务商 */
     task_backups?: Record<string, string>;
     /** 全任务编排：按任务覆盖备用模型 */
     task_backup_models?: Record<string, string>;
@@ -263,11 +263,11 @@ export function foldTaskTiers<P extends ProviderLike>(doc: ProvidersDocLike<P>):
   let highBackupId = "";
   let lowBackupId = "";
   if (hasStoredBackups) {
-    // 允许与主配置同一提供方（用不同模型作备用）
+    // 允许与主配置同一服务商（用不同模型作备用）
     highBackupId = storedHigh;
     lowBackupId = storedLow;
   } else {
-    // 兼容旧配置：从 chain 推断（旧逻辑无法表达同提供方备用）
+    // 兼容旧配置：从 chain 推断（旧逻辑无法表达同服务商备用）
     const highBackup = chain.find((id) => id !== highPrimary) || "";
     let lowBackup = "";
     for (let i = chain.length - 1; i >= 0; i -= 1) {
@@ -289,7 +289,7 @@ export function foldTaskTiers<P extends ProviderLike>(doc: ProvidersDocLike<P>):
   ): string {
     if (!providerId) return "";
     if (storedModel) return storedModel;
-    // 同提供方时不能读 task_models（那是主配置）
+    // 同服务商时不能读 task_models（那是主配置）
     if (providerId === primaryId) return "";
     return providerTaskModel(doc.providers, providerId, taskKeys, { fallbackDefault: false });
   }
@@ -396,7 +396,7 @@ export function applyTaskTiers<P extends ProviderLike, D extends ProvidersDocLik
     task_models: { ...(p.task_models || {}) },
   })) as P[];
 
-  // 先写主配置；备用提供方不同时再写其 task_models（同提供方改写会覆盖主模型）
+  // 先写主配置；备用服务商不同时再写其 task_models（同服务商改写会覆盖主模型）
   providers = setProviderTaskModels(
     providers,
     tiers.high.primary.providerId,

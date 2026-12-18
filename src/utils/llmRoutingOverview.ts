@@ -1,7 +1,7 @@
 import type { LlmLocalRoutingConfig, LlmProvidersConfig } from "@/api/console";
 import { ALL_ROUTABLE_TASKS, TASK_ROUTE_META, type RoutableTask } from "./llmTierRouting";
 
-type RouteSource = "任务主线路" | "任务备用" | "档位备用" | "全局备用" | "默认提供方";
+type RouteSource = "任务主线路" | "任务备用" | "档位备用" | "全局备用" | "默认服务商";
 
 export type RouteCandidate = {
   providerId: string;
@@ -32,7 +32,7 @@ export function summarizeTaskRouting(
     add(routing.task_backups?.[task], "任务备用", routing.task_backup_models?.[task]);
     if (kind !== "vision") add(routing.tier_backups?.[kind], "档位备用", routing.tier_backup_models?.[kind]);
     for (const id of routing.chain_fallback ?? []) add(id, "全局备用");
-    if (!candidateSlots.length) add(providers[0]?.id, "默认提供方");
+    if (!candidateSlots.length) add(providers[0]?.id, "默认服务商");
 
     const seen = new Set<string>();
     const candidates: RouteCandidate[] = [];

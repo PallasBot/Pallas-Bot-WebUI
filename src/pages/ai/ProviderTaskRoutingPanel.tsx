@@ -19,7 +19,7 @@ export type ProviderModelSlotOptions = {
   requiredCapability?: LlmProviderCapability;
 };
 
-/** 展示与导航独立，草稿及路由写入仍由提供方工作区持有 */
+/** 展示与导航独立，草稿及路由写入仍由服务商工作区持有 */
 export default function ProviderTaskRoutingPanel({
   hasProviders, onManageProviders, tasksViewMode, setTasksViewMode, routingOverview, draft, taskTiers,
   renderRoutableTaskCard, renderProviderModelSlot, updateTaskSlot,
@@ -41,10 +41,10 @@ export default function ProviderTaskRoutingPanel({
         <div className="flex items-start gap-3 rounded-[var(--radius-control,8px)] border border-destructive/40 bg-destructive/5 p-4">
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
           <div className="min-w-0 space-y-2">
-            <p className="text-sm font-medium text-destructive">暂无可用提供方</p>
-            <p className="text-xs text-destructive/80">请先添加模型提供方，再进行任务编排</p>
+            <p className="text-sm font-medium text-destructive">暂无可用服务商</p>
+            <p className="text-xs text-destructive/80">请先添加模型服务商，再进行任务编排</p>
             <Button type="button" size="sm" variant="outline" icon={Plus} onClick={onManageProviders}>
-              前往提供方
+              前往服务商
             </Button>
           </div>
         </div>
@@ -74,7 +74,7 @@ export default function ProviderTaskRoutingPanel({
                 primary={renderProviderModelSlot({
                   providerId: taskTiers.high.primary.providerId,
                   model: taskTiers.high.primary.model,
-                  providerAria: "高级任务主提供方",
+                  providerAria: "高级任务主服务商",
                   modelPlaceholder: "任务模型（可空）",
                   onProviderChange: (providerId) => updateTaskSlot("high", "primary", { providerId }),
                   onModelChange: (model) => updateTaskSlot("high", "primary", { model }),
@@ -82,7 +82,7 @@ export default function ProviderTaskRoutingPanel({
                 backup={renderProviderModelSlot({
                   providerId: taskTiers.high.backup.providerId,
                   model: taskTiers.high.backup.model,
-                  providerAria: "高级任务备用提供方",
+                  providerAria: "高级任务备用服务商",
                   modelPlaceholder: "备用模型（可空）",
                   onProviderChange: (providerId) => updateTaskSlot("high", "backup", { providerId }),
                   onModelChange: (model) => updateTaskSlot("high", "backup", { model }),
@@ -98,7 +98,7 @@ export default function ProviderTaskRoutingPanel({
                 primary={renderProviderModelSlot({
                   providerId: taskTiers.low.primary.providerId,
                   model: taskTiers.low.primary.model,
-                  providerAria: "低级任务主提供方",
+                  providerAria: "低级任务主服务商",
                   modelPlaceholder: "任务模型（可空）",
                   onProviderChange: (providerId) => updateTaskSlot("low", "primary", { providerId }),
                   onModelChange: (model) => updateTaskSlot("low", "primary", { model }),
@@ -106,7 +106,7 @@ export default function ProviderTaskRoutingPanel({
                 backup={renderProviderModelSlot({
                   providerId: taskTiers.low.backup.providerId,
                   model: taskTiers.low.backup.model,
-                  providerAria: "低级任务备用提供方",
+                  providerAria: "低级任务备用服务商",
                   modelPlaceholder: "备用模型（可空）",
                   onProviderChange: (providerId) => updateTaskSlot("low", "backup", { providerId }),
                   onModelChange: (model) => updateTaskSlot("low", "backup", { model }),

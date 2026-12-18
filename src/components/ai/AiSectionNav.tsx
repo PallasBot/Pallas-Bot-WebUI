@@ -1,6 +1,9 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import SplitSelectionButton from "@/components/SplitSelectionButton";
+import { writeShellMainScrollTop } from "@/utils/preserveShellScroll";
 import { cn } from "@/lib/utils";
 import "./AiSectionNav.css";
 
@@ -12,7 +15,7 @@ export interface AiSectionNavItem {
 }
 
 /** Real route links on wide containers; an explicit selection on narrow ones. */
-export default function AiSectionNav({ ariaLabel, activeId, items, className, compact, onPrefetch, onSelect }: {
+export default function AiSectionNav({ ariaLabel, activeId, items, className, compact, onPrefetch, onSelect, splitItem }: {
   ariaLabel: string;
   activeId: string;
   items: readonly AiSectionNavItem[];
@@ -21,12 +24,20 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
   onPrefetch?: (to: string) => void;
   /** 可选同页切换逻辑（例如保留滚动位置与 replace 历史语义）。 */
   onSelect?: (id: string) => void;
+  splitItem?: { id: string; label: string; value: string; options: readonly { value: string; label: string; icon?: ReactNode }[]; onValueChange: (value: string) => void; primaryHref: string };
+
 }) {
   const navigate = useNavigate();
+  const splitNavItem = splitItem && items.find(item => item.id === splitItem.id);
   return (
     <div className={cn("ai-section-nav", compact && "ai-section-nav--compact", className)}>
       <nav aria-label={ariaLabel} className="seg-tabs--routes inline-flex w-fit ai-section-nav__links">
-        {items.map(({ id, label, icon: Icon, to }) => (
+        {items.map(({ id, label, icon: Icon, to }) => splitItem && id === splitItem.id ? (
+          <SplitSelectionButton key={id} label={splitItem.label} value={splitItem.value} options={splitItem.options}
+            primaryLabel={label} primaryIcon={Icon && <Icon className="size-4 shrink-0" aria-hidden />}
+            primaryHref={splitItem.primaryHref} current={activeId === id} compact align="end"
+            onPrimary={() => navigate(splitItem.primaryHref)} onValueChange={splitItem.onValueChange} />
+        ) : (
           <Link key={id} to={to} aria-current={activeId === id ? "page" : undefined}
             className="console-route-link inline-flex items-center gap-1.5 px-2.5 text-sm font-medium"
             onMouseEnter={() => onPrefetch?.(to)} onFocus={() => onPrefetch?.(to)}
@@ -55,6 +66,12 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
             {items.map(({ id, label }) => <SelectItem key={id} value={id}>{label}</SelectItem>)}
           </SelectContent>
         </Select>
+        {splitItem && splitNavItem && activeId === splitItem.id ? (
+          <div className="ai-section-nav__subselect mt-2 flex justify-end">
+            <SplitSelectionButton label={splitItem.label} value={splitItem.value} options={splitItem.options}
+              onPrimary={() => writeShellMainScrollTop(0)} onValueChange={splitItem.onValueChange} />
+          </div>
+        ) : null}
       </div>
     </div>
   );

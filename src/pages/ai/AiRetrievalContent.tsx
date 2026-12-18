@@ -4,7 +4,6 @@ import ShareDistribution from "@/components/ai/ShareDistribution";
 import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import ObservationDetailGroup from "@/components/ai/ObservationDetailGroup";
 import ObservationMetricBand from "@/components/ai/ObservationMetricBand";
-import { TabsContent } from "@/components/ui/tabs";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCompactNumber } from "@/utils/aiTaskStats";
@@ -12,7 +11,7 @@ import type { AiStatisticsModel } from "./useAiStatisticsModel";
 
 export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInventory, selectedRag, selectedMemoryRag, selectedRagDocs, ragTrendSeries, ragTrendEmptyText, knowledgeRagShareRows, memoryRagShareRows, rangeLabel, knowledgeQueries, memoryQueries }: Pick<AiStatisticsModel, "knowledgeSourcesQ" | "knowledgeInventory" | "selectedRag" | "selectedMemoryRag" | "selectedRagDocs" | "ragTrendSeries" | "ragTrendEmptyText" | "knowledgeRagShareRows" | "memoryRagShareRows" | "rangeLabel" | "knowledgeQueries" | "memoryQueries">) {
   return (
-          <TabsContent value="rag" className="m-0 space-y-3">
+          <section aria-label="检索统计" className="m-0 space-y-3">
             <ObservationMetricBand
               title="检索概况"
               description={`${rangeLabel} · 仅统计实际发起的检索`}
@@ -197,6 +196,6 @@ export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInvento
               </Card>
             </div>
             </ObservationDetailGroup>
-          </TabsContent>
+          </section>
   );
 }

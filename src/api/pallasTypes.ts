@@ -1054,7 +1054,7 @@ export interface LlmModelAdminStatus {
   local_moe_models?: Record<string, string>;
 }
 
-/** Embedding 提供方诊断（common-config/llm/embedding-status）。 */
+/** Embedding 服务商诊断（common-config/llm/embedding-status）。 */
 export interface LlmEmbeddingStatus {
   local_stage?: "missing" | "installing" | "starting" | "setup_failed" | "stopped" | "preparing" | "failed" | "restart" | "ready" | null;
   setup_error?: string | null;

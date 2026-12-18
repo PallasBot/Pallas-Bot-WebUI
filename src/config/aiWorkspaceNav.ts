@@ -27,7 +27,7 @@ export function aiProviderPanel(search: string | URLSearchParams): AiProviderPan
 }
 
 const PROVIDER_NAV: ReadonlyArray<{ id: AiProviderPanel; label: string }> = [
-  { id: "upstream", label: "模型与提供方" },
+  { id: "upstream", label: "模型与服务商" },
   { id: "runtime", label: "Ollama 运行" },
   { id: "routing", label: "Ollama 分档" },
 ];

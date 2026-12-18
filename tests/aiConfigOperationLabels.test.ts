@@ -10,8 +10,8 @@ const media = readFileSync(resolve(process.cwd(), "src/pages/ai/sections/AiConfi
 describe("AI 配置操作文案", () => {
   it("makes save and test scopes explicit", () => {
     expect(providers).toContain("保存任务编排");
-    expect(providers).toContain("保存提供方");
-    expect(providers).toContain("测试所有提供方");
+    expect(providers).toContain("保存服务商");
+    expect(providers).toContain("测试所有服务商");
     expect(dialogue).toContain("保存对话配置");
     expect(budget).toContain("保存调用限额");
     expect(media).toContain("保存唱歌设置");

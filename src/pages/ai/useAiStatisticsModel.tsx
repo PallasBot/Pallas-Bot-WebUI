@@ -8,6 +8,8 @@ import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChr
 import { aggregateOverviewCosts, aggregateUsageRequests, groupBilledTokensByTaskPurpose, groupUsageByTaskPurpose, historyForBillingCurrency } from "@/utils/aiUsageDistribution";
 import { type UsageDimension, type UsageMetric } from "@/components/ai/AiUsageDistribution";
 import DateModeFilter from "@/components/DateModeFilter";
+import SplitSelectionButton from "@/components/SplitSelectionButton";
+import { writeShellMainScrollTop } from "@/utils/preserveShellScroll";
 import { addDaysIso, aggregateHistoryAiOutcomes, aggregateHistoryDimensionRows, aggregateHistoryGates, aggregateHistoryImages, aggregateHistoryImageRows, aggregateHistoryRag, aggregateHistorySpeak, aggregateHistoryTokenRows, aggregateHistoryTokens, aggregateHistoryTools, buildPersistenceHint, buildRangeCostSummary, dailyAiSuccessTrend, dailyCostTrend, dailyFieldToTrendPoints, dailyProviderTokenSeries, dailyRagTrend, dailyTokenIoTrend, dailyTokenTrend, hourTokenRows, hourlyTokenIoTrendSeries, padDailyTrendPoints, ragDocumentRows, speakTriggerTotal, summarizeKnowledgeInventory, summarizeTaskStats, todayIso, toolCallTotal } from "@/utils/aiTaskStats";
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
@@ -524,13 +526,6 @@ export default function useAiStatisticsModel({ view }: { view: "overview" | "usa
     [detailExporting, onExportBilling, onExportUsageDetail, taskStatsQ.isLoading],
   );
 
-  // trailing 引用需稳定（useMemo），否则 setSlots 每次渲染都触发会造成死循环
-  useRegisterAiObservationChrome({
-    middle: dateFilter,
-    trailing: exportButton,
-    onRefresh,
-  });
-
   const onTabChange = useCallback((value: string) => {
     const next = TAB_OPTIONS.some((opt) => opt.value === value)
       ? (value as StatsTab)
@@ -542,6 +537,23 @@ export default function useAiStatisticsModel({ view }: { view: "overview" | "usa
       /* ignore */
     }
   }, []);
+
+  const returnToTop = useCallback(() => writeShellMainScrollTop(0), []);
+  const usagePicker = useMemo(() => view === "usage" ? (
+    <SplitSelectionButton
+      label="统计分类" value={usageTab} options={TAB_OPTIONS}
+      onPrimary={returnToTop}
+      onValueChange={value => { onTabChange(value); returnToTop(); }}
+    />
+  ) : null, [view, usageTab, onTabChange, returnToTop]);
+
+  // 插槽引用稳定，避免因工具条重新注册产生反复渲染。
+  useRegisterAiObservationChrome({
+    middle: dateFilter,
+    side: usagePicker,
+    trailing: exportButton,
+    onRefresh,
+  });
 
   const hint = buildPersistenceHint(taskStatsQ.data?.persistence);
   const loading = taskStatsQ.isLoading;

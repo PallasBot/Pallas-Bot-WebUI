@@ -32,12 +32,12 @@ export const AI_ENTRY_CONNECTION_DIAG = {
 
 /** task 相关配置分层说明（Provider / 路由页共用，避免同名 task 被当成同一项） */
 export const AI_TASK_CONFIG_HINTS = {
-  providerSection: "先添加提供方和模型，再到「任务编排」选择每类任务使用的模型",
+  providerSection: "先添加服务商和模型，再到「任务编排」选择每类任务使用的模型",
   providerIntro: "通常保存后无需重启 Bot；建议用环境变量保存 API 密钥，不要在截图或日志里分享密钥",
-  providerTaskRoute: "「自动」=按备用链路依次试；选中某一提供方=这类任务固定走它",
-  providerTaskModel: "给该提供方的某类任务指定模型名；留空则用提供方默认模型",
+  providerTaskRoute: "「自动」=按备用链路依次试；选中某一服务商=这类任务固定走它",
+  providerTaskModel: "给该服务商的某类任务指定模型名；留空则用服务商默认模型",
   routingSection: "这里只设置本机 Ollama 的分档；云端模型和单项任务的模型在「任务编排」设置",
   routingIntro: "单模型模式沿用「运行模型」；启用多模型后，可以为不同负载的任务分配本机模型",
   routingTaskModels: "按任务选模型已并到「任务编排」；这里旧项仅作兼容回退",
-  routingProviderTaskReadonly: "只读摘要，改法：回到「提供方 / 任务编排」页",
+  routingProviderTaskReadonly: "只读摘要，改法：回到「服务商 / 任务编排」页",
 } as const;

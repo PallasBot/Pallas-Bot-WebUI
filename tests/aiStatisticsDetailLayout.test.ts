@@ -46,7 +46,7 @@ describe("AI 观测明细布局", () => {
 
   it("在窄屏使用单列明细，保留用量占比条", () => {
     expect(detailCards).toContain("const totalVolume = rows.reduce(");
-    expect(detailCards).toContain('className="divide-y divide-pallas-border/60 sm:hidden"');
+    expect(detailCards).toContain('className="divide-y divide-[var(--surface-divider)] sm:hidden"');
     expect(detailCards).toContain('className="hidden overflow-x-auto sm:block"');
     expect(detailCards).toContain("value={share}");
   });

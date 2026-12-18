@@ -8,7 +8,6 @@ import IconStatCard from "@/components/IconStatCard";
 import SegTabs from "@/components/SegTabs";
 import ObservationDetailGroup from "@/components/ai/ObservationDetailGroup";
 import ObservationMetricBand from "@/components/ai/ObservationMetricBand";
-import { TabsContent } from "@/components/ui/tabs";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCompactNumber } from "@/utils/aiTaskStats";
@@ -17,7 +16,7 @@ import type { AiStatisticsModel } from "./useAiStatisticsModel";
 
 export default function AiCallsContent({ start, end, callDimension, setCallDimension, summary, historyRows, selectedSpeak, selectedTools, stickerLabel, stickerVisionData, stickerVisionTokens, stickerVisionCurrency, aiOk, aiFail, callsSuccessTrendSeries, toolShareRows, toolSessionShareRows, speakTriggered, toolCalls, toolCallSuccessRate, toolSessionTotal, rangeProviderRows, rangeModelRows, hint, loading, rangeLabel }: Pick<AiStatisticsModel, "start" | "end" | "callDimension" | "setCallDimension" | "summary" | "historyRows" | "selectedSpeak" | "selectedTools" | "stickerLabel" | "stickerVisionData" | "stickerVisionTokens" | "stickerVisionCurrency" | "aiOk" | "aiFail" | "callsSuccessTrendSeries" | "toolShareRows" | "toolSessionShareRows" | "speakTriggered" | "toolCalls" | "toolCallSuccessRate" | "toolSessionTotal" | "rangeProviderRows" | "rangeModelRows" | "hint" | "loading" | "rangeLabel">) {
   return (
-          <TabsContent value="calls" className="m-0 space-y-3">
+          <section aria-label="调用统计" className="m-0 space-y-3">
             <ObservationMetricBand
               title="所选日期的调用情况"
               description={`${rangeLabel} · AI 任务与工具分别统计`}
@@ -423,6 +422,6 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
             )}
 
             </ObservationDetailGroup>
-          </TabsContent>
+          </section>
   );
 }

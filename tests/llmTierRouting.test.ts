@@ -240,7 +240,7 @@ describe("llmTierRouting task tiers", () => {
     });
     expect(next.routing.tier_backups).toEqual({ high: "ds", low: "ds" });
     expect(next.routing.tier_backup_models).toEqual({ high: "reasoner", low: "chat" });
-    // 同提供方备用不得覆盖主配置 task_models
+    // 同服务商备用不得覆盖主配置 task_models
     expect(next.providers[0]?.task_models.llm_chat).toBe("flash");
     expect(next.providers[0]?.task_models.turn_decision).toBe("flash");
     const folded = foldTaskTiers(next);

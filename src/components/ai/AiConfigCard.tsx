@@ -24,8 +24,8 @@ export default function AiConfigCard({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             {title != null ? (
-              <h2 className="flex items-center gap-2 text-base font-semibold">
-                {Icon ? <Icon className="size-4 shrink-0 text-primary" aria-hidden /> : null}
+              <h2 className="flex items-center gap-2 text-lg font-bold leading-tight">
+                {Icon ? <Icon className="size-5 shrink-0 text-primary" aria-hidden /> : null}
                 <span className="min-w-0 truncate">{title}</span>
               </h2>
             ) : null}

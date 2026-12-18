@@ -129,7 +129,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
               </Card>
             </div>
 
-            <StatsSectionLabel>缓存与提供方</StatsSectionLabel>
+            <StatsSectionLabel>缓存与服务商</StatsSectionLabel>
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
               <Card>
                 <CardHeader className="p-3 sm:p-5">
@@ -153,14 +153,14 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                 <CardHeader className="p-3 sm:p-5">
                   <CardTitle className="flex items-center gap-1.5 text-base">
                     <PanelTitleIcon icon={Cloud} />
-                    提供方用量
+                    服务商用量
                   </CardTitle>
-                  <CardDescription>按提供方拆分 Token 用量</CardDescription>
+                  <CardDescription>按服务商拆分 Token 用量</CardDescription>
                 </CardHeader>
                 <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
-                  <UsageShareBar rows={providerTokenShare} groupLabel="提供方" totalLabel="已归属 Token"
+                  <UsageShareBar rows={providerTokenShare} groupLabel="服务商" totalLabel="已归属 Token"
                     labelFor={(key) => key} formatValue={formatCompactNumber}
-                    emptyText="暂无提供方 Token 记录" />
+                    emptyText="暂无服务商 Token 记录" />
                 </CardContent>
               </Card>
             </div>

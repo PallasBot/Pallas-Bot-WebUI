@@ -8,6 +8,7 @@ import AiLlmFieldPanel from "@/pages/ai/sections/AiLlmFieldPanel";
 export default function LlmPanelSettings({
   panelId,
   onSaveState,
+  inlineSave = true,
   icon,
   savedMessage,
   saveTarget = "llm",
@@ -16,6 +17,7 @@ export default function LlmPanelSettings({
 }: {
   panelId: string;
   onSaveState?: AiConfigSaveStateHandler;
+  inlineSave?: boolean;
   icon: LucideIcon;
   savedMessage: string;
   saveTarget?: "llm" | "memory";
@@ -55,7 +57,7 @@ export default function LlmPanelSettings({
       savedMessage={savedMessage}
       onSaveState={onSaveState}
       showApplicationFeedback={Boolean(panel.show_application_feedback)}
-      inlineSave
+      inlineSave={inlineSave}
     />
   );
 }

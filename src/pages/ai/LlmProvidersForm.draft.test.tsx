@@ -157,7 +157,7 @@ it("confirms dirty refresh and route exit, preserving edits made while a provide
   expect(api.fetchLlmProvidersConfig).toHaveBeenCalledTimes(fetchesBeforeRefresh);
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://submitted.example/v1");
 
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
   await waitFor(() => expect(resolveProviderSave).toBeTypeOf("function"));
   await user.clear(screen.getByLabelText("API 基础 URL"));
   await user.type(screen.getByLabelText("API 基础 URL"), "https://edited-during-save.example/v1");
@@ -185,7 +185,7 @@ it("keeps provider and Ollama drafts independent when the local draft is saved",
   await user.click(screen.getByRole("button", { name: "保存 Ollama 分档" }));
   await waitFor(() => expect(api.putLlmLocalRoutingConfig).toHaveBeenCalledTimes(1));
 
-  await selectTab(user, /提供方/);
+  await selectTab(user, /服务商/);
   expect((await screen.findByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://provider-draft.example/v1");
   await user.click(screen.getByRole("link", { name: "leave page" }));
   expect(await screen.findByRole("alertdialog")).not.toBeNull();
@@ -202,7 +202,7 @@ it("keeps the provider draft after a failed save", async () => {
   await user.clear(providerUrl);
   await user.type(providerUrl, "https://failed-save.example/v1");
 
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
   expect(await screen.findByText("配置保存结果未能确认；草稿已保留；请刷新核对后再继续")).not.toBeNull();
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://failed-save.example/v1");
@@ -234,7 +234,7 @@ it("reports a confirmed rename and failed upsert without exposing backend text o
   const id = await screen.findByLabelText("配置名称");
   await user.clear(id);
   await user.type(id, "renamed-provider");
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
   expect(await screen.findByText(/名称.*更改|改名.*完成/)).not.toBeNull();
   expect(screen.queryByText("untrusted envelope")).toBeNull();
@@ -269,17 +269,17 @@ it("blocks ordinary retry when rename saved providers but the Embedding referenc
   const id = await screen.findByLabelText("配置名称");
   await user.clear(id);
   await user.type(id, "renamed-provider");
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
-  expect(await screen.findByText(/提供方名称已改.*Embedding 引用未确认/)).not.toBeNull();
+  expect(await screen.findByText(/服务商名称已改.*Embedding 引用未确认/)).not.toBeNull();
   expect(screen.queryByText("untrusted backend details")).toBeNull();
   expect((screen.getByLabelText("配置名称") as HTMLInputElement).value).toBe("renamed-provider");
   expect(screen.queryByText("openai", { exact: true })).toBeNull();
   expect(screen.getByText("renamed-provider")).not.toBeNull();
   expect(screen.getByRole("link", { name: "在新标签页核对 Embedding 线路" }).getAttribute("target")).toBe("_blank");
-  expect(screen.getByRole("button", { name: "保存提供方" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "保存服务商" })).toHaveProperty("disabled", true);
 
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
   expect(api.renameLlmProvider).toHaveBeenCalledTimes(1);
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   expect(screen.getByText(/Embedding 引用未确认/)).not.toBeNull();
@@ -288,15 +288,15 @@ it("blocks ordinary retry when rename saved providers but the Embedding referenc
   renderPage();
   await screen.findByText("renamed-provider");
   await user.click(screen.getByText("renamed-provider"));
-  expect(screen.getByText(/提供方名称已改，但 Embedding 引用未确认/)).not.toBeNull();
-  expect(screen.getByRole("button", { name: "保存提供方" })).toHaveProperty("disabled", true);
+  expect(screen.getByText(/服务商名称已改，但 Embedding 引用未确认/)).not.toBeNull();
+  expect(screen.getByRole("button", { name: "保存服务商" })).toHaveProperty("disabled", true);
   await user.click(screen.getByRole("button", { name: "已核对 Embedding 线路" }));
-  expect(screen.queryByText(/提供方名称已改，但 Embedding 引用未确认/)).toBeNull();
+  expect(screen.queryByText(/服务商名称已改，但 Embedding 引用未确认/)).toBeNull();
 
   const baseUrl = await screen.findByLabelText("API 基础 URL");
   await user.clear(baseUrl);
   await user.type(baseUrl, "https://checked.example/v1");
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
   await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledTimes(1));
 });
 
@@ -322,9 +322,9 @@ it("maps only the contract's fixed saved steps and failed step", async () => {
   const baseUrl = await screen.findByLabelText("API 基础 URL");
   await user.clear(baseUrl);
   await user.type(baseUrl, "https://partial.example/v1");
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
-  expect(await screen.findByText(/已完成：提供方配置、Embedding 配置；运行时模型应用未完成/)).not.toBeNull();
+  expect(await screen.findByText(/已完成：服务商配置、Embedding 配置；运行时模型应用未完成/)).not.toBeNull();
   expect(screen.queryByText("untrusted text")).toBeNull();
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://partial.example/v1");
 });
@@ -341,7 +341,7 @@ it("reports a confirmed provider write separately when the follow-up GET fails",
     serverConfig.providers[0] = structuredClone(row);
   });
   api.fetchLlmProvidersConfig.mockRejectedValueOnce(new Error("untrusted GET detail"));
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
   expect(await screen.findByText(/已写入.*刷新核对失败/)).not.toBeNull();
   expect(screen.queryByText("保存失败")).toBeNull();
@@ -357,9 +357,9 @@ it("limits provider IDs to 64 characters before starting any save request", asyn
   const id = await screen.findByLabelText("配置名称");
   expect((id as HTMLInputElement).maxLength).toBe(64);
   fireEvent.change(id, { target: { value: "x".repeat(65) } });
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
-  expect(await screen.findByText("提供方 ID 最多 64 个字符")).not.toBeNull();
+  expect(await screen.findByText("服务商 ID 最多 64 个字符")).not.toBeNull();
   expect(api.renameLlmProvider).not.toHaveBeenCalled();
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
@@ -376,7 +376,7 @@ it("allows saving an unchanged legacy provider ID longer than 64 characters", as
   const baseUrl = await screen.findByLabelText("API 基础 URL");
   await user.clear(baseUrl);
   await user.type(baseUrl, "https://legacy-update.example/v1");
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
   await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledTimes(1));
   expect(api.putLlmProvider.mock.calls[0][0].id).toBe(legacyId);
@@ -399,7 +399,7 @@ it("shows the successful rename response's reload_failed runtime status", async 
   const id = await screen.findByLabelText("配置名称");
   await user.clear(id);
   await user.type(id, "renamed-provider");
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
 
   expect(await screen.findByText(/运行时重载失败/)).not.toBeNull();
   expect(screen.queryByText("private backend text")).toBeNull();
@@ -427,7 +427,7 @@ it("keeps provider and model edits in one draft while switching configuration vi
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   await user.click(screen.getByRole("tab", { name: "连接配置" }));
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://custom.example/v1");
-  await user.click(screen.getByRole("button", { name: /^保存提供方$/ }));
+  await user.click(screen.getByRole("button", { name: /^保存服务商$/ }));
   await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
     base_url: "https://custom.example/v1",
     default_model: "gpt-4o-mini",
@@ -472,7 +472,7 @@ it("puts the price first and keeps price-rule order and units when editing condi
   expect(inPrice.value).toBe("1");
   await user.click(modal.getByRole("button", { name: "返回模型库" }));
   expect(api.putLlmProvider).not.toHaveBeenCalled();
-  await user.click(screen.getByRole("button", { name: "保存提供方" }));
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
   await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
     models: [expect.objectContaining({ name: "gpt-4o", pricing_rules: [
       expect.objectContaining({ id: "token", kind: "token", price_in: 1, input_tokens_min: 64 }),
@@ -487,11 +487,11 @@ it("discovers the enabled provider's declared capabilities without writing setti
   const provider = serverConfig.providers[0]!;
   serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
   renderPage(true);
-  const list = await screen.findByRole("list", { name: "提供方列表" });
+  const list = await screen.findByRole("list", { name: "服务商列表" });
   const openai = within(list).getByRole("button", { name: /openai/ });
   expect(openai.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("tab", { name: "模型列表" }).getAttribute("aria-selected")).toBe("true");
-  expect((screen.getByRole("button", { name: "保存提供方" }) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button", { name: "保存服务商" }) as HTMLButtonElement).disabled).toBe(true);
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
   expect(api.postLlmProviderTest).not.toHaveBeenCalled();
@@ -521,7 +521,7 @@ it("keeps the draft when a provider switch is cancelled and discards it when con
   const address = await screen.findByLabelText("API 基础 URL") as HTMLInputElement;
   await user.clear(address);
   await user.type(address, "https://draft.example/v1");
-  const list = screen.getByRole("list", { name: "提供方列表" });
+  const list = screen.getByRole("list", { name: "服务商列表" });
   const other = within(list).getByRole("button", { name: /other/ });
   await user.click(other);
   await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "取消" }));
@@ -536,8 +536,8 @@ it("keeps the draft when a provider switch is cancelled and discards it when con
 it("places Ollama in the provider rail and groups the running and routing views", async () => {
   const user = userEvent.setup();
   const router = renderPage(true);
-  await screen.findByRole("list", { name: "提供方列表" });
-  const rail = screen.getByRole("complementary", { name: "提供方与本地运行" });
+  await screen.findByRole("list", { name: "服务商列表" });
+  const rail = screen.getByRole("complementary", { name: "服务商与本地运行" });
   const ollama = within(rail).getByRole("button", { name: /Ollama 运行/ });
   expect(ollama.getAttribute("aria-pressed")).toBe("false");
   await user.click(ollama);

@@ -6,7 +6,6 @@ import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import IconStatCard from "@/components/IconStatCard";
 import ObservationDetailGroup from "@/components/ai/ObservationDetailGroup";
 import ObservationMetricBand from "@/components/ai/ObservationMetricBand";
-import { TabsContent } from "@/components/ui/tabs";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatCompactNumber } from "@/utils/aiTaskStats";
@@ -16,7 +15,7 @@ import type { AiStatisticsModel } from "./useAiStatisticsModel";
 
 export default function AiTokenContent({ start, end, usageMetric, setUsageMetric, tokenDimension, setTokenDimension, taskStatsQ, summary, historyRows, selectedRange, selectedImages, rangeTokenProviderRows, rangeTokenModelRows, rangeTokenTaskRows, rangeCacheHitRate, tokenHourIoSeries, providerStackSeries, cacheShareRows, rangeImageGatewayRows, rangeImageProviderRows, rangeImageModelRows, loading, rangeLabel, hasDrawInRange, imageCostGroups }: Pick<AiStatisticsModel, "start" | "end" | "usageMetric" | "setUsageMetric" | "tokenDimension" | "setTokenDimension" | "taskStatsQ" | "summary" | "historyRows" | "selectedRange" | "selectedImages" | "rangeTokenProviderRows" | "rangeTokenModelRows" | "rangeTokenTaskRows" | "rangeCacheHitRate" | "tokenHourIoSeries" | "providerStackSeries" | "cacheShareRows" | "rangeImageGatewayRows" | "rangeImageProviderRows" | "rangeImageModelRows" | "loading" | "rangeLabel" | "hasDrawInRange" | "imageCostGroups">) {
   return (
-          <TabsContent value="token" className="m-0 space-y-3">
+          <section aria-label="用量统计" className="m-0 space-y-3">
             <ObservationMetricBand
               title="Token 用量"
               description={rangeLabel}
@@ -200,6 +199,6 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
                 </div>
               </div>
             ) : null}
-          </TabsContent>
+          </section>
   );
 }

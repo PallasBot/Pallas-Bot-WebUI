@@ -1,3 +1,7 @@
+import { Database, RefreshCw } from "lucide-react";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import ConsoleHint from "@/components/ConsoleHint";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchKnowledgeResources, prepareKnowledgeResources, type PluginConfigField } from "@/api/console";
@@ -31,22 +35,40 @@ function ResourceStatus() {
     onSuccess: (data) => client.setQueryData(resourceKey, data),
   });
   const data = query.data;
-  if (query.isError) return <Button variant="outline" onClick={() => void query.refetch()}>重新读取资料状态</Button>;
-  if (!data) return <p role="status">正在检查本地资料…</p>;
+  if (query.isError) return <Card><CardContent className="flex flex-wrap items-center justify-between gap-2 p-3 sm:p-4">
+    <p className="text-sm text-muted-foreground" role="status">暂时无法读取资料状态</p>
+    <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" onClick={() => void query.refetch()}>重新读取资料状态</Button>
+  </CardContent></Card>;
+  if (!data) return <Card><CardContent className="p-3 sm:p-4"><p role="status" className="text-sm text-muted-foreground">正在检查本地资料…</p></CardContent></Card>;
   const busy = prepare.isPending || (data.stage !== "idle" && data.stage !== "failed");
+  const state = !data.enabled ? "知识库未启用" : data.stage === "idle"
+    ? (data.ready ? "资料已就绪" : "资料尚未备齐") : stages[data.stage];
+  const tone = !data.enabled ? "secondary" : data.stage === "failed" ? "danger"
+    : busy ? "info" : data.ready ? "success" : "warn";
   return (
-    <section className="space-y-2 text-sm" aria-label="知识库资料">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <strong role="status">{!data.enabled ? "知识库未启用" : data.stage === "idle"
-          ? (data.ready ? "资料已就绪" : "资料尚未备齐") : stages[data.stage]}</strong>
-        {data.enabled && <Button size="sm" disabled={busy} onClick={() => prepare.mutate()}>
-          {data.stage === "failed" ? "重试准备" : data.ready ? "检查更新" : "准备资料"}
-        </Button>}
-      </div>
-      <p>干员 {data.operators} · 敌人 {data.enemies} · 语料包 {data.packs} · 文档 {data.documents}</p>
-      <p className="text-xs text-muted-foreground">按已保存的设置联网准备资料；开启自动同步后，启用知识库或调整语料范围并保存会自动下载，首次可能占用较多流量和磁盘空间</p>
-      {prepare.isError && <p role="alert">未能启动准备任务，请检查写入权限和知识库开关后重试</p>}
-    </section>
+    <Card role="region" aria-label="知识库资料">
+      <CardContent className="space-y-3 p-3 sm:p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <CardTitle className="flex items-center gap-2 text-sm"><Database className="size-4 text-muted-foreground" aria-hidden />资料状态</CardTitle>
+            <Badge size="compact" variant={tone} role="status">{state}</Badge>
+          </div>
+          {data.enabled && <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" iconBusy={busy} disabled={busy} onClick={() => prepare.mutate()}>
+            {data.stage === "failed" ? "重试准备" : data.ready ? "检查更新" : "准备资料"}
+          </Button>}
+        </div>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--surface-divider)] pt-3 sm:grid-cols-4">
+          {([["干员", data.operators], ["敌人", data.enemies], ["语料包", data.packs], ["文档", data.documents]] as const).map(([label, value]) =>
+            <div key={label} className="min-w-0 space-y-1">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-lg font-semibold tabular-nums [overflow-wrap:anywhere]">{Number.isFinite(value) ? value.toLocaleString("zh-CN") : "—"}</dd>
+            </div>
+          )}
+        </dl>
+        <ConsoleHint>按已保存的设置同步；开启自动同步后，启用知识库或变更语料范围并保存时会自动下载，首次可能占用较多流量和磁盘空间</ConsoleHint>
+        {prepare.isError && <p role="alert" className="text-xs text-destructive">未能启动准备任务，请检查写入权限和知识库开关后重试</p>}
+      </CardContent>
+    </Card>
   );
 }
 

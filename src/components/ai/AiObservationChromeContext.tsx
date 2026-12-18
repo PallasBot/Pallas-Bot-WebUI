@@ -11,6 +11,7 @@ import {
 
 export type AiObservationChromeSlots = {
   middle?: ReactNode;
+  side?: ReactNode;
   trailing?: ReactNode;
   onRefresh?: () => void | Promise<unknown>;
 };
@@ -28,6 +29,7 @@ export function AiObservationChromeProvider({ children }: { children: ReactNode 
     setSlotsState((prev) => {
       if (
         prev.middle === next.middle &&
+        prev.side === next.side &&
         prev.trailing === next.trailing &&
         prev.onRefresh === next.onRefresh
       ) {
@@ -52,7 +54,7 @@ export function useAiObservationChromeSlots(): AiObservationChromeSlots {
  */
 export function useRegisterAiObservationChrome(slots: AiObservationChromeSlots) {
   const setSlots = useContext(AiObservationChromeContext)?.setSlots;
-  const { middle, trailing, onRefresh } = slots;
+  const { middle, side, trailing, onRefresh } = slots;
   const onRefreshRef = useRef(onRefresh);
   onRefreshRef.current = onRefresh;
 
@@ -66,9 +68,10 @@ export function useRegisterAiObservationChrome(slots: AiObservationChromeSlots) 
     if (!setSlots) return;
     setSlots({
       middle,
+      side,
       trailing,
       onRefresh: hasRefresh ? stableRefresh : undefined,
     });
     return () => setSlots({});
-  }, [setSlots, middle, trailing, hasRefresh, stableRefresh]);
+  }, [setSlots, middle, side, trailing, hasRefresh, stableRefresh]);
 }

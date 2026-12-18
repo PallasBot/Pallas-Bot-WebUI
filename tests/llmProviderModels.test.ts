@@ -42,7 +42,7 @@ describe("modelOptionsForProvider", () => {
   it("does not leak other providers' models even if they appear in global caches", () => {
     const polluted = {
       ...fetched,
-      // 模拟旧逻辑把全员模型塞进某一侧缓存也不应跨提供方出现
+      // 模拟旧逻辑把全员模型塞进某一侧缓存也不应跨服务商出现
     };
     const opts = modelOptionsForProvider("deepseek", providers, polluted);
     expect(opts).not.toContain("gpt-4o");

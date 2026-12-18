@@ -30,3 +30,16 @@
   .ai-section-nav--compact > .ai-section-nav__links { display: none; }
   .ai-section-nav--compact > .ai-section-nav__select { display: block; }
 }
+
+.ai-section-nav__links .console-split-selection--compact {
+  align-self: center;
+}
+.ai-section-nav__links .console-split-selection--compact > :last-child {
+  border-inline-start: 1px solid var(--surface-divider);
+}
+.ai-section-nav__links .console-split-selection--compact[data-current="true"] > :last-child {
+  border-inline-start-color: color-mix(in srgb, var(--accent-contrast) 25%, transparent);
+}
+.ai-section-nav__links .console-split-selection--compact > :last-child svg {
+  display: block;
+}

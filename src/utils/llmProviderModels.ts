@@ -1,4 +1,4 @@
-/** 任务编排：按当前提供方收窄模型候选项（不含其它提供方的模型）。 */
+/** 任务编排：按当前服务商收窄模型候选项（不含其它服务商的模型）。 */
 
 export type ProviderModelSource = {
   id: string;
@@ -17,7 +17,7 @@ function registeredModelNames(provider: ProviderModelSource | undefined): string
   return (provider.models || []).map((model) => String(model?.name || "").trim()).filter(Boolean);
 }
 
-/** 用于模型选择器「常用」列表的提供方默认模型。 */
+/** 用于模型选择器「常用」列表的服务商默认模型。 */
 export function providerDefaultModel(providerId: string, providers: ProviderModelSource[]): string {
   const provider = providerForId(providerId, providers);
   return String(provider?.default_model || "").trim();
@@ -67,7 +67,7 @@ export function modelOptionsForProvider(
   return values;
 }
 
-/** 换提供方时：模型仍属于新提供方则保留，否则清空。 */
+/** 换服务商时：模型仍属于新服务商则保留，否则清空。 */
 export function modelAfterProviderChange(
   nextProviderId: string,
   currentModel: string,

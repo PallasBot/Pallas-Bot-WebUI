@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, expect, it, vi } from "vitest";
+import AiObservationLayout from "./AiObservationLayout";
+import AiStatisticsPage from "./AiStatisticsPage";
+import { todayIso } from "@/utils/aiTaskStats";
+
+const api = vi.hoisted(() => ({ stats: vi.fn(), knowledge: vi.fn(), scroll: vi.fn() }));
+vi.mock("@/api/fullConsole", () => ({ fetchLlmTaskStats: api.stats, fetchConversationKernelKnowledgeSources: api.knowledge }));
+vi.mock("@/utils/preserveShellScroll", async (importOriginal) => ({ ...await importOriginal<typeof import("@/utils/preserveShellScroll")>(), writeShellMainScrollTop: api.scroll }));
+
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.clearAllMocks(); });
+it("switches the real statistics content from fixed chrome without the old tab context", async () => {
+  api.stats.mockResolvedValue({bot:{}, ai:{}, ai_reachable:true, history:{rows:[{date:todayIso(), ai:{tokens:{total_tokens:123,prompt_tokens:100,completion_tokens:23}}}]}});
+  api.knowledge.mockResolvedValue({items:[]});
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={["/ai/statistics"]}>
+    <Routes><Route path="/ai" element={<AiObservationLayout />}><Route path="statistics" element={<AiStatisticsPage view="usage" />} /></Route></Routes>
+  </MemoryRouter></QueryClientProvider>);
+  const category = await screen.findByRole("group", {name:"统计分类"});
+  await screen.findByRole("region", {name:"用量统计"});
+  expect(category.closest(".ai-observation-filter-row")).toBeTruthy();
+  expect(category.closest(".page-viewport__body")).toBeNull();
+  await user.click(screen.getByRole("button", {name:"用量，返回顶部"}));
+  expect(api.scroll).toHaveBeenCalledWith(0);
+  await user.click(screen.getByRole("button", {name:"切换统计分类"}));
+  await user.click(await screen.findByRole("menuitemradio", {name:"费用"}));
+  expect(await screen.findByRole("region", {name:"费用统计"})).toBeTruthy();
+  expect(screen.queryByRole("region", {name:"用量统计"})).toBeNull();
+});

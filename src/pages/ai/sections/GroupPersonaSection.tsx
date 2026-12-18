@@ -1,3 +1,5 @@
+import useAiConfigSaveRegistration from "@/components/ai/useAiConfigSaveRegistration";
+import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import { useDraftProtection } from "@/components/DraftProtection";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,7 +26,7 @@ const GROUP_PERSONA_MODES = [
 
 const groupModeLabel = { append: "本群补充", replace: "本群替换", disable: "本群已停用" } as const;
 
-export default function GroupPersonaSection({ visible }: { visible: boolean }) {
+export default function GroupPersonaSection({ visible, onSaveState }: { visible: boolean; onSaveState?: AiConfigSaveStateHandler }) {
   const { scope } = useAiGovernanceScope();
   const { pathname, search } = useLocation();
   const qc = useQueryClient();
@@ -93,6 +95,12 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
     if (accepted) save.mutate({ botId, groupId, value: null });
     else editing.current = false;
   };
+  const submit = () => {
+    if (!canSave || editing.current || botId == null || groupId == null) return;
+    editing.current = true;
+    save.mutate({ botId, groupId, value: draft });
+  };
+  useAiConfigSaveRegistration(onSaveState, { dirty: canSave, saving: save.isPending, label: "保存群内人设", save: submit });
   const section = previewQ.data?.sections.find((item) => item.id === PERSONA);
 
   return (
@@ -145,11 +153,9 @@ export default function GroupPersonaSection({ visible }: { visible: boolean }) {
                   {stored && <Button variant="outline" size="sm" icon={RotateCcw} disabled={save.isPending}
                     onClick={() => void restore()}>{save.isPending && save.variables.value == null ? "恢复中…" : "恢复继承"}</Button>}
                   {dirty && <Button variant="ghost" size="sm" disabled={save.isPending} onClick={() => clearDraft(key)}>放弃草稿</Button>}
-                  <Button icon={Save} size="sm" disabled={!canSave || save.isPending} onClick={() => {
-                    if (!canSave || editing.current || botId == null || groupId == null) return;
-                    editing.current = true;
-                    save.mutate({ botId, groupId, value: draft });
-                  }}>{save.isPending && save.variables.value != null ? "保存中…" : "保存群内人设"}</Button>
+                  {!onSaveState && <Button icon={Save} size="sm" disabled={!canSave || save.isPending} onClick={submit}>
+                    {save.isPending && save.variables.value != null ? "保存中…" : "保存群内人设"}
+                  </Button>}
                 </div>
               </div>
             </>}

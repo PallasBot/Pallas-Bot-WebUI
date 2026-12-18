@@ -33,10 +33,12 @@ it("keeps accent tabs emphasized on glass and compact toolbars horizontally scro
 
 });
 
-it("reuses the shared accent tabs for statistics, with a responsive layout only", () => {
-  expect(statisticsPage).toMatch(/<SegTabs[\s\S]*?ariaLabel="AI 统计分类"\s+tone="accent"[\s\S]*?listClassName="ai-observation-statistics-tabs"/);
-  expect(observationCss).toMatch(/\.ai-observation-statistics-tabs\[role="tablist"\]\s*\{[^}]*width:\s*100%;/);
-  expect(observationCss).not.toMatch(/\.ai-observation-statistics-tabs[^{}]*\{[^}]*\b(?:background(?:-color)?|border-radius|box-shadow)\s*:/);
+it("keeps the statistics category picker in the fixed chrome rather than scrolling content", () => {
+  const model = readFileSync(new URL("../pages/ai/useAiStatisticsModel.tsx", import.meta.url), "utf8");
+  expect(statisticsPage).not.toContain("SegTabs");
+  expect(model).toContain("<SplitSelectionButton");
+  expect(model).toContain("side: usagePicker");
+  expect(observationCss).toMatch(/\.ai-observation-filter-row > \.chrome-tools\s*\{[^}]*width:\s*fit-content/);
 });
 
 it("keeps reply diagnostics free of the old governance tabs and preserves plugin modes", () => {
