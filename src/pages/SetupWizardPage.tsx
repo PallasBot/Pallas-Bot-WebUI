@@ -1,16 +1,14 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
-import { changeConsoleLogin, fetchConsoleSetupStatus } from "@/api/fullConsole";
+import { changeConsoleLogin } from "@/api/fullConsole";
+import { axiosErrorDetail } from "@/api/http";
 import PageMasthead from "@/components/PageMasthead";
 import { Button } from "@/components/ui/button";
+import PasswordInput from "@/components/ui/password-input";
+import { isKnownSetupStatus, setupCheckError, useConsoleSetupStatus } from "@/hooks/useConsoleSetupStatus";
+import "@/styles/setup-wizard-page.css";
 import { RefreshCw } from "lucide-react";
 import { safeInternalRedirect } from "@/utils/safeInternalRedirect";
-
-function setupSatisfied(data: Awaited<ReturnType<typeof fetchConsoleSetupStatus>> | undefined): boolean {
-  if (!data) return false;
-  return !data.requires_setup && !data.default_password_active;
-}
 
 export default function SetupWizardPage() {
   const navigate = useNavigate();
@@ -21,7 +19,8 @@ export default function SetupWizardPage() {
   const [p2, setP2] = useState("");
   const [pwdBusy, setPwdBusy] = useState(false);
 
-  const setupQ = useQuery({ queryKey: ["auth-setup"], queryFn: fetchConsoleSetupStatus });
+  const pending = useRef(false);
+  const setupQ = useConsoleSetupStatus();
 
   const redirectTarget = useMemo(() => {
     return safeInternalRedirect(searchParams.get("redirect"), window.location.origin);
@@ -35,21 +34,26 @@ export default function SetupWizardPage() {
     return redirectTarget;
   }, [redirectTarget]);
 
-  const setupCompleted = setupSatisfied(setupQ.data);
-  const requiresSetup = Boolean(setupQ.data?.requires_setup);
-  const canEnter = setupQ.isSuccess && setupCompleted;
+  const known = setupQ.isSuccess && isKnownSetupStatus(setupQ.data);
+  const checking = setupQ.isFetching || setupQ.isPending;
+  const setupCompleted = known && !setupQ.data?.requires_setup && !setupQ.data?.default_password_active;
+  const requiresSetup = known && Boolean(setupQ.data?.requires_setup);
+  const canEnter = setupCompleted && !checking && !pwdBusy;
+  const canSave = known && !checking && !pwdBusy;
 
   async function submitPassword() {
+    if (!canSave || pending.current) return;
     setPwdErr("");
     setPwdOk("");
-    if (p1.length < 6) {
-      setPwdErr("新密钥至少 6 位");
+    if (p1.trim().length < 6) {
+      setPwdErr("新密钥至少 6 个字符，首尾空格不计");
       return;
     }
     if (p1 !== p2) {
       setPwdErr("两次输入不一致");
       return;
     }
+    pending.current = true;
     setPwdBusy(true);
     try {
       const result = await changeConsoleLogin(p1);
@@ -58,8 +62,9 @@ export default function SetupWizardPage() {
       setP2("");
       await setupQ.refetch();
     } catch (e) {
-      setPwdErr(e instanceof Error ? e.message : String(e));
+      setPwdErr(axiosErrorDetail(e) || "无法更新密钥，请重试");
     } finally {
+      pending.current = false;
       setPwdBusy(false);
     }
   }
@@ -85,7 +90,11 @@ export default function SetupWizardPage() {
         }
       />
 
-      {requiresSetup ? (
+      {checking ? (
+        <div className="alert alert--info" role="status">正在检查首次设置状态…</div>
+      ) : !known ? (
+        <div className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</div>
+      ) : requiresSetup ? (
         <div className="alert alert--warn">
           完成首次设置后才能访问其他页面
           {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请先更换</span> : null}
@@ -102,27 +111,27 @@ export default function SetupWizardPage() {
               <p className="muted setup-wizard-page__lead">新密钥至少 6 个字符；保存后会自动检查是否已完成设置</p>
             </div>
             <span className={`setup-wizard-page__pill${setupCompleted ? " is-done" : requiresSetup ? " is-warn" : ""}`}>
-              {setupCompleted ? "已完成" : "待处理"}
+              {!known ? "未确认" : setupCompleted ? "已完成" : "待处理"}
             </span>
           </div>
-          {pwdErr ? <div className="alert alert--err setup-wizard-page__inline-alert">{pwdErr}</div> : null}
-          {pwdOk ? <div className="alert alert--ok setup-wizard-page__inline-alert">{pwdOk}</div> : null}
-          <div className="setup-wizard-page__field">
-            <label className="setup-wizard-page__label">新密钥</label>
-            <input className="inp" type="password" autoComplete="new-password" value={p1} onChange={(e) => setP1(e.target.value)} />
-          </div>
-          <div className="setup-wizard-page__field">
-            <label className="setup-wizard-page__label">确认密钥</label>
-            <input className="inp" type="password" autoComplete="new-password" value={p2} onChange={(e) => setP2(e.target.value)} />
-          </div>
-          <div className="setup-wizard-page__actions">
-            <button type="button" className="btn btn--primary" disabled={pwdBusy} onClick={() => void submitPassword()}>
-              {pwdBusy ? "提交中…" : "保存密钥"}
-            </button>
-            <Link to="/preferences#console-password" className="btn">
-              打开密钥设置
-            </Link>
-          </div>
+          <form className="setup-wizard-page__form" onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
+            {pwdErr ? <div className="alert alert--err" role="alert">{pwdErr}</div> : null}
+            {pwdOk ? <div className="alert alert--ok" role="status">{pwdOk}</div> : null}
+            <div className="setup-wizard-page__field">
+              <label htmlFor="setup-new-key" className="setup-wizard-page__label">新密钥</label>
+              <PasswordInput id="setup-new-key" name="new-password" fieldLabel="新密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p1} onChange={(e) => setP1(e.target.value)} />
+            </div>
+            <div className="setup-wizard-page__field">
+              <label htmlFor="setup-confirm-key" className="setup-wizard-page__label">确认密钥</label>
+              <PasswordInput id="setup-confirm-key" name="confirm-password" fieldLabel="确认密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p2} onChange={(e) => setP2(e.target.value)} />
+            </div>
+            <div className="setup-wizard-page__actions">
+              <Button type="submit" disabled={!canSave}>
+                {pwdBusy ? "提交中…" : "保存密钥"}
+              </Button>
+              {known ? <Button asChild variant="outline"><Link to="/preferences#console-password">打开密钥设置</Link></Button> : null}
+            </div>
+          </form>
         </div>
 
         <div className="panel setup-wizard-page__card">
@@ -140,7 +149,7 @@ export default function SetupWizardPage() {
               </Link>
             ) : (
               <button type="button" className="btn btn--primary btn--block" disabled>
-                更换密钥后可查看实例
+                {known ? "更换密钥后可查看实例" : "检查状态后可查看实例"}
               </button>
             )}
           </div>
@@ -167,10 +176,10 @@ export default function SetupWizardPage() {
             ) : (
               <>
                 <button type="button" className="btn" disabled>
-                  更换密钥后可安装扩展
+                  {known ? "更换密钥后可安装扩展" : "检查状态后可安装扩展"}
                 </button>
                 <button type="button" className="btn" disabled>
-                  更换密钥后可查看插件
+                  {known ? "更换密钥后可查看插件" : "检查状态后可查看插件"}
                 </button>
               </>
             )}
@@ -189,9 +198,7 @@ export default function SetupWizardPage() {
           <button type="button" className="btn btn--primary" disabled={!canEnter} onClick={() => navigate(redirectTarget)}>
             继续到 {redirectTargetLabel}
           </button>
-          <Link to="/" className="btn">
-            回到仪表盘
-          </Link>
+          {canEnter ? <Link to="/" className="btn">回到仪表盘</Link> : null}
         </div>
       </div>
     </div>

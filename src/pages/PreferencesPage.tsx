@@ -1,10 +1,11 @@
 import { ChevronDown, RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { changeConsoleLogin } from "@/api/fullConsole";
 import { fetchHealth } from "@/api/health";
 import { axiosErrorDetail } from "@/api/http";
+import { isKnownSetupStatus, setupCheckError, useConsoleSetupStatus } from "@/hooks/useConsoleSetupStatus";
 import ConsoleDevModePanel from "@/components/ConsoleDevModePanel";
 import PageMasthead from "@/components/PageMasthead";
 import PrefsAppearancePreview from "@/components/PrefsAppearancePreview";
@@ -91,13 +92,11 @@ export default function PreferencesPage() {
   const [pwdOk, setPwdOk] = useState("");
   const [pwdBusy, setPwdBusy] = useState(false);
 
-  const setupQ = useQuery({
-    queryKey: ["auth-setup"],
-    queryFn: async () => {
-      const { fetchConsoleSetupStatus } = await import("@/api/fullConsole");
-      return fetchConsoleSetupStatus();
-    },
-  });
+  const pendingPassword = useRef(false);
+  const setupQ = useConsoleSetupStatus();
+  const setupKnown = setupQ.isSuccess && isKnownSetupStatus(setupQ.data);
+  const checkingSetup = setupQ.isFetching || setupQ.isPending;
+  const canSavePassword = setupKnown && !checkingSetup && !pwdBusy;
   const healthQ = useQuery({ queryKey: ["health"], queryFn: () => fetchHealth() });
   const devMode = healthQ.data?.console?.pallas_webui_dev_mode;
   const appearanceChanged = Object.entries(APPEARANCE_DEFAULTS).some(
@@ -129,27 +128,29 @@ export default function PreferencesPage() {
   }
 
   async function submitPassword() {
-    if (pwdBusy) return;
+    if (!canSavePassword || pendingPassword.current) return;
     setPwdErr("");
     setPwdOk("");
-    if (pwd.length < 6) {
-      setPwdErr("新密钥至少 6 个字符");
+    if (pwd.trim().length < 6) {
+      setPwdErr("新密钥至少 6 个字符，首尾空格不计");
       return;
     }
     if (pwd !== pwd2) {
       setPwdErr("两次输入的密钥不一致");
       return;
     }
+    pendingPassword.current = true;
     setPwdBusy(true);
     try {
       const response = await changeConsoleLogin(pwd);
       setPwd("");
       setPwd2("");
       setPwdOk(response.message || "控制台密钥已更新");
-      void setupQ.refetch();
+      await setupQ.refetch();
     } catch (error) {
       setPwdErr(axiosErrorDetail(error) || "无法更新密钥，请重试");
     } finally {
+      pendingPassword.current = false;
       setPwdBusy(false);
     }
   }
@@ -159,7 +160,7 @@ export default function PreferencesPage() {
       <PageMasthead title="偏好与密钥" description="浏览器偏好与控制台密钥" />
 
       <div className="page-viewport__body">
-      {setupQ.data?.requires_setup ? (
+      {setupKnown && setupQ.data?.requires_setup ? (
         <div className="alert alert--warn">
           {setupQ.data.default_password_active ? "默认密钥仍有效，请完成首次设置" : "请先完成控制台首次设置"}
           <Link to="/setup" className="prefs-page__setup-link">打开首次设置</Link>
@@ -307,20 +308,26 @@ export default function PreferencesPage() {
         </div>
         <div className="prefs-page__grid prefs-page__grid--access">
           <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="至少 6 个字符">
+            {checkingSetup ? <p className="muted" role="status">正在检查首次设置状态…</p> : !setupKnown ? (
+              <div className="alert alert--err" role="alert">
+                <p>{setupCheckError(setupQ.error)}</p>
+                <Button type="button" size="sm" variant="outline" onClick={() => void setupQ.refetch()}>重新检查</Button>
+              </div>
+            ) : null}
             <form className="prefs-password-form" onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
               <div className="prefs-form-field">
                 <label htmlFor="prefs-password" className="prefs-form-field__label">新密钥</label>
                 <input id="prefs-password" className="inp" type="password" autoComplete="new-password"
-                  disabled={pwdBusy} value={pwd} onChange={(event) => setPwd(event.target.value)} />
+                  disabled={!canSavePassword} value={pwd} onChange={(event) => setPwd(event.target.value)} />
               </div>
               <div className="prefs-form-field">
                 <label htmlFor="prefs-password-confirm" className="prefs-form-field__label">确认密钥</label>
                 <input id="prefs-password-confirm" className="inp" type="password" autoComplete="new-password"
-                  disabled={pwdBusy} value={pwd2} onChange={(event) => setPwd2(event.target.value)} />
+                  disabled={!canSavePassword} value={pwd2} onChange={(event) => setPwd2(event.target.value)} />
               </div>
               {pwdErr ? <p className="alert alert--err" role="alert">{pwdErr}</p> : null}
               {pwdOk ? <p className="alert alert--ok" role="status">{pwdOk}</p> : null}
-              <Button type="submit" disabled={pwdBusy}>{pwdBusy ? "正在保存…" : "保存密钥"}</Button>
+              <Button type="submit" disabled={!canSavePassword}>{pwdBusy ? "正在保存…" : "保存密钥"}</Button>
             </form>
           </PrefsSettingCard>
 
