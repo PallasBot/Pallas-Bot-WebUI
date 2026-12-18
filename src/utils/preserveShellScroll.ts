@@ -85,11 +85,19 @@ export function preserveShellMainScroll(
 /** 只滚主内容容器，避免 scrollIntoView 连带滚动 overflow:hidden 的外层壳（留下半屏空白）。 */
 export function scrollShellMainToElement(target: HTMLElement | null, options?: { smooth?: boolean }): void {
   if (!target) return;
-  const hiddenShell = document.querySelector<HTMLElement>(".shell__main");
-  if (hiddenShell && hiddenShell.scrollTop !== 0) hiddenShell.scrollTop = 0;
   const scrollRoot = shellMainScrollRoot();
+  // Native hash navigation (including old bookmarks) can move overflow:hidden ancestors.
+  // Clear displacement before measuring, but never reset the actual scrolling element.
+  for (const selector of [".shell__main", ".shell__main-inner"]) {
+    const shell = document.querySelector<HTMLElement>(selector);
+    if (shell && shell !== scrollRoot && shell.scrollTop !== 0) shell.scrollTop = 0;
+  }
   const rootTop = scrollRoot === document.documentElement ? 0 : scrollRoot.getBoundingClientRect().top;
-  const top = Math.max(0, scrollRoot.scrollTop + target.getBoundingClientRect().top - rootTop);
+  const mobileTopbar = document.querySelector<HTMLElement>(".shell__mobile-topbar");
+  const topbarBottom = mobileTopbar && getComputedStyle(mobileTopbar).display !== "none"
+    ? mobileTopbar.getBoundingClientRect().bottom : rootTop;
+  const visibleTop = topbarBottom > rootTop ? topbarBottom + 8 : rootTop;
+  const top = Math.max(0, scrollRoot.scrollTop + target.getBoundingClientRect().top - visibleTop);
   const reduced = document.documentElement.dataset.motion === "off" ||
     (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (options?.smooth && !reduced && typeof scrollRoot.scrollTo === "function") {

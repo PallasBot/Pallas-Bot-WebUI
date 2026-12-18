@@ -1,6 +1,6 @@
 import { ChevronRight, Download, RotateCw, ShieldCheck, type LucideIcon, Music2, AudioLines, Play, Cloud } from "lucide-react";
 import type { MediaReadiness, ReadinessCheck } from "@/api/mediaReadinessApi";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -42,7 +42,10 @@ const ACTIONS: Record<string, { label: string; panel?: MediaPanelId; anchor?: st
 
 function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; onChoose: (panel: MediaPanelId) => void; onRecheck?: () => void }) {
   const [params] = useSearchParams();
+  const location = useLocation();
   const servicePanel = !params.get("panel") || ["service", "runtime", "connection"].includes(params.get("panel") || "");
+  const serviceParams = new URLSearchParams(params);
+  serviceParams.set("panel", "service");
   return <ul className="divide-y text-sm">
     {checks.map(check => {
       const state = CHECK[check.status] || CHECK.unknown;
@@ -62,7 +65,13 @@ function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; 
         ) : action.route ? (
           <Button size="sm" variant="outline" asChild><Link to={action.route}>{action.label}</Link></Button>
         ) : action.anchor ? (
-          <Button size="sm" variant="outline" asChild>{servicePanel ? <a href={`#${action.anchor}`}>{action.label}</a> : <Link to={`/media?panel=service#${action.anchor}`}>{action.label}</Link>}</Button>
+          <Button size="sm" variant="outline" asChild>
+            <Link to={{
+              pathname: servicePanel ? location.pathname : "/media",
+              search: servicePanel ? location.search : serviceParams.toString(),
+              hash: `#${action.anchor}`,
+            }}>{action.label}</Link>
+          </Button>
         ) : null : null}
       </li>;
     })}
