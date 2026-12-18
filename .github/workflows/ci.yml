@@ -75,3 +75,15 @@ jobs:
 
       - name: Type check and build
         run: npm run build:ci
+
+      - name: Include compatibility manifest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        run: cp release-manifest.json dist/release-manifest.json
+
+      - name: Upload dev build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@v7
+        with:
+          name: webui-dev
+          path: dist/
+          if-no-files-found: error
