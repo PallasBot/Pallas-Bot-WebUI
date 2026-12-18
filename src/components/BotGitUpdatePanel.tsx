@@ -63,6 +63,7 @@ function formatGitDate(raw: string): string {
 
 type Props = {
   disabled?: boolean;
+  expectedDeploymentMode?: string;
   applyBusy?: boolean;
   applyPercent?: number;
   applyHint?: string;
@@ -83,6 +84,7 @@ type Props = {
 
 export default function BotGitUpdatePanel({
   disabled = false,
+  expectedDeploymentMode,
   applyBusy = false,
   applyPercent = 0,
   applyHint = "",
@@ -91,7 +93,7 @@ export default function BotGitUpdatePanel({
 }: Props) {
   const qc = useQueryClient();
   const { botGitHistoryLimit: historyLimit, setBotGitHistoryLimit } = useConsolePrefs();
-  const [mode, setMode] = useState<BotGitUiMode>("release");
+  const [selectedMode, setMode] = useState<BotGitUiMode>("release");
   const [branch, setBranch] = useState("");
   const [configBusy, setConfigBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
@@ -104,9 +106,13 @@ export default function BotGitUpdatePanel({
     retry: 1,
   });
   const releaseOnly = statusQ.data?.deployment_mode === "docker";
+  const mode = releaseOnly ? "release" : selectedMode;
+  const statusMismatch = Boolean(expectedDeploymentMode &&
+    statusQ.data && statusQ.data.deployment_mode !== expectedDeploymentMode &&
+    (releaseOnly || expectedDeploymentMode === "docker"));
   const supportsForce = !releaseOnly;
   const historyEnabled =
-    (Boolean(statusQ.data?.git_available) || (releaseOnly && mode === "release")) &&
+    !statusMismatch && (Boolean(statusQ.data?.git_available) || (releaseOnly && mode === "release")) &&
     (mode === "release" || Boolean(branch));
 
   useEffect(() => {
@@ -152,7 +158,7 @@ export default function BotGitUpdatePanel({
     metaParts.push(`落后 ${statusQ.data?.commits_behind} 个提交`);
   }
 
-  const locked = disabled || applyBusy || configBusy;
+  const locked = disabled || applyBusy || configBusy || statusMismatch;
   const hasUpdate =
     mode === "commit"
       ? (statusQ.data?.commits_behind ?? 0) > 0
@@ -212,6 +218,7 @@ export default function BotGitUpdatePanel({
     /** 相对当前 HEAD：更新（更新）或回退（更旧） */
     direction?: "update" | "rollback";
   }) {
+    if (locked || (releaseOnly && opts.strategy === "force")) return;
     const force = opts.strategy === "force";
     const rollback = opts.direction === "rollback";
     const safeTitle = rollback ? "回退 Bot" : "更新 Bot";
@@ -221,7 +228,9 @@ export default function BotGitUpdatePanel({
     if (
       !(await confirm({
         title: force ? forceTitle : safeTitle,
-        subtitle: force
+        subtitle: releaseOnly
+          ? `将当前容器${rollback ? "回退" : "覆盖更新"}到 ${opts.label}；${opts.restart ? "随后重启 Bot" : "需要手动重启 Bot"}，重建容器会恢复镜像版本`
+          : force
           ? `将执行 git reset --hard 到 ${opts.label}，未提交改动会丢失；确定？`
           : rollback
             ? `将 Bot 回退到 ${opts.label}？`
@@ -262,6 +271,10 @@ export default function BotGitUpdatePanel({
     return <p className="muted text-sm">无法确认 Bot 的更新方式，请重新检查</p>;
   }
 
+  if (statusMismatch) {
+    return <p className="alert alert--warn text-sm">部署状态不一致，重新检查版本后再更新</p>;
+  }
+
   if (statusQ.data.git_available === false && !releaseOnly) {
     return <p className="muted text-sm">当前安装不支持从此处更新 Bot，请使用原来的安装方式更新</p>;
   }
@@ -270,7 +283,7 @@ export default function BotGitUpdatePanel({
     <div className="bot-git-panel">
       <div className="bot-git-panel__toolbar chrome-tools">
         <div className="bot-git-panel__toolbar-track">
-          <ChromeField label="版本来源" icon={Tag}>
+          {!releaseOnly ? <ChromeField label="版本来源" icon={Tag}>
             <Select
               value={mode}
               onValueChange={(v) => void onModeChange(v === "commit" ? "commit" : "release")}
@@ -284,7 +297,7 @@ export default function BotGitUpdatePanel({
                 {!releaseOnly ? <SelectItem value="commit">分支提交</SelectItem> : null}
               </SelectContent>
             </Select>
-          </ChromeField>
+          </ChromeField> : null}
 
           {!releaseOnly && mode === "commit" ? (
             <ChromeField label="分支" icon={GitBranch}>
@@ -508,7 +521,9 @@ export default function BotGitUpdatePanel({
         ) : null}
       </div>
       <p className="bot-git-panel__note muted">
-        更新或回退不会自动重启 Bot；强制操作可能丢失本地改动
+        {releaseOnly
+          ? "仅覆盖当前容器；历史版本更新或回退后需手动重启，重建容器会清除覆盖"
+          : "更新或回退不会自动重启 Bot；强制操作可能丢失本地改动"}
       </p>
     </div>
   );

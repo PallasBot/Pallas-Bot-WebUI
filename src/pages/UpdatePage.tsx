@@ -19,6 +19,7 @@ import {
   type WebuiAutoUpdateStatusData,
 } from "@/api/fullConsole";
 import BotGitUpdatePanel from "@/components/BotGitUpdatePanel";
+import DockerImageUpdateGuide from "@/components/DockerImageUpdateGuide";
 import DiagnosticLogLink from "@/components/DiagnosticLogLink";
 import type { LogDiagnosticTopic } from "@/utils/logDiagnostics";
 import { releaseNotesToSafeHtml } from "@/utils/releaseNotesHtml";
@@ -436,7 +437,8 @@ export default function UpdatePage() {
   }, [bot]);
 
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
-  const botTrack = (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
+  const isDocker = bot?.deployment_mode === "docker";
+  const botTrack = !isDocker && (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
   const webState = releaseCheckState(web, { checking: q.isFetching, failed: q.isError });
   const botState = releaseCheckState(bot, { checking: q.isFetching, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? bot?.latest_commit : undefined, currentRef: botTrack === "branch" ? bot?.current_commit : undefined });
   const runtimeFailed = aiInstallQ.isError || Boolean(aiInstallQ.data?.update_check_error);
@@ -1179,7 +1181,7 @@ export default function UpdatePage() {
             <div className="update-page__panel-hd-main min-w-0">
               <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
                 <PanelTitleIcon icon={Bot} />
-                Bot 本体
+                {isDocker ? "Bot 本体 · Docker" : "Bot 本体"}
                   <ReleaseStatus state={botState} />
               </CardTitle>
               {botMetaParts.length ? (
@@ -1202,7 +1204,9 @@ export default function UpdatePage() {
             <VersionPair current={botCurrentDisplay}
               latest={botTrack === "branch" ? bot?.latest_commit?.slice(0, 7) || "未取得" : bot?.latest_tag || "未取得"}
               latestLabel={botTrack === "branch" ? "分支最新提交" : "最新正式版"} />
+            {isDocker ? <h3 className="update-page__release-section-title">容器内覆盖更新</h3> : null}
             <BotGitUpdatePanel
+              expectedDeploymentMode={bot?.deployment_mode}
               disabled={busy && applyKind !== "bot"}
               applyBusy={applyKind === "bot"}
               applyPercent={applyPercent}
@@ -1224,25 +1228,7 @@ export default function UpdatePage() {
               </div>
             ) : null}
 
-            {bot?.deployment_mode === "docker" ? (
-              <section className="update-page__release-section update-page__docker-hint">
-                <h3 className="update-page__release-section-title">持久更新镜像</h3>
-                <ol className="update-page__docker-steps">
-                  <li>
-                    <code>docker compose pull pallasbot</code>
-                  </li>
-                  <li>
-                    <code>docker compose up -d pallasbot</code>
-                  </li>
-                  <li>
-                    未用 <code>:latest</code> 时，先把 compose 里 image tag 改为目标版本
-                  </li>
-                </ol>
-                <p className="muted update-page__docker-foot">
-                  以上操作会重建容器，并清除控制台安装的 Bot 覆盖版本；数据与配置卷不受影响
-                </p>
-              </section>
-            ) : null}
+            {isDocker ? <DockerImageUpdateGuide /> : null}
 
             <details className="update-page__release-fold update-page__release-notes">
               <UpdateFoldSummary>{botReleaseNotesSummary}</UpdateFoldSummary>
@@ -1276,7 +1262,7 @@ export default function UpdatePage() {
               </ul>
             </details>
 
-            {bot?.has_update ? (
+            {bot?.has_update && !isDocker ? (
               <p className="update-page__release-foot muted">
                 配置与数据请放在 <code>config/pallas.toml</code>、<code>data/</code>，避免改主仓 <code>src/</code>
               </p>
@@ -1345,7 +1331,9 @@ export default function UpdatePage() {
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">Bot 本体</div>
                     <p className="update-page__auto-desc muted">
-                      {botTrack === "branch"
+                      {isDocker
+                        ? "仅容器内覆盖更新；镜像定时更新由宿主机脚本负责"
+                        : botTrack === "branch"
                         ? "分支更新：可拉取所选分支并重启 Bot"
                         : "正式版更新：仅无本地改动的正式版安装可自动更新并重启"}
                       {autoQ.data?.bot?.auto_apply_eligible === false ? "；本机不会自动应用" : ""}

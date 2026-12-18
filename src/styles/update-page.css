@@ -1232,3 +1232,39 @@
 @media (max-width: 360px) {
   .update-page__auto-settings .update-page__auto-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.update-page__docker-hint {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.update-page__docker-command {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 8px 0;
+}
+.update-page__docker-command-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.update-page__docker-command-row code {
+  display: block;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+  background: var(--bg-muted);
+  font-size: .75rem;
+}
+.update-page__docker-manual {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+  padding: 4px 8px;
+}
