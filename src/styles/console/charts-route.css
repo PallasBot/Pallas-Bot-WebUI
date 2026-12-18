@@ -269,25 +269,14 @@
 .charts-page__ingress-actions {
   display: flex;
   flex-wrap: wrap;
+  min-width: 0;
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
 }
 
-.charts-page__ingress-actions .btn-refresh-action {
-  margin: -4px -6px -4px 0;
-}
-
-.charts-page__ingress-window {
-  height: 30px;
-  min-width: 5.5rem;
-  border: 1px solid var(--input);
-  border-radius: var(--radius-control, 8px);
-  background: var(--card);
-  color: var(--foreground);
-  font: inherit;
-  font-size: 12px;
-  padding: 0 24px 0 8px;
+.charts-page__ingress-actions .charts-page__ingress-window {
+  flex-shrink: 0;
 }
 
 .charts-page__ingress > .charts-page__kpi.home-kpi-bar {
@@ -343,16 +332,18 @@
 @media (max-width: 560px) {
   .charts-page__ingress-header {
     align-items: center;
-    flex-direction: row;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 10px 12px;
   }
 
   .charts-page__ingress-actions {
-    flex: 0 0 auto;
-    flex-wrap: nowrap;
-    gap: 4px;
-    justify-content: flex-end;
+    flex: 1 1 100%;
+    gap: 6px;
+    justify-content: flex-start;
+  }
+  .charts-page__ingress-actions .charts-page__ingress-window {
+    margin-inline-start: auto;
   }
   .charts-page__ingress-board { grid-template-columns: 1fr; padding: 10px 12px 12px; }
 }

@@ -1593,7 +1593,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             }
           }}>
           <Cpu size={19} aria-hidden="true" />
-          <span className="min-w-0"><strong>Ollama 运行</strong></span>
+          <span className="min-w-0" title="Ollama 运行"><strong>Ollama 运行</strong></span>
           {ollamaPane ? <ChevronDown size={16} aria-hidden="true" /> : <ChevronRight size={16} aria-hidden="true" />}
         </button>
       </Card>

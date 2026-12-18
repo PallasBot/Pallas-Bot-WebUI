@@ -511,6 +511,7 @@ export default function ProviderGatewayPanel({
                   onDrop={(e) => void onRowDrop(index, e)}
                   onClick={() => onRowClick(row)}
                   onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget) return;
                     if (e.key === "Enter" || e.key === " ") {
                       e.preventDefault();
                       onRowClick(row);
@@ -533,15 +534,15 @@ export default function ProviderGatewayPanel({
                       >
                         {row.role === "primary" ? "主线" : `备线 ${Math.max(idx, 0) + 1}`}
                       </Badge>
-                      <span className="min-w-0 truncate text-sm font-medium text-pallas-foreground">
+                      <span className="min-w-0 max-w-full truncate text-sm font-medium text-pallas-foreground" title={label}>
                         {label}
                       </span>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
+                      <span className="min-w-0 max-w-full truncate text-[11px] text-muted-foreground" title={rowModeHint(row)}>
                         {rowModeHint(row)}
                       </span>
                     </div>
                     {detail ? (
-                      <p className="truncate font-mono text-[11px] text-muted-foreground">{detail}</p>
+                      <p className="truncate font-mono text-[11px] text-muted-foreground" title={detail}>{detail}</p>
                     ) : (
                       <p className="text-[11px] text-muted-foreground">点击配置服务地址或沿用 Provider</p>
                     )}

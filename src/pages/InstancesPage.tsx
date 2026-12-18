@@ -522,6 +522,7 @@ export default function InstancesPage() {
                         aria-label={`${selectedAccounts.has(c.account) ? "取消选择" : "选择"}账号 ${c.account}`}
                         onClick={() => toggleDbSelected(c.account)}
                         onKeyDown={(e) => {
+                          if (e.target !== e.currentTarget) return;
                           if (e.key === "Enter" || e.key === " ") {
                             e.preventDefault();
                             toggleDbSelected(c.account);
@@ -561,6 +562,7 @@ export default function InstancesPage() {
                                 className="data-card-fav-star"
                                 aria-pressed={favorites.has(c.account)}
                                 title={favorites.has(c.account) ? "取消收藏" : "收藏"}
+                                aria-label={`${favorites.has(c.account) ? "取消收藏" : "收藏"}账号 ${c.account}`}
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   toggleFavorite(c.account);

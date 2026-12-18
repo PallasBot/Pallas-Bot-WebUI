@@ -17,8 +17,8 @@ export default function StateBlock({
   if (loading) return <ConsoleBlockSkeleton lines={3} label="加载中" />;
   if (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    return <p className="text-sm text-destructive">加载失败：{msg}</p>;
+    return <p role="alert" className="min-w-0 text-sm text-destructive [overflow-wrap:anywhere]">加载失败：{msg}</p>;
   }
-  if (empty) return <p className="text-sm text-muted-foreground">{emptyText}</p>;
+  if (empty) return <p role="status" className="min-w-0 text-sm text-muted-foreground [overflow-wrap:anywhere]">{emptyText}</p>;
   return <>{children}</>;
 }

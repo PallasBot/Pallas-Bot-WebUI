@@ -25,6 +25,7 @@ import BotAccountCombobox from "@/components/BotAccountCombobox";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAccountPluginCharts } from "@/hooks/useAccountPluginCharts";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { cn } from "@/lib/utils";
@@ -651,24 +652,23 @@ export default function ChartsPage() {
                 <PanelTitleIcon icon={Activity} />
                 <h2 className="panel__title">入站调度</h2>
               </div>
-              <div className="charts-page__ingress-actions">
+              <div className="charts-page__ingress-actions console-control-row console-control-row--compact">
                 <Badge variant={ingressStatusVariant} role="status">
                   {ingressAlerts.length ? <CircleAlert className="size-3" aria-hidden /> : null}
                   {ingressStatusLabel}
                 </Badge>
                 <span className="text-xs text-muted-foreground">每 15 秒刷新</span>
-                <select
-                  className="charts-page__ingress-window"
-                  aria-label="入站历史时间范围"
-                  value={ingressHistoryWindowSec}
-                  onChange={(event) => setIngressHistoryWindowSec(Number(event.target.value))}
-                >
-                  {INGRESS_HISTORY_WINDOWS.map((window) => (
-                    <option key={window.seconds} value={window.seconds}>{window.label}</option>
-                  ))}
-                </select>
+                <Select value={String(ingressHistoryWindowSec)} onValueChange={(value) => setIngressHistoryWindowSec(Number(value))}>
+                  <SelectTrigger className="charts-page__ingress-window w-auto min-w-[5.5rem] text-xs" aria-label="入站历史时间范围">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {INGRESS_HISTORY_WINDOWS.map((window) => (
+                      <SelectItem key={window.seconds} value={String(window.seconds)}>{window.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
                 <RefreshIconButton
-                  embedded
                   busy={ingressQ.isFetching}
                   label="刷新入站调度"
                   onClick={() => void ingressQ.refetch()}

@@ -958,7 +958,10 @@ summary.llm-provider-form-group__heading::after {
   transition: background-color .15s ease, color .15s ease;
 }
 .llm-provider-workspace__ollama-entry > span { flex: 1; min-width: 0; }
-.llm-provider-workspace__ollama-entry strong { display: block; font-size: .875rem; font-weight: 600; }
+.llm-provider-workspace__ollama-entry strong { display: block; font-size: .875rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 360px) {
+  .llm-provider-workspace__ollama-entry { gap: .375rem; padding: .625rem; }
+}
 .llm-provider-workspace__ollama-entry small { display: block; margin-top: .2rem; color: var(--text-muted); font-size: .75rem; }
 .llm-provider-workspace__ollama-entry > svg { flex-shrink: 0; }
 .llm-provider-workspace__ollama-entry:hover:not(:disabled),

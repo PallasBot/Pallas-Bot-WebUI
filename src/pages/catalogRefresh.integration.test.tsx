@@ -390,7 +390,11 @@ it("BotConfigModal save reloads the real instances query with the saved config",
   });
 
   const queryClient = renderPage("/instances", <InstancesPage />);
-  await user.click(await screen.findByRole("button", { name: "BOT" }));
+  const card = await screen.findByRole("button", { name: "选择账号 123456" });
+  const editButton = within(card).getByRole("button", { name: "BOT" });
+  editButton.focus();
+  await user.keyboard("{Enter}");
+  expect(card.getAttribute("aria-pressed")).toBe("false");
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("checkbox", { name: /安全模式/ }));
   await user.click(screen.getByRole("button", { name: "保存" }));
