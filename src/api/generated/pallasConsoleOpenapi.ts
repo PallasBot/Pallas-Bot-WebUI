@@ -5706,6 +5706,29 @@ export interface components {
             /** Paused */
             paused: boolean;
         };
+        /** AiExtensionLogData */
+        AiExtensionLogData: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "uvicorn" | "celery" | "celery-media" | "celery-fast";
+            /** Path */
+            path: string;
+            /** Lines */
+            lines: string[];
+            /** Error */
+            error: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "local" | "remote" | "none";
+            /** Code */
+            code?: ("auth_failed" | "unsupported_source" | "remote_unavailable" | "log_missing" | "path_denied" | "log_unreadable") | null;
+            /** Retryable */
+            retryable?: boolean | null;
+        };
         /** Body__community_gallery_create_pallas_api_community_gallery_post */
         Body__community_gallery_create_pallas_api_community_gallery_post: {
             /**
@@ -8013,6 +8036,18 @@ export interface components {
              * @default
              */
             error: string;
+        };
+        /** _ApiOkResponse[AiExtensionLogData] */
+        _ApiOkResponse_AiExtensionLogData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["AiExtensionLogData"];
+            /** Error */
+            error?: null;
         };
         /** _ApiOkResponse[CommonConfigApplyData] */
         _ApiOkResponse_CommonConfigApplyData_: {
@@ -23095,7 +23130,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse_AiExtensionLogData_"];
                 };
             };
             /** @description Validation Error */

@@ -2295,13 +2295,11 @@ export type PluginConfigCheckResult = Omit<GeneratedPluginConfigCheckResult, "li
   results: NonNullable<GeneratedPluginConfigCheckResult["results"]>;
 };
 
-export interface AiExtensionLogsData {
-  kind: "uvicorn" | "celery" | "celery-media" | "celery-fast";
-  path: string;
-  lines: string[];
-  error: string | null;
-  source?: "local" | "remote" | "none";
-}
+type GeneratedAiExtensionLogData = ConsoleOpenapiComponents["schemas"]["AiExtensionLogData"];
+/** Older Bot versions may omit source and the structured diagnostic fields. */
+export type AiExtensionLogsData = Omit<GeneratedAiExtensionLogData, "source"> & {
+  source?: GeneratedAiExtensionLogData["source"];
+};
 
 export interface AiProxyResult {
   ok: boolean;

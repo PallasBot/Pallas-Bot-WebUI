@@ -1022,6 +1022,8 @@ export type AiExtensionLogsData = {
   source?: string;
   kind?: string;
   error?: string | null;
+  code?: string | null;
+  retryable?: boolean | null;
 };
 
 export type AiProxyResult = {

@@ -16,6 +16,9 @@ import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 export default function MediaPage() {
   const [params, setParams] = useSearchParams();
   const activePanel = normalizeMediaPanel(params.get("panel") || "");
+  const logsTo = activePanel === "draw" ? "/logs"
+    : activePanel === "sing" || activePanel === "tts" ? "/ai/logs?kind=celery-media"
+      : activePanel === "ncm" ? "/ai/logs?kind=celery-fast" : "/ai/logs";
   const capability = ({ sing: "sing", tts: "tts", draw: "draw", ncm: "request" } as Record<string, string>)[activePanel];
   const navItems = MEDIA_PANEL_ITEMS.map(({ id, label, icon }) => {
     const next = new URLSearchParams(params);
@@ -44,7 +47,7 @@ export default function MediaPage() {
               trailing={(
                 <>
                 <Button asChild variant="outline">
-                  <Link to="/ai/logs">
+                  <Link to={logsTo}>
                     <ScrollText className="size-4" aria-hidden />
                     运行日志
                   </Link>

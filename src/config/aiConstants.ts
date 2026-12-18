@@ -32,7 +32,7 @@ export const AI_LOG_DEFAULTS = {
 } as const;
 
 /** AI 扩展日志 SSE kind（与 BFF `/ai-extension/logs` 对齐；LLM default 队列已下线）。 */
-export type AiExtensionLogKind = "uvicorn" | "celery-media" | "celery-fast";
+export type AiExtensionLogKind = "uvicorn" | "celery" | "celery-media" | "celery-fast";
 
 export const AI_EXTENSION_LOG_KINDS: {
   id: AiExtensionLogKind;
