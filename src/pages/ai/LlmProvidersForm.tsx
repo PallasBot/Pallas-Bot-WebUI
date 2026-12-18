@@ -1668,7 +1668,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   lead="选择服务商，管理连接与模型"
                 />
                 <div className="flex shrink-0 items-center gap-2 pt-0.5">
-                  <span className="text-xs tabular-nums text-muted-foreground">{doc.providers.length} 个</span>
+                  <Badge variant="outline" size="compact" className="tabular-nums">{doc.providers.length}</Badge>
                   {dirty ? <Badge variant="warn">未保存</Badge> : null}
                 </div>
               </div>

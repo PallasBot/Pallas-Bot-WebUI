@@ -48,7 +48,10 @@ export default function ProviderModelLibrary({
     model.name.toLowerCase().includes(librarySearch.trim().toLowerCase()));
   return (
     <div className="space-y-3">
-      <h3 className="font-semibold">已注册模型 <span className="text-xs font-normal tabular-nums text-muted-foreground">{draft.models?.length ?? 0} 个</span></h3>
+      <div className="flex min-w-0 items-center gap-2">
+        <h3 className="font-semibold">已注册模型</h3>
+        <Badge variant="outline" size="compact" className="tabular-nums">{draft.models?.length ?? 0}</Badge>
+      </div>
       <div className="llm-model-library__toolbar">
         <AiSearchInput className="w-full" aria-label="搜索已注册模型" placeholder="搜索已注册模型"
           value={librarySearch} onValueChange={setLibrarySearch} />

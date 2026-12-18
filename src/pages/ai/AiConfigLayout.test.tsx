@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import TaskRoutingOverview from "./TaskRoutingOverview";
 import DialogueStrategyForm from "./sections/DialogueStrategyForm";
@@ -30,4 +31,32 @@ it("keeps advanced dialogue settings reachable without a separate tab", () => {
   render(<DialogueStrategyForm fields={[{ name: "extra", kind: "str" }]} fieldValues={{}} onFieldChange={() => {}}
     llmUi={{ strategy_areas: [{ id: "advanced", label: "进阶设置" }] }} />);
   expect(screen.getByText("进阶设置").closest("details")?.open).toBe(false);
+});
+
+it("uses draft-matched dialogue presets and manual keyboard activation", async () => {
+  const onFieldChange = vi.fn();
+  const user = userEvent.setup();
+  const llmUi = {
+    strategy_groups: [{ id: "speak-tuning", title: "主动接话", area: "timing", field_names: ["rate", "budget"] }],
+    strategy_areas: [{ id: "timing", label: "时间" }],
+    presets: [
+      { id: "quiet", group: "speak-tuning", label: "安静", values: { rate: "0.02", budget: "1" } },
+      { id: "standard", group: "speak-tuning", label: "标准", values: { rate: "0.08", budget: "2" } },
+      { id: "lively", group: "speak-tuning", label: "活泼", values: { rate: "0.18", budget: "5" } },
+    ],
+  };
+  const fields = [{ name: "rate", kind: "float" }, { name: "budget", kind: "int" }];
+  const { rerender } = render(<DialogueStrategyForm fields={fields} fieldValues={{ rate: "0.02", budget: "1" }} onFieldChange={onFieldChange} llmUi={llmUi} />);
+  const quiet = screen.getByRole("tab", { name: "安静" });
+  const standard = screen.getByRole("tab", { name: "标准" });
+  expect(quiet.getAttribute("aria-selected")).toBe("true");
+  quiet.focus();
+  await user.keyboard("{ArrowRight}");
+  expect(document.activeElement).toBe(standard);
+  expect(onFieldChange).not.toHaveBeenCalled();
+  await user.keyboard("{Enter}");
+  expect(onFieldChange.mock.calls).toEqual([["rate", "0.08"], ["budget", "2"]]);
+  rerender(<DialogueStrategyForm fields={fields} fieldValues={{ rate: "0.08", budget: "3" }} onFieldChange={onFieldChange} llmUi={llmUi} />);
+  expect(screen.getByText("自定义")).toBeTruthy();
+  expect(standard.getAttribute("aria-selected")).toBe("false");
 });

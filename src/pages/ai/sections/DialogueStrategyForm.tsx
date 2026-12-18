@@ -3,7 +3,7 @@ import { Clock3, ListOrdered, MessageSquareText, SlidersHorizontal } from "lucid
 import type { LlmUiData, PluginConfigField } from "@/api/console";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
-import { Button } from "@/components/ui/button";
+import AiConfigPresetTabs from "./AiConfigPresetTabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { llmFieldState } from "@/utils/llmFieldDependencies";
 import { DIALOGUE_STRATEGY_COPY } from "./dialogueStrategyCopy";
@@ -69,15 +69,7 @@ export default function DialogueStrategyForm({
     return (
     <section key={group.id} id={group.id} aria-labelledby={`${group.id}-label`} className="dialogue-strategy__section">
       <ConfigSectionHeading as="h4" id={`${group.id}-label`} title={group.title} description={group.hint} />
-      {groupPresets.length ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label={`${group.title}预设`}>
-          <span className="text-muted-foreground">快速预设</span>
-          {groupPresets.map((preset) => (
-            <Button key={preset.id} type="button" size="sm" variant="outline" title={preset.description}
-              onClick={() => applyValues(preset.values)}>{preset.label}</Button>
-          ))}
-        </div>
-      ) : null}
+      <AiConfigPresetTabs title={group.title} presets={groupPresets} fieldValues={fieldValues} onApply={applyValues} />
       <div className="plugin-config-form-grid dialogue-strategy__fields">
         {group.fields.map((field) => {
           const state = llmFieldState(field.name, fieldValues, dependencies);

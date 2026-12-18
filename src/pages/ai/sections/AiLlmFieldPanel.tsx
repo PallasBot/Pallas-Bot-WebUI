@@ -21,6 +21,7 @@ import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigF
 import { llmFieldState } from "@/utils/llmFieldDependencies";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
+import AiConfigPresetTabs from "./AiConfigPresetTabs";
 import {
   ConfigApplicationFeedback,
   configApplicationMessage,
@@ -466,17 +467,8 @@ export default function AiLlmFieldPanel({
         )}
         {(!masterKey || masterOn || showFieldsWhenMasterOff) && (
           <div className="space-y-4">
-            {panelPresets.length ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs" role="group" aria-label={`${title}预设`}>
-                <span className="text-muted-foreground">快速预设</span>
-                {panelPresets.map((preset) => (
-                  <Button key={preset.id} type="button" size="sm" variant="outline" title={preset.description}
-                    onClick={() => setFieldValues((prev) => ({ ...prev, ...(preset.values ?? {}) }))}>
-                    {preset.label}
-                  </Button>
-                ))}
-              </div>
-            ) : null}
+            <AiConfigPresetTabs title={title} presets={panelPresets} fieldValues={fieldValues}
+              onApply={(values) => setFieldValues((prev) => ({ ...prev, ...values }))} />
             {!gatewayGroupId && gateways}
             {fieldGroups ? (
               <div className={sectionHeadings ? "space-y-5" : "divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)]"}>

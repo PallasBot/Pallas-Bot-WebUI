@@ -6,6 +6,7 @@ export type SegTabOption = {
   value: string;
   label: string;
   className?: string;
+  title?: string;
   icon?: ReactNode;
 };
 
@@ -29,6 +30,7 @@ type Props = {
   /** default 为 40px 外轨，toolbar 为 36px 紧凑外轨。 */
   size?: "default" | "toolbar";
   disabled?: boolean;
+  activationMode?: "automatic" | "manual";
   /**
    * muted：兼容旧分段；accent：页面级白底分段；inset：面板内浅灰分段。
    * accent 和 inset 共用强调色选中态。
@@ -54,6 +56,7 @@ export default function SegTabs({
   fullOnNarrow = false,
   size = "default",
   disabled = false,
+  activationMode,
   tone = "muted",
 }: Props) {
   const toolbar = size === "toolbar";
@@ -112,6 +115,7 @@ export default function SegTabs({
           key={opt.value}
           value={opt.value}
           disabled={disabled}
+          title={opt.title}
           className={cn("seg-tabs__trigger relative z-[1]", full && "flex-1", toolbar && "px-2.5", opt.className)}
         >
           {opt.icon}
@@ -125,6 +129,7 @@ export default function SegTabs({
     <Tabs
       value={value}
       onValueChange={onValueChange}
+      activationMode={activationMode}
       className={cn("shrink-0", full && "w-full max-w-full", fullOnNarrow && "seg-tabs--full-narrow-root min-w-0", className)}
     >
       {listHeader || listFrameClassName ? (

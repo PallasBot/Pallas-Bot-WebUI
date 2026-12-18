@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Cloud, HardDrive, Plus } from "lucide-react";
 import type { LlmProviderRow } from "@/api/console";
 import AiSearchInput from "@/components/ai/AiSearchInput";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -56,7 +57,10 @@ export default function ProviderWorkspaceDirectory({
           </div>
           <CardContent className="llm-provider-directory__desktop">
             <div className="llm-provider-directory__head">
-              <h2>服务商 <span>{providers.length}</span></h2>
+              <div className="flex min-w-0 items-center gap-2">
+                <h2>服务商</h2>
+                <Badge variant="outline" size="compact" className="tabular-nums">{providers.length}</Badge>
+              </div>
               <Button type="button" variant="ghost" size="icon" icon={Plus} aria-label="添加服务商" disabled={busy} onClick={onAdd} />
             </div>
             <AiSearchInput className="w-full" aria-label="搜索服务商" placeholder="搜索服务商或模型"

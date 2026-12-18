@@ -809,13 +809,6 @@ summary.llm-provider-form-group__heading::after {
   font-weight: 600;
 }
 
-.llm-provider-directory__head h2 span {
-  margin-inline-start: 0.25rem;
-  color: var(--text-muted);
-  font-size: 0.75rem;
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
 
 .llm-provider-directory__rows {
   display: grid;

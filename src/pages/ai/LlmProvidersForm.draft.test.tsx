@@ -418,6 +418,9 @@ it("keeps provider and model edits in one draft while switching configuration vi
   await user.type(url, "https://custom.example/v1");
   await user.click(screen.getByRole("tab", { name: "模型库" }));
   expect(screen.getByLabelText("API 基础 URL").closest("[role=tabpanel]")?.hasAttribute("hidden")).toBe(true);
+  const modelHeading = screen.getByRole("heading", { name: "已注册模型" });
+  const modelCount = within(modelHeading.parentElement!).getByText("2");
+  expect(modelCount.classList.contains("badge--compact")).toBe(true);
   await user.type(screen.getByRole("searchbox", { name: "搜索已注册模型" }), "mini");
   expect(screen.queryByRole("button", { name: /^编辑模型 gpt-4o$/ })).toBeNull();
   await user.click(screen.getByRole("button", { name: "编辑模型 gpt-4o-mini" }));
@@ -488,6 +491,9 @@ it("discovers the enabled provider's declared capabilities without writing setti
   serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
   renderPage(true);
   const list = await screen.findByRole("list", { name: "服务商列表" });
+  const providerHeading = screen.getByRole("heading", { name: "服务商" });
+  const providerCount = within(providerHeading.parentElement!).getByText("2");
+  expect(providerCount.classList.contains("badge--compact")).toBe(true);
   const openai = within(list).getByRole("button", { name: /openai/ });
   expect(openai.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("tab", { name: "模型列表" }).getAttribute("aria-selected")).toBe("true");
