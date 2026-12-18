@@ -9,6 +9,7 @@ import { postBasePromptClear, postBasePromptContent, postBasePromptEnabled, post
 import type { BasePromptOverrideData } from "@/api/pallasTypes";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -98,7 +99,7 @@ export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?
           <CardTitle className="flex items-center gap-2"><Globe2 className="size-4" aria-hidden="true" />基础提示词</CardTitle>
           <CardDescription>设置默认角色和语气；未另行替换人设的对话会沿用它</CardDescription>
         </div>
-        {data && <span className="ai-persona-status">当前 · {active ? "自定义已启用" : "使用内置"}</span>}
+        {data && <Badge variant="outline" size="compact" className="ai-persona-status" role="status">{active ? "自定义已启用" : "使用内置"}</Badge>}
       </CardHeader>
       <CardContent className="ai-persona-card__body">
         <StateBlock loading={contentQ.isLoading} error={!data && contentQ.error}>

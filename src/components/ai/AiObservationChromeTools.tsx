@@ -26,17 +26,19 @@ export default function AiObservationChromeTools({
 
   if (!showScope && !middle && !slots.side) return null;
 
-  if (inline && !showScope) return <div className={className}>{middle}</div>;
+  const scopeFields = showScope ? (
+    <AiObservationScopeFields
+      showBot={showBot}
+      showGroup={showGroup}
+      includePrivateGroup={section === "tasks"}
+    />
+  ) : null;
+
+  if (inline) return <div className={className}>{scopeFields}{middle}{slots.side}</div>;
 
   const toolbar = (
     <ChromeTools wrapOnNarrow className={className}>
-      {showScope ? (
-        <AiObservationScopeFields
-          showBot={showBot}
-          showGroup={showGroup}
-          includePrivateGroup={section === "tasks"}
-        />
-      ) : null}
+      {scopeFields}
       {middle}
     </ChromeTools>
   );

@@ -67,20 +67,8 @@
 }
 
 .ai-persona-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--text-muted);
-  font-size: 0.8rem;
+  flex-shrink: 0;
   white-space: nowrap;
-}
-
-.ai-persona-status::before {
-  content: "";
-  width: 0.38rem;
-  height: 0.38rem;
-  border-radius: 50%;
-  background-color: var(--accent);
 }
 
 .ai-persona-diagnostics {
@@ -261,7 +249,7 @@
     margin-inline: 0.85rem;
   }
 
-  .ai-persona-scope > div {
+  .ai-persona-scope > div:not(.ai-persona-status) {
     width: 100%;
   }
 

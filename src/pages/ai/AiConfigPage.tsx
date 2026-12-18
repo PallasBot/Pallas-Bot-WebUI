@@ -138,7 +138,7 @@ export default function AiConfigPage() {
             </>
           }
         />
-        <div className="console-control-row flex min-w-0 flex-wrap items-start gap-2">
+        <div className="ai-config-nav-row console-control-row flex min-w-0 flex-wrap items-start gap-2">
         <AiSectionNav ariaLabel="AI 配置分区" activeId={activeId} className="ai-config-nav min-w-0 flex-1"
           items={AI_CONFIG_ROUTE_ITEMS.map(({ id, label, icon, path }) => ({ id, label, icon, to: workspaceLink(path) }))}
           splitItem={{

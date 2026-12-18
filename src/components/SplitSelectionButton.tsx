@@ -7,7 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenu
 type Option = { value: string; label: string; icon?: ReactNode };
 
 export default function SplitSelectionButton({
-  value, options, label, onPrimary, onValueChange, primaryLabel, primaryIcon, primaryHref, current, compact = false, align = "end",
+  value, options, label, onPrimary, onValueChange, primaryLabel, primaryIcon, primaryHref, current, compact = false, align = "end", navigation = false,
 }: {
   value: string;
   options: readonly Option[];
@@ -18,12 +18,15 @@ export default function SplitSelectionButton({
   primaryHref?: string;
   current?: boolean;
   compact?: boolean;
+  navigation?: boolean;
   align?: "start" | "end";
   onValueChange: (value: string) => void;
 }) {
   const selected = options.find(option => option.value === value) ?? options[0];
   const wrapperRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  const pointerInteraction = useRef(false);
+  const [pointerFocus, setPointerFocus] = useState(false);
   const [menuWidth, setMenuWidth] = useState<number>();
   if (!selected) return null;
   const content = <>{primaryIcon ?? selected.icon}{primaryLabel ?? selected.label}</>;
@@ -33,14 +36,21 @@ export default function SplitSelectionButton({
   return (
     <div ref={wrapperRef}
       className={`console-control-row console-split-selection inline-flex shrink-0 items-center${compact ? " console-control-row--compact console-split-selection--compact" : ""}`}
-      data-current={current == null ? undefined : String(current)} role="group" aria-label={label}>
+      data-current={current == null ? undefined : String(current)}
+      data-pointer-focus={navigation && pointerFocus ? "" : undefined}
+      onPointerDownCapture={navigation ? () => { pointerInteraction.current = true; setPointerFocus(true); } : undefined}
+      onKeyDownCapture={navigation ? () => { pointerInteraction.current = false; setPointerFocus(false); } : undefined}
+      onBlur={navigation ? event => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setPointerFocus(false);
+      } : undefined}
+      role="group" aria-label={label}>
       {primaryHref ? (
         <Button asChild variant={variant} size={size} className={primaryClass}>
           <Link to={primaryHref} aria-current={current ? "page" : undefined} title="进入默认分区">{content}</Link>
         </Button>
       ) : (
         <Button variant={variant} size={size} type="button" className={primaryClass} onClick={onPrimary}
-          aria-label={`${primaryLabel ?? selected.label}，返回顶部`} title="返回当前分类顶部">{content}</Button>
+          aria-current={current ? "page" : undefined} aria-label={`${primaryLabel ?? selected.label}，返回顶部`} title="返回当前分类顶部">{content}</Button>
       )}
       <DropdownMenu open={open} onOpenChange={next => {
         setOpen(next);
@@ -51,7 +61,8 @@ export default function SplitSelectionButton({
             <ChevronDown data-disclosure-icon="" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align={align} className="w-max max-w-[calc(100vw-1rem)] min-w-0" style={{minWidth:menuWidth}} aria-label={label}>
+        <DropdownMenuContent align={align} className="w-max max-w-[calc(100vw-1rem)] min-w-0" style={{minWidth:menuWidth}} aria-label={label}
+          onCloseAutoFocus={navigation ? () => setPointerFocus(pointerInteraction.current) : undefined}>
           <DropdownMenuRadioGroup value={selected.value} onValueChange={onValueChange}>
             {options.map(option => (
               <DropdownMenuRadioItem key={option.value} value={option.value} className="gap-2">

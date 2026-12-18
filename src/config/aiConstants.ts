@@ -39,7 +39,7 @@ export const AI_EXTENSION_LOG_KINDS: {
   label: string;
   shortLabel: string;
 }[] = [
-  { id: "uvicorn", label: "Web 服务（uvicorn / api）运行日志", shortLabel: "Web 服务" },
+  { id: "uvicorn", label: "媒体 API 运行日志", shortLabel: "媒体 API" },
   { id: "celery-media", label: "媒体任务队列（Celery · media）运行日志", shortLabel: "媒体队列" },
   { id: "celery-fast", label: "快速任务队列（Celery · fast）运行日志", shortLabel: "快速队列" },
 ];

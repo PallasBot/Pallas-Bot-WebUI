@@ -57,6 +57,9 @@ it("names the task page consistently in its outer heading, runtime navigation, a
   expect(screen.getByRole("heading", { name: "任务" })).not.toBeNull();
   expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("任务");
   expect(screen.getByText("查看 AI 提醒与媒体任务")).not.toBeNull();
+  const nav = screen.getByRole("navigation", { name: "运行分区" });
+  expect(nav.parentElement?.contains(screen.getByTestId("inline-tools"))).toBe(true);
+  expect(screen.queryByTestId("separate-tools")).toBeNull();
 });
 
 it("places the log source beside runtime navigation without a second toolbar", () => {

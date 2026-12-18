@@ -30,13 +30,14 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
   const navigate = useNavigate();
   const splitNavItem = splitItem && items.find(item => item.id === splitItem.id);
   return (
-    <div className={cn("ai-section-nav", compact && "ai-section-nav--compact", className)}>
+    <div className={cn("ai-section-nav", compact && "ai-section-nav--compact", splitItem && "ai-section-nav--has-split", className)}>
       <nav aria-label={ariaLabel} className="seg-tabs--routes inline-flex w-fit ai-section-nav__links">
         {items.map(({ id, label, icon: Icon, to }) => splitItem && id === splitItem.id ? (
           <SplitSelectionButton key={id} label={splitItem.label} value={splitItem.value} options={splitItem.options}
-            primaryLabel={label} primaryIcon={Icon && <Icon className="size-4 shrink-0" aria-hidden />}
-            primaryHref={splitItem.primaryHref} current={activeId === id} compact align="end"
-            onPrimary={() => navigate(splitItem.primaryHref)} onValueChange={splitItem.onValueChange} />
+            primaryLabel={activeId === id ? undefined : label}
+            primaryIcon={activeId !== id && Icon ? <Icon className="size-4 shrink-0" aria-hidden /> : undefined}
+            primaryHref={activeId === id ? undefined : splitItem.primaryHref} current={activeId === id} compact navigation align="end"
+            onPrimary={() => writeShellMainScrollTop(0)} onValueChange={splitItem.onValueChange} />
         ) : (
           <Link key={id} to={to} aria-current={activeId === id ? "page" : undefined}
             className="console-route-link inline-flex items-center gap-1.5 px-2.5 text-sm font-medium"
@@ -68,7 +69,7 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
         </Select>
         {splitItem && splitNavItem && activeId === splitItem.id ? (
           <div className="ai-section-nav__subselect mt-2 flex justify-end">
-            <SplitSelectionButton label={splitItem.label} value={splitItem.value} options={splitItem.options}
+            <SplitSelectionButton label={splitItem.label} value={splitItem.value} options={splitItem.options} navigation
               onPrimary={() => writeShellMainScrollTop(0)} onValueChange={splitItem.onValueChange} />
           </div>
         ) : null}

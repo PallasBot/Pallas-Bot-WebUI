@@ -13,3 +13,21 @@
     width: 100%;
   }
 }
+
+/* The whole navigation row establishes its breakpoint, not the changing save action. */
+.ai-config-nav-row {
+  container: ai-config-row / inline-size;
+}
+.ai-config-nav-row > .ai-config-nav {
+  container-type: normal;
+}
+@container ai-config-row (45rem <= width < 56rem) {
+  .ai-config-nav-row > .ai-config-nav {
+    flex: 1 1 45rem;
+  }
+}
+@container ai-config-row (width >= 56rem) {
+  .ai-config-nav-row > .ai-config-nav {
+    flex: 1 1 56rem;
+  }
+}

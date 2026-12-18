@@ -14,7 +14,7 @@
 }
 
 @container (width < 51rem) {
-  .ai-section-nav:not(.ai-section-nav--compact) > .ai-section-nav__links svg { display: none; }
+  .ai-section-nav:not(.ai-section-nav--compact, .ai-section-nav--has-split) > .ai-section-nav__links svg { display: none; }
 }
 
 @container (width < 40rem) {
@@ -42,4 +42,41 @@
 }
 .ai-section-nav__links .console-split-selection--compact > :last-child svg {
   display: block;
+}
+
+/* Keep every icon visible on the route rail, and allow snug intermediate widths. */
+.ai-section-nav--has-split > .ai-section-nav__links {
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.ai-section-nav--has-split > .ai-section-nav__links > * {
+  flex-shrink: 0;
+}
+@container (width < 56rem) {
+  .ai-section-nav--has-split > .ai-section-nav__links > a,
+  .ai-section-nav--has-split > .ai-section-nav__links .console-split-selection > :first-child {
+    padding-inline: 0.35rem;
+    gap: 0.25rem;
+  }
+}
+
+/* Longer active subpage names must not push the route rail outside its container. */
+@container (width < 45rem) {
+  .ai-section-nav--has-split > .ai-section-nav__links { display: none; }
+  .ai-section-nav--has-split > .ai-section-nav__select { display: block; }
+}
+
+.ai-section-nav .console-split-selection > :is(a, button):focus-visible {
+  outline: 2px solid var(--control-foundation-focus, var(--accent));
+  outline-offset: -3px;
+  box-shadow: none;
+}
+.ai-section-nav .console-split-selection[data-current="true"] > :is(a, button):focus-visible {
+  outline-color: var(--accent-contrast, #fff);
+}
+@media (forced-colors: none) {
+  .ai-section-nav .console-split-selection[data-pointer-focus] > :is(a, button):focus-visible {
+    outline: none;
+    box-shadow: none;
+  }
 }

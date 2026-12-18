@@ -95,10 +95,10 @@ export default function AiObservationLayout() {
                   </Link>
                 ))}
               </nav>
-              {section === "logs" ? <AiObservationChromeTools inline className="flex min-w-0 items-center" section={section} /> : null}
+              {section === "logs" || section === "tasks" ? <AiObservationChromeTools inline className={`ai-observation-layout__tools--${section} flex min-w-0 flex-wrap items-center gap-2`} section={section} /> : null}
             </div>
           ) : null}
-          {section !== "logs" ? <AiObservationChromeTools
+          {section !== "logs" && section !== "tasks" ? <AiObservationChromeTools
             className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
             section={section}
           /> : null}

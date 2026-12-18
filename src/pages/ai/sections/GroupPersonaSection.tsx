@@ -11,6 +11,7 @@ import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiGovernanceScopeFields from "@/components/ai/AiGovernanceScopeFields";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { aiWorkspaceLink } from "@/config/aiWorkspaceNav";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -121,7 +122,7 @@ export default function GroupPersonaSection({ visible, onSaveState }: { visible:
           <div className="text-xs font-semibold text-muted-foreground">作用范围</div>
           <AiGovernanceScopeFields />
         </div>
-        {ready && usable && <span className="ai-persona-status">当前 · {stored ? groupModeLabel[stored.mode] : "沿用全局"}</span>}
+        {ready && usable && <Badge variant="outline" size="compact" className="ai-persona-status" role="status">{stored ? groupModeLabel[stored.mode] : "沿用全局"}</Badge>}
       </div>
       <CardContent className="ai-persona-card__body">
         {!ready ? (

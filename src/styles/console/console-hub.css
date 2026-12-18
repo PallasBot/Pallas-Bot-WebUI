@@ -4539,6 +4539,10 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
 
 /* 任务范围在手机端同排等宽，避免留下一段无意义空白。 */
 @media (max-width: 560px) {
+  .ai-observation-layout__tools--tasks {
+    width: 100%;
+  }
+
   .ai-observation-layout__tools--tasks .chrome-tools__cluster {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
