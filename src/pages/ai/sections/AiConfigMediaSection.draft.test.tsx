@@ -24,6 +24,7 @@ vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
   fetchAiExtensionConfig: api.fetchAiExtensionConfig,
   fetchAiInstallStatus: api.fetchAiInstallStatus,
+  fetchLatestAiInstallJob: vi.fn(async () => null),
   fetchAiRuntimeStatus: api.fetchAiRuntimeStatus,
   fetchMediaAssetsDownloadActive: api.fetchMediaAssetsDownloadActive,
   fetchSingBackends: api.fetchSingBackends,
@@ -120,7 +121,7 @@ beforeEach(() => {
   api.fetchAiInstallJobActive.mockResolvedValue(null);
 });
 
-vi.mock("@/api/mediaReadinessApi", () => ({ fetchMediaReadiness: vi.fn(async () => ({ mode: "local", capabilities: [], preflight: [] })), alignMediaToken: vi.fn() }));
+vi.mock("@/api/mediaReadinessApi", () => ({ fetchMediaReadiness: vi.fn(async () => ({ mode: "local", capabilities: [], preflight: [] })), alignMediaToken: vi.fn(), probeMediaReadiness: vi.fn() }));
 
 afterEach(cleanup);
 
