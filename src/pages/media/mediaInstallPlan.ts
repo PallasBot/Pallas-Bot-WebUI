@@ -1,6 +1,9 @@
 import { isAxiosError } from "axios";
 import type { AiInstallPlan, AiInstallRequest } from "@/api/console";
 
+export const MEDIA_REDIS_HREF = "/media?panel=service#media-redis";
+export function planHasRedisBlocker(plan: AiInstallPlan): boolean { return (plan.preflight ?? []).some(check => check.id === "redis" && check.required && check.status !== "ok"); }
+
 const CAPABILITIES: Record<string, string> = { sing: "唱歌", tts: "牛牛说", request: "点歌", play: "播放" };
 const REPAIRS: Record<string, string> = {
   configure_runtime: "检查本机运行设置", configure_device: "更换设备或检查驱动与运行时",
