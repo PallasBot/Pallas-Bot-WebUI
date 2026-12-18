@@ -1,5 +1,6 @@
 import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { Marked } from "marked";
+import { parseGithubMarkdownWithAlerts } from "./githubMarkdownAlerts";
 
 const COMMIT_PATH_RE = /^\/[^/]+\/[^/]+\/commit\/[0-9a-f]{7,40}$/i;
 
@@ -55,7 +56,8 @@ function externalAnchor(href: string, labelHtml: string): string {
   return `<a class="update-page__commit-link" href="${he}" target="_blank" rel="noopener noreferrer">${labelHtml}</a>`;
 }
 
-marked.use({
+// Keep release link handling local to this parser.
+const releaseMarked = new Marked({
   breaks: true,
   gfm: true,
   renderer: {
@@ -74,6 +76,7 @@ marked.use({
 
 const PURIFY_CONFIG = {
   ALLOWED_TAGS: [
+    "div",
     "h1",
     "h2",
     "h3",
@@ -107,7 +110,7 @@ const PURIFY_CONFIG = {
 export function releaseNotesToSafeHtml(markdown: string | null | undefined): string {
   const raw = (markdown ?? "").trim();
   if (!raw) return "";
-  const parsed = marked.parse(raw) as string;
+  const parsed = parseGithubMarkdownWithAlerts(releaseMarked, raw);
   return DOMPurify.sanitize(parsed, {
     ALLOWED_TAGS: [...PURIFY_CONFIG.ALLOWED_TAGS],
     ALLOWED_ATTR: [...PURIFY_CONFIG.ALLOWED_ATTR],

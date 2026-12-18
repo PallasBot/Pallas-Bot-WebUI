@@ -46,6 +46,33 @@ describe("releaseNotesToSafeHtml", () => {
     expect(html).toContain("unzip -d data/pb_webui dist.zip");
   });
 
+  it.each(["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"])("renders %s as a GitHub alert", (kind) => {
+    const root = document.createElement("div");
+    root.innerHTML = releaseNotesToSafeHtml(`> [!${kind}]\n> **内容**\n> 第二行`);
+    const alert = root.querySelector(`.readme-alert--${kind.toLowerCase()}`);
+    expect(alert?.querySelector(".readme-alert__title")?.textContent)
+      .toBe(kind[0] + kind.slice(1).toLowerCase());
+    expect(alert?.querySelector("strong")?.textContent).toBe("内容");
+    expect(alert?.querySelector("br")).not.toBeNull();
+    expect(alert?.textContent).not.toContain(`[!${kind}]`);
+  });
+
+  it("keeps release commit links and sanitizes alert contents", () => {
+    const root = document.createElement("div");
+    root.innerHTML = releaseNotesToSafeHtml(
+      "> [!IMPORTANT]\n> 请先更新至 [d937274fec691aea91b8e87b3f64c9b7ac312ee4](https://github.com/PallasBot/Pallas-Bot/commit/d937274fec691aea91b8e87b3f64c9b7ac312ee4) 或更高版本。\n>\n> <script>alert(1)</script><img src=x onerror=alert(1)>[点击](javascript:alert%281%29)\n\n> 普通引用\n\n```md\n> [!NOTE]\n> code\n```",
+    );
+    const alert = root.querySelector(".readme-alert--important")!;
+    const commitLink = alert.querySelector("a.update-page__commit-link");
+    expect(commitLink?.textContent).toBe("d937274…");
+    expect(commitLink?.getAttribute("target")).toBe("_blank");
+    expect(commitLink?.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(alert.querySelector("script, img, [onerror], [href^='javascript:']")).toBeNull();
+    expect(root.querySelector("blockquote")?.textContent).toContain("普通引用");
+    expect(root.querySelector("pre")?.textContent).toContain("> [!NOTE]");
+    expect(root.querySelectorAll(".readme-alert")).toHaveLength(1);
+  });
+
   it("fenced blocks can be enhanced with copy buttons after mount", () => {
     const html = releaseNotesToSafeHtml(BOT_RELEASE_SNIPPET);
     const root = document.createElement("div");

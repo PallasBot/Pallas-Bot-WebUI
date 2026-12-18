@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import { readmeMarkdownToSafeHtml } from "./pluginReadme";
-import "./releaseNotesHtml"; // Its global renderer must not change README relative links.
+import "./releaseNotesHtml"; // The release renderer must not change README relative links.
 
 function render(markdown: string, repositoryUrl?: string) {
   const root = document.createElement("div");
