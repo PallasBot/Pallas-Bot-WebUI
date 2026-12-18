@@ -53,7 +53,7 @@ describe("Button", () => {
     render(<Button variant="outline" size="sm">Outline small</Button>);
     const button = screen.getByRole("button", { name: "Outline small" });
     expect(button.className).toContain("bg-[var(--control-bg,#fff)]");
-    expect(button.className).toContain("h-8");
+    expect(button.classList).toContain("h-[var(--console-compact-row-height,36px)]");
     expect(button.className).toContain("text-xs");
   });
 

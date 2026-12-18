@@ -15,7 +15,9 @@ describe("媒体配置独立页面", () => {
     expect(nav).toContain('{ to: "/media", label: "媒体"');
     expect(page).toContain('title="媒体"');
     expect(page).toContain('ariaLabel="媒体配置分区"');
-    expect(page).toContain("<SegTabs");
+    expect(page).toContain("<AiSectionNav");
+    expect(page).toContain("activeId={activePanel}");
+    expect(page).toContain("onSelect={(id) => setPanel(normalizeMediaPanel(id))}");
   });
 
   it("keeps media settings reachable from AI config and legacy gateway links", () => {
