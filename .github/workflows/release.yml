@@ -8,6 +8,12 @@ on:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
+      expected_tag:
+        description: '联合发版预期版本（如 v1.2.3），不匹配时停止；重建请直接选择已有 tag'
+        type: string
+      bot_tag:
+        description: '联合发版时校验的 Bot 标签'
+        type: string
       bump:
         description: "Semver 递增（更新 package.json / package-lock 并打 v* tag）"
         type: choice
@@ -57,6 +63,8 @@ jobs:
 
       - name: Validate Bot compatibility manifest
         id: compat
+        env:
+          BOT_TAG: ${{ inputs.bot_tag }}
         run: |
           set -euo pipefail
           node <<'NODE'
@@ -77,6 +85,10 @@ jobs:
           fi
           FIRST_TAG=$(git -C .bot-compat tag --contains "$MIN_COMMIT" --sort=version:refname |
             awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found {print; found=1}')
+          if [ -n "$BOT_TAG" ]; then
+            [[ "$BOT_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+            git -C .bot-compat merge-base --is-ancestor "$MIN_COMMIT" "refs/tags/$BOT_TAG"
+          fi
           {
             echo "commit=$MIN_COMMIT"
             echo "short=${MIN_COMMIT:0:8}"
@@ -85,9 +97,10 @@ jobs:
 
       - name: Bump version and push tag（合并 PR / Actions 手动发版）
         if: >-
-          github.event_name == 'workflow_dispatch' ||
+          (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
           github.event_name == 'pull_request'
         env:
+          EXPECTED_TAG: ${{ inputs.expected_tag }}
           # workflow_dispatch 用输入；PR 合并可读 bump:minor / bump:major 标签；否则 patch
           BUMP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.bump || (github.event_name == 'pull_request' && contains(join(github.event.pull_request.labels.*.name, ','), 'bump:major') && 'major') || (github.event_name == 'pull_request' && contains(join(github.event.pull_request.labels.*.name, ','), 'bump:minor') && 'minor') || 'patch' }}
           INCLUDE_REFACTOR: "1"
@@ -109,6 +122,10 @@ jobs:
             npm version patch --no-git-tag-version
             VERSION="v$(node -p "require('./package.json').version")"
           done
+          if [[ -n "$EXPECTED_TAG" && "$VERSION" != "$EXPECTED_TAG" ]]; then
+            echo "::error::Expected $EXPECTED_TAG but bump produced $VERSION"
+            exit 1
+          fi
           chmod +x tools/generate_release_changelog.sh tools/prepend_changelog_section.sh
           SECTION_FILE="$(mktemp)"
           ./tools/generate_release_changelog.sh "${PREVIOUS}" "HEAD" "${{ github.repository }}" >"${SECTION_FILE}"
@@ -129,16 +146,18 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           REF: ${{ github.ref }}
+          EXPECTED_TAG: ${{ inputs.expected_tag }}
         run: |
           set -euo pipefail
-          if [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "pull_request" ]; then
-            T="v$(node -p "require('./package.json').version")"
-          elif [[ "$REF" == refs/tags/* ]]; then
+          if [[ "$REF" == refs/tags/v* ]]; then
             T="${REF#refs/tags/}"
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "pull_request" ]; then
+            T="v$(node -p "require('./package.json').version")"
           else
             echo "::error::无法解析发版 tag（event=${EVENT_NAME} ref=${REF}）"
             exit 1
           fi
+          [[ -z "$EXPECTED_TAG" || "$T" == "$EXPECTED_TAG" ]]
           echo "tag=${T}" >> "$GITHUB_OUTPUT"
 
       - name: Resolve HEAD SHA
