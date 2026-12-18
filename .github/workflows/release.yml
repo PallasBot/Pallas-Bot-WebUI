@@ -3,7 +3,7 @@ name: Release
 on:
   pull_request:
     types: [closed]
-    branches: [main, master]
+    branches: [main]
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -30,24 +30,30 @@ permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: ubuntu-latest
-    # 正式版：合并进 main/master 的同仓库 PR（默认 patch + v* tag）
-    # 手动：workflow_dispatch；或推送不含 -dev. 的 v* tag
-    # 注意：直推 main 不发版（避免改文档/工作流误触发）
+  checks:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
     if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.merged == true && (github.event.pull_request.base.ref == 'main' || github.event.pull_request.base.ref == 'master') && github.event.pull_request.head.repo.full_name == github.repository) ||
+      (github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository) ||
       github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-dev.'))
 
+  release:
+    needs: checks
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
         with:
           fetch-depth: 0
           fetch-tags: true
-          ref: >-
-            ${{ github.event_name == 'pull_request' && github.event.pull_request.merge_commit_sha || github.ref }}
+          ref: ${{ github.sha }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
 
       - name: Validate Bot compatibility manifest
         run: |
@@ -68,12 +74,6 @@ jobs:
             echo "::error::Bot commit ${MIN_COMMIT} is not reachable from Pallas-Bot main"
             exit 1
           fi
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-          cache: "npm"
 
       - name: Bump version and push tag（合并 PR / Actions 手动发版）
         if: >-
