@@ -1,3 +1,4 @@
+import { taskListStyles } from "./taskListStyles";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
@@ -242,17 +243,34 @@ function FailureDiagnosis({ task, detail = false }: { task: MediaTaskRow; detail
   );
 }
 
-function deliveryTiming(task: MediaTaskRow): string | null {
+type TimingMetric = { label: string; value: string };
+
+function deliveryTiming(task: MediaTaskRow): TimingMetric | null {
   const duration = formatDuration(task.delivery_ms);
   if (!duration) return null;
   const hasSendEvidence = Object.hasOwn(task, "delivery_started_at") || Object.hasOwn(task, "delivery_finished_at");
-  if (!hasSendEvidence) return `回调至结束 ${duration}`;
+  if (!hasSendEvidence) return { label: "回调至结束", value: duration };
   // 新版只把实际发送起点到明确结果计作投递时间，区分旧版回调至结束口径。
   const start = task.delivery_started_at;
   const end = task.delivery_finished_at;
   if (task.state !== "succeeded" && (task.state !== "failed" || task.failure_class !== "delivery_failed")) return null;
   if (start == null || end == null || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) return null;
-  return `投递 ${duration}`;
+  return { label: "投递", value: duration };
+}
+
+function taskTimings(task: MediaTaskRow): TimingMetric[] {
+  const metrics: TimingMetric[] = [];
+  for (const [label, ms] of [
+    ["排队", task.queue_wait_ms],
+    ["执行", task.task_runtime_ms],
+    ["提交至回调", task.callback_wait_ms],
+  ] as const) {
+    const value = formatDuration(ms);
+    if (value != null) metrics.push({ label, value });
+  }
+  const delivery = deliveryTiming(task);
+  if (delivery) metrics.push(delivery);
+  return metrics;
 }
 
 const ACTIVE_MEDIA_STATES = new Set(["submitted", "queued", "running", "delivering"]);
@@ -449,6 +467,7 @@ export default function AiMediaTasksPanel() {
   }
 
   const detailEntriesList = useMemo(() => (selected ? detailEntries(selected) : []), [selected]);
+  const timings = selected ? taskTimings(selected) : [];
 
   return (
     <div className="space-y-4">
@@ -456,7 +475,7 @@ export default function AiMediaTasksPanel() {
         <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看媒体任务</p>
       ) : null}
       <Card>
-        <CardHeader className="space-y-3 border-b p-3 sm:px-5">
+        <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
           <div className="flex flex-wrap items-start justify-between gap-2.5">
             <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
@@ -522,34 +541,35 @@ export default function AiMediaTasksPanel() {
             ) : tasks.length || selected ? (
               selected ? (
                 <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-                  <nav aria-label="切换媒体任务" className="hidden min-w-0 divide-y rounded-pallas-md border md:block">
+                  <nav aria-label="切换媒体任务" className={taskListStyles.navigation}>
                     {tasks.map((task) => (
                       <button
                         key={task.request_id}
                         type="button"
                         aria-current={task.request_id === selected.request_id ? "true" : undefined}
-                        className="block w-full p-3 text-left text-sm hover:bg-muted aria-current:bg-muted"
+                        className={taskListStyles.navigationItem}
                         onClick={() => setSelectedId(task.request_id)}
                       >
-                        <span className="line-clamp-2 [overflow-wrap:anywhere]">
+                        <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">
                           {capabilityLabel(task.capability)} · {taskSummary(task)}
                         </span>
-                        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                          {stateMeta(task.state).label} · {task.request_id}
+                        <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <Badge size="compact" variant={stateMeta(task.state).variant}>{stateMeta(task.state).label}</Badge>
+                          <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={task.request_id}>{task.request_id}</span>
                         </span>
                       </button>
                     ))}
                   </nav>
-                  <div className="min-w-0 rounded-pallas-md border [overflow-wrap:anywhere]" role="region" aria-label="任务详情">
-                    <div className="flex items-center justify-between gap-2 border-b p-3">
+                  <div className={taskListStyles.detail} role="region" aria-label="任务详情">
+                    <div className={taskListStyles.detailHeader}>
                       <h3 className="text-sm font-medium">任务详情</h3>
                       <Button ref={backButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
                     </div>
-                    <div className="space-y-3 p-3">
+                    <div className="space-y-4 p-3 sm:p-4">
                       {detailQuery.isError ? <p role="status" className="text-xs text-muted-foreground">详情刷新失败，仍显示上次记录</p> : null}
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
-                        <Badge variant={stateMeta(selected.state).variant}>{stateMeta(selected.state).label}</Badge>
+                        <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
+                        <Badge size="compact" variant={stateMeta(selected.state).variant}>{stateMeta(selected.state).label}</Badge>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span>Bot {selected.bot_id}</span>
@@ -558,53 +578,64 @@ export default function AiMediaTasksPanel() {
                         <span>提交 {formatTime(selected.submitted_at)}</span>
                         {formatDuration(selected.duration_ms) ? <span>耗时 {formatDuration(selected.duration_ms)}</span> : null}
                       </div>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                        <span className="font-mono [overflow-wrap:anywhere]">{selected.request_id}</span>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="px-2 text-xs"
-                          icon={Copy}
-                          onClick={async () => {
-                            if (await copyTextToClipboard(selected.request_id)) setCopiedId(selected.request_id);
-                          }}
-                        >
-                          {copiedId === selected.request_id ? "已复制" : "复制 ID"}
-                        </Button>
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{selected.request_id}</span>
+                        <div className="flex flex-wrap items-center gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="px-2 text-xs"
+                            icon={Copy}
+                            onClick={async () => {
+                              if (await copyTextToClipboard(selected.request_id)) setCopiedId(selected.request_id);
+                            }}
+                          >
+                            {copiedId === selected.request_id ? "已复制" : "复制 ID"}
+                          </Button>
+                          <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
+                        </div>
                       </div>
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        {formatDuration(selected.queue_wait_ms) ? <span>排队 {formatDuration(selected.queue_wait_ms)}</span> : null}
-                        {formatDuration(selected.task_runtime_ms) ? <span>执行 {formatDuration(selected.task_runtime_ms)}</span> : null}
-                        {formatDuration(selected.callback_wait_ms) ? <span>提交至回调 {formatDuration(selected.callback_wait_ms)}</span> : null}
-                        {deliveryTiming(selected) ? <span>{deliveryTiming(selected)}</span> : null}
-                        <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
-                      </div>
+                      {timings.length ? <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+                        <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>
+                        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-pallas-md bg-[var(--foundation-inset-fill)] p-3 xl:grid-cols-4">
+                          {timings.map(({ label, value }) => <div key={label} className="min-w-0 space-y-1" role="group" aria-label={label}>
+                            <dt className="text-xs text-muted-foreground">{label}</dt>
+                            <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+                          </div>)}
+                        </dl>
+                      </section> : null}
                       {latestProgress(selected) ? <p className="text-xs text-muted-foreground">{latestProgress(selected)}</p> : null}
                       {DIAGNOSIS_STATES.has(selected.state) ? <FailureDiagnosis task={selected} detail /> : null}
-                      <section aria-label="任务阶段" className="space-y-1.5">
-                        <h4 className="text-xs font-medium text-muted-foreground">阶段</h4>
-                        <ol className="space-y-1.5 text-xs">
+                      <section aria-label="任务阶段" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+                        <h4 className="text-xs font-medium text-muted-foreground">任务阶段</h4>
+                        <ol className="text-xs">
                           {(selected.stages || []).map((stage, index) => {
                             const label = stageLabel(stage) || "未知阶段";
                             const statusLabel = stageStatusLabel(stage);
                             return (
-                              <li key={`${stage.event}-${stage.detail || ""}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
-                                <span className="font-medium">{label}</span>
-                                {statusLabel ? (
-                                  <span className={stage.status === "failed" ? "text-destructive" : "text-muted-foreground"}>
-                                    {statusLabel}
+                              <li key={`${stage.event}-${stage.detail || ""}-${index}`} className="relative grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-2 pb-2.5 last:pb-0 group">
+                                <span aria-hidden className="relative flex justify-center">
+                                  <span className="absolute top-2 bottom-[-1.125rem] w-px bg-[var(--border-strong)] group-last:hidden" />
+                                  <span className="relative mt-[0.3rem] size-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)]" />
+                                </span>
+                                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
+                                  <span className="flex flex-wrap items-baseline gap-x-2">
+                                    <span className="font-medium">{label}</span>
+                                    {statusLabel ? (
+                                      <span className={stage.status === "failed" ? "text-destructive" : "text-muted-foreground"}>{statusLabel}</span>
+                                    ) : null}
                                   </span>
-                                ) : null}
-                                <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
+                                  <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
+                                </div>
                               </li>
                             );
                           })}
                         </ol>
                       </section>
                       {detailEntriesList.length ? (
-                        <section aria-label="任务参数" className="space-y-1.5">
+                        <section aria-label="任务参数" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                           <h4 className="text-xs font-medium text-muted-foreground">参数与结果</h4>
-                          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
+                          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
                             {detailEntriesList.map((entry) => (
                               <div key={entry.key} className="contents">
                                 <dt className="text-muted-foreground">{entry.label}</dt>
@@ -618,16 +649,16 @@ export default function AiMediaTasksPanel() {
                   </div>
                 </div>
               ) : (
-                <ul className="divide-y rounded-pallas-md border">
+                <ul aria-label="媒体任务列表" className={taskListStyles.list}>
                   {tasks.map((task) => {
                     const meta = stateMeta(task.state);
                     const duration = formatDuration(task.duration_ms);
                     return (
-                      <li key={task.request_id} className="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
+                      <li key={task.request_id} className={`${taskListStyles.row} ${taskListStyles.rowWide}`}>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="font-medium">{capabilityLabel(task.capability)}</span>
-                            <span className="min-w-0 [overflow-wrap:anywhere]">{taskSummary(task)}</span>
+                            <span className="shrink-0 text-xs text-muted-foreground">{capabilityLabel(task.capability)}</span>
+                            <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{taskSummary(task)}</span>
                             <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
                           </div>
                           <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -640,7 +671,7 @@ export default function AiMediaTasksPanel() {
                           {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
                           {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}
                         </div>
-                        <div className="flex shrink-0 flex-wrap gap-1">
+                        <div className={taskListStyles.actions}>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -672,7 +703,7 @@ export default function AiMediaTasksPanel() {
                 </ul>
               )
             ) : (
-              <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+              <p className={taskListStyles.empty}>
                 {!scopeIsValid
                   ? "修正上方的 Bot QQ 或群号后可查看媒体任务"
                   : scopeMismatch || filterMismatch

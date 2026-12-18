@@ -515,3 +515,16 @@ it("clears reminder drafts and success feedback when the scope changes", async (
   expect((screen.getByLabelText("提醒内容") as HTMLTextAreaElement).value).toBe("");
   expect((screen.getByLabelText("提醒时间（本地时间）") as HTMLInputElement).value).toBe("");
 });
+
+it("shares the divider-only list and selected task detail styles", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  const list = await screen.findByRole("list", { name: "提醒任务列表" });
+  expect(list.className).toContain("divide-[var(--surface-divider)]");
+  expect(list.parentElement?.className.split(" ")).not.toContain("border");
+  await user.click(within(list).getByRole("button", { name: "查看详情：私聊提醒" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(detail.className).toContain("border-[var(--foundation-panel-edge)]");
+  expect(within(detail).getByRole("button", {name:"返回列表"}).getAttribute("data-control-size")).toBe("sm");
+  expect(within(detail).queryByRole("region", { name: "阶段耗时" })).toBeNull();
+});

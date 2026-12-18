@@ -378,11 +378,14 @@ it.each([
   mediaApi.fetchMediaTaskDetail.mockResolvedValue({ ...baseTask, request_id: "timing-1", capability: "tts", state: "failed", failure_class: "delivery_failed", details: {}, queue_wait_ms: 0, callback_wait_ms: 0, task_runtime_ms: 0, duration_ms: null, ...fields });
   renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=timing-1");
   const detail = await screen.findByRole("region", { name: "任务详情" });
-  expect(within(detail).getByText("排队 0 毫秒")).toBeTruthy();
-  expect(within(detail).getByText("执行 0 毫秒")).toBeTruthy();
-  expect(within(detail).getByText("提交至回调 0 毫秒")).toBeTruthy();
-  if (expected) expect(within(detail).getByText(expected)).toBeTruthy();
-  expect(within(detail).queryByText(new RegExp(`^${hidden} \\d`))).toBeNull();
+  expect(within(within(detail).getByRole("group", { name: "排队" })).getByText("0 毫秒")).toBeTruthy();
+  expect(within(within(detail).getByRole("group", { name: "执行" })).getByText("0 毫秒")).toBeTruthy();
+  expect(within(within(detail).getByRole("group", { name: "提交至回调" })).getByText("0 毫秒")).toBeTruthy();
+  if (expected) {
+    const [label, ...valueParts] = expected.split(" ");
+    expect(within(within(detail).getByRole("group", { name: label })).getByText(valueParts.join(" "))).toBeTruthy();
+  }
+  expect(within(detail).queryByRole("group", { name: hidden })).toBeNull();
   expect(within(detail).queryByText(/^耗时 /)).toBeNull();
 });
 
@@ -575,4 +578,19 @@ it("keeps play, image and voice summaries unchanged even with song metadata", as
   expect(screen.getByText("8 字提示词")).toBeTruthy();
   expect(screen.getByText("12 字")).toBeTruthy();
   expect(screen.queryByText("晴天 - 周杰伦")).toBeNull();
+});
+
+it("uses the shared divider-only task list and separates detail timing and stages", async () => {
+  const user = userEvent.setup();
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  const list = await screen.findByRole("list", { name: "媒体任务列表" });
+  expect(list.className).toContain("divide-[var(--surface-divider)]");
+  expect(list.className.split(" ")).not.toContain("border");
+  await user.click(within(list).getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(detail.className).toContain("border-[var(--foundation-panel-edge)]");
+  expect(within(detail).getByRole("region", { name: "阶段耗时" })).toBeTruthy();
+  expect(within(detail).getByRole("region", { name: "任务阶段" })).toBeTruthy();
+  const nav = screen.getByRole("navigation", { name: "切换媒体任务" });
+  expect(nav.querySelector('[aria-current="true"]')).toBeTruthy();
 });

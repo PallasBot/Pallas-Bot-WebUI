@@ -1,3 +1,4 @@
+import { taskListStyles } from "./taskListStyles";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ListTodo, Plus, X } from "lucide-react";
@@ -52,7 +53,7 @@ function ResearchProgress({ items }: { items: NonNullable<AgentTasksResult["rese
       {items.map(item => {
         const current = item.statuses.indexOf("pending");
         return (
-          <div key={item.task_id} className="space-y-2 rounded-pallas-md border p-3 text-xs">
+          <div key={item.task_id} className="space-y-2 rounded-pallas-md border border-[var(--foundation-panel-edge)] p-3 text-xs">
             <p className="break-words text-muted-foreground">
               Bot {item.bot_id} · {item.group_id ? `群 ${item.group_id}` : "私聊"} · 用户 {item.user_id}
             </p>
@@ -421,7 +422,7 @@ function AiRemindersPanel() {
         <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看任务</p>
       ) : null}
       <Card>
-        <CardHeader className="space-y-3 border-b p-3 sm:px-5">
+        <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
           <div className="flex flex-wrap items-start justify-between gap-2.5">
             <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
@@ -503,30 +504,30 @@ function AiRemindersPanel() {
             {filteredTasks.length ? (
               <div className={selected ? "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}>
                 {selected ? (
-                  <nav aria-label="切换任务" className="hidden min-w-0 divide-y rounded-pallas-md border md:block">
+                  <nav aria-label="切换任务" className={taskListStyles.navigation}>
                     {filteredTasks.map((task, index) => (
                       <button
                         key={String(task.task_id || index)}
                         type="button"
                         disabled={!task.task_id}
                         aria-current={task === selected ? "true" : undefined}
-                        className="block w-full p-3 text-left text-sm hover:bg-muted aria-current:bg-muted"
+                        className={taskListStyles.navigationItem}
                         onClick={() => setSelectedId(String(task.task_id))}
                       >
-                        <span className="line-clamp-2 [overflow-wrap:anywhere]">{taskPayloadSummary(task)}</span>
+                        <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{taskPayloadSummary(task)}</span>
                         <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{taskStatusLabel(task.status)} · {String(task.task_id || "无 ID")}</span>
                       </button>
                     ))}
                   </nav>
                 ) : null}
-                <div className="min-w-0 rounded-pallas-md border [overflow-wrap:anywhere]" role={selected ? "region" : undefined} aria-label={selected ? "任务详情" : undefined}>
+                <div className={selected ? taskListStyles.detail : "min-w-0 [overflow-wrap:anywhere]"} role={selected ? "region" : undefined} aria-label={selected ? "任务详情" : undefined}>
                   {selected ? (
-                    <div className="flex items-center justify-between gap-2 border-b p-3">
+                    <div className={taskListStyles.detailHeader}>
                       <h3 className="text-sm font-medium">任务详情</h3>
-                      <button ref={backButton} type="button" className="p-1 text-sm underline" onClick={() => setSelectedId("")}>返回列表</button>
+                      <Button ref={backButton} size="sm" variant="outline" onClick={() => setSelectedId("")}>返回列表</Button>
                     </div>
                   ) : null}
-              <ul className="divide-y">
+              <ul aria-label={selected ? "任务记录" : "提醒任务列表"} className={taskListStyles.list}>
                 {(selected ? [selected] : filteredTasks).map((item, index) => {
                   const status = String(item.status || "");
                   const summary = taskPayloadSummary(item);
@@ -544,7 +545,7 @@ function AiRemindersPanel() {
                   return (
                     <li
                       key={taskId || `${item.name || "task"}-${index}`}
-                      className={`flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:px-3 ${selected ? "" : "lg:flex-row lg:items-center lg:justify-between lg:gap-3"}`}
+                      className={`${taskListStyles.row} ${selected ? "px-3 sm:px-4" : taskListStyles.rowWide}`}
                     >
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
@@ -583,12 +584,12 @@ function AiRemindersPanel() {
                           </div>
                         ) : null}
                         {artifacts.length ? (
-                          <div className="mt-2 rounded-pallas-md border bg-pallas-muted/20 px-2.5 py-2 text-xs [overflow-wrap:anywhere]">
+                          <div className="mt-2 rounded-pallas-md border border-[var(--foundation-panel-edge)] bg-pallas-muted/20 px-2.5 py-2 text-xs [overflow-wrap:anywhere]">
                             {selected ? <p className="whitespace-pre-wrap">执行结果：{artifacts.join("\n\n")}</p> : <TaskDetail label="执行结果" text={artifacts.join("\n\n")} />}
                           </div>
                         ) : null}
                       </div>
-                      <div className="flex shrink-0 flex-wrap gap-1">
+                      <div className={taskListStyles.actions}>
                         {!selected && taskId ? (
                           <Button size="sm" variant="ghost" aria-label={`查看详情：${summary}`} onClick={() => setSelectedId(taskId)}>详情</Button>
                         ) : null}
@@ -596,7 +597,7 @@ function AiRemindersPanel() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             icon={Copy}
                             onClick={async () => {
                               if (await copyTextToClipboard(taskId)) setCopiedTaskId(taskId);
@@ -610,7 +611,7 @@ function AiRemindersPanel() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2"
+                            className="px-2"
                             disabled={pauseMutation.isPending || cancelMutation.isPending}
                             onClick={() => pauseMutation.mutate({ ...owner, paused: status === "pending" })}
                           >
@@ -621,7 +622,7 @@ function AiRemindersPanel() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2"
+                            className="px-2"
                             icon={X}
                             iconMotion="close"
                             disabled={cancelMutation.isPending || pauseMutation.isPending}
@@ -638,7 +639,7 @@ function AiRemindersPanel() {
                 </div>
               </div>
             ) : research.length ? null : (
-              <p className="rounded-pallas-md border border-dashed px-3 py-6 text-center text-sm text-muted-foreground">
+              <p className={taskListStyles.empty}>
                 {!scopeIsValid
                   ? "修正上方的 Bot QQ 或群号后可查看任务"
                   : scopeUnsupported || scopeMismatch

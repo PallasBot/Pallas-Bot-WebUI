@@ -41,3 +41,41 @@ it("offers no write controls for managed connections or missing endpoints",async
   await screen.findByText(/当前 Bot 不支持此设置/);
   expect(screen.queryByText("复检任务队列")).toBeNull();
 });
+
+it("shows source, endpoint metadata and independent check badges without inventing readiness", async () => {
+  api.get.mockResolvedValue(wrapped({
+    ...snap, editable: false, readonly_reason: "redis_runtime_running",
+    endpoint: {scheme:"redis",host:"localhost",port:6379,db:1,has_auth:false},
+    connection_ok: true, consumers_ok: null,
+  }));
+  mount();
+  const card = await screen.findByRole("region", {name: "任务队列 · Redis"});
+  await screen.findByText("localhost:6379");
+  expect(screen.getByText("连接地址 · REDIS")).toBeTruthy();
+  expect(card.textContent).toContain("AI 配置文件");
+  expect(screen.getByText("未配置认证")).toBeTruthy();
+  const checks = screen.getByRole("group", {name: "队列检查状态"});
+  expect(checks.textContent).toContain("连接通过");
+  expect(checks.textContent).toContain("消费者待确认");
+  expect(screen.getByText("通过").className).toContain("badge--success");
+  expect(screen.getByText("待确认").className).toContain("badge--pending");
+  expect(screen.getByText(/请先停止接单，排空任务/)).toBeTruthy();
+  expect(screen.queryByText("更换连接")).toBeNull();
+  expect(screen.getByRole("button", {name:"测试连接"}).getAttribute("data-control-size")).toBe("sm");
+  expect(api.put).not.toHaveBeenCalled();
+});
+
+it("handles absent endpoints, failed checks and source conflicts conservatively", async () => {
+  api.get.mockResolvedValue(wrapped({
+    ...snap, editable: false, endpoint:null, connection_ok:false, consumers_ok:false,
+    conflict_sources:["ai_file","environment"],
+  }));
+  mount();
+  await screen.findByText("连接配置不一致：AI .env 与 PALLAS_REDIS_URL；请在部署端统一后复检");
+  expect(screen.getByText("未确认")).toBeTruthy();
+  expect(screen.getAllByText("未通过")).toHaveLength(2);
+  expect(screen.queryByText("未配置认证")).toBeNull();
+  expect(screen.queryByText("测试连接")).toBeNull();
+  expect(screen.queryByText("更换连接")).toBeNull();
+  expect(screen.getByRole("button", {name:"复检任务队列"})).toBeTruthy();
+});

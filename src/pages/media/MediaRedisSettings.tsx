@@ -1,8 +1,12 @@
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
+import { ArrowLeftRight, Database, Plug, RefreshCw } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "@/api/http";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import ConsoleHint from "@/components/ConsoleHint";
 import { Input } from "@/components/ui/input";
 import type { components } from "@/api/generated/pallasConsoleOpenapi";
 
@@ -34,12 +38,35 @@ const reasons: Record<string, string> = {
   redis_drain_unknown: "无法确认旧库已排空，请在部署端核对后重试",
   redis_write_recheck: "写入未能确认，请重新读取设置并核对文件",
 };
-function display(value?: Endpoint|null) {
+function endpointAddress(value?: Endpoint | null) {
   if (value?.scheme === "unix") return "Unix 套接字";
-  if (!value || !["redis","rediss"].includes(value.scheme) || !value.host || !/^[a-zA-Z0-9_.:\[\]-]+$/.test(value.host)) return "未确认";
-  return [value.scheme, value.host + (value.port == null ? "" : ":" + value.port), "库 " + (value.db ?? "未知"), value.has_auth ? "已配置认证" : "未配置认证"].join(" · ");
+  if (!value || !["redis", "rediss"].includes(value.scheme) || !value.host || !/^[a-zA-Z0-9_.:\[\]-]+$/.test(value.host)) return null;
+  const host = value.host.includes(":") && !value.host.startsWith("[") ? `[${value.host}]` : value.host;
+  return `${value.scheme}://${host}${value.port == null ? "" : ":" + value.port}`;
 }
-function status(value?: boolean|null) { return value === true ? "通过" : value === false ? "未通过" : "待确认"; }
+function authLabel(value?: Endpoint | null) {
+  return value?.has_auth === true ? "已配置认证" : value?.has_auth === false ? "未配置认证" : "待确认";
+}
+function display(value?: Endpoint | null) {
+  const address = endpointAddress(value);
+  if (!address) return "未确认";
+  if (value?.scheme === "unix") return address;
+  return [address, "库 " + (value?.db ?? "未知"), authLabel(value)].join(" · ");
+}
+function CheckBadge({ label, value }: { label: string; value?: boolean | null }) {
+  return <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
+    {label}
+    <Badge size="compact" variant={value === true ? "success" : value === false ? "danger" : "pending"}>
+      {value === true ? "通过" : value === false ? "未通过" : "待确认"}
+    </Badge>
+  </span>;
+}
+function RedisField({ label, value, address }: {label: string; value: string; address?: boolean}) {
+  return <div className="min-w-0 space-y-1">
+    <dt className="text-xs text-muted-foreground">{label}</dt>
+    <dd className={`text-sm font-medium [overflow-wrap:anywhere]${address ? " font-mono" : ""}`}>{value}</dd>
+  </div>;
+}
 function code(error: unknown) { return isAxiosError(error) ? error.response?.status : undefined; }
 function safeErrorCode(error: unknown): string {
   const value = isAxiosError(error) ? error.response?.data?.detail?.code : null;
@@ -94,36 +121,59 @@ export default function MediaRedisSettings({onRecheck,rechecking}: {onRecheck:()
       if (httpCode === 409) {reset(); await query.refetch();}
     } finally {setBusy(false);}
   }
-  return <section id="media-redis" tabIndex={-1} aria-labelledby="media-redis-title" className="scroll-mt-24 space-y-3 rounded-lg border p-3">
-    <h3 id="media-redis-title" className="font-semibold">任务队列 · Redis</h3>
-    <p className="text-sm text-muted-foreground">媒体服务使用独立连接，Bot 通用 Redis 不受影响</p>
-    {query.isLoading ? <p role="status">正在读取设置…</p> : null}
-    {query.isError ? <p role="status">{[404,405].includes(code(query.error) ?? 0) ? "当前 Bot 不支持此设置；请同步升级，或在部署端手工核对 AI 的 Redis 配置" : "暂时无法读取 Redis 设置"}</p> : null}
-    {data && !query.isError ? <>
-      <div className="space-y-1 break-words text-sm"><div>来源：{sources[data.source] || "待确认"}</div><div>地址：{display(data.endpoint)}</div><div>连接：{status(data.connection_ok)}；消费者：{status(data.consumers_ok)}</div></div>
-      {data.conflict_sources?.length ? <p className="text-sm">连接配置不一致：{data.conflict_sources.map(source => sourceNames[source] ?? "部署配置").join(" 与 ")}。请在部署端统一后复检。</p>
-        : !writable ? <p className="text-sm">{reasons[data.readonly_reason ?? ""] || (data.source === "remote" ? "请在远程部署端管理连接" : data.source === "managed" ? "此连接由本机托管，不可在此更换" : data.source === "environment" ? "环境变量覆盖配置，请在部署端维护" : "当前不可更换；请在部署端检查运行状态")}</p>
-        : reasons[data.reason_code] ? <p className="text-sm">{reasons[data.reason_code]}</p> : null}
-      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {data.endpoint && !editing && data.source !== "remote" && data.endpoint.scheme !== "unix" && data.readonly_reason !== "redis_special_connection" && !data.conflict_sources?.length ? <Button variant="outline" disabled={busy} onClick={() => void operate("current")}>测试连接</Button> : null}
-        <Button variant="outline" disabled={busy || rechecking} onClick={onRecheck}>复检任务队列</Button>
-        {writable && !editing ? <Button variant="outline" disabled={busy} onClick={() => {reset(); setMessage(""); edit(true);}}>更换连接</Button> : null}
+  const showData = !!data && !query.isError;
+  const address = endpointAddress(data?.endpoint);
+  const networkAddress = address && data?.endpoint?.scheme !== "unix";
+  const guidance = data && (data.conflict_sources?.length
+    ? `连接配置不一致：${data.conflict_sources.map(source => sourceNames[source] ?? "部署配置").join(" 与 ")}；请在部署端统一后复检`
+    : !writable
+      ? reasons[data.readonly_reason ?? ""] || (data.source === "remote" ? "请在远程部署端管理连接" : data.source === "managed" ? "此连接由本机托管，不可在此更换" : data.source === "environment" ? "环境变量覆盖配置，请在部署端维护" : "当前不可更换；请在部署端检查运行状态")
+      : reasons[data.reason_code]);
+  return <Card id="media-redis" tabIndex={-1} role="region" aria-labelledby="media-redis-title" className="scroll-mt-24">
+    <CardContent className="space-y-3 p-3 sm:p-4">
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+        <div className="min-w-0 space-y-1">
+          <CardTitle id="media-redis-title" className="flex items-center gap-2">
+            <Database className="size-4 shrink-0 text-muted-foreground" aria-hidden />任务队列 · Redis
+          </CardTitle>
+          <p className="text-xs text-muted-foreground">媒体专用连接，不影响 Bot 通用 Redis</p>
+        </div>
+        {showData && <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" role="group" aria-label="队列检查状态">
+          <CheckBadge label="连接" value={data.connection_ok} />
+          <CheckBadge label="消费者" value={data.consumers_ok} />
+        </div>}
       </div>
-      {editing && writable ? <div className="space-y-2">
+      {query.isLoading ? <p role="status" className="text-sm text-muted-foreground">正在读取设置…</p> : null}
+      {query.isError ? <ConsoleHint>{[404,405].includes(code(query.error) ?? 0) ? "当前 Bot 不支持此设置；请同步升级，或在部署端手工核对 AI 的 Redis 配置" : "暂时无法读取 Redis 设置"}</ConsoleHint> : null}
+      {showData ? <>
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--surface-divider)] pt-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1fr)]">
+          <RedisField label={networkAddress ? `连接地址 · ${data.endpoint?.scheme.toUpperCase()}` : "连接地址"} value={networkAddress ? address.replace(/^rediss?:\/\//, "") : address ?? "未确认"} address />
+          <RedisField label="配置来源" value={sources[data.source] || "待确认"} />
+          <RedisField label="数据库" value={data.endpoint?.db == null ? "待确认" : String(data.endpoint.db)} />
+          <RedisField label="认证" value={authLabel(data.endpoint)} />
+        </dl>
+        {guidance && <ConsoleHint>{guidance}</ConsoleHint>}
+        <div className="flex flex-wrap items-center gap-2">
+          {data.endpoint && !editing && data.source !== "remote" && data.endpoint.scheme !== "unix" && data.readonly_reason !== "redis_special_connection" && !data.conflict_sources?.length ? <Button size="sm" icon={Plug} variant="outline" disabled={busy} onClick={() => void operate("current")}>测试连接</Button> : null}
+          <Button size="sm" icon={RefreshCw} iconMotion="spin" iconBusy={rechecking} variant="outline" disabled={busy || rechecking} onClick={onRecheck}>复检任务队列</Button>
+          {writable && !editing ? <Button size="sm" icon={ArrowLeftRight} variant="outline" disabled={busy} onClick={() => {reset(); setMessage(""); edit(true);}}>更换连接</Button> : null}
+        </div>
+      {editing && writable ? <div className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
         <label htmlFor="media-redis-url" className="text-sm">完整 Redis URL</label>
         <Input id="media-redis-url" type="password" autoComplete="off" spellCheck={false} value={url} disabled={busy} onChange={e => {setUrl(e.target.value); setTested(null); confirm(false); setMessage("");}} />
-        <p role="status" className="text-sm">{message}</p>
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button variant="outline" disabled={!url.trim() || busy} onClick={() => void operate("candidate")}>测试候选连接</Button>
-          <Button variant="outline" disabled={busy} onClick={() => {reset(); setMessage("");}}>取消</Button>
-          {testedCurrent && !confirmed ? <Button disabled={busy} onClick={() => confirm(true)}>检查保存影响</Button> : null}
+        <div role="status" className={message ? "text-xs text-muted-foreground [overflow-wrap:anywhere]" : "sr-only"}>{message}</div>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" disabled={!url.trim() || busy} onClick={() => void operate("candidate")}>测试候选连接</Button>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => {reset(); setMessage("");}}>取消</Button>
+          {testedCurrent && !confirmed ? <Button size="sm" disabled={busy} onClick={() => confirm(true)}>检查保存影响</Button> : null}
         </div>
         {testedCurrent && confirmed ? <div className="space-y-2 rounded border p-2" role="group" aria-label="确认更换 Redis">
-          <p>目标：{display(tested?.endpoint)}。仅更换 AI 媒体连接，不迁移旧队列；旧库积压需另行处理，不会自动启停服务</p>
-          <Button disabled={busy} onClick={() => void operate("save")}>确认保存</Button>
+          <p className="text-sm [overflow-wrap:anywhere]">目标：{display(tested?.endpoint)}；仅更换 AI 媒体连接，不迁移旧队列；旧库积压需另行处理，不会自动启停服务</p>
+          <Button size="sm" disabled={busy} onClick={() => void operate("save")}>确认保存</Button>
         </div> : null}
       </div> : null}
     </> : null}
-    {!editing || !writable ? <p role="status" className="text-sm">{message}</p> : null}
-  </section>;
+    {(!editing || !writable) && message ? <div role="status" className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{message}</div> : null}
+    </CardContent>
+  </Card>;
 }
