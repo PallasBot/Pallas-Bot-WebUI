@@ -131,6 +131,7 @@ export default function HelpPortalSelect({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          title={triggerText || placeholder}
           disabled={disabled}
           className={cn("h-9 w-full justify-between px-3 font-normal", className)}
         >
@@ -176,7 +177,7 @@ export default function HelpPortalSelect({
               )}
               onClick={() => commit("")}
             >
-              <span className="min-w-0 flex-1 truncate">{emptyLabel}</span>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{emptyLabel}</span>
               {!safeValue ? <Check className="size-3.5 shrink-0 text-primary" /> : null}
             </button>
           ) : null}
@@ -194,9 +195,9 @@ export default function HelpPortalSelect({
                   )}
                   onClick={() => commit(row.value)}
                 >
-                  <span className="min-w-0 flex-1 truncate">{row.label}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{row.label}</span>
                   {row.label !== row.value ? (
-                    <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
+                    <span className="min-w-0 max-w-[45%] shrink-0 font-mono text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
                       {row.value}
                     </span>
                   ) : null}
@@ -205,7 +206,7 @@ export default function HelpPortalSelect({
               );
             })
           ) : lower && allowCustom ? (
-            <p className="px-3 py-2 text-sm text-muted-foreground">无匹配项，按 Enter 使用「{draft.trim()}」</p>
+            <p className="px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">无匹配项，按 Enter 使用「{draft.trim()}」</p>
           ) : (
             <p className="px-3 py-6 text-center text-sm text-muted-foreground">暂无可选项</p>
           )}

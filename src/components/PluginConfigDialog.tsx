@@ -205,7 +205,7 @@ export default function PluginConfigDialog({
         }}
       >
         <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-3 py-2.5 sm:px-4 text-left sm:text-left">
-          <div className="plugin-config-dialog__heading-row">
+          <div className="plugin-config-dialog__heading-row console-control-row">
             <div className="plugin-config-dialog__head-text min-w-0 space-y-0.5 text-left">
               <DialogTitle data-plugin-config-title tabIndex={-1} className="break-words text-left text-base leading-tight focus:outline-none">{displayTitle}</DialogTitle>
               <DialogDescription asChild>

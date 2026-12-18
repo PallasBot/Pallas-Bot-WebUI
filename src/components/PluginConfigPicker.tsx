@@ -130,7 +130,7 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
   return (
     <Popover open={open && !disabled} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="plugin-config-dialog__switch-button shrink-0" disabled={disabled}>
+        <Button type="button" variant="outline" size="sm" className="plugin-config-dialog__switch-button shrink-0 font-normal text-[length:var(--console-control-font-size,14px)]" disabled={disabled}>
           切换插件
           <ChevronDown className="size-3.5" aria-hidden="true" />
         </Button>
@@ -182,7 +182,7 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
                   title={describeChoice(item)}
                   onClick={() => choose(item.id)}
                 >
-                  <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="sm" loading="lazy" />
+                  <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="sm" loading="lazy" verifyLocalPng />
                   <span className="min-w-0 truncate">{item.label}</span>
                 </button>
               ))}
@@ -207,7 +207,7 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(item.id)}
             >
-              <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="md" loading="lazy" />
+              <PluginIcon pluginId={item.id} iconUrl={item.iconUrl} size="md" loading="lazy" verifyLocalPng />
               <span className="min-w-0 flex-1 truncate">{item.label}</span>
               {item.id === currentId ? <Check className="size-3.5 shrink-0" aria-hidden="true" /> : null}
             </div>
