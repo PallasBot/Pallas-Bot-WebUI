@@ -56,6 +56,7 @@ jobs:
           cache: npm
 
       - name: Validate Bot compatibility manifest
+        id: compat
         run: |
           set -euo pipefail
           node <<'NODE'
@@ -74,6 +75,13 @@ jobs:
             echo "::error::Bot commit ${MIN_COMMIT} is not reachable from Pallas-Bot main"
             exit 1
           fi
+          FIRST_TAG=$(git -C .bot-compat tag --contains "$MIN_COMMIT" --sort=version:refname |
+            awk '/^v[0-9]+\.[0-9]+\.[0-9]+$/ && !found {print; found=1}')
+          {
+            echo "commit=$MIN_COMMIT"
+            echo "short=${MIN_COMMIT:0:8}"
+            echo "version=${FIRST_TAG:+$FIRST_TAG 已包含此提交。}"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Bump version and push tag（合并 PR / Actions 手动发版）
         if: >-
@@ -202,21 +210,12 @@ jobs:
               print(announce.group(1).strip())
           PY
           )
-          if [ -n "${ANNOUNCE}" ]; then
-            CHANGELOG="${ANNOUNCE}
-
-          <details>
-          <summary>提交明细</summary>
-
-          ${GIT_LOG}
-
-          </details>"
-          else
-            CHANGELOG="${GIT_LOG}"
-          fi
           {
             echo 'changelog<<EOF'
-            printf '%s\n' "${CHANGELOG}"
+            printf '%s\n' "${ANNOUNCE:-本版变更见下方提交明细。}"
+            echo EOF
+            echo 'commits<<EOF'
+            printf '%s\n' "${GIT_LOG}"
             echo EOF
           } >> "$GITHUB_OUTPUT"
 
@@ -224,31 +223,65 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
-          name: Release ${{ steps.ver.outputs.tag }}
+          name: Pallas-Bot WebUI ${{ steps.ver.outputs.tag }}
           prerelease: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.prerelease }}
           files: |
             dist.zip
             release-manifest.json
           body: |
+            > [!IMPORTANT]
+            > 请先将 Bot 更新至提交 [`${{ steps.compat.outputs.short }}`](https://github.com/PallasBot/Pallas-Bot/commit/${{ steps.compat.outputs.commit }}) 或更高版本。${{ steps.compat.outputs.version }}
+
             ## 更新内容
 
             ${{ steps.changelog.outputs.changelog }}
 
+            完整变更与修复细节见[本版 CHANGELOG](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/CHANGELOG.md)。
+
             ## 下载与安装
 
-            附件 **`release-manifest.json`** 声明本版所需的最低 Bot commit，供 Bot 自动校验兼容性；附件 **`dist.zip`** 为控制台前端静态资源（zip 根为 `dist/` 内容）。
+            推荐在控制台「更新」页检查并安装兼容版本，无需手动下载附件。
 
-            | 方式 | 说明 |
+            | 附件 | 用途 |
             | --- | --- |
-            | 自动 | Pallas-Bot 的 `pb_webui` 默认从本 Release 下载 `dist.zip`，并按 `release-manifest.json` 校验兼容性 |
-            | 固定版本 | 配置 `pallas_webui_dist_zip_tag` 固定兼容的 WebUI Release，或配置 zip 直链 |
-            | 手动 | 解压到 `data/pb_webui/public-react/` |
-            | 控制台 | 在「更新」页检查并应用 `dist.zip` |
+            | `dist.zip` | 控制台静态资源 |
+            | `release-manifest.json` | 供 Bot 自动校验版本兼容性 |
+
+            <details>
+            <summary>手动安装</summary>
+
+            下载本页的 `dist.zip`，在 Bot 根目录执行。压缩包根目录直接包含 `index.html`。
 
             ```bash
-            unzip -d data/pb_webui/public-react dist.zip
+            unzip -o dist.zip -d data/pb_webui/public-react/
             ```
 
-            访问：`http://<host>:<port>/pallas/` · 部署说明见 [WebUI 部署](https://PallasBot.github.io/Pallas-Bot-Docs/maintainer/install/webui) / [开发者文档](https://PallasBot.github.io/Pallas-Bot-Docs/developer/webui)。
+            安装后访问 `http://<host>:<port>/pallas/`。
 
-            完整历史见 [`CHANGELOG.md`](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)。
+            </details>
+
+            <details>
+            <summary>固定版本</summary>
+
+            将 `pallas_webui_dist_zip_tag` 设为 `${{ steps.ver.outputs.tag }}`，即可固定使用本版控制台。
+
+            </details>
+
+            ## 相关链接
+
+            [部署文档](https://PallasBot.github.io/Pallas-Bot-Docs/maintainer/install/webui) · [Bot 下载](https://github.com/PallasBot/Pallas-Bot/releases) · [问题反馈](https://github.com/${{ github.repository }}/issues)
+
+            <details>
+            <summary>版本信息</summary>
+
+            - WebUI：`${{ steps.gitmeta.outputs.sha }}`
+            - 所需最低 Bot 提交：`${{ steps.compat.outputs.commit }}`
+
+            </details>
+
+            <details>
+            <summary>提交明细</summary>
+
+            ${{ steps.changelog.outputs.commits }}
+
+            </details>
