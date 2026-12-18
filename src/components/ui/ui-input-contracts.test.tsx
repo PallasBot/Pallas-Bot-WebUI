@@ -54,7 +54,7 @@ describe("Input adapter", () => {
 
     const input = screen.getByRole("textbox", { name: "Merged" });
     expect(input.classList).toContain("form-field__control");
-    expect(input.classList).toContain("min-h-[var(--ui-ctrl-height,36px)]");
+    expect(input.classList).toContain("min-h-[var(--console-row-height,40px)]");
   });
 });
 
