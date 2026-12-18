@@ -29,6 +29,7 @@ import {
 import BotRestartProgressDialog from "@/components/BotRestartProgressDialog";
 import { DraftProtectionProvider } from "@/components/DraftProtection";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import PageRouteErrorBoundary from "@/components/PageRouteErrorBoundary";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
 import StatusTone from "@/components/StatusTone";
 import { Badge } from "@/components/ui/badge";
@@ -961,9 +962,11 @@ export default function AppShell() {
           <DraftProtectionProvider>
             {/* Show the new route’s loading state rather than the old page under the new URL.
                 Query-only changes preserve in-page editors and selected tabs. */}
-            <Suspense key={location.pathname} fallback={<ConsolePageSkeleton panels={3} />}>
-              <Outlet />
-            </Suspense>
+            <PageRouteErrorBoundary>
+              <Suspense key={location.pathname} fallback={<ConsolePageSkeleton panels={3} />}>
+                <Outlet />
+              </Suspense>
+            </PageRouteErrorBoundary>
           </DraftProtectionProvider>
         </div>
       </div>

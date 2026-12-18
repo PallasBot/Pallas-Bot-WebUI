@@ -1,6 +1,7 @@
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from "react-router-dom";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import RouteRecoveryPage from "@/components/RouteRecoveryPage";
 import ConsoleSetupGuard from "@/components/ConsoleSetupGuard";
 import LoginPage from "@/pages/LoginPage";
 import { commonConfigLegacyRedirectPath } from "@/utils/commonConfigRedirects";
@@ -148,7 +149,7 @@ export default function App() {
           <Route path="wizard" element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />
           <Route path="*" element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />
         </Route>
-        <Route path="*" element={<Navigate to="/" replace />} />
+        <Route path="*" element={<RouteRecoveryPage kind="not-found" />} />
       </Route>
     </Routes>
   );

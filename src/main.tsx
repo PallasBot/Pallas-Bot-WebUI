@@ -21,6 +21,7 @@ import "./styles/console/control-foundation.css";
 import "./styles/console/surface-foundation.css";
 import "./styles/console/motion.css";
 import App from "./App";
+import RouteRecoveryPage from "./components/RouteRecoveryPage";
 import { applyShellTheme, installSystemThemeWatcher } from "./theme/applyShellTheme";
 
 applyShellTheme();
@@ -37,7 +38,7 @@ const queryClient = new QueryClient({
 });
 
 const router = createBrowserRouter(
-  [{ path: "*", element: <App /> }],
+  [{ path: "*", element: <App />, errorElement: <RouteRecoveryPage standalone /> }],
   { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/pallas" },
 );
 
