@@ -2,7 +2,7 @@
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import AiToolsWorkspace from "./AiToolsWorkspace";
 
@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({ fetchCommonConfig: vi.fn(), putCommonConfig: vi.
 vi.mock("@/api/console", () => api);
 vi.mock("@/hooks/useBotFavorites", () => ({ useBotFavorites: () => ({ favorites: new Set(), toggleFavorite: vi.fn() }) }));
 vi.mock("@/components/ai/LlmToolsTable", () => ({
-  default: () => <p>目录</p>,
+  default: ({ onManageMcp }: { onManageMcp?: () => void }) => <button onClick={onManageMcp}>管理 MCP 服务器</button>,
   IntentPreviewBox: () => <p>预览</p>,
 }));
 vi.mock("@/components/ai/McpServersCard", () => ({ default: () => <p>MCP</p> }));
@@ -44,4 +44,25 @@ it("retains the same policy draft during a tab change and only writes the change
   expect(api.putCommonConfig).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledExactlyOnceWith("llm", { policy: true }));
+});
+
+
+it.each([true, false])("opens MCP management from directory and preserves route scope (embedded=%s)", async (embeddedNav) => {
+  function Location() { const location = useLocation(); return <output aria-label="位置">{location.search}</output>; }
+  const user = userEvent.setup();
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/ai/config/tools?tab=catalog&bot=123&group=456"]}>
+    <Location /><AiToolsWorkspace loading={false} error={null} data={{ items: [] } as never} embeddedNav={embeddedNav} />
+  </MemoryRouter></QueryClientProvider>);
+  await user.click(screen.getByRole("button", { name: "管理 MCP 服务器" }));
+  expect(await screen.findByText("MCP", { exact: true })).not.toBeNull();
+  const params = new URLSearchParams(screen.getByLabelText("位置").textContent ?? "");
+  expect(params.get("bot")).toBe("123");
+  expect(params.get("group")).toBe("456");
+  if (embeddedNav) {
+    expect(params.get("panel")).toBe("mcp");
+    expect(params.has("tab")).toBe(false);
+  } else {
+    expect(screen.getByRole("tab", { name: "MCP 服务器" }).getAttribute("aria-selected")).toBe("true");
+  }
 });

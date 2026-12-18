@@ -84,3 +84,18 @@ it("keeps the draft when saving fails and confirms before discarding", async () 
   await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "放弃草稿" }));
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
+
+
+it("leads an empty MCP source to management without changing any tool", async () => {
+  const manage = vi.fn();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={queryClient}><LlmToolsTable items={items} onManageMcp={manage} /></QueryClientProvider>);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("tab", { name: "MCP" }));
+  expect(screen.getByText("该来源暂无工具")).not.toBeNull();
+  await user.click(screen.getByRole("button", { name: "管理 MCP 服务器" }));
+  expect(manage).toHaveBeenCalledOnce();
+  expect(api.patch).not.toHaveBeenCalled();
+  await user.type(screen.getByRole("searchbox", { name: "搜索工具" }), "无匹配");
+  expect(screen.queryByRole("button", { name: "管理 MCP 服务器" })).toBeNull();
+});

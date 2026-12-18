@@ -19,7 +19,7 @@ export default function AiToolsWorkspace({ data, loading, error, embeddedNav = f
   embeddedNav?: boolean;
   onSaveState?: AiConfigSaveStateHandler;
 }) {
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const requested = params.get("tab") ?? params.get("panel");
   const initialTab: SectionKey = aiToolPanel(requested);
   const [tab, setTab] = useState<SectionKey>(initialTab);
@@ -37,6 +37,20 @@ export default function AiToolsWorkspace({ data, loading, error, embeddedNav = f
   useLayoutEffect(() => () => onSaveState?.(null), [onSaveState]);
   const [visitedSearch, setVisitedSearch] = useState(initialTab === "search");
   const policy = data?.policy;
+  const manageMcp = useCallback(() => {
+    setHasOpenedMcp(true);
+    if (embeddedNav) {
+      // The parent navigation reads panel from the URL and preserves workspace scope.
+      setParams(previous => {
+        const next = new URLSearchParams(previous);
+        next.delete("tab");
+        next.set("panel", "mcp");
+        return next;
+      });
+    } else {
+      setTab("mcp");
+    }
+  }, [embeddedNav, setParams]);
 
   useEffect(() => {
     if (!embeddedNav && !SECTIONS.some(section => section.key === requested)) return;
@@ -48,8 +62,8 @@ export default function AiToolsWorkspace({ data, loading, error, embeddedNav = f
 
   const panels = <>
       <ToolPanel embedded={embeddedNav} active={visibleTab} value="catalog" label="工具目录">
-        <StateBlock loading={loading} error={error} empty={!data?.items?.length} emptyText="暂无已注册的工具">
-          <LlmToolsTable items={data?.items ?? []} />
+        <StateBlock loading={loading} error={error} empty={!data} emptyText="暂无已注册的工具">
+          <LlmToolsTable items={data?.items ?? []} onManageMcp={manageMcp} />
         </StateBlock>
       </ToolPanel>
       <ToolPanel embedded={embeddedNav} active={visibleTab} value="mcp" label="MCP 服务器" keepMounted>

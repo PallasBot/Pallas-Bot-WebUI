@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { ChevronRight, Eye, RotateCcw, Save, Wrench } from "lucide-react";
+import { ChevronRight, Eye, RotateCcw, Save, Server, Wrench } from "lucide-react";
 import { patchLlmToolOverride, previewLlmToolIntent } from "@/api/console";
 import type { LlmToolCatalogItem, LlmToolOverridePatch } from "@/api/pallasTypes";
 import SegTabs from "@/components/SegTabs";
@@ -321,7 +321,8 @@ function ToolDetailDialog({ row, onClose, onSaved, onRestoreFocus }: {
   );
 }
 
-export default function LlmToolsTable({ items }: {
+export default function LlmToolsTable({ items, onManageMcp }: {
+  onManageMcp?: () => void;
   items: Array<Record<string, unknown> | LlmToolCatalogItem>;
 }) {
   const queryClient = useQueryClient();
@@ -353,7 +354,13 @@ export default function LlmToolsTable({ items }: {
         <span className="tabular-nums">共 {rows.length} 个工具 · {eligibleCount} 个符合当前配置</span>
       </div>
       {!rows.length ? (
-        <p className="rounded-pallas-md border p-4 text-center text-sm text-muted-foreground">{term ? "没有匹配的工具" : "该来源暂无工具"}</p>
+        <div className="space-y-2 rounded-pallas-md border border-[var(--foundation-panel-edge)] p-4 text-center text-sm text-muted-foreground">
+          <p>{term ? "没有匹配的工具" : allRows.length ? "该来源暂无工具" : "暂无已注册的工具"}</p>
+          {onManageMcp && !term && (source === "mcp" || (source === "all" && !allRows.length)) && <>
+            <p className="text-xs">在 MCP 服务器中添加外部工具源或检查注册状态</p>
+            <Button type="button" variant="outline" icon={Server} onClick={onManageMcp}>管理 MCP 服务器</Button>
+          </>}
+        </div>
       ) : (
         <ul aria-label="工具列表" className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)]">
           {rows.map((row) => (
