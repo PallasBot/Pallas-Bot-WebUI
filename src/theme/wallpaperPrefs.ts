@@ -38,8 +38,8 @@ export function normalizeWallpaper(value: unknown): WallpaperPrefs {
     image: isWallpaperData(input.image) ? input.image : "",
     preset: input.preset === "ice" || input.preset === "slate" || input.preset === "night" ? input.preset : "none",
     fit: input.fit === "contain" ? "contain" : "cover",
-    blur: clamp(input.blur, 0, 24, WALLPAPER_DEFAULTS.blur),
-    scrim: clamp(input.scrim, 75, 95, WALLPAPER_DEFAULTS.scrim),
+    blur: clamp(input.blur, 0, 48, WALLPAPER_DEFAULTS.blur),
+    scrim: clamp(input.scrim, 0, 100, WALLPAPER_DEFAULTS.scrim),
   };
 }
 

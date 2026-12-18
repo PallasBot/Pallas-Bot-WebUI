@@ -461,6 +461,14 @@ html[data-theme="light"][data-accent="violet"] {
   --shell-title-gradient: linear-gradient(135deg, #0f172a 0%, #6d28d9 55%, #7c3aed 100%);
 }
 
+html[data-accent="custom"],
+html[data-theme="light"][data-accent="custom"] {
+  --accent: var(--custom-accent);
+  --accent-soft: color-mix(in srgb, var(--accent) 14%, transparent);
+  --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+  --shell-title-gradient: linear-gradient(135deg, var(--text), var(--accent));
+}
+
 /* 行内 code：与中文混排的变量名/路径/命令片段，用无衬线避免系统等宽偏细发虚 */
 code {
   font-family: var(--font-sans);

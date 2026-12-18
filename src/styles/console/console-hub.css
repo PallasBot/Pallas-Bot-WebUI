@@ -2328,7 +2328,23 @@ html[data-layout="hub"][data-radius="round"] code:not(pre code):not(.pre-block c
 
 .prefs-setting-card__head-action {
   flex: 0 0 auto;
-  padding-top: 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+#console-appearance .prefs-setting-card__hd {
+  align-items: center;
+}
+
+.prefs-sync-retry {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 10px;
+}
+
+.prefs-sync-notice {
+  margin: 0 0 10px;
 }
 
 .prefs-setting-card__title.panel__title {
@@ -2357,19 +2373,6 @@ html[data-layout="hub"][data-radius="round"] code:not(pre code):not(.pre-block c
   padding: 14px 18px 18px;
 }
 
-.prefs-page__section {
-  display: grid;
-  gap: 10px;
-}
-
-.prefs-page__scope h2 {
-  margin: 0;
-  color: var(--text);
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.prefs-page__scope p,
 .prefs-appearance__hint {
   margin: 3px 0 0;
   color: var(--text-muted);
@@ -2543,10 +2546,9 @@ html[data-surface="glass"] .prefs-scheme-card {
 .prefs-appearance-preview__stage {
   display: grid;
   min-width: 0;
-  min-height: 160px;
   align-items: center;
   margin-top: 6px;
-  padding: clamp(9px, 2vw, 20px);
+  padding: 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-deep);
@@ -2932,9 +2934,9 @@ html[data-surface="glass"][data-theme] .prefs-accent-swatch--on {
 }
 
 .prefs-accent-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .prefs-accent-swatch {
@@ -2942,8 +2944,9 @@ html[data-surface="glass"][data-theme] .prefs-accent-swatch--on {
   flex-direction: column;
   align-items: center;
   gap: 6px;
-  min-width: 56px;
-  padding: 8px 10px 7px;
+  min-width: 0;
+  width: 100%;
+  padding: 5px 5px 8px;
   border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
   border-radius: var(--radius-control, 10px);
   background: var(--bg-elev, var(--bg-card));
@@ -2965,8 +2968,8 @@ html[data-theme="light"] .prefs-accent-swatch {
 }
 
 .prefs-accent-swatch__dot {
-  width: 32px;
-  height: 32px;
+  width: 100%;
+  height: 42px;
   border-radius: var(--radius-sm, 8px);
   border: 2px solid color-mix(in srgb, var(--border) 70%, transparent);
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.06);
@@ -2974,6 +2977,11 @@ html[data-theme="light"] .prefs-accent-swatch {
     transform 0.12s var(--ease),
     border-color 0.12s var(--ease),
     box-shadow 0.12s var(--ease);
+}
+
+.prefs-accent-swatch:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .prefs-accent-swatch:hover .prefs-accent-swatch__dot {
@@ -3106,15 +3114,10 @@ html[data-theme="light"] .prefs-accent-swatch--on {
   }
 
   .prefs-accent-row {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 8px;
   }
-
-  .prefs-accent-swatch {
-    min-width: 0;
-    flex: 1 1 calc(33.33% - 8px);
-    max-width: calc(33.33% - 6px);
-    padding: 7px 6px 6px;
-  }
+  .prefs-accent-swatch:last-child { grid-column: span 2; }
 
   .prefs-setting-card__hd {
     padding: 14px 14px 0;
@@ -3722,7 +3725,9 @@ html[data-theme="dark"][data-ui-preset="shadcn"][data-accent="indigo"],
 html[data-theme="dark"][data-ui-preset="shadcn"][data-accent="emerald"],
 html[data-theme="dark"][data-ui-preset="shadcn"][data-accent="rose"],
 html[data-theme="dark"][data-ui-preset="shadcn"][data-accent="amber"],
-html[data-theme="dark"][data-ui-preset="shadcn"][data-accent="violet"] {
+html[data-theme="dark"][data-ui-preset="shadcn"][data-accent="violet"],
+html[data-ui-preset="shadcn"][data-accent="custom"],
+html[data-theme="light"][data-ui-preset="shadcn"][data-accent="custom"] {
   --accent: var(--foreground);
   --accent-contrast: var(--background);
   --accent-soft: color-mix(in srgb, var(--foreground) 12%, transparent);
@@ -4702,31 +4707,6 @@ html[data-surface="glass"] .shell__workspace-action:hover { background: color-mi
   }
 }
 
-@media (min-width: 341px) and (max-width: 560px) {
-  .prefs-accent-row {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 5px;
-  }
-  .prefs-accent-swatch {
-    width: 100%;
-    max-width: none;
-    min-width: 0;
-    min-height: 44px;
-    gap: 3px;
-    padding: 5px 2px;
-  }
-  .prefs-accent-swatch__dot {
-    width: 22px;
-    height: 22px;
-  }
-  .prefs-accent-swatch__label {
-    font-size: 10.5px;
-    white-space: nowrap;
-  }
-}
-
-
 /* Fixed statistics row: date card uses intrinsic width; the category switch stays separate. */
 .ai-observation-filter-row > .chrome-tools {
   width: fit-content;
@@ -4747,3 +4727,7 @@ html[data-surface="glass"] .shell__workspace-action:hover { background: color-mi
   position: relative;
   z-index: 1;
 }
+
+.prefs-custom-accent { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.prefs-custom-accent input[type="color"] { width: 36px; height: 36px; padding: 3px; cursor: pointer; }
+.prefs-custom-accent input[type="text"] { min-width: 0; width: 108px; height: 36px; }

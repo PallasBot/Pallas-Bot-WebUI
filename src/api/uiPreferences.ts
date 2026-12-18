@@ -1,5 +1,6 @@
 import { http } from "@/api/http";
 import { PREFS_DEFAULTS, type PrefsSlice } from "@/theme/applyShellTheme";
+import { DEFAULT_CUSTOM_ACCENT, normalizeCustomAccent } from "@/theme/customAccent";
 import { WALLPAPER_DEFAULTS, type WallpaperStyle } from "@/theme/wallpaperPrefs";
 
 export type WallpaperImageInfo = { revision: string; mime: string; size: number };
@@ -7,6 +8,7 @@ export type UiPreferences = {
   initialized: boolean;
   revision: string | null;
   prefs: PrefsSlice;
+  customAccentSupported?: boolean;
   wallpaper: WallpaperStyle & { image: WallpaperImageInfo | null };
 };
 export type UiPreferencesPatch = { prefs?: Partial<PrefsSlice>; wallpaper?: Partial<WallpaperStyle> };
@@ -14,7 +16,7 @@ type Envelope = { ok: true; data: UiPreferences };
 function unpack(data: Envelope): UiPreferences {
   const validFields = (obj: unknown, defaults: Record<string, unknown>): boolean =>
     !!obj && typeof obj === "object" && Object.entries(defaults).every(([key, value]) => {
-      if (key === "image") return true;
+      if (key === "image" || key === "customAccent") return true;
       const field = (obj as Record<string, unknown>)[key];
       return typeof field === typeof value && (typeof value !== "number" || Number.isFinite(field));
     });
@@ -28,7 +30,13 @@ function unpack(data: Envelope): UiPreferences {
       !Number.isFinite(row.wallpaper.image.size) || row.wallpaper.image.size <= 0))) {
     throw new Error("Bot 偏好响应无效");
   }
-  return data.data;
+  const customAccentSupported = Object.prototype.hasOwnProperty.call(row.prefs, "customAccent");
+  const customAccent = normalizeCustomAccent(row.prefs.customAccent);
+  if (customAccentSupported && !customAccent) throw new Error("Bot 自定义强调色无效");
+  return {
+    ...row, customAccentSupported,
+    prefs: { ...row.prefs, customAccent: customAccent ?? DEFAULT_CUSTOM_ACCENT },
+  };
 }
 
 export async function fetchUiPreferences(signal?: AbortSignal): Promise<UiPreferences> {

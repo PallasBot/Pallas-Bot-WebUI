@@ -18,8 +18,16 @@ it("renders no background until enabled and removes it live when reset", () => {
   expect(view.container.querySelector(".console-wallpaper img")?.getAttribute("src")).toBe(png);
   fireEvent.click(screen.getByRole("button", {name:"完整显示"}));
   expect(parseWallpaperSnapshot(readWallpaperSnapshot()).fit).toBe("contain");
+  fireEvent.change(screen.getByRole("slider", {name:/图片模糊/}), {target:{value:"48"}});
+  expect(parseWallpaperSnapshot(readWallpaperSnapshot()).blur).toBe(48);
+  expect(view.container.querySelector<HTMLImageElement>(".console-wallpaper img")?.style.filter).toBe("blur(48px)");
   fireEvent.change(screen.getByRole("slider", {name:/主题遮罩/}), {target:{value:"91"}});
   expect(parseWallpaperSnapshot(readWallpaperSnapshot()).scrim).toBe(91);
+  fireEvent.change(screen.getByRole("slider", {name:/主题遮罩/}), {target:{value:"0"}});
+  expect(parseWallpaperSnapshot(readWallpaperSnapshot()).scrim).toBe(0);
+  expect((view.container.querySelector(".console-wallpaper") as HTMLElement).style.getPropertyValue("--wallpaper-scrim")).toBe("0%");
+  fireEvent.change(screen.getByRole("slider", {name:/主题遮罩/}), {target:{value:"100"}});
+  expect(parseWallpaperSnapshot(readWallpaperSnapshot()).scrim).toBe(100);
   fireEvent.click(screen.getByRole("button", {name:"清除背景"}));
   expect(view.container.querySelector(".console-wallpaper")).toBeNull();
 });

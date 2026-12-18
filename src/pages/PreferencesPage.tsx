@@ -13,6 +13,8 @@ import PrefsFontStatus from "@/components/PrefsFontStatus";
 import PrefsSettingCard from "@/components/PrefsSettingCard";
 import WallpaperSettings from "@/components/WallpaperSettings";
 import { Button } from "@/components/ui/button";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { Switch } from "@/components/ui/switch";
 import { ACCENT_PRESET_OPTIONS } from "@/config/accentPresets";
 import { cn } from "@/lib/utils";
@@ -20,12 +22,14 @@ import { useUiPreferencesSync } from "@/hooks/useUiPreferencesSync";
 import { retryUiPreferences } from "@/theme/uiPreferencesSync";
 import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import { PREFS_DEFAULTS, readPrefs, subscribePrefs, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
+import { normalizeCustomAccent } from "@/theme/customAccent";
 import { APPEARANCE_SCHEMES, activeAppearanceScheme } from "@/theme/appearanceSchemes";
 
 const APPEARANCE_DEFAULTS = {
   theme: PREFS_DEFAULTS.theme,
   uiPreset: PREFS_DEFAULTS.uiPreset,
   accentPreset: PREFS_DEFAULTS.accentPreset,
+  customAccent: PREFS_DEFAULTS.customAccent,
   surfaceStyle: PREFS_DEFAULTS.surfaceStyle,
   motionPreference: PREFS_DEFAULTS.motionPreference,
   radius: PREFS_DEFAULTS.radius,
@@ -82,13 +86,37 @@ function PrefsRange({ id, label, value, min, max, step = 1, unit, onChange }: {
   );
 }
 
+function PreferenceSyncBadge({ sync }: { sync: ReturnType<typeof useUiPreferencesSync> }) {
+  const scope = "同一 Bot 的客户端共享偏好";
+  const issue = sync.error || sync.imageError;
+  const status: { label: string; variant: BadgeProps["variant"]; detail: string } = issue
+    ? { label: "同步失败", variant: "danger", detail: issue }
+    : sync.mode === "legacy"
+      ? { label: "仅本机", variant: "secondary", detail: "旧版 Bot 不支持同步，仅此浏览器生效" }
+      : sync.mode === "checking"
+        ? { label: "连接中", variant: "pending", detail: scope }
+        : sync.busy
+          ? { label: "同步中", variant: "pending", detail: scope }
+          : sync.notice
+            ? { label: "同步冲突", variant: "warn", detail: sync.notice }
+            : sync.mode === "server"
+              ? { label: "已同步", variant: "success", detail: scope }
+              : { label: "未同步", variant: "muted", detail: scope };
+  return <Badge size="compact" variant={status.variant}
+    role="status" title={status.detail} aria-label={`${status.label}：${status.detail}`}>{status.label}</Badge>;
+}
+
 export default function PreferencesPage() {
   const location = useLocation();
   const qc = useQueryClient();
   const [prefs, setPrefs] = useState(readPrefs);
   const sync = useUiPreferencesSync();
+  const customEnabled = sync.mode === "legacy" || (sync.mode === "server" && sync.customAccentSupported);
+  const legacyRanges = sync.mode === "server" && !sync.customAccentSupported;
+  const [customDraft, setCustomDraft] = useState(prefs.customAccent);
+  useEffect(() => setCustomDraft(prefs.customAccent), [prefs.customAccent]);
+  const normalizedDraft = normalizeCustomAccent(customDraft);
   const [appearanceFeedback, setAppearanceFeedback] = useState("");
-  const [localError, setLocalError] = useState("");
   const [pwd, setPwd] = useState("");
   const [pwd2, setPwd2] = useState("");
   const [pwdErr, setPwdErr] = useState("");
@@ -120,7 +148,7 @@ export default function PreferencesPage() {
     const saved = (Object.keys(patch) as Array<keyof PrefsSlice>).every((key) => expected[key] === next[key]);
     setPrefs(next);
     setAppearanceFeedback("");
-    setLocalError(saved ? "" : "偏好更新失败，请重试");
+    if (!saved) pushConsoleToast("偏好更新失败，请重试", "err");
     return saved;
   }
 
@@ -160,7 +188,7 @@ export default function PreferencesPage() {
 
   return (
     <div className="console-hub-page prefs-page page-viewport">
-      <PageMasthead title="偏好与密钥" description="控制台偏好与密钥" />
+      <PageMasthead title="偏好与密钥" />
 
       <div className="page-viewport__body">
       {setupKnown && setupQ.data?.requires_setup ? (
@@ -170,23 +198,19 @@ export default function PreferencesPage() {
         </div>
       ) : null}
 
-      <section className="prefs-page__section" aria-labelledby="prefs-browser-heading">
-        <div className="prefs-page__scope">
-          <h2 id="prefs-browser-heading">控制台偏好</h2>
-          <p>{sync.mode === "legacy" ? "当前 Bot 版本不支持同步，仅此浏览器生效" : "同一 Bot 所有客户端共享外观与偏好"}</p>
-        </div>
-        {sync.mode !== "legacy" && (sync.mode === "checking" || sync.busy) ? <p className="muted" role="status">正在同步偏好…</p> : null}
-        {sync.mode === "server" && !sync.busy && !sync.error && !sync.imageError && !sync.notice ? <p className="muted" role="status">已与服务器同步</p> : null}
-        {sync.error || sync.imageError ? <div className="alert alert--err" role="alert">{sync.error || sync.imageError} <Button size="sm" variant="outline" onClick={retryUiPreferences}>重试</Button></div> : null}
-        {sync.notice ? <p className="alert alert--warn" role="status">{sync.notice}</p> : null}
-        {localError ? <p className="alert alert--err" role="alert">{localError}</p> : null}
-        <div className="prefs-page__grid">
-          <PrefsSettingCard title="外观" wide headerAction={
-            <Button type="button" size="sm" variant="outline" icon={RotateCcw} aria-disabled={!appearanceChanged}
-              onClick={() => { if (appearanceChanged && patchPrefs(APPEARANCE_DEFAULTS)) setAppearanceFeedback(sync.mode === "legacy" ? "已恢复默认外观" : "已应用默认外观"); }}>
-              恢复默认外观
+      <div className="prefs-page__grid">
+          <PrefsSettingCard title="外观" wide cardId="console-appearance" headerAction={<>
+            <PreferenceSyncBadge sync={sync} />
+            <Button type="button" size="sm" variant="outline" icon={RotateCcw} aria-label="恢复默认外观" aria-disabled={!appearanceChanged}
+              onClick={() => { if (appearanceChanged && patchPrefs(customEnabled ? APPEARANCE_DEFAULTS : Object.fromEntries(Object.entries(APPEARANCE_DEFAULTS).filter(([key]) => key !== "customAccent")))) setAppearanceFeedback(sync.mode === "legacy" ? "已恢复默认外观" : "已应用默认外观"); }}>
+              恢复默认
             </Button>
-          }>
+          </>}>
+            {sync.error || sync.imageError ? (
+              <div className="prefs-sync-retry">
+                <Button type="button" size="sm" variant="outline" title={sync.error || sync.imageError} disabled={sync.busy} onClick={retryUiPreferences}>重试同步</Button>
+              </div>
+            ) : sync.notice ? <p className="muted prefs-sync-notice">冲突项未覆盖，请重新调整</p> : null}
             <div className="prefs-appearance">
               <div className="prefs-appearance__controls">
                 <PrefsChoice label="主题" options={[["light", "浅色"], ["dark", "深色"], ["system", "跟随系统"]] as const}
@@ -200,19 +224,38 @@ export default function PreferencesPage() {
                 <fieldset className="prefs-appearance__field">
                   <legend className="prefs-appearance__label">强调色</legend>
                   <p className="muted prefs-appearance__hint">
-                    {prefs.uiPreset === "shadcn" ? "会保留所选颜色，切换到彩色后生效" : "用于主要按钮、链接和选中状态"}
+                    {prefs.uiPreset === "shadcn" ? "彩色模式生效，所选颜色会保留" : "用于主要按钮、链接和选中状态"}
                   </p>
                   <div className="prefs-accent-row">
                     {ACCENT_PRESET_OPTIONS.map((opt) => (
                       <button key={opt.id} type="button"
                         className={cn("prefs-accent-swatch", prefs.accentPreset === opt.id && "prefs-accent-swatch--on")}
                         aria-label={opt.label} aria-pressed={prefs.accentPreset === opt.id}
-                        onClick={() => { if (prefs.accentPreset !== opt.id) patchPrefs({ accentPreset: opt.id }); }}>
+                        onClick={() => { if (prefs.accentPreset !== opt.id) patchPrefs(customEnabled ? { accentPreset: opt.id, customAccent: prefs.customAccent } : { accentPreset: opt.id }); }}>
                         <span className="prefs-accent-swatch__dot" style={{ background: opt.swatch }} aria-hidden />
                         <span className="prefs-accent-swatch__label">{opt.label}</span>
                       </button>
                     ))}
+                    <button type="button" className={cn("prefs-accent-swatch", prefs.accentPreset === "custom" && "prefs-accent-swatch--on")}
+                      disabled={!customEnabled} aria-label="自定义强调色" aria-pressed={prefs.accentPreset === "custom"}
+                      onClick={() => patchPrefs({ accentPreset: "custom", customAccent: prefs.customAccent })}>
+                      <span className="prefs-accent-swatch__dot" style={{ background: prefs.customAccent }} aria-hidden />
+                      <span className="prefs-accent-swatch__label">自定义</span>
+                    </button>
                   </div>
+                  {prefs.accentPreset === "custom" && customEnabled ? (
+                    <form className="prefs-custom-accent" onSubmit={(event) => {
+                      event.preventDefault();
+                      if (normalizedDraft) patchPrefs({ accentPreset: "custom", customAccent: normalizedDraft });
+                    }}>
+                      <input type="color" aria-label="选择强调色" className="inp" value={prefs.customAccent}
+                        onChange={(event) => { const value = normalizeCustomAccent(event.currentTarget.value); if (value) patchPrefs({ accentPreset: "custom", customAccent: value }); }} />
+                      <input type="text" className="inp" aria-label="HEX 颜色" maxLength={7} spellCheck={false} autoCapitalize="off" value={customDraft}
+                        aria-invalid={!normalizedDraft} onChange={(event) => setCustomDraft(event.currentTarget.value)} />
+                      <Button type="submit" size="sm" variant="outline" disabled={!normalizedDraft || normalizedDraft === prefs.customAccent}>应用</Button>
+                    </form>
+                  ) : null}
+                  {sync.mode === "server" && !sync.customAccentSupported ? <p className="muted prefs-appearance__hint">升级 Bot 后支持自定义强调色与完整调节范围</p> : null}
                 </fieldset>
                 <PrefsFontStatus />
               </div>
@@ -237,12 +280,12 @@ export default function PreferencesPage() {
                       );
                     })}
                   </div>
-                  <p className="muted prefs-appearance__hint">只切换主题、面板风格与侧栏，不改动背景或其他偏好</p>
+                  <p className="muted prefs-appearance__hint">仅切换主题、面板与侧栏，不改动背景或其他偏好</p>
                 </div>
                 <PrefsAppearancePreview glass={prefs.surfaceStyle === "glass"} />
                 <PrefsChoice label="组件动效" options={[["off", "关闭"], ["gentle", "轻柔"], ["standard", "标准"]] as const}
                   value={prefs.motionPreference} onChange={(motionPreference) => patchPrefs({ motionPreference })} />
-                <p className="muted prefs-appearance__hint">系统减少动态效果开启时，始终关闭动效</p>
+                <p className="muted prefs-appearance__hint">跟随系统减少动态效果</p>
               </div>
             </div>
             <details className="prefs-appearance__advanced">
@@ -251,16 +294,17 @@ export default function PreferencesPage() {
                 <div>
                   <PrefsChoice label="圆角预设" options={[["tight", "紧凑"], ["default", "默认"], ["round", "更圆"]] as const}
                     value={prefs.radius} allowReselect onChange={(radius) => patchPrefs({ radius })} />
-                  <PrefsRange id="prefs-control-radius" label="控件圆角" value={prefs.controlRadius} min={4} max={20} unit="px"
+                  <PrefsRange id="prefs-control-radius" label="控件圆角" value={prefs.controlRadius} min={legacyRanges ? 4 : 0} max={legacyRanges ? 20 : 24} unit="px"
                     onChange={(controlRadius) => patchPrefs({ controlRadius })} />
                 </div>
-                <PrefsRange id="prefs-shadow-intensity" label="卡片阴影（0% 为关闭）" value={Math.round(prefs.shadowIntensity * 100)} min={0} max={180} step={5} unit="%"
+                <PrefsRange id="prefs-shadow-intensity" label="卡片阴影（0% 为关闭）" value={Math.round(prefs.shadowIntensity * 100)} min={0} max={legacyRanges ? 180 : 250} step={5} unit="%"
                   onChange={(value) => patchPrefs({ shadowIntensity: value / 100 })} />
                 {prefs.surfaceStyle === "glass" ? <>
-                  <PrefsRange id="prefs-glass-blur" label="背景模糊" value={prefs.glassBlur} min={8} max={40} unit="px"
+                  <PrefsRange id="prefs-glass-blur" label="背景模糊" value={prefs.glassBlur} min={legacyRanges ? 8 : 0} max={legacyRanges ? 40 : 60} unit="px"
                     onChange={(glassBlur) => patchPrefs({ glassBlur })} />
-                  <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={8} max={88} unit="%"
+                  <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={legacyRanges ? 8 : 0} max={legacyRanges ? 88 : 100} unit="%"
                     onChange={(value) => patchPrefs({ cardGlassOpacity: value / 100 })} />
+                  <p className="muted prefs-appearance__hint">透明度过高可能影响文字清晰度</p>
                 </> : null}
               </div>
             </details>
@@ -285,7 +329,7 @@ export default function PreferencesPage() {
               <PrefsChoice label="桌面工作区切换" options={[["tabs", "标签"], ["dropdown", "下拉"], ["bottom", "底部按钮"]] as const}
                 value={prefs.workspaceSwitchMode} onChange={(workspaceSwitchMode) => patchPrefs({ workspaceSwitchMode })} />
             </div>
-            <p className="muted prefs-appearance__hint">手机保留抽屉式导航</p>
+            <p className="muted prefs-appearance__hint">手机使用抽屉式导航</p>
             <div className="prefs-appearance__label prefs-layout-usage-label">使用偏好</div>
             <div className="prefs-layout-switches">
               <div className="prefs-switch-row">
@@ -305,16 +349,10 @@ export default function PreferencesPage() {
               </div>
             </div>
           </PrefsSettingCard>
-        </div>
-      </section>
+      </div>
 
-      <section className="prefs-page__section" aria-labelledby="prefs-access-heading">
-        <div className="prefs-page__scope">
-          <h2 id="prefs-access-heading">控制台访问</h2>
-          <p>这里的修改会影响所有使用此控制台的人</p>
-        </div>
-        <div className="prefs-page__grid prefs-page__grid--access">
-          <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="至少 6 个字符">
+      <div className="prefs-page__grid prefs-page__grid--access">
+          <PrefsSettingCard cardId="console-password" title="控制台密钥" lead="至少 6 个字符；修改影响所有客户端">
             {checkingSetup ? <p className="muted" role="status">正在检查首次设置状态…</p> : !setupKnown ? (
               <div className="alert alert--err" role="alert">
                 <p>{setupCheckError(setupQ.error)}</p>
@@ -347,8 +385,7 @@ export default function PreferencesPage() {
               </p>
             )}
           </PrefsSettingCard>
-        </div>
-      </section>
+      </div>
       </div>
     </div>
   );

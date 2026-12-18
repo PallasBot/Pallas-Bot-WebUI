@@ -2,6 +2,8 @@
  * 读写 Vue 同款 localStorage，同步 html dataset 与圆角 CSS 变量。
  */
 
+import { DEFAULT_CUSTOM_ACCENT, customAccentColors, normalizeCustomAccent } from "./customAccent";
+
 const STORAGE_KEY = "pallas_console_prefs_v1";
 const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
 const PREF_EVENT = "pallas:ui-preference";
@@ -15,7 +17,7 @@ export type WorkspaceSwitchMode = "tabs" | "dropdown" | "bottom";
 export type MotionPreference = "standard" | "gentle" | "off";
 export type DensityMode = "comfortable" | "compact";
 export type UiPreset = "gs" | "shadcn";
-export type AccentPreset = "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet";
+export type AccentPreset = "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet" | "custom";
 
 export type PrefsSlice = {
   theme: ThemeMode;
@@ -25,6 +27,7 @@ export type PrefsSlice = {
   density: DensityMode;
   motionPreference: MotionPreference;
   accentPreset: AccentPreset;
+  customAccent: string;
   uiPreset: UiPreset;
   sidebarCollapsed: boolean;
   sidebarLayout: SidebarLayout;
@@ -32,7 +35,7 @@ export type PrefsSlice = {
   workspaceSwitchMode: WorkspaceSwitchMode;
   glassBlur: number;
   cardGlassOpacity: number;
-  /** 卡片/壳层阴影强度倍率（0–1.8，默认 0.55） */
+  /** 卡片/壳层阴影强度倍率（0–2.5，默认 0.55） */
   shadowIntensity: number;
   /** 应用 WebUI/Bot 更新后是否自动弹出 CHANGELOG（默认开） */
   showUpdateChangelog: boolean;
@@ -48,6 +51,7 @@ const DEFAULTS: PrefsSlice = {
   density: "comfortable",
   motionPreference: "standard",
   accentPreset: "violet",
+  customAccent: DEFAULT_CUSTOM_ACCENT,
   uiPreset: "shadcn",
   sidebarCollapsed: false,
   sidebarLayout: "docked",
@@ -72,10 +76,10 @@ export const RADIUS_PRESET_PX: Record<RadiusMode, number> = {
   round: 16,
 };
 
-const ACCENTS = new Set<AccentPreset>(["sky", "indigo", "emerald", "rose", "amber", "violet"]);
+const ACCENTS = new Set<AccentPreset>(["sky", "indigo", "emerald", "rose", "amber", "violet", "custom"]);
 
 /** shadcn HSL 分量（无 hsl() 包裹），与 tokens.css 各 data-accent 对齐。 */
-const ACCENT_HSL: Record<AccentPreset, { dark: string; light: string; fgDark: string; fgLight: string }> = {
+const ACCENT_HSL: Record<Exclude<AccentPreset, "custom">, { dark: string; light: string; fgDark: string; fgLight: string }> = {
   sky: { dark: "199 89% 60%", light: "199 89% 40%", fgDark: "210 40% 98%", fgLight: "0 0% 100%" },
   indigo: { dark: "239 84% 74%", light: "239 84% 60%", fgDark: "240 10% 8%", fgLight: "0 0% 100%" },
   emerald: { dark: "160 84% 52%", light: "160 84% 32%", fgDark: "160 20% 8%", fgLight: "0 0% 100%" },
@@ -85,12 +89,12 @@ const ACCENT_HSL: Record<AccentPreset, { dark: string; light: string; fgDark: st
 };
 
 function clampControlRadius(px: number): number {
-  return Math.min(20, Math.max(4, Math.round(Number.isFinite(px) ? px : 16)));
+  return Math.min(24, Math.max(0, Math.round(Number.isFinite(px) ? px : DEFAULTS.controlRadius)));
 }
 
 function clampShadowIntensity(v: number): number {
   const n = Number.isFinite(v) ? v : DEFAULTS.shadowIntensity;
-  return Math.min(1.8, Math.max(0, Math.round(n * 100) / 100));
+  return Math.min(2.5, Math.max(0, Math.round(n * 100) / 100));
 }
 
 function radiusModeFromControlPx(px: number): RadiusMode {
@@ -123,14 +127,15 @@ export function readLocalPrefs(): PrefsSlice {
       density: parsed.density === "compact" || parsed.density === "comfortable" ? parsed.density : DEFAULTS.density,
       motionPreference: parsed.motionPreference === "off" || parsed.motionPreference === "gentle" ? parsed.motionPreference : DEFAULTS.motionPreference,
       accentPreset: accent,
+      customAccent: normalizeCustomAccent(parsed.customAccent) ?? DEFAULT_CUSTOM_ACCENT,
       uiPreset: parsed.uiPreset === "gs" || parsed.uiPreset === "shadcn" ? parsed.uiPreset : DEFAULTS.uiPreset,
       sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
       sidebarLayout: parsed.sidebarLayout === "floating" || parsed.sidebarLayout === "line" ? parsed.sidebarLayout : DEFAULTS.sidebarLayout,
       sidebarWidth: parsed.sidebarWidth === "compact" || parsed.sidebarWidth === "wide" ? parsed.sidebarWidth : DEFAULTS.sidebarWidth,
       workspaceSwitchMode: parsed.workspaceSwitchMode === "tabs" || parsed.workspaceSwitchMode === "dropdown" || parsed.workspaceSwitchMode === "bottom" ? parsed.workspaceSwitchMode : DEFAULTS.workspaceSwitchMode,
-      glassBlur: Number.isFinite(Number(parsed.glassBlur)) ? Math.min(40, Math.max(8, Math.round(Number(parsed.glassBlur)))) : DEFAULTS.glassBlur,
+      glassBlur: Number.isFinite(Number(parsed.glassBlur)) ? Math.min(60, Math.max(0, Math.round(Number(parsed.glassBlur)))) : DEFAULTS.glassBlur,
       cardGlassOpacity: Number.isFinite(Number(parsed.cardGlassOpacity))
-        ? Math.min(0.88, Math.max(0.08, Number(parsed.cardGlassOpacity)))
+        ? Math.min(1, Math.max(0, Number(parsed.cardGlassOpacity)))
         : DEFAULTS.cardGlassOpacity,
       shadowIntensity: clampShadowIntensity(
         Number.isFinite(Number(parsed.shadowIntensity))
@@ -197,6 +202,14 @@ export function applyManagedPrefs(next: PrefsSlice, persist: boolean) {
 
 export function writePrefs(patch: Partial<PrefsSlice>): PrefsSlice {
   const cur = readPrefs();
+  if (patch.customAccent !== undefined) {
+    const normalized = normalizeCustomAccent(patch.customAccent);
+    if (!normalized) return cur;
+    patch = { ...patch, customAccent: normalized };
+  }
+  if (patch.glassBlur !== undefined) patch = { ...patch, glassBlur: Number.isFinite(patch.glassBlur) ? Math.min(60, Math.max(0, Math.round(patch.glassBlur))) : DEFAULTS.glassBlur };
+  if (patch.cardGlassOpacity !== undefined) patch = { ...patch, cardGlassOpacity: Number.isFinite(patch.cardGlassOpacity) ? Math.min(1, Math.max(0, patch.cardGlassOpacity)) : DEFAULTS.cardGlassOpacity };
+  if (patch.shadowIntensity !== undefined) patch = { ...patch, shadowIntensity: clampShadowIntensity(patch.shadowIntensity) };
   const next = { ...cur, ...patch };
   if (patch.controlRadius !== undefined && patch.radius === undefined) {
     next.controlRadius = clampControlRadius(patch.controlRadius);
@@ -246,10 +259,10 @@ export function subscribeSidebarCollapsed(onChange: () => void): () => void {
 
 function applyRadiusCssVars(el: HTMLElement, controlPx: number): void {
   const r = clampControlRadius(controlPx);
-  const sm = Math.max(2, r - 2);
+  const sm = Math.max(0, r - 2);
   /* 圆角基准约 10px（DEFAULTS.controlRadius） */
   const md = r;
-  const lg = r + 2;
+  const lg = r === 0 ? 0 : r + 2;
   const shell = r;
   el.style.setProperty("--radius-control", `${r}px`);
   el.style.setProperty("--radius-sm", `${sm}px`);
@@ -273,13 +286,19 @@ const MONO_PRIMARY_HSL = {
 function applyShadcnAccentVars(
   el: HTMLElement,
   accent: AccentPreset,
+  customAccent: string,
   theme: "dark" | "light",
   uiPreset: UiPreset,
 ): void {
   const mono = MONO_PRIMARY_HSL[theme];
-  const row = ACCENT_HSL[accent] ?? ACCENT_HSL.violet;
-  const primary = uiPreset === "shadcn" ? mono.primary : theme === "dark" ? row.dark : row.light;
-  const primaryFg = uiPreset === "shadcn" ? mono.primaryFg : theme === "dark" ? row.fgDark : row.fgLight;
+  const custom = accent === "custom" ? customAccentColors(customAccent, theme) : null;
+  const row = accent === "custom" ? ACCENT_HSL.violet : ACCENT_HSL[accent] ?? ACCENT_HSL.violet;
+  const color = custom?.hsl ?? (theme === "dark" ? row.dark : row.light);
+  const fg = custom?.fgHsl ?? (theme === "dark" ? row.fgDark : row.fgLight);
+  if (custom) el.style.setProperty("--custom-accent", custom.color);
+  else el.style.removeProperty("--custom-accent");
+  const primary = uiPreset === "shadcn" ? mono.primary : color;
+  const primaryFg = uiPreset === "shadcn" ? mono.primaryFg : fg;
   // 清掉旧版误写的 HSL 分量，避免盖住 hub 完整色值
   el.style.removeProperty("--primary");
   el.style.removeProperty("--primary-foreground");
@@ -294,8 +313,8 @@ function applyShadcnAccentVars(
   el.style.setProperty("--ui-sidebar-primary-foreground", primaryFg);
   el.style.setProperty("--ui-sidebar-ring", primary);
   // 插件卡片按钮用的「真强调色」：shadcn 预设会把 --accent 覆写成前景色，这里单独导出强调色与其可读前景
-  el.style.setProperty("--accent-hue", theme === "dark" ? `hsl(${row.dark})` : `hsl(${row.light})`);
-  el.style.setProperty("--accent-fg", theme === "dark" ? `hsl(${row.fgDark})` : `hsl(${row.fgLight})`);
+  el.style.setProperty("--accent-hue", `hsl(${color})`);
+  el.style.setProperty("--accent-fg", `hsl(${fg})`);
 }
 
 export function applyShellTheme(): void {
@@ -336,7 +355,7 @@ export function applyShellTheme(): void {
     "--field-border": "var(--control-border)",
   }).forEach(([name, value]) => el.style.setProperty(name, value));
   applyRadiusCssVars(el, prefs.controlRadius);
-  applyShadcnAccentVars(el, prefs.accentPreset, theme, prefs.uiPreset);
+  applyShadcnAccentVars(el, prefs.accentPreset, prefs.customAccent, theme, prefs.uiPreset);
   const blur = prefs.glassBlur;
   const saturate = 1.08 + ((blur - 8) / 32) * 0.18;
   const glassPct = Math.round(prefs.cardGlassOpacity * 100);

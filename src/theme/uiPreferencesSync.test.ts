@@ -6,6 +6,8 @@ import { PREFS_DEFAULTS, readLocalPrefs, readPrefs, writePrefs } from "./applySh
 import { WALLPAPER_DEFAULTS, WALLPAPER_KEY, readWallpaperSnapshot, readWallpaperView, writeWallpaper } from "./wallpaperPrefs";
 import { deleteServerWallpaper, readUiPreferencesSync, retryUiPreferences, startUiPreferencesSync, uploadServerWallpaper } from "./uiPreferencesSync";
 
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: toast }));
 const api = vi.hoisted(() => ({ fetch: vi.fn(), patch: vi.fn(), upload: vi.fn(), remove: vi.fn(), image: vi.fn() }));
 vi.mock("@/api/uiPreferences", () => ({
   fetchUiPreferences: api.fetch, patchUiPreferences: api.patch, uploadUiWallpaper: api.upload,
@@ -193,4 +195,47 @@ it("checks canonical state after a lost migration response, never replays and re
   expect(api.upload).toHaveBeenCalledTimes(1);
   expect(JSON.parse(readWallpaperSnapshot()).image).toBe(png);
   expect(localStorage.getItem("pallas_console_wallpaper_migration_v1")).toBeNull();
+});
+
+it("notifies once for an unresolved synchronization failure across focus retries", async () => {
+  api.fetch.mockRejectedValue(fail(503));
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readUiPreferencesSync().mode).toBe("error"));
+  expect(toast).toHaveBeenCalledTimes(1);
+  window.dispatchEvent(new Event("focus"));
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(readUiPreferencesSync().busy).toBe(false));
+  expect(toast).toHaveBeenCalledTimes(1);
+  api.fetch.mockResolvedValue(data());
+  retryUiPreferences();
+  await waitFor(() => expect(readUiPreferencesSync().mode).toBe("server"));
+  api.fetch.mockRejectedValue(fail(503));
+  retryUiPreferences();
+  await waitFor(() => expect(readUiPreferencesSync().error).not.toBe(""));
+  expect(toast).toHaveBeenCalledTimes(2);
+});
+
+it("reports 413 as a single Chinese upload notification without repeating or removing old image", async () => {
+  api.fetch.mockResolvedValue(data({ wallpaper: { ...WALLPAPER_DEFAULTS, image } }));
+  api.upload.mockRejectedValue(fail(413));
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readWallpaperView().image).toBe("blob:wallpaper"));
+  await expect(uploadServerWallpaper(new File(["image"], "photo.png", { type: "image/png" }))).rejects.toThrow("反向代理允许的上传大小");
+  expect(readWallpaperView().image).toBe("blob:wallpaper");
+  expect(toast).toHaveBeenCalledTimes(1);
+  expect(toast.mock.calls[0][0]).toContain("若图片小于 20 MB");
+  window.dispatchEvent(new Event("focus"));
+  await waitFor(() => expect(api.fetch).toHaveBeenCalledTimes(2));
+  expect(api.upload).toHaveBeenCalledTimes(1);
+});
+
+it("server-synchronized wallpaper accepts zero and full scrim values", async () => {
+  api.fetch.mockResolvedValue(data({ wallpaper: { ...WALLPAPER_DEFAULTS, preset: "ice", scrim: 0, image: null } }));
+  api.patch.mockResolvedValue(data({ revision: "r2", wallpaper: { ...WALLPAPER_DEFAULTS, preset: "ice", scrim: 100, image: null } }));
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readWallpaperView().scrim).toBe(0));
+  writeWallpaper({ scrim: 100 });
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+  expect(api.patch.mock.calls[0][1].wallpaper.scrim).toBe(100);
+  expect(readWallpaperView().scrim).toBe(100);
 });

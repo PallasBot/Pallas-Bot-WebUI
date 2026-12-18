@@ -23,7 +23,7 @@ export default function PrefsSettingCard({
     >
       <header className="prefs-setting-card__hd">
         <div className="prefs-setting-card__head-text">
-          <h3 className="panel__title prefs-setting-card__title">{title}</h3>
+          <h2 className="panel__title prefs-setting-card__title">{title}</h2>
           {lead ? <p className="prefs-setting-card__lead muted">{lead}</p> : null}
         </div>
         {headerAction ? <div className="prefs-setting-card__head-action">{headerAction}</div> : null}

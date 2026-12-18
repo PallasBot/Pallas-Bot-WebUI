@@ -1,0 +1,78 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import PreferencesPage from "./PreferencesPage";
+
+const { state, retry } = vi.hoisted(() => ({
+  state: { mode: "server", busy: false, error: "", imageError: "", notice: "", hasImage: false, customAccentSupported: true },
+  retry: vi.fn(),
+}));
+vi.mock("@/hooks/useUiPreferencesSync", () => ({ useUiPreferencesSync: () => state }));
+vi.mock("@/theme/uiPreferencesSync", () => ({ retryUiPreferences: retry }));
+vi.mock("@/api/health", () => ({ fetchHealth: async () => ({ console: { pallas_webui_dev_mode: false } }) }));
+vi.mock("@/hooks/useConsoleSetupStatus", () => ({
+  useConsoleSetupStatus: () => ({ isSuccess: true, data: { requires_setup: false } }),
+  isKnownSetupStatus: () => true,
+}));
+
+function show(overrides: Partial<typeof state> = {}) {
+  localStorage.clear();
+  Object.assign(state, { mode: "server", busy: false, error: "", imageError: "", notice: "", customAccentSupported: true }, overrides);
+  return render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={["/preferences"]}><PreferencesPage /></MemoryRouter>
+  </QueryClientProvider>);
+}
+beforeEach(() => vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false }))));
+afterEach(() => { cleanup(); retry.mockClear(); vi.unstubAllGlobals(); });
+
+it("removes redundant page headings and puts sync status beside reset in appearance card", () => {
+  show();
+  expect(screen.queryByText("控制台偏好与密钥")).toBeNull();
+  expect(screen.queryByText("控制台偏好")).toBeNull();
+  expect(screen.queryByText("同一 Bot 所有客户端共享外观与偏好")).toBeNull();
+  const header = screen.getByRole("heading", { name: "外观" }).closest("header")!;
+  expect(within(header).getByText("已同步").getAttribute("title")).toContain("共享偏好");
+  expect(within(header).getByRole("button", { name: "恢复默认外观" })).toBeTruthy();
+});
+it.each([
+  [{ mode: "checking", busy: true }, "连接中"],
+  [{ mode: "server", busy: true }, "同步中"],
+  [{ mode: "legacy" }, "仅本机"],
+  [{ imageError: "背景图片加载失败" }, "同步失败"],
+  [{ notice: "设置已在其他客户端修改" }, "同步冲突"],
+])("renders compact status for %j", (overrides, label) => {
+  show(overrides);
+  const header = screen.getByRole("heading", { name: "外观" }).closest("header")!;
+  expect(within(header).getByText(label)).toBeTruthy();
+});
+it("exposes retry after failure without repeating the raw error in the page", () => {
+  show({ error: "偏好保存失败" });
+  expect(screen.queryByText("偏好保存失败")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "重试同步" }));
+  expect(retry).toHaveBeenCalledTimes(1);
+});
+
+it("provides a validated custom color editor only on supported servers", () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "自定义强调色" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "HEX 颜色" }), { target: { value: "invalid" } });
+  expect(screen.getByRole("button", { name: "应用" }).hasAttribute("disabled")).toBe(true);
+  fireEvent.change(screen.getByRole("textbox", { name: "HEX 颜色" }), { target: { value: "#123abc" } });
+  fireEvent.click(screen.getByRole("button", { name: "应用" }));
+  expect((screen.getByRole("textbox", { name: "HEX 颜色" }) as HTMLInputElement).value).toBe("#123ABC");
+  cleanup();
+  show({ customAccentSupported: false });
+  expect(screen.getByRole("button", { name: "自定义强调色" }).hasAttribute("disabled")).toBe(true);
+});
+
+it.each([true, false])("honors the current Bot visual range capability (%s)", (supported) => {
+  show({customAccentSupported:supported});
+  expect(document.getElementById("prefs-control-radius")?.getAttribute("min")).toBe(supported ? "0" : "4");
+  expect(document.getElementById("prefs-control-radius")?.getAttribute("max")).toBe(supported ? "24" : "20");
+  expect(document.getElementById("prefs-card-opacity")?.getAttribute("max")).toBe(supported ? "100" : "88");
+  expect(document.getElementById("wallpaper-blur")?.getAttribute("max")).toBe(supported ? "48" : "24");
+  expect(document.getElementById("wallpaper-scrim")?.getAttribute("min")).toBe(supported ? "0" : "75");
+  expect(document.getElementById("wallpaper-scrim")?.getAttribute("max")).toBe(supported ? "100" : "95");
+});

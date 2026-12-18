@@ -48,7 +48,7 @@ it("allows completely disabling shadows and retains the configured maximum", () 
   expect(readPrefs().shadowIntensity).toBe(0);
   expect(document.documentElement.style.getPropertyValue("--shadow-intensity")).toBe("0");
   writePrefs({ shadowIntensity: 10 });
-  expect(readPrefs().shadowIntensity).toBe(1.8);
+  expect(readPrefs().shadowIntensity).toBe(2.5);
 });
 
 it("persists valid navigation modes and safely defaults unknown legacy values", () => {
@@ -83,4 +83,33 @@ it("stores motion locally, defaults legacy values and resets only appearance", (
   expect(document.documentElement.dataset.motion).toBe("standard");
   expect(readPrefs()).toMatchObject({ motionPreference: "standard", sidebarLayout: "floating" });
   expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}").tablePageSize).toBe(24);
+});
+
+it("normalizes custom HEX, rejects arbitrary CSS and keeps monochrome primary neutral", () => {
+  writePrefs({ accentPreset: "custom", customAccent: "#ffee00", theme: "light", uiPreset: "gs" });
+  expect(readPrefs().customAccent).toBe("#FFEE00");
+  const style = document.documentElement.style;
+  expect(style.getPropertyValue("--custom-accent")).not.toBe("#ffee00");
+  const saved = readPrefs();
+  writePrefs({ customAccent: "url(x)" });
+  expect(readPrefs()).toEqual(saved);
+  writePrefs({ uiPreset: "shadcn" });
+  expect(style.getPropertyValue("--ui-primary")).toBe("240 6% 10%");
+  writePrefs({ accentPreset: "violet" });
+  expect(style.getPropertyValue("--custom-accent")).toBe("");
+});
+
+it("applies expanded appearance ranges including exact zero and maximum CSS variables", () => {
+  writePrefs({ controlRadius: 0, glassBlur: 0, cardGlassOpacity: 0, shadowIntensity: 0 });
+  const style = document.documentElement.style;
+  expect(readPrefs()).toMatchObject({ controlRadius: 0, glassBlur: 0, cardGlassOpacity: 0, shadowIntensity: 0 });
+  expect(style.getPropertyValue("--radius-control")).toBe("0px");
+  expect(style.getPropertyValue("--surface-blur")).toBe("0px");
+  expect(style.getPropertyValue("--card-glass-opacity")).toBe("0");
+  writePrefs({ controlRadius: 24, glassBlur: 60, cardGlassOpacity: 1, shadowIntensity: 2.5 });
+  expect(readPrefs()).toMatchObject({ controlRadius: 24, glassBlur: 60, cardGlassOpacity: 1, shadowIntensity: 2.5 });
+  expect(style.getPropertyValue("--radius-control")).toBe("24px");
+  expect(style.getPropertyValue("--surface-blur")).toBe("60px");
+  expect(style.getPropertyValue("--card-glass-opacity")).toBe("1");
+  expect(style.getPropertyValue("--shadow-intensity")).toBe("2.5");
 });

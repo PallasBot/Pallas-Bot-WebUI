@@ -1,11 +1,12 @@
 import { isAxiosError } from "axios";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { axiosErrorDetail } from "@/api/http";
 import { deleteUiWallpaper, fetchUiPreferences, fetchUiWallpaperImage, patchUiPreferences, uploadUiWallpaper, type UiPreferences, type UiPreferencesPatch } from "@/api/uiPreferences";
 import { applyManagedPrefs, readLocalPrefs, readPrefs, setPrefsSyncWriter, writePrefs } from "@/theme/applyShellTheme";
 import { applyManagedWallpaper, isWallpaperData, parseWallpaperSnapshot, readWallpaperSnapshot, readWallpaperView, setWallpaperSyncWriter, writeWallpaper } from "@/theme/wallpaperPrefs";
 
-type SyncState = { mode: "checking" | "server" | "legacy" | "error"; busy: boolean; error: string; imageError: string; hasImage: boolean; notice: string };
-const idle: SyncState = { mode: "legacy", busy: false, error: "", imageError: "", hasImage: false, notice: "" };
+type SyncState = { mode: "checking" | "server" | "legacy" | "error"; busy: boolean; error: string; imageError: string; hasImage: boolean; notice: string; customAccentSupported: boolean };
+const idle: SyncState = { mode: "legacy", busy: false, error: "", imageError: "", hasImage: false, notice: "", customAccentSupported: false };
 const MIGRATION_KEY = "pallas_console_wallpaper_migration_v1";
 function readMigrationMarker(): string | null {
   try { return localStorage.getItem(MIGRATION_KEY); } catch { return null; }
@@ -25,13 +26,40 @@ export function subscribeUiPreferencesSync(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+// Keep the last unresolved notices across transient retry/focus updates. A successful
+// sync clears them so a genuinely new incident can notify again.
+const notified = { error: "", imageError: "", notice: "" };
 function updateState(patch: Partial<SyncState>) {
   state = { ...state, ...patch };
+  for (const key of ["error", "imageError", "notice"] as const) {
+    const message = state[key];
+    if (message && message !== notified[key]) {
+      pushConsoleToast(message, key === "notice" ? "warn" : "err");
+      notified[key] = message;
+    } else if (!message && !state.busy) {
+      notified[key] = "";
+    }
+  }
   listeners.forEach((listener) => listener());
 }
 
 function status(error: unknown) {
   return isAxiosError(error) ? error.response?.status : undefined;
+}
+/** Never expose proxy/server exception bodies to an upload notification. */
+function wallpaperFailureMessage(error: unknown): string {
+  switch (status(error)) {
+    case 413: return "图片超过服务端或反向代理允许的上传大小；若图片小于 20 MB，请检查反向代理请求体限制";
+    case 401: case 403: return "背景操作未获授权，请检查登录状态与权限";
+    case 400: case 415: case 422: return "图片格式、内容或尺寸不受支持，请选择有效图片";
+    case 409: return "背景已在其他客户端更改，请重新确认后操作";
+    case 404: return "当前 Bot 不支持背景操作，请检查版本";
+    case 429: return "背景操作过于频繁，请稍后重试";
+    case 507: return "服务器存储空间不足，原背景未更改";
+    default:
+      if (error instanceof Error && error.message === "背景已在其他客户端更换，请重新确认后删除") return error.message;
+      return "背景操作失败，请检查服务连接或稍后重试";
+  }
 }
 function empty(p: UiPreferencesPatch) {
   return !Object.keys(p.prefs ?? {}).length && !Object.keys(p.wallpaper ?? {}).length;
@@ -50,6 +78,10 @@ function conflictingFields(previous: UiPreferences, next: UiPreferences, patch: 
     for (const key of Object.keys(fields)) {
       if (!Object.is(before[key], after[key]) && !Object.is(after[key], fields[key])) conflicts[group].push(key);
     }
+  }
+  if (patch.prefs?.accentPreset !== undefined && patch.prefs.customAccent !== undefined &&
+    conflicts.prefs.some((key) => key === "accentPreset" || key === "customAccent")) {
+    conflicts.prefs = [...new Set([...conflicts.prefs, "accentPreset", "customAccent"])];
   }
   return conflicts;
 }
@@ -79,7 +111,7 @@ type Session = {
 
 export function startUiPreferencesSync(): () => void {
   session?.stop();
-  updateState({ mode: "checking", busy: true, error: "", imageError: "", hasImage: false, notice: "" });
+  updateState({ mode: "checking", busy: true, error: "", imageError: "", hasImage: false, notice: "", customAccentSupported: false });
   const abort = new AbortController();
   const signal = abort.signal;
   const localPrefs = readLocalPrefs();
@@ -126,7 +158,11 @@ export function startUiPreferencesSync(): () => void {
   function accept(next: UiPreferences, clearLegacyImage = false) {
     if (signal.aborted) return;
     canonical = next;
-    updateState({ hasImage: Boolean(next.wallpaper.image) });
+    if (next.customAccentSupported === false && pending.prefs) {
+      delete pending.prefs.customAccent;
+      if (pending.prefs.accentPreset === "custom") delete pending.prefs.accentPreset;
+    }
+    updateState({ hasImage: Boolean(next.wallpaper.image), customAccentSupported: next.customAccentSupported !== false });
     const revision = next.wallpaper.image?.revision;
     if (!revision) {
       ++imageRequest;
@@ -148,7 +184,7 @@ export function startUiPreferencesSync(): () => void {
       }).catch((error) => {
         if (!signal.aborted && request === imageRequest) {
           loadingRevision = "";
-          updateState({ imageError: axiosErrorDetail(error) || "背景图片加载失败" });
+          updateState({ imageError: status(error) === 401 || status(error) === 403 ? "背景读取未获授权，请检查登录状态" : "背景图片加载失败" });
         }
       });
     }
@@ -212,7 +248,12 @@ export function startUiPreferencesSync(): () => void {
         // CAS at revision=null ensures a competing initialized server wins.
         const { image, ...wallpaper } = localWallpaper;
         try {
-          next = await patchUiPreferences(next.revision, { prefs: localPrefs, wallpaper }, signal);
+          const prefs = { ...localPrefs } as Partial<typeof localPrefs>;
+          if (next.customAccentSupported === false) {
+            delete prefs.customAccent;
+            if (prefs.accentPreset === "custom") prefs.accentPreset = "violet";
+          }
+          next = await patchUiPreferences(next.revision, { prefs, wallpaper }, signal);
           if (signal.aborted) return;
           const file = legacyFile(image);
           if (file) {
@@ -362,8 +403,9 @@ export function startUiPreferencesSync(): () => void {
         accept(next, true);
         if (!signal.aborted) updateState({ busy: false, error: "" });
       } catch (error) {
-        if (!signal.aborted) updateState({ busy: false, error: axiosErrorDetail(error) || "背景操作失败" });
-        throw error;
+        const message = wallpaperFailureMessage(error);
+        if (!signal.aborted) updateState({ busy: false, error: message });
+        throw new Error(message);
       } finally { schedule(); }
     });
   }

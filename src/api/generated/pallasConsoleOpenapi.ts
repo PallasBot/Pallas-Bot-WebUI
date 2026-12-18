@@ -8157,7 +8157,12 @@ export interface components {
              * @default violet
              * @enum {string}
              */
-            accentPreset: "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet";
+            accentPreset: "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet" | "custom";
+            /**
+             * Customaccent
+             * @default #A78BFA
+             */
+            customAccent: string;
             /**
              * Uipreset
              * @default shadcn
