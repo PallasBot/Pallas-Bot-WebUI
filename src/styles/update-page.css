@@ -176,17 +176,118 @@
 }
 
 /* Migrated from Vue UpdatePage.vue scoped styles (P1) */
+/* Shared SegTabs owns the update workspace track and its control heights. */
 .update-page__tabs {
+  min-width: 0;
+}
+
+.plugin-version-panel__toolbar > .console-hub-page__chrome-row {
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) auto auto;
+  align-items: center;
+  overflow: visible;
+}
+
+.plugin-version-panel__search {
+  display: flex;
+  align-items: center;
+  gap: var(--chrome-tools-row-gap, 8px);
+  min-width: 0;
+}
+
+.plugin-version-panel__refresh {
+  width: var(--console-compact-row-height, 36px);
+  padding-inline: 0;
+}
+
+.plugin-version-panel__list-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--surface-divider);
+}
+
+.plugin-version-panel__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+}
+
+.plugin-version-panel__identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.plugin-version-panel__versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.plugin-version-panel__actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
-  margin: 0 0 0.75rem;
+  justify-content: flex-end;
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 900px) {
+  .plugin-version-panel__row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .plugin-version-panel__details {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .plugin-version-panel__actions {
+    grid-row: 1;
+    grid-column: 2;
+  }
 }
 
 @media (max-width: 560px) {
-  .update-page__tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .plugin-version-panel__toolbar > .console-hub-page__chrome-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .plugin-version-panel__search {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .plugin-version-panel__batch {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .plugin-version-panel__filters {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .plugin-version-panel__row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+  }
+
+  .plugin-version-panel__list-header {
+    padding-inline: 12px;
+  }
+
+  .plugin-version-panel__details,
+  .plugin-version-panel__actions {
+    grid-column: 1;
+    grid-row: auto;
   }
 }
 
@@ -1293,5 +1394,17 @@
     flex: 1 1 0;
     min-width: 0;
     padding-inline: 6px;
+  }
+}
+
+@media (max-width: 560px) {
+  .plugin-version-panel__toolbar.chrome-tools.chrome-tools--search-row > .console-hub-page__chrome-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .plugin-version-panel__toolbar.chrome-tools.chrome-tools--search-row
+    > .console-hub-page__chrome-row > .plugin-version-panel__search {
+    grid-column: 1;
+    grid-row: 1;
   }
 }

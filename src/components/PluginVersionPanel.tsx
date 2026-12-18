@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpToLine, Filter, RefreshCw, Search } from "lucide-react";
+import { ArrowUpToLine, Filter, RefreshCw, Search, Tags } from "lucide-react";
 import {
   fetchCommunityPluginStore,
   fetchOfficialExtensions,
@@ -11,6 +11,11 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import type { CommunityPluginRow, OfficialExtensionRow } from "@/api/pallasTypes";
 import PluginVersionDialog from "@/components/PluginVersionDialog";
+import PluginIcon from "@/components/PluginIcon";
+import SegTabs from "@/components/SegTabs";
+import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
+import { publicPluginImageKey } from "@/utils/pluginAssetCache";
+import { pluginThumbnailUrl } from "@/utils/pluginIconUrl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,7 +78,17 @@ function buildRows(official: OfficialExtensionRow[], community: CommunityPluginR
   return rows;
 }
 
-export default function PluginVersionPanel() {
+function safeIcon(row: VersionRow): string | null {
+  const source = row.official ?? row.community;
+  // Reuse metadata already returned by the current list requests. Only trusted
+  // same-origin public thumbnails, no remote assets or extra catalog requests.
+  for (const image of [source?.icon, source?.avatar, source?.cover]) {
+    if (image && publicPluginImageKey(pluginThumbnailUrl(image))) return image;
+  }
+  return null;
+}
+
+export default function PluginVersionPanel({ footer }: { footer?: ReactNode }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [tab, setTab] = useState<FilterTab>("all");
@@ -188,8 +203,8 @@ export default function PluginVersionPanel() {
     if (batchBusy || busyKey || !eligibleForBatch.length) return;
     const ok = await confirm({
       title: "批量更新插件",
-      subtitle: `将更新 ${eligibleForBatch.length} 个可更新的未锁定插件；已锁定或兼容性未确认的版本不会参与`,
-      warnings: ["更新插件后可能需要重启 Bot，连接会短暂中断"],
+      subtitle: `将更新 ${eligibleForBatch.length} 个可更新的未锁定插件`,
+      warnings: ["服务会检查已声明的最低 Bot 版本；未声明的兼容性未验证", "更新插件后可能需要重启 Bot，连接会短暂中断"],
       confirmLabel: "全部更新",
     });
     if (!ok || !mountedRef.current) return;
@@ -224,132 +239,148 @@ export default function PluginVersionPanel() {
 
   return (
     <>
-    <div className="plugin-version-panel flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="插件版本筛选">
-          {(
-            [
-              ["all", "全部"],
-              ["updates", "可更新"],
-              ["locked", "已锁定"],
-            ] as const
-          ).map(([value, label]) => (
-            <Button
-              key={value}
-              type="button"
-              size="sm"
-              variant={tab === value ? "default" : "outline"}
-              onClick={() => setTab(value)}
-            >
-              {label} {counts[value]}
-            </Button>
-          ))}
-        </div>
-        <div className="relative ml-auto min-w-[12rem] flex-1 sm:flex-none">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            className="h-9 pl-8"
-            placeholder="搜索已安装插件"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
+    <div className="plugin-version-panel page-viewport min-w-0">
+      <ChromeTools className="plugin-version-panel__toolbar border-[var(--foundation-panel-edge)]" wrapOnNarrow>
+        <div className="plugin-version-panel__search">
+          <div className="relative min-w-0 flex-1">
+            <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              aria-label="搜索已安装插件"
+              className={CHROME_SEARCH_INPUT}
+              placeholder="搜索插件"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            aria-label="刷新插件版本"
+            title="刷新插件版本"
+            className="plugin-version-panel__refresh"
+            icon={RefreshCw}
+            iconMotion="spin"
+            iconBusy={officialQ.isFetching || communityQ.isFetching}
+            disabled={officialQ.isFetching || communityQ.isFetching || batchBusy || Boolean(busyKey)}
+            onClick={() => void refreshAll()}
           />
         </div>
+        <SegTabs
+          className="plugin-version-panel__filters"
+          size="toolbar"
+          tone="inset"
+          fullOnNarrow
+          ariaLabel="插件版本筛选"
+          value={tab}
+          onValueChange={(value) => setTab(value as FilterTab)}
+          options={[
+            { value: "all", label: `全部 ${counts.all}` },
+            { value: "updates", label: `有更新 ${counts.updates}` },
+            { value: "locked", label: `已锁定 ${counts.locked}` },
+          ]}
+        />
         <Button
           type="button"
           size="sm"
-          variant="outline"
-          icon={RefreshCw}
-          iconMotion="spin"
-          iconBusy={loading}
-          disabled={loading || batchBusy || Boolean(busyKey)}
-          onClick={() => void refreshAll()}
-        >
-          刷新
-        </Button>
-        <Button
-          type="button"
-          size="sm"
+          className="plugin-version-panel__batch"
           icon={ArrowUpToLine}
           iconMotion="up"
           disabled={!eligibleForBatch.length || batchBusy || Boolean(busyKey)}
           onClick={() => void runBatchUpdate()}
         >
-          {batchBusy ? "批量更新中…" : `全部更新（${eligibleForBatch.length}）`}
+          {batchBusy ? "更新中…" : `全部更新（${eligibleForBatch.length}）`}
         </Button>
+      </ChromeTools>
+
+      <div className="page-viewport__body plugin-version-panel__body">
+        {batchHint ? <p className="muted text-sm" role="status">{batchHint}</p> : null}
+        {error ? <p className="alert alert--err" role="alert">{error}</p> : null}
+        {officialQ.isError || communityQ.isError ? (
+          <p className="alert alert--err" role="alert">插件版本列表加载失败</p>
+        ) : null}
+        <section className="plugin-version-panel__list rounded-pallas-lg border border-[var(--foundation-panel-edge)] bg-card" aria-labelledby="installed-plugin-versions">
+          <header className="plugin-version-panel__list-header">
+            <div className="min-w-0">
+              <h2 id="installed-plugin-versions" className="flex items-center gap-1.5 text-sm font-semibold">
+                <Tags aria-hidden className="size-4 text-muted-foreground" />
+                已安装插件
+              </h2>
+              <p className="muted mt-1 text-xs">锁定版本不参与批量更新；兼容性以版本详情及服务端检查为准</p>
+            </div>
+            <span className="muted shrink-0 text-xs tabular-nums">{filtered.length} / {rows.length} 项</span>
+          </header>
+          {loading && !rows.length ? (
+            <p className="muted px-4 py-6 text-center" role="status">正在读取已安装插件…</p>
+          ) : !filtered.length ? (
+            <div className="px-4 py-8 text-center text-sm text-muted-foreground">
+              <Filter className="mx-auto mb-2 size-5 opacity-60" aria-hidden />
+              没有符合条件的插件
+            </div>
+          ) : (
+            <ul className="divide-y divide-[var(--surface-divider)]" aria-label="已安装插件版本">
+              {filtered.map((row) => {
+                const key = `${row.kind}:${row.id}`;
+                const busy = busyKey === key;
+                const status = row.hasUpdate === true
+                  ? (row.locked ? { text: "有新版本", tone: "warn" as const }
+                    : row.updateEnabled ? { text: "可更新", tone: "info" as const }
+                    : { text: "更新受限", tone: "warn" as const })
+                  : row.hasUpdate === false ? { text: "已是最新", tone: "success" as const }
+                    : { text: "版本未确认", tone: "muted" as const };
+                const minimum = row.community?.min_pallas_version;
+                return (
+                  <li key={key} className="plugin-version-panel__row">
+                    <div className="plugin-version-panel__identity">
+                      <PluginIcon pluginId={row.id} label={row.title} iconUrl={safeIcon(row)} size="lg" loading="lazy" verifyLocalPng />
+                      <div className="min-w-0">
+                        <strong className="block break-all text-sm font-semibold">{row.title}</strong>
+                        <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
+                          <Badge variant="outline" size="compact">{row.kind === "official" ? "官方" : "社区"}</Badge>
+                          <Badge variant={status.tone} size="compact">{status.text}</Badge>
+                          {row.locked ? <Badge variant="secondary" size="compact">已锁定</Badge> : null}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="plugin-version-panel__details min-w-0">
+                      <dl className="plugin-version-panel__versions">
+                        <div className="min-w-0">
+                          <dt className="muted text-xs">当前版本</dt>
+                          <dd className="break-all font-mono text-sm tabular-nums">{row.current}</dd>
+                        </div>
+                        <div className="min-w-0">
+                          <dt className="muted text-xs">可用版本</dt>
+                          <dd className="break-all font-mono text-sm tabular-nums">{row.latest}</dd>
+                        </div>
+                      </dl>
+                      <p className="muted mt-1 text-xs [overflow-wrap:anywhere]">
+                        {minimum ? `最低 Bot ≥ ${minimum}` : "兼容性见版本详情"}
+                        {row.lockedVersion ? ` · 锁定 ${row.lockedVersion}` : ""}
+                      </p>
+                    </div>
+                    <div className="plugin-version-panel__actions">
+                      <Button type="button" size="sm" variant="outline"
+                        aria-label={`选择版本：${row.title}`}
+                        disabled={batchBusy || Boolean(busyKey)}
+                        onClick={() => setDialogRow(row)}>
+                        版本
+                      </Button>
+                      <Button type="button" size="sm" icon={ArrowUpToLine} iconMotion="up"
+                        aria-label={`更新：${row.title}`}
+                        disabled={row.hasUpdate !== true || row.locked || !row.updateEnabled || batchBusy || Boolean(busyKey)}
+                        onClick={() => void runRowUpdate(row)}>
+                        {busy ? "更新中…" : "更新"}
+                      </Button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+        {footer}
       </div>
-
-      <p className="muted text-xs">
-        仅已安装插件；锁定或未声明兼容的版本不会进入批量更新，社区插件切换前自动备份
-      </p>
-      {batchHint ? <p className="muted text-sm" role="status">{batchHint}</p> : null}
-      {error ? <p className="alert alert--err">{error}</p> : null}
-      {officialQ.isError || communityQ.isError ? (
-        <p className="alert alert--err">插件版本列表加载失败</p>
-      ) : null}
-
-      {loading && !rows.length ? (
-        <p className="muted" role="status">正在读取已安装插件…</p>
-      ) : !filtered.length ? (
-        <div className="rounded-md border px-4 py-8 text-center text-sm text-muted-foreground">
-          <Filter className="mx-auto mb-2 size-5 opacity-60" />
-          没有符合条件的插件
-        </div>
-      ) : (
-        <div className="flex flex-col gap-2">
-          {filtered.map((row) => {
-            const key = `${row.kind}:${row.id}`;
-            const busy = busyKey === key;
-            const statusText = row.locked
-              ? "已锁定"
-              : row.hasUpdate === true
-                ? "可更新"
-                : row.hasUpdate === false
-                  ? "已是最新"
-                  : "版本未确认";
-            return (
-              <div
-                key={key}
-                className="flex flex-col gap-2 rounded-md border px-3 py-3 sm:flex-row sm:items-center"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <strong className="truncate">{row.title}</strong>
-                    <Badge variant="outline">{row.kind === "official" ? "官方" : "社区"}</Badge>
-                    {row.locked ? <Badge variant="secondary">已锁定 {row.lockedVersion || ""}</Badge> : null}
-                    <span className="text-xs text-muted-foreground">{statusText}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                    <span>当前 {row.current}</span>
-                    <span>可用 {row.latest}</span>
-                    {row.community?.min_pallas_version ? <span>最低 Bot {row.community.min_pallas_version}</span> : null}
-                  </div>
-                </div>
-                <div className="flex shrink-0 flex-wrap gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    disabled={batchBusy || busy}
-                    onClick={() => setDialogRow(row)}
-                  >
-                    版本
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    icon={ArrowUpToLine}
-                    iconMotion="up"
-                    disabled={row.hasUpdate !== true || row.locked || !row.updateEnabled || batchBusy || busy}
-                    onClick={() => void runRowUpdate(row)}
-                  >
-                    {busy ? "更新中…" : "更新"}
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
 
       {dialogRow ? (
         <PluginVersionDialog

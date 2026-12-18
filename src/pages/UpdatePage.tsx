@@ -46,6 +46,7 @@ import BotAccountCombobox from "@/components/BotAccountCombobox";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import GitMirrorDialog from "@/components/GitMirrorDialog";
 import PageMasthead from "@/components/PageMasthead";
+import SegTabs from "@/components/SegTabs";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import ConsoleSwitch from "@/components/ConsoleSwitch";
@@ -1065,6 +1066,62 @@ export default function UpdatePage() {
   const webReleaseHref = (web?.release_url || "").trim() || WEBUI_RELEASES_PAGE;
   const botReleaseHref = (bot?.release_url || "").trim() || BOT_RELEASES_PAGE;
 
+  const githubTokenPanel = (
+      <details id="console-update-github" className="update-page__gh-fold">
+        <summary className="update-page__gh-fold-summary">
+          GitHub 令牌
+          <span className="muted">
+            {" "}
+            ·{" "}
+            {!ghTokenHintLoaded ? "加载中…" : ghTokenHadValue ? "已配置" : "未配置"}
+          </span>
+        </summary>
+        <div className="update-page__gh-fold-body muted update-page__bd">
+          <p>
+            可选，用于检查和下载 GitHub 发布的版本
+          </p>
+          <div className="update-page__gh-row">
+            <UiInput
+              className="update-page__gh-inp"
+              type="password"
+              revealable
+              autoComplete="off"
+              placeholder="输入 GitHub 访问令牌"
+              disabled={ghTokenBusy}
+              value={ghTokenInput}
+              onValueChange={setGhTokenInput}
+            />
+            <Button
+              type="button"
+              size="sm"
+              className="group"
+              icon={Save}
+              iconMotion="scale"
+              iconBusy={ghTokenBusy}
+              disabled={ghTokenBusy}
+              onClick={() => void saveGithubToken()}
+            >
+              {ghTokenBusy ? "保存中…" : "保存"}
+            </Button>
+            {ghTokenHadValue ? (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="group"
+                icon={Trash2}
+                disabled={ghTokenBusy}
+                onClick={() => void clearGithubToken()}
+              >
+                清除
+              </Button>
+            ) : null}
+          </div>
+          {ghTokenErr ? <div className="alert alert--err update-page__gh-alert">{ghTokenErr}</div> : null}
+        </div>
+      </details>
+  );
+
   return (
     <div className="update-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">
@@ -1097,7 +1154,7 @@ export default function UpdatePage() {
             >
               镜像源
             </Button>
-            <Button
+            {pageTab !== "plugins" && <Button
               type="button"
               variant="outline"
               size="sm"
@@ -1115,37 +1172,29 @@ export default function UpdatePage() {
               ])}
             >
               {q.isFetching || aiInstallQ.isFetching ? "检查中…" : "检查更新"}
-            </Button>
+            </Button>}
           </div>
         }
       />
 
-      <div className="update-page__tabs" role="tablist" aria-label="更新与版本">
-        {(
-          [
-            ["system", "系统更新"],
-            ["plugins", "插件版本"],
-            ["auto", "自动更新"],
-          ] as const
-        ).map(([value, label]) => (
-          <Button
-            key={value}
-            type="button"
-            size="sm"
-            role="tab"
-            aria-selected={pageTab === value}
-            variant={pageTab === value ? "default" : "outline"}
-            onClick={() => setPageTab(value)}
-          >
-            {label}
-          </Button>
-        ))}
-      </div>
+      <SegTabs
+        className="update-page__tabs page-pinned"
+        value={pageTab}
+        onValueChange={(value) => setPageTab(value as typeof pageTab)}
+        ariaLabel="更新与版本"
+        tone="accent"
+        fullOnNarrow
+        options={[
+          { value: "system", label: "系统更新" },
+          { value: "plugins", label: "插件版本" },
+          { value: "auto", label: "自动更新" },
+        ]}
+      />
 
+      {pageTab === "plugins" ? <PluginVersionPanel footer={githubTokenPanel} /> : (
       <div className="page-viewport__body">
       {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
       <div className="update-page__panels">
-        {pageTab === "plugins" ? <PluginVersionPanel /> : null}
         {pageTab === "system" ? (
         <>
         <Card id="console-update-webui" className={UPDATE_PANEL}>
@@ -1682,61 +1731,9 @@ export default function UpdatePage() {
 
       </div>
 
-      <details id="console-update-github" className="update-page__gh-fold">
-        <summary className="update-page__gh-fold-summary">
-          GitHub 令牌
-          <span className="muted">
-            {" "}
-            ·{" "}
-            {!ghTokenHintLoaded ? "加载中…" : ghTokenHadValue ? "已配置" : "未配置"}
-          </span>
-        </summary>
-        <div className="update-page__gh-fold-body muted update-page__bd">
-          <p>
-            可选，用于检查和下载 GitHub 发布的版本
-          </p>
-          <div className="update-page__gh-row">
-            <UiInput
-              className="update-page__gh-inp"
-              type="password"
-              revealable
-              autoComplete="off"
-              placeholder="输入 GitHub 访问令牌"
-              disabled={ghTokenBusy}
-              value={ghTokenInput}
-              onValueChange={setGhTokenInput}
-            />
-            <Button
-              type="button"
-              size="sm"
-              className="group"
-              icon={Save}
-              iconMotion="scale"
-              iconBusy={ghTokenBusy}
-              disabled={ghTokenBusy}
-              onClick={() => void saveGithubToken()}
-            >
-              {ghTokenBusy ? "保存中…" : "保存"}
-            </Button>
-            {ghTokenHadValue ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="group"
-                icon={Trash2}
-                disabled={ghTokenBusy}
-                onClick={() => void clearGithubToken()}
-              >
-                清除
-              </Button>
-            ) : null}
-          </div>
-          {ghTokenErr ? <div className="alert alert--err update-page__gh-alert">{ghTokenErr}</div> : null}
-        </div>
-      </details>
-
+      {githubTokenPanel}
       </div>
+      )}
       <WebuiVersionDialog
         open={webuiVersionOpen}
         onOpenChange={setWebuiVersionOpen}
