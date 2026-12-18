@@ -1,27 +1,8 @@
-import "@/styles/console/community-route.css";
-import CommunityGallerySection from "@/pages/CommunityGallerySection";
-import PageMasthead from "@/components/PageMasthead";
-import BtnIco from "@/components/BtnIco";
-import { PALLAS_COMMUNITY_HUB } from "@/utils/pallasExternalLinks";
-import { Button } from "@/components/ui/button";
-import { ExternalLink } from "lucide-react";
+import { Navigate, useLocation } from "react-router-dom";
 
-export default function CommunityGalleryPage() {
-  return (
-    <div className="community-gallery-page console-hub-page">
-      <PageMasthead
-        title="社区投稿"
-        description="投稿发言卡或截图，管理本控制台的投稿"
-        actions={
-          <Button type="button" variant="outline" size="sm" asChild className="group">
-            <a href={PALLAS_COMMUNITY_HUB} target="_blank" rel="noopener noreferrer">
-              <BtnIco icon={ExternalLink} motion="external" />
-              社区主站
-            </a>
-          </Button>
-        }
-      />
-      <CommunityGallerySection />
-    </div>
-  );
+/** Keep previously shared standalone links working in the consolidated workspace. */
+export default function CommunityGalleryLegacyRedirect() {
+  const location = useLocation();
+  return <Navigate to={{ pathname: "/community", search: location.search, hash: "#community-gallery" }}
+    state={location.state} replace />;
 }

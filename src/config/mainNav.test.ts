@@ -29,3 +29,12 @@ describe("日志报错子页", () => {
     expect(mainNavItemForPath("/log-errors")?.to).toBe("/logs");
   });
 });
+
+describe("社区投稿子页", () => {
+  it("移除独立导航，旧路径归属统计与语料", () => {
+    expect(MAIN_NAV_ITEMS.some(({ to }) => to === "/community-gallery")).toBe(false);
+    expect(mainNavItemForPath("/community-gallery")?.to).toBe("/community");
+    expect(mainNavItemForPath("/community-gallery/")?.to).toBe("/community");
+    expect(isNavActive("/community-gallery-other", "/community")).toBe(false);
+  });
+});

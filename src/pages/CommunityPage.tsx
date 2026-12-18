@@ -1,6 +1,6 @@
 import "@/styles/console/community-route.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, Navigate, useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchPluginConfig, putPluginConfig } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
@@ -23,6 +23,7 @@ import { PALLAS_COMMUNITY_HUB } from "@/utils/pallasExternalLinks";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import CommunityDeploymentVersions from "./CommunityDeploymentVersions";
+import CommunityGallerySection from "./CommunityGallerySection";
 import CorpusWordCloud, { COMMUNITY_HOT_TAB_OPTIONS } from "@/components/CorpusWordCloud";
 import ConsoleHint from "@/components/ConsoleHint";
 import PageMasthead from "@/components/PageMasthead";
@@ -49,6 +50,7 @@ import {
   Flame,
   Globe2,
   HardDrive,
+  Images,
   Library,
   List,
   Network,
@@ -71,7 +73,7 @@ import {
 const allSourceKeys = ["local", "fed", "community"] as const;
 type SourceKey = (typeof allSourceKeys)[number];
 
-type CommunitySectionId = "deploy" | "federation" | "corpus" | "hot";
+type CommunitySectionId = "deploy" | "federation" | "corpus" | "hot" | "gallery";
 
 const COMMUNITY_SECTIONS: Array<{
   id: CommunitySectionId;
@@ -83,6 +85,7 @@ const COMMUNITY_SECTIONS: Array<{
   { id: "federation", label: "多机协同", hash: "community-federation", icon: Network },
   { id: "corpus", label: "语料", hash: "community-corpus", icon: Library },
   { id: "hot", label: "热词", hash: "community-hot", icon: Flame },
+  { id: "gallery", label: "社区投稿", hash: "community-gallery", icon: Images },
 ];
 
 /** 旧 hash（本机语料 / 本机热词独立页）仍落到合并后的面板 */
@@ -198,7 +201,6 @@ function ingressEnabledLabel(raw: string | undefined): string {
 export default function CommunityPage() {
   const location = useLocation();
   const qc = useQueryClient();
-  const redirectToGallery = location.hash.replace(/^#/, "").trim() === "community-gallery";
   const section = communitySectionFromHash(location.hash) ?? "deploy";
   const [hotTab, setHotTab] = useState<CommunityHotTab>("fleet");
   const [refreshBusy, setRefreshBusy] = useState(false);
@@ -219,6 +221,7 @@ export default function CommunityPage() {
   const statsQ = useQuery({
     queryKey: ["community-stats"],
     queryFn: () => fetchCommunityStats({}),
+    enabled: section !== "gallery",
     initialData: statsSeed,
     initialDataUpdatedAt: statsSeed ? Date.now() - 1_000 : undefined,
     staleTime: 30_000,
@@ -226,6 +229,7 @@ export default function CommunityPage() {
   const corpusStatusQ = useQuery({
     queryKey: ["corpus-status"],
     queryFn: fetchCorpusStatus,
+    enabled: section !== "gallery",
     staleTime: 15_000,
   });
   const federationQ = useQuery({
@@ -441,6 +445,10 @@ export default function CommunityPage() {
   const refresh = useCallback(async () => {
     setRefreshBusy(true);
     try {
+      if (section === "gallery") {
+        await qc.refetchQueries({ queryKey: ["community-gallery-mine"], exact: true });
+        return;
+      }
       await Promise.all([
         qc.fetchQuery({ queryKey: ["community-stats"], queryFn: () => fetchCommunityStats({ bypassCache: true }), staleTime: 0 }),
         corpusStatusQ.refetch(),
@@ -466,21 +474,17 @@ export default function CommunityPage() {
     }
   }
 
-  if (redirectToGallery) {
-    return <Navigate to="/community-gallery" replace />;
-  }
-
   return (
     <div className="community-page console-hub-page page-viewport">
       <PageMasthead
         title="统计与语料"
         className="community-workspace__masthead"
-        description="社区统计、共享语料与实例同步"
+        description="社区统计、共享语料、实例同步与投稿"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
             <Button type="button" variant="outline" size="sm" asChild className="group">
-              <a href={communityHubUrl} target="_blank" rel="noopener noreferrer" aria-label="社区主站" title="社区主站">
+              <a href={section === "gallery" ? PALLAS_COMMUNITY_HUB : communityHubUrl} target="_blank" rel="noopener noreferrer" aria-label="社区主站" title="社区主站">
                 <BtnIco icon={ExternalLink} motion="external" />
                 <span className="hidden sm:inline">社区主站</span>
               </a>
@@ -515,9 +519,9 @@ export default function CommunityPage() {
       </div>
 
       <div className="page-viewport__body">
-      {err ? <p className="alert alert--err community-page__alert">{err}</p> : null}
+      {section !== "gallery" && err ? <p className="alert alert--err community-page__alert">{err}</p> : null}
 
-      {statsUnavailable ? (
+      {section !== "gallery" && statsUnavailable ? (
         <ConsoleHint className="community-page__alert">
           <span>
             暂时无法从社区中心获取数据，下列数字以 — 占位；请确认本机已开启「上报在线统计」，且网络能访问社区中心
@@ -976,6 +980,7 @@ export default function CommunityPage() {
           </section>
         </>
       ) : null}
+      {section === "gallery" ? <CommunityGallerySection /> : null}
       </div>
     </div>
   );

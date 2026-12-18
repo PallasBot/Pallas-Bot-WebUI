@@ -18,7 +18,6 @@ import {
   Store,
   Users,
   Globe2,
-  Images,
 } from "lucide-react";
 import { AI_OBSERVATION_DEFAULT_PATH, aiObservationSectionFromPath } from "@/config/aiObservationSections";
 import { COMMUNITY_FEDERATION_NOTICE, DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
@@ -62,7 +61,6 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
     icon: Globe2,
     notice: COMMUNITY_FEDERATION_NOTICE,
   },
-  { to: "/community-gallery", label: "社区投稿", section: "", icon: Images },
   { to: "/preferences", label: "偏好", section: "", icon: Palette },
   { to: "/update", label: "更新", section: "", icon: Download },
 ];
@@ -105,6 +103,7 @@ export function isLogErrorsPath(pathname: string): boolean {
 export function isNavActive(pathname: string, to: string): boolean {
   if (to === "/") return pathname === "/";
   if (to === "/logs" && isLogErrorsPath(pathname)) return true;
+  if (to === "/community" && (pathname === "/community-gallery" || pathname === "/community-gallery/")) return true;
   if (to === AI_OBSERVATION_DEFAULT_PATH) {
     return aiObservationSectionFromPath(pathname) !== null;
   }
