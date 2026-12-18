@@ -3,6 +3,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import TaskRoutingOverview from "./TaskRoutingOverview";
+import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
 import DialogueStrategyForm from "./sections/DialogueStrategyForm";
 
 vi.mock("@/components/config/PluginConfigFieldShell", () => ({ default: () => null }));
@@ -25,6 +26,25 @@ it("keeps unavailable routes and backups visible in the task list", () => {
   expect(list.getByText("主线路不可用")).toBeTruthy();
   expect(list.getByText("first")).toBeTruthy();
   expect(list.getByText("备用 1 个")).toBeTruthy();
+});
+
+it("renders 无备用 for a saved task after its backup has been cleared", () => {
+  const rows = summarizeTaskRouting({
+    providers: [{ id: "cpa", kind: "remote", enabled: true, base_url: "https://example.test",
+      api_key_env: "", default_model: "gpt-6-luna", task_models: {} }],
+    routing: {
+      route_source: "tasks",
+      tasks: { llm_chat: "cpa", drunk: "cpa" }, chain_fallback: ["cpa"],
+      task_backups: { drunk: "cpa" }, task_backup_models: { drunk: "deepseek/deepseek-flash" },
+      tier_backups: { high: "cpa" }, tier_backup_models: { high: "deepseek/deepseek-flash" },
+    },
+  }, {});
+  const { container } = render(<TaskRoutingOverview draft={false} renderEditor={() => null} rows={rows} />);
+  const chat = within(container).getByText("对话回复").closest("li")!;
+  expect(within(chat).getByText("无备用")).toBeTruthy();
+  expect(within(chat).queryByText("deepseek/deepseek-flash")).toBeNull();
+  const drunk = within(container).getByText("酒后聊天").closest("li")!;
+  expect(within(drunk).getByText("备用 1 个")).toBeTruthy();
 });
 
 it("keeps advanced dialogue settings reachable without a separate tab", () => {

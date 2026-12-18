@@ -154,8 +154,8 @@ type ProvidersDocLike<P extends ProviderLike = ProviderLike> = {
     /** 全任务编排：按任务覆盖备用模型 */
     task_backup_models?: Record<string, string>;
     /**
-     * 最近一次编排写入来源（UI 提示用）。
-     * 运行时主路由始终读 tasks；备用先 task_backups，再退回 tier_backups。
+     * 最近一次编排写入来源；逐任务模式的档位字段仅为摘要。
+     * 已指定主服务商的任务不继承其他任务生成的全局链。
      */
     route_source?: "tiers" | "tasks";
   };
@@ -549,6 +549,7 @@ export function applyTaskRoutes<P extends ProviderLike, D extends ProvidersDocLi
   if (highBackup) {
     tier_backups.high = highBackup;
     for (const task of HIGH_TIER_TASKS) {
+      if (task_backups[task] !== highBackup) continue;
       const model = String(task_backup_models[task] || "").trim();
       if (model) {
         tier_backup_models.high = model;
@@ -559,6 +560,7 @@ export function applyTaskRoutes<P extends ProviderLike, D extends ProvidersDocLi
   if (lowBackup) {
     tier_backups.low = lowBackup;
     for (const task of LOW_TIER_TASKS) {
+      if (task_backups[task] !== lowBackup) continue;
       const model = String(task_backup_models[task] || "").trim();
       if (model) {
         tier_backup_models.low = model;

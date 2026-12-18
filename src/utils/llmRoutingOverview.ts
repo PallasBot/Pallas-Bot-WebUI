@@ -30,8 +30,12 @@ export function summarizeTaskRouting(
     const assignedProvider = routing.tasks?.[task]?.trim() || "";
     add(assignedProvider, "任务主线路");
     add(routing.task_backups?.[task], "任务备用", routing.task_backup_models?.[task]);
-    if (kind !== "vision") add(routing.tier_backups?.[kind], "档位备用", routing.tier_backup_models?.[kind]);
-    for (const id of routing.chain_fallback ?? []) add(id, "全局备用");
+    if (kind !== "vision" && routing.route_source !== "tasks") add(routing.tier_backups?.[kind], "档位备用", routing.tier_backup_models?.[kind]);
+    // The editor-generated chain includes providers used by OTHER tasks.
+    // Only legacy or unassigned routes may inherit that chain.
+    if (!assignedProvider || !["tasks", "tiers"].includes(routing.route_source || "")) {
+      for (const id of routing.chain_fallback ?? []) add(id, "全局备用");
+    }
     if (!candidateSlots.length) add(providers[0]?.id, "默认服务商");
 
     const seen = new Set<string>();
