@@ -1180,17 +1180,28 @@ export type AiInstallPlan = {
   starts_runtime: boolean;
   disk_bytes?: number | null;
   download_bytes?: number | null;
+  selected_capabilities?: string[];
+  device?: "cpu" | "gpu";
+  extension_action?: "prepare" | "none";
+  restart_scope?: "runtime" | "none";
+  manifest_version?: string | null;
+  target_version?: string | null;
+  warnings?: string[];
+  preflight?: import("./mediaReadinessApi").ReadinessCheck[];
+  disk_volumes?: Array<{ id: string; free_bytes: number | null; required_bytes: number | null; download_bytes: number | null; status: string }>;
 };
 
 export async function previewAiInstall(body: AiInstallRequest): Promise<AiInstallPlan | undefined> {
   try {
     const { data: res } = await http.post("/ai-extension/install/plan", body);
     const plan = envelopeData<AiInstallPlan>(res);
-    if (!plan?.plan_id) throw new Error("媒体安装计划响应不完整");
+    if (!plan?.plan_id || !Array.isArray(plan.steps) || !Array.isArray(plan.blocked_reasons)) throw new Error("媒体安装计划响应不完整");
     return plan;
   } catch (error) {
     const status = isAxiosError(error) ? error.response?.status : undefined;
-    if (status === 404 || status === 405) return undefined;
+    const detail = isAxiosError(error) ? error.response?.data?.detail : undefined;
+    // 只有明确缺少路由才兼容旧 Bot；代理错误、权限隐藏和其他 404 不可绕过预检。
+    if ((status === 404 && detail === "Not Found") || (status === 405 && detail === "Method Not Allowed")) return undefined;
     throw error;
   }
 }
