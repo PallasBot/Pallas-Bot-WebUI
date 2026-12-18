@@ -20,3 +20,22 @@ it("scopes expanded margins to desktop floating mode and preserves collapsed rai
   expect(desktop).toMatch(/\.shell\[data-sidebar-layout="floating"\]\.shell--sidebar-collapsed\s*\{[^}]*grid-template-columns: calc\(3\.5rem \+ 12px\)/);
   expect(desktop).toMatch(/\.shell\[data-sidebar-layout="floating"\]:not\(\.shell--sidebar-collapsed\) > \.shell__sidebar\s*\{\s*margin: var\(--floating-sidebar-inset-block\) var\(--floating-sidebar-inset-end\) var\(--floating-sidebar-inset-block\) var\(--floating-sidebar-inset-start\);/);
 });
+
+it("gives both desktop floating rail states a theme-aware rim and intensity-scaled highlights and shadows", () => {
+  const rule = css.match(/html\[data-layout="hub"\]\[data-theme\]\[data-surface\] \.shell\[data-sidebar-layout="floating"\] > \.shell__sidebar\s*\{([^}]+)\}/)?.[1] ?? "";
+  expect(rule).toContain("--floating-rim-edge: rgb(0 0 0 / 0.13);");
+  expect(rule).toContain("border-color: var(--floating-rim-edge);");
+  expect(rule.match(/var\(--shadow-intensity, 0\.55\)/g)).toHaveLength(5);
+  expect(rule).toContain("0 2px 6px rgb(0 0 0 /");
+  expect(rule).toContain("0 12px 32px -6px rgb(0 0 0 /");
+  expect(rule).not.toMatch(/--accent|background:|backdrop-filter:|width:|margin:|border-radius:/);
+  expect(css).toMatch(/html\[data-layout="hub"\]\[data-theme="dark"\]\[data-surface\] \.shell\[data-sidebar-layout="floating"\] > \.shell__sidebar\s*\{[^}]*--floating-rim-edge: rgb\(255 255 255 \/ 0\.16\);/);
+});
+
+it("tints the edge and inner highlight from the chosen accent only in the colorful preset", () => {
+  const selector = /html\[data-layout="hub"\]\[data-theme\]\[data-surface\]\[data-ui-preset="gs"\] \.shell\[data-sidebar-layout="floating"\] > \.shell__sidebar\s*\{([^}]+)\}/;
+  const rule = css.match(selector)?.[1] ?? "";
+  expect(rule).toContain("var(--accent) 35%");
+  expect(rule).toContain("--floating-rim-ink: color-mix(in srgb, #fff 80%, var(--accent) 20%);");
+  expect(rule).not.toMatch(/box-shadow:|background:|width:|margin:/);
+});

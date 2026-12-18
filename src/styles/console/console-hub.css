@@ -4595,6 +4595,37 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     border-radius: var(--radius-shell, 10px);
     box-shadow: var(--shell-chrome-shadow-y), var(--shell-chrome-inset);
   }
+  /* A theme-aware lifted edge for the floating card, also on surface-foundation routes.
+     Only its rim and shadow change; shared fill, blur and geometry stay intact. */
+  html[data-layout="hub"][data-theme][data-surface] .shell[data-sidebar-layout="floating"] > .shell__sidebar {
+    --floating-rim-top: 0.72;
+    --floating-rim-side: 0.28;
+    --floating-shadow-near: 0.12;
+    --floating-shadow-far: 0.18;
+    --floating-rim-edge: rgb(0 0 0 / 0.13);
+    --floating-rim-ink: #fff;
+    border-color: var(--floating-rim-edge);
+    box-shadow:
+      inset 0 1px 0 rgb(from var(--floating-rim-ink) r g b / calc(var(--floating-rim-top) * var(--shadow-intensity, 0.55))),
+      inset 1px 0 0 rgb(from var(--floating-rim-ink) r g b / calc(var(--floating-rim-side) * var(--shadow-intensity, 0.55))),
+      inset -1px 0 0 rgb(from var(--floating-rim-ink) r g b / calc(var(--floating-rim-side) * var(--shadow-intensity, 0.55))),
+      0 2px 6px rgb(0 0 0 / calc(var(--floating-shadow-near) * var(--shadow-intensity, 0.55))),
+      0 12px 32px -6px rgb(0 0 0 / calc(var(--floating-shadow-far) * var(--shadow-intensity, 0.55)));
+  }
+  html[data-layout="hub"][data-theme="dark"][data-surface] .shell[data-sidebar-layout="floating"] > .shell__sidebar {
+    --floating-rim-top: 0.42;
+    --floating-rim-side: 0.16;
+    --floating-shadow-near: 0.22;
+    --floating-shadow-far: 0.38;
+    --floating-rim-edge: rgb(255 255 255 / 0.16);
+  }
+  html[data-layout="hub"][data-theme][data-surface][data-ui-preset="gs"] .shell[data-sidebar-layout="floating"] > .shell__sidebar {
+    --floating-rim-edge: rgb(from color-mix(in srgb, #000 65%, var(--accent) 35%) r g b / 0.20);
+    --floating-rim-ink: color-mix(in srgb, #fff 80%, var(--accent) 20%);
+  }
+  html[data-layout="hub"][data-theme="dark"][data-surface][data-ui-preset="gs"] .shell[data-sidebar-layout="floating"] > .shell__sidebar {
+    --floating-rim-edge: rgb(from color-mix(in srgb, #fff 65%, var(--accent) 35%) r g b / 0.23);
+  }
   html[data-layout="hub"] .shell[data-sidebar-layout="floating"]:not(.shell--sidebar-collapsed) > .shell__sidebar {
     margin: var(--floating-sidebar-inset-block) var(--floating-sidebar-inset-end) var(--floating-sidebar-inset-block) var(--floating-sidebar-inset-start);
   }
