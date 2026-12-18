@@ -2,8 +2,9 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PluginIcon, { isCompletePng } from "./PluginIcon";
+import { clearPluginAssetCache } from "@/utils/pluginAssetCache";
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+afterEach(() => { cleanup(); clearPluginAssetCache(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 const pngBytes = Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130]);
 const pngResponse = (bytes: Uint8Array) => ({ ok: true, arrayBuffer: async () => bytes.buffer });
@@ -15,7 +16,7 @@ describe("PluginIcon", () => {
     expect(isCompletePng(Uint8Array.from([1, 2, 3]))).toBe(false);
   });
 
-  it("shares a single verified fetch between local icons and revokes on last release", async () => {
+  it("shares a verified fetch across local icons and page remounts", async () => {
     const fetcher = vi.fn().mockResolvedValue(pngResponse(pngBytes));
     vi.stubGlobal("fetch", fetcher);
     const create = vi.fn(() => "blob:test");
@@ -28,6 +29,12 @@ describe("PluginIcon", () => {
     expect(new URL(fetcher.mock.calls[0][0]).searchParams.get("pb_thumb")).toBe("128");
     expect(create).toHaveBeenCalledTimes(1);
     unmount();
+    expect(revoke).not.toHaveBeenCalled();
+    const returned = render(<PluginIcon iconUrl={src} verifyLocalPng />);
+    expect(returned.container.querySelector("img")?.getAttribute("src")).toBe("blob:test");
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    returned.unmount();
+    clearPluginAssetCache();
     expect(revoke).toHaveBeenCalledWith("blob:test");
   });
 

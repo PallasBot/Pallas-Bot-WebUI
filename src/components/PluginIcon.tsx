@@ -1,83 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { pluginThumbnailUrl } from "@/utils/pluginIconUrl";
 
-// The browser can successfully decode a partial PNG returned by a proxy.
-// Only local plugin assets are fetched here; remote icons keep native image loading.
-function isLocalPluginPng(src: string | null): boolean {
-  if (!src) return false;
-  try {
-    const url = new URL(src, window.location.href);
-    return url.origin === window.location.origin &&
-      (url.pathname.startsWith("/pallas/plugin-assets/") || url.pathname.startsWith("/pallas/store-assets/")) &&
-      url.pathname.toLowerCase().endsWith(".png");
-  } catch {
-    return false;
-  }
-}
+import { acquirePluginAsset, decodePluginAsset, peekPluginAsset, publicPluginImageKey, rejectPluginAsset } from "@/utils/pluginAssetCache";
 
-export function isCompletePng(bytes: Uint8Array): boolean {
-  const signature = [137, 80, 78, 71, 13, 10, 26, 10];
-  const end = [0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130];
-  return bytes.length > signature.length + end.length &&
-    signature.every((value, index) => bytes[index] === value) &&
-    end.every((value, index) => bytes[bytes.length - end.length + index] === value);
-}
-
-interface PngRequest {
-  controller: AbortController;
-  promise: Promise<string | null>;
-  refs: number;
-  url: string | null;
-}
-
-const pngRequests = new Map<string, PngRequest>();
-
-function acquirePng(src: string) {
-  const key = new URL(src, window.location.href).href;
-  let entry = pngRequests.get(key);
-  if (!entry) {
-    const controller = new AbortController();
-    const request: PngRequest = {
-      controller,
-      refs: 0,
-      url: null,
-      promise: Promise.resolve(null),
-    };
-    request.promise = (async () => {
-      for (const cache of ["default", "reload"] as const) {
-        if (controller.signal.aborted) return null;
-        try {
-          const response = await fetch(key, { cache, signal: controller.signal, credentials: "same-origin", redirect: "error" });
-          if (!response.ok) return null;
-          const bytes = await response.arrayBuffer();
-          if (controller.signal.aborted) return null;
-          if (!isCompletePng(new Uint8Array(bytes))) continue;
-          request.url = URL.createObjectURL(new Blob([bytes], { type: "image/png" }));
-          return request.url;
-        } catch {
-          // Network interruption can also truncate a response. Retry once unless aborted.
-          if (controller.signal.aborted) return null;
-        }
-      }
-      return null;
-    })();
-    pngRequests.set(key, request);
-    entry = request;
-  }
-  entry.refs += 1;
-  const current = entry;
-  return {
-    promise: current.promise,
-    release() {
-      current.refs -= 1;
-      if (current.refs === 0) {
-        pngRequests.delete(key);
-        current.controller.abort();
-        if (current.url) URL.revokeObjectURL(current.url);
-      }
-    },
-  };
-}
+export { isCompletePng } from "@/utils/pluginAssetCache";
 
 function PluginDefaultIcon({ size = 20 }: { size?: number }) {
   return (
@@ -116,14 +42,16 @@ export default function PluginIcon({
   loading?: "eager" | "lazy";
   verifyLocalPng?: boolean;
 }) {
-  const [imgFailed, setImgFailed] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
   const [verified, setVerified] = useState<{ key: string; url: string } | null>(null);
   const [visible, setVisible] = useState(false);
   const iconRef = useRef<HTMLSpanElement>(null);
   const resolvedUrl = pluginThumbnailUrl(iconUrl || "") || null;
-  const needsVerification = verifyLocalPng && isLocalPluginPng(resolvedUrl);
-  const imageSrc = needsVerification
-    ? verified?.key === resolvedUrl ? verified.url : null
+  const cacheKey = verifyLocalPng ? publicPluginImageKey(resolvedUrl) : null;
+  const needsVerification = Boolean(cacheKey);
+  const cachedUrl = cacheKey ? peekPluginAsset(cacheKey) : null;
+  const imageSrc = cacheKey
+    ? cachedUrl || (verified?.key === cacheKey ? verified.url : null)
     : resolvedUrl;
 
   useEffect(() => {
@@ -143,21 +71,21 @@ export default function PluginIcon({
   }, [needsVerification, loading]);
 
   useEffect(() => {
-    if (!needsVerification || !resolvedUrl || (loading === "lazy" && !visible)) return;
-    const request = acquirePng(resolvedUrl);
+    if (!cacheKey || (loading === "lazy" && !visible && !cachedUrl)) return;
+    const request = acquirePluginAsset(cacheKey);
     let active = true;
     void request.promise.then((url) => {
-      if (active && url) setVerified({ key: resolvedUrl, url });
+      if (active && url) setVerified({ key: cacheKey, url });
     });
     return () => {
       active = false;
       request.release();
       setVerified(null);
     };
-  }, [needsVerification, resolvedUrl, visible, loading]);
+  }, [cacheKey, visible, loading]);
 
   useEffect(() => {
-    setImgFailed(false);
+    setFailedSrc(null);
   }, [pluginId, iconUrl]);
 
   const defaultSize = size === "xl" ? 26 : size === "lg" ? 22 : size === "sm" ? 11 : 14;
@@ -165,7 +93,7 @@ export default function PluginIcon({
 
   return (
     <span ref={iconRef} className={`plugin-icon plugin-icon--${size}`} aria-hidden>
-      {imageSrc && !imgFailed ? (
+      {imageSrc && failedSrc !== imageSrc ? (
         <img
           key={imageSrc}
           className="plugin-icon__img"
@@ -175,14 +103,18 @@ export default function PluginIcon({
           height={boxSize}
           loading={loading}
           decoding="async"
-          onError={() => setImgFailed(true)}
+          onError={() => {
+            if (cacheKey) rejectPluginAsset(cacheKey, imageSrc);
+            setFailedSrc(imageSrc);
+          }}
           onLoad={(event) => {
             const image = event.currentTarget;
             // A successful response can still contain a broken or incomplete image.
             if (typeof image.decode === "function") {
               const loadedSrc = image.currentSrc;
-              void image.decode().catch(() => {
-                if (image.isConnected && image.currentSrc === loadedSrc) setImgFailed(true);
+              void (cacheKey ? decodePluginAsset(cacheKey, imageSrc, image) : image.decode()).catch(() => {
+                if (cacheKey) rejectPluginAsset(cacheKey, imageSrc);
+                if (image.isConnected && image.currentSrc === loadedSrc) setFailedSrc(imageSrc);
               });
             }
           }}
