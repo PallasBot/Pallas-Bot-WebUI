@@ -8,7 +8,10 @@ const homePage = readFileSync(resolve(process.cwd(), "src/pages/HomePage.tsx"), 
 describe("首页社交概况加载", () => {
   it("在当前账号社交请求完成前优先显示占位", () => {
     expect(homePage).toContain("!overviewSettled || socialQ.isPending || socialQ.isFetching");
-    expect(homePage).toContain("accountSocialPending ? (\n                            <PendingValue pending />\n                          ) : socialQ.data?.fl != null");
+    const compact = homePage.replace(/\s+/g, " ");
+    for (const list of ["fl", "gl"]) {
+      expect(compact).toContain(`accountSocialPending ? ( <PendingValue pending /> ) : selectedConnected && socialQ.data?.${list} != null`);
+    }
     expect(homePage).toContain("if (accountSocialPending || !scopedReqRow) return \"—\";");
   });
 
