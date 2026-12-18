@@ -20,6 +20,8 @@ import {
 } from "@/api/fullConsole";
 import BotGitUpdatePanel from "@/components/BotGitUpdatePanel";
 import DockerImageUpdateGuide from "@/components/DockerImageUpdateGuide";
+import PluginVersionPanel from "@/components/PluginVersionPanel";
+import WebuiVersionDialog from "@/components/WebuiVersionDialog";
 import DiagnosticLogLink from "@/components/DiagnosticLogLink";
 import type { LogDiagnosticTopic } from "@/utils/logDiagnostics";
 import { releaseNotesToSafeHtml } from "@/utils/releaseNotesHtml";
@@ -87,6 +89,7 @@ import {
   RefreshCw,
   Save,
   Server,
+  Tag,
   Timer,
   Trash2,
 } from "lucide-react";
@@ -100,6 +103,9 @@ const WEBUI_AUTO_ENABLED = "pallas_webui_auto_update_enabled";
 const BOT_AUTO_ENABLED = "pallas_bot_auto_update_enabled";
 const BOT_UPDATE_TRACK = "pallas_bot_update_track";
 const PLUGINS_AUTO_ENABLED = "pallas_plugins_auto_update_enabled";
+const PLUGINS_AUTO_POLICY = "pallas_plugins_auto_update_policy";
+const PLUGINS_AUTO_SKIP_LOCKED = "pallas_plugins_auto_update_skip_locked";
+const PLUGINS_AUTO_BACKUP = "pallas_plugins_auto_update_backup";
 const AUTO_NOTIFY_SUPERUSERS = "pallas_auto_update_notify_superusers";
 const AUTO_NOTIFY_BOT_ID = "pallas_auto_update_notify_bot_id";
 const WEBUI_AUTO_MODE = "pallas_webui_auto_update_schedule_mode";
@@ -332,6 +338,11 @@ export default function UpdatePage() {
   const jobWatchersRef = useRef(new Set<AbortController>());
   const reloadTimersRef = useRef(new Set<number>());
   const mountedRef = useRef(true);
+  const [pageTab, setPageTab] = useState<"system" | "plugins" | "auto">(() => {
+    const raw = new URLSearchParams(location.search).get("tab");
+    return raw === "plugins" || raw === "auto" ? raw : "system";
+  });
+  const [webuiVersionOpen, setWebuiVersionOpen] = useState(false);
   const [applyKind, setApplyKind] = useState<ApplyKind | null>(null);
   const [applyPercent, setApplyPercent] = useState(0);
   const [applyHint, setApplyHint] = useState("");
@@ -357,6 +368,9 @@ export default function UpdatePage() {
     bot_enabled: false,
     bot_update_track: "release" as "release" | "branch",
     plugins_enabled: false,
+    plugin_policy: "compatible" as "compatible" | "patch" | "notify",
+    skip_locked: true,
+    backup: true,
     notify_superusers: false,
     notify_bot_id: 0,
     schedule_mode: "interval" as "interval" | "cron",
@@ -627,6 +641,12 @@ export default function UpdatePage() {
       bot_enabled: Boolean(data.bot?.enabled),
       bot_update_track: data.bot?.update_track === "branch" ? "branch" : "release",
       plugins_enabled: Boolean(data.plugins?.enabled),
+      plugin_policy:
+        data.plugins?.policy === "patch" || data.plugins?.policy === "notify"
+          ? data.plugins.policy
+          : "compatible",
+      skip_locked: data.plugins?.skip_locked !== false,
+      backup: data.plugins?.backup !== false,
       notify_superusers: Boolean(data.notify_superusers),
       notify_bot_id: Math.max(0, Math.floor(Number(data.notify_bot_id) || 0)),
       schedule_mode: mode,
@@ -775,6 +795,9 @@ export default function UpdatePage() {
       bot_enabled: BOT_AUTO_ENABLED,
       bot_update_track: BOT_UPDATE_TRACK,
       plugins_enabled: PLUGINS_AUTO_ENABLED,
+      plugin_policy: PLUGINS_AUTO_POLICY,
+      skip_locked: PLUGINS_AUTO_SKIP_LOCKED,
+      backup: PLUGINS_AUTO_BACKUP,
       notify_superusers: AUTO_NOTIFY_SUPERUSERS,
       notify_bot_id: AUTO_NOTIFY_BOT_ID,
       schedule_mode: WEBUI_AUTO_MODE,
@@ -882,7 +905,13 @@ export default function UpdatePage() {
             ? "失败"
             : result === "skipped"
               ? t.skip_reason
-                ? `已跳过（${t.skip_reason}）`
+                ? `已跳过（${
+                    t.skip_reason === "notify_only"
+                      ? "仅检查"
+                      : t.skip_reason === "locked_or_policy"
+                        ? "已锁定或不符合策略"
+                        : t.skip_reason
+                  }）`
                 : "已跳过"
               : result || "—";
     if (at === "—") return label;
@@ -1080,6 +1109,9 @@ export default function UpdatePage() {
               onClick={() => void Promise.all([q.refetch(), aiInstallQ.refetch(),
                 qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
                 qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
+                qc.invalidateQueries({ queryKey: ["plugin-versions-official"] }),
+                qc.invalidateQueries({ queryKey: ["plugin-versions-community"] }),
+                qc.invalidateQueries({ queryKey: ["webui-release-versions"] }),
               ])}
             >
               {q.isFetching || aiInstallQ.isFetching ? "检查中…" : "检查更新"}
@@ -1088,9 +1120,34 @@ export default function UpdatePage() {
         }
       />
 
+      <div className="update-page__tabs" role="tablist" aria-label="更新与版本">
+        {(
+          [
+            ["system", "系统更新"],
+            ["plugins", "插件版本"],
+            ["auto", "自动更新"],
+          ] as const
+        ).map(([value, label]) => (
+          <Button
+            key={value}
+            type="button"
+            size="sm"
+            role="tab"
+            aria-selected={pageTab === value}
+            variant={pageTab === value ? "default" : "outline"}
+            onClick={() => setPageTab(value)}
+          >
+            {label}
+          </Button>
+        ))}
+      </div>
+
       <div className="page-viewport__body">
-      {q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
+      {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
       <div className="update-page__panels">
+        {pageTab === "plugins" ? <PluginVersionPanel /> : null}
+        {pageTab === "system" ? (
+        <>
         <Card id="console-update-webui" className={UPDATE_PANEL}>
           <CardHeader className={UPDATE_PANEL_HD}>
             <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
@@ -1099,6 +1156,15 @@ export default function UpdatePage() {
               <ReleaseStatus state={webState} />
             </CardTitle>
             <div className="update-page__panel-hd-actions">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                icon={Tag}
+                onClick={() => setWebuiVersionOpen(true)}
+              >
+                选择版本
+              </Button>
               <Button asChild type="button" variant="outline" size="sm" className="group">
                 <a href={webReleaseHref} target="_blank" rel="noopener noreferrer">
                   <ExternalLink
@@ -1298,6 +1364,9 @@ export default function UpdatePage() {
             ) : null}
           </CardContent>
         </Card>
+        </>
+        ) : null}
+        {pageTab === "auto" ? (
         <Card id="console-update-auto" className={UPDATE_PANEL}>
           <CardHeader className={UPDATE_PANEL_HD}>
             <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
@@ -1365,6 +1434,63 @@ export default function UpdatePage() {
                   />
                 </div>
               </div>
+              </section>
+              <section className="update-page__auto-section" aria-labelledby="update-auto-plugin-policy">
+                <ConfigSectionHeading
+                  id="update-auto-plugin-policy"
+                  title="插件版本策略"
+                  description="仅对已开启自动更新的已安装插件生效"
+                />
+                <div className="update-page__auto-grid">
+                  <div className="update-page__auto-field">
+                    <span className="update-page__auto-field-label">更新策略</span>
+                    <Select
+                      value={autoDraft.plugin_policy}
+                      disabled={!autoReady || autoBusy || busy || !autoDraft.plugins_enabled}
+                      onValueChange={(value) => {
+                        const policy = value === "patch" || value === "notify" ? value : "compatible";
+                        void saveAutoUpdate({ plugin_policy: policy });
+                      }}
+                    >
+                      <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-full")} aria-label="插件自动更新策略">
+                        <SelectValue placeholder="选择策略" />
+                      </SelectTrigger>
+                      <SelectContent align="start">
+                        <SelectItem value="compatible">更新至最新兼容版本</SelectItem>
+                        <SelectItem value="patch">仅更新同一主次版本的补丁</SelectItem>
+                        <SelectItem value="notify">仅检查，不自动更新</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                </div>
+                <div className="update-page__auto-toggles">
+                  <div className="update-page__auto-row">
+                    <div className="update-page__auto-copy min-w-0">
+                      <div className="update-page__auto-title">跳过已锁定版本的插件</div>
+                      <p className="update-page__auto-desc muted">锁定后仍会检查新版本，但不会参与自动更新</p>
+                    </div>
+                    <ConsoleSwitch
+                      checked={autoDraft.skip_locked}
+                      disabled={!autoReady || autoBusy || busy || !autoDraft.plugins_enabled}
+                      onCheckedChange={(next) => void saveAutoUpdate({ skip_locked: next })}
+                      ariaLabel="自动更新跳过已锁定版本的插件"
+                      showLabel={false}
+                    />
+                  </div>
+                  <div className="update-page__auto-row">
+                    <div className="update-page__auto-copy min-w-0">
+                      <div className="update-page__auto-title">社区插件更新前自动备份</div>
+                      <p className="update-page__auto-desc muted">切换或更新前备份插件目录，失败时自动恢复</p>
+                    </div>
+                    <ConsoleSwitch
+                      checked={autoDraft.backup}
+                      disabled={!autoReady || autoBusy || busy || !autoDraft.plugins_enabled}
+                      onCheckedChange={(next) => void saveAutoUpdate({ backup: next })}
+                      ariaLabel="社区插件更新前自动备份"
+                      showLabel={false}
+                    />
+                  </div>
+                </div>
               </section>
               <div className="update-page__auto-settings">
                 <section className="update-page__auto-section" aria-labelledby="update-auto-schedule">
@@ -1552,6 +1678,7 @@ export default function UpdatePage() {
             </div>
           </CardContent>
         </Card>
+        ) : null}
 
       </div>
 
@@ -1610,6 +1737,11 @@ export default function UpdatePage() {
       </details>
 
       </div>
+      <WebuiVersionDialog
+        open={webuiVersionOpen}
+        onOpenChange={setWebuiVersionOpen}
+        onApplied={(text) => setWebActionResult({ tone: "ok", text: `${text} · 正在刷新页面以载入新版本…` })}
+      />
       <Dialog
         open={changelog != null}
         onOpenChange={(open) => {

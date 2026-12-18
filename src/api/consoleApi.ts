@@ -77,6 +77,10 @@ import type {
   OfficialExtensionInstallResult,
   CommunityPluginStoreData,
   CommunityPluginActionResult,
+  PluginVersionCatalog,
+  PluginVersionLockResult,
+  PluginBackupListResult,
+  WebuiReleaseVersion,
   SystemData,
   UserConfigPublic,
   AiExtensionConfig,
@@ -712,14 +716,24 @@ export async function installOfficialExtension(
   return out as OfficialExtensionInstallResult;
 }
 
+export type PluginVersionActionOptions = {
+  version?: string | null;
+  lockVersion?: boolean;
+  allowIncompatible?: boolean;
+  restart?: boolean;
+};
+
 export async function installOfficialExtensionAsync(
   packageName: string,
-  options?: { restart?: boolean },
+  options?: PluginVersionActionOptions,
 ): Promise<ExtensionInstallJobData> {
   return consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/plugins/official-extensions/install-async"]["post"]
   >("/plugins/official-extensions/install-async", {
     package: packageName,
+    version: options?.version || null,
+    lock_version: Boolean(options?.lockVersion),
+    allow_incompatible: Boolean(options?.allowIncompatible),
     restart: Boolean(options?.restart),
   });
 }
@@ -770,12 +784,15 @@ export async function updateOfficialExtension(
 
 export async function updateOfficialExtensionAsync(
   packageName: string,
-  options?: { restart?: boolean },
+  options?: PluginVersionActionOptions,
 ): Promise<ExtensionInstallJobData> {
   return (await consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/plugins/official-extensions/update-async"]["post"]
   >("/plugins/official-extensions/update-async", {
     package: packageName,
+    version: options?.version || null,
+    lock_version: Boolean(options?.lockVersion),
+    allow_incompatible: Boolean(options?.allowIncompatible),
     restart: Boolean(options?.restart),
   })) as ExtensionInstallJobData;
 }
@@ -913,9 +930,15 @@ export async function fetchPluginStoreChangelog(
 
 const COMMUNITY_INSTALL_TIMEOUT_MS = 320_000;
 
+export type CommunityVersionActionOptions = PluginVersionActionOptions & {
+  repositoryUrl?: string;
+  ref?: string;
+  backup?: boolean;
+};
+
 export async function installCommunityPluginAsync(
   pluginId: string,
-  options?: { restart?: boolean; repositoryUrl?: string; ref?: string },
+  options?: CommunityVersionActionOptions,
 ): Promise<ExtensionInstallJobData> {
   return consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/plugins/community-plugins/install-async"]["post"]
@@ -923,6 +946,9 @@ export async function installCommunityPluginAsync(
     plugin_id: pluginId,
     repository_url: options?.repositoryUrl,
     ref: options?.ref,
+    version: options?.version || null,
+    lock_version: Boolean(options?.lockVersion),
+    allow_incompatible: Boolean(options?.allowIncompatible),
     restart: Boolean(options?.restart),
   });
 }
@@ -989,15 +1015,84 @@ export async function repairPluginDependencies(plugin_id: string, confirmed: str
 
 export async function updateCommunityPluginAsync(
   pluginId: string,
-  options?: { restart?: boolean; ref?: string },
+  options?: CommunityVersionActionOptions,
 ): Promise<ExtensionInstallJobData> {
   return (await consoleOpenapiPost<
     ConsoleOpenapiPaths["/pallas/api/plugins/community-plugins/update-async"]["post"]
   >("/plugins/community-plugins/update-async", {
     plugin_id: pluginId,
     ref: options?.ref,
+    version: options?.version || null,
+    lock_version: Boolean(options?.lockVersion),
+    allow_incompatible: Boolean(options?.allowIncompatible),
+    backup: options?.backup !== false,
     restart: Boolean(options?.restart),
   })) as ExtensionInstallJobData;
+}
+
+export async function fetchPluginVersions(
+  kind: "official" | "community",
+  id: string,
+  options?: { repositoryUrl?: string | null; refresh?: boolean },
+): Promise<PluginVersionCatalog> {
+  const params: Record<string, string | number> = { kind, id };
+  const repositoryUrl = (options?.repositoryUrl || "").trim();
+  if (repositoryUrl) params.repository_url = repositoryUrl;
+  if (options?.refresh) params.refresh = 1;
+  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/plugins/versions"]["get"]>(
+    "/plugins/versions",
+    { params, timeout: 120_000 },
+  )) as PluginVersionCatalog;
+}
+
+export async function fetchPluginVersionChangelog(
+  kind: "official" | "community",
+  id: string,
+  version: string,
+  repositoryUrl?: string | null,
+): Promise<{ markdown: string }> {
+  const params: Record<string, string> = { kind, id, version };
+  const repo = (repositoryUrl || "").trim();
+  if (repo) params.repository_url = repo;
+  return (await consoleOpenapiGet<
+    ConsoleOpenapiPaths["/pallas/api/plugins/versions/changelog"]["get"]
+  >("/plugins/versions/changelog", { params, timeout: 60_000 })) as { markdown: string };
+}
+
+export async function postPluginVersionLock(body: {
+  kind: "official" | "community";
+  target: string;
+  version: string;
+  ref?: string | null;
+  locked: boolean;
+}): Promise<PluginVersionLockResult> {
+  const out = await consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/plugins/versions/lock"]["post"]
+  >("/plugins/versions/lock", body);
+  invalidatePluginsCache();
+  return out as PluginVersionLockResult;
+}
+
+export async function fetchPluginVersionBackups(pluginId: string): Promise<PluginBackupListResult> {
+  return (await consoleOpenapiGet<
+    ConsoleOpenapiPaths["/pallas/api/plugins/versions/backups"]["get"]
+  >("/plugins/versions/backups", { params: { plugin_id: pluginId } })) as PluginBackupListResult;
+}
+
+export async function restoreCommunityPluginBackup(
+  pluginId: string,
+  backupId: string,
+  options?: { restart?: boolean },
+): Promise<CommunityPluginActionResult> {
+  const out = await consoleOpenapiPost<
+    ConsoleOpenapiPaths["/pallas/api/plugins/community-plugins/restore"]["post"]
+  >(
+    "/plugins/community-plugins/restore",
+    { plugin_id: pluginId, backup_id: backupId, restart: Boolean(options?.restart) },
+    { timeout: 120_000 },
+  );
+  invalidatePluginsCache();
+  return out as CommunityPluginActionResult;
 }
 
 export async function uninstallCommunityPluginAsync(
@@ -4339,8 +4434,23 @@ export async function fetchUpdateCheck(): Promise<UpdateCheckData> {
   return updateCheckInflight;
 }
 
-export async function postUpdateApply(): Promise<UpdateApplyJobStartData> {
-  return (await consoleOpenapiPost("/update/apply", {})) as UpdateApplyJobStartData;
+export async function postUpdateApply(tag?: string): Promise<UpdateApplyJobStartData> {
+  return (await consoleOpenapiPost(
+    "/update/apply",
+    {},
+    tag ? { params: { tag } } : undefined,
+  )) as UpdateApplyJobStartData;
+}
+
+export async function fetchWebuiVersions(limit = 20): Promise<{
+  repo: string;
+  current_tag?: string | null;
+  versions: WebuiReleaseVersion[];
+}> {
+  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/webui/versions"]["get"]>(
+    "/update/webui/versions",
+    { params: { limit }, timeout: 120_000 },
+  )) as { repo: string; current_tag?: string | null; versions: WebuiReleaseVersion[] };
 }
 
 let botUpdateCheckInflight: Promise<BotUpdateCheckData> | null = null;
@@ -4491,6 +4601,9 @@ export type WebuiAutoUpdateTargetStatus = {
   update_track?: "release" | "branch" | string;
   update_branch?: string;
   auto_apply_eligible?: boolean;
+  policy?: "compatible" | "patch" | "notify" | string;
+  skip_locked?: boolean;
+  backup?: boolean;
 };
 
 export type WebuiAutoUpdateStatusData = {

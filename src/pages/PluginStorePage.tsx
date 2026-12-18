@@ -50,6 +50,7 @@ import GitMirrorDialog from "@/components/GitMirrorDialog";
 import PageMasthead from "@/components/PageMasthead";
 import { cn } from "@/lib/utils";
 import PluginStoreCard, { type PluginStoreMenuItem } from "@/components/PluginStoreCard";
+import PluginVersionDialog from "@/components/PluginVersionDialog";
 import PluginStoreCardSkeleton from "@/components/PluginStoreCardSkeleton";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import RefreshIconButton from "@/components/RefreshIconButton";
@@ -224,6 +225,7 @@ export default function PluginStorePage() {
   const [communityActionState, setCommunityActionState] = useState<Record<string, CommunityPluginActionResult>>({});
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailTarget, setDetailTarget] = useState<StoreDetail | null>(null);
+  const [versionTarget, setVersionTarget] = useState<StoreDetail | null>(null);
   const [detailTab, setDetailTab] = useState<DetailTab>("readme");
   const [detailReadmeHtml, setDetailReadmeHtml] = useState("");
   const [detailReadmeLoading, setDetailReadmeLoading] = useState(false);
@@ -1112,8 +1114,8 @@ export default function PluginStorePage() {
     }
   }
 
-  async function openOfficialReadme(row: OfficialExtensionRow) {
-    const target: StoreDetail = {
+  function officialDetail(row: OfficialExtensionRow): StoreDetail {
+    return {
       kind: "official",
       id: row.package,
       title: officialRowTitle(row),
@@ -1122,13 +1124,10 @@ export default function PluginStorePage() {
       repositoryUrl: row.repository_url || null,
       official: row,
     };
-    setDetailTarget(target);
-    setDetailOpen(true);
-    await loadDetailReadme(target);
   }
 
-  async function openCommunityReadme(row: CommunityPluginRow) {
-    const target: StoreDetail = {
+  function communityDetail(row: CommunityPluginRow): StoreDetail {
+    return {
       kind: "community",
       id: row.plugin_id,
       title: row.name || row.plugin_id,
@@ -1137,6 +1136,17 @@ export default function PluginStorePage() {
       repositoryUrl: row.repository_url || null,
       community: row,
     };
+  }
+
+  async function openOfficialReadme(row: OfficialExtensionRow) {
+    const target = officialDetail(row);
+    setDetailTarget(target);
+    setDetailOpen(true);
+    await loadDetailReadme(target);
+  }
+
+  async function openCommunityReadme(row: CommunityPluginRow) {
+    const target = communityDetail(row);
     setDetailTarget(target);
     setDetailOpen(true);
     await loadDetailReadme(target);
@@ -1252,6 +1262,7 @@ export default function PluginStorePage() {
   function officialMenuItems(row: OfficialExtensionRow): PluginStoreMenuItem[] {
     const items: PluginStoreMenuItem[] = [];
     const result = officialActionState[row.package] ?? null;
+    if (row.webui_install || row.pip_installed) items.push({ id: "choose-version", label: "选择版本" });
     if (row.can_install && row.restart_available) items.push({ id: "install-restart", label: "安装并重启" });
     if (officialUpdateEnabled(row, result) && row.restart_available) {
       items.push({ id: "update-restart", label: "更新并重启" });
@@ -1265,6 +1276,7 @@ export default function PluginStorePage() {
   function communityMenuItems(row: CommunityPluginRow): PluginStoreMenuItem[] {
     const items: PluginStoreMenuItem[] = [];
     const result = communityActionState[row.plugin_id] ?? null;
+    if (row.repository_url) items.push({ id: "choose-version", label: "选择版本" });
     if (row.can_install && communityRestartAvailable) items.push({ id: "install-restart", label: "安装并重启" });
     if (communityUpdateEnabled(row, result) && communityRestartAvailable) {
       items.push({ id: "update-restart", label: "更新并重启" });
@@ -1276,6 +1288,7 @@ export default function PluginStorePage() {
   }
 
   function handleOfficialMenu(row: OfficialExtensionRow, actionId: string) {
+    if (actionId === "choose-version") setVersionTarget(officialDetail(row));
     if (actionId === "install-restart") enqueueInstallUpdate({ kind: "official", action: "install", restart: true, row });
     if (actionId === "update-restart") enqueueInstallUpdate({ kind: "official", action: "update", restart: true, row });
     if (actionId === "restart-now") void restartBotNow();
@@ -1284,6 +1297,7 @@ export default function PluginStorePage() {
   }
 
   function handleCommunityMenu(row: CommunityPluginRow, actionId: string) {
+    if (actionId === "choose-version") setVersionTarget(communityDetail(row));
     if (actionId === "install-restart") enqueueInstallUpdate({ kind: "community", action: "install", restart: true, row });
     if (actionId === "update-restart") enqueueInstallUpdate({ kind: "community", action: "update", restart: true, row });
     if (actionId === "restart-now") void restartBotNow(Boolean(shardedRuntime));
@@ -1803,7 +1817,15 @@ export default function PluginStorePage() {
           </div>
 
           {detailTarget ? (
-            <DialogFooter className="plugin-store-page__detail-foot flex-row flex-nowrap items-center justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3">
+            <DialogFooter className="plugin-store-page__detail-foot flex-row flex-wrap items-center justify-end gap-2 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 sm:flex-nowrap">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setVersionTarget(detailTarget)}
+              >
+                选择版本
+              </Button>
               {detailTarget.kind === "official" && detailTarget.official ? (
                 <>
                   {detailTarget.official.can_install ? (
@@ -1919,6 +1941,27 @@ export default function PluginStorePage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      {versionTarget ? (
+        <PluginVersionDialog
+          open={Boolean(versionTarget)}
+          onOpenChange={(next) => {
+            if (!next) setVersionTarget(null);
+          }}
+          kind={versionTarget.kind}
+          id={versionTarget.id}
+          title={versionTarget.title}
+          repositoryUrl={versionTarget.repositoryUrl}
+          restartAvailable={Boolean(
+            versionTarget.official?.restart_available ?? versionTarget.community?.restart_available ?? true,
+          )}
+          onDone={async () => {
+            if (versionTarget.kind === "official") await refreshOfficialStore();
+            else await refreshCommunityStore(true);
+            await qc.invalidateQueries({ queryKey: ["plugin-version-catalog"] });
+          }}
+        />
+      ) : null}
 
       <Dialog
         open={gitInstallOpen}

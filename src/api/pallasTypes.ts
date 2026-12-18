@@ -501,6 +501,9 @@ export interface OfficialExtensionRow {
   installed_ref?: string | null;
   /** 远端最新版本（官方为 PyPI 版本号） */
   latest_ref?: string | null;
+  /** 是否锁定版本 */
+  locked?: boolean;
+  locked_version?: string | null;
   status?: OfficialExtensionStatus;
 }
 
@@ -514,6 +517,7 @@ export interface OfficialExtensionInstallResult {
   restart_scheduled?: boolean;
   activation_policy?: ExtensionActivationPolicy | null;
   activation_action?: ExtensionActivationAction | null;
+  version?: string | null;
   message?: string;
   stdout_tail?: string;
 }
@@ -555,7 +559,83 @@ export interface CommunityPluginRow {
   installed_ref?: string | null;
   /** 远端最新 commit（短哈希） */
   latest_ref?: string | null;
+  locked?: boolean;
+  locked_version?: string | null;
   status?: CommunityPluginStatus;
+}
+
+export type PluginVersionCompatibility = "compatible" | "incompatible" | "unknown" | "invalid" | (string & {});
+
+export interface PluginVersionEntry {
+  version: string;
+  ref?: string | null;
+  tag?: string | null;
+  commit?: string | null;
+  published_at?: string | null;
+  min_pallas_version?: string | null;
+  summary?: string;
+  compatibility?: PluginVersionCompatibility;
+  compatible?: boolean | null;
+  installed?: boolean;
+  latest?: boolean;
+  recommended?: boolean;
+  locked?: boolean;
+  downgrade?: boolean;
+  upgrade?: boolean;
+}
+
+export interface PluginVersionCatalog {
+  kind: "official" | "community";
+  id: string;
+  package?: string | null;
+  plugin_id?: string | null;
+  repository_url?: string | null;
+  bot_version: string;
+  current_version?: string | null;
+  current_ref?: string | null;
+  current_commit?: string | null;
+  installed?: boolean;
+  latest_version?: string | null;
+  recommended_version?: string | null;
+  lock?: {
+    kind?: string;
+    target?: string;
+    version?: string;
+    ref?: string | null;
+    locked_at?: number;
+  } | null;
+  error?: string | null;
+  versions: PluginVersionEntry[];
+}
+
+export interface PluginVersionLockResult {
+  kind: string;
+  target: string;
+  lock: PluginVersionCatalog["lock"];
+}
+
+export interface PluginBackupInfo {
+  backup_id: string;
+  plugin_id: string;
+  version?: string | null;
+  created_at: number;
+}
+
+export interface PluginBackupListResult {
+  plugin_id: string;
+  backups: PluginBackupInfo[];
+}
+
+export interface WebuiReleaseVersion {
+  tag: string;
+  version: string;
+  published_at?: string;
+  html_url?: string;
+  notes?: string;
+  current?: boolean;
+  compatible?: boolean;
+  min_bot_commit?: string | null;
+  reason?: string | null;
 }
 
 export interface CommunityPluginStoreData {
