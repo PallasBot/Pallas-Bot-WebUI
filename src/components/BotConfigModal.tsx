@@ -31,7 +31,7 @@ import {
   type BotPersonaDraftSeed,
   type PersonaSeedPref,
 } from "@/utils/accountPersonaProfile";
-import { qqAvatarUrl } from "@/utils/botDisplay";
+import QQAccountAvatar from "@/components/QQAccountAvatar";
 import { pluginPickListFromRows } from "@/utils/pluginDisplay";
 import {
   readPersonaDisposition,
@@ -280,17 +280,12 @@ export default function BotConfigModal({
         <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
           <div className="protocol-account-config-dialog__identity-main pr-6">
             {qq ? (
-              <img
-                src={qqAvatarUrl(qq)}
+              <QQAccountAvatar
+                account={qq}
                 alt=""
                 width={44}
                 height={44}
-                decoding="async"
-                referrerPolicy="no-referrer"
                 className="protocol-account-config-dialog__avatar"
-                onError={(e) => {
-                  (e.target as HTMLImageElement).style.visibility = "hidden";
-                }}
               />
             ) : null}
             <div className="plugin-config-dialog__head-text min-w-0 flex-1 space-y-1 text-left">

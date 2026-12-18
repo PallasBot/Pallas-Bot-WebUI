@@ -485,10 +485,10 @@ it("HomePage forced refresh synchronizes the existing plugin query caches before
   await screen.findByRole("heading", { name: "before" });
   expect(queryClient.getQueryData(["plugins"])).toEqual(pluginRows);
   await user.click(screen.getByRole("button", { name: "前往首页" }));
-  await screen.findByRole("button", { name: "刷新概况" });
+  await screen.findByRole("button", { name: "刷新账号信息与头像" });
 
   homePlugins = [catalogRow("after")];
-  await user.click(screen.getByRole("button", { name: "刷新概况" }));
+  await user.click(screen.getByRole("button", { name: "刷新账号信息与头像" }));
 
   await waitFor(() => {
     expect(queryClient.getQueryData(["plugins"])).toEqual(homePlugins);

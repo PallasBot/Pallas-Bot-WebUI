@@ -24,7 +24,8 @@ import {
 import { pendingAutoUpdateItems, pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
 import type { BotConfigPublic, InstancesData } from "@/api/pallasTypes";
 import { accountHasNonebotBot } from "@/utils/botConnection";
-import { qqAvatarUrl } from "@/utils/botDisplay";
+import QQAccountAvatar from "@/components/QQAccountAvatar";
+import { qqAvatarCache } from "@/utils/qqAvatarCache";
 import { mergeProtocolDisplayAccounts } from "@/utils/protocolDisplayAccounts";
 import { protocolBackendDisplayName } from "@/utils/protocolUi";
 import { pluginCountsAsLoadedInCatalog } from "@/utils/pluginLoadRoleLabel";
@@ -812,16 +813,11 @@ export default function HomePage() {
                 <div className="home-acct__hd-left">
                   <div className="home-acct__avatar">
                     {selectedAccount != null ? (
-                      <img
-                        src={qqAvatarUrl(selectedAccount)}
+                      <QQAccountAvatar
+                        account={selectedAccount}
                         alt=""
                         width={44}
                         height={44}
-                        decoding="async"
-                        referrerPolicy="no-referrer"
-                        onError={(e) => {
-                          (e.target as HTMLImageElement).style.visibility = "hidden";
-                        }}
                       />
                     ) : null}
                   </div>
@@ -876,17 +872,12 @@ export default function HomePage() {
                               setAccountPickerOpen(false);
                             }}
                           >
-                            <img
-                              src={qqAvatarUrl(c.account)}
+                            <QQAccountAvatar
+                              account={c.account}
                               alt=""
                               width={32}
                               height={32}
-                              decoding="async"
-                              referrerPolicy="no-referrer"
                               className="home-acct-picker__avatar"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.visibility = "hidden";
-                              }}
                             />
                             <span className="home-acct-picker__text">
                               <span className="home-acct-picker__name">{dbNick(c.account) || "BOT"}</span>
@@ -914,8 +905,11 @@ export default function HomePage() {
                     embedded
                     showLabel={false}
                     busy={overviewRefreshing}
-                    label="刷新概况"
-                    onClick={() => void refreshAll(true)}
+                    label="刷新账号信息与头像"
+                    onClick={() => {
+                      if (selectedAccount != null) qqAvatarCache.refresh(String(selectedAccount));
+                      void refreshAll(true);
+                    }}
                   />
                 </div>
               </CardHeader>

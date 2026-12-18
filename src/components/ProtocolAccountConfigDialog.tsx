@@ -15,7 +15,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { qqAvatarUrl } from "@/utils/botDisplay";
+import QQAccountAvatar from "@/components/QQAccountAvatar";
 import StatusTone from "@/components/StatusTone";
 import { Save } from "lucide-react";
 
@@ -123,17 +123,12 @@ export default function ProtocolAccountConfigDialog({
           <div className="protocol-account-config-dialog__head-row flex flex-wrap items-start justify-between gap-3 pr-6">
             <div className="protocol-account-config-dialog__identity min-w-0 flex-1">
               <div className="protocol-account-config-dialog__identity-main">
-                <img
-                  src={qqAvatarUrl(qq)}
+                <QQAccountAvatar
+                  account={qq}
                   alt=""
                   width={44}
                   height={44}
-                  decoding="async"
-                  referrerPolicy="no-referrer"
                   className="protocol-account-config-dialog__avatar"
-                  onError={(e) => {
-                    (e.target as HTMLImageElement).style.visibility = "hidden";
-                  }}
                 />
                 <div className="plugin-config-dialog__head-text min-w-0 flex-1 space-y-1 text-left">
                   <DialogTitle id="protocol-account-config-dialog-title" className="text-left">
