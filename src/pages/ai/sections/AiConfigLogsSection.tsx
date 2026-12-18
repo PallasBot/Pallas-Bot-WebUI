@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AudioLines, Layers, ScrollText, Search, X, type LucideIcon } from "lucide-react";
+import { AudioLines, Copy, Layers, ScrollText, Search, WrapText, X, Zap, type LucideIcon } from "lucide-react";
+import { copyTextToClipboard } from "@/utils/clipboard";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { fetchAiExtensionLogs, openAiExtensionLogsEventSource } from "@/api/console";
 import {
   useAiConfigChromeSearch,
@@ -28,14 +30,22 @@ import { probeConsoleStreamUnauthorized } from "@/utils/consoleStreamAuth";
 const LOG_KIND_ICONS: Record<AiExtensionLogKind, LucideIcon> = {
   uvicorn: ScrollText,
   "celery-media": AudioLines,
+  "celery-fast": Zap,
 };
 
 const LOG_KIND_OPTIONS = AI_EXTENSION_LOG_KINDS.map((k) => ({
   value: k.id,
   label: k.shortLabel,
   icon: LOG_KIND_ICONS[k.id],
-  lead: k.id === "uvicorn" ? "查看扩展服务 API 与启动日志" : "查看媒体生成、下载与队列日志",
+  lead: { uvicorn: "API 请求与服务启动", "celery-media": "唱歌、语音合成与模型加载", "celery-fast": "点歌与随机播放" }[k.id],
 }));
+
+function logLevel(line: string) {
+  const level = line.match(/\b(ERROR|CRITICAL|FATAL|WARNING|WARN|INFO|DEBUG|TRACE|SUCCESS)\b/i)?.[0].toUpperCase();
+  if (level === "ERROR" || level === "CRITICAL" || level === "FATAL") return "error";
+  if (level === "WARNING" || level === "WARN") return "warning";
+  return "other";
+}
 
 type ChromeHost = "config" | "observation" | "none";
 
@@ -51,6 +61,9 @@ export default function AiConfigLogsSection({
   const [kind, setKind] = useState<AiExtensionLogKind>("uvicorn");
   const [lines, setLines] = useState<number>(AI_LOG_DEFAULTS.lines);
   const [live, setLive] = useState(false);
+  const [level, setLevel] = useState("all");
+  const [wrap, setWrap] = useState(true);
+  const [retry, setRetry] = useState(0);
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const [streamError, setStreamError] = useState("");
   const [streamOpen, setStreamOpen] = useState(false);
@@ -95,6 +108,9 @@ export default function AiConfigLogsSection({
           error?: string;
         };
         if (payload.type === "error") {
+          es.close();
+          esRef.current = null;
+          setStreamOpen(false);
           setStreamError(payload.error || "暂时无法实时读取日志");
           return;
         }
@@ -118,19 +134,20 @@ export default function AiConfigLogsSection({
       if (isCurrent()) esRef.current = null;
       es.close();
     };
-  }, [live, kind]);
+  }, [live, kind, retry]);
 
   const payloadError = !live ? (logsQ.data?.error || "").trim() : streamError.trim();
   const rawLines = live ? liveLines : logsQ.data?.lines;
-  const displayLines = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const raw = rawLines ?? [];
-    return q ? raw.filter((line) => line.toLowerCase().includes(q)) : raw;
-  }, [rawLines, search]);
+  const keyword = search.trim();
+  const match = useMemo(() => keyword ? new RegExp(`(${keyword.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")})`, "i") : null, [keyword]);
+  const displayLines = useMemo(() => (rawLines ?? [])
+    .map((text, index) => ({ text, index, severity: logLevel(text) }))
+    .filter(({ text, severity }) => (level === "all" || level === severity) && (!match || match.test(text))),
+  [rawLines, level, match]);
   useEffect(() => {
     const el = outputRef.current;
     if (el && live && nearEnd) el.scrollTop = el.scrollHeight;
-  }, [displayLines, live, nearEnd]);
+  }, [displayLines, live, nearEnd, wrap]);
 
   const kindMeta = LOG_KIND_OPTIONS.find((k) => k.value === kind) || LOG_KIND_OPTIONS[0];
   const dockerHintVisible =
@@ -144,7 +161,12 @@ export default function AiConfigLogsSection({
   const chromeMiddle = useMemo(
     () => (
       <ChromeField label="日志种类" icon={Layers}>
-        <Select value={kind} onValueChange={(v) => setKind(v as AiExtensionLogKind)}>
+        <Select value={kind} onValueChange={(v) => {
+          if (kind === v) return;
+          setLiveLines([]);
+          setStreamError("");
+          setKind(v as AiExtensionLogKind);
+        }}>
           <SelectTrigger aria-label="日志种类" className={CHROME_SELECT_TRIGGER}>
             <SelectValue />
           </SelectTrigger>
@@ -162,7 +184,8 @@ export default function AiConfigLogsSection({
   );
 
   const chromeRefresh = useCallback(() => {
-    if (!live) return logsQ.refetch();
+    if (live) setRetry((value) => value + 1);
+    else return logsQ.refetch();
   }, [live, logsQ]);
 
   useRegisterAiConfigChrome(
@@ -180,8 +203,8 @@ export default function AiConfigLogsSection({
   const empty = !displayLines.length && !payloadError && !queryError;
   const sourceLabel = logsQ.data?.source === "remote" ? "远端服务" : logsQ.data?.source === "local" ? "本机文件" : "历史快照";
   const modeLabel = live ? (streamError ? "连接异常" : streamOpen ? "实时接收" : "正在连接") : sourceLabel;
-  const emptyText = search.trim() && rawLines?.length
-    ? "没有匹配的日志；试试缩短关键词，或清空搜索"
+  const emptyText = (keyword || level !== "all") && rawLines?.length
+    ? "没有匹配的日志，试试切换级别或清空搜索"
     : live ? (streamOpen ? "已连接，正在等待新日志" : "正在连接，准备接收实时日志…") : "当前日志没有记录";
 
   return (
@@ -194,14 +217,14 @@ export default function AiConfigLogsSection({
       />
       <div className="flex flex-wrap items-center gap-2">
         {chrome !== "config" ? (
-          <div className="relative min-w-[8rem] flex-1 sm:max-w-[18rem]">
+          <div className="relative min-w-[8rem] flex-1 basis-full sm:basis-48">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
             <Input
               ref={searchInputRef}
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               aria-label="搜索日志"
-              placeholder="搜索当前日志"
+              placeholder="搜索任务 ID 或关键词"
               className="h-9 pl-8 pr-9"
             />
             {localSearch && (
@@ -216,7 +239,15 @@ export default function AiConfigLogsSection({
             )}
           </div>
         ) : null}
-        <Select value={String(lines)} onValueChange={(v) => setLines(Number(v))} disabled={live}>
+        <Select value={level} onValueChange={setLevel}>
+          <SelectTrigger aria-label="日志级别" className="h-9 w-auto min-w-[7rem]"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">全部级别</SelectItem>
+            <SelectItem value="warning">仅警告</SelectItem>
+            <SelectItem value="error">仅错误</SelectItem>
+          </SelectContent>
+        </Select>
+        {!live && <Select value={String(lines)} onValueChange={(v) => setLines(Number(v))}>
           <SelectTrigger aria-label="历史日志行数" className="h-9 w-auto min-w-[6.5rem] shrink-0">
             <SelectValue />
           </SelectTrigger>
@@ -227,17 +258,27 @@ export default function AiConfigLogsSection({
               </SelectItem>
             ))}
           </SelectContent>
-        </Select>
+        </Select>}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2 border-y border-pallas-border/60 py-2 text-xs text-muted-foreground">
         <p role="status" className="inline-flex items-center gap-2">
           <span aria-hidden="true" className={`size-1.5 rounded-full ${live && streamOpen && !streamError ? "bg-emerald-500" : "bg-muted-foreground/55"}`} />
           {modeLabel}
-          {!search.trim() ? null : <span>匹配 {displayLines.length} / {rawLines?.length ?? 0} 行</span>}
+          <span>{keyword || level !== "all" ? `匹配 ${displayLines.length} / ` : ""}{rawLines?.length ?? 0} 行</span>
         </p>
+        <div className="flex flex-wrap items-center gap-1">
+          <Button type="button" variant={wrap ? "secondary" : "ghost"} size="sm" aria-pressed={wrap}
+            onClick={() => setWrap((v) => !v)}><WrapText aria-hidden />自动换行</Button>
+          <Button type="button" variant="ghost" size="sm" disabled={!displayLines.length}
+            onClick={async () => {
+              const ok = await copyTextToClipboard(displayLines.map(({ text }) => text).join("\n"));
+              pushConsoleToast(ok ? `已复制 ${displayLines.length} 行` : "复制失败，请手动选择日志", ok ? "ok" : "err");
+            }}><Copy aria-hidden />复制结果</Button>
+          {live && streamError && <Button type="button" variant="outline" size="sm" onClick={chromeRefresh}>重新连接</Button>}
         {live && !nearEnd && displayLines.length > 0 && (
           <Button type="button" variant="ghost" size="sm" onClick={() => setNearEnd(true)}>跳到最新</Button>
         )}
+        </div>
       </div>
       {payloadError ? (
         <p className="text-sm text-destructive">{payloadError}</p>
@@ -246,7 +287,7 @@ export default function AiConfigLogsSection({
         <p className="text-xs text-muted-foreground">
           Docker 部署请确认 AI 日志目录已挂到 Bot 的{" "}
           <code className="font-mono">{AI_EXTENSION_DOCKER_LOG_MOUNT}</code>
-          ，或在媒体服务填写 Bot 可读路径
+          ，并确认对应 Worker 已启动
         </p>
       ) : null}
       {logsQ.isRefetchError && !live && rawLines ? <p role="alert" className="text-sm text-destructive">刷新失败，仍显示上次读取的日志</p> : null}
@@ -262,13 +303,20 @@ export default function AiConfigLogsSection({
             const el = event.currentTarget;
             setNearEnd(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
           }}
-          className="max-h-[28rem] w-full max-w-full min-w-0 overflow-auto rounded-[var(--radius-control,8px)] border bg-pallas-muted/25 p-3 font-mono text-xs leading-relaxed">
-          {displayLines.join("\n") || "（空）"}
+          className={`max-h-[55dvh] w-full max-w-full min-w-0 overflow-auto rounded-[var(--radius-control,8px)] border bg-pallas-muted/25 py-2 font-mono text-xs leading-5 ${wrap ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : "whitespace-pre"}`}>
+          {displayLines.map(({ text, index, severity }) => (
+            <span key={index} className={`block min-w-full px-3 hover:bg-pallas-muted/60 ${wrap ? "" : "w-max"} ${
+              severity === "error" ? "bg-destructive/10 text-destructive" : severity === "warning" ? "bg-amber-500/10 text-amber-900 dark:text-amber-200" : ""
+            }`}>
+              {match ? text.split(match).map((part, i) => i % 2 ? <mark key={i} className="rounded-sm bg-yellow-200 text-zinc-950">{part}</mark> : part) : text || "\u00a0"}
+            </span>
+          ))}
         </pre>
       </StateBlock>
       {!live && logsQ.data?.path && <p className="break-all text-xs text-muted-foreground">来源：{logsQ.data.path}</p>}
-      <p className="text-xs text-muted-foreground">日志路径可在{" "}
-        <Link to="/media?panel=service" className="text-primary underline-offset-2 hover:underline">媒体服务</Link>{" "}中配置
+      <p className="text-xs text-muted-foreground">
+        <Link to="/media?panel=service" className="text-primary underline-offset-2 hover:underline">检查媒体服务连接</Link>
+        {" · "}分享日志前请隐去密钥和个人信息
       </p>
     </AiConfigSectionCard>
   );

@@ -32,7 +32,7 @@ export const AI_LOG_DEFAULTS = {
 } as const;
 
 /** AI 扩展日志 SSE kind（与 BFF `/ai-extension/logs` 对齐；LLM default 队列已下线）。 */
-export type AiExtensionLogKind = "uvicorn" | "celery-media";
+export type AiExtensionLogKind = "uvicorn" | "celery-media" | "celery-fast";
 
 export const AI_EXTENSION_LOG_KINDS: {
   id: AiExtensionLogKind;
@@ -41,6 +41,7 @@ export const AI_EXTENSION_LOG_KINDS: {
 }[] = [
   { id: "uvicorn", label: "Web 服务（uvicorn / api）运行日志", shortLabel: "Web 服务" },
   { id: "celery-media", label: "媒体任务队列（Celery · media）运行日志", shortLabel: "媒体队列" },
+  { id: "celery-fast", label: "快速任务队列（Celery · fast）运行日志", shortLabel: "快速队列" },
 ];
 
 /** Docker 全栈 compose 下 Bot 容器内 AI 日志挂载点（只读）。 */

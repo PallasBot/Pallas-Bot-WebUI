@@ -7812,6 +7812,11 @@ export interface components {
              */
             celery_media_log_file: string;
             /**
+             * Celery Fast Log File
+             * @default
+             */
+            celery_fast_log_file: string;
+            /**
              * Timeout Sec
              * @default 8
              */
@@ -23071,7 +23076,7 @@ export interface operations {
     _ai_extension_logs_pallas_api_ai_extension_logs_get: {
         parameters: {
             query?: {
-                kind?: "uvicorn" | "celery" | "celery-media";
+                kind?: "uvicorn" | "celery" | "celery-media" | "celery-fast";
                 n?: number;
                 token?: string | null;
             };
@@ -23107,7 +23112,7 @@ export interface operations {
     _ai_extension_logs_stream_pallas_api_ai_extension_logs_stream_get: {
         parameters: {
             query?: {
-                kind?: "uvicorn" | "celery" | "celery-media";
+                kind?: "uvicorn" | "celery" | "celery-media" | "celery-fast";
                 /** @description 断点续传：仅发送字节偏移大于该值的新行 */
                 last_event_id?: number | null;
                 token?: string | null;

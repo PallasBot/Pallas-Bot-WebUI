@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { ListTodo } from "lucide-react";
+import { ListTodo, ScrollText } from "lucide-react";
 import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import PageMasthead from "@/components/PageMasthead";
@@ -42,12 +42,20 @@ export default function MediaPage() {
           actions={(
             <AiConfigPageActions
               trailing={(
+                <>
+                <Button asChild variant="outline">
+                  <Link to="/ai/logs">
+                    <ScrollText className="size-4" aria-hidden />
+                    运行日志
+                  </Link>
+                </Button>
                 <Button asChild variant="outline">
                   <Link to={`/ai/tasks?tab=media${capability ? `&capability=${capability}` : ""}`}>
                     <ListTodo className="size-4" aria-hidden />
                     媒体任务
                   </Link>
                 </Button>
+                </>
               )}
             />
           )}

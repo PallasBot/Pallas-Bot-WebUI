@@ -492,6 +492,7 @@ export default function AiConfigMediaSection() {
       uvicorn_log_file: aiCfgQ.data?.uvicorn_log_file || "",
       celery_log_file: aiCfgQ.data?.celery_log_file || "",
       celery_media_log_file: aiCfgQ.data?.celery_media_log_file || "",
+      celery_fast_log_file: aiCfgQ.data?.celery_fast_log_file || "",
       timeout_sec: Number(timeoutSec) || 30,
     }),
     onSuccess: async () => { notifyOk("AI 扩展连接已保存"); await invalidate(); }, onError: (e) => notifyErr(axiosErrorDetail(e)),

@@ -394,6 +394,7 @@ export type AiExtensionConfig = {
   uvicorn_log_file?: string;
   celery_log_file?: string;
   celery_media_log_file?: string;
+  celery_fast_log_file?: string;
 };
 
 export type AuthSetupStatus = {
