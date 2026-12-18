@@ -44,12 +44,30 @@ it("does not mount the business page while the first check is pending or failed"
   let reject!: (error: Error) => void;
   fetchStatus.mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; })).mockResolvedValueOnce(ready);
   wrap(<GuardRoutes />);
-  expect(screen.getByRole("status").textContent).toContain("正在检查");
+  expect(screen.getByRole("status", { name: "加载中" })).not.toBeNull();
+  expect(screen.queryByText(/首次设置/)).toBeNull();
   expect(screen.queryByText("业务页面")).toBeNull();
   reject(new Error("503"));
   expect((await screen.findByRole("alert")).textContent).toContain("无法确认");
   expect(screen.queryByText("业务页面")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "重新检查" }));
+  expect(await screen.findByText("业务页面")).not.toBeNull();
+  expect(fetchStatus).toHaveBeenCalledTimes(2);
+});
+
+it("shows ordinary loading after a full reload and still checks the server before mounting the page", async () => {
+  fetchStatus.mockResolvedValueOnce(ready);
+  const first = wrap(<GuardRoutes />);
+  expect(await screen.findByText("业务页面")).not.toBeNull();
+  first.unmount();
+
+  let resolve!: (status: typeof ready) => void;
+  fetchStatus.mockImplementationOnce(() => new Promise((done) => { resolve = done; }));
+  wrap(<GuardRoutes />);
+  expect(screen.getByRole("status", { name: "加载中" })).not.toBeNull();
+  expect(screen.queryByText(/首次设置/)).toBeNull();
+  expect(screen.queryByText("业务页面")).toBeNull();
+  resolve(ready);
   expect(await screen.findByText("业务页面")).not.toBeNull();
   expect(fetchStatus).toHaveBeenCalledTimes(2);
 });

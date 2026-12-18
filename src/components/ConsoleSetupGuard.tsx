@@ -1,6 +1,7 @@
 import { Navigate, useLocation } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import { isKnownSetupStatus, setupCheckError, useConsoleSetupStatus } from "@/hooks/useConsoleSetupStatus";
 import "@/styles/setup-wizard-page.css";
 
@@ -24,19 +25,15 @@ export default function ConsoleSetupGuard({ children }: { children: React.ReactN
     // 已打开的设置页可展示自己的错误与重试按钮；业务页不能在未知状态下挂载。
     if (isKnownSetupStatus(setupQ.data) && allowsPendingSetup(location.pathname)) return <>{children}</>;
 
-    const checking = setupQ.isFetching || setupQ.isPending;
+    // 整页刷新会重新检查服务端状态，但这只是普通加载，不表示需要首次设置。
+    // 保留门禁：没有可靠响应前不挂载业务页，也不信任客户端缓存。
+    if (setupQ.isFetching || setupQ.isPending) return <ConsolePageSkeleton />;
     return (
       <main className="console-setup-gate">
         <section className="panel console-setup-gate__card" aria-labelledby="console-setup-gate-title">
-          <h1 id="console-setup-gate-title">检查首次设置</h1>
-          {checking ? (
-            <p className="muted" role="status" aria-busy="true">正在检查首次设置状态…</p>
-          ) : (
-            <>
-              <p className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</p>
-              <Button type="button" icon={RefreshCw} onClick={() => void setupQ.refetch()}>重新检查</Button>
-            </>
-          )}
+          <h1 id="console-setup-gate-title">无法加载控制台</h1>
+          <p className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</p>
+          <Button type="button" icon={RefreshCw} onClick={() => void setupQ.refetch()}>重新检查</Button>
         </section>
       </main>
     );
