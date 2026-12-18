@@ -127,7 +127,8 @@ const FAILURE_DIAGNOSES: Record<string, { label: string; hint: string }> = {
 
 const DETAIL_LABELS: Record<string, string> = {
   song_id: "歌曲 ID",
-  song_name: "歌曲",
+  song_name: "歌名",
+  song_artist: "歌手",
   speaker: "音色",
   chunk_index: "片段",
   key: "音调",
@@ -186,13 +187,22 @@ function formatFileSize(value: unknown): string | null {
   return `${(value / 1024 / 1024).toFixed(1)} MB`;
 }
 
+function nonEmptyText(value: unknown): string | null {
+  return typeof value === "string" ? value.trim() || null : null;
+}
+
+function songIdText(value: unknown): string | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? String(value) : nonEmptyText(value);
+}
+
 function taskSummary(task: MediaTaskRow): string {
   const details = task.details || {};
-  if (task.capability === "sing") {
-    return details.song_id != null ? `歌曲 ${String(details.song_id)}` : "翻唱";
-  }
-  if (task.capability === "request") {
-    return details.song_id != null ? `歌曲 ${String(details.song_id)}` : "点歌";
+  if (task.capability === "sing" || task.capability === "request") {
+    const name = nonEmptyText(details.song_name);
+    const artist = nonEmptyText(details.song_artist);
+    if (name) return artist ? `${name} - ${artist}` : name;
+    const id = songIdText(details.song_id);
+    return id ? `歌曲 ${id}` : task.capability === "sing" ? "翻唱" : "点歌";
   }
   if (task.capability === "play") {
     return details.speaker ? `随机播放 · ${String(details.speaker)}` : "随机播放";
@@ -283,7 +293,12 @@ function latestProgress(task: MediaTaskRow): string | null {
 }
 
 function detailEntries(task: MediaTaskRow): Array<{ key: string; label: string; value: string }> {
-  const details = task.details || {};
+  const details = { ...task.details };
+  if (task.capability === "sing" || task.capability === "request") {
+    details.song_name = nonEmptyText(details.song_name);
+    details.song_artist = details.song_name ? nonEmptyText(details.song_artist) : null;
+    details.song_id = songIdText(details.song_id);
+  }
   return Object.entries(details)
     .filter(([key, value]) => Object.hasOwn(DETAIL_LABELS, key) && value != null && ["string", "boolean", "number"].includes(typeof value))
     .map(([key, value]) => ({
@@ -480,7 +495,7 @@ export default function AiMediaTasksPanel() {
             </ChromeField>
             <div className="relative min-w-0 sm:w-48">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input ref={searchInput} className="pl-8" value={search} maxLength={128} placeholder="搜索任务" aria-label="搜索任务"
+              <Input ref={searchInput} className="pl-8" value={search} maxLength={128} placeholder="搜索歌名、歌曲 ID 或任务 ID" aria-label="搜索任务"
                 onChange={event => updateParams({ q: event.target.value, request: "" })} />
             </div>
           </div>
@@ -533,7 +548,7 @@ export default function AiMediaTasksPanel() {
                     <div className="space-y-3 p-3">
                       {detailQuery.isError ? <p role="status" className="text-xs text-muted-foreground">详情刷新失败，仍显示上次记录</p> : null}
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
+                        <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
                         <Badge variant={stateMeta(selected.state).variant}>{stateMeta(selected.state).label}</Badge>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
