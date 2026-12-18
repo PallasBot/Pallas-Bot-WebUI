@@ -4579,8 +4579,9 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
   .shell[data-sidebar-width="compact"] { --shell-sidebar-w: 228px; }
   .shell[data-sidebar-width="wide"] { --shell-sidebar-w: 288px; }
   .shell[data-sidebar-layout="floating"]:not(.shell--sidebar-collapsed) {
-    --floating-sidebar-inset-start: clamp(14px, 1.25vw, 18px);
-    --floating-sidebar-inset-end: clamp(8px, 0.8vw, 12px);
+    /* Shift the card toward content without changing the reserved column width. */
+    --floating-sidebar-inset-end: 4px;
+    --floating-sidebar-inset-start: calc(clamp(14px, 1.25vw, 18px) + clamp(8px, 0.8vw, 12px) - var(--floating-sidebar-inset-end));
     --floating-sidebar-inset-block: clamp(32px, 6vh, 48px);
     grid-template-columns: calc(var(--shell-sidebar-w) + var(--floating-sidebar-inset-start) + var(--floating-sidebar-inset-end)) minmax(0, 1fr);
   }
