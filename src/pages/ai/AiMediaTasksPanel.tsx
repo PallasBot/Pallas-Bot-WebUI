@@ -519,7 +519,7 @@ export default function AiMediaTasksPanel() {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="space-y-3 p-3 sm:p-5">
+        <CardContent className={taskListStyles.content}>
           {result && !scopeMismatch && tasksQuery.isFetching ? <p className="text-xs text-muted-foreground">正在刷新…</p> : null}
           {filterMismatch ? <p className="alert alert--err" role="alert">当前 Bot 未确认时间或关键词筛选；同步更新后重试</p> : null}
           {scopeMismatch ? (
@@ -652,7 +652,7 @@ export default function AiMediaTasksPanel() {
                   </div>
                 </div>
               ) : (
-                <ul aria-label="媒体任务列表" className={taskListStyles.list}>
+                <ul aria-label="媒体任务列表" className={`${taskListStyles.list} ${taskListStyles.plainListBody}`}>
                   {tasks.map((task) => {
                     const meta = stateMeta(task.state);
                     const duration = formatDuration(task.duration_ms);

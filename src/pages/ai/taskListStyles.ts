@@ -1,6 +1,9 @@
 // Shared task-list surface roles. Dividers use the same quiet theme token as other console cards.
 export const taskListStyles = {
   header: "border-b border-[var(--surface-divider)]",
+  // A standalone list supplies its own row padding. Other first children keep the card inset.
+  content: "space-y-3 p-3 sm:p-5 has-[>.ai-task-list-plain:first-child]:pt-0 sm:has-[>.ai-task-list-plain:first-child]:pt-0",
+  plainListBody: "ai-task-list-plain",
   list: "divide-y divide-[var(--surface-divider)]",
   row: "flex min-w-0 flex-col gap-1 px-1 py-3 text-sm sm:px-2",
   rowWide: "lg:flex-row lg:items-center lg:justify-between lg:gap-3",

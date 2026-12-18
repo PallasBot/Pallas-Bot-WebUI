@@ -474,7 +474,7 @@ function AiRemindersPanel() {
                 : null}
           </div>
         </CardHeader>
-        <CardContent className="space-y-3 p-3 sm:p-5">
+        <CardContent className={taskListStyles.content}>
           {reminderFeedback ? <p className="text-sm text-muted-foreground" role="status">{reminderFeedback}</p> : null}
           {scopeUnsupported ? (
             <p className="alert alert--err" role="alert">当前服务不支持按 Bot 或群筛选，无法确认归属，已隐藏任务</p>
@@ -502,7 +502,7 @@ function AiRemindersPanel() {
           <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result ? undefined : tasksQuery.error}>
             {research.length ? <ResearchProgress items={research} /> : null}
             {filteredTasks.length ? (
-              <div className={selected ? "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : ""}>
+              <div className={selected ? "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : taskListStyles.plainListBody}>
                 {selected ? (
                   <nav aria-label="切换任务" className={taskListStyles.navigation}>
                     {filteredTasks.map((task, index) => (

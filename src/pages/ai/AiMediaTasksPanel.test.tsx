@@ -586,6 +586,9 @@ it("uses the shared divider-only task list and separates detail timing and stage
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   const list = await screen.findByRole("list", { name: "媒体任务列表" });
   expect(list.className).toContain("divide-[var(--surface-divider)]");
+  expect(list.className).toContain("ai-task-list-plain");
+  expect(list.parentElement?.className).toContain("has-[>.ai-task-list-plain:first-child]:pt-0");
+  expect(within(list).getAllByRole("listitem").every(row => row.className.includes("py-3"))).toBe(true);
   expect(list.className.split(" ")).not.toContain("border");
   await user.click(within(list).getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
   const detail = await screen.findByRole("region", { name: "任务详情" });

@@ -523,10 +523,15 @@ it("shares the divider-only list and selected task detail styles", async () => {
   renderPage();
   const list = await screen.findByRole("list", { name: "提醒任务列表" });
   expect(list.className).toContain("divide-[var(--surface-divider)]");
+  expect(list.closest(".ai-task-list-plain")).toBeTruthy();
+  expect(list.closest(".ai-task-list-plain")?.parentElement?.className).toContain("has-[>.ai-task-list-plain:first-child]:pt-0");
   expect(list.parentElement?.className.split(" ")).not.toContain("border");
   await user.click(within(list).getByRole("button", { name: "查看详情：私聊提醒" }));
   const detail = await screen.findByRole("region", { name: "任务详情" });
   expect(detail.className).toContain("border-[var(--foundation-panel-edge)]");
+  const records = within(detail).getByRole("list", { name: "任务记录" });
+  expect(records.closest(".ai-task-list-plain")).toBeNull();
+  expect(within(records).getByRole("listitem").className).toContain("py-3");
   expect(within(detail).getByRole("button", {name:"返回列表"}).getAttribute("data-control-size")).toBe("sm");
   expect(within(detail).queryByRole("region", { name: "阶段耗时" })).toBeNull();
 });
