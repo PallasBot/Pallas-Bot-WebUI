@@ -33,6 +33,7 @@ const DISABLED_REASON_LABEL: Record<string, string> = {
   prts_corpus_disabled: "PRTS 语料关闭",
   plugin_not_in_process: "本进程未加载（Worker 侧可用）",
   override_disabled: "已手动停用",
+  mcp_server_disabled: "服务器已停用",
 };
 
 /** visible / deferred → 面向维护者的短标签（列表）与完整说明（编辑）。 */

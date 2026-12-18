@@ -1658,8 +1658,11 @@ export interface KnowledgeSourceRetrieveData {
 }
 
 export interface LlmMcpRegistrationStatus {
+  server_toggle_supported?: boolean;
+  server_probe_supported?: boolean;
   servers?: Array<{
     id?: string;
+    enabled?: boolean;
     transport?: string;
     command?: string[];
     url?: string;

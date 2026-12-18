@@ -3862,6 +3862,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/tools/mcp/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Llm Mcp Probe */
+        post: operations["_llm_mcp_probe_pallas_api_llm_tools_mcp_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/tools/preview": {
         parameters: {
             query?: never;
@@ -6838,6 +6855,33 @@ export interface components {
              */
             mode: string;
         };
+        /** LlmToolsCatalogData */
+        LlmToolsCatalogData: {
+            /** Items */
+            items: components["schemas"]["LlmToolsCatalogItemData"][];
+            /** Count */
+            count: number;
+            policy: components["schemas"]["LlmToolsCatalogPolicyData"];
+            /** Overrides */
+            overrides: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** LlmToolsCatalogItemData */
+        LlmToolsCatalogItemData: {
+            /** Name */
+            name: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** LlmToolsCatalogPolicyData */
+        LlmToolsCatalogPolicyData: {
+            mcp: components["schemas"]["McpRegistrationStatusData"];
+        } & {
+            [key: string]: unknown;
+        };
         /** LlmUiData */
         LlmUiData: {
             /** Strategy Areas */
@@ -7007,6 +7051,83 @@ export interface components {
             sharded_logs: boolean;
             /** Log Sources */
             log_sources?: string[];
+        };
+        /** McpProbeRequest */
+        McpProbeRequest: {
+            /** Server Id */
+            server_id: string;
+            /**
+             * Confirm Stdio
+             * @default false
+             */
+            confirm_stdio: boolean;
+        };
+        /** McpProbeResultData */
+        McpProbeResultData: {
+            /** Server Id */
+            server_id: string;
+            /** Transport */
+            transport: string;
+            /** Server Enabled */
+            server_enabled: boolean | null;
+            /** Ok */
+            ok: boolean;
+            /** Error Code */
+            error_code: string;
+            /** Tools */
+            tools: components["schemas"]["McpProbeToolData"][];
+            /** Truncated */
+            truncated: boolean;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+        };
+        /** McpProbeToolData */
+        McpProbeToolData: {
+            /** Name */
+            name: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Read Only Hint */
+            read_only_hint: boolean;
+        };
+        /** McpRegistrationStatusData */
+        McpRegistrationStatusData: {
+            /** Server Toggle Supported */
+            server_toggle_supported: boolean;
+            /** Server Probe Supported */
+            server_probe_supported: boolean;
+            /** Servers */
+            servers: components["schemas"]["McpServerStatusData"][];
+            /** Registered Tool Names */
+            registered_tool_names: string[];
+            /** Registered Count */
+            registered_count: number;
+            /** Errors */
+            errors: {
+                [key: string]: string;
+            }[];
+            /** Sessions */
+            sessions: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** McpServerStatusData */
+        McpServerStatusData: {
+            /** Id */
+            id: string;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /** Transport */
+            transport: string;
+            /** Command */
+            command: string[];
+            /** Url */
+            url: string;
+            /** Enabled Tools */
+            enabled_tools: string[];
         };
         /** MediaCapabilityReadiness */
         MediaCapabilityReadiness: {
@@ -8604,6 +8725,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[LlmToolsCatalogData] */
+        _ApiOkResponse_LlmToolsCatalogData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["LlmToolsCatalogData"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[LogsData] */
         _ApiOkResponse_LogsData_: {
             /**
@@ -8613,6 +8746,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["LogsData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[McpProbeResultData] */
+        _ApiOkResponse_McpProbeResultData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["McpProbeResultData"];
             /** Error */
             error?: null;
         };
@@ -21395,7 +21540,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse_LlmToolsCatalogData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _llm_mcp_probe_pallas_api_llm_tools_mcp_probe_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["McpProbeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_McpProbeResultData_"];
                 };
             };
             /** @description Validation Error */
@@ -21475,7 +21658,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse_LlmToolsCatalogData_"];
                 };
             };
             /** @description Validation Error */
@@ -21517,7 +21700,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": unknown;
+                    "application/json": components["schemas"]["_ApiOkResponse_LlmToolsCatalogData_"];
                 };
             };
             /** @description Validation Error */

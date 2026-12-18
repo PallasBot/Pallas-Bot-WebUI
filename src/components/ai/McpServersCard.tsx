@@ -6,9 +6,11 @@ import { axiosErrorDetail } from "@/api/http";
 import { fetchCommonConfig, putCommonConfig } from "@/api/console";
 import type { LlmToolCatalogPolicy } from "@/api/pallasTypes";
 import TagsInput from "@/components/config/TagsInput";
+import McpProbePanel from "@/components/ai/McpProbePanel";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   Select,
   SelectContent,
@@ -24,6 +26,7 @@ import {
 
 export type McpServerDraft = {
   id: string;
+  enabled: boolean;
   transport: "stdio" | "http";
   command: string[];
   url: string;
@@ -31,7 +34,7 @@ export type McpServerDraft = {
 };
 
 function blankServer(): McpServerDraft {
-  return { id: "", transport: "stdio", command: [], url: "", enabled_tools: [] };
+  return { id: "", enabled: true, transport: "stdio", command: [], url: "", enabled_tools: [] };
 }
 
 function asServers(raw: unknown): McpServerDraft[] {
@@ -44,6 +47,7 @@ function asServers(raw: unknown): McpServerDraft[] {
     const transport: "stdio" | "http" = transportRaw === "http" || transportRaw === "sse" ? "http" : "stdio";
     out.push({
       id: String(row.id || "").trim(),
+      enabled: row.enabled !== false,
       transport,
       command: Array.isArray(row.command) ? row.command.map((x) => String(x)) : [],
       url: String(row.url || "").trim(),
@@ -64,14 +68,15 @@ function normalizeForSave(servers: McpServerDraft[]): McpServerDraft[] {
     if (seen.has(id)) throw new Error(`MCP 服务器 id 重复：${id}`);
     seen.add(id);
     const transport = server.transport === "http" ? "http" : "stdio";
-    if (transport === "stdio" && server.command.every((x) => !String(x).trim())) {
+    if (server.enabled && transport === "stdio" && server.command.every((x) => !String(x).trim())) {
       throw new Error(`「${id}」stdio 需要填写启动命令`);
     }
-    if (transport === "http" && !server.url.trim()) {
+    if (server.enabled && transport === "http" && !server.url.trim()) {
       throw new Error(`「${id}」HTTP 需要填写 URL`);
     }
     out.push({
       id,
+      enabled: server.enabled,
       transport,
       command: transport === "stdio" ? server.command.map((x) => String(x).trim()).filter(Boolean) : [],
       url: transport === "http" ? server.url.trim() : "",
@@ -97,6 +102,9 @@ function McpStatusNote({ policy }: { policy?: LlmToolCatalogPolicy | null }) {
           <>
             ；配置服务器 <span className="tabular-nums text-pallas-foreground">{mcp.servers.length}</span> 个
           </>
+        ) : null}
+        {mcp.server_toggle_supported === true && Array.isArray(mcp.servers) ? (
+          <>；已启用 <span className="tabular-nums text-pallas-foreground">{mcp.servers.filter(server => server.enabled !== false).length}</span> 个</>
         ) : null}
         {sessions.length ? (
           <>
@@ -168,6 +176,11 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   useDraftProtection(Boolean(baseline) && dirty);
 
   const runtime = policy?.mcp;
+  const supportsServerToggle = runtime?.server_toggle_supported === true;
+  const persistedById = useMemo(() => {
+    const raw = cfgQ.data?.fields?.find(field => field.name === "mcp_servers")?.current;
+    return new Map(asServers(raw).map(server => [server.id, server.enabled]));
+  }, [cfgQ.data]);
   const runtimeConfigById = useMemo(
     () => new Map(asServers(runtime?.servers).map((server) => [server.id, JSON.stringify(server)])),
     [runtime?.servers],
@@ -176,6 +189,9 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   const saveMut = useMutation({
     mutationFn: async (draft: { servers: McpServerDraft[]; allowlist: string }) => {
       const normalized = normalizeForSave(draft.servers);
+      if (!supportsServerToggle && normalized.some(server => !server.enabled)) {
+        throw new Error("尚未确认当前 Bot 支持停用 MCP；请刷新工具目录后重试");
+      }
       return putCommonConfig("llm", {
         mcp_servers: normalized,
         llm_mcp_http_allowlist: draft.allowlist.trim(),
@@ -248,7 +264,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
   }
 
   return (
-    <section className="space-y-3 rounded-[var(--radius-control,8px)] border p-3 max-[560px]:p-2.5">
+    <section className="space-y-3 rounded-[var(--radius-control,8px)] border border-[var(--foundation-panel-edge)] p-3 max-[560px]:p-2.5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 space-y-1">
           <h3 className="text-sm font-medium">MCP 服务器</h3>
@@ -302,28 +318,37 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
             const savedMatchesDraft = runtimeConfigById.get(server.id) === JSON.stringify(server);
             const session = savedMatchesDraft ? runtime?.sessions?.find((entry) => entry.id === server.id) : undefined;
             const hasError = savedMatchesDraft && runtime?.errors?.some((error) => error.server_id === server.id);
-            const status = hasError ? "注册异常" : session?.alive ? "连接在线" : session ? "连接离线" : null;
+            const persistedEnabled = persistedById.get(server.id);
+            const status = !server.enabled
+              ? (persistedEnabled === false ? "已停用" : "待停用")
+              : persistedEnabled === false ? "待启用"
+                : hasError ? "注册异常" : session?.alive ? "连接在线" : session ? "连接离线" : null;
             return (
               <li key={rowKeys.current[index] ?? `mcp-${index}`}>
-                <button
-                  type="button"
-                  id={`mcp-toggle-${index}`}
-                  aria-expanded={isOpen}
-                  aria-controls={`mcp-edit-${index}`}
-                  onClick={() => setExpanded(isOpen ? null : index)}
-                  className="flex min-h-14 w-full min-w-0 items-center gap-2 px-3 py-2 text-left hover:bg-pallas-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3"
-                >
-                  <TransportIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                  <span className="grid min-w-0 flex-1 gap-0.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
-                    <span className="truncate text-sm font-semibold" title={name}>{name}</span>
-                    <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                      <span>{local ? "本地进程 · stdio" : "远程 · HTTP / SSE"}</span>
-                      <span>{server.enabled_tools.length ? `指定 ${server.enabled_tools.length} 个工具` : "不限制工具名"}</span>
-                      {status ? <span className={hasError ? "text-destructive" : undefined}>{status}</span> : null}
+                <div className="flex min-w-0 items-center gap-1">
+                  <button
+                    type="button"
+                    id={`mcp-toggle-${index}`}
+                    aria-expanded={isOpen}
+                    aria-controls={`mcp-edit-${index}`}
+                    onClick={() => setExpanded(isOpen ? null : index)}
+                    className="flex min-h-14 min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left hover:bg-pallas-muted/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring sm:gap-3"
+                  >
+                    <TransportIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="grid min-w-0 flex-1 gap-0.5 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+                      <span className="truncate text-sm font-semibold" title={name}>{name}</span>
+                      <span className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        <span>{local ? "本地进程 · stdio" : "远程 · HTTP / SSE"}</span>
+                        <span>{server.enabled_tools.length ? `指定 ${server.enabled_tools.length} 个工具` : "不限制工具名"}</span>
+                        {status ? <span className={hasError ? "text-destructive" : undefined}>{status}</span> : null}
+                      </span>
                     </span>
-                  </span>
-                  <ChevronDown className={`size-4 shrink-0 text-muted-foreground ${isOpen ? "rotate-180" : ""}`} aria-hidden />
-                </button>
+                    <ChevronDown className={`size-4 shrink-0 text-muted-foreground ${isOpen ? "rotate-180" : ""}`} aria-hidden />
+                  </button>
+                  {supportsServerToggle && <Switch aria-label={`启用服务器：${name}`}
+                    checked={server.enabled} onCheckedChange={enabled => updateServer(index, { enabled })}
+                    className="mr-3 shrink-0" />}
+                </div>
                 <div
                   id={`mcp-edit-${index}`}
                   aria-labelledby={`mcp-toggle-${index}`}
@@ -371,7 +396,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                         placeholder="逐段输入，按回车添加"
                         variant="stacked"
                       />
-                      <p className="text-xs text-muted-foreground">Bot 会在所在系统运行此命令；请只填写你信任的程序和参数</p>
+                      <p className="text-xs text-muted-foreground">启用并保存后 Bot 会在所在系统运行此命令；请只填写你信任的程序和参数</p>
                     </div>
                   ) : (
                     <div className="space-y-1.5">
@@ -397,6 +422,15 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                     />
                     <p className="text-xs text-muted-foreground">留空表示不限工具名，仍需符合「调用规则」才可调用</p>
                   </div>
+                  {isOpen && runtime?.server_probe_supported === true && (
+                    <McpProbePanel
+                      serverId={server.id}
+                      transport={server.transport}
+                      canProbe={Boolean(baseline && server.id.trim()) && !dirty && !saveMut.isPending && cfgQ.isSuccess && !cfgQ.isFetching}
+                      enabledTools={server.enabled_tools}
+                      onApplyTools={enabled_tools => updateServer(index, { enabled_tools })}
+                    />
+                  )}
                   <div className="flex justify-end border-t border-t-[var(--surface-divider)] pt-2">
                     <Button
                       type="button"
