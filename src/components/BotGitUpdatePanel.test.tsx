@@ -91,4 +91,8 @@ it("preserves source deployment controls and force operations", async () => {
   await screen.findByText("v4.5.0");
   expect(screen.getByRole("button", { name: "显示强制操作" })).toBeTruthy();
   expect(screen.getByText("正式版本")).toBeTruthy();
+  const historyLimit = screen.getByRole("combobox", { name: "显示条数" });
+  expect(historyLimit.textContent).toContain("近 10 条");
+  expect(historyLimit.classList.contains("min-w-[8rem]")).toBe(true);
+  expect(historyLimit.classList.contains("shrink-0")).toBe(true);
 });

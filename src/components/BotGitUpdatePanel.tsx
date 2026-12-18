@@ -326,7 +326,7 @@ export default function BotGitUpdatePanel({
               onValueChange={(v) => setBotGitHistoryLimit(Number(v))}
               disabled={locked}
             >
-              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[6rem]")}>
+              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[8rem] min-w-[8rem]")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
