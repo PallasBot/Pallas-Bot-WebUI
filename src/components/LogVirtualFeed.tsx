@@ -65,7 +65,7 @@ function LogScopeLabel({ scope }: { scope: string }) {
   );
 }
 
-/** 裁掉首尾噪声换行，与 gsuid normalizeLogContent 同口径 */
+/** 裁掉首尾噪声换行，保留正文原有内容 */
 function normalizeLogMessage(content: unknown): string {
   const text = typeof content === "string" ? content : String(content ?? "");
   return text.replace(/^[\r\n]+|[\r\n]+$/g, "");

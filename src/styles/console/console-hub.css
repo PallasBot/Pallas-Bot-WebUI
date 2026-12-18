@@ -2286,7 +2286,7 @@ html[data-layout="hub"][data-radius="round"] code:not(pre code):not(.pre-block c
   border-radius: 999px;
 }
 
-/* ── 偏好 / 设置卡片（GsCore 风格） ── */
+/* ── 偏好 / 设置卡片 ── */
 .prefs-page__grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
