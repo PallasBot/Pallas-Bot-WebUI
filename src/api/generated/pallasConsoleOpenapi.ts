@@ -6263,7 +6263,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "preflight" | "clone" | "update" | "token" | "bootstrap" | "writeback" | "verify" | "capabilities" | "models" | "extensions" | "self_check";
+            step: "preflight" | "clone" | "update" | "token" | "redis" | "bootstrap" | "writeback" | "verify" | "capabilities" | "models" | "extensions" | "self_check";
             /** Message */
             message: string;
             /** Progress Percent */
@@ -6338,7 +6338,7 @@ export interface components {
              * Step
              * @enum {string}
              */
-            step: "preflight" | "clone" | "update" | "token" | "bootstrap" | "writeback" | "verify" | "capabilities" | "models" | "extensions" | "self_check";
+            step: "preflight" | "clone" | "update" | "token" | "redis" | "bootstrap" | "writeback" | "verify" | "capabilities" | "models" | "extensions" | "self_check";
             /**
              * Status
              * @enum {string}
@@ -6859,6 +6859,18 @@ export interface components {
             capabilities: components["schemas"]["MediaCapabilityReadiness"][];
             /** Preflight */
             preflight: components["schemas"]["MediaReadinessCheck"][];
+        };
+        /** MediaRedisPlan */
+        MediaRedisPlan: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "external" | "will_create" | "managed" | "needs_recheck" | "external_required";
+            /** Reason Code */
+            reason_code: string;
+            /** Package Version */
+            package_version?: string | null;
         };
         /** MediaTaskListData */
         MediaTaskListData: {
@@ -7923,6 +7935,7 @@ export interface components {
              * @enum {string}
              */
             restart_scope: "none" | "runtime";
+            redis?: components["schemas"]["MediaRedisPlan"] | null;
         };
         /** _AiNcmSendSmsBody */
         _AiNcmSendSmsBody: {

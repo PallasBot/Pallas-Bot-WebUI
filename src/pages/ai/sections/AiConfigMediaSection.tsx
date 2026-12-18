@@ -23,7 +23,7 @@ import { axiosErrorDetail } from "@/api/http";
 import { isAxiosError } from "axios";
 import { alignMediaToken, fetchMediaReadiness, probeMediaReadiness } from "@/api/mediaReadinessApi";
 import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
-import { installConflict, planBlockers, planSummary } from "@/pages/media/mediaInstallPlan";
+import { installConflict, planBlockers, planSummary, redisSummary } from "@/pages/media/mediaInstallPlan";
 import { isActiveInstall, useMediaInstallJob } from "@/pages/media/useMediaInstallJob";
 import {
   fetchAiExtensionConfig, fetchAiInstallStatus, fetchAiNcmStatus, fetchAiRuntimeStatus,
@@ -84,7 +84,7 @@ function notifyErr(message: string) {
 const INSTALL_STEP_LABELS: Record<string, string> = {
   preflight: "环境预检", clone: "获取运行时", update: "更新运行时", token: "补齐鉴权",
   bootstrap: "准备依赖", writeback: "连接配置", verify: "运行检查", capabilities: "准备能力",
-  models: "准备模型", extensions: "准备扩展", self_check: "能力自检",
+  redis: "准备专用 Redis", models: "准备模型", extensions: "准备扩展", self_check: "能力自检",
 };
 
 type InstallCapability = "sing" | "tts" | "request" | "play";
@@ -1225,6 +1225,7 @@ export default function AiConfigMediaSection() {
             failedTail={installJob.job.phase === "failed" ? installJob.job.error : undefined}
             failed={installJob.job.phase === "failed"}
           />
+          {redisSummary(installJob.job.result?.redis) ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{redisSummary(installJob.job.result?.redis)}</p> : null}
           {installJob.job.recovery_blocked === "config_pending" ? <p className="text-xs text-muted-foreground">本次配置待处理；复检或回退完成前不可再次安装或启停</p> : null}
           {installJob.job.recheck_code && RECHECK_LABELS[installJob.job.recheck_code] ? <p className="text-xs text-muted-foreground">{RECHECK_LABELS[installJob.job.recheck_code]}</p> : null}
           {installJob.job.requested_options?.prepare_capabilities?.length ? <p className="text-xs text-muted-foreground">所选能力：{installJob.job.requested_options.prepare_capabilities.map(value => INSTALL_CAPABILITY_LABELS[value] || value).join("、")}</p> : null}
