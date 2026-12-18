@@ -15124,6 +15124,8 @@ export interface operations {
     _home_overview_pallas_api_home_overview_get: {
         parameters: {
             query?: {
+                compact?: boolean;
+                fresh?: boolean;
                 token?: string | null;
             };
             header?: {

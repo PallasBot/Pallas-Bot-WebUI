@@ -10,6 +10,7 @@ export interface ApiOk<T> {
 
 /** 首页聚合只读快照（/home/overview） */
 export interface HomeOverviewData {
+  compact?: boolean;
   health: HealthResponse | null;
   system: SystemData | null;
   bots: BotRow[];

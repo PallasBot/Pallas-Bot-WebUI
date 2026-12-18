@@ -238,7 +238,12 @@ export default function HomePage() {
   const overviewPeek = peekHomeOverviewCache();
   const overviewQ = useQuery({
     queryKey: ["home-overview"],
-    queryFn: () => fetchHomeOverview({ bypassCache: forceOverviewFetch.current }),
+    queryFn: async () => {
+      const overview = await fetchHomeOverview({ bypassCache: forceOverviewFetch.current });
+      if (overview.system) queryClient.setQueryData(["home-system"], overview.system);
+      if (overview.message_stats) queryClient.setQueryData(["home-throughput"], overview.message_stats);
+      return overview;
+    },
     initialData: overviewPeek ?? undefined,
     initialDataUpdatedAt: overviewPeek ? Date.now() - 1_000 : undefined,
   });
@@ -260,6 +265,7 @@ export default function HomePage() {
   const systemQ = useQuery({
     queryKey: ["home-system"],
     queryFn: fetchSystem,
+    initialData: overviewPeek?.system ?? undefined,
     enabled: overviewSettled,
     refetchInterval: HOME_SYSTEM_POLL_MS,
     refetchIntervalInBackground: false,
@@ -307,6 +313,7 @@ export default function HomePage() {
 
   const throughputQ = useQuery({
     queryKey: ["home-throughput"],
+    initialData: stats ?? undefined,
     queryFn: () => fetchMessageStats(undefined, { includeHistory: false }),
     enabled: overviewSettled,
     refetchInterval: HOME_THROUGHPUT_POLL_MS,
@@ -314,17 +321,14 @@ export default function HomePage() {
     staleTime: HOME_THROUGHPUT_POLL_MS,
   });
 
+  const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
   const accountStatsQ = useQuery({
     queryKey: ["home-account-stats", selectedAccount],
     queryFn: async () => {
       const acc = selectedAccount!;
-      const [ms, pr] = await Promise.all([
-        fetchMessageStats(acc, { includeHistory: false }),
-        fetchPluginRunStats(acc, undefined, { includeHistory: false }),
-      ]);
-      return { ms, pr };
+      return fetchPluginRunStats(acc, undefined, { includeHistory: false });
     },
-    enabled: overviewSettled && selectedAccount != null,
+    enabled: overviewSettled && selectedConnected,
   });
 
   const socialQ = useQuery({
@@ -339,7 +343,7 @@ export default function HomePage() {
       return { fl, gl, ov };
     },
     staleTime: 30_000,
-    enabled: overviewSettled && selectedAccount != null,
+    enabled: overviewSettled && selectedConnected,
   });
 
   const sortedDbBots = useMemo(() => {
@@ -402,16 +406,15 @@ export default function HomePage() {
         : "未配置管理员";
 
   const clusterStats = throughputQ.data ?? stats;
-  const statsScoped = accountStatsQ.data?.ms;
-  const pluginRunStatsScoped = accountStatsQ.data?.pr;
+  const pluginRunStatsScoped = selectedConnected ? accountStatsQ.data : undefined;
   const pluginRunMain = pluginRunStatsScoped ?? pluginRunStats;
 
   const scopedBotStatsRow = useMemo(() => {
     if (selectedAccount == null) return null;
-    const st = statsScoped ?? stats;
+    const st = clusterStats;
     if (!st?.bots?.length) return null;
     return st.bots.find((b) => b.self_id === String(selectedAccount)) ?? null;
-  }, [selectedAccount, stats, statsScoped]);
+  }, [selectedAccount, clusterStats]);
 
   const scopedPluginRunRow = useMemo(() => {
     if (selectedAccount == null || !pluginRunMain?.bots?.length) return null;
@@ -438,7 +441,6 @@ export default function HomePage() {
           : dockerMetrics?.cpu_unlimited ? "未设限额" : "限额未知",
       ].join(" · ")
     : undefined;
-  const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
 
   const selectedNonebotRuntimeBot = useMemo(() => {
     if (selectedAccount == null) return null;
@@ -542,12 +544,12 @@ export default function HomePage() {
       : "—";
 
   const accountSocialPending =
-    selectedAccount != null && (!overviewSettled || socialQ.isPending || socialQ.isFetching);
+    selectedConnected && (!overviewSettled || socialQ.isPending || socialQ.isFetching);
 
   const scopedReqRow = useMemo(() => {
-    if (selectedAccount == null || !socialQ.data?.ov?.bots?.length) return null;
+    if (!selectedConnected || !socialQ.data?.ov?.bots?.length) return null;
     return socialQ.data.ov.bots.find((b) => b.self_id === String(selectedAccount)) ?? null;
-  }, [selectedAccount, socialQ.data]);
+  }, [selectedConnected, selectedAccount, socialQ.data]);
 
   const friendPendingLine = (() => {
     if (accountSocialPending || !scopedReqRow) return "—";
@@ -680,13 +682,17 @@ export default function HomePage() {
       const [overviewResult] = await Promise.all([
         overviewQ.refetch(),
         versionsQ.refetch(),
-        systemQ.refetch(),
         communityQ.refetch(),
-        throughputQ.refetch(),
-        accountStatsQ.refetch(),
-        socialQ.refetch(),
+        selectedConnected && accountStatsQ.refetch(),
+        selectedConnected && socialQ.refetch(),
       ]);
       if (force && overviewResult.isSuccess) {
+        if (overviewResult.data.compact) {
+          await Promise.all(["instances", "plugins", "plugins-catalog", "plugin-row"].map(
+            (key) => queryClient.invalidateQueries({ queryKey: [key] }),
+          ));
+          return;
+        }
         const refreshedInstances = overviewResult.data.instances ? peekInstancesCache() : null;
         const refreshedPlugins = peekPluginsCache();
         if (refreshedInstances) queryClient.setQueryData(["instances"], refreshedInstances);
@@ -945,7 +951,7 @@ export default function HomePage() {
                         <span className="home-acct-tile__value">
                           {accountSocialPending ? (
                             <PendingValue pending />
-                          ) : socialQ.data?.fl != null ? (
+                          ) : selectedConnected && socialQ.data?.fl != null ? (
                             `${socialQ.data.fl.friends?.length ?? 0}${socialQ.data.fl.truncated ? "+" : ""}`
                           ) : (
                             "—"
@@ -957,7 +963,7 @@ export default function HomePage() {
                         <span className="home-acct-tile__value">
                           {accountSocialPending ? (
                             <PendingValue pending />
-                          ) : socialQ.data?.gl != null ? (
+                          ) : selectedConnected && socialQ.data?.gl != null ? (
                             `${socialQ.data.gl.groups?.length ?? 0}${socialQ.data.gl.truncated ? "+" : ""}`
                           ) : (
                             "—"

@@ -3075,7 +3075,7 @@ function storeHomeOverviewCache(
 
 async function fetchHomeOverviewFromNetwork(bypass = false): Promise<HomeOverviewData> {
   const { data } = await http.get<{ ok: boolean; data: HomeOverviewData }>("/home/overview", {
-    ...(bypass ? { params: { _ts: Date.now() } } : {}),
+    params: { compact: true, ...(bypass ? { fresh: true, _ts: Date.now() } : {}) },
   });
   if (!data?.ok || !data.data) throw new Error("/home/overview: 响应异常");
   return data.data;
@@ -3134,13 +3134,13 @@ function seedCachesFromHomeOverview(
   data: HomeOverviewData,
   generations: { instances: number; bots: number; plugins: number },
 ): void {
-  if (data.instances && generations.instances === instancesFetchGen) touchInstancesCache(data.instances);
+  if (!data.compact && data.instances && generations.instances === instancesFetchGen) touchInstancesCache(data.instances);
   if (generations.bots === botsFetchGen) touchBotsCache(data.bots);
-  if (generations.plugins === pluginsFetchGen) touchPluginsCache(data.plugins);
+  if (!data.compact && generations.plugins === pluginsFetchGen) touchPluginsCache(data.plugins);
   if (data.message_stats) {
     messageStatsCache.set("all:nohist", { data: data.message_stats, ts: Date.now() });
   }
-  if (data.plugin_run_stats) {
+  if (!data.compact && data.plugin_run_stats) {
     const key = pluginRunStatsCacheKey({
       selfId: undefined,
       logSource: "all",

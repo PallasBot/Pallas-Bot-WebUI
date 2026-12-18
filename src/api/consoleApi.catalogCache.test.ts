@@ -320,6 +320,17 @@ describe("plugin and instance catalog cache", () => {
     expect(api.peekPluginsCache()).toBeNull();
   });
 
+  it("keeps full catalog data when the home response contains only summaries", async () => {
+    const { api } = await loadApis();
+    queue("/plugins", async () => [plugin("old")]);
+    await api.fetchPlugins();
+    const data = { ...overview(), compact: true, instances: { db_bot_configs: [] } };
+    network.httpGet.mockResolvedValue({ data: { ok: true, data } });
+    await api.fetchHomeOverview();
+    expect(api.peekPluginsCache()).toEqual([plugin("old")]);
+    expect(api.peekInstancesCache()).toBeNull();
+  });
+
   it("allows a successful empty home catalog to clear previous snapshots", async () => {
     const { api } = await loadApis();
     queue("/plugins", async () => [plugin("old")]);
