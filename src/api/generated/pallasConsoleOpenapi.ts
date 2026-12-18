@@ -2011,6 +2011,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/plugins/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plugins Versions */
+        get: operations["_plugins_versions_pallas_api_plugins_versions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/plugins/versions/changelog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plugin Version Changelog */
+        get: operations["_plugin_version_changelog_pallas_api_plugins_versions_changelog_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/plugins/versions/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plugin Version Lock */
+        post: operations["_plugin_version_lock_pallas_api_plugins_versions_lock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/plugins/versions/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plugin Version Backups */
+        get: operations["_plugin_version_backups_pallas_api_plugins_versions_backups_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/plugins/community-plugins/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Plugins Community Plugins Restore */
+        post: operations["_plugins_community_plugins_restore_pallas_api_plugins_community_plugins_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/plugins/store/readme": {
         parameters: {
             query?: never;
@@ -5352,6 +5437,23 @@ export interface paths {
          * @description 一次返回 WebUI 与 Bot 更新检查结果（GS 控制台同款聚合接口）。
          */
         get: operations["_update_check_all_pallas_api_update_check_all_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/update/webui/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Webui Versions */
+        get: operations["_webui_versions_pallas_api_update_webui_versions_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8751,6 +8853,23 @@ export interface components {
             repository_url?: string | null;
             /** Ref */
             ref?: string | null;
+            /** Version */
+            version?: string | null;
+            /**
+             * Lock Version
+             * @default false
+             */
+            lock_version: boolean;
+            /**
+             * Allow Incompatible
+             * @default false
+             */
+            allow_incompatible: boolean;
+            /**
+             * Backup
+             * @default true
+             */
+            backup: boolean;
             /**
              * Restart
              * @default false
@@ -10011,6 +10130,18 @@ export interface components {
              * @default false
              */
             restart: boolean;
+            /** Version */
+            version?: string | null;
+            /**
+             * Lock Version
+             * @default false
+             */
+            lock_version: boolean;
+            /**
+             * Allow Incompatible
+             * @default false
+             */
+            allow_incompatible: boolean;
         };
         /** _PersonaObserveBotRow */
         _PersonaObserveBotRow: {
@@ -10054,6 +10185,18 @@ export interface components {
             /** Bots */
             bots?: components["schemas"]["_PersonaObserveBotRow"][];
         };
+        /** _PluginBackupRestoreBody */
+        _PluginBackupRestoreBody: {
+            /** Plugin Id */
+            plugin_id: string;
+            /** Backup Id */
+            backup_id: string;
+            /**
+             * Restart
+             * @default false
+             */
+            restart: boolean;
+        };
         /** _PluginConfigRawBody */
         _PluginConfigRawBody: {
             /**
@@ -10087,6 +10230,22 @@ export interface components {
             help_hidden?: boolean | null;
             /** Blocked User Ids */
             blocked_user_ids?: number[] | null;
+        };
+        /** _PluginVersionLockBody */
+        _PluginVersionLockBody: {
+            /** Kind */
+            kind: string;
+            /** Target */
+            target: string;
+            /** Version */
+            version: string;
+            /** Ref */
+            ref?: string | null;
+            /**
+             * Locked
+             * @default true
+             */
+            locked: boolean;
         };
         /** _PromptOverrideBody */
         _PromptOverrideBody: {
@@ -16029,6 +16188,200 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _plugins_versions_pallas_api_plugins_versions_get: {
+        parameters: {
+            query: {
+                /** @description official 或 community */
+                kind: string;
+                /** @description 官方包名或社区 plugin_id */
+                id: string;
+                /** @description 社区插件仓库地址 */
+                repository_url?: string | null;
+                /** @description 为 true 时忽略缓存重新读取版本 */
+                refresh?: boolean;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _plugin_version_changelog_pallas_api_plugins_versions_changelog_get: {
+        parameters: {
+            query: {
+                /** @description official 或 community */
+                kind: string;
+                /** @description 官方包名或社区 plugin_id */
+                id: string;
+                version: string;
+                /** @description 社区插件仓库地址 */
+                repository_url?: string | null;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _plugin_version_lock_pallas_api_plugins_versions_lock_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_PluginVersionLockBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _plugin_version_backups_pallas_api_plugins_versions_backups_get: {
+        parameters: {
+            query: {
+                plugin_id: string;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _plugins_community_plugins_restore_pallas_api_plugins_community_plugins_restore_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_PluginBackupRestoreBody"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -24228,6 +24581,41 @@ export interface operations {
             };
         };
     };
+    _webui_versions_pallas_api_update_webui_versions_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     _update_changelog_pallas_api_update_changelog_get: {
         parameters: {
             query: {
@@ -24483,6 +24871,8 @@ export interface operations {
     _update_apply_pallas_api_update_apply_post: {
         parameters: {
             query?: {
+                /** @description 目标 WebUI 发布版本；留空使用配置 */
+                tag?: string | null;
                 token?: string | null;
             };
             header?: {
