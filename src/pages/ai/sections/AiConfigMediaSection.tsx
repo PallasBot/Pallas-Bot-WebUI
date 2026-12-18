@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 import "@/styles/console/ai-hub.css";
 import {
   AlignHorizontalSpaceAround,
@@ -21,18 +21,18 @@ import {
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { isAxiosError } from "axios";
-import { alignMediaToken, fetchMediaReadiness } from "@/api/mediaReadinessApi";
+import { alignMediaToken, fetchMediaReadiness, probeMediaReadiness } from "@/api/mediaReadinessApi";
 import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
 import { installConflict, planBlockers, planSummary } from "@/pages/media/mediaInstallPlan";
+import { isActiveInstall, useMediaInstallJob } from "@/pages/media/useMediaInstallJob";
 import {
   fetchAiExtensionConfig, fetchAiInstallStatus, fetchAiNcmStatus, fetchAiRuntimeStatus,
   fetchMediaAssetsDownloadActive, fetchMediaAssetsDownloadJob, fetchMediaAssetsStatus, fetchSingBackends, fetchSingSpeakers,
-  fetchTtsVoices, fetchTtsTranslator, openAiInstallJobEventSource, postAiExtensionTest, postAiInstall, previewAiInstall, type AiInstallRequest,
+  fetchTtsVoices, fetchTtsTranslator, postAiExtensionTest, postAiInstall, previewAiInstall, type AiInstallRequest,
   postAiNcmLogout, postAiNcmSendSms, postAiNcmVerifySms, postMediaAssetsDelete,
-  postMediaAssetsDownload, postAiRuntimeStart, postAiRuntimeStop, putAiExtensionConfig,
+  postMediaAssetsDownload, postAiRuntimeStart, postAiRuntimeStop, putAiExtensionConfig, recheckAiInstallJob, recoverAiInstallConfig,
   putAiRuntimeCallback, putSingDefaults, putTtsDefaults, putTtsTranslator,
 } from "@/api/console";
-import { fetchAiInstallJobActive } from "@/api/consoleApi";
 import { useRegisterAiConfigChrome } from "@/components/ai/AiConfigChromeContext";
 import AiConfigField from "@/components/ai/AiConfigField";
 import AiJobProgressBlock from "@/components/ai/AiJobProgressBlock";
@@ -59,12 +59,6 @@ import { AI_ENTRY_PLUGIN_CONFIG_CHECK } from "@/config/aiEntrySemantics";
 import { AI_NCM_DEFAULTS } from "@/config/aiConstants";
 import { clearActiveJob, getActiveJob, setActiveJob } from "@/utils/activeJobSession";
 import {
-  InstallJobFailedError,
-  InstallJobStreamCancelledError,
-  InstallJobStreamInterruptedError,
-  waitForInstallJob,
-} from "@/utils/installJobStream";
-import {
   aiInstallSubtitle,
   resolveAiInstallPrimary,
   showAiInstallBootstrapSecondary,
@@ -90,9 +84,14 @@ function notifyErr(message: string) {
 const INSTALL_STEP_LABELS: Record<string, string> = {
   preflight: "环境预检", clone: "获取运行时", update: "更新运行时", token: "补齐鉴权",
   bootstrap: "准备依赖", writeback: "连接配置", verify: "运行检查", capabilities: "准备能力",
+  models: "准备模型", extensions: "准备扩展", self_check: "能力自检",
 };
 
 type InstallCapability = "sing" | "tts" | "request" | "play";
+const RECHECK_LABELS: Record<string, string> = {
+  verified: "已核验安装结果", not_ready: "能力尚未就绪", target_changed: "目标版本已变化，需重新预检",
+  legacy_unknown: "旧任务缺少完成证据，需重新预检", config_restore_required: "存在待回退配置", config_recovered: "本次配置已回退",
+};
 const INSTALL_CAPABILITY_LABELS: Record<InstallCapability, string> = { sing: "唱歌", tts: "牛牛说", request: "点歌", play: "播放" };
 type CapabilityPreparation = {
   selected: InstallCapability[];
@@ -111,15 +110,6 @@ function readCapabilityPreparation(result: unknown): CapabilityPreparation | nul
   return Array.isArray(record.selected) && Array.isArray(record.required_assets) && Array.isArray(record.missing_assets)
     && Array.isArray(record.unknown_assets) ? record : null;
 }
-
-function installFailureText(error: InstallJobFailedError): string {
-  const preflight = error.result?.preflight;
-  const issues = Array.isArray(preflight) ? preflight
-    .filter(item => item && typeof item === "object" && item.required !== false && item.status !== "ok")
-    .map(item => `${String(item.label || "")}：${String(item.reason || "")}`) : [];
-  return [error.step ? `${INSTALL_STEP_LABELS[error.step] || error.step}：${error.message}` : error.message, ...issues, String(error.result?.output_tail || "").trim() || error.logLines.join("\n")].filter(Boolean).join("\n");
-}
-
 
 /** URL / 内部 panel；connection、runtime 为旧深链别名，归一到 service；draw-raw → draw。 */
 type Panel = MediaPanelId | "connection" | "runtime";
@@ -195,6 +185,7 @@ function shouldBlockMediaWorkspaceNavigation(
 
 export default function AiConfigMediaSection() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const rawPanel = params.get("panel") || "";
   const panel = normalizeMediaPanel(rawPanel);
   const setPanel = (next: Panel | MediaPanelId) => {
@@ -224,12 +215,17 @@ export default function AiConfigMediaSection() {
     },
   });
   const installQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
+  useEffect(() => {
+    if (panel !== "service" || !location.hash.startsWith("#media-") || runtimeQ.isLoading || aiCfgQ.isLoading || installQ.isLoading) return;
+    const target = document.getElementById(location.hash.slice(1));
+    if (target) scrollShellMainToElement(target, { smooth: false });
+  }, [panel, location.hash, runtimeQ.isLoading, aiCfgQ.isLoading, installQ.isLoading]);
   const readinessQ = useQuery({
     queryKey: ["media-readiness"],
     queryFn: fetchMediaReadiness,
-    enabled: panel === "service" || (["sing", "tts", "ncm"].includes(panel) && runtimeQ.data?.health?.ok !== true),
+    enabled: ["service", "sing", "tts", "ncm"].includes(panel),
     retry: false,
-    refetchInterval: query => query.state.error ? false : 60_000,
+    refetchInterval: query => query.state.error ? 30_000 : 60_000,
   });
 
   const canPrepareManaged = readinessQ.data?.mode === "local" && (installQ.data?.can_clone === true || installQ.data?.is_managed === true);
@@ -282,15 +278,13 @@ export default function AiConfigMediaSection() {
   const [baseUrl, setBaseUrl] = useState("");
   const [timeoutSec, setTimeoutSec] = useState("30");
   const [bearerToken, setBearerToken] = useState("");
-  const [installProgress, setInstallProgress] = useState("");
+  const installJob = useMediaInstallJob();
   const [planIssues, setPlanIssues] = useState<string[]>([]);
   const [previewPending, setPreviewPending] = useState(false);
   const previewPendingRef = useRef(false);
-  const [installPercent, setInstallPercent] = useState(0);
-  const [installLogLines, setInstallLogLines] = useState<string[]>([]);
   const [installFailTail, setInstallFailTail] = useState("");
   const [installCapabilities, setInstallCapabilities] = useState<InstallCapability[]>([]);
-  const [preparedCapabilities, setPreparedCapabilities] = useState<CapabilityPreparation | null>(null);
+  const preparedCapabilities = readCapabilityPreparation(installJob.job?.result);
   const [useGpu, setUseGpu] = useState(false);
   const [noStart, setNoStart] = useState(false);
   const [jobLines, setJobLines] = useState<string[]>([]);
@@ -299,7 +293,6 @@ export default function AiConfigMediaSection() {
   const [assetDlActive, setAssetDlActive] = useState(false);
   const [assetDlFailed, setAssetDlFailed] = useState(false);
   const pollRef = useRef<number | null>(null);
-  const jobWatchersRef = useRef(new Set<AbortController>());
   const mountedRef = useRef(true);
   const [defaultSpeaker, setDefaultSpeaker] = useState("");
   const [preferredBackend, setPreferredBackend] = useState("");
@@ -323,8 +316,6 @@ export default function AiConfigMediaSection() {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
-      for (const controller of jobWatchersRef.current) controller.abort();
-      jobWatchersRef.current.clear();
     };
   }, []);
   const [phone, setPhone] = useState("");
@@ -527,72 +518,61 @@ export default function AiConfigMediaSection() {
     },
     onError: e => notifyErr(axiosErrorDetail(e)),
   });
-  const installMut = useMutation({
-    mutationFn: async (request: AiInstallRequest) => {
-      const controller = new AbortController();
-      jobWatchersRef.current.add(controller);
-      setInstallProgress("已排队…");
-      setInstallPercent(0);
-      setInstallLogLines([]);
-      setInstallFailTail("");
-      setPreparedCapabilities(null);
-      try {
-        let job: { job_id: string };
-        try { job = await postAiInstall(request); }
-        catch (error) {
-          const conflict = installConflict(error);
-          if (conflict?.code !== "install_conflict" || !conflict.job_id) throw error;
-          job = { job_id: conflict.job_id };
-          setInstallProgress("已有安装任务，正在查看进度");
-        }
-        return await waitForInstallJob(job.job_id, openAiInstallJobEventSource, (p) => {
-          setInstallPercent(p.percent);
-          if (p.step || p.message) setInstallProgress(INSTALL_STEP_LABELS[p.step || ""] || p.message);
-          if (p.line != null && p.line !== "") {
-            setInstallLogLines((prev) => {
-              const next = [...prev, p.line as string];
-              return next.length > 400 ? next.slice(-320) : next;
-            });
-          }
-        }, controller.signal);
-      } finally {
-        jobWatchersRef.current.delete(controller);
-      }
+  const [probeUnsupported, setProbeUnsupported] = useState(false);
+  const readinessProbeMut = useMutation({
+    mutationFn: () => probeMediaReadiness(panel === "sing" ? ["sing"] : panel === "tts" ? ["tts"] : panel === "ncm" ? ["request", "play"] : ["sing", "tts", "request", "play"]),
+    onSuccess: (data) => { qc.setQueryData(["media-readiness"], data); void readinessQ.refetch(); },
+    onError: (error) => {
+      const unsupported = isAxiosError(error) && error.response?.status === 404;
+      if (unsupported) setProbeUnsupported(true);
+      notifyErr(unsupported ? "旧版 Bot 不支持主动能力探测；仅重新读取已有状态" : "能力探测未完成；请检查连接后重试");
+      void readinessQ.refetch();
     },
-    onSuccess: async result => {
-      if (!mountedRef.current) return;
-      notifyOk(result.message || "安装任务完成；请核对能力就绪");
-      setPreparedCapabilities(readCapabilityPreparation(result.result));
-      setInstallProgress("");
-      setInstallPercent(0);
-      setInstallLogLines([]);
-      setInstallFailTail("");
-      if (!noStart) setAwaitingRuntimeUp(true);
-      await invalidate();
+  });
+  const recheckReadiness = () => { if (probeUnsupported) void readinessQ.refetch(); else readinessProbeMut.mutate(); };
+  const jobRecheckMut = useMutation({
+    mutationFn: (id: string) => recheckAiInstallJob(id),
+    onSuccess: () => { installJob.refresh(); void invalidate(); },
+    onError: () => { notifyErr("安装状态复检未完成；请重新读取任务状态"); installJob.refresh(); },
+  });
+  const recoverConfigMut = useMutation({
+    mutationFn: (id: string) => recoverAiInstallConfig(id),
+    onSuccess: () => { installJob.refresh(); void invalidate(); },
+    onError: () => { notifyErr("配置回退未完成；请重新读取任务状态"); installJob.refresh(); },
+  });
+  async function recoverInstallConfig() {
+    const job = installJob.job;
+    if (!job?.allowed_actions?.includes("recover_config") || isActiveInstall(job) || installJob.unknown || job.recovery_blocked === "process_active") return;
+    if (await confirm({ title: "回退本次配置？", subtitle: "仅恢复本次安装修改的配置；不会重启媒体服务或 Bot", warnings: ["如果配置已被人工更改，回退会停止"], confirmLabel: "确认回退" })) {
+      recoverConfigMut.mutate(job.job_id);
+    }
+  }
+  const installMut = useMutation({
+    mutationFn: (request: AiInstallRequest) => postAiInstall(request),
+    onMutate: () => setInstallFailTail(""),
+    onSuccess: (job) => {
+      if (mountedRef.current && job.job_id) installJob.watch(job.job_id);
     },
     onError: (e) => {
-      if (!mountedRef.current || e instanceof InstallJobStreamCancelledError) return;
-      if (e instanceof InstallJobStreamInterruptedError) {
-        setInstallProgress((prev) => prev || "下载/安装仍在后台进行，返回本页可续看进度");
-        return;
-      }
+      if (!mountedRef.current) return;
       const conflict = installConflict(e);
       if (conflict?.code === "plan_stale" || conflict?.code === "preflight_blocked") {
         setPlanIssues([conflict.code === "plan_stale" ? "安装环境或配置已变化；重新预检并确认" : "执行前预检未通过；重新检查阻断项", ...(Array.isArray(conflict.blocked_reasons) ? conflict.blocked_reasons : [])]);
-        setInstallProgress("");
         return;
       }
-      if (e instanceof InstallJobFailedError) {
-        setInstallFailTail(installFailureText(e));
-        setPreparedCapabilities(readCapabilityPreparation(e.result));
-        notifyErr(e.message);
-      } else {
-        setInstallFailTail(axiosErrorDetail(e) || "安装失败");
-        notifyErr(axiosErrorDetail(e));
+      if (conflict?.code === "install_conflict" && conflict.job_id) {
+        installJob.watch(conflict.job_id);
+        return;
       }
-      setInstallProgress("");
+      setInstallFailTail("未能确认安装请求结果；恢复连接后核对任务，避免重复提交");
+      installJob.refresh();
     },
   });
+  useEffect(() => {
+    if (installJob.job?.phase === "done" || installJob.job?.phase === "failed") void invalidate();
+    // Refresh readiness once when the persisted result changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [installJob.job?.job_id, installJob.job?.phase]);
   const pollJob = (jobId: string) => {
     if (pollRef.current != null) window.clearInterval(pollRef.current);
     setActiveJob("media-assets-download", jobId);
@@ -673,7 +653,6 @@ export default function AiConfigMediaSection() {
 
   useEffect(() => {
     let cancelled = false;
-    let watcher: AbortController | null = null;
     const resumeDownload = async () => {
       try {
         const active = await fetchMediaAssetsDownloadActive();
@@ -696,70 +675,8 @@ export default function AiConfigMediaSection() {
     };
     void resumeDownload();
 
-    const resumeInstall = async () => {
-      let jobId = "";
-      try {
-        const active = await fetchAiInstallJobActive();
-        if (cancelled) return;
-        if (active?.job_id && (active.phase === "queued" || active.phase === "running")) {
-          jobId = active.job_id;
-          setInstallProgress(active.message || "正在恢复安装进度…");
-          if (active.progress_percent != null) {
-            setInstallPercent(Math.max(0, Math.min(100, Number(active.progress_percent) || 0)));
-          }
-        }
-      } catch {
-        /* ignore */
-      }
-      if (!jobId) {
-        const installSaved = getActiveJob("ai-install");
-        if (!installSaved?.jobId) return;
-        jobId = installSaved.jobId;
-        setInstallProgress("正在恢复安装进度…");
-      }
-      watcher = new AbortController();
-      jobWatchersRef.current.add(watcher);
-      void waitForInstallJob(jobId, openAiInstallJobEventSource, (p) => {
-        if (cancelled || watcher?.signal.aborted) return;
-        setInstallPercent(p.percent);
-        if (p.step || p.message) setInstallProgress(INSTALL_STEP_LABELS[p.step || ""] || p.message);
-        if (p.line != null && p.line !== "") {
-          setInstallLogLines((prev) => {
-            const next = [...prev, p.line as string];
-            return next.length > 400 ? next.slice(-320) : next;
-          });
-        }
-      }, watcher.signal)
-        .then(async result => {
-          if (cancelled || watcher?.signal.aborted) return;
-          notifyOk(result.message || "安装任务完成；请核对能力就绪");
-          setPreparedCapabilities(readCapabilityPreparation(result.result));
-          setInstallProgress("");
-          setInstallPercent(0);
-          await invalidate();
-        })
-        .catch((e) => {
-          if (cancelled || e instanceof InstallJobStreamCancelledError || e instanceof InstallJobStreamInterruptedError) return;
-          if (!mountedRef.current) return;
-          if (e instanceof InstallJobFailedError) {
-            setInstallFailTail(installFailureText(e));
-            setPreparedCapabilities(readCapabilityPreparation(e.result));
-            notifyErr(e.message);
-          } else {
-            setInstallFailTail(axiosErrorDetail(e) || "安装失败");
-            notifyErr(axiosErrorDetail(e));
-          }
-          setInstallProgress("");
-        })
-        .finally(() => {
-          if (watcher) jobWatchersRef.current.delete(watcher);
-        });
-    };
-    void resumeInstall();
-
     return () => {
       cancelled = true;
-      watcher?.abort();
       if (pollRef.current != null) {
         window.clearInterval(pollRef.current);
         pollRef.current = null;
@@ -877,8 +794,9 @@ export default function AiConfigMediaSection() {
     onSuccess: async (r) => { if (r.ok) notifyOk("已登出"); else notifyErr(r.error || "登出失败"); await statusQ.refetch(); },
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
-  const installBusy = installMut.isPending || Boolean(installProgress);
-  const busy = previewPending || tokenAlignMut.isPending || installBusy || saveMut.isPending || testMut.isPending || startMut.isPending || stopMut.isPending || restartMut.isPending || installMut.isPending ||
+  const installBusy = installMut.isPending || isActiveInstall(installJob.job);
+  const installStatusUnknown = installJob.lookingUp || installJob.unknown || recoverConfigMut.isPending || Boolean(installJob.job?.recovery_blocked) || installJob.job?.allowed_actions?.includes("recover_config");
+  const busy = previewPending || recoverConfigMut.isPending || jobRecheckMut.isPending || tokenAlignMut.isPending || installBusy || saveMut.isPending || testMut.isPending || startMut.isPending || stopMut.isPending || restartMut.isPending || installMut.isPending ||
     callbackMut.isPending ||
     downloadMut.isPending || assetDlActive || deleteMut.isPending || singMut.isPending || ttsMut.isPending ||
     ttsTranslatorMut.isPending ||
@@ -1185,7 +1103,7 @@ export default function AiConfigMediaSection() {
   }, [contentPanel, singModelsAbs, singModelsRel]);
 
   async function confirmMediaInstall(action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update" | "prepare") {
-    if (previewPendingRef.current) return;
+    if (previewPendingRef.current || installStatusUnknown) return;
     previewPendingRef.current = true;
     setPreviewPending(true);
     setPlanIssues([]);
@@ -1250,9 +1168,9 @@ export default function AiConfigMediaSection() {
           : dockerOrRemoteHint || "此功能需要媒体服务；服务就绪后会自动显示设置"}
       </ConsoleHint>
       <div className="flex flex-wrap gap-2">
-        {canManageRuntime && !canClone && <Button size="sm" icon={Play} disabled={busy || awaitingRuntimeUp}
+        {canManageRuntime && !canClone && <Button size="sm" icon={Play} disabled={busy || installStatusUnknown || awaitingRuntimeUp}
           onClick={() => startMut.mutate()}>启动媒体服务</Button>}
-        {canInstallHere && <Button size="sm" icon={Package} disabled={busy || awaitingRuntimeUp}
+        {canInstallHere && <Button size="sm" icon={Package} disabled={busy || installStatusUnknown || awaitingRuntimeUp}
           onClick={() => void installForFeature()}>{canClone ? "安装并启动媒体服务" : "补装依赖并启动"}</Button>}
         <Button size="sm" variant="outline" icon={ArrowRight} onClick={() => setPanel("service")}>前往媒体服务</Button>
       </div>
@@ -1267,15 +1185,17 @@ export default function AiConfigMediaSection() {
       help={panelHelp}
       helpTitle={panelMeta.label}
     />
-    {panel === "service" ? (
+    {["service", "sing", "tts", "ncm"].includes(panel) ? (
       <MediaReadinessPanel
         data={readinessQ.data}
         loading={readinessQ.isLoading}
-        refreshing={readinessQ.isFetching}
+        refreshing={readinessQ.isFetching || readinessProbeMut.isPending}
         error={readinessQ.isError ? isAxiosError(readinessQ.error) && readinessQ.error.response?.status === 404
           ? "同步更新 Bot 后可检查能力就绪"
           : readinessQ.data ? "刷新失败，仍显示上次检查结果" : axiosErrorDetail(readinessQ.error) || "能力检查暂不可用" : undefined}
         onChoose={setPanel}
+        onRecheck={isAxiosError(readinessQ.error) && [401, 403].includes(readinessQ.error.response?.status ?? 0) ? undefined : recheckReadiness}
+        capabilityFilter={panel === "sing" ? ["sing"] : panel === "tts" ? ["tts"] : panel === "ncm" ? ["request", "play"] : undefined}
       />
     ) : null}
     {panel === "service" ? (
@@ -1292,16 +1212,35 @@ export default function AiConfigMediaSection() {
     {planIssues.length ? <div className="space-y-2 rounded-lg border p-3" role="alert">
       <h4 className="text-sm font-semibold">安装预检未通过</h4>
       <ul className="space-y-1 text-sm text-muted-foreground">{planIssues.map((issue, index) => <li className="[overflow-wrap:anywhere]" key={index}>{issue}</li>)}</ul>
-      <Button size="sm" variant="outline" onClick={() => void readinessQ.refetch()}>复检能力</Button>
+      <Button size="sm" variant="outline" disabled={readinessProbeMut.isPending} onClick={recheckReadiness}>复检能力</Button>
     </div> : null}
-    {installBusy || installFailTail ? (
-      <AiJobProgressBlock
-        label={installBusy ? (installProgress || "安装中…") : "安装失败"}
-        percent={installPercent}
-        lines={installLogLines}
-        failedTail={installBusy ? undefined : installFailTail}
-        failed={!installBusy && Boolean(installFailTail)}
-      />
+    {installJob.job || installJob.unknown || installFailTail ? (
+      <div className="space-y-2 rounded-lg border p-3">
+        <h4 className="text-sm font-semibold">安装任务</h4>
+        {installJob.job ? <>
+          <AiJobProgressBlock
+            label={installJob.job.phase === "done" ? "安装步骤完成，待核验能力" : installJob.job.recovery_state === "requires_recheck" ? "安装中断，待复检" : installJob.job.phase === "failed" ? "安装未完成" : INSTALL_STEP_LABELS[installJob.job.step || ""] || "安装中"}
+            percent={installJob.job.progress_percent ?? null}
+            lines={installJob.job.log_lines || []}
+            failedTail={installJob.job.phase === "failed" ? installJob.job.error : undefined}
+            failed={installJob.job.phase === "failed"}
+          />
+          {installJob.job.recovery_blocked === "config_pending" ? <p className="text-xs text-muted-foreground">本次配置待处理；复检或回退完成前不可再次安装或启停</p> : null}
+          {installJob.job.recheck_code && RECHECK_LABELS[installJob.job.recheck_code] ? <p className="text-xs text-muted-foreground">{RECHECK_LABELS[installJob.job.recheck_code]}</p> : null}
+          {installJob.job.requested_options?.prepare_capabilities?.length ? <p className="text-xs text-muted-foreground">所选能力：{installJob.job.requested_options.prepare_capabilities.map(value => INSTALL_CAPABILITY_LABELS[value] || value).join("、")}</p> : null}
+          {installJob.job.recovery_blocked === "process_active" ? <p className="text-xs text-muted-foreground">旧安装进程仍在运行；暂不可重新安装</p> : null}
+          {installJob.job.updated_at != null ? <p className="text-xs text-muted-foreground">最后更新：{new Date(installJob.job.updated_at * 1000).toLocaleString("zh-CN", { hour12: false })}</p> : null}
+          {installJob.job.steps?.length ? <ul className="space-y-1 text-xs text-muted-foreground">{installJob.job.steps.map((step, index) => <li key={index}>{INSTALL_STEP_LABELS[step.step] || step.step}：{step.status === "complete" ? "已核验" : step.status === "failed" ? "未完成" : "待核验"}{step.failure_code ? ` · ${step.failure_code}` : ""}</li>)}</ul> : null}
+        </> : null}
+        {installJob.unknown || (isActiveInstall(installJob.job) && !installJob.connected) ? <p className="text-xs text-muted-foreground" role="status">进度连接中断；保留上次状态，正在恢复</p> : null}
+        {installFailTail ? <p className="text-xs text-muted-foreground">{installFailTail}</p> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={installJob.refresh}>重新读取进度</Button>
+          {installJob.job?.allowed_actions?.includes("recheck") && !isActiveInstall(installJob.job) ? <Button size="sm" variant="outline" disabled={installJob.unknown || jobRecheckMut.isPending || installJob.job.recovery_blocked === "process_active"} onClick={() => jobRecheckMut.mutate(installJob.job!.job_id)}>复检安装结果</Button> : null}
+          {installJob.job?.allowed_actions?.includes("recover_config") && !isActiveInstall(installJob.job) ? <Button size="sm" variant="outline" disabled={installJob.unknown || recoverConfigMut.isPending || jobRecheckMut.isPending || installJob.job.recovery_blocked === "process_active"} onClick={() => void recoverInstallConfig()}>回退本次配置</Button> : null}
+          <Button size="sm" variant="outline" disabled={readinessProbeMut.isPending} onClick={recheckReadiness}>复检能力</Button>
+        </div>
+      </div>
     ) : null}
     {preparedCapabilities ? (
       <div className="space-y-2 rounded-lg border p-3">
@@ -1372,7 +1311,7 @@ export default function AiConfigMediaSection() {
                     size="sm"
                     variant={canClone ? "outline" : "default"}
                     icon={Play}
-                    disabled={busy || !canManageRuntime}
+                    disabled={busy || installStatusUnknown || !canManageRuntime}
                     onClick={() => { void startMut.mutateAsync(); }}
                   >
                     {runtimeUnhealthy ? "启动（修复）" : "启动"}
@@ -1382,12 +1321,12 @@ export default function AiConfigMediaSection() {
                     variant="outline"
                     icon={RotateCw}
                     iconMotion="spin"
-                    disabled={busy || !canManageRuntime}
+                    disabled={busy || installStatusUnknown || !canManageRuntime}
                     onClick={() => { void restartMut.mutateAsync(); }}
                   >
                     重启
                   </Button>
-                  <Button size="sm" variant="outline" icon={Square} disabled={busy || !canManageRuntime} onClick={() => { void stopRuntime(); }}>停止</Button>
+                  <Button size="sm" variant="outline" icon={Square} disabled={busy || installStatusUnknown || !canManageRuntime} onClick={() => { void stopRuntime(); }}>停止</Button>
                   {installPrimary.visible !== false ? (
                     <Button
                       size="sm"
@@ -1397,7 +1336,7 @@ export default function AiConfigMediaSection() {
                           ? "default"
                           : "outline"
                       }
-                      disabled={busy || !installPrimary.enabled}
+                      disabled={busy || installStatusUnknown || !installPrimary.enabled}
                       title={installPrimary.title}
                       onClick={() => void confirmMediaInstall(installPrimary.action)}
                     >
@@ -1409,7 +1348,7 @@ export default function AiConfigMediaSection() {
                       size="sm"
                       variant={installPrimary.visible === false ? "outline" : "ghost"}
                       icon={Package}
-                      disabled={busy || !canBootstrap}
+                      disabled={busy || installStatusUnknown || !canBootstrap}
                       title="重新安装依赖，不更新源码；适合修复依赖或切换 GPU 后使用"
                       onClick={() => void confirmMediaInstall("bootstrap")}
                     >

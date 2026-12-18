@@ -4869,6 +4869,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/ai-extension/readiness/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Extension Readiness Probe */
+        post: operations["_ai_extension_readiness_probe_pallas_api_ai_extension_readiness_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/ai-extension/install/status": {
         parameters: {
             query?: never;
@@ -4931,6 +4948,57 @@ export interface paths {
         get: operations["_ai_extension_install_job_active_pallas_api_ai_extension_install_jobs_active_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/ai-extension/install/jobs/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ai Extension Install Job Latest */
+        get: operations["_ai_extension_install_job_latest_pallas_api_ai_extension_install_jobs_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/ai-extension/install/jobs/{job_id}/recheck": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Extension Install Job Recheck */
+        post: operations["_ai_extension_install_job_recheck_pallas_api_ai_extension_install_jobs__job_id__recheck_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/ai-extension/install/jobs/{job_id}/recover-config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Extension Install Job Recover Config */
+        post: operations["_ai_extension_install_job_recover_config_pallas_api_ai_extension_install_jobs__job_id__recover_config_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6177,6 +6245,127 @@ export interface components {
             /** Source Example Id */
             source_example_id?: string | null;
         };
+        /** InstallJobSnapshot */
+        InstallJobSnapshot: {
+            /** Job Id */
+            job_id: string;
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update";
+            /**
+             * Phase
+             * @enum {string}
+             */
+            phase: "queued" | "running" | "done" | "failed";
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "preflight" | "clone" | "update" | "token" | "bootstrap" | "writeback" | "verify" | "capabilities" | "models" | "extensions" | "self_check";
+            /** Message */
+            message: string;
+            /** Progress Percent */
+            progress_percent: number;
+            /** Result */
+            result?: {
+                [key: string]: unknown;
+            } | null;
+            /** Error */
+            error: string;
+            /** Created At */
+            created_at: number;
+            /** Updated At */
+            updated_at: number;
+            /** Log Lines */
+            log_lines?: string[];
+            /** Steps */
+            steps?: components["schemas"]["InstallStepSnapshot"][];
+            /** Input Digest */
+            input_digest?: string | null;
+            /** Target Version */
+            target_version?: string | null;
+            /**
+             * Recovery State
+             * @default none
+             * @enum {string}
+             */
+            recovery_state: "none" | "active" | "complete" | "requires_recheck";
+            /** Recovery Blocked */
+            recovery_blocked?: string | null;
+            /** Allowed Actions */
+            allowed_actions?: string[];
+            requested_options?: components["schemas"]["InstallRequestedOptions"] | null;
+            /** Last Recheck At */
+            last_recheck_at?: number | null;
+            /** Recheck Code */
+            recheck_code?: string | null;
+        };
+        /** InstallRequestedOptions */
+        InstallRequestedOptions: {
+            /**
+             * No Start
+             * @default false
+             */
+            no_start: boolean;
+            /**
+             * Remote Only
+             * @default false
+             */
+            remote_only: boolean;
+            /**
+             * With Media
+             * @default true
+             */
+            with_media: boolean;
+            /**
+             * Use Gpu
+             * @default false
+             */
+            use_gpu: boolean;
+            /**
+             * Prepare Media Token
+             * @default false
+             */
+            prepare_media_token: boolean;
+            /** Prepare Capabilities */
+            prepare_capabilities?: ("sing" | "tts" | "play" | "request")[];
+        };
+        /** InstallStepSnapshot */
+        InstallStepSnapshot: {
+            /**
+             * Step
+             * @enum {string}
+             */
+            step: "preflight" | "clone" | "update" | "token" | "bootstrap" | "writeback" | "verify" | "capabilities" | "models" | "extensions" | "self_check";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "intent" | "complete" | "failed";
+            /** Started At */
+            started_at: number;
+            /** Completed At */
+            completed_at: number | null;
+            /** Input Digest */
+            input_digest: string | null;
+            /** Target Version */
+            target_version: string | null;
+            /** Artifact Ids */
+            artifact_ids?: string[];
+            /** Evidence */
+            evidence?: {
+                [key: string]: boolean | number;
+            };
+            /** Failure Code */
+            failure_code?: string | null;
+            /**
+             * Retry Count
+             * @default 0
+             */
+            retry_count: number;
+        };
         /** InstanceBotProfileData */
         InstanceBotProfileData: {
             /** Nickname */
@@ -6622,6 +6811,12 @@ export interface components {
             state: "ready" | "missing" | "stopped" | "error" | "unknown";
             /** Checks */
             checks: components["schemas"]["MediaReadinessCheck"][];
+            /** Latest Failure Task Id */
+            latest_failure_task_id?: string | null;
+            /** Probe Checked At */
+            probe_checked_at?: number | null;
+            /** Probe Expires At */
+            probe_expires_at?: number | null;
         };
         /** MediaReadinessCheck */
         MediaReadinessCheck: {
@@ -7751,6 +7946,11 @@ export interface components {
              */
             ctcode: number;
         };
+        /** _AiReadinessProbeBody */
+        _AiReadinessProbeBody: {
+            /** Capabilities */
+            capabilities: ("sing" | "tts" | "request" | "play")[];
+        };
         /** _AiRuntimeCallbackBody */
         _AiRuntimeCallbackBody: {
             /** Host */
@@ -7853,6 +8053,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["IngressDispatchHistoryData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[InstallJobSnapshot] */
+        _ApiOkResponse_InstallJobSnapshot_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["InstallJobSnapshot"];
             /** Error */
             error?: null;
         };
@@ -8021,6 +8233,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["SystemRestartAvailabilityData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[Union[InstallJobSnapshot, NoneType]] */
+        _ApiOkResponse_Union_InstallJobSnapshot__NoneType__: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["InstallJobSnapshot"] | null;
             /** Error */
             error?: null;
         };
@@ -22939,6 +23163,44 @@ export interface operations {
             };
         };
     };
+    _ai_extension_readiness_probe_pallas_api_ai_extension_readiness_probe_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_AiReadinessProbeBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_MediaReadinessData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     _ai_extension_install_status_pallas_api_ai_extension_install_status_get: {
         parameters: {
             query?: {
@@ -23070,6 +23332,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_install_job_latest_pallas_api_ai_extension_install_jobs_latest_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_Union_InstallJobSnapshot__NoneType__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_install_job_recheck_pallas_api_ai_extension_install_jobs__job_id__recheck_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_InstallJobSnapshot_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_install_job_recover_config_pallas_api_ai_extension_install_jobs__job_id__recover_config_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                job_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_InstallJobSnapshot_"];
                 };
             };
             /** @description Validation Error */

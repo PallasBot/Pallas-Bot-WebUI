@@ -19,6 +19,9 @@ export type MediaReadiness = {
     label: string;
     state: "ready" | "missing" | "stopped" | "error" | "unknown";
     checks: ReadinessCheck[];
+    latest_failure_task_id?: string | null;
+    probe_checked_at?: number | null;
+    probe_expires_at?: number | null;
   }>;
   preflight: ReadinessCheck[];
 };
@@ -35,4 +38,11 @@ export async function alignMediaToken(): Promise<{ changed: boolean; generated: 
   const { data: body } = await http.post("/ai-extension/runtime/token/align", {});
   if (!body?.ok || !body.data) throw new Error("共享密钥补齐失败");
   return body.data;
+}
+
+/** 显式探测；不用于页面轮询或挂载。 */
+export async function probeMediaReadiness(capabilities: string[]): Promise<MediaReadiness> {
+  const {data} = await http.post<{ok?: boolean; data?: MediaReadiness}>("/ai-extension/readiness/probe", { capabilities });
+  if (!data?.ok || !data.data || !Array.isArray(data.data.capabilities)) throw new Error("能力探测结果不可用");
+  return data.data;
 }

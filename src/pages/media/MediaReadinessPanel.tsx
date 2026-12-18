@@ -1,6 +1,6 @@
-import { ChevronRight, Download, ShieldCheck, type LucideIcon, Music2, AudioLines, Play, Cloud } from "lucide-react";
+import { ChevronRight, Download, RotateCw, ShieldCheck, type LucideIcon, Music2, AudioLines, Play, Cloud } from "lucide-react";
 import type { MediaReadiness, ReadinessCheck } from "@/api/mediaReadinessApi";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -24,6 +24,7 @@ const ICONS: Record<string, LucideIcon> = { sing: Music2, tts: AudioLines, reque
 const ACTIONS: Record<string, { label: string; panel?: MediaPanelId; anchor?: string; route?: string }> = {
   install_runtime: { label: "安装与运行", anchor: "media-install-runtime" },
   start_runtime: { label: "启动服务", anchor: "media-install-runtime" },
+  restart_runtime: { label: "重启媒体服务", anchor: "media-install-runtime" },
   configure_runtime: { label: "运行设置", anchor: "media-install-runtime" },
   connect_runtime: { label: "连接设置", anchor: "media-connect-runtime" },
   configure_token: { label: "连接设置", anchor: "media-connect-runtime" },
@@ -32,51 +33,65 @@ const ACTIONS: Record<string, { label: string; panel?: MediaPanelId; anchor?: st
   download_assets: { label: "媒体资产", panel: "assets" },
   enable_sing: { label: "唱歌设置", panel: "sing" },
   enable_tts: { label: "语音设置", panel: "tts" },
+  restart_bot: { label: "等待重启", route: "/plugins" },
+  enable_extension: { label: "启用插件", route: "/plugins" },
+  configure_device: { label: "安装与运行", anchor: "media-install-runtime" },
+  select_models: { label: "媒体资产", panel: "assets" },
   login_ncm: { label: "点歌设置", panel: "ncm" },
 };
 
-function CheckRows({ checks, onChoose }: { checks: ReadinessCheck[]; onChoose: (panel: MediaPanelId) => void }) {
+function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; onChoose: (panel: MediaPanelId) => void; onRecheck?: () => void }) {
+  const [params] = useSearchParams();
+  const servicePanel = !params.get("panel") || ["service", "runtime", "connection"].includes(params.get("panel") || "");
   return <ul className="divide-y text-sm">
     {checks.map(check => {
       const state = CHECK[check.status] || CHECK.unknown;
       const action = check.action ? ACTIONS[check.action] : undefined;
+      const actionStatus = check.status === "ok" ? undefined : ({ download_assets: "待下载", restart_bot: "等待重启", enable_extension: "待启用", enable_sing: "待启用", enable_tts: "待启用", recheck: "待复检", probe: "待复检" } as Record<string, string>)[check.action || ""];
       return <li key={check.id} className="flex min-w-0 items-start justify-between gap-2 py-2.5">
         <div className="min-w-0 flex-1 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">{check.label}</span>
-            <Badge variant={state.variant} size="compact">{state.label}</Badge>
+            <Badge variant={state.variant} size="compact">{actionStatus || state.label}</Badge>
           </div>
-          <p className="break-words text-xs text-muted-foreground">{check.reason}</p>
+          <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground">{check.reason}</p>
         </div>
+        {!action && check.status !== "ok" && ["recheck", "probe"].includes(check.action || "") && onRecheck ? <Button size="sm" variant="outline" onClick={onRecheck}>复检</Button> : null}
         {action && check.status !== "ok" ? action.panel ? (
           <Button size="sm" variant="outline" onClick={() => onChoose(action.panel!)}>{action.label}</Button>
         ) : action.route ? (
           <Button size="sm" variant="outline" asChild><Link to={action.route}>{action.label}</Link></Button>
         ) : action.anchor ? (
-          <Button size="sm" variant="outline" asChild><a href={`#${action.anchor}`}>{action.label}</a></Button>
+          <Button size="sm" variant="outline" asChild>{servicePanel ? <a href={`#${action.anchor}`}>{action.label}</a> : <Link to={`/media?panel=service#${action.anchor}`}>{action.label}</Link>}</Button>
         ) : null : null}
       </li>;
     })}
   </ul>;
 }
 
-export default function MediaReadinessPanel({ data, loading, error, refreshing, onChoose }: {
+export default function MediaReadinessPanel({ data, loading, error, refreshing, onChoose, onRecheck, capabilityFilter }: {
   data?: MediaReadiness; loading: boolean; error?: string; refreshing?: boolean;
   onChoose: (panel: MediaPanelId) => void;
+  onRecheck?: () => void;
+  capabilityFilter?: string[];
 }) {
   return <Card aria-label="能力就绪">
     <CardContent className="space-y-2 p-3 sm:p-4">
       <div className="flex items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden />能力就绪</h4>
-        {data ? <span className="text-xs text-muted-foreground">{refreshing ? "检查中…" : data.mode === "connect" ? "连接已有服务" : "本机托管"}</span> : null}
+        <div className="flex flex-wrap items-center gap-2">
+          {data ? <span className="text-xs text-muted-foreground">{refreshing ? "检查中…" : data.mode === "connect" ? "连接已有服务" : "本机托管"}</span> : null}
+          {onRecheck ? <Button size="sm" variant="outline" icon={RotateCw} disabled={refreshing} onClick={onRecheck}>复检</Button> : null}
+        </div>
       </div>
       {error ? <p className="text-xs text-muted-foreground" role="status">{error}</p> : null}
       {loading && !data ? <ConsoleBlockSkeleton lines={3} label="检查能力中" /> : null}
       {data ? <>
         <div className="divide-y">
-          {data.capabilities.map(cap => {
+          {data.capabilities.filter(cap => !capabilityFilter || capabilityFilter.includes(cap.id)).map(cap => {
             const Icon = ICONS[cap.id] || ShieldCheck;
-            const state = STATE[cap.state] || STATE.unknown;
+            const probeExpired = cap.probe_expires_at != null && cap.probe_expires_at * 1000 <= Date.now();
+            const state = error || probeExpired || cap.checks.some(check => check.required && check.status !== "ok") && cap.state === "ready" ? STATE.unknown : STATE[cap.state] || STATE.unknown;
             const outstanding = cap.checks.filter(check => check.required && check.status !== "ok").length;
             return <details key={cap.id} className="group">
               <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
@@ -86,14 +101,16 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
                 <Badge variant={state.variant} size="compact">{state.label}</Badge>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
               </summary>
-              <CheckRows checks={[...cap.checks].sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok"))} onChoose={onChoose} />
+              <CheckRows checks={[...cap.checks].sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok"))} onChoose={onChoose} onRecheck={onRecheck} />
+              {cap.probe_checked_at != null ? <p className="py-1 text-xs text-muted-foreground">最近探测：{new Date(cap.probe_checked_at * 1000).toLocaleString("zh-CN", { hour12: false })}{probeExpired ? " · 已过期" : ""}</p> : null}
+              <Button size="sm" variant="ghost" asChild><Link to={`/ai/tasks?tab=media&capability=${cap.id}&state=failed${cap.latest_failure_task_id ? `&request=${encodeURIComponent(cap.latest_failure_task_id)}` : ""}`}>最近失败任务</Link></Button>
             </details>;
           })}
           <details className="group">
             <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
               环境预检 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
             </summary>
-            <CheckRows checks={data.preflight} onChoose={onChoose} />
+            <CheckRows checks={data.preflight} onChoose={onChoose} onRecheck={onRecheck} />
           </details>
         </div>
         {data.mode === "connect" ? <div className="space-y-2 border-t pt-2.5">

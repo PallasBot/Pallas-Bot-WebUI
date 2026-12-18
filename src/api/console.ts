@@ -1913,3 +1913,50 @@ export async function fetchKnowledgeResources() {
 export async function prepareKnowledgeResources() {
   return envelopeData<KnowledgeResources>((await http.post(knowledgeResourcesPath)).data);
 }
+
+export type AiInstallSnapshot = {
+  job_id: string;
+  action?: AiInstallRequest["action"];
+  phase?: "queued" | "running" | "done" | "failed";
+  step?: string;
+  message?: string;
+  error?: string;
+  progress_percent?: number | null;
+  updated_at?: number | null;
+  log_lines?: string[];
+  result?: Record<string, unknown> | null;
+  recovery_state?: "requires_recheck" | "active" | "complete" | "none";
+  recovery_blocked?: "process_active" | "config_pending" | null;
+  requested_options?: Omit<AiInstallRequest, "action" | "plan_id"> | null;
+  last_recheck_at?: number | null;
+  recheck_code?: "verified" | "not_ready" | "target_changed" | "legacy_unknown" | "config_restore_required" | "config_recovered" | null;
+  target_version?: string | null;
+  allowed_actions?: string[];
+  steps?: Array<{ step: string; status: string; started_at?: number; completed_at?: number; failure_code?: string; retry_count?: number; allowed_actions?: string[] }>;
+};
+export async function fetchAiInstallJobSnapshot(jobId: string): Promise<AiInstallSnapshot> {
+  const { data } = await http.get(`/ai-extension/install/jobs/${encodeURIComponent(jobId)}`);
+  const job = envelopeData<AiInstallSnapshot>(data);
+  if (!job || job.job_id !== jobId || !["queued", "running", "done", "failed"].includes(job.phase || "")) throw new Error("安装任务状态不完整");
+  return job;
+}
+export async function fetchLatestAiInstallJob(): Promise<AiInstallSnapshot | null | undefined> {
+  try {
+    const { data } = await http.get("/ai-extension/install/jobs/latest");
+    if (data?.ok !== true || !("data" in data)) throw new Error("安装任务状态不完整");
+    if (data.data === null) return null;
+    if (!data.data?.job_id || !["queued", "running", "done", "failed"].includes(data.data.phase)) throw new Error("安装任务状态不完整");
+    return data.data;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404 && ["Not Found", "job_not_found"].includes(error.response.data?.detail)) return undefined;
+    throw error;
+  }
+}
+
+export async function recheckAiInstallJob(jobId: string): Promise<void> {
+  await http.post(`/ai-extension/install/jobs/${encodeURIComponent(jobId)}/recheck`, {});
+}
+
+export async function recoverAiInstallConfig(jobId: string): Promise<void> {
+  await http.post(`/ai-extension/install/jobs/${encodeURIComponent(jobId)}/recover-config`, {});
+}

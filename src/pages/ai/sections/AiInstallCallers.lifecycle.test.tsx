@@ -15,7 +15,12 @@ const api = vi.hoisted(() => ({
   installStatus: vi.fn(),
   runtime: vi.fn(),
   installActive: vi.fn(),
+  installSnapshot: vi.fn(),
+  installLatest: vi.fn(),
   plan: vi.fn(),
+  recheck: vi.fn(),
+  recoverConfig: vi.fn(),
+  probe: vi.fn(),
   mediaDownloadActive: vi.fn(),
   install: vi.fn(),
   open: vi.fn(),
@@ -30,6 +35,10 @@ vi.mock("@/api/console", async (importOriginal) => ({
   fetchMediaAssetsDownloadActive: api.mediaDownloadActive,
   postAiInstall: api.install,
   previewAiInstall: api.plan,
+  fetchAiInstallJobSnapshot: api.installSnapshot,
+  fetchLatestAiInstallJob: api.installLatest,
+  recheckAiInstallJob: api.recheck,
+  recoverAiInstallConfig: api.recoverConfig,
   openAiInstallJobEventSource: api.open,
 }));
 
@@ -42,6 +51,7 @@ vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
 vi.mock("@/api/mediaReadinessApi", () => ({
   fetchMediaReadiness: vi.fn(async () => ({ mode: "local", capability_preparation_supported: true, capabilities: [], preflight: [] })),
   alignMediaToken: vi.fn(),
+  probeMediaReadiness: api.probe,
 }));
 
 function ChromeSlot() {
@@ -64,7 +74,12 @@ beforeEach(() => {
   api.installStatus.mockResolvedValue({ can_clone: true, can_bootstrap: false, can_update: false });
   api.runtime.mockResolvedValue({ running: false, can_manage: true, health: { ok: true } });
   api.installActive.mockResolvedValue(null);
+  api.installLatest.mockResolvedValue(null);
+  api.installSnapshot.mockResolvedValue({ job_id: "ai-install-job", phase: "running", progress_percent: 12, updated_at: 1700000000 });
   api.plan.mockResolvedValue(undefined);
+  api.recheck.mockResolvedValue(undefined);
+  api.recoverConfig.mockResolvedValue(undefined);
+  api.probe.mockResolvedValue({mode:"local",capabilities:[],preflight:[]});
   api.mediaDownloadActive.mockResolvedValue(null);
   api.install.mockResolvedValue({ job_id: "ai-install-job" });
 });
@@ -127,6 +142,7 @@ it.each([
   expect(getActiveJob("ai-install")?.jobId).toBe("ai-install-job");
 });
 
+
 it("does not resubmit an expired server plan or substitute other capabilities", async () => {
   api.runtime.mockResolvedValue({ running: false, can_manage: false, health: { ok: false } });
   api.plan.mockResolvedValue({ plan_id: "old", expires_at: 100, steps: ["bootstrap"], blocked_reasons: [], starts_runtime: true, selected_capabilities: ["sing"], device: "cpu", download_bytes: null, disk_bytes: 0 });
@@ -153,4 +169,46 @@ it("TTS preflight only requests TTS and a blocker prevents any install", async (
   expect(api.plan).toHaveBeenCalledWith(expect.objectContaining({prepare_capabilities:["tts"]}));
   expect(api.install).not.toHaveBeenCalled();
   expect(screen.queryByRole("alertdialog")).toBeNull();
+});
+
+
+it("offers recovery only for a server-authorized recheck, never resumes installation", async () => {
+  api.installLatest.mockResolvedValue({job_id:"interrupted",phase:"failed",recovery_state:"requires_recheck",allowed_actions:["recheck"],updated_at:1700000000,progress_percent:100});
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path:"*", element:<DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={()=>undefined}><AiConfigMediaSection/></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries:["/media?panel=service"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  const recheck = await screen.findByRole("button",{name:"复检安装结果"});
+  expect(screen.getByText("安装中断，待复检")).toBeTruthy();
+  expect(api.install).not.toHaveBeenCalled(); expect(api.probe).not.toHaveBeenCalled();
+  expect(screen.queryByRole("button",{name:"恢复安装"})).toBeNull();
+  await user.click(recheck);
+  await waitFor(()=>expect(api.recheck).toHaveBeenCalledWith("interrupted"));
+  expect(api.install).not.toHaveBeenCalled();
+});
+
+
+it("asks before recovering the interrupted install configuration and never restarts", async () => {
+  api.installLatest.mockResolvedValue({job_id:"interrupted",phase:"failed",recovery_state:"requires_recheck",allowed_actions:["recover_config"],updated_at:1700000000,progress_percent:50});
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path:"*", element:<DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={()=>undefined}><AiConfigMediaSection/></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries:["/media?panel=service"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  await user.click(await screen.findByRole("button",{name:"回退本次配置"}));
+  expect(api.recoverConfig).not.toHaveBeenCalled();
+  expect(await screen.findByText("仅恢复本次安装修改的配置；不会重启媒体服务或 Bot")).toBeTruthy();
+  await user.click(screen.getByRole("button",{name:"确认回退"}));
+  await waitFor(()=>expect(api.recoverConfig).toHaveBeenCalledWith("interrupted"));
+  expect(api.install).not.toHaveBeenCalled();
+});
+
+it("blocks install when deferred config is unresolved even before a rollback action is available", async () => {
+  api.installLatest.mockResolvedValue({job_id:"interrupted",phase:"failed",recovery_state:"requires_recheck",recovery_blocked:"config_pending",allowed_actions:["recheck"],updated_at:1700000000});
+  const queryClient=new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const router=createMemoryRouter([{path:"*",element:<DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={()=>undefined}><AiConfigMediaSection/></AiConfigChromeProvider></DraftProtectionProvider>}],{initialEntries:["/media?panel=service"]});
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  expect(await screen.findByText("本次配置待处理；复检或回退完成前不可再次安装或启停")).toBeTruthy();
+  expect((screen.getByRole("button",{name:"下载并安装"}) as HTMLButtonElement).disabled).toBe(true);
+  expect((screen.getByRole("button",{name:"复检安装结果"}) as HTMLButtonElement).disabled).toBe(false);
+  expect(screen.queryByRole("button",{name:"回退本次配置"})).toBeNull();
 });
