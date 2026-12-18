@@ -394,12 +394,14 @@ describe("GovernanceStyleTab", () => {
     await user.click(screen.getByRole("tab", { name: "全部" }));
     await user.type(screen.getByRole("searchbox", { name: "搜索已载入样本" }), "不存在");
     expect(await screen.findByText("没有匹配的样本")).not.toBeNull();
-    expect(screen.getByRole("status").textContent).toContain("匹配 0 组");
+    expect(screen.getByText(/匹配 0 组/).getAttribute("role")).toBe("status");
+    expect(screen.getByText("没有匹配的样本").getAttribute("role")).toBe("status");
     await user.click(screen.getByRole("button", { name: "清除筛选" }));
     const search = screen.getByRole("searchbox", { name: "搜索已载入样本" });
     expect((search as HTMLInputElement).value).toBe("");
     await user.type(search, "接话");
-    expect(screen.getByRole("status").textContent).toContain("匹配 1 组");
+    expect(screen.getByText(/匹配 1 组/).getAttribute("role")).toBe("status");
+    expect(screen.queryByText("没有匹配的样本")).toBeNull();
     expect(screen.getByRole("list", { name: "本群样本" }).querySelector("mark")?.textContent).toBe("接话");
     expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledTimes(count);
     expect(postLlmRepeaterSemanticStyleManage).not.toHaveBeenCalled();
