@@ -47,7 +47,7 @@ import RefreshIconButton from "@/components/RefreshIconButton";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import PendingValue from "@/components/PendingValue";
 import StatusTone from "@/components/StatusTone";
-import { Badge } from "@/components/ui/badge";
+import { Badge, badgeVariants } from "@/components/ui/badge";
 import { querySettled } from "@/utils/querySettled";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -69,7 +69,11 @@ function DashboardVersionValue({ label, value, display = value, suffix, detail, 
           title={[value, detail, commit].filter(Boolean).join(" · ")}
           aria-label={`${label}：${value}，完整版本信息`}>
           <span className="home-ver-dl__val">{display}</span>
-          {suffix && <span className="home-ver-dl__suffix">{suffix}</span>}
+          {suffix && (
+            <span className={cn(badgeVariants({ variant: "outline", size: "compact" }), "home-ver-dl__suffix")}>
+              <span className="home-ver-dl__suffix-text">{suffix}</span>
+            </span>
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-w-[calc(100vw-2rem)]">
@@ -1394,7 +1398,7 @@ export default function HomePage() {
                           const label = runtime?.python?.trim() || "—";
                           return (
                             <span
-                              className="home-ver-dl__val home-ver-dl__val--mono"
+                              className="home-ver-dl__val"
                               title={label === "—" ? undefined : label}
                             >
                               {label}

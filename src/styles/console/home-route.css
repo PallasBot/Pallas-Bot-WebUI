@@ -677,7 +677,8 @@ a.home-action-strip__item:hover {
   min-width: 0;
 }
 
-.home-ver-dl__meta .badge {
+.home-ver-dl__meta .badge,
+.home-ver-dl__suffix.badge {
   height: 1.25rem;
   display: inline-flex;
   align-items: center;
@@ -1148,6 +1149,7 @@ html[data-layout="hub"][data-surface="glass"] .home-acct-pending-pill:hover {
   align-items: center;
   gap: 4px;
   min-width: 0;
+  width: 100%;
   max-width: 100%;
   border: 0;
   background: transparent;
@@ -1163,12 +1165,34 @@ html[data-layout="hub"][data-surface="glass"] .home-acct-pending-pill:hover {
   text-overflow: ellipsis;
 }
 
-.home-ver-dl__suffix {
+.home-ver-dl__suffix.badge {
   flex: 0 0 auto;
-  white-space: nowrap;
-  font-size: 0.625rem;
-  color: var(--text-muted);
+  min-width: 0;
+  max-width: 65%;
   font-variant-numeric: tabular-nums;
+}
+
+.home-ver-dl__suffix-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 360px) {
+  /* Keep both adjacent outline labels the same size in compact two-column cards. */
+  .home-ver-dl__meta .badge:not(.chip),
+  .home-ver-dl__suffix.badge:not(.chip) {
+    font-size: 0.6875rem;
+    padding-inline: 4px;
+  }
+}
+
+@media (max-width: 340px) {
+  /* At very small widths keep the semantic version legible; the badge remains inspectable. */
+  .home-ver-dl__suffix.badge {
+    max-width: 58%;
+  }
 }
 
 .home-card--docker.home-card--versions .home-ver-dl__val {
