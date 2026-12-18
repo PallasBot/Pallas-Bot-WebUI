@@ -333,6 +333,8 @@ export default function ConfigFieldRenderer({
       !usesStructuredJsonForm ? (
         <textarea
           id={controlId}
+          name={`config-${field.name}`}
+          autoComplete="off"
           aria-describedby={describedBy}
           className="textarea inp form-field__control config-field-renderer__textarea"
           rows={6}
@@ -346,11 +348,14 @@ export default function ConfigFieldRenderer({
       {usesSecretInput ? (
         <UiInput
           id={controlId}
+          name={`config-${field.name}`}
+          spellCheck={false}
+          autoCapitalize="off"
           aria-describedby={describedBy}
           className="form-field__control"
           type="password"
           revealable
-          autoComplete="off"
+          autoComplete="new-password"
           value={modelValue}
           onValueChange={onValueChange}
         />
@@ -359,6 +364,8 @@ export default function ConfigFieldRenderer({
       {usesNumberInput ? (
         <input
           id={controlId}
+          name={`config-${field.name}`}
+          autoComplete="off"
           aria-describedby={describedBy}
           className="inp form-field__control"
           type="number"
@@ -374,6 +381,8 @@ export default function ConfigFieldRenderer({
       {usesMultiline ? (
         <textarea
           id={controlId}
+          name={`config-${field.name}`}
+          autoComplete="off"
           aria-describedby={describedBy}
           className="textarea form-field__control config-field-renderer__textarea"
           rows={4}
@@ -393,6 +402,7 @@ export default function ConfigFieldRenderer({
       !usesMultiline ? (
         <Input
           id={controlId}
+          name={`config-${field.name}`}
           aria-describedby={describedBy}
           className="form-field__control"
           type="text"

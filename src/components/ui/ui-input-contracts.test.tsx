@@ -5,6 +5,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import UiInput from "@/components/ui/UiInput";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 
 afterEach(cleanup);
 
@@ -31,6 +32,7 @@ describe("Input adapter", () => {
 
     const input = screen.getByRole("textbox", { name: "Account name" }) as HTMLInputElement;
     expect(input.placeholder).toBe("Name");
+    expect(input.autocomplete).toBe("off");
     expect(input.value).toBe("first");
     expect(input.getAttribute("data-field")).toBe("account");
     await user.type(input, "2");
@@ -47,6 +49,23 @@ describe("Input adapter", () => {
     expect(input.max).toBe("65535");
     expect(input.disabled).toBe(true);
     expect(input.value).toBe("8080");
+  });
+
+  it("defaults ordinary searches and textareas off but honors explicit authentication and OTP hints", () => {
+    render(<>
+      <Input type="search" aria-label="Search" />
+      <Input type="password" aria-label="Third-party secret" />
+      <Input type="password" aria-label="Login" autoComplete="current-password" />
+      <Input type="tel" aria-label="Phone" autoComplete="tel" />
+      <Input aria-label="Code" autoComplete="one-time-code" />
+      <Textarea aria-label="Configuration text" />
+    </>);
+    expect(screen.getByLabelText("Search").getAttribute("autocomplete")).toBe("off");
+    expect(screen.getByLabelText("Third-party secret").getAttribute("autocomplete")).toBe("new-password");
+    expect(screen.getByLabelText("Login").getAttribute("autocomplete")).toBe("current-password");
+    expect(screen.getByLabelText("Phone").getAttribute("autocomplete")).toBe("tel");
+    expect(screen.getByLabelText("Code").getAttribute("autocomplete")).toBe("one-time-code");
+    expect(screen.getByLabelText("Configuration text").getAttribute("autocomplete")).toBe("off");
   });
 
   it("merges a caller className without dropping the control styling", () => {
@@ -88,11 +107,13 @@ describe("UiInput compatibility adapter", () => {
 
     const input = screen.getByLabelText("Token") as HTMLInputElement;
     expect(input.type).toBe("password");
+    expect(input.autocomplete).toBe("new-password");
     const toggle = screen.getByRole("button", { name: "显示内容" });
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
 
     await user.click(toggle);
     expect(input.type).toBe("text");
+    expect(input.autocomplete).toBe("new-password");
     expect(screen.getByRole("button", { name: "隐藏内容" }).getAttribute("aria-pressed")).toBe("true");
 
     await user.click(screen.getByRole("button", { name: "隐藏内容" }));

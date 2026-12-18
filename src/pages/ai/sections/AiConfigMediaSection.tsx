@@ -1465,8 +1465,9 @@ export default function AiConfigMediaSection() {
               >
                 <Input
                   id="media-service-token"
+                  name="media-service-bearer-token"
                   type="password"
-                  autoComplete="off"
+                  autoComplete="new-password"
                   value={bearerToken}
                   onChange={(e) => setBearerToken(e.target.value)}
                   placeholder="可留空（AI 未强制鉴权时）"
@@ -2014,6 +2015,7 @@ export default function AiConfigMediaSection() {
                           <Input
                             type="password"
                             autoComplete="new-password"
+                            name="youdao-translation-secret"
                             value={ttsYoudaoSecret}
                             onChange={(e) => setTtsYoudaoSecret(e.target.value)}
                             placeholder={ttsYoudaoSecretConfigured ? "已配置，留空不改" : ""}
@@ -2033,6 +2035,7 @@ export default function AiConfigMediaSection() {
                           <Input
                             type="password"
                             autoComplete="new-password"
+                            name="baidu-translation-secret"
                             value={ttsBaiduSecret}
                             onChange={(e) => setTtsBaiduSecret(e.target.value)}
                             placeholder={ttsBaiduSecretConfigured ? "已配置，留空不改" : ""}

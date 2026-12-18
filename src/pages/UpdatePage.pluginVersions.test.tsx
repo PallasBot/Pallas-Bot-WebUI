@@ -12,6 +12,7 @@ const api = vi.hoisted(() => ({
   updateOfficial: vi.fn(),
   updateCommunity: vi.fn(),
   confirm: vi.fn(),
+  putConfig: vi.fn(),
 }));
 
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
@@ -25,6 +26,7 @@ vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
   fetchAiInstallStatus: vi.fn(async () => ({})),
   fetchPluginConfig: vi.fn(async () => ({ fields: [] })),
+  putPluginConfig: api.putConfig,
 }));
 vi.mock("@/api/consoleApi", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/consoleApi")>()),
@@ -66,6 +68,7 @@ beforeEach(() => {
   api.updateOfficial.mockResolvedValue({ job_id: "official-job" });
   api.updateCommunity.mockResolvedValue({ job_id: "community-job" });
   api.confirm.mockResolvedValue(true);
+  api.putConfig.mockResolvedValue({});
 });
 afterEach(cleanup);
 
@@ -83,7 +86,11 @@ it("direct entry uses a unified installed list, filter, search, lock and version
   expect(await screen.findByText("官方唱歌")).toBeTruthy();
   expect(screen.getByRole("tab", { name: "插件版本" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.queryByRole("button", { name: /^检查更新$/ })).toBeNull();
-  expect(screen.getAllByRole("button", { name: "刷新插件版本" })).toHaveLength(1);
+  const refresh = screen.getByRole("button", { name: "刷新插件版本" });
+  expect(refresh.closest(".page-masthead")).toBeTruthy();
+  await user.click(refresh);
+  await waitFor(() => expect(api.official).toHaveBeenCalledTimes(2));
+  expect(api.community).toHaveBeenCalledTimes(2);
   expect(screen.queryByText("未安装")).toBeNull();
   const list = screen.getByRole("list", { name: "已安装插件版本" });
   expect(within(list).getAllByRole("listitem")).toHaveLength(5);
@@ -107,6 +114,9 @@ it("batch updates preserve confirmation and eligibility, independent of displaye
   renderPage();
   const batch = await screen.findByRole("button", { name: "全部更新（2）" });
   await user.click(screen.getByRole("tab", { name: "已锁定 1" }));
+  await user.click(screen.getByRole("combobox", { name: "插件类型" }));
+  await user.click(screen.getByRole("option", { name: "官方扩展" }));
+  expect(within(screen.getByRole("list", { name: "已安装插件版本" })).getAllByRole("listitem")).toHaveLength(1);
   api.confirm.mockResolvedValueOnce(false);
   await user.click(batch);
   expect(api.updateOfficial).not.toHaveBeenCalled();
@@ -117,4 +127,37 @@ it("batch updates preserve confirmation and eligibility, independent of displaye
   expect(api.updateCommunity).toHaveBeenCalledExactlyOnceWith("community", {
     restart: false, backup: true, repositoryUrl: "https://example.invalid/project",
   });
+});
+
+it("separates plugin search from GitHub credential editing and preserves deliberate submit", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByText("官方唱歌");
+  const search = screen.getByRole("searchbox", { name: "搜索已安装插件" }) as HTMLInputElement;
+  expect(search.autocomplete).toBe("off");
+  expect(search.name).toBe("installed-plugin-search");
+  expect(search.form?.getAttribute("autocomplete")).toBe("off");
+
+  const details = document.querySelector<HTMLDetailsElement>("details#console-update-github")!;
+  await user.click(details.querySelector("summary")!);
+  const token = screen.getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  expect(token.autocomplete).toBe("new-password");
+  expect(token.name).toBe("github-access-token");
+  expect(token.form?.getAttribute("autocomplete")).toBe("off");
+  expect(token.form).not.toBe(search.form);
+  await user.type(search, "official{Enter}");
+  expect(token.value).toBe("");
+  expect(api.putConfig).not.toHaveBeenCalled();
+  await user.type(token, "ghp_test_fixture{Enter}");
+  expect(search.value).toBe("official");
+  expect(api.putConfig).not.toHaveBeenCalled();
+  await user.click(within(details).getByRole("button", { name: "显示内容" }));
+  expect(token.type).toBe("text");
+  expect(token.autocomplete).toBe("new-password");
+  await user.click(within(details).getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putConfig).toHaveBeenCalledExactlyOnceWith("pb_protocol", {
+    pallas_protocol_github_token: "ghp_test_fixture",
+  }));
+  expect(search.value).toBe("official");
+  await waitFor(() => expect(token.value).toBe(""));
 });

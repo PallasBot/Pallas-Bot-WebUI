@@ -1403,6 +1403,7 @@ export default function DatabasePage() {
                 聚合管道（JSON 数组）
               </label>
               <textarea
+                autoComplete="off"
                 className="inp"
                 rows={8}
                 value={pipelineText}

@@ -1498,7 +1498,8 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     >
                       <Input
                         type="password"
-                        autoComplete="off"
+                        autoComplete="new-password"
+                        name="protocol-ws-token"
                         value={wsToken}
                         onChange={(e) => setWsToken(e.target.value)}
                       />
@@ -1683,7 +1684,8 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
                     >
                       <Input
                         type="password"
-                        autoComplete="off"
+                        autoComplete="new-password"
+                        name="protocol-ws-token"
                         value={wsToken}
                         onChange={(e) => setWsToken(e.target.value)}
                       />

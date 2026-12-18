@@ -28,6 +28,7 @@ export default function UiInput({
   wrapClassName,
   wrapStyle,
   style,
+  autoComplete,
   ...rest
 }: Props) {
   const [revealed, setRevealed] = useState(false);
@@ -43,6 +44,7 @@ export default function UiInput({
         {...rest}
         className={cn(showEye && "pr-10", invalid && "border-destructive focus-visible:ring-destructive", className)}
         type={inputType}
+        autoComplete={autoComplete ?? (type === "password" ? "new-password" : "off")}
         value={value}
         disabled={disabled}
         onChange={(e) => onValueChange?.(e.target.value)}

@@ -407,6 +407,7 @@ export default function FileManagerPage() {
           {editPath ? (
             <div className="file-manager__edit-body">
               <textarea
+                autoComplete="off"
                 className="file-manager__editor"
                 value={editContent}
                 onChange={(event) => setEditContent(event.target.value)}

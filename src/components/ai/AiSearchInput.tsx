@@ -31,6 +31,8 @@ const AiSearchInput = forwardRef<HTMLInputElement, Props>(function AiSearchInput
         {...props}
         ref={setRef}
         type="search"
+        autoComplete="off"
+        name={props.name ?? props.id ?? (props["aria-label"] ? `search-${props["aria-label"]}` : "console-search")}
         value={value}
         className={cn("pl-8 pr-8 [&::-webkit-search-cancel-button]:hidden", inputClassName)}
         onChange={(event) => onValueChange(event.target.value)}

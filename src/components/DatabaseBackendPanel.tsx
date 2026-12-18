@@ -281,6 +281,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
           </Field>
           <Field label="用户名">
             <Input
+              name="postgres-database-user"
               value={draft.postgres.user}
               onChange={(e) =>
                 setDraft((d) =>
@@ -294,6 +295,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
               type="password"
               autoComplete="new-password"
               placeholder={draft.postgres.password_set ? "********" : "可选"}
+              name="postgres-database-secret"
               value={draft.postgres.password}
               onChange={(e) =>
                 setDraft((d) =>
@@ -376,6 +378,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
           </Field>
           <Field label="用户名">
             <Input
+              name="mongo-database-user"
               value={draft.mongo.user}
               onChange={(e) =>
                 setDraft((d) => (d ? { ...d, mongo: { ...d.mongo, user: e.target.value } } : d))
@@ -387,6 +390,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
               type="password"
               autoComplete="new-password"
               placeholder={draft.mongo.password_set ? "********" : "可选"}
+              name="mongo-database-secret"
               value={draft.mongo.password}
               onChange={(e) =>
                 setDraft((d) =>

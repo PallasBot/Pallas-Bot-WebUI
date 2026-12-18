@@ -709,7 +709,8 @@ export default function ProviderGatewayPanel({
                     <Input
                       className="h-9 font-mono text-sm"
                       type="password"
-                      autoComplete="off"
+                      name="provider-gateway-access-key"
+                      autoComplete="new-password"
                       value={draft.api_key}
                       onChange={(e) => setDraft((prev) => ({ ...prev, api_key: e.target.value }))}
                       placeholder={draftKeepApiKey ? "••••••••" : "sk-…"}

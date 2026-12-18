@@ -2047,6 +2047,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                           </Label>
                           <TagsInput
                             ref={apiKeysInputRef}
+                            name="provider-api-keys"
+                            ariaLabel="API 密钥"
                             variant="embedded"
                             sortable
                             showPrimaryBadge

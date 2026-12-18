@@ -343,6 +343,7 @@ export default function UpdatePage() {
     const raw = new URLSearchParams(location.search).get("tab");
     return raw === "plugins" || raw === "auto" ? raw : "system";
   });
+  const [pluginRefreshHost, setPluginRefreshHost] = useState<HTMLDivElement | null>(null);
   const [webuiVersionOpen, setWebuiVersionOpen] = useState(false);
   const [applyKind, setApplyKind] = useState<ApplyKind | null>(null);
   const [applyPercent, setApplyPercent] = useState(0);
@@ -1080,12 +1081,17 @@ export default function UpdatePage() {
           <p>
             可选，用于检查和下载 GitHub 发布的版本
           </p>
-          <div className="update-page__gh-row">
+          <form name="github-token-settings" autoComplete="off" onSubmit={(event) => event.preventDefault()} className="update-page__gh-row">
             <UiInput
+              id="update-github-token"
+              name="github-access-token"
+              aria-label="GitHub 访问令牌"
               className="update-page__gh-inp"
               type="password"
               revealable
-              autoComplete="off"
+              autoComplete="new-password"
+              spellCheck={false}
+              autoCapitalize="off"
               placeholder="输入 GitHub 访问令牌"
               disabled={ghTokenBusy}
               value={ghTokenInput}
@@ -1116,7 +1122,7 @@ export default function UpdatePage() {
                 清除
               </Button>
             ) : null}
-          </div>
+          </form>
           {ghTokenErr ? <div className="alert alert--err update-page__gh-alert">{ghTokenErr}</div> : null}
         </div>
       </details>
@@ -1154,6 +1160,7 @@ export default function UpdatePage() {
             >
               镜像源
             </Button>
+            {pageTab === "plugins" && <div className="flex" ref={setPluginRefreshHost} />}
             {pageTab !== "plugins" && <Button
               type="button"
               variant="outline"
@@ -1191,7 +1198,7 @@ export default function UpdatePage() {
         ]}
       />
 
-      {pageTab === "plugins" ? <PluginVersionPanel footer={githubTokenPanel} /> : (
+      {pageTab === "plugins" ? <PluginVersionPanel footer={githubTokenPanel} refreshHost={pluginRefreshHost} /> : (
       <div className="page-viewport__body">
       {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
       <div className="update-page__panels">

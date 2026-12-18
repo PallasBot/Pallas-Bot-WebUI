@@ -164,3 +164,20 @@ it("associates renderer descriptions with simple and composite controls without 
   expect(undescribedControl.getAttribute("aria-describedby")).toBeNull();
   expect(document.getElementById("empty-field-description")).toBeNull();
 });
+
+it("gives ordinary configuration and replacement secrets independent autocomplete hints", async () => {
+  renderFields([
+    { field: field({ name: "provider_id", label: "服务商 ID" }), value: "example" },
+    { field: field({ name: "api_key", label: "第三方密钥", secret: true }), value: "" },
+  ]);
+  const name = screen.getByLabelText("服务商 ID") as HTMLInputElement;
+  const secret = screen.getByLabelText("第三方密钥") as HTMLInputElement;
+  expect(name.autocomplete).toBe("off");
+  expect(name.name).toBe("config-provider_id");
+  expect(secret.autocomplete).toBe("new-password");
+  expect(secret.name).toBe("config-api_key");
+  expect(secret.type).toBe("password");
+  await userEvent.setup().click(screen.getByRole("button", { name: "显示内容" }));
+  expect(secret.type).toBe("text");
+  expect(secret.autocomplete).toBe("new-password");
+});

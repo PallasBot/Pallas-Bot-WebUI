@@ -160,7 +160,7 @@ export default function MediaRedisSettings({onRecheck,rechecking}: {onRecheck:()
         </div>
       {editing && writable ? <div className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
         <label htmlFor="media-redis-url" className="text-sm">完整 Redis URL</label>
-        <Input id="media-redis-url" type="password" autoComplete="off" spellCheck={false} value={url} disabled={busy} onChange={e => {setUrl(e.target.value); setTested(null); confirm(false); setMessage("");}} />
+        <Input id="media-redis-url" name="media-redis-connection-url" type="password" autoComplete="new-password" spellCheck={false} value={url} disabled={busy} onChange={e => {setUrl(e.target.value); setTested(null); confirm(false); setMessage("");}} />
         <div role="status" className={message ? "text-xs text-muted-foreground [overflow-wrap:anywhere]" : "sr-only"}>{message}</div>
         <div className="flex flex-wrap gap-2">
           <Button size="sm" variant="outline" disabled={!url.trim() || busy} onClick={() => void operate("candidate")}>测试候选连接</Button>

@@ -22,6 +22,8 @@ it("clears the query with the shared clear button and returns focus to the searc
   render(<ControlledSearch />);
   const input = screen.getByRole("searchbox", { name: "搜索模型" }) as HTMLInputElement;
   expect(input.value).toBe("deep");
+  expect(input.autocomplete).toBe("off");
+  expect(input.name).toBe("search-搜索模型");
   await user.click(screen.getByRole("button", { name: "清除搜索" }));
   expect(input.value).toBe("");
   expect(document.activeElement).toBe(input);

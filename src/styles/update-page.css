@@ -179,6 +179,7 @@
 /* Shared SegTabs owns the update workspace track and its control heights. */
 .update-page__tabs {
   min-width: 0;
+  align-items: flex-start;
 }
 
 .plugin-version-panel__toolbar > .console-hub-page__chrome-row {
@@ -193,11 +194,6 @@
   align-items: center;
   gap: var(--chrome-tools-row-gap, 8px);
   min-width: 0;
-}
-
-.plugin-version-panel__refresh {
-  width: var(--console-compact-row-height, 36px);
-  padding-inline: 0;
 }
 
 .plugin-version-panel__list-header {
@@ -260,13 +256,13 @@
   }
 
   .plugin-version-panel__search {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1;
   }
 
   .plugin-version-panel__batch {
-    grid-column: 2;
-    grid-row: 1;
+    grid-column: 1 / -1;
+    grid-row: 3;
   }
 
   .plugin-version-panel__filters {
@@ -1404,7 +1400,7 @@
 
   .plugin-version-panel__toolbar.chrome-tools.chrome-tools--search-row
     > .console-hub-page__chrome-row > .plugin-version-panel__search {
-    grid-column: 1;
+    grid-column: 1 / -1;
     grid-row: 1;
   }
 }

@@ -916,6 +916,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           ) : (
             <StateBlock loading={rawQ.isLoading} error={rawQ.error}>
               <textarea
+                autoComplete="off"
                 className="inp textarea plugin-config-page__raw-toml min-h-[22rem] w-full font-mono text-xs leading-relaxed"
                 value={raw}
                 onChange={(e) => {

@@ -250,7 +250,7 @@ export default function PreferencesPage() {
                     }}>
                       <input type="color" aria-label="选择强调色" className="inp" value={prefs.customAccent}
                         onChange={(event) => { const value = normalizeCustomAccent(event.currentTarget.value); if (value) patchPrefs({ accentPreset: "custom", customAccent: value }); }} />
-                      <input type="text" className="inp" aria-label="HEX 颜色" maxLength={7} spellCheck={false} autoCapitalize="off" value={customDraft}
+                      <input type="text" name="custom-accent-hex" autoComplete="off" className="inp" aria-label="HEX 颜色" maxLength={7} spellCheck={false} autoCapitalize="off" value={customDraft}
                         aria-invalid={!normalizedDraft} onChange={(event) => setCustomDraft(event.currentTarget.value)} />
                       <Button type="submit" size="sm" variant="outline" disabled={!normalizedDraft || normalizedDraft === prefs.customAccent}>应用</Button>
                     </form>

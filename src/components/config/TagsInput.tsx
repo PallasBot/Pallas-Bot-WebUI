@@ -32,6 +32,7 @@ export type TagsInputProps = {
   readOnlyValues?: string[];
   className?: string;
   id?: string;
+  name?: string;
   ariaLabel?: string;
   ariaDescribedBy?: string;
   /** 如 QQ/群号：numeric */
@@ -104,6 +105,7 @@ const TagsInput = forwardRef<TagsInputHandle, TagsInputProps>(function TagsInput
     readOnlyValues = [],
     className,
     id,
+    name,
     ariaLabel,
     ariaDescribedBy,
     inputMode,
@@ -341,6 +343,7 @@ const TagsInput = forwardRef<TagsInputHandle, TagsInputProps>(function TagsInput
         ) : null}
         <Input
           id={id}
+          name={name ?? id}
           className="tags-input__field"
           type="text"
           inputMode={inputMode}
@@ -464,6 +467,7 @@ const TagsInput = forwardRef<TagsInputHandle, TagsInputProps>(function TagsInput
             <Input
               ref={popoverInputRef}
               className="tags-input__popover-input"
+              name={name ? `${name}-search` : undefined}
               type="text"
               inputMode={inputMode}
               autoComplete="off"

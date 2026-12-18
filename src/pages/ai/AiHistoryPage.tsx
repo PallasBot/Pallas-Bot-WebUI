@@ -714,6 +714,7 @@ export default function AiHistoryPage() {
                 触发特征（可选，JSON，一般不用改）
               </summary>
               <textarea
+                autoComplete="off"
                 className="mt-2 min-h-[4rem] w-full rounded-pallas-md border bg-pallas-background p-2 font-mono text-xs"
                 placeholder='[]'
                 value={triggerFeaturesText}

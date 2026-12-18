@@ -358,6 +358,7 @@ export default function CommonConfigForm({
           )}
           <div className="plugin-config-page__raw-toml-wrap">
             <textarea
+                autoComplete="off"
               className="inp textarea plugin-config-page__raw-toml min-h-[22rem] w-full font-mono text-xs leading-relaxed"
               value={raw}
               onChange={(e) => setRawValue(e.target.value)}

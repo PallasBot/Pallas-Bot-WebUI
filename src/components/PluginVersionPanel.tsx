@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpToLine, Filter, RefreshCw, Search, Tags } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ArrowUpToLine, BadgeCheck, Filter, Package, RefreshCw, Search, Tags, Users } from "lucide-react";
 import {
   fetchCommunityPluginStore,
   fetchOfficialExtensions,
@@ -13,11 +14,12 @@ import type { CommunityPluginRow, OfficialExtensionRow } from "@/api/pallasTypes
 import PluginVersionDialog from "@/components/PluginVersionDialog";
 import PluginIcon from "@/components/PluginIcon";
 import SegTabs from "@/components/SegTabs";
-import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
+import ChromeTools, { CHROME_SEARCH_INPUT, CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import { publicPluginImageKey } from "@/utils/pluginAssetCache";
 import { pluginThumbnailUrl } from "@/utils/pluginIconUrl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { waitForPluginStoreJob } from "@/utils/pluginStoreJobStream";
@@ -88,11 +90,12 @@ function safeIcon(row: VersionRow): string | null {
   return null;
 }
 
-export default function PluginVersionPanel({ footer }: { footer?: ReactNode }) {
+export default function PluginVersionPanel({ footer, refreshHost }: { footer?: ReactNode; refreshHost: HTMLElement | null }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [tab, setTab] = useState<FilterTab>("all");
   const [search, setSearch] = useState("");
+  const [source, setSource] = useState<"all" | VersionSource>("all");
   const [busyKey, setBusyKey] = useState("");
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchHint, setBatchHint] = useState("");
@@ -125,23 +128,24 @@ export default function PluginVersionPanel({ footer }: { footer?: ReactNode }) {
     () => buildRows(officialQ.data ?? [], communityQ.data?.plugins ?? []),
     [officialQ.data, communityQ.data],
   );
+  const sourceRows = useMemo(() => source === "all" ? rows : rows.filter((row) => row.kind === source), [rows, source]);
   const counts = useMemo(
     () => ({
-      all: rows.length,
-      updates: rows.filter((row) => row.hasUpdate === true).length,
-      locked: rows.filter((row) => row.locked).length,
+      all: sourceRows.length,
+      updates: sourceRows.filter((row) => row.hasUpdate === true).length,
+      locked: sourceRows.filter((row) => row.locked).length,
     }),
-    [rows],
+    [sourceRows],
   );
   const filtered = useMemo(() => {
     const keyword = search.trim().toLowerCase();
-    return rows.filter((row) => {
+    return sourceRows.filter((row) => {
       if (tab === "updates" && row.hasUpdate !== true) return false;
       if (tab === "locked" && !row.locked) return false;
       if (!keyword) return true;
       return `${row.title} ${row.id}`.toLowerCase().includes(keyword);
     });
-  }, [rows, search, tab]);
+  }, [sourceRows, search, tab]);
   const eligibleForBatch = useMemo(
     () => rows.filter((row) => row.hasUpdate === true && !row.locked && row.updateEnabled),
     [rows],
@@ -204,7 +208,7 @@ export default function PluginVersionPanel({ footer }: { footer?: ReactNode }) {
     const ok = await confirm({
       title: "批量更新插件",
       subtitle: `将更新 ${eligibleForBatch.length} 个可更新的未锁定插件`,
-      warnings: ["服务会检查已声明的最低 Bot 版本；未声明的兼容性未验证", "更新插件后可能需要重启 Bot，连接会短暂中断"],
+      warnings: ["批量更新范围为全部类型，不受当前筛选影响", "服务会检查已声明的最低 Bot 版本；未声明的兼容性未验证", "更新插件后可能需要重启 Bot，连接会短暂中断"],
       confirmLabel: "全部更新",
     });
     if (!ok || !mountedRef.current) return;
@@ -239,33 +243,50 @@ export default function PluginVersionPanel({ footer }: { footer?: ReactNode }) {
 
   return (
     <>
-    <div className="plugin-version-panel page-viewport min-w-0">
-      <ChromeTools className="plugin-version-panel__toolbar border-[var(--foundation-panel-edge)]" wrapOnNarrow>
-        <div className="plugin-version-panel__search">
-          <div className="relative min-w-0 flex-1">
-            <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
-              aria-label="搜索已安装插件"
-              className={CHROME_SEARCH_INPUT}
-              placeholder="搜索插件"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-          </div>
+    {refreshHost ? createPortal(
           <Button
             type="button"
             size="sm"
             variant="outline"
             aria-label="刷新插件版本"
             title="刷新插件版本"
-            className="plugin-version-panel__refresh"
+            className="group"
             icon={RefreshCw}
             iconMotion="spin"
             iconBusy={officialQ.isFetching || communityQ.isFetching}
             disabled={officialQ.isFetching || communityQ.isFetching || batchBusy || Boolean(busyKey)}
             onClick={() => void refreshAll()}
-          />
+          >
+            {officialQ.isFetching || communityQ.isFetching ? "刷新中…" : "刷新"}
+          </Button>,
+      refreshHost) : null}
+    <div className="plugin-version-panel page-viewport min-w-0">
+      <ChromeTools className="plugin-version-panel__toolbar border-[var(--foundation-panel-edge)]" wrapOnNarrow>
+        <div className="plugin-version-panel__search">
+          <form role="search" autoComplete="off" name="plugin-version-filter" onSubmit={(event) => event.preventDefault()} className="relative min-w-0 flex-1">
+            <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              name="installed-plugin-search"
+              autoComplete="off"
+              aria-label="搜索已安装插件"
+              className={CHROME_SEARCH_INPUT}
+              placeholder="搜索插件"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </form>
+          <Select value={source} onValueChange={(value) => setSource(value as "all" | VersionSource)}>
+            <SelectTrigger className={CHROME_SELECT_TRIGGER} aria-label="插件类型">
+              <Package className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <SelectValue>{source === "official" ? "官方扩展" : source === "community" ? "社区插件" : "全部类型"}</SelectValue>
+            </SelectTrigger>
+            <SelectContent align="end" className="min-w-[9rem]">
+              <SelectItem value="all">全部类型</SelectItem>
+              <SelectItem value="official"><span className="flex items-center gap-1.5"><BadgeCheck className="size-4" aria-hidden />官方扩展</span></SelectItem>
+              <SelectItem value="community"><span className="flex items-center gap-1.5"><Users className="size-4" aria-hidden />社区插件</span></SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <SegTabs
           className="plugin-version-panel__filters"
@@ -309,7 +330,7 @@ export default function PluginVersionPanel({ footer }: { footer?: ReactNode }) {
               </h2>
               <p className="muted mt-1 text-xs">锁定版本不参与批量更新；兼容性以版本详情及服务端检查为准</p>
             </div>
-            <span className="muted shrink-0 text-xs tabular-nums">{filtered.length} / {rows.length} 项</span>
+            <span className="muted shrink-0 text-xs tabular-nums">{filtered.length} / {sourceRows.length} 项</span>
           </header>
           {loading && !rows.length ? (
             <p className="muted px-4 py-6 text-center" role="status">正在读取已安装插件…</p>
