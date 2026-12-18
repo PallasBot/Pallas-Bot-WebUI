@@ -53,10 +53,15 @@ const STATE_OPTIONS: Array<{ value: MediaTaskStateFilter; label: string }> = [
   { value: "failed", label: "失败" },
   { value: "cancelled", label: "已取消" },
   { value: "timeout", label: "超时" },
+  { value: "interrupted", label: "已中断" },
 ];
 
 const STATE_META: Record<string, { label: string; variant: BadgeProps["variant"] }> = {
   submitted: { label: "进行中", variant: "info" },
+  queued: { label: "排队中", variant: "info" },
+  running: { label: "执行中", variant: "info" },
+  delivering: { label: "投递中", variant: "info" },
+  interrupted: { label: "已中断", variant: "warn" },
   succeeded: { label: "已成功", variant: "success" },
   failed: { label: "失败", variant: "danger" },
   cancelled: { label: "已取消", variant: "secondary" },
@@ -95,7 +100,10 @@ const PROGRESS_STATUS_LABELS: Record<string, string> = {
 const FAILURE_LABELS: Record<string, string> = {
   task_failed: "媒体服务执行失败",
   delivery_failed: "结果已返回，但发送到群聊或私聊失败",
-  cancelled: "任务在回调前已取消或提交失败",
+  cancelled: "任务在回调前已取消",
+  submit_failed: "媒体服务明确拒绝提交",
+  auth_failed: "媒体服务鉴权失败",
+  queue_failed: "媒体服务未接受入队",
   timeout: "等待媒体服务回调超时",
 };
 
@@ -184,8 +192,10 @@ function failureLabel(task: MediaTaskRow): string {
   return error || "任务失败";
 }
 
-function isMissingRoute(error: unknown) {
-  return isAxiosError(error) && error.response?.status === 404;
+const ACTIVE_MEDIA_STATES = new Set(["submitted", "queued", "running", "delivering"]);
+
+function isPermanentMediaError(error: unknown) {
+  return isAxiosError(error) && [400, 401, 403, 404, 405, 422].includes(error.response?.status ?? 0);
 }
 
 function retryDelay(failureCount: number) {
@@ -193,7 +203,7 @@ function retryDelay(failureCount: number) {
 }
 
 function latestProgress(task: MediaTaskRow): string | null {
-  if (task.state !== "submitted") return null;
+  if (!ACTIVE_MEDIA_STATES.has(task.state)) return null;
   const stage = task.stages?.at(-1);
   if (!stage) return null;
   if (stage.event !== "stage") return STAGE_LABELS[stage.event] || null;
@@ -281,12 +291,12 @@ export default function AiMediaTasksPanel() {
         limit: TASKS_PER_PAGE,
       }),
     enabled: scopeIsValid,
-    retry: (count, error) => !isMissingRoute(error) && count < 2,
+    retry: (count, error) => !isPermanentMediaError(error) && count < 2,
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (isMissingRoute(query.state.error)) return false;
+      if (isPermanentMediaError(query.state.error)) return false;
       if (query.state.error || !data) return retryDelay(query.state.fetchFailureCount);
-      return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : 15000;
+      return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : 30000;
     },
   });
 
@@ -304,19 +314,19 @@ export default function AiMediaTasksPanel() {
   const detailQuery = useQuery({
     queryKey: ["media-tasks", "detail", scopeBot, scopeGroup, selectedId],
     queryFn: () => fetchMediaTaskDetail(selectedId, { botId: scopeBot, groupId: scopeGroup }),
-    enabled: scopeIsValid && !scopeMismatch && !filterMismatch && !!selectedId,
+    enabled: scopeIsValid && !!selectedId,
     placeholderData: listSelected,
-    retry: (count, error) => !isMissingRoute(error) && count < 2,
+    retry: (count, error) => !isPermanentMediaError(error) && count < 2,
     refetchInterval: query => {
-      if (isMissingRoute(query.state.error)) return false;
+      if (isPermanentMediaError(query.state.error)) return false;
       if (query.state.error) return retryDelay(query.state.fetchFailureCount);
-      return query.state.data?.state === "submitted" ? 3000 : false;
+      return ACTIVE_MEDIA_STATES.has(query.state.data?.state ?? "") ? 3000 : false;
     },
   });
   const detail = detailQuery.data;
   const detailMatchesScope = detail && detail.request_id === selectedId
     && (scopeBot == null || detail.bot_id === scopeBot) && (scopeGroup == null || detail.group_id === scopeGroup);
-  const selected = detailMatchesScope && scopeIsValid && !scopeMismatch && !filterMismatch ? detail : listSelected;
+  const selected = detailMatchesScope && scopeIsValid ? detail : listSelected;
   const counts = scopeMismatch || filterMismatch ? undefined : result?.counts;
   const total = scopeMismatch || filterMismatch ? 0 : result?.total ?? 0;
   const pageCount = result?.count ?? 0;
@@ -398,7 +408,7 @@ export default function AiMediaTasksPanel() {
           {tasksQuery.isRefetchError && result ? (
             <p className="alert alert--err" role="alert">刷新失败，仍显示上次媒体任务列表</p>
           ) : null}
-          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result || !tasksQuery.error ? undefined :
+          <StateBlock loading={!selectedId && scopeIsValid && tasksQuery.isLoading} error={selectedId || result || !tasksQuery.error ? undefined :
             isAxiosError(tasksQuery.error) && tasksQuery.error.response?.status === 404
               ? new Error("当前 Bot 尚不支持媒体任务接口；同步更新并重启 Bot 后重试")
               : new Error(axiosErrorDetail(tasksQuery.error) || "媒体任务暂不可用")}>
@@ -466,7 +476,7 @@ export default function AiMediaTasksPanel() {
                         {formatDuration(selected.delivery_ms) ? <span>回调至结束 {formatDuration(selected.delivery_ms)}</span> : null}
                         <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
                       </div>
-                      {selected.state === "failed" || selected.state === "cancelled" || selected.state === "timeout" ? (
+                      {selected.state === "failed" || selected.state === "cancelled" || (selected.state === "timeout" || selected.state === "interrupted") ? (
                         <div className="rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
                           失败原因：{failureLabel(selected)}
                         </div>
@@ -520,7 +530,7 @@ export default function AiMediaTasksPanel() {
                 <ul className="divide-y rounded-pallas-md border">
                   {tasks.map((task) => {
                     const meta = stateMeta(task.state);
-                    const failed = task.state === "failed" || task.state === "cancelled" || task.state === "timeout";
+                    const failed = task.state === "failed" || task.state === "cancelled" || (task.state === "timeout" || task.state === "interrupted");
                     const duration = formatDuration(task.duration_ms);
                     return (
                       <li key={task.request_id} className="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-3">

@@ -1,7 +1,7 @@
 import { http } from "./http";
 
 export type MediaTaskCapability = "sing" | "tts" | "play" | "request" | "draw";
-export type MediaTaskStateFilter = "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout";
+export type MediaTaskStateFilter = "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout" | "interrupted";
 
 export type MediaTaskStage = {
   event: string;

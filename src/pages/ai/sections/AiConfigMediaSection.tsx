@@ -26,7 +26,7 @@ import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
 import {
   fetchAiExtensionConfig, fetchAiInstallStatus, fetchAiNcmStatus, fetchAiRuntimeStatus,
   fetchMediaAssetsDownloadActive, fetchMediaAssetsDownloadJob, fetchMediaAssetsStatus, fetchSingBackends, fetchSingSpeakers,
-  fetchTtsVoices, fetchTtsTranslator, openAiInstallJobEventSource, postAiExtensionTest, postAiInstall,
+  fetchTtsVoices, fetchTtsTranslator, openAiInstallJobEventSource, postAiExtensionTest, postAiInstall, previewAiInstall, type AiInstallRequest,
   postAiNcmLogout, postAiNcmSendSms, postAiNcmVerifySms, postMediaAssetsDelete,
   postMediaAssetsDownload, postAiRuntimeStart, postAiRuntimeStop, putAiExtensionConfig,
   putAiRuntimeCallback, putSingDefaults, putTtsDefaults, putTtsTranslator,
@@ -524,7 +524,7 @@ export default function AiConfigMediaSection() {
     onError: e => notifyErr(axiosErrorDetail(e)),
   });
   const installMut = useMutation({
-    mutationFn: async ({ action, capabilities }: { action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update" | "prepare"; capabilities: InstallCapability[] }) => {
+    mutationFn: async (request: AiInstallRequest) => {
       const controller = new AbortController();
       jobWatchersRef.current.add(controller);
       setInstallProgress("已排队…");
@@ -533,13 +533,7 @@ export default function AiConfigMediaSection() {
       setInstallFailTail("");
       setPreparedCapabilities(null);
       try {
-        const job = await postAiInstall({
-          action: action === "prepare" ? (installQ.data?.can_clone ? "clone_and_bootstrap" : "bootstrap") : action,
-          no_start: action === "prepare" ? false : noStart,
-          use_gpu: useGpu,
-          prepare_media_token: canPrepareManaged && ["prepare", "bootstrap", "clone_and_bootstrap"].includes(action),
-          ...(capabilities.length ? { prepare_capabilities: capabilities } : {}),
-        });
+        const job = await postAiInstall(request);
         return await waitForInstallJob(job.job_id, openAiInstallJobEventSource, (p) => {
           setInstallPercent(p.percent);
           if (p.step || p.message) setInstallProgress(INSTALL_STEP_LABELS[p.step || ""] || p.message);
@@ -1178,18 +1172,41 @@ export default function AiConfigMediaSection() {
     const featureCapability: InstallCapability | undefined = panel === "sing" ? "sing" : panel === "tts" ? "tts" : panel === "ncm" ? "request" : undefined;
     const capabilities = preparesToken && readinessQ.data?.capability_preparation_supported && (action === "prepare" || !noStart)
       ? action === "prepare" && featureCapability ? [featureCapability] : installCapabilities : [];
+    const request: AiInstallRequest = {
+      action: action === "prepare" ? (installQ.data?.can_clone ? "clone_and_bootstrap" : "bootstrap") : action,
+      no_start: action === "prepare" ? false : noStart,
+      use_gpu: useGpu,
+      prepare_media_token: preparesToken,
+      ...(capabilities.length ? { prepare_capabilities: capabilities } : {}),
+    };
+    let plan: Awaited<ReturnType<typeof previewAiInstall>>;
+    try {
+      plan = await previewAiInstall(request);
+    } catch (e) {
+      if (mountedRef.current) notifyErr(axiosErrorDetail(e) || "无法预览安装计划");
+      return;
+    }
+    if (!mountedRef.current) return;
+    if (plan?.blocked_reasons.length) {
+      notifyErr(plan.blocked_reasons.join("；"));
+      return;
+    }
     if (!(await confirm({
       title: action === "update" ? "更新媒体服务" : "安装媒体服务",
       subtitle: `在本机准备${useGpu ? " GPU " : " CPU "}版媒体服务及依赖${action === "prepare" || !noStart ? "，必要时启动媒体进程" : ""}`,
       warnings: [
         "需要联网和可用磁盘空间",
+        ...(plan ? [
+          `服务端计划：${plan.steps.map(step => INSTALL_STEP_LABELS[step] || (step === "start" ? "启动媒体服务" : step)).join(" → ")}`,
+          "计划五分钟内有效；未提供发行包容量清单时，磁盘和下载量不作估算",
+        ] : []),
         ...(preparesToken ? ["自动补齐本机共享密钥；已有冲突时停止，不覆盖旧密钥"] : []),
         ...(capabilities.length ? [`准备 ${capabilities.map(value => INSTALL_CAPABILITY_LABELS[value]).join("、")} 的官方扩展与模型清单；不会自动下载权重或重启 Bot`] : ["不会自动安装 Bot 插件或重启 Bot"]),
       ],
       confirmLabel: action === "update" ? "确认更新" : "确认安装",
     }))) return;
     if (action === "prepare") setNoStart(false);
-    installMut.mutate({ action, capabilities });
+    installMut.mutate({ ...request, ...(plan ? { plan_id: plan.plan_id } : {}) });
   }
   async function installForFeature() { await confirmMediaInstall("prepare"); }
 

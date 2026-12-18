@@ -4886,6 +4886,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/ai-extension/install/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Extension Install Plan */
+        post: operations["_ai_extension_install_plan_pallas_api_ai_extension_install_plan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/ai-extension/install": {
         parameters: {
             query?: never;
@@ -6714,6 +6731,14 @@ export interface components {
             detail?: string | null;
             /** Status */
             status?: string | null;
+            /** Event Id */
+            event_id?: string | null;
+            /** Occurred At */
+            occurred_at?: number | null;
+            /** Attempt */
+            attempt?: number | null;
+            /** Failure Class */
+            failure_class?: string | null;
         };
         /** MediaTokenSyncResult */
         MediaTokenSyncResult: {
@@ -7628,6 +7653,27 @@ export interface components {
             prepare_media_token: boolean;
             /** Prepare Capabilities */
             prepare_capabilities?: ("sing" | "tts" | "request" | "play")[];
+            /** Plan Id */
+            plan_id?: string | null;
+        };
+        /** _AiInstallPlanData */
+        _AiInstallPlanData: {
+            /** Plan Id */
+            plan_id: string;
+            /** Expires At */
+            expires_at: number;
+            /** Steps */
+            steps: string[];
+            /** Preflight */
+            preflight: components["schemas"]["MediaReadinessCheck"][];
+            /** Blocked Reasons */
+            blocked_reasons: string[];
+            /** Disk Bytes */
+            disk_bytes?: number | null;
+            /** Download Bytes */
+            download_bytes?: number | null;
+            /** Starts Runtime */
+            starts_runtime: boolean;
         };
         /** _AiNcmSendSmsBody */
         _AiNcmSendSmsBody: {
@@ -7959,6 +8005,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["_AiExtensionTestData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[_AiInstallPlanData] */
+        _ApiOkResponse__AiInstallPlanData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["_AiInstallPlanData"];
             /** Error */
             error?: null;
         };
@@ -20598,7 +20656,7 @@ export interface operations {
                 bot_id?: number | null;
                 group_id?: number | null;
                 capability?: ("sing" | "tts" | "play" | "request" | "draw") | null;
-                state?: "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout";
+                state?: "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout" | "interrupted";
                 submitted_from?: number | null;
                 submitted_to?: number | null;
                 q?: string | null;
@@ -22848,6 +22906,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_install_plan_pallas_api_ai_extension_install_plan_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_AiInstallBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse__AiInstallPlanData_"];
                 };
             };
             /** @description Validation Error */
