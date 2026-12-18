@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { pluginThumbnailUrl } from "@/utils/pluginIconUrl";
 
 // The browser can successfully decode a partial PNG returned by a proxy.
 // Only local plugin assets are fetched here; remote icons keep native image loading.
@@ -119,7 +120,7 @@ export default function PluginIcon({
   const [verified, setVerified] = useState<{ key: string; url: string } | null>(null);
   const [visible, setVisible] = useState(false);
   const iconRef = useRef<HTMLSpanElement>(null);
-  const resolvedUrl = (iconUrl || "").trim() || null;
+  const resolvedUrl = pluginThumbnailUrl(iconUrl || "") || null;
   const needsVerification = verifyLocalPng && isLocalPluginPng(resolvedUrl);
   const imageSrc = needsVerification
     ? verified?.key === resolvedUrl ? verified.url : null

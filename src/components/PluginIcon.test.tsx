@@ -25,6 +25,7 @@ describe("PluginIcon", () => {
     const { container, unmount } = render(<><PluginIcon iconUrl={src} verifyLocalPng /><PluginIcon iconUrl={src} verifyLocalPng /></>);
     await waitFor(() => expect(container.querySelectorAll("img")).toHaveLength(2));
     expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(new URL(fetcher.mock.calls[0][0]).searchParams.get("pb_thumb")).toBe("128");
     expect(create).toHaveBeenCalledTimes(1);
     unmount();
     expect(revoke).toHaveBeenCalledWith("blob:test");
@@ -71,6 +72,7 @@ describe("PluginIcon", () => {
     const image = container.querySelector("img")!;
     expect(image.getAttribute("width")).toBe("22");
     expect(image.getAttribute("height")).toBe("22");
+    expect(image.getAttribute("src")).toBe("/pallas/plugin-assets/pb_core/assets/cover.png?pb_thumb=128");
   });
 
   it("falls back if a successful image response fails decoding", async () => {

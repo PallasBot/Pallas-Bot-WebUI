@@ -6,6 +6,7 @@ import NoticeDot from "@/components/NoticeDot";
 import PluginIcon from "@/components/PluginIcon";
 import { cn } from "@/lib/utils";
 import { shortPluginVersionLabel } from "@/utils/pluginSourceLabel";
+import { pluginThumbnailUrl } from "@/utils/pluginIconUrl";
 
 export type PluginStoreMenuItem = {
   id: string;
@@ -106,7 +107,7 @@ export default function PluginStoreCard({
   const [avatarImageFailed, setAvatarImageFailed] = useState(false);
   const menuRootRef = useRef<HTMLDivElement | null>(null);
 
-  const resolvedAvatarUrl = avatarImageFailed ? null : (avatarUrl || "").trim() || null;
+  const resolvedAvatarUrl = avatarImageFailed ? null : pluginThumbnailUrl(avatarUrl || "") || null;
   const cardBusy = Boolean(
     busy || installBusy || updateBusy || uninstallBusy || installQueued || updateQueued,
   );
@@ -210,7 +211,7 @@ export default function PluginStoreCard({
         <div className="plugin-store-card__layout">
           <div className="plugin-store-card__media">
             <div className="plugin-store-card__cover">
-              <PluginIcon pluginId={pluginId} iconUrl={iconUrl} size="xl" />
+              <PluginIcon pluginId={pluginId} iconUrl={iconUrl} size="xl" loading="lazy" verifyLocalPng />
             </div>
             {resolvedAvatarUrl ? (
               <div className="plugin-store-card__avatar">
