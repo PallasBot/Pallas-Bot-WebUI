@@ -17,7 +17,7 @@ import type { InstancesData, PluginRow, SystemData } from "@/api/pallasTypes";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import { DraftProtectionProvider } from "@/components/DraftProtection";
 import HomePage from "@/pages/HomePage";
-import { fetchSystem } from "@/api/fullConsole";
+import { fetchSystem, fetchUpdateCheckAll, fetchWebuiAutoUpdateStatus } from "@/api/fullConsole";
 import PluginsPage from "@/pages/PluginsPage";
 import InstancesPage from "@/pages/InstancesPage";
 
@@ -676,4 +676,63 @@ it("HomePage displays container quota metrics instead of host values", async () 
   expect(within(environmentCard).getByText("架构")).toBeTruthy();
   expect(screen.queryByText("97.3%")).toBeNull();
   expect(screen.queryByText("Host CPU")).toBeNull();
+});
+
+it.each([
+  { bot: true, web: false },
+  { bot: false, web: true },
+  { bot: true, web: true },
+  { bot: false, web: false },
+])("HomePage keeps version-card update links without a duplicate action strip ($bot/$web)", async ({ bot, web }) => {
+  vi.stubGlobal("__WEBUI_VERSION__", "test");
+  const common = { current_tag: "v4.5.1", latest_tag: "v4.6.0", release_url: "", error: null, checked_at: 100 };
+  vi.mocked(fetchUpdateCheckAll).mockResolvedValueOnce({
+    checked_at: 100,
+    bot: { ...common, current_commit: "abcdef", has_update: bot },
+    webui: { ...common, asset_url: "", has_update: web },
+  });
+  vi.mocked(fetchWebuiAutoUpdateStatus).mockResolvedValueOnce({
+    pending_notice: { kind: "bot", tag: "v4.5.1" },
+  });
+  network.httpGet.mockImplementation((url: string) => {
+    if (url === "/home/overview") return Promise.resolve({ data: {
+      ok: true, data: {
+        health: null, system: null, bots: [], instances: instanceData, plugins: pluginRows,
+        message_stats: null, plugin_run_stats: null, community_stats: null,
+      },
+    } });
+    if (url === "/preferences/bot-favorites") return Promise.resolve({
+      data: { ok: true, data: { initialized: true, accounts: [] } },
+    });
+    throw new Error(`Unexpected HTTP GET ${url}`);
+  });
+  const storageKey = "pallas_home_action_dismissals_v1";
+  const legacyDismissal = JSON.stringify({ "bot-update": "v4.6.0", "web-update": "v4.6.0" });
+  const previous = localStorage.getItem(storageKey);
+  localStorage.setItem(storageKey, legacyDismissal);
+  try {
+    const user = userEvent.setup();
+    const queryClient = renderPage("/", <HomePage />);
+    await waitFor(() => expect(queryClient.getQueryState(["update-check-all"])?.status).toBe("success"));
+    const card = screen.getByRole("heading", { name: "版本" }).closest(".home-card--versions") as HTMLElement;
+    const updates = within(card);
+    const botLink = updates.queryByRole("link", { name: "Pallas-Bot 有更新" });
+    const webLink = updates.queryByRole("link", { name: "控制台资源有更新" });
+    if (bot) {
+      expect(botLink?.getAttribute("href")).toBe("/update#console-update-bot");
+      expect(botLink?.textContent).toBe(bot && web ? "Bot 有更新" : "有更新");
+    } else expect(botLink).toBeNull();
+    if (web) {
+      expect(webLink?.getAttribute("href")).toBe("/update#console-update-webui");
+      expect(webLink?.textContent).toBe(bot && web ? "控制台有更新" : "有更新");
+    } else expect(webLink).toBeNull();
+    expect(screen.queryByRole("status", { name: "可用更新" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /关闭.*有更新/ })).toBeNull();
+    expect(localStorage.getItem(storageKey)).toBe(legacyDismissal);
+    await user.click(await updates.findByRole("button", { name: "已自动更新 Bot v4.5.1" }));
+    expect(screen.getByRole("link", { name: "自动更新详情" }).getAttribute("href")).toBe("/update#console-update-auto");
+  } finally {
+    if (previous === null) localStorage.removeItem(storageKey);
+    else localStorage.setItem(storageKey, previous);
+  }
 });

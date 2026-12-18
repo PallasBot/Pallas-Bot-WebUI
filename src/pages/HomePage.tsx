@@ -37,11 +37,6 @@ import { Button } from "@/components/ui/button";
 import { dashboardVersionDisplay } from "@/utils/dashboardVersionDisplay";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
-import {
-  isHomeActionDismissed,
-  loadHomeActionDismissals,
-  saveHomeActionDismissal,
-} from "@/utils/homeActionDismissals";
 import { readSavedHomeAccount, writeSavedHomeAccount } from "@/utils/chartsPageHelpers";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
@@ -324,7 +319,6 @@ export default function HomePage() {
 
   const [selectedAccount, setSelectedAccount] = useState<number | null>(() => readSavedHomeAccount());
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
-  const [homeActionDismissals, setHomeActionDismissals] = useState(loadHomeActionDismissals);
   const accountPickerRoot = useRef<HTMLDivElement | null>(null);
   const { favorites, toggleFavorite } = useBotFavorites();
 
@@ -604,31 +598,6 @@ export default function HomePage() {
     ? `${scopedReqRow.pending_group_requests?.length ?? 0}条待同意`
     : "—";
 
-  const homeActionItems = useMemo(() => {
-    const items: { key: string; label: string; to: string; dismissToken: string }[] = [];
-    if (botUpdate?.has_update) {
-      items.push({
-        key: "bot-update",
-        label: "Pallas-Bot 有更新",
-        to: "/update#console-update-bot",
-        dismissToken: botUpdate.latest_tag || botUpdate.current_tag || "bot-update",
-      });
-    }
-    if (webUpdate?.has_update) {
-      items.push({
-        key: "web-update",
-        label: "控制台有更新",
-        to: "/update#console-update-webui",
-        dismissToken: webUpdate.latest_tag || webUpdate.current_tag || "web-update",
-      });
-    }
-    return items;
-  }, [botUpdate, webUpdate]);
-
-  const visibleHomeActionItems = homeActionItems.filter(
-    (item) => !isHomeActionDismissed(homeActionDismissals, item.key, item.dismissToken),
-  );
-
   const perfSampled = (() => {
     const r = runtime;
     if (isDocker) return true;
@@ -716,11 +685,7 @@ export default function HomePage() {
   });
   const autoUpdateDetails = pendingAutoUpdateItems(autoUpdateQ.data?.pending_notice)
     .map(item => pendingAutoUpdateLabel(item)).filter(Boolean).join("；");
-  const updateTargets = [botUpdate?.has_update && "Pallas-Bot", webUpdate?.has_update && "控制台资源"]
-    .filter(Boolean).join("、");
-  const updateHref = botUpdate?.has_update && webUpdate?.has_update ? "/update"
-    : botUpdate?.has_update ? "/update#console-update-bot" : "/update#console-update-webui";
-
+  const bothUpdates = Boolean(botUpdate?.has_update && webUpdate?.has_update);
 
   async function refreshAll(force = false) {
     forceOverviewFetch.current = force;
@@ -837,29 +802,6 @@ export default function HomePage() {
               </Link>
             </div>
           </div>
-
-          {visibleHomeActionItems.length ? (
-            <ul className="home-action-strip" role="status" aria-label="可用更新">
-              {visibleHomeActionItems.map((item) => (
-                <li key={item.key} className="home-action-strip__chip home-action-strip__chip--warn">
-                  <Link className="home-action-strip__item" to={item.to}>
-                    {item.label}
-                  </Link>
-                  <button
-                    type="button"
-                    className="home-action-strip__dismiss"
-                    aria-label={`关闭「${item.label}」提示`}
-                    onClick={() => {
-                      saveHomeActionDismissal(item.key, item.dismissToken);
-                      setHomeActionDismissals(loadHomeActionDismissals());
-                    }}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : null}
 
           <div className="home-grid">
             <Card
@@ -1308,7 +1250,7 @@ export default function HomePage() {
 
             <Card className={cn(HOME_PANEL, environmentClass, "home-card--versions")} style={{ gridArea: "verL" }}>
               <CardHeader className={HOME_PANEL_HD}>
-                <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
+                <CardTitle className={cn(HOME_PANEL_TITLE, "flex shrink-0 items-center gap-1.5")}>
                   <PanelTitleIcon icon={Package} />
                   版本
                 </CardTitle>
@@ -1329,10 +1271,16 @@ export default function HomePage() {
                       </PopoverContent>
                     </Popover>
                   )}
-                  {updateTargets && (
-                    <Link className="home-ver-dl__link" to={updateHref}
-                      title={`${updateTargets}有更新`} aria-label={`${updateTargets}有更新`}>
-                      <span className="badge badge--warn">有更新</span>
+                  {botUpdate?.has_update && (
+                    <Link className="home-ver-dl__link" to="/update#console-update-bot"
+                      title="Pallas-Bot 有更新" aria-label="Pallas-Bot 有更新">
+                      <span className="badge badge--warn">{bothUpdates ? "Bot 有更新" : "有更新"}</span>
+                    </Link>
+                  )}
+                  {webUpdate?.has_update && (
+                    <Link className="home-ver-dl__link" to="/update#console-update-webui"
+                      title="控制台资源有更新" aria-label="控制台资源有更新">
+                      <span className="badge badge--warn">{bothUpdates ? "控制台有更新" : "有更新"}</span>
                     </Link>
                   )}
                 </div>

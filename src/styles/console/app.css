@@ -14706,11 +14706,6 @@ html[data-theme="light"] .corpus-hot__pill-score {
 
 /* 与 .home-kpi-community 同用：复用 pill，仅图标行对齐 */
 
-.home-action-strip__chip--err {
-  color: color-mix(in srgb, var(--danger, #ef4444) 88%, var(--text));
-  background: color-mix(in srgb, var(--danger, #ef4444) 10%, transparent);
-  border-color: color-mix(in srgb, var(--danger, #ef4444) 28%, transparent);
-}
 
 @media (max-width: 640px) {
   .home-kpi-bar {
