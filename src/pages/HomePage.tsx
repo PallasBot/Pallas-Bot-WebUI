@@ -421,6 +421,23 @@ export default function HomePage() {
   const scopedMatcherErrorLog = scopedPluginRunRow?.matcher_error_log ?? [];
 
   const runtime = system?.runtime;
+  const dockerMetrics = runtime?.docker;
+  const isDocker = dockerMetrics !== undefined
+    ? dockerMetrics !== null
+    : botUpdate?.deployment_mode === "docker" && Boolean(botUpdate.image_version);
+  const environmentClass = cn("home-card--ver overflow-hidden", isDocker && "home-card--docker");
+  const dockerImageVersion = dockerMetrics?.image_version ?? botUpdate?.image_version;
+  const dockerRuntimeVersion = dockerMetrics?.runtime_version ?? botUpdate?.runtime_version;
+  const displayCpuPercent = isDocker ? dockerMetrics?.cpu_percent : runtime?.cpu_percent;
+  const displayMemoryPercent = isDocker ? dockerMetrics?.memory_percent : runtime?.memory?.percent;
+  const displayBootTime = isDocker ? dockerMetrics?.started_at : runtime?.boot_time;
+  const cpuDockerHint = isDocker
+    ? [
+        dockerMetrics?.cpu_used_cores != null ? `已用 ${dockerMetrics.cpu_used_cores} 核` : "用量未知",
+        dockerMetrics?.cpu_limit_cores != null ? `限额 ${dockerMetrics.cpu_limit_cores} 核`
+          : dockerMetrics?.cpu_unlimited ? "未设限额" : "限额未知",
+      ].join(" · ")
+    : undefined;
   const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
 
   const selectedNonebotRuntimeBot = useMemo(() => {
@@ -570,6 +587,7 @@ export default function HomePage() {
 
   const perfSampled = (() => {
     const r = runtime;
+    if (isDocker) return true;
     if (!r) return false;
     const gpuOk = Boolean(r.gpu?.available && (r.gpu.devices?.length ?? 0) > 0);
     return (
@@ -588,7 +606,7 @@ export default function HomePage() {
   })();
 
   const cpuPerCorePercents = (() => {
-    const raw = runtime?.cpu_per_core;
+    const raw = isDocker ? undefined : runtime?.cpu_per_core;
     if (!Array.isArray(raw) || raw.length === 0) return [] as number[];
     return raw.map((x) => {
       const n = typeof x === "number" ? x : Number(x);
@@ -598,6 +616,11 @@ export default function HomePage() {
   })();
 
   const memHint = (() => {
+    if (isDocker) return [
+      dockerMetrics?.memory_used != null ? `占用 ${fmtBytes(dockerMetrics.memory_used)}` : "用量未知",
+      dockerMetrics?.memory_limit != null ? `限额 ${fmtBytes(dockerMetrics.memory_limit)}`
+        : dockerMetrics?.memory_unlimited ? "未设限额" : "限额未知",
+    ].join(" / ");
     const m = runtime?.memory;
     if (!m) return undefined;
     const parts: string[] = [];
@@ -620,12 +643,12 @@ export default function HomePage() {
       ? system.server_time
       : Date.now() / 1000;
   const uptimeParts = uptimeDisplayParts(
-    runtime?.boot_time ?? null,
+    displayBootTime ?? null,
     uptimeNowSec,
     cpuPerCorePercents.length || 7,
   );
   const uptimeHint = (() => {
-    const boot = runtime?.boot_time;
+    const boot = displayBootTime;
     if (boot == null) return undefined;
     const parts: string[] = [];
     if (uptimeParts?.remainder) parts.push(uptimeParts.remainder);
@@ -633,8 +656,8 @@ export default function HomePage() {
     return parts.join(" · ");
   })();
 
-  const cpuBarPct = barPct(runtime?.cpu_percent ?? null, null, null);
-  const memBarPct = barPct(runtime?.memory?.percent ?? null, runtime?.memory?.used ?? null, runtime?.memory?.total ?? null);
+  const cpuBarPct = barPct(displayCpuPercent ?? null, null, null);
+  const memBarPct = barPct(displayMemoryPercent ?? null, isDocker ? dockerMetrics?.memory_used ?? null : runtime?.memory?.used ?? null, isDocker ? dockerMetrics?.memory_limit ?? null : runtime?.memory?.total ?? null);
   const diskBarPct = barPct(runtime?.disk?.percent ?? null, runtime?.disk?.used ?? null, runtime?.disk?.total ?? null);
   const memResourceWarn = (memBarPct ?? 0) >= RESOURCE_WARN_PCT;
   const diskResourceWarn = (diskBarPct ?? 0) >= RESOURCE_WARN_PCT;
@@ -1048,6 +1071,7 @@ export default function HomePage() {
               className={cn(
                 HOME_PANEL,
                 "home-card--sys overflow-hidden",
+                isDocker && "home-card--docker",
                 sysResourceWarn && "home-card--resource-warn",
               )}
               style={{ gridArea: "sys" }}
@@ -1055,9 +1079,9 @@ export default function HomePage() {
               <CardHeader className={HOME_PANEL_HD}>
                 <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
                   <PanelTitleIcon icon={Activity} />
-                  系统性能
+                  {isDocker ? "容器性能" : "系统性能"}
                 </CardTitle>
-                <span className={HOME_PANEL_TAG}>节点采样</span>
+                <span className={HOME_PANEL_TAG}>{isDocker ? "Docker" : "节点采样"}</span>
               </CardHeader>
               <CardContent className={HOME_PANEL_BD}>
                 {!perfSampled ? (
@@ -1069,7 +1093,7 @@ export default function HomePage() {
                     <div className="home-sys-card">
                       <div className="home-sys-card__head">
                         <span className="home-sys-card__label">CPU</span>
-                        <span className="home-sys-card__value">{pct(runtime?.cpu_percent ?? null)}</span>
+                        <span className="home-sys-card__value">{pct(displayCpuPercent ?? null)}</span>
                       </div>
                       <div className="home-sys-card__viz">
                         {cpuPerCorePercents.length ? (
@@ -1086,7 +1110,9 @@ export default function HomePage() {
                           </div>
                         ) : null}
                       </div>
-                      {runtime?.cpu_model ? (
+                      {isDocker ? (
+                        <p className="home-sys-card__hint">{cpuDockerHint}</p>
+                      ) : runtime?.cpu_model ? (
                         <p className="home-sys-card__hint" title={runtime.cpu_model}>
                           {runtime.cpu_model}
                         </p>
@@ -1094,7 +1120,7 @@ export default function HomePage() {
                     </div>
                     <div className="home-sys-card home-sys-card--uptime">
                       <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">运行时长</span>
+                        <span className="home-sys-card__label">{isDocker ? "BOT 运行时长" : "运行时长"}</span>
                         {uptimeParts ? (
                           <span className="home-sys-card__value home-uptime-value">
                             <span className="home-uptime-value__num">{uptimeParts.value}</span>
@@ -1138,7 +1164,7 @@ export default function HomePage() {
                     <div className={`home-sys-card${memResourceWarn ? " home-sys-card--warn" : ""}`}>
                       <div className="home-sys-card__head">
                         <span className="home-sys-card__label">内存</span>
-                        <span className="home-sys-card__value">{pct(runtime?.memory?.percent ?? null, 2)}</span>
+                        <span className="home-sys-card__value">{pct(displayMemoryPercent ?? null, 2)}</span>
                       </div>
                       <div className="home-sys-card__viz">
                         {memBarPct != null ? (
@@ -1155,7 +1181,7 @@ export default function HomePage() {
                     </div>
                     <div className={`home-sys-card${diskResourceWarn ? " home-sys-card--warn" : ""}`}>
                       <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">磁盘</span>
+                        <span className="home-sys-card__label">{isDocker ? "可见文件系统" : "磁盘"}</span>
                         <span className="home-sys-card__value">{pct(runtime?.disk?.percent ?? null)}</span>
                       </div>
                       <div className="home-sys-card__viz">
@@ -1186,7 +1212,7 @@ export default function HomePage() {
                       return (
                         <div key={dev.index} className="home-sys-card home-sys-card--gpu">
                           <div className="home-sys-card__head">
-                            <span className="home-sys-card__label">GPU {dev.index}</span>
+                            <span className="home-sys-card__label">{isDocker ? "可见 GPU" : "GPU"} {dev.index}</span>
                           </div>
                           <p className="home-sys-card__hint" title={dev.name || undefined}>
                             {gpuNameShort(dev.name || "", 36)}
@@ -1228,7 +1254,7 @@ export default function HomePage() {
               </CardContent>
             </Card>
 
-            <Card className={cn(HOME_PANEL, "home-card--ver overflow-hidden")} style={{ gridArea: "verL" }}>
+            <Card className={cn(HOME_PANEL, environmentClass)} style={{ gridArea: "verL" }}>
               <CardHeader className={HOME_PANEL_HD}>
                 <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
                   <PanelTitleIcon icon={Package} />
@@ -1335,15 +1361,28 @@ export default function HomePage() {
                         })()}
                       </dd>
                     </div>
+                  {isDocker && (
+                    <>
+                      {[
+                        ["镜像版本", dockerImageVersion],
+                        ["运行版本", dockerRuntimeVersion],
+                      ].map(([label, value]) => (
+                        <div key={label} className="home-ver-dl__row">
+                          <dt>{label}</dt>
+                          <dd><span className="home-ver-dl__val" title={value ?? undefined}>{value || "—"}</span></dd>
+                        </div>
+                      ))}
+                    </>
+                  )}
                   </dl>
               </CardContent>
             </Card>
 
-            <Card className={cn(HOME_PANEL, "home-card--ver overflow-hidden")} style={{ gridArea: "verR" }}>
+            <Card className={cn(HOME_PANEL, environmentClass)} style={{ gridArea: "verR" }}>
               <CardHeader className={HOME_PANEL_HD}>
                 <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
                   <PanelTitleIcon icon={Server} />
-                  环境
+                  {isDocker ? "容器环境" : "环境"}
                 </CardTitle>
                 {health?.ok ? (
                   <StatusTone presentation="outline" ok okLabel="API 已连接" />
@@ -1366,7 +1405,7 @@ export default function HomePage() {
                       </dd>
                     </div>
                     <div className="home-ver-dl__row">
-                      <dt>监听地址</dt>
+                      <dt>{isDocker ? "容器内监听" : "监听地址"}</dt>
                       <dd>
                         <span className="home-ver-dl__val home-ver-dl__val--mono">
                           {(() => {
@@ -1388,7 +1427,9 @@ export default function HomePage() {
                       <dt>系统</dt>
                       <dd>
                         <span className="home-ver-dl__val">
-                          {runtime?.platform ? (
+                          {dockerMetrics?.os ? (
+                            dockerMetrics.os
+                          ) : runtime?.platform ? (
                             osFamilyLabel(runtime.platform)
                           ) : systemQ.isFetching && !system ? (
                             <PendingValue pending narrow={false} />
@@ -1399,7 +1440,7 @@ export default function HomePage() {
                       </dd>
                     </div>
                     <div className="home-ver-dl__row">
-                      <dt>主机</dt>
+                      <dt>{isDocker ? "容器主机名" : "主机"}</dt>
                       <dd>
                         <span className="home-ver-dl__val">
                           {runtime?.hostname?.trim() ? (
@@ -1412,6 +1453,18 @@ export default function HomePage() {
                         </span>
                       </dd>
                     </div>
+                  {isDocker && (
+                    <>
+                      {[
+                        ["架构", dockerMetrics?.architecture],
+                      ].map(([label, value]) => (
+                        <div key={label} className="home-ver-dl__row">
+                          <dt>{label}</dt>
+                          <dd><span className="home-ver-dl__val" title={value ?? undefined}>{value || "—"}</span></dd>
+                        </div>
+                      ))}
+                    </>
+                  )}
                   </dl>
               </CardContent>
             </Card>

@@ -13,10 +13,11 @@ import {
   peekHomeOverviewCache,
 } from "@/api/consoleApi";
 import type { PluginConfigData } from "@/api/console";
-import type { InstancesData, PluginRow } from "@/api/pallasTypes";
+import type { InstancesData, PluginRow, SystemData } from "@/api/pallasTypes";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import { DraftProtectionProvider } from "@/components/DraftProtection";
 import HomePage from "@/pages/HomePage";
+import { fetchSystem } from "@/api/fullConsole";
 import PluginsPage from "@/pages/PluginsPage";
 import InstancesPage from "@/pages/InstancesPage";
 
@@ -624,4 +625,51 @@ it("groups visible plugins by source, moves favorites to the first group once, a
   } finally {
     localStorage.removeItem(favoriteKey);
   }
+});
+
+it("HomePage displays container quota metrics instead of host values", async () => {
+  vi.stubGlobal("__WEBUI_VERSION__", "test");
+  const system: SystemData = {
+    nonebot2_driver: { host: "0.0.0.0", port: 8088 },
+    server_time: 7200, superuser_count: 1, plugin_count: 1, bot_count: 0, console: {},
+    runtime: {
+      cpu_percent: 97.3, memory: { percent: 95.9 }, cpu_model: "Host CPU",
+      hostname: "pallas-container", platform: "Linux", boot_time: 1,
+      docker: {
+        cpu_percent: 24.5, cpu_used_cores: 0.49, cpu_limit_cores: 2,
+        memory_percent: 25, memory_used: 1024 ** 3, memory_limit: 4 * 1024 ** 3,
+        started_at: 3600, os: "Debian GNU/Linux 12 (bookworm)", architecture: "x86_64",
+        image_version: "v4.4.9", runtime_version: "v4.5.0",
+      },
+    },
+  };
+  vi.mocked(fetchSystem).mockResolvedValueOnce(system);
+  network.httpGet.mockImplementation((url: string) => {
+    if (url === "/home/overview") return Promise.resolve({ data: {
+      ok: true, data: {
+        health: null, system, bots: [], instances: instanceData,
+        plugins: pluginRows, message_stats: null, plugin_run_stats: null, community_stats: null,
+      },
+    } });
+    if (url === "/preferences/bot-favorites") return Promise.resolve({
+      data: { ok: true, data: { initialized: true, accounts: [] } },
+    });
+    throw new Error(`Unexpected HTTP GET ${url}`);
+  });
+  renderPage("/", <HomePage />);
+  await screen.findByRole("heading", { name: "容器性能" });
+  expect(screen.getByRole("heading", { name: "容器环境" })).toBeTruthy();
+  expect(screen.getByText("24.5%")).toBeTruthy();
+  expect(screen.getByText("25.00%")).toBeTruthy();
+  expect(screen.getByText("已用 0.49 核 · 限额 2 核")).toBeTruthy();
+  expect(screen.getByText("Debian GNU/Linux 12 (bookworm)")).toBeTruthy();
+  const versionCard = screen.getByRole("heading", { name: "版本" }).closest(".home-card--ver") as HTMLElement;
+  const environmentCard = screen.getByRole("heading", { name: "容器环境" }).closest(".home-card--ver") as HTMLElement;
+  expect(within(versionCard).getByText("镜像版本")).toBeTruthy();
+  expect(within(versionCard).getByText("运行版本")).toBeTruthy();
+  expect(within(environmentCard).queryByText("镜像版本")).toBeNull();
+  expect(within(environmentCard).queryByText("运行版本")).toBeNull();
+  expect(within(environmentCard).getByText("架构")).toBeTruthy();
+  expect(screen.queryByText("97.3%")).toBeNull();
+  expect(screen.queryByText("Host CPU")).toBeNull();
 });

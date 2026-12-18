@@ -1103,3 +1103,10 @@ html[data-layout="hub"][data-theme="light"] .home-acct-tile--sub {
     min-width: 0;
   }
 }
+
+/* Container metadata may contain long hostnames and distro names. */
+.home-card--docker .home-ver-dl__val,
+.home-card--docker .home-sys-card__hint {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

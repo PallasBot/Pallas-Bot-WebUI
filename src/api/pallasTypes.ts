@@ -33,6 +33,22 @@ export interface SystemData {
   bot_count: number;
   console: { static_root?: string; http_base?: string; version?: string; pallas_webui_dev_mode?: boolean };
   runtime?: {
+    /** null = source deployment; absent = older backend */
+    docker?: {
+      image_version?: string | null;
+      runtime_version?: string | null;
+      os?: string | null;
+      architecture?: string | null;
+      started_at?: number | null;
+      cpu_used_cores?: number | null;
+      cpu_limit_cores?: number | null;
+      cpu_unlimited?: boolean;
+      cpu_percent?: number | null;
+      memory_used?: number | null;
+      memory_limit?: number | null;
+      memory_unlimited?: boolean;
+      memory_percent?: number | null;
+    } | null;
     hostname?: string | null;
     boot_time?: number | null;
     platform?: string;
