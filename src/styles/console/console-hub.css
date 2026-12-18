@@ -2791,6 +2791,22 @@ html[data-theme="dark"] .prefs-segment__btn--active {
   box-shadow: none;
 }
 
+/* Preference choice cards are ordinary content, not floating menus. */
+html[data-surface="glass"][data-theme] .prefs-segment__btn,
+html[data-surface="glass"][data-theme] .prefs-accent-swatch {
+  background: var(--surface-glass-fill);
+}
+
+html[data-surface="glass"][data-theme] .prefs-segment__btn:hover:not(:disabled):not(.prefs-segment__btn--active),
+html[data-surface="glass"][data-theme] .prefs-accent-swatch:hover:not(.prefs-accent-swatch--on) {
+  background: rgb(from color-mix(in srgb, var(--bg-card) 94%, var(--text) 6%) r g b / var(--card-glass-opacity, 0.25));
+}
+
+html[data-surface="glass"][data-theme] .prefs-segment__btn--active,
+html[data-surface="glass"][data-theme] .prefs-accent-swatch--on {
+  background: rgb(from color-mix(in srgb, var(--bg-card) 84%, var(--accent) 16%) r g b / var(--card-glass-opacity, 0.25));
+}
+
 .prefs-accent-row {
   display: flex;
   flex-wrap: wrap;

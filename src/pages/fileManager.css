@@ -264,3 +264,14 @@
     width: 3.25rem;
   }
 }
+
+
+/* File navigation and standalone list cards share the normal card opacity.
+   Leave the file editor and dropdown menus readable on their floating surfaces. */
+html[data-surface="glass"] .file-manager :is(.file-manager__breadcrumb, .file-manager__item) {
+  background: var(--surface-glass-fill);
+}
+
+html[data-surface="glass"] .file-manager .file-manager__item:hover {
+  background: rgb(from color-mix(in srgb, var(--bg-card) 94%, var(--text) 6%) r g b / var(--card-glass-opacity, 0.25));
+}

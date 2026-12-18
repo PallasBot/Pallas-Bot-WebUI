@@ -323,3 +323,8 @@ html[data-layout="hub"] .log-errors-page__body > .panel > .panel__bd {
   flex-direction: column;
   overflow: hidden;
 }
+
+/* Retain the error tint and border without leaving an opaque card on the wallpaper. */
+html[data-surface="glass"] .log-error-card {
+  background: rgb(from color-mix(in srgb, var(--bg-elev) 96%, var(--danger) 4%) r g b / var(--card-glass-opacity, 0.25));
+}
