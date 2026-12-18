@@ -15,6 +15,7 @@ const api = vi.hoisted(() => ({
   installStatus: vi.fn(),
   runtime: vi.fn(),
   installActive: vi.fn(),
+  plan: vi.fn(),
   mediaDownloadActive: vi.fn(),
   install: vi.fn(),
   open: vi.fn(),
@@ -28,7 +29,7 @@ vi.mock("@/api/console", async (importOriginal) => ({
   fetchAiRuntimeStatus: api.runtime,
   fetchMediaAssetsDownloadActive: api.mediaDownloadActive,
   postAiInstall: api.install,
-  previewAiInstall: vi.fn().mockResolvedValue(undefined),
+  previewAiInstall: api.plan,
   openAiInstallJobEventSource: api.open,
 }));
 
@@ -63,6 +64,7 @@ beforeEach(() => {
   api.installStatus.mockResolvedValue({ can_clone: true, can_bootstrap: false, can_update: false });
   api.runtime.mockResolvedValue({ running: false, can_manage: true, health: { ok: true } });
   api.installActive.mockResolvedValue(null);
+  api.plan.mockResolvedValue(undefined);
   api.mediaDownloadActive.mockResolvedValue(null);
   api.install.mockResolvedValue({ job_id: "ai-install-job" });
 });
@@ -123,4 +125,32 @@ it.each([
   stream.emit({ type: "complete", message: "late completion" });
   expect(api.toast).not.toHaveBeenCalled();
   expect(getActiveJob("ai-install")?.jobId).toBe("ai-install-job");
+});
+
+it("does not resubmit an expired server plan or substitute other capabilities", async () => {
+  api.runtime.mockResolvedValue({ running: false, can_manage: false, health: { ok: false } });
+  api.plan.mockResolvedValue({ plan_id: "old", expires_at: 100, steps: ["bootstrap"], blocked_reasons: [], starts_runtime: true, selected_capabilities: ["sing"], device: "cpu", download_bytes: null, disk_bytes: 0 });
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path: "*", element: <DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={() => undefined}><AiConfigMediaSection /></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries: ["/media?panel=sing"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "安装并启动媒体服务" }));
+  expect(await screen.findByText("预计下载：未知；磁盘峰值：0 B")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "确认安装" }));
+  expect(await screen.findByText("安装计划已过期；请重新预检并确认")).toBeTruthy();
+  expect(api.install).not.toHaveBeenCalled();
+});
+
+it("TTS preflight only requests TTS and a blocker prevents any install", async () => {
+  api.runtime.mockResolvedValue({ running: false, can_manage: false, health: { ok: false } });
+  api.plan.mockResolvedValue({ plan_id: "p", expires_at: Date.now()/1000+100, steps: [], blocked_reasons: ["磁盘不足"], starts_runtime: true, preflight: [{id:"disk",label:"磁盘",status:"failed",required:true,reason:"容量不足",action:"free_disk"}] });
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path: "*", element: <DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={() => undefined}><AiConfigMediaSection /></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries: ["/media?panel=tts"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  await user.click(await screen.findByRole("button", { name: "安装并启动媒体服务" }));
+  expect(await screen.findByText("磁盘：容量不足；在目标磁盘释放空间后重试")).toBeTruthy();
+  expect(api.plan).toHaveBeenCalledWith(expect.objectContaining({prepare_capabilities:["tts"]}));
+  expect(api.install).not.toHaveBeenCalled();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
 });

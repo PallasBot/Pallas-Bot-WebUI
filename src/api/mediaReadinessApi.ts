@@ -7,6 +7,8 @@ export type ReadinessCheck = {
   reason: string;
   required: boolean;
   action?: string | null;
+  reason_code?: string | null;
+  capabilities?: string[];
 };
 
 export type MediaReadiness = {

@@ -5817,6 +5817,22 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** DiskVolume */
+        DiskVolume: {
+            /** Id */
+            id: string;
+            /** Free Bytes */
+            free_bytes: number | null;
+            /** Required Bytes */
+            required_bytes: number | null;
+            /** Download Bytes */
+            download_bytes: number | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "failed" | "unknown";
+        };
         /** GitMirrorApplyPluginBody */
         GitMirrorApplyPluginBody: {
             /** Preferred Id */
@@ -6627,6 +6643,10 @@ export interface components {
             required: boolean;
             /** Action */
             action?: string | null;
+            /** Reason Code */
+            reason_code?: string | null;
+            /** Capabilities */
+            capabilities?: string[];
         };
         /** MediaReadinessData */
         MediaReadinessData: {
@@ -7680,6 +7700,34 @@ export interface components {
             download_bytes?: number | null;
             /** Starts Runtime */
             starts_runtime: boolean;
+            /** Warnings */
+            warnings?: string[];
+            /** Disk Volumes */
+            disk_volumes?: components["schemas"]["DiskVolume"][];
+            /** Manifest Version */
+            manifest_version?: string | null;
+            /** Target Version */
+            target_version?: string | null;
+            /** Selected Capabilities */
+            selected_capabilities?: ("sing" | "tts" | "request" | "play")[];
+            /**
+             * Device
+             * @default cpu
+             * @enum {string}
+             */
+            device: "cpu" | "gpu";
+            /**
+             * Extension Action
+             * @default none
+             * @enum {string}
+             */
+            extension_action: "none" | "prepare";
+            /**
+             * Restart Scope
+             * @default none
+             * @enum {string}
+             */
+            restart_scope: "none" | "runtime";
         };
         /** _AiNcmSendSmsBody */
         _AiNcmSendSmsBody: {
