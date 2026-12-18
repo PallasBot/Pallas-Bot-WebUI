@@ -1268,3 +1268,16 @@
   border-radius: var(--radius-control, 8px);
   padding: 4px 8px;
 }
+
+/* Standalone platform tabs fill the available track on narrow screens. */
+@media (max-width: 560px) {
+  .update-page__docker-platform-tabs {
+    display: flex;
+    width: 100%;
+  }
+  .update-page__docker-platform-tabs > .ui-tab-trigger {
+    flex: 1 1 0;
+    min-width: 0;
+    padding-inline: 6px;
+  }
+}

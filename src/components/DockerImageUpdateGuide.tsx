@@ -39,7 +39,7 @@ export default function DockerImageUpdateGuide() {
       <p className="muted text-sm">在宿主机部署目录（与 docker-compose.yml 同级）执行；控制台不操作宿主机</p>
       <p className="muted text-sm">推荐使用宿主机更新脚本；随对应快速开始模板提供，旧部署按文档获取；尚未提供时使用手动 Compose 更新</p>
       <Tabs defaultValue="unix">
-        <TabsList className="ui-tabs-list--compact" aria-label="宿主机平台">
+        <TabsList className="ui-tabs-list--compact update-page__docker-platform-tabs" aria-label="宿主机平台">
           <TabsTrigger value="unix">Linux / macOS</TabsTrigger>
           <TabsTrigger value="windows">Windows</TabsTrigger>
         </TabsList>
