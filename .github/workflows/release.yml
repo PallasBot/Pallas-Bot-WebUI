@@ -179,10 +179,44 @@ jobs:
           if [ -z "${PREVIOUS}" ]; then
             PREVIOUS=$(git tag -l 'v*' --sort=-version:refname | grep -Fxv "${VERSION}" | head -n1 || true)
           fi
-          CHANGELOG=$(./tools/generate_release_changelog.sh "${PREVIOUS}" "${VERSION}" "${REPOSITORY}")
+          GIT_LOG=$(./tools/generate_release_changelog.sh "${PREVIOUS}" "${VERSION}" "${REPOSITORY}")
+          ANNOUNCE=$(python3 - "${VERSION}" <<'PY'
+          import re
+          import sys
+
+          version = sys.argv[1].lstrip("v")
+          text = open("CHANGELOG.md", encoding="utf-8").read()
+          pattern = re.compile(
+              rf"^##\s+\[{re.escape(version)}\][^\n]*\n(.*?)(?=^##\s+|\Z)",
+              re.MULTILINE | re.DOTALL,
+          )
+          match = pattern.search(text)
+          if not match:
+              sys.exit(0)
+          announce = re.search(
+              r"^###\s+更新公告[^\n]*\n(.*?)(?=^###\s+|\Z)",
+              match.group(1),
+              re.MULTILINE | re.DOTALL,
+          )
+          if announce:
+              print(announce.group(1).strip())
+          PY
+          )
+          if [ -n "${ANNOUNCE}" ]; then
+            CHANGELOG="${ANNOUNCE}
+
+          <details>
+          <summary>提交明细</summary>
+
+          ${GIT_LOG}
+
+          </details>"
+          else
+            CHANGELOG="${GIT_LOG}"
+          fi
           {
             echo 'changelog<<EOF'
-            echo "${CHANGELOG}"
+            printf '%s\n' "${CHANGELOG}"
             echo EOF
           } >> "$GITHUB_OUTPUT"
 
@@ -200,18 +234,21 @@ jobs:
 
             ${{ steps.changelog.outputs.changelog }}
 
-            附件 **`dist.zip`**：控制台前端静态资源（本仓库构建产物，zip 根为 `dist/` 内容）。
+            ## 下载与安装
+
+            附件 **`release-manifest.json`** 声明本版所需的最低 Bot commit，供 Bot 自动校验兼容性；附件 **`dist.zip`** 为控制台前端静态资源（zip 根为 `dist/` 内容）。
 
             | 方式 | 说明 |
             | --- | --- |
-            | 默认自动 | Pallas-Bot 的 `pb_webui` 默认从本仓库 Release 拉取 `dist.zip`，并按 `release-manifest.json` 校验当前 Bot 兼容性 |
-            | 本附件 | 可配置 `pallas_webui_dist_zip_tag` 固定兼容的 WebUI release，或配置 zip 直链；控制台「更新」页亦可检查并应用 |
-            | 手动 | 解压到仓库根下的 `data/pb_webui/public-react/`（本 zip 根含 `index.html`） |
+            | 自动 | Pallas-Bot 的 `pb_webui` 默认从本 Release 下载 `dist.zip`，并按 `release-manifest.json` 校验兼容性 |
+            | 固定版本 | 配置 `pallas_webui_dist_zip_tag` 固定兼容的 WebUI Release，或配置 zip 直链 |
+            | 手动 | 解压到 `data/pb_webui/public-react/` |
+            | 控制台 | 在「更新」页检查并应用 `dist.zip` |
 
             ```bash
             unzip -d data/pb_webui/public-react dist.zip
             ```
 
-            访问：`http://<host>:<port>/pallas/` · 说明见 [WebUI 部署](https://PallasBot.github.io/Pallas-Bot-Docs/maintainer/install/webui) / [开发者文档](https://PallasBot.github.io/Pallas-Bot-Docs/developer/webui)。
+            访问：`http://<host>:<port>/pallas/` · 部署说明见 [WebUI 部署](https://PallasBot.github.io/Pallas-Bot-Docs/maintainer/install/webui) / [开发者文档](https://PallasBot.github.io/Pallas-Bot-Docs/developer/webui)。
 
             完整历史见 [`CHANGELOG.md`](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)。
