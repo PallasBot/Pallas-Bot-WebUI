@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import "@/styles/console/ai-hub.css";
@@ -6,6 +6,7 @@ import {
   AlignHorizontalSpaceAround,
   ArrowRight,
   Download,
+  ChevronDown,
   LogOut,
   ListPlus,
   Mail,
@@ -109,6 +110,84 @@ function readCapabilityPreparation(result: unknown): CapabilityPreparation | nul
   const record = item as CapabilityPreparation;
   return Array.isArray(record.selected) && Array.isArray(record.required_assets) && Array.isArray(record.missing_assets)
     && Array.isArray(record.unknown_assets) ? record : null;
+}
+
+/** 运行中的进度与历史安装结果共用入口，默认仅展示必要操作。 */
+function InstallTaskStatus({
+  installJob, failTail, recheckPending, recoverPending, readinessPending, onRecheck, onRecover, onReadiness,
+}: {
+  installJob: ReturnType<typeof useMediaInstallJob>;
+  failTail: string;
+  recheckPending: boolean;
+  recoverPending: boolean;
+  readinessPending: boolean;
+  onRecheck: (id: string) => void;
+  onRecover: () => void;
+  onReadiness: () => void;
+}) {
+  const { job, unknown, connected, refresh } = installJob;
+  const active = isActiveInstall(job);
+  const interrupted = job?.recovery_state === "requires_recheck";
+  const failed = job?.phase === "failed";
+  const verified = job?.phase === "done" && job.recheck_code === "verified" && !job.recovery_blocked && !interrupted && !failTail;
+  const disconnected = unknown || (active && !connected);
+  const attention = Boolean(disconnected || interrupted || failed || failTail || job?.recovery_blocked);
+  const [expanded, setExpanded] = useState(attention);
+  useEffect(() => {
+    setExpanded(attention);
+  }, [attention, job?.phase]);
+  const status = unknown ? "状态未知" : active ? "安装中"
+    : job?.recheck_code === "config_recovered" ? "配置已回退"
+    : interrupted ? "待复检" : failed ? "未完成"
+    : failTail ? "待确认" : verified ? "已核验" : "待核验";
+  const variant = unknown || disconnected || interrupted || failTail || job?.recovery_blocked ? "warn"
+    : active ? "pending" : failed ? "danger" : verified ? "success" : "warn";
+  const canRecheck = job?.allowed_actions?.includes("recheck") && !active;
+  const canRecover = job?.allowed_actions?.includes("recover_config") && !active;
+  const blocked = unknown || job?.recovery_blocked === "process_active";
+  const showReadiness = !active && !verified && (!canRecheck || attention);
+  const detailsId = useId();
+  const logText = (job?.error || "").trim() || job?.log_lines?.join("\n");
+  return (
+    <section aria-label="安装任务" className="min-w-0 space-y-2 border-t border-pallas-border/50 pt-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <span className="text-sm font-medium">安装任务</span>
+          <Badge variant={variant} size="compact" role="status">{status}</Badge>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {canRecheck && !verified ? <Button size="sm" variant="outline" disabled={blocked || recheckPending || recoverPending} onClick={() => onRecheck(job!.job_id)}>复检安装结果</Button> : null}
+          {canRecover ? <Button size="sm" variant="outline" disabled={blocked || recoverPending || recheckPending} onClick={onRecover}>回退本次配置</Button> : null}
+          {showReadiness ? <Button size="sm" variant="outline" disabled={readinessPending} onClick={onReadiness}>复检能力</Button> : null}
+          <Button size="sm" variant="outline" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded(!expanded)}>
+            {expanded ? "收起详情" : "安装详情"}<ChevronDown className={expanded ? "rotate-180" : ""} aria-hidden />
+          </Button>
+        </div>
+      </div>
+      {active ? <AiJobProgressBlock label={INSTALL_STEP_LABELS[job?.step || ""] || "安装中"} percent={job?.progress_percent ?? null} lines={[]} /> : null}
+      {job?.recovery_blocked === "config_pending" ? <p className="text-xs text-muted-foreground">本次配置待处理；复检或回退完成前不可再次安装或启停</p> : null}
+      {job?.recovery_blocked === "process_active" ? <p className="text-xs text-muted-foreground">旧安装进程仍在运行；暂不可重新安装</p> : null}
+      {disconnected ? <p className="text-xs text-muted-foreground" role="status">进度连接中断；保留上次状态，正在恢复</p> : null}
+      {failTail ? <p className="text-xs text-muted-foreground">{failTail}</p> : null}
+      {job?.recheck_code && job.recheck_code !== "verified" && RECHECK_LABELS[job.recheck_code] ? <p className="text-xs text-muted-foreground">{RECHECK_LABELS[job.recheck_code]}</p> : null}
+      <div id={detailsId} hidden={!expanded} className="min-w-0 space-y-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        {job?.phase === "done" && !verified ? <p>安装步骤完成，待核验能力</p> : null}
+        {interrupted ? <p>安装中断，待复检</p> : null}
+        {failed && job?.progress_percent != null ? <p>上次进度：{job.progress_percent}%</p> : null}
+        {redisSummary(job?.result?.redis) ? <p>{redisSummary(job?.result?.redis)}</p> : null}
+        {verified ? <p>{RECHECK_LABELS.verified}</p> : null}
+        {job?.requested_options?.prepare_capabilities?.length ? <p>所选能力：{job.requested_options.prepare_capabilities.map(value => INSTALL_CAPABILITY_LABELS[value] || value).join("、")}</p> : null}
+        {job?.updated_at != null ? <p>最后更新：{new Date(job.updated_at * 1000).toLocaleString("zh-CN", { hour12: false })}</p> : null}
+        {job?.steps?.length ? <ul className="space-y-1">{job.steps.map((step, index) => <li key={index}>{INSTALL_STEP_LABELS[step.step] || step.step}：{step.status === "complete" ? "已核验" : step.status === "failed" ? "未完成" : "待核验"}{step.failure_code ? ` · ${step.failure_code}` : ""}</li>)}</ul> : null}
+        {logText ? <pre className="ai-install-progress__log whitespace-pre-wrap [overflow-wrap:anywhere]">{logText}</pre> : null}
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" variant="outline" onClick={refresh}>重新读取进度</Button>
+          {canRecheck && verified ? <Button size="sm" variant="outline" disabled={blocked || recheckPending || recoverPending} onClick={() => onRecheck(job!.job_id)}>复检安装结果</Button> : null}
+          {!showReadiness ? <Button size="sm" variant="outline" disabled={readinessPending} onClick={onReadiness}>复检能力</Button> : null}
+        </div>
+      </div>
+    </section>
+  );
 }
 
 /** URL / 内部 panel；connection、runtime 为旧深链别名，归一到 service；draw-raw → draw。 */
@@ -1177,6 +1256,13 @@ export default function AiConfigMediaSection() {
     </div>
   );
 
+  const installTaskStatus = installJob.job || installJob.unknown || installFailTail ? (
+    <InstallTaskStatus key={installJob.job?.job_id || "unknown"} installJob={installJob} failTail={installFailTail}
+      recheckPending={jobRecheckMut.isPending} recoverPending={recoverConfigMut.isPending}
+      readinessPending={readinessProbeMut.isPending} onRecheck={id => jobRecheckMut.mutate(id)}
+      onRecover={() => void recoverInstallConfig()} onReadiness={recheckReadiness} />
+  ) : null;
+
   return <><div className="space-y-5">
     <AiSectionHeader
       icon={panelMeta.icon}
@@ -1214,36 +1300,8 @@ export default function AiConfigMediaSection() {
       <ul className="space-y-1 text-sm text-muted-foreground">{planIssues.map((issue, index) => <li className="[overflow-wrap:anywhere]" key={index}>{issue}</li>)}</ul>
       <Button size="sm" variant="outline" disabled={readinessProbeMut.isPending} onClick={recheckReadiness}>复检能力</Button>
     </div> : null}
-    {installJob.job || installJob.unknown || installFailTail ? (
-      <div className="space-y-2 rounded-lg border p-3">
-        <h4 className="text-sm font-semibold">安装任务</h4>
-        {installJob.job ? <>
-          <AiJobProgressBlock
-            label={installJob.job.phase === "done" ? "安装步骤完成，待核验能力" : installJob.job.recovery_state === "requires_recheck" ? "安装中断，待复检" : installJob.job.phase === "failed" ? "安装未完成" : INSTALL_STEP_LABELS[installJob.job.step || ""] || "安装中"}
-            percent={installJob.job.progress_percent ?? null}
-            lines={installJob.job.log_lines || []}
-            failedTail={installJob.job.phase === "failed" ? installJob.job.error : undefined}
-            failed={installJob.job.phase === "failed"}
-          />
-          {redisSummary(installJob.job.result?.redis) ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{redisSummary(installJob.job.result?.redis)}</p> : null}
-          {installJob.job.recovery_blocked === "config_pending" ? <p className="text-xs text-muted-foreground">本次配置待处理；复检或回退完成前不可再次安装或启停</p> : null}
-          {installJob.job.recheck_code && RECHECK_LABELS[installJob.job.recheck_code] ? <p className="text-xs text-muted-foreground">{RECHECK_LABELS[installJob.job.recheck_code]}</p> : null}
-          {installJob.job.requested_options?.prepare_capabilities?.length ? <p className="text-xs text-muted-foreground">所选能力：{installJob.job.requested_options.prepare_capabilities.map(value => INSTALL_CAPABILITY_LABELS[value] || value).join("、")}</p> : null}
-          {installJob.job.recovery_blocked === "process_active" ? <p className="text-xs text-muted-foreground">旧安装进程仍在运行；暂不可重新安装</p> : null}
-          {installJob.job.updated_at != null ? <p className="text-xs text-muted-foreground">最后更新：{new Date(installJob.job.updated_at * 1000).toLocaleString("zh-CN", { hour12: false })}</p> : null}
-          {installJob.job.steps?.length ? <ul className="space-y-1 text-xs text-muted-foreground">{installJob.job.steps.map((step, index) => <li key={index}>{INSTALL_STEP_LABELS[step.step] || step.step}：{step.status === "complete" ? "已核验" : step.status === "failed" ? "未完成" : "待核验"}{step.failure_code ? ` · ${step.failure_code}` : ""}</li>)}</ul> : null}
-        </> : null}
-        {installJob.unknown || (isActiveInstall(installJob.job) && !installJob.connected) ? <p className="text-xs text-muted-foreground" role="status">进度连接中断；保留上次状态，正在恢复</p> : null}
-        {installFailTail ? <p className="text-xs text-muted-foreground">{installFailTail}</p> : null}
-        <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={installJob.refresh}>重新读取进度</Button>
-          {installJob.job?.allowed_actions?.includes("recheck") && !isActiveInstall(installJob.job) ? <Button size="sm" variant="outline" disabled={installJob.unknown || jobRecheckMut.isPending || installJob.job.recovery_blocked === "process_active"} onClick={() => jobRecheckMut.mutate(installJob.job!.job_id)}>复检安装结果</Button> : null}
-          {installJob.job?.allowed_actions?.includes("recover_config") && !isActiveInstall(installJob.job) ? <Button size="sm" variant="outline" disabled={installJob.unknown || recoverConfigMut.isPending || jobRecheckMut.isPending || installJob.job.recovery_blocked === "process_active"} onClick={() => void recoverInstallConfig()}>回退本次配置</Button> : null}
-          <Button size="sm" variant="outline" disabled={readinessProbeMut.isPending} onClick={recheckReadiness}>复检能力</Button>
-        </div>
-      </div>
-    ) : null}
-    {preparedCapabilities ? (
+    {panel === "service" && (serviceLoading || serviceError) ? installTaskStatus : null}
+    {panel === "service" && preparedCapabilities ? (
       <div className="space-y-2 rounded-lg border p-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">能力准备结果</h4>
@@ -1265,6 +1323,7 @@ export default function AiConfigMediaSection() {
           <PluginConfigFormSection
             id="media-install-runtime"
             title="安装与运行"
+            footer={installTaskStatus}
             subtitle={
               <>
                 {installSubtitle}{" "}

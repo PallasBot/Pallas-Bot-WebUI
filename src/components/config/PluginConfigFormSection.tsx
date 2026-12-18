@@ -13,6 +13,7 @@ export default function PluginConfigFormSection({
   subtitle,
   defaultOpen = true,
   children,
+  footer,
   className,
   bodyClassName,
   grid = true,
@@ -24,6 +25,8 @@ export default function PluginConfigFormSection({
   subtitle?: ReactNode;
   defaultOpen?: boolean;
   children: ReactNode;
+  /** 折叠设置表单时仍保留必要的状态与操作 */
+  footer?: ReactNode;
   className?: string;
   /** 默认插件字段三列网格；媒体等自由布局可覆盖 */
   bodyClassName?: string;
@@ -64,6 +67,7 @@ export default function PluginConfigFormSection({
           onHeaderClick={() => setOpen((v) => !v)}
         />
         {open ? <div className={cn(grid && "plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
+        {footer}
       </section>
     );
   }
@@ -96,6 +100,7 @@ export default function PluginConfigFormSection({
         </div>
       </header>
       {open ? <div className={cn(grid && "plugin-config-form-grid", bodyClassName)}>{children}</div> : null}
+      {footer}
     </section>
   );
 }
