@@ -10692,6 +10692,66 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .he
   margin-bottom: 0;
 }
 
+/* GitHub Markdown alerts use static, distinct icon silhouettes and visible headings.
+ * Their content still follows all normal README spacing, wrapping and sanitization rules. */
+.readme-alert {
+  --readme-alert-color: #60a5fa;
+  --readme-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.5'/%3E%3Cpath d='M8 7.5v3.5M8 5h.01'/%3E%3C/svg%3E");
+  min-width: 0;
+  margin: 1em 0;
+  padding: .55em .85em;
+  border-left: 3px solid var(--readme-alert-color);
+  border-radius: 0 var(--radius-sm, 8px) var(--radius-sm, 8px) 0;
+  background: color-mix(in srgb, var(--readme-alert-color) 7%, transparent);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.readme-alert--tip {
+  --readme-alert-color: var(--success);
+  --readme-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12c0-2-3-3-3-6a5 5 0 0 1 10 0c0 3-3 4-3 6M6 12h4M7 15h2'/%3E%3C/svg%3E");
+}
+
+.readme-alert--important {
+  --readme-alert-color: #c084fc;
+  --readme-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 1.5h6l3.5 3.5v6L11 14.5H5L1.5 11V5zM8 4.5v4M8 11.5h.01'/%3E%3C/svg%3E");
+}
+
+.readme-alert--warning {
+  --readme-alert-color: var(--warn);
+  --readme-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m8 1.5 6.5 12h-13zM8 5.5V9M8 11.5h.01'/%3E%3C/svg%3E");
+}
+
+.readme-alert--caution {
+  --readme-alert-color: var(--danger);
+  --readme-alert-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='6.5'/%3E%3Cpath d='M8 4.5v4M8 11.5h.01'/%3E%3C/svg%3E");
+}
+
+html[data-theme="light"] .readme-alert--note { --readme-alert-color: #1d4ed8; }
+html[data-theme="light"] .readme-alert--important { --readme-alert-color: #7e22ce; }
+
+.readme-alert > .readme-alert__title {
+  display: flex;
+  align-items: center;
+  gap: .45em;
+  margin: 0 0 .4em;
+  font-weight: 600;
+  color: var(--readme-alert-color);
+}
+
+.readme-alert__title::before {
+  content: "";
+  flex: 0 0 1em;
+  width: 1em;
+  height: 1em;
+  background: currentColor;
+  mask: var(--readme-alert-icon) center / contain no-repeat;
+}
+
+.readme-alert > :last-child {
+  margin-bottom: 0;
+}
+
 .readme-markdown code,
 .readme-markdown kbd {
   font-family: var(--font-mono);
