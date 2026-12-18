@@ -332,6 +332,32 @@ it("opens the error archive from the log actions toolbar and provides a return a
   expect(await screen.findByRole("heading", { name: "运行日志" })).toBeTruthy();
 });
 
+it("opens a task error archive entry from a task id query and expands the match", async () => {
+  api.fetchLogErrors.mockResolvedValue({
+    log_error_log: [{
+      at: 1797403440,
+      plugin: "task/media",
+      exc_type: "TaskError",
+      message: "媒体任务 · sing失败 [任务 req-task-1]：timeout",
+      traceback: "任务类型：[媒体任务 · sing]\n任务 ID：[req-task-1]",
+    }],
+  });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={["/log-errors?q=req-task-1"]}>
+        <Routes>
+          <Route path="/log-errors" element={<LogErrorsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole("heading", { name: "日志报错" })).toBeTruthy();
+  const search = screen.getByRole("searchbox", { name: "搜索报错" }) as HTMLInputElement;
+  expect(search.value).toBe("req-task-1");
+  expect(await screen.findByText(/任务 ID：\[req-task-1\]/)).toBeTruthy();
+  expect(screen.getByText("媒体任务")).toBeTruthy();
+});
+
 it("opens a task-linked search in all log sources instead of showing unrelated rows", async () => {
   api.fetchLogs.mockResolvedValue({
     ...logs("all"),

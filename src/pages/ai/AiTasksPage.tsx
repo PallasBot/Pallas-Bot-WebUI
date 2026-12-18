@@ -2,7 +2,7 @@ import { taskListStyles } from "./taskListStyles";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ListTodo, Plus, X } from "lucide-react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import SegTabs from "@/components/SegTabs";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
@@ -604,6 +604,11 @@ function AiRemindersPanel() {
                             }}
                           >
                             {copiedTaskId === taskId ? "已复制" : "复制 ID"}
+                          </Button>
+                        ) : null}
+                        {status === "failed" && taskId ? (
+                          <Button size="sm" variant="outline" asChild>
+                            <Link to={`/log-errors?q=${encodeURIComponent(taskId)}`}>报错日志</Link>
                           </Button>
                         ) : null}
                         {canCancel && owner && result?.pausable_names?.includes(taskName)

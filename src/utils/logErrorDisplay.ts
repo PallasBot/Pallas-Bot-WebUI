@@ -11,6 +11,10 @@ export function parseLogErrorPlugin(plugin: string): { source: string; module: s
   if (/^worker-\d+$/.test(raw)) {
     return { source: raw, module: "log" };
   }
+  if (raw.startsWith("task/")) {
+    const kind = raw.slice(5);
+    return { source: "任务", module: kind === "media" ? "媒体任务" : kind === "ai" ? "AI 任务" : "任务" };
+  }
   return { source: "hub", module: raw || "log" };
 }
 

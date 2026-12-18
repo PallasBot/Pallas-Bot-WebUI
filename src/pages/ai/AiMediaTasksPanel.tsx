@@ -592,6 +592,9 @@ export default function AiMediaTasksPanel() {
                           >
                             {copiedId === selected.request_id ? "已复制" : "复制 ID"}
                           </Button>
+                          {["failed", "timeout", "interrupted"].includes(selected.state) ? (
+                            <Button size="sm" variant="outline" asChild><Link to={`/log-errors?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />报错日志</Link></Button>
+                          ) : null}
                           <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
                         </div>
                       </div>

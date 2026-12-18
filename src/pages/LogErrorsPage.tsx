@@ -1,7 +1,7 @@
 import "@/styles/console/log-errors-route.css";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ChevronRight, ClipboardCopy, Copy, FileText, Files, Radio, Search, Trash2 } from "lucide-react";
 import { fetchLogErrors, postLogErrorsCleanup } from "@/api/fullConsole";
 import type { MatcherErrorLogEntry } from "@/api/pallasTypes";
@@ -50,16 +50,23 @@ function cardKey(it: MatcherErrorLogEntry, idx: number): string {
 
 export default function LogErrorsPage() {
   const { confirm, confirmDialog } = useConsoleConfirm();
-  const [q, setQ] = useState("");
+  const [searchParams] = useSearchParams();
+  const initialQuery = (searchParams.get("q") || "").slice(0, 200);
+  const [q, setQ] = useState(initialQuery);
   const [clearing, setClearing] = useState(false);
   const [err, setErr] = useState("");
   const [logSource, setLogSource] = useState("all");
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
+  const autoExpanded = useRef("");
+  useEffect(() => {
+    setQ(initialQuery);
+    autoExpanded.current = "";
+  }, [initialQuery]);
 
   const query = useQuery({
-    queryKey: ["log-errors", logSource],
+    queryKey: ["log-errors", logSource, initialQuery],
     queryFn: async () => {
-      const stats = await fetchLogErrors(logSource, { tbLimit: 0 });
+      const stats = await fetchLogErrors(logSource, { tbLimit: 0, bypassCache: Boolean(initialQuery) });
       logErrorsCache = stats;
       return stats;
     },
@@ -90,6 +97,13 @@ export default function LogErrorsPage() {
       return hay.includes(needle);
     });
   }, [entries, q]);
+
+  useEffect(() => {
+    const needle = initialQuery.trim();
+    if (!needle || autoExpanded.current === needle || q.trim() !== needle || !displayEntries.length) return;
+    autoExpanded.current = needle;
+    setExpandedKeys((prev) => new Set(prev).add(cardKey(displayEntries[0], 0)));
+  }, [initialQuery, q, displayEntries]);
 
   async function runCopy(label: string, text: string) {
     if (!(await copyTextToClipboard(text))) {

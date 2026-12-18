@@ -137,6 +137,8 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
   renderPage("/ai/tasks");
 
   expect(await screen.findByText(/失败原因：执行超时/)).toBeTruthy();
+  const failedRow = screen.getByText(/失败原因：执行超时/).closest("li");
+  expect(within(failedRow!).getByRole("link", { name: "报错日志" }).getAttribute("href")).toBe("/log-errors?q=failed");
   const details = screen.getByText("雨伞已放进包里".repeat(40)).closest("details");
   expect(details?.open).toBe(false);
   await userEvent.click(screen.getByText("执行结果"));

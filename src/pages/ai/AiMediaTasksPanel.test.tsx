@@ -328,6 +328,7 @@ it.each([
   const detail = await screen.findByRole("region", { name: "任务详情" });
   expect(within(detail).getByText(label)).toBeTruthy();
   expect(within(detail).getByText(hint)).toBeTruthy();
+  expect(within(detail).getByRole("link", { name: "报错日志" }).getAttribute("href")).toBe("/log-errors?q=diagnostic-1");
   expect(within(detail).queryByText(/SECRET/)).toBeNull();
 });
 
