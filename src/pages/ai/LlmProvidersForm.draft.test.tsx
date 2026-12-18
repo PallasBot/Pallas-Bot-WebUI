@@ -329,6 +329,39 @@ it("maps only the contract's fixed saved steps and failed step", async () => {
   expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://partial.example/v1");
 });
 
+it.each(["unknown", undefined] as const)("reports a successful provider save without an ambiguous runtime notice (%s)", async (runtimeStatus) => {
+  const user = userEvent.setup();
+  api.putLlmProvider.mockImplementationOnce(async (row: LlmProviderRow) => {
+    serverConfig.providers[0] = structuredClone(row);
+    return runtimeStatus ? { application: { saved: true, runtime_status: runtimeStatus, message: "运行状态未知" } } : {};
+  });
+  renderPage(true);
+  await user.click(await screen.findByRole("tab", { name: "连接与密钥" }));
+  const baseUrl = await screen.findByLabelText("API 基础 URL");
+  await user.clear(baseUrl);
+  await user.type(baseUrl, "https://saved.example/v1");
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
+  expect(await screen.findByText("服务商已保存")).toBeTruthy();
+  expect(screen.queryByText(/运行状态未知/)).toBeNull();
+  expect(api.postLlmProviderTest).not.toHaveBeenCalled();
+  await waitFor(() => expect((screen.getByRole("button", { name: "保存服务商" }) as HTMLButtonElement).disabled).toBe(true));
+});
+
+it("does not confirm refreshed provider settings when the readback omits the saved provider", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await user.click(await screen.findByText("openai"));
+  const baseUrl = await screen.findByLabelText("API 基础 URL");
+  await user.clear(baseUrl);
+  await user.type(baseUrl, "https://saved.example/v1");
+  api.putLlmProvider.mockResolvedValueOnce({ application: { saved: true, runtime_status: "unknown" } });
+  api.fetchLlmProvidersConfig.mockResolvedValueOnce({ ...initialConfig(), providers: [] });
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
+  expect(await screen.findByText(/已写入.*刷新核对失败/)).toBeTruthy();
+  expect(screen.queryByText("服务商已保存")).toBeNull();
+  expect((screen.getByLabelText("API 基础 URL") as HTMLInputElement).value).toBe("https://saved.example/v1");
+});
+
 it("reports a confirmed provider write separately when the follow-up GET fails", async () => {
   const user = userEvent.setup();
   renderPage();

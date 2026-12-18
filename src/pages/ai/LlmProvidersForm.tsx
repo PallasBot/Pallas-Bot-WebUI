@@ -284,18 +284,21 @@ function llmRuntimeStatus(result: unknown): LlmRuntimeStatus | undefined {
   return status === "unknown" || status === "reload_failed" ? status : undefined;
 }
 
-function llmSaveNotice(label: string, status: LlmRuntimeStatus | undefined): SaveNotice {
-  return {
-    message: `${label}；${status === "reload_failed" ? "运行时重载失败" : "运行状态未知"}`,
-    failed: false,
-  };
+function llmSaveNotice(
+  label: string,
+  status: LlmRuntimeStatus | undefined,
+  scope: "providers" | "local" = "providers",
+): SaveNotice {
+  // Provider and routing saves only confirm persistence. Normal requests read
+  // the saved provider document; connection testing is a separate operation.
+  // Do not turn an absent live test into a warning on every successful save.
+  const suffix = status === "reload_failed"
+    ? "；运行时重载失败"
+    : scope === "local"
+      ? "；模型加载未验证"
+      : "";
+  return { message: label + suffix, failed: false };
 }
-
-function llmRuntimeLabel(status: LlmRuntimeStatus | undefined): string {
-  return status === "reload_failed" ? "运行时重载失败" : "运行状态未知";
-}
-
-
 
 export default function LlmProvidersForm({ workspaceNavigation = false }: { workspaceNavigation?: boolean }) {
   const qc = useQueryClient();
@@ -504,7 +507,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         pushConsoleToast(notice.message, llmRuntimeStatus(result) === "reload_failed" ? "warn" : "ok");
       } catch {
         setSaveNotice({
-          message: `${label}；${llmRuntimeLabel(llmRuntimeStatus(result))}；刷新配置失败，当前编辑内容已保留，请稍后刷新核对`,
+          message: `${llmSaveNotice(label, llmRuntimeStatus(result)).message}；刷新配置失败，当前编辑内容已保留，请稍后刷新核对`,
           failed: true,
         });
         pushConsoleToast("配置已写入，但刷新核对失败", "warn");
@@ -547,7 +550,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         localDocRef.current = savedConfig;
         setLocalDoc(savedConfig);
       }
-      const notice = llmSaveNotice("Ollama 分档已保存", runtimeStatus);
+      const notice = llmSaveNotice("Ollama 分档已保存", runtimeStatus, "local");
       setSaveNotice(notice);
       pushConsoleToast(notice.message, runtimeStatus === "reload_failed" ? "warn" : "ok");
     } catch (e) {
@@ -901,6 +904,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         phase = "providers_get_after_put";
         providers = await fetchLlmProvidersConfig();
         next = cloneDoc(providers);
+      }
+      if (!next.providers.some((provider) => provider.id === id)) {
+        throw new Error("saved provider missing from readback");
       }
       let displayedDoc = next;
       if (JSON.stringify(docAtStart) !== baselineAtStart) {
