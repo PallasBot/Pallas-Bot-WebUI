@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteBotConfig, fetchInstances, fetchPlugins } from "@/api/fullConsole";
 import type { BotConfigPublic, InstancesData, PluginRow } from "@/api/pallasTypes";
 import { accountHasNonebotBot } from "@/utils/botConnection";
-import { qqAvatarUrl } from "@/utils/botDisplay";
+import QQAccountAvatar from "@/components/QQAccountAvatar";
 import { formatDisabledPluginIds } from "@/utils/pluginDisplay";
 import { slicePage } from "@/utils/paginate";
 import BotConfigModal from "@/components/BotConfigModal";
@@ -531,16 +531,11 @@ export default function InstancesPage() {
                       >
                         <div className="data-summary-card__head data-summary-card__head--bot">
                           <div className="data-summary-card__avatar">
-                            <img
-                              src={qqAvatarUrl(c.account)}
+                            <QQAccountAvatar
+                              account={c.account}
                               alt=""
                               width={40}
                               height={40}
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              onError={(e) => {
-                                (e.target as HTMLImageElement).style.visibility = "hidden";
-                              }}
                             />
                           </div>
                           <div className="data-summary-card__head-main">

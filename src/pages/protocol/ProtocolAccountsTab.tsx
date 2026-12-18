@@ -14,7 +14,7 @@ import {
   accountProtocolId,
   accountWebUiHref,
 } from "@/utils/protocolLinks";
-import { qqAvatarUrl } from "@/utils/botDisplay";
+import QQAccountAvatar from "@/components/QQAccountAvatar";
 import { slicePage } from "@/utils/paginate";
 import { invalidateInstanceCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import {
@@ -128,16 +128,11 @@ function AccountAvatar({ qq }: { qq: number | null }) {
   }
   return (
     <div className="data-summary-card__avatar">
-      <img
-        src={qqAvatarUrl(qq)}
+      <QQAccountAvatar
+        account={qq}
         alt=""
         width={36}
         height={36}
-        decoding="async"
-        referrerPolicy="no-referrer"
-        onError={(e) => {
-          (e.target as HTMLImageElement).style.visibility = "hidden";
-        }}
       />
     </div>
   );
