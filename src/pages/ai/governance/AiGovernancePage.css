@@ -87,7 +87,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
-  color: hsl(var(--destructive));
+  color: var(--destructive);
   font-size: 0.875rem;
 }
 
@@ -100,7 +100,7 @@
 .ai-governance-items li {
   min-width: 0;
   overflow-wrap: anywhere;
-  border-left: 2px solid hsl(var(--border));
+  border-left: 2px solid var(--border);
   padding-left: 0.5rem;
 }
 
@@ -131,14 +131,14 @@
   justify-content: space-between;
   gap: 0.75rem;
   border-radius: var(--radius-control, 8px);
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border);
   padding: 0.5rem 0.75rem;
   font-size: 0.875rem;
   transition: border-color 0.15s ease;
 }
 
 .ai-governance-prompt-row:hover {
-  border-color: hsl(var(--accent));
+  border-color: var(--accent);
 }
 
 .ai-governance-prompt-preview-card,
@@ -152,10 +152,10 @@
 .ai-governance-preview-strip {
   display: grid;
   gap: 1rem;
-  border: 1px solid hsl(var(--border));
-  border-left: 3px solid hsl(var(--accent));
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
   border-radius: var(--radius-control, 8px);
-  background: hsl(var(--card));
+  background: var(--card);
   padding: 1rem 1.125rem;
 }
 
@@ -169,40 +169,44 @@
 
 .ai-governance-preview-strip__heading h2 {
   margin: 0.125rem 0 0.25rem;
-  color: hsl(var(--foreground));
+  color: var(--foreground);
   font-size: 1rem;
   font-weight: 650;
 }
 
 .ai-governance-preview-strip__heading p:last-child {
   margin: 0;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.75rem;
 }
 
 .ai-governance-preview-strip__hint {
   flex: none;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.75rem;
 }
 
 .ai-governance-preview-strip__controls {
   display: grid;
-  grid-template-columns: 10rem minmax(16rem, 1fr) auto;
-  align-items: end;
-  gap: 0.625rem;
+  grid-template-columns: minmax(9rem, 0.42fr) minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
 }
 
 .ai-governance-preview-strip__field {
   display: grid;
   min-width: 0;
-  gap: 0.3rem;
+  gap: 6px;
 }
 
 .ai-governance-preview-strip__field > span {
-  color: hsl(var(--muted-foreground));
-  font-size: 0.6875rem;
+  display: flex;
+  align-items: center;
+  height: 18px;
+  color: var(--muted-foreground);
+  font-size: 12px;
   font-weight: 600;
+  line-height: 18px;
 }
 
 .ai-governance-preview-strip__actions {
@@ -210,7 +214,14 @@
   min-width: 0;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.375rem;
+  gap: 8px;
+  padding-top: 24px;
+}
+
+.ai-governance-preview-strip__message {
+  height: var(--console-row-height, 40px);
+  min-height: var(--console-row-height, 40px);
+  resize: vertical;
 }
 
 .ai-governance-preview-strip__actions .button {
@@ -218,7 +229,7 @@
 }
 
 .ai-governance-prompt-layer > [data-slot="card-header"] {
-  border-bottom: 1px solid hsl(var(--border));
+  border-bottom: 1px solid var(--border);
 }
 
 .ai-governance-prompt-layer > [data-slot="card-content"] {
@@ -235,9 +246,6 @@
 .ai-governance-prompt-section {
   min-width: 0;
   overflow: hidden;
-  border: 1px solid hsl(var(--border));
-  border-radius: var(--radius-control, 8px);
-  background: hsl(var(--card));
 }
 
 .ai-governance-prompt-section__header {
@@ -266,27 +274,55 @@
   display: grid;
   min-width: 0;
   gap: 0.5rem;
-  border-top: 1px solid hsl(var(--border));
-  padding: 0.5rem 0.625rem;
 }
 
 .ai-governance-prompt-section__empty {
   display: grid;
   min-width: 0;
   gap: 0.5rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.75rem;
   line-height: 1.5;
 }
 
 .ai-governance-prompt-section__editor {
+  display: grid;
   min-width: 0;
+  gap: 12px;
+}
+
+.ai-governance-prompt-section__section-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ai-governance-prompt-section__section-heading strong,
+.ai-governance-prompt-section__content-field strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.ai-governance-prompt-section__content-field {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.ai-governance-prompt-section__footer {
+  display: grid;
+  gap: 8px;
+  border-top: 1px solid var(--surface-edge, var(--border));
+  padding-top: 12px;
 }
 
 .ai-governance-workbench {
   display: grid;
   min-width: 0;
-  grid-template-columns: minmax(14rem, 16rem) minmax(28rem, 1fr);
+  grid-template-columns: minmax(210px, 240px) minmax(0, 1fr);
   align-items: start;
   gap: 0.75rem;
 }
@@ -314,25 +350,19 @@
   overflow: hidden;
 }
 
-.ai-governance-workbench__stages-card > [data-slot="card-header"],
-.ai-governance-workbench__editor-card > [data-slot="card-header"],
-.ai-governance-workbench__dynamic > [data-slot="card-header"],
-.ai-governance-prompt-result-card > [data-slot="card-header"],
-.ai-governance-prompt-try-card > [data-slot="card-header"] {
-   padding: 0.75rem 1rem;
+.ai-governance-workbench__stages-title,
+.ai-governance-workbench__editor-heading {
+  padding: 16px 16px 12px;
 }
 
-.ai-governance-workbench__stages-card > [data-slot="card-content"],
-.ai-governance-workbench__editor-card > [data-slot="card-content"],
-.ai-governance-workbench__dynamic > [data-slot="card-content"],
-.ai-governance-prompt-result-card > [data-slot="card-content"],
-.ai-governance-prompt-try-card > [data-slot="card-content"] {
+.ai-governance-workbench__nav-content {
   min-width: 0;
-   padding: 0.625rem 1rem 0.75rem;
+  padding: 0 12px 12px;
 }
 
-.ai-governance-workbench__editor-card > [data-slot="card-content"] {
-  padding-top: 0.375rem;
+.ai-governance-workbench__editor-content {
+  min-width: 0;
+  padding: 16px;
 }
 
 .ai-governance-workbench__stages-heading,
@@ -346,8 +376,8 @@
 }
 
 .ai-governance-workbench__stages-heading {
-  padding: 0.25rem 0.5rem 0.5rem;
-  color: hsl(var(--foreground));
+  padding: 0 4px 8px;
+  color: var(--foreground);
   font-size: 0.75rem;
   font-weight: 600;
 }
@@ -355,20 +385,23 @@
 .ai-governance-workbench__panel-nav {
   display: grid;
   gap: 0.375rem;
-  margin-bottom: 0.875rem;
-  border-bottom: 1px solid hsl(var(--border));
-  padding-bottom: 0.875rem;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--surface-edge, var(--border));
+  padding-bottom: 12px;
 }
 
 .ai-governance-workbench__panel-link {
   display: flex;
   min-width: 0;
   width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
   border: 1px solid transparent;
   border-radius: var(--radius-control, 8px);
   background: transparent;
-  padding: 0.625rem 0.75rem;
-  color: hsl(var(--muted-foreground));
+  padding: 6px 8px;
+  color: var(--muted-foreground);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
@@ -377,9 +410,9 @@
 .ai-governance-workbench__panel-link:hover,
 .ai-governance-workbench__panel-link:focus-visible,
 .ai-governance-workbench__panel-link.is-active {
-  border-color: hsl(var(--accent) / 0.45);
-  background: hsl(var(--accent) / 0.09);
-  color: hsl(var(--foreground));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--foreground);
 }
 
 .ai-governance-workbench__panel-link span {
@@ -401,7 +434,7 @@
 }
 
 .ai-governance-workbench__panel-link small {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
 }
 
@@ -421,14 +454,14 @@
 .ai-governance-workbench__stage {
   display: grid;
   min-width: 0;
-  grid-template-columns: 1.75rem minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr);
   align-items: center;
   gap: 0.5rem;
   border: 1px solid transparent;
   border-radius: var(--radius-control, 8px);
   background: transparent;
-  padding: 0.625rem 0.5rem;
-  color: hsl(var(--muted-foreground));
+  padding: 8px;
+  color: var(--muted-foreground);
   cursor: pointer;
   text-align: left;
   transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
@@ -436,22 +469,36 @@
 
 .ai-governance-workbench__stage:hover,
 .ai-governance-workbench__stage:focus-visible {
-  border-color: hsl(var(--border));
+  border-color: var(--border);
   background: hsl(var(--ui-muted) / 0.4);
-  color: hsl(var(--foreground));
+  color: var(--foreground);
 }
 
 .ai-governance-workbench__stage.is-active {
-  border-color: hsl(var(--accent));
-  background: hsl(var(--accent) / 0.09);
-  color: hsl(var(--foreground));
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--foreground);
 }
 
 .ai-governance-workbench__stage-index {
-  color: hsl(var(--muted-foreground));
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--surface-edge, var(--border));
+  border-radius: calc(var(--radius-control, 8px) * 0.65);
+  color: var(--muted-foreground);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.6875rem;
 }
+
+.ai-governance-workbench__stage.is-active .ai-governance-workbench__stage-index {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+
+.ai-governance-workbench__panel-link svg { flex: none; }
 
 .ai-governance-workbench__stage strong,
 .ai-governance-workbench__stage small {
@@ -469,14 +516,12 @@
 
 .ai-governance-workbench__stage small {
   margin-top: 0.125rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
 }
 
 .ai-governance-workbench__editor-heading {
-  margin-bottom: 0.125rem;
-  border-bottom: 1px solid hsl(var(--border));
-  padding: 0.625rem 1rem 0.5rem !important;
+  border-bottom: 1px solid var(--surface-edge, var(--border));
 }
 
 .ai-governance-workbench__title-row {
@@ -523,14 +568,14 @@
 .ai-governance-workbench__editor-heading p:not(.ai-governance-workbench__eyebrow),
 .ai-governance-workbench__dynamic-heading p {
   margin: 0;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.75rem;
   line-height: 1.5;
 }
 
 .ai-governance-workbench__eyebrow {
   margin: 0;
-  color: hsl(var(--accent));
+  color: var(--accent);
   font-size: 0.6875rem;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -539,7 +584,7 @@
 
 .ai-governance-workbench__editor-heading code {
   flex: none;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
 }
 
@@ -560,7 +605,7 @@
 
 .ai-governance-workbench__dynamic-item {
   min-width: 0;
-  border-left: 2px solid hsl(var(--border));
+  border-left: 2px solid var(--border);
   padding: 0.25rem 0 0.25rem 0.625rem;
 }
 
@@ -573,14 +618,14 @@
 }
 
 .ai-governance-workbench__dynamic-item span {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
 }
 
 .ai-governance-workbench__dynamic-item p {
   margin: 0.25rem 0 0;
   overflow-wrap: anywhere;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.75rem;
   line-height: 1.5;
 }
@@ -611,7 +656,7 @@
 
 .ai-governance-workbench__preview-heading > p {
   min-width: 0;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
   overflow-wrap: anywhere;
 }
@@ -631,6 +676,7 @@
 
   .ai-governance-preview-strip__actions {
     grid-column: 1 / -1;
+    padding-top: 0;
   }
 
   .ai-governance-workbench {
@@ -642,15 +688,13 @@
   }
 
   .ai-governance-workbench__stage-list {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     max-width: 100%;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
-    scrollbar-width: thin;
   }
 
   .ai-governance-workbench__stage {
-    flex: 0 0 8.75rem;
+    min-width: 0;
   }
 }
 
@@ -665,10 +709,11 @@
 
   .ai-governance-preview-strip__actions {
     grid-column: 1 / -1;
+    padding-top: 0;
   }
 
   .ai-governance-workbench {
-    grid-template-columns: minmax(13rem, 15rem) minmax(26rem, 1fr);
+    grid-template-columns: minmax(190px, 220px) minmax(0, 1fr);
   }
 
   .ai-governance-workbench__preview {
@@ -698,11 +743,9 @@
 
 .ai-governance-inspector {
   min-width: 0;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--border);
   border-radius: var(--radius-control, 8px);
-  background: hsl(var(--foreground));
   padding: 0.875rem;
-  color: hsl(var(--background));
 }
 
 .ai-governance-inspector__heading {
@@ -720,7 +763,7 @@
 }
 
 .ai-governance-inspector__heading span {
-  color: hsl(var(--background) / 0.55);
+  color: var(--text-muted);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 0.625rem;
   letter-spacing: 0.04em;
@@ -732,34 +775,34 @@
 }
 
 .ai-governance-inspector__heading .button {
-  color: hsl(var(--background) / 0.75);
+  color: var(--text-muted);
 }
 
 .ai-governance-inspector .ai-governance-prompt-result {
   max-height: 24rem;
   margin-top: 0.75rem;
-  background: hsl(var(--background) / 0.1);
-  color: hsl(var(--background) / 0.9);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
 }
 
 .ai-governance-inspector__note,
 .ai-governance-inspector__meta {
   margin: 0.625rem 0 0;
-  color: hsl(var(--background) / 0.58);
+  color: var(--text-muted);
   font-size: 0.6875rem;
   line-height: 1.5;
 }
 
 .ai-governance-inspector__answer {
   margin-top: 1rem;
-  border-top: 1px solid hsl(var(--background) / 0.16);
+  border-top: 1px solid var(--border);
   padding-top: 0.875rem;
 }
 
 .ai-governance-inspector .ai-governance-prompt-try-result {
   margin-top: 0.625rem;
-  background: hsl(var(--background) / 0.1);
-  color: hsl(var(--background) / 0.9);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  color: var(--text);
 }
 
 .ai-governance-prompt-section__editor summary {
@@ -771,20 +814,20 @@
   cursor: pointer;
   border-radius: var(--radius-control, 8px);
   padding: 0.5rem;
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.75rem;
   list-style-position: inside;
 }
 
 .ai-governance-prompt-section__editor summary:hover {
   background: hsl(var(--ui-muted) / 0.5);
-  color: hsl(var(--foreground));
+  color: var(--foreground);
 }
 
 .ai-governance-prompt-section__editor[open] summary {
   margin-bottom: 0.5rem;
   background: hsl(var(--ui-muted) / 0.35);
-  color: hsl(var(--foreground));
+  color: var(--foreground);
 }
 
 .ai-governance-prompt-section__editor > :not(summary) {
@@ -793,28 +836,11 @@
 
 .ai-governance-prompt-section__modes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.375rem;
   margin: 0;
   border: 0;
   padding: 0;
-}
-
-.ai-governance-prompt-section__modes legend {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  grid-column: 1 / -1;
-  margin-bottom: 0;
-  color: hsl(var(--foreground));
-  font-size: 0.8125rem;
-  font-weight: 600;
-}
-
-.ai-governance-prompt-section__modes legend button {
-  flex: none;
 }
 
 .ai-governance-prompt-section__mode {
@@ -822,9 +848,9 @@
   min-width: 0;
   align-items: flex-start;
   gap: 0.5rem;
-  border: 1px solid hsl(var(--border));
+  border: 1px solid var(--surface-edge, var(--border));
   border-radius: var(--radius-control, 8px);
-  padding: 0.375rem 0.5rem;
+  padding: 10px;
   cursor: pointer;
   font-size: 0.8125rem;
 }
@@ -856,8 +882,8 @@
 }
 
 .ai-governance-prompt-section__mode.is-selected {
-  border-color: hsl(var(--accent));
-  background: hsl(var(--accent) / 0.08);
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .ai-governance-prompt-section__mode span {
@@ -867,15 +893,16 @@
 }
 
 .ai-governance-prompt-section__mode small {
-  color: hsl(var(--muted-foreground));
+  color: var(--muted-foreground);
   font-size: 0.6875rem;
   line-height: 1.35;
 }
 
 .ai-governance-prompt-section__original {
-  border-top: 1px solid hsl(var(--border));
-  padding-top: 0.5rem;
-  color: hsl(var(--muted-foreground));
+  border: 1px solid var(--surface-edge, var(--border));
+  border-radius: var(--radius-control, 8px);
+  padding: 4px;
+  color: var(--muted-foreground);
   font-size: 0.75rem;
 }
 
@@ -908,7 +935,7 @@
   border-radius: var(--radius-control, 8px);
   background: hsl(var(--ui-muted) / 0.45);
   padding: 0.75rem;
-  color: hsl(var(--foreground));
+  color: var(--foreground);
   font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
   font-size: 0.75rem;
   line-height: 1.6;
@@ -936,9 +963,9 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   border-radius: var(--radius-control, 8px);
-  background: hsl(var(--accent) / 0.06);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
   padding: 0.75rem;
-  color: hsl(var(--foreground));
+  color: var(--foreground);
   font-size: 0.875rem;
   line-height: 1.6;
 }
@@ -995,21 +1022,19 @@
   }
 
   .ai-governance-workbench__stage-list {
-    display: flex;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     max-width: 100%;
-    overflow-x: auto;
-    padding-bottom: 0.25rem;
-    scrollbar-width: thin;
   }
 
   .ai-governance-workbench__stage {
-    flex: 0 0 8.75rem;
+    min-width: 0;
   }
 
   .ai-governance-workbench__preview > details > summary {
     display: block;
     cursor: pointer;
-    border-top: 1px solid hsl(var(--border));
+    border-top: 1px solid var(--border);
     padding: 0.75rem 0;
     font-size: 0.875rem;
     font-weight: 600;
@@ -1017,5 +1042,36 @@
 
   .ai-governance-workbench__preview > details:not([open]) > *:not(summary) {
     display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .ai-governance-workbench__panel-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ai-governance-preview-strip__actions {
+    gap: 8px;
+  }
+
+  .ai-governance-preview-strip__actions > button:not([data-control-size="icon"]) {
+    flex: 1 1 auto;
+  }
+
+  .ai-governance-workbench__panel-link strong,
+  .ai-governance-workbench__stage strong {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ai-governance-workbench__nav-content,
+  .ai-governance-workbench__editor-content {
+    padding-inline: 12px;
+  }
+
+  .ai-governance-prompt-section__section-heading {
+    align-items: center;
   }
 }

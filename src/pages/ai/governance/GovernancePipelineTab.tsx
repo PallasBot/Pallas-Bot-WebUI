@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { EyeOff, Play, RotateCcw } from "lucide-react";
+import { FileText, ListOrdered, EyeOff, Play, RotateCcw } from "lucide-react";
 import { PromptSection, PipelineStageNav } from "./PromptPipelineSections";
 import {
   fetchLlmPromptOverrides,
@@ -130,6 +130,7 @@ export default function GovernancePipelineTab() {
   const overrideMut = useMutation({
     mutationFn: (section: { id: string; override: PromptSectionOverride }) => {
       if (!scope || scope.groupId == null) throw new Error("请先选择群号");
+      if (section.id === "persona") throw new Error("人格长期配置请前往群聊人格");
       return saveLlmPromptOverrides({ botId: scope.botId, groupId: scope.groupId, sections: { [section.id]: section.override } });
     },
     onSuccess: (data, variables) => {
@@ -189,7 +190,7 @@ export default function GovernancePipelineTab() {
           </label>
           <label className="ai-governance-preview-strip__field ai-governance-preview-strip__field--message">
             <span>模拟消息</span>
-            <Textarea aria-label="模拟消息" rows={2} className="min-h-14 resize-y" placeholder="例如：明天要不要一起打游戏？" value={queryText} onChange={(event) => setQueryText(event.target.value)} disabled={!groupReady} aria-invalid={messageTooLong || undefined} />
+            <Textarea aria-label="模拟消息" rows={1} className="ai-governance-preview-strip__message resize-y" placeholder="例如：明天要不要一起打游戏？" value={queryText} onChange={(event) => setQueryText(event.target.value)} disabled={!groupReady} aria-invalid={messageTooLong || undefined} />
           </label>
           <div className="ai-governance-preview-strip__actions">
             <Button type="button" aria-label="刷新本轮上下文" variant={previewNeedsRefresh ? "default" : "outline"} icon={RotateCcw} iconBusy={previewMut.isPending} disabled={!groupReady || !message || messageTooLong || previewMut.isPending || tryMut.isPending} onClick={() => previewMut.mutate({ message, userId: normalizedUserId })}>刷新上下文</Button>
@@ -197,7 +198,7 @@ export default function GovernancePipelineTab() {
               if (disabledReason != null || tryMut.isPending) return;
               tryMut.mutate({ message, userId: normalizedUserId, prompt: assembledPrompt, recalled: previewInputs != null });
             }}>{tryMut.isPending ? "试答中…" : tryMut.isError ? "重新试答" : "调用模型试答"}</Button>
-            {preview && <Button type="button" variant="ghost" size="icon" aria-label="返回固定片段预览" disabled={previewMut.isPending || tryMut.isPending} title="返回固定片段预览" icon={EyeOff} onClick={() => { setPreview(null); setPreviewInputs(null); staticIncluded.current = false; setIncluded(new Set()); }} />}
+            {preview && <Button type="button" variant="outline" size="icon" aria-label="返回固定片段预览" disabled={previewMut.isPending || tryMut.isPending} title="返回固定片段预览" icon={EyeOff} onClick={() => { setPreview(null); setPreviewInputs(null); staticIncluded.current = false; setIncluded(new Set()); }} />}
           </div>
           <p id="ai-prompt-trial-guidance" className="col-span-full text-xs leading-relaxed text-muted-foreground">
             {disabledReason ?? (previewInputs ? "使用已召回的上下文和当前组装内容" : "未刷新上下文时，只测试固定片段")}
@@ -226,12 +227,16 @@ export default function GovernancePipelineTab() {
           (section) => !FIXED_SECTION_IDS.has(section.id) && (section.active || section.content.trim()),
         );
         const activeSection = fixedSections.find((section) => section.id === activeSectionId) ?? fixedSections[0];
+        const temporaryPersona = activeSection?.id === "persona";
+        const personaHref = scope?.groupId != null
+          ? `/ai/config/persona?panel=group&bot=${scope.botId}&group=${scope.groupId}&scene=group_chat`
+          : undefined;
         return (
           <div className="ai-governance-workbench">
             <aside className="ai-governance-workbench__stages">
               <Card className="ai-governance-workbench__stages-card">
-                <CardHeader><CardTitle>治理面板</CardTitle><CardDescription>选择要检查的回复环节</CardDescription></CardHeader>
-                <CardContent>
+                <CardHeader className="ai-governance-workbench__stages-title"><CardTitle>治理面板</CardTitle></CardHeader>
+                <CardContent className="ai-governance-workbench__nav-content">
                   <nav className="ai-governance-workbench__panel-nav" aria-label="治理面板">
                     <button
                       type="button"
@@ -239,7 +244,7 @@ export default function GovernancePipelineTab() {
                       aria-current={activePanel === "pipeline" ? "page" : undefined}
                       onClick={() => setActivePanel("pipeline")}
                     >
-                      <span><strong>回复流水线</strong><small>阶段配置与本轮上下文</small></span>
+                      <ListOrdered size={16} aria-hidden /><span><strong>回复流水线</strong></span>
                     </button>
                     <button
                       type="button"
@@ -248,7 +253,7 @@ export default function GovernancePipelineTab() {
                       aria-current={activePanel === "assembled" ? "page" : undefined}
                       onClick={() => setActivePanel("assembled")}
                     >
-                      <span><strong>当前组装结果</strong><small>查看当前试答使用的 Prompt</small></span>
+                      <FileText size={16} aria-hidden /><span><strong>当前组装结果</strong></span>
                     </button>
                   </nav>
                   {activePanel === "pipeline" && (
@@ -285,7 +290,7 @@ export default function GovernancePipelineTab() {
               <Card className="ai-governance-workbench__editor-card">
                  <CardHeader className="ai-governance-workbench__editor-heading">
                  <div>
-                   <p className="ai-governance-workbench__eyebrow">当前阶段</p>
+                   <p className="ai-governance-workbench__eyebrow">当前阶段 {activeSection ? String(fixedSections.indexOf(activeSection) + 1).padStart(2, "0") : ""}</p>
                     <div className="ai-governance-workbench__title-row">
                       <CardTitle>{activeSection?.title ?? "暂无固定注入"}</CardTitle>
                       {activeSection && (
@@ -297,10 +302,10 @@ export default function GovernancePipelineTab() {
                         </div>
                       )}
                     </div>
-                    <CardDescription>预览开关只影响本轮；覆盖保存到当前 Bot 与群</CardDescription>
+                    <CardDescription>{temporaryPersona ? "本轮临时调整；长期配置请前往群聊人格" : "预览开关只影响本轮；覆盖保存到当前 Bot 与群"}</CardDescription>
                   </div>
                  </CardHeader>
-                <CardContent>{activeSection ? (
+                <CardContent className="ai-governance-workbench__editor-content">{activeSection ? (
                 <PromptSection
                   section={activeSection}
                   included={included.has(activeSection.id)}
@@ -311,7 +316,8 @@ export default function GovernancePipelineTab() {
                     setDirty(true);
                     setDrafts((current) => ({ ...current, [activeSection.id]: draft }));
                   }}
-                  onSave={() => overrideMut.mutate({ id: activeSection.id, override: drafts[activeSection.id] ?? { mode: "replace", content: activeSection.content } })}
+                  onSave={temporaryPersona ? undefined : () => overrideMut.mutate({ id: activeSection.id, override: drafts[activeSection.id] ?? { mode: "replace", content: activeSection.content } })}
+                  personaHref={temporaryPersona ? personaHref : undefined}
                   onToggle={() => setIncluded((current) => { const next = new Set(current); if (next.has(activeSection.id)) next.delete(activeSection.id); else next.add(activeSection.id); return next; })}
                   dynamic={false}
                   scopeLabel={scope ? `Bot ${scope.botId} · 群 ${scope.groupId ?? "未选择"}` : "未选择范围"}

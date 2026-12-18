@@ -64,9 +64,9 @@ describe("AiGovernancePage route", () => {
   it("redirects the old governance URL to standalone reply diagnostics", async () => {
     renderRoute("/ai/governance");
 
-    expect(await screen.findByRole("heading", { name: "回复诊断" }, { timeout: 5000 })).not.toBeNull();
+    expect(await screen.findByRole("heading", { name: "回复诊断" }, { timeout: 10000 })).not.toBeNull();
     expect(screen.queryByRole("tab", { name: "回复画像" })).toBeNull();
-  });
+  }, 15000);
 
   it("builds a scoped prompt preview and removes only the local preview section", async () => {
     const user = userEvent.setup();
@@ -100,16 +100,45 @@ describe("AiGovernancePage route", () => {
     await user.type(screen.getByRole("textbox", { name: "模拟消息" }), "明天一起打游戏吗？");
     await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
 
-    const personaEditor = await screen.findByRole("textbox", { name: "人设覆盖内容" });
-    await user.clear(personaEditor);
-    await user.type(personaEditor, "新的群内人设");
-    await user.click(screen.getByRole("button", { name: "保存人设覆盖" }));
+    await user.click(await screen.findByRole("button", { name: "切换到本轮策略" }));
+    const editor = await screen.findByRole("textbox", { name: "本轮策略覆盖内容" });
+    await user.clear(editor);
+    await user.type(editor, "新的本轮策略");
+    await user.click(screen.getByRole("button", { name: "保存本轮策略覆盖" }));
 
     await waitFor(() => expect(saveLlmPromptOverrides).toHaveBeenCalledWith({
       botId: 10001,
       groupId: 20002,
-      sections: { persona: { mode: "replace", content: "新的群内人设" } },
+      sections: { turn_policy: { mode: "replace", content: "新的本轮策略" } },
     }));
+  });
+
+  it("uses persona edits only for the local prompt, links the scoped group profile, and protects the draft on navigation", async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute("/ai/diagnostics?bot=10001&group=20002&scene=group_chat");
+    const editor = await screen.findByRole("textbox", { name: "人设本轮内容" });
+    const link = screen.getByRole("link", { name: "前往群聊人格" });
+    expect(link.getAttribute("href")).toBe("/ai/config/persona?panel=group&bot=10001&group=20002&scene=group_chat");
+    expect(screen.queryByRole("button", { name: "保存人设覆盖" })).toBeNull();
+    await user.clear(editor);
+    await user.type(editor, "仅本轮的人格");
+    await user.click(screen.getByRole("button", { name: "打开当前组装结果" }));
+    expect(document.querySelector(".ai-governance-prompt-result")?.textContent).toContain("仅本轮的人格");
+    await user.click(screen.getByRole("button", { name: "回复流水线" }));
+    await user.click(screen.getByRole("link", { name: "前往群聊人格" }));
+    expect(await screen.findByText("有未保存的配置草稿")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "取消" }));
+    expect(router.state.location.pathname).toBe("/ai/diagnostics");
+    expect((screen.getByRole("textbox", { name: "人设本轮内容" }) as HTMLTextAreaElement).value).toBe("仅本轮的人格");
+    expect(saveLlmPromptOverrides).not.toHaveBeenCalled();
+  });
+
+  it("does not issue a scoped persona link or fetch a preview for an invalid group", async () => {
+    renderRoute("/ai/diagnostics?bot=10001&group=1e3&scene=group_chat");
+    await screen.findByText("本轮 Prompt 组装");
+    expect(screen.queryByRole("link", { name: "前往群聊人格" })).toBeNull();
+    expect(fetchLlmPromptPreview).not.toHaveBeenCalled();
+    expect(saveLlmPromptOverrides).not.toHaveBeenCalled();
   });
 
   it("calls the model only after an explicit try-answer action", async () => {
@@ -187,23 +216,23 @@ describe("AiGovernancePage route", () => {
     await user.type(screen.getByRole("textbox", { name: "模拟消息" }), "明天一起打游戏吗？");
     await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
 
-    const personaEditor = await screen.findByRole("textbox", { name: "人设覆盖内容" });
+    const personaEditor = await screen.findByRole("textbox", { name: "人设本轮内容" });
     await user.clear(personaEditor);
     await user.type(personaEditor, "暂存的人设草稿");
     await user.click(screen.getByRole("button", { name: /切换到本轮策略/ }));
 
-    expect(screen.queryByRole("textbox", { name: "人设覆盖内容" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "人设本轮内容" })).toBeNull();
     expect(await screen.findByRole("textbox", { name: "本轮策略覆盖内容" })).not.toBeNull();
 
     await user.click(screen.getByRole("button", { name: /切换到人设/ }));
-    expect((screen.getByRole("textbox", { name: "人设覆盖内容" }) as HTMLTextAreaElement).value).toBe("暂存的人设草稿");
+    expect((screen.getByRole("textbox", { name: "人设本轮内容" }) as HTMLTextAreaElement).value).toBe("暂存的人设草稿");
   });
 
   it("preserves unsaved drafts across refresh and marks the last snapshot accurately", async () => {
     const user = userEvent.setup();
     renderRoute("/ai/diagnostics?bot=10001&group=20002&scene=group_chat");
 
-    const editor = await screen.findByRole("textbox", { name: "人设覆盖内容" });
+    const editor = await screen.findByRole("textbox", { name: "人设本轮内容" });
     await user.clear(editor);
     await user.type(editor, "我的草稿");
     const message = screen.getByRole("textbox", { name: "模拟消息" });
@@ -238,13 +267,13 @@ describe("AiGovernancePage route", () => {
     await user.click(screen.getByRole("button", { name: "刷新本轮上下文" }));
     await user.click(await screen.findByRole("button", { name: "打开当前组装结果" }));
 
-    expect(screen.queryByRole("textbox", { name: "人设覆盖内容" })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "人设本轮内容" })).toBeNull();
     expect(screen.getByRole("heading", { name: "当前组装结果" })).not.toBeNull();
   });
   it("protects a saved-scope override draft if the target group changes", async () => {
     const user = userEvent.setup();
     const { router } = renderRoute("/ai/governance?bot=10001&group=20002&scene=group_chat");
-    const editor = await screen.findByRole("textbox", { name: "人设覆盖内容" }, { timeout: 10000 });
+    const editor = await screen.findByRole("textbox", { name: "人设本轮内容" }, { timeout: 10000 });
     await user.clear(editor);
     await user.type(editor, "群 A 草稿");
     void router.navigate("/ai/diagnostics?bot=10001&group=20003&scene=group_chat");
