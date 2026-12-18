@@ -893,31 +893,29 @@ export default function UpdatePage() {
     }
   }
 
-  function formatTargetStatus(data: WebuiAutoUpdateStatusData | undefined, kind: "webui" | "bot" | "plugins"): string {
+  function formatTargetStatus(data: WebuiAutoUpdateStatusData | undefined, kind: "webui" | "bot" | "plugins") {
     const t = data?.[kind];
-    if (!t || (!t.last_check_at && !t.last_check_result)) return "";
+    if (!t || (!t.last_check_at && !t.last_check_result)) return null;
     const at = formatCheckedAt(t.last_check_at ?? undefined);
     const result = String(t.last_check_result || "").trim();
-    const label =
-      result === "partial" ? "部分更新成功" : result === "applied"
-        ? "已更新"
-        : result === "up_to_date"
-          ? "已是最新"
-          : result === "failed"
-            ? "失败"
-            : result === "skipped"
-              ? t.skip_reason
-                ? `已跳过（${
-                    t.skip_reason === "notify_only"
-                      ? "仅检查"
-                      : t.skip_reason === "locked_or_policy"
-                        ? "已锁定或不符合策略"
-                        : t.skip_reason
-                  }）`
-                : "已跳过"
-              : result || "—";
-    if (at === "—") return label;
-    return `${label} · ${at}`;
+    const status = result === "partial" ? { label: "部分成功", tone: "warn" as const }
+      : result === "applied" ? { label: "已更新", tone: "success" as const }
+      : result === "up_to_date" ? { label: "已是最新", tone: "success" as const }
+      : result === "failed" ? { label: "失败", tone: "danger" as const }
+      : result === "skipped" ? { label: "已跳过", tone: "muted" as const }
+      : { label: result || "结果未确认", tone: "muted" as const };
+    const reason = result === "skipped" && t.skip_reason
+      ? t.skip_reason === "notify_only" ? "仅检查"
+        : t.skip_reason === "locked_or_policy" ? "已锁定或不符合策略"
+        : t.skip_reason
+      : "";
+    return (
+      <div className="update-page__auto-last-result">
+        <Badge variant={status.tone} size="compact">{status.label}</Badge>
+        {reason ? <span className="muted text-xs">{reason}</span> : null}
+        {at !== "—" ? <time className="muted text-xs">{at}</time> : null}
+      </div>
+    );
   }
 
   function formatAutoStatus(data: WebuiAutoUpdateStatusData | undefined): string {
@@ -1433,16 +1431,17 @@ export default function UpdatePage() {
           <CardContent className={UPDATE_PANEL_BD}>
             <div className="update-page__auto" id="console-update-webui-auto">
               {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置；重新加载后再修改" : "正在读取自动更新设置…"}</p> : null}
+              <div className="update-page__auto-settings">
               <section className="update-page__auto-section" aria-labelledby="update-auto-targets">
                 <ConfigSectionHeading id="update-auto-targets" title="更新项目"
-                  description="仅开启的项目会自动更新"
+                  description="选择需要自动更新的项目"
                   trailing={autoReady ? <span className="muted text-xs">{autoTargets.length ? `已开启 ${autoTargets.length} / 3 项` : "全部关闭"}</span> : null} />
                 <div className="update-page__auto-toggles">
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">控制台 WebUI</div>
                     <p className="update-page__auto-desc muted">更新控制台资源，不重启 Bot</p>
-                    {targetStatus.webui ? <p className="muted update-page__auto-status">{targetStatus.webui}</p> : null}
+                    {targetStatus.webui}
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.webui_enabled}
@@ -1463,7 +1462,7 @@ export default function UpdatePage() {
                         : "正式版更新：仅无本地改动的正式版安装可自动更新并重启"}
                       {autoQ.data?.bot?.auto_apply_eligible === false ? "；本机不会自动应用" : ""}
                     </p>
-                    {targetStatus.bot ? <p className="muted update-page__auto-status">{targetStatus.bot}</p> : null}
+                    {targetStatus.bot}
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.bot_enabled}
@@ -1479,7 +1478,7 @@ export default function UpdatePage() {
                     <p className="update-page__auto-desc muted">
                       更新已安装的官方扩展和社区插件，完成后可能重启 Bot
                     </p>
-                    {targetStatus.plugins ? <p className="muted update-page__auto-status">{targetStatus.plugins}</p> : null}
+                    {targetStatus.plugins}
                   </div>
                   <ConsoleSwitch
                     checked={autoDraft.plugins_enabled}
@@ -1495,30 +1494,35 @@ export default function UpdatePage() {
                 <ConfigSectionHeading
                   id="update-auto-plugin-policy"
                   title="插件版本策略"
-                  description="仅对已开启自动更新的已安装插件生效"
+                  description="适用于已开启自动更新的插件"
                 />
-                <div className="update-page__auto-grid">
-                  <div className="update-page__auto-field">
-                    <span className="update-page__auto-field-label">更新策略</span>
-                    <Select
-                      value={autoDraft.plugin_policy}
-                      disabled={!autoReady || autoBusy || busy || !autoDraft.plugins_enabled}
-                      onValueChange={(value) => {
-                        const policy = value === "patch" || value === "notify" ? value : "compatible";
-                        void saveAutoUpdate({ plugin_policy: policy });
-                      }}
-                    >
-                      <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-full")} aria-label="插件自动更新策略">
-                        <SelectValue placeholder="选择策略" />
-                      </SelectTrigger>
-                      <SelectContent align="start">
-                        <SelectItem value="compatible">更新至最新兼容版本</SelectItem>
-                        <SelectItem value="patch">仅更新同一主次版本的补丁</SelectItem>
-                        <SelectItem value="notify">仅检查，不自动更新</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
+                <fieldset
+                  className="update-page__auto-policy"
+                  aria-label="插件自动更新策略"
+                  disabled={!autoReady || autoBusy || busy || !autoDraft.plugins_enabled}
+                >
+                  {([
+                    { value: "compatible", label: "兼容更新", description: "更新至最新兼容版本" },
+                    { value: "patch", label: "仅补丁", description: "只更新同一主次版本的补丁" },
+                    { value: "notify", label: "仅检查", description: "检查新版本，不自动更新" },
+                  ] as const).map(({ value, label, description }) => (
+                    <label key={value} className="update-page__auto-policy-option">
+                      <input
+                        type="radio"
+                        name="plugin-auto-update-policy"
+                        value={value}
+                        checked={autoDraft.plugin_policy === value}
+                        onChange={() => void saveAutoUpdate({ plugin_policy: value })}
+                        aria-label={label}
+                        aria-describedby={`plugin-auto-policy-${value}`}
+                      />
+                      <span className="min-w-0">
+                        <strong className="block text-sm font-medium">{label}</strong>
+                        <span id={`plugin-auto-policy-${value}`} className="muted block text-xs">{description}</span>
+                      </span>
+                    </label>
+                  ))}
+                </fieldset>
                 <div className="update-page__auto-toggles">
                   <div className="update-page__auto-row">
                     <div className="update-page__auto-copy min-w-0">
@@ -1536,7 +1540,7 @@ export default function UpdatePage() {
                   <div className="update-page__auto-row">
                     <div className="update-page__auto-copy min-w-0">
                       <div className="update-page__auto-title">社区插件更新前自动备份</div>
-                      <p className="update-page__auto-desc muted">切换或更新前备份插件目录，失败时自动恢复</p>
+                      <p className="update-page__auto-desc muted">更新前备份插件目录，失败时自动恢复</p>
                     </div>
                     <ConsoleSwitch
                       checked={autoDraft.backup}
@@ -1548,7 +1552,6 @@ export default function UpdatePage() {
                   </div>
                 </div>
               </section>
-              <div className="update-page__auto-settings">
                 <section className="update-page__auto-section" aria-labelledby="update-auto-schedule">
                   <ConfigSectionHeading id="update-auto-schedule" title="执行时间" description="所有已开启的项目共用此日程" />
               <div className="update-page__auto-grid">

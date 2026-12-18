@@ -1303,11 +1303,11 @@
   font-size: 12px;
 }
 
-/* 自动更新：项目、日程、通知分组。 */
+/* 自动更新：项目/策略、日程/通知两列；窄屏保持同一阅读顺序。 */
 .update-page__auto-section {
   min-width: 0;
   padding: 12px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--foundation-panel-edge);
   border-radius: var(--radius-control, 8px);
 }
 .update-page__auto-section > header {
@@ -1323,20 +1323,89 @@
 .update-page__auto-settings {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-  gap: 10px;
+  align-items: stretch;
+  gap: 12px;
 }
 .update-page__auto-settings .update-page__auto-grid:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
 .update-page__auto-settings .update-page__auto-row {
   align-items: center;
+  border-color: var(--surface-divider);
+}
+.update-page__auto-settings .update-page__auto-row > :last-child {
+  flex-shrink: 0;
+}
+.update-page__auto-last-result {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+/* Native radio selection retains keyboard/disabled semantics without a popover. */
+.update-page__auto-policy {
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+  border: 0;
+  padding: 0;
+  margin: 0 0 8px;
+}
+.update-page__auto-policy-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  padding: 8px 10px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control, 8px);
+}
+.update-page__auto-policy-option:has(input:checked) {
+  border-color: var(--foundation-panel-edge);
+  background: var(--surface-active);
+}
+.update-page__auto-policy-option input {
+  flex: none;
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+.update-page__auto-policy:disabled {
+  opacity: .65;
+}
+.update-page__auto-policy:disabled .update-page__auto-policy-option {
+  cursor: not-allowed;
+}
+.update-page__auto-settings .update-page__auto-grid [role="combobox"] {
+  max-width: none;
+  min-width: 0;
+}
+/* Notification account label and selector need a full row even on 320px. */
+.update-page__auto-settings .chrome-tools__field {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+.update-page__auto-settings .update-page__auto-cron > input {
+  min-width: 0;
+}
+@media (min-width: 1000px) and (min-height: 540px) {
+  .update-page__auto-status-row {
+    position: sticky;
+    bottom: 0;
+    z-index: 1;
+    background: var(--surface-elevated);
+    padding-bottom: 4px;
+    border-radius: var(--radius-control, 8px);
+  }
 }
 .update-page__auto-status-row {
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--surface-divider);
   padding-top: 10px;
 }
-@media (max-width: 760px) {
+@media (max-width: 1000px) {
   .update-page__auto-settings { grid-template-columns: minmax(0, 1fr); }
   .update-page__auto-settings .update-page__auto-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
