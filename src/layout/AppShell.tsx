@@ -105,10 +105,10 @@ function WorkspaceSwitch({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        <DropdownMenuItem asChild><Link to={regularHref} aria-current={!aiActive ? "location" : undefined}
-          onClick={(event) => preventCurrentWorkspaceNavigation(event, !aiActive)}><LayoutGrid size={16} aria-hidden /> 常规</Link></DropdownMenuItem>
-        <DropdownMenuItem asChild><Link to={aiHref} aria-current={aiActive ? "location" : undefined}
-          onClick={(event) => preventCurrentWorkspaceNavigation(event, aiActive)}><Brain size={16} aria-hidden /> AI 工作区</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild className="gap-[8px]"><Link to={regularHref} aria-current={!aiActive ? "location" : undefined}
+          onClick={(event) => preventCurrentWorkspaceNavigation(event, !aiActive)}><LayoutGrid size={16} aria-hidden /> <span>常规</span></Link></DropdownMenuItem>
+        <DropdownMenuItem asChild className="gap-[8px]"><Link to={aiHref} aria-current={aiActive ? "location" : undefined}
+          onClick={(event) => preventCurrentWorkspaceNavigation(event, aiActive)}><Brain size={16} aria-hidden /> <span>AI 工作区</span></Link></DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
