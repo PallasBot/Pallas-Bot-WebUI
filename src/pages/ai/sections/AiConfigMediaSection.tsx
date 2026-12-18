@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import "@/styles/console/ai-hub.css";
 import {
-  AlignHorizontalSpaceAround,
+  Link2,
   ArrowRight,
   Download,
   ChevronDown,
@@ -1426,142 +1426,32 @@ export default function AiConfigMediaSection() {
           </PluginConfigFormSection>
 
           <PluginConfigFormSection
-            id="media-callback-runtime"
-            title="回调（AI → Bot）"
-            subtitle="媒体完成后回调 Bot，端口需与 Bot 一致（默认 8088）"
-            bodyClassName="!grid-cols-1 gap-3"
-          >
-            {(() => {
-              const cb = runtimeQ.data?.callback;
-              const probeStatus = cb?.probe?.ok;
-              const aligned = cb?.aligned === true;
-              const hasCallback = cb != null;
-              const target =
-                cb?.host && cb.port != null
-                  ? `${cb.host}:${cb.port}`
-                  : "未配置";
-              const expected =
-                cb?.expected_host && cb.expected_port != null
-                  ? `${cb.expected_host}:${cb.expected_port}`
-                  : "—";
-              return (
-                <>
-                  <div className="space-y-1.5">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      {cb?.aligned === false ? <Badge variant="warn" size="compact">地址未对齐</Badge>
-                        : <span className="text-xs text-muted-foreground">{aligned ? "地址已对齐" : "对齐状态未知"}</span>}
-                      {probeStatus === false ? <Badge variant="danger" size="compact">回调探活失败</Badge>
-                        : <span className="text-xs text-muted-foreground">{probeStatus === true ? "回调探活可达" : "探活状态未知"}</span>}
-                    </div>
-                    {hasCallback ? (
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                        <span>当前 {target}</span><span>期望 {expected}</span>
-                      </div>
-                    ) : null}
-                  </div>
-                  {cb?.error || cb?.probe?.error ? (
-                    <p className="text-xs text-muted-foreground">
-                      {cb.error || cb.probe?.error}
-                    </p>
-                  ) : null}
-                  <div className="flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      icon={AlignHorizontalSpaceAround}
-                      disabled={busy || !cb?.can_edit || aligned}
-                      title={aligned ? "已与 Bot 监听端口一致" : "写入 Bot 监听地址并重启 media"}
-                      onClick={() => { void callbackMut.mutateAsync({ align: true }); }}
-                    >
-                      一键对齐
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      icon={Settings}
-                      iconMotion="settings"
-                      disabled={busy || !cb?.can_edit}
-                      onClick={() => setCallbackAdvancedOpen((v) => !v)}
-                    >
-                      {callbackAdvancedOpen ? "收起高级" : "高级"}
-                    </Button>
-                  </div>
-                  {callbackAdvancedOpen ? (
-                    <div className="space-y-3 rounded-[var(--radius-control,8px)] border p-3">
-                      <p className="text-[11px] leading-snug text-muted-foreground">
-                        Docker / 跨机时把 Host 改成 Bot 容器名或可达地址；保存后会重启 media worker
-                      </p>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <AiConfigField label="CALLBACK_HOST" description="AI 回调 Bot 的主机名">
-                          <Input
-                            value={callbackHost}
-                            disabled={!cb?.can_edit}
-                            onChange={(e) => setCallbackHost(e.target.value)}
-                            placeholder="127.0.0.1"
-                          />
-                        </AiConfigField>
-                        <AiConfigField label="CALLBACK_PORT" description="须等于 Bot 监听端口">
-                          <Input
-                            type="number"
-                            value={callbackPort}
-                            disabled={!cb?.can_edit}
-                            onChange={(e) => setCallbackPort(e.target.value)}
-                            placeholder="8088"
-                          />
-                        </AiConfigField>
-                      </div>
-                      <Button
-                        size="sm"
-                        icon={Save}
-                        disabled={busy || !cb?.can_edit}
-                        onClick={() => {
-                          const portNum = Number(callbackPort);
-                          if (!callbackHost.trim() || !Number.isFinite(portNum) || portNum < 1 || portNum > 65535) {
-                            notifyErr("请填写合法的 Host 与端口");
-                            return;
-                          }
-                          void callbackMut.mutateAsync({
-                            host: callbackHost.trim(),
-                            port: portNum,
-                          });
-                        }}
-                      >
-                        保存并重启 media
-                      </Button>
-                    </div>
-                  ) : null}
-                  {!hasCallback ? null : !cb?.can_edit ? (
-                    <p className="text-xs text-muted-foreground">
-                      当前无法在此改回调（无本地 Runtime 时请改 compose / 远端 .env）
-                    </p>
-                  ) : null}
-                </>
-              );
-            })()}
-          </PluginConfigFormSection>
-
-          <PluginConfigFormSection
+            key={location.hash === "#media-callback-runtime" || location.hash === "#media-connect-runtime" ? location.hash : "media-connection"}
             id="media-connect-runtime"
             title="连接"
             subtitle={
               localInstallUi
-                ? "配置并测试 Bot 与媒体推理服务的连接"
-                : "配置并测试 Bot 与媒体推理服务的连接（Docker 环境通常为 http://pallasbot-ai:9099）"
+                ? "配置与检查 Bot 和媒体服务双向连接"
+                : "配置双向连接（Docker 服务地址通常为 http://pallasbot-ai:9099）"
             }
             bodyClassName="!grid-cols-1 gap-3"
           >
+            <h5 className="text-sm font-semibold">服务（Bot → AI）</h5>
             <div className="grid gap-3 sm:grid-cols-2">
-              <AiConfigField label="服务地址" description="例如 http://127.0.0.1:9099">
-                <Input value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
+              <AiConfigField label="服务地址" htmlFor="media-service-url" description="例如 http://127.0.0.1:9099">
+                <Input id="media-service-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
               </AiConfigField>
-              <AiConfigField label="超时（秒）" description="请求超时上限">
-                <Input type="number" value={timeoutSec} onChange={(e) => setTimeoutSec(e.target.value)} />
+              <AiConfigField label="超时（秒）" htmlFor="media-service-timeout" description="请求超时上限">
+                <Input id="media-service-timeout" type="number" value={timeoutSec} onChange={(e) => setTimeoutSec(e.target.value)} />
               </AiConfigField>
               <AiConfigField
                 label="Bearer Token"
+                htmlFor="media-service-token"
                 description="须与 AI 侧 PALLAS_AI_API_TOKEN 一致"
                 className="md:col-span-2"
               >
                 <Input
+                  id="media-service-token"
                   type="password"
                   autoComplete="off"
                   value={bearerToken}
@@ -1585,6 +1475,119 @@ export default function AiConfigMediaSection() {
                   })()}>补齐密钥</Button>
               ) : null}
             </div>
+            <section id="media-callback-runtime" aria-labelledby="media-callback-heading" className="min-w-0 space-y-3 border-t pt-3">
+              <h5 id="media-callback-heading" className="text-sm font-semibold">回调（AI → Bot）</h5>
+              {(() => {
+                const cb = runtimeQ.data?.callback;
+                const probeStatus = cb?.probe?.ok;
+                const aligned = cb?.aligned === true;
+                const hasCallback = cb != null;
+                const target =
+                  cb?.host && cb.port != null
+                    ? `${cb.host}:${cb.port}`
+                    : "未配置";
+                const expected =
+                  cb?.expected_host && cb.expected_port != null
+                    ? `${cb.expected_host}:${cb.expected_port}`
+                    : "—";
+                return (
+                  <>
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        {cb?.aligned === false ? <Badge variant="warn" size="compact">地址未对齐</Badge>
+                          : <span className="text-xs text-muted-foreground">{aligned ? "地址已对齐" : "对齐状态未知"}</span>}
+                        {probeStatus === false ? <Badge variant="danger" size="compact">回调探活失败</Badge>
+                          : <span className="text-xs text-muted-foreground">{probeStatus === true ? "回调探活可达" : "探活状态未知"}</span>}
+                      </div>
+                      {hasCallback ? (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                          {aligned && target === expected ? <span>地址 {target}</span> : <><span>当前 {target}</span><span>期望 {expected}</span></>}
+                        </div>
+                      ) : null}
+                    </div>
+                    {cb?.error || cb?.probe?.error ? (
+                      <p className="text-xs text-muted-foreground">
+                        {cb.error || cb.probe?.error}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        size="sm"
+                        icon={Link2}
+                        disabled={busy || !cb?.can_edit || aligned}
+                        title={aligned ? "已与 Bot 监听端口一致" : "写入 Bot 监听地址并重启 media"}
+                        onClick={() => { void callbackMut.mutateAsync({ align: true }); }}
+                      >
+                        一键对齐
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        icon={Settings}
+                        iconMotion="settings"
+                        disabled={busy || !cb?.can_edit}
+                        aria-expanded={callbackAdvancedOpen}
+                        aria-controls="media-callback-advanced"
+                        onClick={() => setCallbackAdvancedOpen((v) => !v)}
+                      >
+                        {callbackAdvancedOpen ? "收起高级" : "高级"}
+                      </Button>
+                    </div>
+                    {callbackAdvancedOpen ? (
+                      <div id="media-callback-advanced" className="space-y-3 rounded-[var(--radius-control,8px)] border p-3">
+                        <p className="text-[11px] leading-snug text-muted-foreground">
+                          Docker / 跨机时把 Host 改成 Bot 容器名或可达地址；保存后会重启 media worker
+                        </p>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <AiConfigField label="CALLBACK_HOST" htmlFor="media-callback-host" description="AI 回调 Bot 的主机名">
+                            <Input
+                              id="media-callback-host"
+                              value={callbackHost}
+                              disabled={!cb?.can_edit}
+                              onChange={(e) => setCallbackHost(e.target.value)}
+                              placeholder="127.0.0.1"
+                            />
+                          </AiConfigField>
+                          <AiConfigField label="CALLBACK_PORT" htmlFor="media-callback-port" description="须等于 Bot 监听端口">
+                            <Input
+                              id="media-callback-port"
+                              type="number"
+                              value={callbackPort}
+                              disabled={!cb?.can_edit}
+                              onChange={(e) => setCallbackPort(e.target.value)}
+                              placeholder="8088"
+                            />
+                          </AiConfigField>
+                        </div>
+                        <Button
+                          size="sm"
+                          icon={Save}
+                          disabled={busy || !cb?.can_edit}
+                          onClick={() => {
+                            const portNum = Number(callbackPort);
+                            if (!callbackHost.trim() || !Number.isFinite(portNum) || portNum < 1 || portNum > 65535) {
+                              notifyErr("请填写合法的 Host 与端口");
+                              return;
+                            }
+                            void callbackMut.mutateAsync({
+                              host: callbackHost.trim(),
+                              port: portNum,
+                            });
+                          }}
+                        >
+                          保存并重启 media
+                        </Button>
+                      </div>
+                    ) : null}
+                    {!hasCallback ? null : !cb?.can_edit ? (
+                      <p className="text-xs text-muted-foreground">
+                        当前无法在此改回调（无本地 Runtime 时请改 compose / 远端 .env）
+                      </p>
+                    ) : null}
+                  </>
+                );
+              })()}
+            </section>
           </PluginConfigFormSection>
         </div>
       </StateBlock>

@@ -14,6 +14,9 @@ const api = vi.hoisted(() => ({
   config: vi.fn(),
   installStatus: vi.fn(),
   runtime: vi.fn(),
+  callback: vi.fn(),
+  saveConfig: vi.fn(),
+  testConnection: vi.fn(),
   installActive: vi.fn(),
   installSnapshot: vi.fn(),
   installLatest: vi.fn(),
@@ -32,6 +35,9 @@ vi.mock("@/api/console", async (importOriginal) => ({
   fetchAiExtensionConfig: api.config,
   fetchAiInstallStatus: api.installStatus,
   fetchAiRuntimeStatus: api.runtime,
+  putAiRuntimeCallback: api.callback,
+  putAiExtensionConfig: api.saveConfig,
+  postAiExtensionTest: api.testConnection,
   fetchMediaAssetsDownloadActive: api.mediaDownloadActive,
   postAiInstall: api.install,
   previewAiInstall: api.plan,
@@ -73,6 +79,9 @@ beforeEach(() => {
   api.config.mockResolvedValue({ base_url: "", api_prefix: "/api", timeout_sec: 30 });
   api.installStatus.mockResolvedValue({ can_clone: true, can_bootstrap: false, can_update: false });
   api.runtime.mockResolvedValue({ running: false, can_manage: true, health: { ok: true } });
+  api.callback.mockResolvedValue({ ok: true });
+  api.saveConfig.mockResolvedValue({});
+  api.testConnection.mockResolvedValue({ ok: true });
   api.installActive.mockResolvedValue(null);
   api.installLatest.mockResolvedValue(null);
   api.installSnapshot.mockResolvedValue({ job_id: "ai-install-job", phase: "running", progress_percent: 12, updated_at: 1700000000 });
@@ -254,4 +263,37 @@ it("does not confirm a Redis-blocked installation", async () => {
   expect(await screen.findByText("需要外部 Redis；当前平台无可信软件包；配置外部 Redis")).toBeTruthy();
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(api.install).not.toHaveBeenCalled();
+});
+
+it("groups both connection directions while preserving callback deep links and independent actions", async () => {
+  api.config.mockResolvedValue({ base_url: "http://127.0.0.1:9099", api_prefix: "/api", timeout_sec: 8 });
+  api.runtime.mockResolvedValue({
+    running: true, can_manage: true, health: { ok: true },
+    callback: { host: "127.0.0.1", port: 8088, expected_host: "127.0.0.1", expected_port: 7969, aligned: false, can_edit: true, probe: { ok: false } },
+  });
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path: "*", element: <DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={() => undefined}><AiConfigMediaSection /></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries: ["/media?panel=service#media-callback-runtime"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router} /></QueryClientProvider>);
+  const callback = await screen.findByRole("region", { name: "回调（AI → Bot）" });
+  const connection = document.getElementById("media-connect-runtime")!;
+  expect(connection.contains(callback)).toBe(true);
+  expect(callback.id).toBe("media-callback-runtime");
+  expect(callback.classList.contains("plugin-config-group-card")).toBe(false);
+  expect((within(connection).getByLabelText("服务地址") as HTMLInputElement).value).toBe("http://127.0.0.1:9099");
+  expect(within(callback).getByText("地址未对齐")).toBeTruthy();
+  expect(within(callback).getByText("回调探活失败")).toBeTruthy();
+  expect(within(callback).queryByLabelText("CALLBACK_HOST")).toBeNull();
+  expect(api.callback).not.toHaveBeenCalled();
+  await user.click(within(connection).getByRole("button", { name: "测试连通" }));
+  await waitFor(() => expect(api.testConnection).toHaveBeenCalledTimes(1));
+  expect(api.callback).not.toHaveBeenCalled();
+  await user.click(within(callback).getByRole("button", { name: "高级" }));
+  expect((within(callback).getByLabelText("CALLBACK_HOST") as HTMLInputElement).value).toBe("127.0.0.1");
+  const port = within(callback).getByLabelText("CALLBACK_PORT");
+  await user.clear(port);
+  await user.type(port, "7969");
+  await user.click(within(callback).getByRole("button", { name: "保存并重启 media" }));
+  await waitFor(() => expect(api.callback).toHaveBeenCalledWith({ host: "127.0.0.1", port: 7969, restart_media: true }));
+  expect(api.saveConfig).not.toHaveBeenCalled();
 });
