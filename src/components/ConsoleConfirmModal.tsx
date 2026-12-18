@@ -17,6 +17,7 @@ type Props = {
   busy?: boolean;
   error?: string;
   warnings?: string[];
+  details?: string[];
   confirmLabel?: string;
   busyLabel?: string;
   hideConfirmIcon?: boolean;
@@ -35,6 +36,7 @@ export default function ConsoleConfirmModal({
   busy = false,
   error,
   warnings,
+  details,
   confirmLabel,
   busyLabel,
   hideConfirmIcon = false,
@@ -58,8 +60,9 @@ export default function ConsoleConfirmModal({
           <AlertDialogDescription asChild>
             <div className="space-y-2">
               <p>{subtitle}</p>
+              {details?.length ? <ul className="divide-y rounded-md border text-foreground">{details.map((detail, index) => <li key={index} className="px-3 py-2 [overflow-wrap:anywhere]">{detail}</li>)}</ul> : null}
               {warnings?.map((warning, index) => (
-                <p key={index} className="alert alert--warn m-0">{warning}</p>
+                <p key={index} className="alert alert--warn m-0 [overflow-wrap:anywhere]">{warning}</p>
               ))}
             </div>
           </AlertDialogDescription>
