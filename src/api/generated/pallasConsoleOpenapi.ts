@@ -4971,6 +4971,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/ai-extension/redis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ai Extension Redis */
+        get: operations["_ai_extension_redis_pallas_api_ai_extension_redis_get"];
+        /** Ai Extension Redis Put */
+        put: operations["_ai_extension_redis_put_pallas_api_ai_extension_redis_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/ai-extension/redis/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Extension Redis Test */
+        post: operations["_ai_extension_redis_test_pallas_api_ai_extension_redis_test_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/ai-extension/install/status": {
         parameters: {
             query?: never;
@@ -6996,6 +7031,11 @@ export interface components {
             reason_code: string;
             /** Package Version */
             package_version?: string | null;
+            /**
+             * Conflict Sources
+             * @default []
+             */
+            conflict_sources: ("ai_file" | "environment" | "managed")[];
         };
         /** MediaTaskListData */
         MediaTaskListData: {
@@ -7677,6 +7717,69 @@ export interface components {
             repository_url: string | null;
         } & {
             [key: string]: unknown;
+        };
+        /** RedisEndpoint */
+        RedisEndpoint: {
+            /**
+             * Scheme
+             * @enum {string}
+             */
+            scheme: "redis" | "rediss" | "unix";
+            /** Host */
+            host?: string | null;
+            /** Port */
+            port?: number | null;
+            /** Db */
+            db?: number | null;
+            /**
+             * Has Auth
+             * @default false
+             */
+            has_auth: boolean;
+        };
+        /** RedisProbeResult */
+        RedisProbeResult: {
+            /** Ok */
+            ok: boolean;
+            /** Reason Code */
+            reason_code: string;
+            endpoint?: components["schemas"]["RedisEndpoint"] | null;
+        };
+        /** RedisSettingsSnapshot */
+        RedisSettingsSnapshot: {
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "file" | "environment" | "managed" | "unconfigured" | "remote";
+            /** Reason Code */
+            reason_code: string;
+            /** Conflict Sources */
+            conflict_sources?: string[];
+            /**
+             * Editable
+             * @default false
+             */
+            editable: boolean;
+            /** Readonly Reason */
+            readonly_reason?: string | null;
+            endpoint?: components["schemas"]["RedisEndpoint"] | null;
+            /**
+             * Revision
+             * @default
+             */
+            revision: string;
+            /** Connection Ok */
+            connection_ok?: boolean | null;
+            /** Consumers Ok */
+            consumers_ok?: boolean | null;
+            /** Running */
+            running?: boolean | null;
+            /**
+             * Restart Required
+             * @default false
+             */
+            restart_required: boolean;
         };
         /**
          * SemanticExamplesSummary
@@ -8364,6 +8467,30 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["PluginGovernanceUpdateData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[RedisProbeResult] */
+        _ApiOkResponse_RedisProbeResult_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["RedisProbeResult"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[RedisSettingsSnapshot] */
+        _ApiOkResponse_RedisSettingsSnapshot_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["RedisSettingsSnapshot"];
             /** Error */
             error?: null;
         };
@@ -10113,6 +10240,25 @@ export interface components {
         _LocalPluginActionBody: {
             /** Plugin Id */
             plugin_id: string;
+        };
+        /** _MediaRedisSaveBody */
+        _MediaRedisSaveBody: {
+            /** Url */
+            url: string;
+            /** Revision */
+            revision: string;
+            /**
+             * Confirmed
+             * @constant
+             */
+            confirmed: true;
+        };
+        /** _MediaRedisTestBody */
+        _MediaRedisTestBody: {
+            /** Url */
+            url?: string | null;
+            /** Revision */
+            revision?: string | null;
         };
         /** _MongoAggregateBody */
         _MongoAggregateBody: {
@@ -23596,6 +23742,116 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_MediaReadinessData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_redis_pallas_api_ai_extension_redis_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_RedisSettingsSnapshot_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_redis_put_pallas_api_ai_extension_redis_put: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_MediaRedisSaveBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_RedisSettingsSnapshot_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_extension_redis_test_pallas_api_ai_extension_redis_test_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_MediaRedisTestBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_RedisProbeResult_"];
                 };
             };
             /** @description Validation Error */
