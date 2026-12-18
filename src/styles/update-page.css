@@ -1382,11 +1382,22 @@
   max-width: none;
   min-width: 0;
 }
-/* Notification account label and selector need a full row even on 320px. */
+/* Notification account shares a row; its trigger shrinks rather than overflowing. */
 .update-page__auto-settings .chrome-tools__field {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+}
+.update-page__auto-settings .chrome-tools__field > button[role="combobox"] {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-width: 360px) {
+  .update-page__auto-settings .chrome-tools__field > label {
+    font-size: 12px;
+  }
 }
 .update-page__auto-settings .update-page__auto-cron > input {
   min-width: 0;
