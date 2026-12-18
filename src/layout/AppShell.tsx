@@ -44,6 +44,7 @@ import {
   getBotRestartSession,
   subscribeBotRestartSession,
 } from "@/state/botRestartSession";
+import { startUiPreferencesSync, stopUiPreferencesSync } from "@/theme/uiPreferencesSync";
 import { readPrefs, subscribeSidebarCollapsed, writeSidebarCollapsed, type WorkspaceSwitchMode } from "@/theme/applyShellTheme";
 import { PALLAS_SHELL_EXTERNAL_LINKS } from "@/utils/pallasExternalLinks";
 import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
@@ -150,6 +151,7 @@ function WorkspaceSwitch({
 
 
 function logout() {
+  stopUiPreferencesSync();
   const root = ((import.meta.env.BASE_URL as string) || "/pallas/").replace(/\/$/, "");
   const form = document.createElement("form");
   form.method = "POST";
@@ -376,6 +378,7 @@ export default function AppShell() {
   const [sidebarPrefs, setSidebarPrefs] = useState(readPrefs);
   const collapsed = sidebarPrefs.sidebarCollapsed;
   useEffect(() => subscribeSidebarCollapsed(() => setSidebarPrefs(readPrefs())), []);
+  useEffect(() => startUiPreferencesSync(), []);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);

@@ -1,0 +1,61 @@
+import { http } from "@/api/http";
+import { PREFS_DEFAULTS, type PrefsSlice } from "@/theme/applyShellTheme";
+import { WALLPAPER_DEFAULTS, type WallpaperStyle } from "@/theme/wallpaperPrefs";
+
+export type WallpaperImageInfo = { revision: string; mime: string; size: number };
+export type UiPreferences = {
+  initialized: boolean;
+  revision: string | null;
+  prefs: PrefsSlice;
+  wallpaper: WallpaperStyle & { image: WallpaperImageInfo | null };
+};
+export type UiPreferencesPatch = { prefs?: Partial<PrefsSlice>; wallpaper?: Partial<WallpaperStyle> };
+type Envelope = { ok: true; data: UiPreferences };
+function unpack(data: Envelope): UiPreferences {
+  const validFields = (obj: unknown, defaults: Record<string, unknown>): boolean =>
+    !!obj && typeof obj === "object" && Object.entries(defaults).every(([key, value]) => {
+      if (key === "image") return true;
+      const field = (obj as Record<string, unknown>)[key];
+      return typeof field === typeof value && (typeof value !== "number" || Number.isFinite(field));
+    });
+  const row = data?.data;
+  if (data?.ok !== true || typeof row?.initialized !== "boolean" ||
+    (row.revision !== null && typeof row.revision !== "string") ||
+    (row.initialized && !row.revision) ||
+    !validFields(row.prefs, PREFS_DEFAULTS) || !validFields(row.wallpaper, WALLPAPER_DEFAULTS) ||
+    (row.wallpaper.image !== null && (!row.wallpaper.image?.revision ||
+      !["image/png", "image/jpeg", "image/webp"].includes(row.wallpaper.image.mime) ||
+      !Number.isFinite(row.wallpaper.image.size) || row.wallpaper.image.size <= 0))) {
+    throw new Error("Bot 偏好响应无效");
+  }
+  return data.data;
+}
+
+export async function fetchUiPreferences(signal?: AbortSignal): Promise<UiPreferences> {
+  const { data } = await http.get<Envelope>("/preferences/ui", { signal });
+  return unpack(data);
+}
+export async function patchUiPreferences(revision: string | null, patch: UiPreferencesPatch, signal?: AbortSignal): Promise<UiPreferences> {
+  const { data } = await http.patch<Envelope>("/preferences/ui", { revision, ...patch }, { signal });
+  return unpack(data);
+}
+export async function uploadUiWallpaper(revision: string | null, file: File, signal?: AbortSignal): Promise<UiPreferences> {
+  const form = new FormData();
+  form.append("revision", revision ?? "");
+  form.append("file", file);
+  const { data } = await http.post<Envelope>("/preferences/wallpaper", form, { signal, timeout: 60_000 });
+  return unpack(data);
+}
+export async function deleteUiWallpaper(revision: string | null, signal?: AbortSignal): Promise<UiPreferences> {
+  const { data } = await http.delete<Envelope>("/preferences/wallpaper", { data: { revision }, signal });
+  return unpack(data);
+}
+export async function fetchUiWallpaperImage(revision: string, signal?: AbortSignal): Promise<Blob> {
+  const { data } = await http.get<Blob>("/preferences/wallpaper/image", {
+    params: { revision }, responseType: "blob", signal, timeout: 60_000,
+  });
+  if (!["image/png", "image/jpeg", "image/webp"].includes(data.type) || !data.size || data.size > 20 * 1024 * 1024) {
+    throw new Error("Bot 返回无效背景图片");
+  }
+  return data;
+}

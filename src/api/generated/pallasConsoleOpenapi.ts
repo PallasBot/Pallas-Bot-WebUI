@@ -73,6 +73,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/preferences/ui": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ui Preferences Get */
+        get: operations["ui_preferences_get_pallas_api_preferences_ui_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Ui Preferences Patch */
+        patch: operations["ui_preferences_patch_pallas_api_preferences_ui_patch"];
+        trace?: never;
+    };
+    "/pallas/api/preferences/wallpaper": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Wallpaper Upload */
+        post: operations["wallpaper_upload_pallas_api_preferences_wallpaper_post"];
+        /** Wallpaper Delete */
+        delete: operations["wallpaper_delete_pallas_api_preferences_wallpaper_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/preferences/wallpaper/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Wallpaper Image */
+        get: operations["wallpaper_image_pallas_api_preferences_wallpaper_image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/acl/rules": {
         parameters: {
             query?: never;
@@ -7934,6 +7987,143 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** UiPatch */
+        UiPatch: {
+            /** Revision */
+            revision: string | null;
+            prefs?: components["schemas"]["UiPrefs"] | null;
+            wallpaper?: components["schemas"]["WallpaperPrefs"] | null;
+        };
+        /** UiPrefs */
+        UiPrefs: {
+            /**
+             * Theme
+             * @default system
+             * @enum {string}
+             */
+            theme: "dark" | "light" | "system";
+            /**
+             * Controlradius
+             * @default 10
+             */
+            controlRadius: number;
+            /**
+             * Radius
+             * @default default
+             * @enum {string}
+             */
+            radius: "tight" | "default" | "round";
+            /**
+             * Surfacestyle
+             * @default glass
+             * @enum {string}
+             */
+            surfaceStyle: "solid" | "glass";
+            /**
+             * Density
+             * @default comfortable
+             * @enum {string}
+             */
+            density: "comfortable" | "compact";
+            /**
+             * Motionpreference
+             * @default standard
+             * @enum {string}
+             */
+            motionPreference: "standard" | "gentle" | "off";
+            /**
+             * Accentpreset
+             * @default violet
+             * @enum {string}
+             */
+            accentPreset: "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet";
+            /**
+             * Uipreset
+             * @default shadcn
+             * @enum {string}
+             */
+            uiPreset: "gs" | "shadcn";
+            /**
+             * Sidebarcollapsed
+             * @default false
+             */
+            sidebarCollapsed: boolean;
+            /**
+             * Sidebarlayout
+             * @default docked
+             * @enum {string}
+             */
+            sidebarLayout: "docked" | "floating" | "line";
+            /**
+             * Sidebarwidth
+             * @default default
+             * @enum {string}
+             */
+            sidebarWidth: "compact" | "default" | "wide";
+            /**
+             * Workspaceswitchmode
+             * @default dropdown
+             * @enum {string}
+             */
+            workspaceSwitchMode: "tabs" | "dropdown" | "bottom";
+            /**
+             * Glassblur
+             * @default 12
+             */
+            glassBlur: number;
+            /**
+             * Cardglassopacity
+             * @default 0.25
+             */
+            cardGlassOpacity: number;
+            /**
+             * Shadowintensity
+             * @default 0.55
+             */
+            shadowIntensity: number;
+            /**
+             * Showupdatechangelog
+             * @default true
+             */
+            showUpdateChangelog: boolean;
+            /**
+             * Tablepagesize
+             * @default 12
+             */
+            tablePageSize: number;
+            /**
+             * Botgithistorylimit
+             * @default 10
+             */
+            botGitHistoryLimit: number;
+        };
+        /** UiRevision */
+        UiRevision: {
+            /** Revision */
+            revision: string | null;
+        };
+        /** UiState */
+        UiState: {
+            /**
+             * Initialized
+             * @default false
+             */
+            initialized: boolean;
+            /** Revision */
+            revision?: string | null;
+            prefs?: components["schemas"]["UiPrefs"];
+            wallpaper?: components["schemas"]["WallpaperState"];
+        };
+        /** UiStateEnvelope */
+        UiStateEnvelope: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["UiState"];
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -7946,6 +8136,70 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** WallpaperImage */
+        WallpaperImage: {
+            /** Revision */
+            revision: string;
+            /**
+             * Mime
+             * @default image/webp
+             * @constant
+             */
+            mime: "image/webp";
+            /** Size */
+            size: number;
+        };
+        /** WallpaperPrefs */
+        WallpaperPrefs: {
+            /**
+             * Preset
+             * @default none
+             * @enum {string}
+             */
+            preset: "none" | "ice" | "slate" | "night";
+            /**
+             * Fit
+             * @default cover
+             * @enum {string}
+             */
+            fit: "cover" | "contain";
+            /**
+             * Blur
+             * @default 0
+             */
+            blur: number;
+            /**
+             * Scrim
+             * @default 80
+             */
+            scrim: number;
+        };
+        /** WallpaperState */
+        WallpaperState: {
+            /**
+             * Preset
+             * @default none
+             * @enum {string}
+             */
+            preset: "none" | "ice" | "slate" | "night";
+            /**
+             * Fit
+             * @default cover
+             * @enum {string}
+             */
+            fit: "cover" | "contain";
+            /**
+             * Blur
+             * @default 0
+             */
+            blur: number;
+            /**
+             * Scrim
+             * @default 80
+             */
+            scrim: number;
+            image?: components["schemas"]["WallpaperImage"] | null;
         };
         /** _AclRuleBody */
         _AclRuleBody: {
@@ -11291,6 +11545,194 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ui_preferences_get_pallas_api_preferences_ui_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiStateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ui_preferences_patch_pallas_api_preferences_ui_patch: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiPatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiStateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wallpaper_upload_pallas_api_preferences_wallpaper_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @description Empty for uninitialized preferences */
+                    revision: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiStateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wallpaper_delete_pallas_api_preferences_wallpaper_delete: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UiRevision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UiStateEnvelope"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    wallpaper_image_pallas_api_preferences_wallpaper_image_get: {
+        parameters: {
+            query: {
+                revision: string;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/webp": string;
                 };
             };
             /** @description Validation Error */

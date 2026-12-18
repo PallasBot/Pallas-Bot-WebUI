@@ -1,10 +1,11 @@
-// Private, per-browser wallpaper storage; never sent to the Bot or a remote URL.
+// Legacy browser cache; authenticated sync stores server image bytes separately.
 export const WALLPAPER_KEY = "pallas_console_wallpaper_v1";
 const CHANGE = "pallas:wallpaper-preference";
 export const MAX_WALLPAPER_BYTES = 2 * 1024 * 1024;
 const MAX_DATA_LENGTH = Math.ceil(MAX_WALLPAPER_BYTES / 3) * 4 + 64;
 const MAX_PIXELS = 16_000_000;
 export type WallpaperPreset = "none" | "ice" | "slate" | "night";
+export type WallpaperStyle = Omit<WallpaperPrefs, "image">;
 export type WallpaperPrefs = { image: string; preset: WallpaperPreset; fit: "cover" | "contain"; blur: number; scrim: number };
 export const WALLPAPER_DEFAULTS: Readonly<WallpaperPrefs> = { image: "", preset: "none", fit: "cover", blur: 0, scrim: 80 };
 
@@ -48,7 +49,43 @@ export function readWallpaperSnapshot(): string {
 export function parseWallpaperSnapshot(raw: string): WallpaperPrefs {
   try { return normalizeWallpaper(JSON.parse(raw)); } catch { return { ...WALLPAPER_DEFAULTS }; }
 }
+let writer: ((patch: Partial<WallpaperStyle>) => void) | null = null;
+let managed: WallpaperPrefs | null = null;
+let cachedRaw: string | null = null;
+let cachedView: WallpaperPrefs = { ...WALLPAPER_DEFAULTS };
+
+export function readWallpaperView(): WallpaperPrefs {
+  if (managed) return managed;
+  const raw = readWallpaperSnapshot();
+  if (raw !== cachedRaw) { cachedRaw = raw; cachedView = parseWallpaperSnapshot(raw); }
+  return cachedView;
+}
+export function setWallpaperSyncWriter(next: ((patch: Partial<WallpaperStyle>) => void) | null) {
+  const current = readWallpaperView();
+  writer = next;
+  managed = next ? current : null;
+  window.dispatchEvent(new Event(CHANGE));
+}
+export function applyManagedWallpaper(view: WallpaperPrefs, persist: boolean, clearLegacyImage = false) {
+  if (persist) {
+    // Never persist a server Blob URL, only non-sensitive display settings.
+    const legacy = parseWallpaperSnapshot(readWallpaperSnapshot());
+    try {
+      localStorage.setItem(WALLPAPER_KEY, JSON.stringify({ ...view, image: clearLegacyImage ? "" : legacy.image }));
+    } catch { /* display confirmed state from memory even when cache is blocked */ }
+  }
+  if (writer) managed = view;
+  window.dispatchEvent(new Event(CHANGE));
+}
 export function writeWallpaper(patch: Partial<WallpaperPrefs>): boolean {
+  if (writer && managed) {
+    if (patch.image) return false;
+    const { image: _image, ...style } = patch;
+    managed = { ...managed, ...style, image: style.preset !== undefined ? "" : managed.image };
+    writer(style);
+    window.dispatchEvent(new Event(CHANGE));
+    return true;
+  }
   const next = normalizeWallpaper({ ...parseWallpaperSnapshot(readWallpaperSnapshot()), ...patch });
   try {
     localStorage.setItem(WALLPAPER_KEY, JSON.stringify(next));
@@ -57,6 +94,7 @@ export function writeWallpaper(patch: Partial<WallpaperPrefs>): boolean {
   } catch { return false; }
 }
 export function resetWallpaper(): boolean {
+  if (writer) return writeWallpaper({ ...WALLPAPER_DEFAULTS });
   try {
     localStorage.removeItem(WALLPAPER_KEY);
     window.dispatchEvent(new Event(CHANGE));

@@ -4,6 +4,7 @@
 
 const STORAGE_KEY = "pallas_console_prefs_v1";
 const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
+const PREF_EVENT = "pallas:ui-preference";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type RadiusMode = "tight" | "default" | "round";
@@ -35,6 +36,8 @@ export type PrefsSlice = {
   shadowIntensity: number;
   /** 应用 WebUI/Bot 更新后是否自动弹出 CHANGELOG（默认开） */
   showUpdateChangelog: boolean;
+  tablePageSize: number;
+  botGitHistoryLimit: number;
 };
 
 const DEFAULTS: PrefsSlice = {
@@ -55,6 +58,8 @@ const DEFAULTS: PrefsSlice = {
   /** 默认阴影强度 55% */
   shadowIntensity: 0.55,
   showUpdateChangelog: true,
+  tablePageSize: 12,
+  botGitHistoryLimit: 10,
 };
 
 /** 偏好默认值（复原滑块等用） */
@@ -94,7 +99,7 @@ function radiusModeFromControlPx(px: number): RadiusMode {
   return "default";
 }
 
-export function readPrefs(): PrefsSlice {
+export function readLocalPrefs(): PrefsSlice {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return { ...DEFAULTS };
@@ -107,7 +112,8 @@ export function readPrefs(): PrefsSlice {
       : DEFAULTS.accentPreset;
     return {
       ...DEFAULTS,
-      ...parsed,
+      ...Object.fromEntries(Object.keys(DEFAULTS).filter((key) => key in parsed).map((key) => [key, parsed[key as keyof PrefsSlice]])),
+      theme: parsed.theme === "dark" || parsed.theme === "light" ? parsed.theme : DEFAULTS.theme,
       controlRadius,
       radius:
         parsed.radius === "tight" || parsed.radius === "default" || parsed.radius === "round"
@@ -122,15 +128,17 @@ export function readPrefs(): PrefsSlice {
       sidebarLayout: parsed.sidebarLayout === "floating" || parsed.sidebarLayout === "line" ? parsed.sidebarLayout : DEFAULTS.sidebarLayout,
       sidebarWidth: parsed.sidebarWidth === "compact" || parsed.sidebarWidth === "wide" ? parsed.sidebarWidth : DEFAULTS.sidebarWidth,
       workspaceSwitchMode: parsed.workspaceSwitchMode === "tabs" || parsed.workspaceSwitchMode === "dropdown" || parsed.workspaceSwitchMode === "bottom" ? parsed.workspaceSwitchMode : DEFAULTS.workspaceSwitchMode,
-      glassBlur: Number.isFinite(Number(parsed.glassBlur)) ? Number(parsed.glassBlur) : DEFAULTS.glassBlur,
+      glassBlur: Number.isFinite(Number(parsed.glassBlur)) ? Math.min(40, Math.max(8, Math.round(Number(parsed.glassBlur)))) : DEFAULTS.glassBlur,
       cardGlassOpacity: Number.isFinite(Number(parsed.cardGlassOpacity))
-        ? Number(parsed.cardGlassOpacity)
+        ? Math.min(0.88, Math.max(0.08, Number(parsed.cardGlassOpacity)))
         : DEFAULTS.cardGlassOpacity,
       shadowIntensity: clampShadowIntensity(
         Number.isFinite(Number(parsed.shadowIntensity))
           ? Number(parsed.shadowIntensity)
           : DEFAULTS.shadowIntensity,
       ),
+      tablePageSize: Math.min(80, Math.max(4, Math.floor(Number(parsed.tablePageSize)) || 12)),
+      botGitHistoryLimit: Math.min(50, Math.max(5, Math.floor(Number(parsed.botGitHistoryLimit)) || 10)),
       showUpdateChangelog:
         parsed.showUpdateChangelog === undefined
           ? DEFAULTS.showUpdateChangelog
@@ -139,6 +147,52 @@ export function readPrefs(): PrefsSlice {
   } catch {
     return { ...DEFAULTS };
   }
+}
+
+let managedPrefs: PrefsSlice | null = null;
+let syncWriter: ((patch: Partial<PrefsSlice>) => void) | null = null;
+
+export function readPrefs(): PrefsSlice {
+  return managedPrefs ?? readLocalPrefs();
+}
+
+function writeCache(next: PrefsSlice) {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, ...next }));
+  } catch { /* Console can still use confirmed server preferences in memory. */ }
+}
+
+function notifyPrefs(cur: PrefsSlice) {
+  applyShellTheme();
+  const saved = readPrefs();
+  if (Object.keys(DEFAULTS).some((key) => cur[key as keyof PrefsSlice] !== saved[key as keyof PrefsSlice])) {
+    window.dispatchEvent(new Event(PREF_EVENT));
+  }
+  if (cur.sidebarCollapsed !== saved.sidebarCollapsed || cur.sidebarLayout !== saved.sidebarLayout ||
+    cur.sidebarWidth !== saved.sidebarWidth || cur.workspaceSwitchMode !== saved.workspaceSwitchMode) {
+    window.dispatchEvent(new Event(SIDEBAR_PREF_EVENT));
+  }
+}
+
+export function subscribePrefs(onChange: () => void): () => void {
+  window.addEventListener(PREF_EVENT, onChange);
+  return () => window.removeEventListener(PREF_EVENT, onChange);
+}
+
+export function setPrefsSyncWriter(writer: ((patch: Partial<PrefsSlice>) => void) | null) {
+  const cur = readPrefs();
+  syncWriter = writer;
+  managedPrefs = writer ? cur : null;
+  notifyPrefs(cur);
+}
+
+export function applyManagedPrefs(next: PrefsSlice, persist: boolean) {
+  const cur = readPrefs();
+  if (persist) writeCache(next);
+  if (syncWriter) managedPrefs = next;
+  notifyPrefs(cur);
 }
 
 export function writePrefs(patch: Partial<PrefsSlice>): PrefsSlice {
@@ -153,19 +207,18 @@ export function writePrefs(patch: Partial<PrefsSlice>): PrefsSlice {
   } else if (patch.controlRadius !== undefined) {
     next.controlRadius = clampControlRadius(patch.controlRadius);
   }
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    const prev = raw ? (JSON.parse(raw) as Record<string, unknown>) : {};
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prev, ...next }));
-  } catch {
-    /* ignore */
+  if (syncWriter) {
+    const explicit = { ...patch };
+    if (patch.radius !== undefined || patch.controlRadius !== undefined) {
+      explicit.radius = next.radius;
+      explicit.controlRadius = next.controlRadius;
+    }
+    managedPrefs = next;
+    syncWriter(explicit);
+  } else {
+    writeCache(next);
   }
-  applyShellTheme();
-  const saved = readPrefs();
-  if (cur.sidebarCollapsed !== saved.sidebarCollapsed || cur.sidebarLayout !== saved.sidebarLayout ||
-    cur.sidebarWidth !== saved.sidebarWidth || cur.workspaceSwitchMode !== saved.workspaceSwitchMode) {
-    window.dispatchEvent(new Event(SIDEBAR_PREF_EVENT));
-  }
+  notifyPrefs(cur);
   return next;
 }
 

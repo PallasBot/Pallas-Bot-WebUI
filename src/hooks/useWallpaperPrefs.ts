@@ -1,7 +1,6 @@
-import { useMemo, useSyncExternalStore } from "react";
-import { parseWallpaperSnapshot, readWallpaperSnapshot, subscribeWallpaper } from "@/theme/wallpaperPrefs";
+import { useSyncExternalStore } from "react";
+import { readWallpaperView, subscribeWallpaper, WALLPAPER_DEFAULTS } from "@/theme/wallpaperPrefs";
 
 export function useWallpaperPrefs() {
-  const raw = useSyncExternalStore(subscribeWallpaper, readWallpaperSnapshot, () => "");
-  return useMemo(() => parseWallpaperSnapshot(raw), [raw]);
+  return useSyncExternalStore(subscribeWallpaper, readWallpaperView, () => WALLPAPER_DEFAULTS);
 }

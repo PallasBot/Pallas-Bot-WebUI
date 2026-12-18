@@ -22,6 +22,7 @@ const api = vi.hoisted(() => ({
   postSystemRestart: vi.fn(),
 }));
 
+vi.mock("@/api/uiPreferences", () => ({ fetchUiPreferences: async () => { throw Object.assign(new Error("unsupported"), { isAxiosError: true, response: { status: 404 } }); } }));
 vi.mock("@/api/health", () => ({ fetchHealth: api.fetchHealth }));
 vi.mock("@/api/console", () => ({ fetchAiInstallStatus: api.fetchAiInstallStatus }));
 vi.mock("@/api/fullConsole", () => ({

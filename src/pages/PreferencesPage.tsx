@@ -16,8 +16,10 @@ import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ACCENT_PRESET_OPTIONS } from "@/config/accentPresets";
 import { cn } from "@/lib/utils";
+import { useUiPreferencesSync } from "@/hooks/useUiPreferencesSync";
+import { retryUiPreferences } from "@/theme/uiPreferencesSync";
 import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
-import { PREFS_DEFAULTS, readPrefs, subscribeSidebarCollapsed, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
+import { PREFS_DEFAULTS, readPrefs, subscribePrefs, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
 import { APPEARANCE_SCHEMES, activeAppearanceScheme } from "@/theme/appearanceSchemes";
 
 const APPEARANCE_DEFAULTS = {
@@ -84,6 +86,7 @@ export default function PreferencesPage() {
   const location = useLocation();
   const qc = useQueryClient();
   const [prefs, setPrefs] = useState(readPrefs);
+  const sync = useUiPreferencesSync();
   const [appearanceFeedback, setAppearanceFeedback] = useState("");
   const [localError, setLocalError] = useState("");
   const [pwd, setPwd] = useState("");
@@ -103,7 +106,7 @@ export default function PreferencesPage() {
     ([key, value]) => prefs[key as keyof typeof APPEARANCE_DEFAULTS] !== value,
   );
 
-  useEffect(() => subscribeSidebarCollapsed(() => setPrefs(readPrefs())), []);
+  useEffect(() => subscribePrefs(() => setPrefs(readPrefs())), []);
 
   useEffect(() => {
     if (location.hash !== "#console-password") return;
@@ -117,7 +120,7 @@ export default function PreferencesPage() {
     const saved = (Object.keys(patch) as Array<keyof PrefsSlice>).every((key) => expected[key] === next[key]);
     setPrefs(next);
     setAppearanceFeedback("");
-    setLocalError(saved ? "" : "此浏览器未能保存偏好；请检查站点存储权限后重试");
+    setLocalError(saved ? "" : "偏好更新失败，请重试");
     return saved;
   }
 
@@ -157,7 +160,7 @@ export default function PreferencesPage() {
 
   return (
     <div className="console-hub-page prefs-page page-viewport">
-      <PageMasthead title="偏好与密钥" description="浏览器偏好与控制台密钥" />
+      <PageMasthead title="偏好与密钥" description="控制台偏好与密钥" />
 
       <div className="page-viewport__body">
       {setupKnown && setupQ.data?.requires_setup ? (
@@ -169,14 +172,17 @@ export default function PreferencesPage() {
 
       <section className="prefs-page__section" aria-labelledby="prefs-browser-heading">
         <div className="prefs-page__scope">
-          <h2 id="prefs-browser-heading">浏览器偏好</h2>
-          <p>仅此浏览器生效，不会改动 Bot 配置</p>
+          <h2 id="prefs-browser-heading">控制台偏好</h2>
+          <p>{sync.mode === "legacy" ? "当前 Bot 版本不支持同步，仅此浏览器生效" : "同一 Bot 所有客户端共享外观与偏好"}</p>
         </div>
+        {sync.mode !== "legacy" && (sync.mode === "checking" || sync.busy) ? <p className="muted" role="status">正在同步偏好…</p> : null}
+        {sync.mode === "server" && !sync.busy && !sync.error && !sync.imageError ? <p className="muted" role="status">已与服务器同步</p> : null}
+        {sync.error || sync.imageError ? <div className="alert alert--err" role="alert">{sync.error || sync.imageError} <Button size="sm" variant="outline" onClick={retryUiPreferences}>重试</Button></div> : null}
         {localError ? <p className="alert alert--err" role="alert">{localError}</p> : null}
         <div className="prefs-page__grid">
           <PrefsSettingCard title="外观" wide headerAction={
             <Button type="button" size="sm" variant="outline" icon={RotateCcw} aria-disabled={!appearanceChanged}
-              onClick={() => { if (appearanceChanged && patchPrefs(APPEARANCE_DEFAULTS)) setAppearanceFeedback("已恢复默认外观"); }}>
+              onClick={() => { if (appearanceChanged && patchPrefs(APPEARANCE_DEFAULTS)) setAppearanceFeedback(sync.mode === "legacy" ? "已恢复默认外观" : "已应用默认外观"); }}>
               恢复默认外观
             </Button>
           }>
