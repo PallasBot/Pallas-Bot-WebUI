@@ -2,7 +2,7 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExtern
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { Brain, ChevronDown, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
 import { fetchHealth } from "@/api/health";
 import {
@@ -32,7 +32,10 @@ import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
 import StatusTone from "@/components/StatusTone";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import MobileTabBar from "@/layout/MobileTabBar";
+import ConsoleWallpaper from "@/layout/ConsoleWallpaper";
 import { useBotSystemRestart } from "@/hooks/useBotSystemRestart";
 import { cn } from "@/lib/utils";
 import {
@@ -40,7 +43,7 @@ import {
   getBotRestartSession,
   subscribeBotRestartSession,
 } from "@/state/botRestartSession";
-import { readSidebarCollapsed, subscribeSidebarCollapsed, writeSidebarCollapsed } from "@/theme/applyShellTheme";
+import { readPrefs, subscribeSidebarCollapsed, writeSidebarCollapsed, type WorkspaceSwitchMode } from "@/theme/applyShellTheme";
 import { PALLAS_SHELL_EXTERNAL_LINKS } from "@/utils/pallasExternalLinks";
 import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
@@ -76,11 +79,38 @@ function WorkspaceSwitch({
   aiActive,
   regularHref,
   aiHref,
+  mode = "tabs",
 }: {
   aiActive: boolean;
   regularHref: string;
   aiHref: string;
+  mode?: WorkspaceSwitchMode;
 }) {
+  const target = aiActive ? regularHref : aiHref;
+  const CurrentIcon = aiActive ? Brain : LayoutGrid;
+  const TargetIcon = aiActive ? LayoutGrid : Brain;
+  if (mode === "bottom") return (
+    <Link className="shell__workspace-action shell__workspace-action--bottom" to={target}
+      title={aiActive ? "返回常规" : "进入 AI 工作区"} aria-label={aiActive ? "返回常规" : "进入 AI 工作区"}
+      onFocus={() => prefetchRouteChunk(target)} onMouseEnter={() => prefetchRouteChunk(target)}>
+      <TargetIcon size={16} aria-hidden /> <span>{aiActive ? "返回常规" : "进入 AI 工作区"}</span>
+    </Link>
+  );
+  if (mode === "dropdown") return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" size="sm" variant="outline" className="shell__workspace-action" aria-label={`切换工作区：${aiActive ? "AI 工作区" : "常规"}`}>
+          <CurrentIcon size={16} aria-hidden /> <span>{aiActive ? "AI 工作区" : "常规"}</span><ChevronDown className="shell__workspace-chevron" size={14} aria-hidden />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem asChild><Link to={regularHref} aria-current={!aiActive ? "location" : undefined}
+          onClick={(event) => preventCurrentWorkspaceNavigation(event, !aiActive)}><LayoutGrid size={16} aria-hidden /> 常规</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link to={aiHref} aria-current={aiActive ? "location" : undefined}
+          onClick={(event) => preventCurrentWorkspaceNavigation(event, aiActive)}><Brain size={16} aria-hidden /> AI 工作区</Link></DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
   return (
     <div className="shell__workspace-switch seg-tabs--routes" role="group" aria-label="切换工作区">
       <Link
@@ -342,8 +372,9 @@ export default function AppShell() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const isNarrow = useIsShellNarrow();
-  const [collapsed, setCollapsed] = useState(readSidebarCollapsed);
-  useEffect(() => subscribeSidebarCollapsed(() => setCollapsed(readSidebarCollapsed())), []);
+  const [sidebarPrefs, setSidebarPrefs] = useState(readPrefs);
+  const collapsed = sidebarPrefs.sidebarCollapsed;
+  useEffect(() => subscribeSidebarCollapsed(() => setSidebarPrefs(readPrefs())), []);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -369,6 +400,7 @@ export default function AppShell() {
       aiActive={aiActive}
       regularHref={aiActive ? lastRegularHref.current : currentHref}
       aiHref={aiActive ? canonicalHref : lastAiHref.current}
+      mode={isNarrow ? "tabs" : sidebarPrefs.workspaceSwitchMode}
     />
   );
   const [pluginStoreSeenRev, setPluginStoreSeenRev] = useState(0);
@@ -579,7 +611,7 @@ export default function AppShell() {
 
   function toggleCollapsed() {
     const next = !collapsed;
-    setCollapsed(next);
+    setSidebarPrefs((prev) => ({ ...prev, sidebarCollapsed: next }));
     writeSidebarCollapsed(next);
   }
 
@@ -625,9 +657,10 @@ export default function AppShell() {
         setMobileOpen(open);
       }}
     >
-    <div className={cn("shell", collapsed && !isNarrow && "shell--sidebar-collapsed")}>
+    <div className={cn("shell", collapsed && !isNarrow && "shell--sidebar-collapsed")}
+      data-sidebar-layout={sidebarPrefs.sidebarLayout} data-sidebar-width={sidebarPrefs.sidebarWidth}>
       {restartConfirmDialog}
-      <div className="shell__bg" aria-hidden />
+      <div className="shell__bg" aria-hidden><ConsoleWallpaper /></div>
 
       {isNarrow ? (
         <div className="shell__mobile-topbar">
@@ -708,7 +741,7 @@ export default function AppShell() {
           )}
         </div>
 
-        <div className="shell__workspace-switch-slot">{workspaceSwitch}</div>
+        {sidebarPrefs.workspaceSwitchMode !== "bottom" ? <div className="shell__workspace-switch-slot">{workspaceSwitch}</div> : null}
         <div className="shell__nav-clip">
           <nav className="shell__nav" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
             <NavTree railCollapsed={collapsed && !isNarrow} navNotices={navNotices} />
@@ -716,6 +749,7 @@ export default function AppShell() {
         </div>
 
         <div className="shell__sidebar-tools">
+          {sidebarPrefs.workspaceSwitchMode === "bottom" ? workspaceSwitch : null}
           <button
             ref={desktopQuickNavTriggerRef}
             type="button"

@@ -50,3 +50,23 @@ it("allows completely disabling shadows and retains the configured maximum", () 
   writePrefs({ shadowIntensity: 10 });
   expect(readPrefs().shadowIntensity).toBe(1.8);
 });
+
+it("persists valid navigation modes and safely defaults unknown legacy values", () => {
+  localStorage.setItem(storageKey, JSON.stringify({ sidebarLayout: "unknown", sidebarWidth: 999, workspaceSwitchMode: "invalid", tablePageSize: 24 }));
+  expect(readPrefs()).toMatchObject({ sidebarLayout: "docked", sidebarWidth: "default", workspaceSwitchMode: "dropdown" });
+  const listener = vi.fn();
+  const unsubscribe = subscribeSidebarCollapsed(listener);
+  writePrefs({ sidebarLayout: "floating", sidebarWidth: "wide", workspaceSwitchMode: "dropdown" });
+  expect(readPrefs()).toMatchObject({ sidebarLayout: "floating", sidebarWidth: "wide", workspaceSwitchMode: "dropdown" });
+  expect(listener).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(localStorage.getItem(storageKey) ?? "{}").tablePageSize).toBe(24);
+  unsubscribe();
+});
+
+it("defaults to a desktop workspace dropdown but preserves an explicit tabs preference", () => {
+  expect(readPrefs().workspaceSwitchMode).toBe("dropdown");
+  writePrefs({ workspaceSwitchMode: "tabs" });
+  expect(readPrefs().workspaceSwitchMode).toBe("tabs");
+  localStorage.setItem(storageKey, JSON.stringify({ tablePageSize: 24 }));
+  expect(readPrefs().workspaceSwitchMode).toBe("dropdown");
+});

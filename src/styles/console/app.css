@@ -390,6 +390,15 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   cursor: not-allowed;
 }
 
+html[data-surface="glass"] :is(.shell__quick-nav-trigger, .shell__sidebar-exit, .shell__sidebar-restart) {
+  background: var(--surface-glass-fill);
+}
+
+html[data-surface="glass"] :is(.shell__quick-nav-trigger, .shell__sidebar-exit, .shell__sidebar-restart):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--surface-glass-fill) 94%, var(--foreground) 6%);
+}
+
+
 .shell__sidebar-restart-group {
   display: flex;
   flex-direction: column;
@@ -2988,6 +2997,13 @@ html[data-theme="light"] .shell-toolbar__seg button.is-on {
     margin-inline: auto;
     padding: 0;
     border-radius: var(--radius-control, 10px);
+  }
+
+  .shell--sidebar-collapsed .shell__sidebar-exit,
+  .shell--sidebar-collapsed .shell__sidebar-restart,
+  .shell--sidebar-collapsed .shell__quick-nav-trigger {
+    justify-content: center;
+    height: 36px;
   }
 
   .shell--sidebar-collapsed .shell__sidebar-exit-label,

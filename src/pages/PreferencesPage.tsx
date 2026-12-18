@@ -10,6 +10,7 @@ import PageMasthead from "@/components/PageMasthead";
 import PrefsAppearancePreview from "@/components/PrefsAppearancePreview";
 import PrefsFontStatus from "@/components/PrefsFontStatus";
 import PrefsSettingCard from "@/components/PrefsSettingCard";
+import WallpaperSettings from "@/components/WallpaperSettings";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ACCENT_PRESET_OPTIONS } from "@/config/accentPresets";
@@ -227,7 +228,25 @@ export default function PreferencesPage() {
             <p className={cn("prefs-appearance__feedback", !appearanceFeedback && "sr-only")} role="status">{appearanceFeedback}</p>
           </PrefsSettingCard>
 
-          <PrefsSettingCard title="布局与导航">
+          <WallpaperSettings />
+
+          <PrefsSettingCard title="布局与导航" headerAction={
+            <Button type="button" variant="outline" icon={RotateCcw} size="sm"
+              onClick={() => patchPrefs({ sidebarLayout: PREFS_DEFAULTS.sidebarLayout, sidebarWidth: PREFS_DEFAULTS.sidebarWidth,
+                workspaceSwitchMode: PREFS_DEFAULTS.workspaceSwitchMode, sidebarCollapsed: PREFS_DEFAULTS.sidebarCollapsed,
+                density: PREFS_DEFAULTS.density })}>
+              恢复默认
+            </Button>
+          }>
+            <div className="prefs-appearance__controls">
+              <PrefsChoice label="桌面侧栏" options={[["docked", "贴边"], ["floating", "悬浮"], ["line", "简线"]] as const}
+                value={prefs.sidebarLayout} onChange={(sidebarLayout) => patchPrefs({ sidebarLayout })} />
+              <PrefsChoice label="侧栏宽度" options={[["compact", "紧凑"], ["default", "默认"], ["wide", "加宽"]] as const}
+                value={prefs.sidebarWidth} onChange={(sidebarWidth) => patchPrefs({ sidebarWidth })} />
+              <PrefsChoice label="桌面工作区切换" options={[["tabs", "标签"], ["dropdown", "下拉"], ["bottom", "底部按钮"]] as const}
+                value={prefs.workspaceSwitchMode} onChange={(workspaceSwitchMode) => patchPrefs({ workspaceSwitchMode })} />
+              <p className="muted text-xs">手机保留抽屉式导航</p>
+            </div>
             <div className="prefs-switch-row">
               <label className="prefs-switch-row__label" htmlFor="prefs-density">紧凑布局</label>
               <Switch id="prefs-density" checked={prefs.density === "compact"}

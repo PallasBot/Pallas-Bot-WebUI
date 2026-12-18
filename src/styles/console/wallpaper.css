@@ -1,0 +1,68 @@
+.console-wallpaper {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: var(--bg-deep);
+}
+.console-wallpaper[data-preset="ice"], .prefs-wallpaper__swatch[data-preset="ice"] {
+  background: linear-gradient(135deg, #d7e8eb, #7298af 60%, #526b85);
+}
+.console-wallpaper[data-preset="slate"], .prefs-wallpaper__swatch[data-preset="slate"] {
+  background: linear-gradient(135deg, #9aabbc, #52667b 65%, #354a5f);
+}
+.console-wallpaper[data-preset="night"], .prefs-wallpaper__swatch[data-preset="night"] {
+  background: linear-gradient(135deg, #263848, #536079 60%, #22293c);
+}
+.console-wallpaper > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.console-wallpaper::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--bg-deep) var(--wallpaper-scrim, 80%), transparent);
+}
+/* Leave cards, controls and chrome tokens unchanged in solid mode. */
+html[data-layout="hub"][data-surface="solid"] .shell:has(.console-wallpaper) .shell__main {
+  background: transparent;
+}
+.prefs-wallpaper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+}
+.prefs-wallpaper__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  min-width: 0;
+}
+.prefs-wallpaper__swatch,
+.prefs-wallpaper__preview > img,
+.prefs-wallpaper__preview > span.muted {
+  width: 100%;
+  height: 156px;
+  border-radius: var(--radius-md);
+  background: var(--bg-muted);
+  border: 1px solid var(--border);
+}
+.prefs-wallpaper__preview > span.muted {
+  display: grid;
+  place-items: center;
+}
+.prefs-wallpaper__controls {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  .prefs-wallpaper { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .prefs-wallpaper__swatch,
+.prefs-wallpaper__preview > img,
+  .prefs-wallpaper__preview > span.muted { height: 112px; }
+}

@@ -4433,3 +4433,61 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     justify-content: space-between;
   }
 }
+
+/* Desktop navigation preferences do not affect the mobile drawer. */
+@media (min-width: 861px) {
+  .shell[data-sidebar-width="compact"] { --shell-sidebar-w: 228px; }
+  .shell[data-sidebar-width="wide"] { --shell-sidebar-w: 288px; }
+  .shell[data-sidebar-layout="floating"] {
+    grid-template-columns: calc(var(--shell-sidebar-w) + 12px) minmax(0, 1fr);
+  }
+  .shell[data-sidebar-layout="floating"].shell--sidebar-collapsed {
+    grid-template-columns: calc(3.5rem + 12px) minmax(0, 1fr);
+  }
+  html[data-layout="hub"] .shell[data-sidebar-layout="floating"] > .shell__sidebar {
+    width: auto;
+    margin: 12px 0 12px 12px;
+    border: 1px solid var(--shell-chrome-edge);
+    border-radius: var(--radius-shell, 10px);
+    box-shadow: var(--shell-chrome-shadow-y), var(--shell-chrome-inset);
+  }
+  html[data-layout="hub"] .shell[data-sidebar-layout="line"] > .shell__sidebar {
+    background: color-mix(in srgb, var(--bg-deep) 88%, transparent);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+.shell__workspace-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 10px);
+  color: var(--text);
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.shell__workspace-action > span { flex: 1; text-align: left; }
+.shell__workspace-action > svg { flex-shrink: 0; }
+.shell__workspace-action:hover { background: var(--bg-muted); }
+html[data-surface="glass"] .shell__workspace-action { background: var(--surface-glass-fill); }
+html[data-surface="glass"] .shell__workspace-action:hover { background: color-mix(in srgb, var(--surface-glass-fill) 94%, var(--foreground) 6%); }
+.shell__workspace-action:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.shell--sidebar-collapsed .shell__workspace-action {
+  width: 36px;
+  justify-content: center;
+  padding: 0;
+  margin-inline: auto;
+}
+.shell--sidebar-collapsed .shell__workspace-action > span,
+.shell--sidebar-collapsed .shell__workspace-chevron { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .shell { transition: none; }
+}

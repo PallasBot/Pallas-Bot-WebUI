@@ -7,7 +7,7 @@ import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { useState } from "react";
 import { DraftProtectionProvider, useDraftProtection } from "@/components/DraftProtection";
 import AppShell from "@/layout/AppShell";
-import { writeSidebarCollapsed } from "@/theme/applyShellTheme";
+import { writePrefs, writeSidebarCollapsed } from "@/theme/applyShellTheme";
 import { AI_OBSERVATION_SECTIONS } from "@/config/aiObservationSections";
 
 const api = vi.hoisted(() => ({
@@ -580,4 +580,44 @@ it("keeps the logs area selected on a direct error archive link without a duplic
   const desktop = await screen.findByRole("navigation", { name: "主导航" });
   expect(within(desktop).queryByRole("link", { name: "日志报错" })).toBeNull();
   expect(within(desktop).getByRole("link", { name: "运行日志" }).getAttribute("aria-current")).toBe("location");
+});
+
+it("updates sidebar layout instantly and preserves the last route with bottom switch", async () => {
+  const user = userEvent.setup();
+  setShellNarrow(false);
+  const { router } = renderShell("/plugins?filter=saved");
+  act(() => writePrefs({ sidebarLayout: "floating", sidebarWidth: "wide", workspaceSwitchMode: "bottom" }));
+  try {
+    const shell = document.querySelector(".shell");
+    expect(shell?.getAttribute("data-sidebar-layout")).toBe("floating");
+    expect(shell?.getAttribute("data-sidebar-width")).toBe("wide");
+    await user.click(screen.getByRole("link", { name: "进入 AI 工作区" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/ai/config/provider"));
+    await user.click(screen.getByRole("link", { name: "返回常规" }));
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/plugins?filter=saved"));
+    act(() => setShellNarrow(true));
+    await user.click(screen.getByRole("button", { name: "打开菜单" }));
+    const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+    expect(drawer.getByRole("group", { name: "切换工作区" })).toBeTruthy();
+  } finally {
+    act(() => writePrefs({ sidebarLayout: "docked", sidebarWidth: "default", workspaceSwitchMode: "tabs" }));
+  }
+});
+
+it("supports keyboard selection in the workspace dropdown", async () => {
+  const user = userEvent.setup();
+  setShellNarrow(false);
+  writePrefs({ sidebarLayout: "line", workspaceSwitchMode: "dropdown" });
+  const { router } = renderShell("/plugins");
+  try {
+    const trigger = screen.getByRole("button", { name: "切换工作区：常规" });
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const ai = await screen.findByRole("menuitem", { name: "AI 工作区" });
+    await user.click(ai);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/ai/config/provider"));
+    expect(screen.getByRole("button", { name: "切换工作区：AI 工作区" })).toBeTruthy();
+  } finally {
+    act(() => writePrefs({ sidebarLayout: "docked", workspaceSwitchMode: "tabs" }));
+  }
 });

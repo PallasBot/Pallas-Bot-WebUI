@@ -8,6 +8,9 @@ const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
 export type ThemeMode = "dark" | "light" | "system";
 export type RadiusMode = "tight" | "default" | "round";
 export type SurfaceStyle = "solid" | "glass";
+export type SidebarLayout = "docked" | "floating" | "line";
+export type SidebarWidth = "compact" | "default" | "wide";
+export type WorkspaceSwitchMode = "tabs" | "dropdown" | "bottom";
 export type DensityMode = "comfortable" | "compact";
 export type UiPreset = "gs" | "shadcn";
 export type AccentPreset = "sky" | "indigo" | "emerald" | "rose" | "amber" | "violet";
@@ -21,6 +24,9 @@ export type PrefsSlice = {
   accentPreset: AccentPreset;
   uiPreset: UiPreset;
   sidebarCollapsed: boolean;
+  sidebarLayout: SidebarLayout;
+  sidebarWidth: SidebarWidth;
+  workspaceSwitchMode: WorkspaceSwitchMode;
   glassBlur: number;
   cardGlassOpacity: number;
   /** 卡片/壳层阴影强度倍率（0–1.8，默认 0.55） */
@@ -38,6 +44,9 @@ const DEFAULTS: PrefsSlice = {
   accentPreset: "violet",
   uiPreset: "shadcn",
   sidebarCollapsed: false,
+  sidebarLayout: "docked",
+  sidebarWidth: "default",
+  workspaceSwitchMode: "dropdown",
   glassBlur: 12,
   cardGlassOpacity: 0.25,
   /** 默认阴影强度 55% */
@@ -106,6 +115,9 @@ export function readPrefs(): PrefsSlice {
       accentPreset: accent,
       uiPreset: parsed.uiPreset === "gs" || parsed.uiPreset === "shadcn" ? parsed.uiPreset : DEFAULTS.uiPreset,
       sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
+      sidebarLayout: parsed.sidebarLayout === "floating" || parsed.sidebarLayout === "line" ? parsed.sidebarLayout : DEFAULTS.sidebarLayout,
+      sidebarWidth: parsed.sidebarWidth === "compact" || parsed.sidebarWidth === "wide" ? parsed.sidebarWidth : DEFAULTS.sidebarWidth,
+      workspaceSwitchMode: parsed.workspaceSwitchMode === "tabs" || parsed.workspaceSwitchMode === "dropdown" || parsed.workspaceSwitchMode === "bottom" ? parsed.workspaceSwitchMode : DEFAULTS.workspaceSwitchMode,
       glassBlur: Number.isFinite(Number(parsed.glassBlur)) ? Number(parsed.glassBlur) : DEFAULTS.glassBlur,
       cardGlassOpacity: Number.isFinite(Number(parsed.cardGlassOpacity))
         ? Number(parsed.cardGlassOpacity)
@@ -145,7 +157,9 @@ export function writePrefs(patch: Partial<PrefsSlice>): PrefsSlice {
     /* ignore */
   }
   applyShellTheme();
-  if (patch.sidebarCollapsed !== undefined && cur.sidebarCollapsed !== readSidebarCollapsed()) {
+  const saved = readPrefs();
+  if (cur.sidebarCollapsed !== saved.sidebarCollapsed || cur.sidebarLayout !== saved.sidebarLayout ||
+    cur.sidebarWidth !== saved.sidebarWidth || cur.workspaceSwitchMode !== saved.workspaceSwitchMode) {
     window.dispatchEvent(new Event(SIDEBAR_PREF_EVENT));
   }
   return next;

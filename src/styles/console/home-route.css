@@ -1072,6 +1072,16 @@ html[data-layout="hub"][data-theme="light"] .home-acct-tile--sub {
   background: #f4f6f8;
 }
 
+/* Nested account stats share the global glass opacity instead of an opaque fill. */
+html[data-layout="hub"][data-surface="glass"] :is(.home-acct-tile, .home-acct-pending-pill, .home-acct__avatar) {
+  background: var(--surface-glass-fill);
+}
+
+html[data-layout="hub"][data-surface="glass"] .home-acct-pending-pill:hover {
+  background: color-mix(in srgb, var(--surface-glass-fill) 94%, var(--accent) 6%);
+}
+
+
 @media (max-width: 560px) {
   .home-acct__hd {
     flex-wrap: nowrap;
