@@ -18,3 +18,13 @@ it("validates new custom accent before applying server data", async () => {
   get.mockResolvedValue(result({ ...PREFS_DEFAULTS, customAccent: "url(https://example.com)" }));
   await expect(fetchUiPreferences()).rejects.toThrow("强调色无效");
 });
+
+it("handles old server font fields without advertising synchronization", async () => {
+  const { fontMode, customFontFamily, ...legacy } = PREFS_DEFAULTS;
+  get.mockResolvedValue(result(legacy));
+  expect(await fetchUiPreferences()).toMatchObject({ fontPreferencesSupported: false, prefs: { fontMode, customFontFamily } });
+  get.mockResolvedValue(result({ ...PREFS_DEFAULTS, fontMode: "custom", customFontFamily: "Noto Sans" }));
+  expect(await fetchUiPreferences()).toMatchObject({ fontPreferencesSupported: true, prefs: { fontMode: "custom", customFontFamily: "Noto Sans" } });
+  get.mockResolvedValue(result({ ...PREFS_DEFAULTS, fontMode: "custom", customFontFamily: 'bad";color:red' }));
+  await expect(fetchUiPreferences()).rejects.toThrow("字体偏好无效");
+});

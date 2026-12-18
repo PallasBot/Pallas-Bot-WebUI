@@ -4776,3 +4776,9 @@ html[data-surface="glass"] .shell__workspace-action:hover { background: color-mi
 .prefs-custom-accent { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
 .prefs-custom-accent input[type="color"] { width: 36px; height: 36px; padding: 3px; cursor: pointer; }
 .prefs-custom-accent input[type="text"] { min-width: 0; width: 108px; height: 36px; }
+
+.prefs-font-editor { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.prefs-font-editor input { flex: 1 1 120px; min-width: 0; height: 36px; }
+.prefs-font-editor .prefs-appearance__hint { flex-basis: 100%; }
+.prefs-font-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
+.prefs-font-current { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }

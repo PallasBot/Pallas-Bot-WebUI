@@ -239,3 +239,22 @@ it("server-synchronized wallpaper accepts zero and full scrim values", async () 
   expect(api.patch.mock.calls[0][1].wallpaper.scrim).toBe(100);
   expect(readWallpaperView().scrim).toBe(100);
 });
+
+it("server preference synchronizes font fields together and older server migration omits unsupported fields", async () => {
+  api.fetch.mockResolvedValue(data({ prefs: { ...PREFS_DEFAULTS, fontMode: "custom", customFontFamily: "Noto Sans" } }));
+  api.patch.mockResolvedValue(data({ revision: "r2", prefs: { ...PREFS_DEFAULTS, fontMode: "system", customFontFamily: "Noto Sans" } }));
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readPrefs().customFontFamily).toBe("Noto Sans"));
+  writePrefs({ fontMode: "system", customFontFamily: "Noto Sans" });
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(1));
+  expect(api.patch.mock.calls[0][1].prefs).toEqual({ fontMode: "system", customFontFamily: "Noto Sans" });
+  stop();
+  api.patch.mockClear();
+  api.fetch.mockResolvedValue(data({ initialized: false, revision: null, fontPreferencesSupported: false }));
+  api.patch.mockResolvedValue(data({ fontPreferencesSupported: false }));
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readUiPreferencesSync().mode).toBe("server"));
+  expect(api.patch.mock.calls[0][1].prefs).not.toHaveProperty("fontMode");
+  expect(api.patch.mock.calls[0][1].prefs).not.toHaveProperty("customFontFamily");
+  expect(readUiPreferencesSync().fontPreferencesSupported).toBe(false);
+});

@@ -6,7 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import PreferencesPage from "./PreferencesPage";
 
 const { state, retry } = vi.hoisted(() => ({
-  state: { mode: "server", busy: false, error: "", imageError: "", notice: "", hasImage: false, customAccentSupported: true },
+  state: { mode: "server", busy: false, error: "", imageError: "", notice: "", hasImage: false, customAccentSupported: true, fontPreferencesSupported: true },
   retry: vi.fn(),
 }));
 vi.mock("@/hooks/useUiPreferencesSync", () => ({ useUiPreferencesSync: () => state }));
@@ -19,7 +19,7 @@ vi.mock("@/hooks/useConsoleSetupStatus", () => ({
 
 function show(overrides: Partial<typeof state> = {}) {
   localStorage.clear();
-  Object.assign(state, { mode: "server", busy: false, error: "", imageError: "", notice: "", customAccentSupported: true }, overrides);
+  Object.assign(state, { mode: "server", busy: false, error: "", imageError: "", notice: "", customAccentSupported: true, fontPreferencesSupported: true }, overrides);
   return render(<QueryClientProvider client={new QueryClient()}>
     <MemoryRouter initialEntries={["/preferences"]}><PreferencesPage /></MemoryRouter>
   </QueryClientProvider>);
@@ -75,4 +75,18 @@ it.each([true, false])("honors the current Bot visual range capability (%s)", (s
   expect(document.getElementById("wallpaper-blur")?.getAttribute("max")).toBe(supported ? "48" : "24");
   expect(document.getElementById("wallpaper-scrim")?.getAttribute("min")).toBe(supported ? "0" : "75");
   expect(document.getElementById("wallpaper-scrim")?.getAttribute("max")).toBe(supported ? "100" : "95");
+});
+
+it("applies a named font, resets appearance and disables old-server font edits", () => {
+  show();
+  const font = screen.getByRole("group", { name: "界面字体" });
+  fireEvent.click(within(font).getByRole("button", { name: "自定义" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "本机字体名称" }), { target: { value: "思源黑体" } });
+  fireEvent.click(screen.getByRole("button", { name: "应用字体" }));
+  expect(within(font).getByRole("button", { name: "自定义" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "恢复默认外观" }));
+  expect(within(font).getByRole("button", { name: "MiSans" }).getAttribute("aria-pressed")).toBe("true");
+  cleanup();
+  show({ fontPreferencesSupported: false });
+  expect(within(screen.getByRole("group", { name: "界面字体" })).getByRole("button", { name: "自定义" }).hasAttribute("disabled")).toBe(true);
 });

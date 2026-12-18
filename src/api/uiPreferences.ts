@@ -1,6 +1,7 @@
 import { http } from "@/api/http";
 import { PREFS_DEFAULTS, type PrefsSlice } from "@/theme/applyShellTheme";
 import { DEFAULT_CUSTOM_ACCENT, normalizeCustomAccent } from "@/theme/customAccent";
+import { DEFAULT_FONT_MODE, normalizeFontFamily, normalizeFontMode } from "@/theme/fontPreferences";
 import { WALLPAPER_DEFAULTS, type WallpaperStyle } from "@/theme/wallpaperPrefs";
 
 export type WallpaperImageInfo = { revision: string; mime: string; size: number };
@@ -9,6 +10,7 @@ export type UiPreferences = {
   revision: string | null;
   prefs: PrefsSlice;
   customAccentSupported?: boolean;
+  fontPreferencesSupported?: boolean;
   wallpaper: WallpaperStyle & { image: WallpaperImageInfo | null };
 };
 export type UiPreferencesPatch = { prefs?: Partial<PrefsSlice>; wallpaper?: Partial<WallpaperStyle> };
@@ -16,7 +18,7 @@ type Envelope = { ok: true; data: UiPreferences };
 function unpack(data: Envelope): UiPreferences {
   const validFields = (obj: unknown, defaults: Record<string, unknown>): boolean =>
     !!obj && typeof obj === "object" && Object.entries(defaults).every(([key, value]) => {
-      if (key === "image" || key === "customAccent") return true;
+      if (key === "image" || key === "customAccent" || key === "fontMode" || key === "customFontFamily") return true;
       const field = (obj as Record<string, unknown>)[key];
       return typeof field === typeof value && (typeof value !== "number" || Number.isFinite(field));
     });
@@ -33,9 +35,17 @@ function unpack(data: Envelope): UiPreferences {
   const customAccentSupported = Object.prototype.hasOwnProperty.call(row.prefs, "customAccent");
   const customAccent = normalizeCustomAccent(row.prefs.customAccent);
   if (customAccentSupported && !customAccent) throw new Error("Bot 自定义强调色无效");
+  const fontPreferencesSupported = Object.prototype.hasOwnProperty.call(row.prefs, "fontMode") &&
+    Object.prototype.hasOwnProperty.call(row.prefs, "customFontFamily");
+  const fontMode = normalizeFontMode(row.prefs.fontMode);
+  const customFontFamily = normalizeFontFamily(row.prefs.customFontFamily);
+  if (fontPreferencesSupported && (row.prefs.fontMode !== fontMode || customFontFamily === null ||
+    (fontMode === "custom" && !customFontFamily))) throw new Error("Bot 字体偏好无效");
   return {
-    ...row, customAccentSupported,
-    prefs: { ...row.prefs, customAccent: customAccent ?? DEFAULT_CUSTOM_ACCENT },
+    ...row, customAccentSupported, fontPreferencesSupported,
+    prefs: { ...row.prefs, customAccent: customAccent ?? DEFAULT_CUSTOM_ACCENT,
+      fontMode: fontPreferencesSupported ? fontMode : DEFAULT_FONT_MODE,
+      customFontFamily: fontPreferencesSupported ? customFontFamily! : "" },
   };
 }
 

@@ -8164,6 +8164,17 @@ export interface components {
              */
             customAccent: string;
             /**
+             * Fontmode
+             * @default misans
+             * @enum {string}
+             */
+            fontMode: "misans" | "system" | "custom";
+            /**
+             * Customfontfamily
+             * @default
+             */
+            customFontFamily: string;
+            /**
              * Uipreset
              * @default shadcn
              * @enum {string}

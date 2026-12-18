@@ -5,8 +5,8 @@ import { deleteUiWallpaper, fetchUiPreferences, fetchUiWallpaperImage, patchUiPr
 import { applyManagedPrefs, readLocalPrefs, readPrefs, setPrefsSyncWriter, writePrefs } from "@/theme/applyShellTheme";
 import { applyManagedWallpaper, isWallpaperData, parseWallpaperSnapshot, readWallpaperSnapshot, readWallpaperView, setWallpaperSyncWriter, writeWallpaper } from "@/theme/wallpaperPrefs";
 
-type SyncState = { mode: "checking" | "server" | "legacy" | "error"; busy: boolean; error: string; imageError: string; hasImage: boolean; notice: string; customAccentSupported: boolean };
-const idle: SyncState = { mode: "legacy", busy: false, error: "", imageError: "", hasImage: false, notice: "", customAccentSupported: false };
+type SyncState = { mode: "checking" | "server" | "legacy" | "error"; busy: boolean; error: string; imageError: string; hasImage: boolean; notice: string; customAccentSupported: boolean; fontPreferencesSupported: boolean };
+const idle: SyncState = { mode: "legacy", busy: false, error: "", imageError: "", hasImage: false, notice: "", customAccentSupported: false, fontPreferencesSupported: false };
 const MIGRATION_KEY = "pallas_console_wallpaper_migration_v1";
 function readMigrationMarker(): string | null {
   try { return localStorage.getItem(MIGRATION_KEY); } catch { return null; }
@@ -83,6 +83,10 @@ function conflictingFields(previous: UiPreferences, next: UiPreferences, patch: 
     conflicts.prefs.some((key) => key === "accentPreset" || key === "customAccent")) {
     conflicts.prefs = [...new Set([...conflicts.prefs, "accentPreset", "customAccent"])];
   }
+  if (patch.prefs?.fontMode !== undefined && patch.prefs.customFontFamily !== undefined &&
+    conflicts.prefs.some((key) => key === "fontMode" || key === "customFontFamily")) {
+    conflicts.prefs = [...new Set([...conflicts.prefs, "fontMode", "customFontFamily"])];
+  }
   return conflicts;
 }
 function withoutConflicts(patch: UiPreferencesPatch, conflicts: Conflicts): UiPreferencesPatch {
@@ -111,7 +115,7 @@ type Session = {
 
 export function startUiPreferencesSync(): () => void {
   session?.stop();
-  updateState({ mode: "checking", busy: true, error: "", imageError: "", hasImage: false, notice: "", customAccentSupported: false });
+  updateState({ mode: "checking", busy: true, error: "", imageError: "", hasImage: false, notice: "", customAccentSupported: false, fontPreferencesSupported: false });
   const abort = new AbortController();
   const signal = abort.signal;
   const localPrefs = readLocalPrefs();
@@ -162,7 +166,12 @@ export function startUiPreferencesSync(): () => void {
       delete pending.prefs.customAccent;
       if (pending.prefs.accentPreset === "custom") delete pending.prefs.accentPreset;
     }
-    updateState({ hasImage: Boolean(next.wallpaper.image), customAccentSupported: next.customAccentSupported !== false });
+    if (next.fontPreferencesSupported === false && pending.prefs) {
+      delete pending.prefs.fontMode;
+      delete pending.prefs.customFontFamily;
+    }
+    updateState({ hasImage: Boolean(next.wallpaper.image), customAccentSupported: next.customAccentSupported !== false,
+      fontPreferencesSupported: next.fontPreferencesSupported !== false });
     const revision = next.wallpaper.image?.revision;
     if (!revision) {
       ++imageRequest;
@@ -252,6 +261,10 @@ export function startUiPreferencesSync(): () => void {
           if (next.customAccentSupported === false) {
             delete prefs.customAccent;
             if (prefs.accentPreset === "custom") prefs.accentPreset = "violet";
+          }
+          if (next.fontPreferencesSupported === false) {
+            delete prefs.fontMode;
+            delete prefs.customFontFamily;
           }
           next = await patchUiPreferences(next.revision, { prefs, wallpaper }, signal);
           if (signal.aborted) return;

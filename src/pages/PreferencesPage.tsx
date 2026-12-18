@@ -30,6 +30,8 @@ const APPEARANCE_DEFAULTS = {
   uiPreset: PREFS_DEFAULTS.uiPreset,
   accentPreset: PREFS_DEFAULTS.accentPreset,
   customAccent: PREFS_DEFAULTS.customAccent,
+  fontMode: PREFS_DEFAULTS.fontMode,
+  customFontFamily: PREFS_DEFAULTS.customFontFamily,
   surfaceStyle: PREFS_DEFAULTS.surfaceStyle,
   motionPreference: PREFS_DEFAULTS.motionPreference,
   radius: PREFS_DEFAULTS.radius,
@@ -112,6 +114,7 @@ export default function PreferencesPage() {
   const [prefs, setPrefs] = useState(readPrefs);
   const sync = useUiPreferencesSync();
   const customEnabled = sync.mode === "legacy" || (sync.mode === "server" && sync.customAccentSupported);
+  const fontEnabled = sync.mode === "legacy" || (sync.mode === "server" && sync.fontPreferencesSupported);
   const legacyRanges = sync.mode === "server" && !sync.customAccentSupported;
   const [customDraft, setCustomDraft] = useState(prefs.customAccent);
   useEffect(() => setCustomDraft(prefs.customAccent), [prefs.customAccent]);
@@ -202,7 +205,8 @@ export default function PreferencesPage() {
           <PrefsSettingCard title="外观" wide cardId="console-appearance" headerAction={<>
             <PreferenceSyncBadge sync={sync} />
             <Button type="button" size="sm" variant="outline" icon={RotateCcw} aria-label="恢复默认外观" aria-disabled={!appearanceChanged}
-              onClick={() => { if (appearanceChanged && patchPrefs(customEnabled ? APPEARANCE_DEFAULTS : Object.fromEntries(Object.entries(APPEARANCE_DEFAULTS).filter(([key]) => key !== "customAccent")))) setAppearanceFeedback(sync.mode === "legacy" ? "已恢复默认外观" : "已应用默认外观"); }}>
+              onClick={() => { if (appearanceChanged && patchPrefs(Object.fromEntries(Object.entries(APPEARANCE_DEFAULTS).filter(([key]) =>
+                (customEnabled || key !== "customAccent") && (fontEnabled || (key !== "fontMode" && key !== "customFontFamily")))))) setAppearanceFeedback(sync.mode === "legacy" ? "已恢复默认外观" : "已应用默认外观"); }}>
               恢复默认
             </Button>
           </>}>
@@ -257,7 +261,9 @@ export default function PreferencesPage() {
                   ) : null}
                   {sync.mode === "server" && !sync.customAccentSupported ? <p className="muted prefs-appearance__hint">升级 Bot 后支持自定义强调色与完整调节范围</p> : null}
                 </fieldset>
-                <PrefsFontStatus />
+                <PrefsFontStatus mode={prefs.fontMode} family={prefs.customFontFamily} enabled={fontEnabled}
+                  upgradeRequired={sync.mode === "server" && !sync.fontPreferencesSupported}
+                  onChange={(fontMode, customFontFamily) => patchPrefs({ fontMode, customFontFamily })} />
               </div>
               <div className="prefs-appearance__controls prefs-appearance__side">
                 <div className="prefs-appearance__field">

@@ -4,6 +4,8 @@
 
 import { DEFAULT_CUSTOM_ACCENT, customAccentColors, normalizeCustomAccent } from "./customAccent";
 
+import { applyFontPreference, DEFAULT_FONT_MODE, normalizeFontFamily, normalizeFontMode, type FontMode } from "./fontPreferences";
+
 const STORAGE_KEY = "pallas_console_prefs_v1";
 const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
 const PREF_EVENT = "pallas:ui-preference";
@@ -28,6 +30,8 @@ export type PrefsSlice = {
   motionPreference: MotionPreference;
   accentPreset: AccentPreset;
   customAccent: string;
+  fontMode: FontMode;
+  customFontFamily: string;
   uiPreset: UiPreset;
   sidebarCollapsed: boolean;
   sidebarLayout: SidebarLayout;
@@ -52,6 +56,8 @@ const DEFAULTS: PrefsSlice = {
   motionPreference: "standard",
   accentPreset: "violet",
   customAccent: DEFAULT_CUSTOM_ACCENT,
+  fontMode: DEFAULT_FONT_MODE,
+  customFontFamily: "",
   uiPreset: "shadcn",
   sidebarCollapsed: false,
   sidebarLayout: "docked",
@@ -128,6 +134,8 @@ export function readLocalPrefs(): PrefsSlice {
       motionPreference: parsed.motionPreference === "off" || parsed.motionPreference === "gentle" ? parsed.motionPreference : DEFAULTS.motionPreference,
       accentPreset: accent,
       customAccent: normalizeCustomAccent(parsed.customAccent) ?? DEFAULT_CUSTOM_ACCENT,
+      fontMode: normalizeFontMode(parsed.fontMode),
+      customFontFamily: normalizeFontFamily(parsed.customFontFamily) ?? "",
       uiPreset: parsed.uiPreset === "gs" || parsed.uiPreset === "shadcn" ? parsed.uiPreset : DEFAULTS.uiPreset,
       sidebarCollapsed: Boolean(parsed.sidebarCollapsed),
       sidebarLayout: parsed.sidebarLayout === "floating" || parsed.sidebarLayout === "line" ? parsed.sidebarLayout : DEFAULTS.sidebarLayout,
@@ -210,7 +218,13 @@ export function writePrefs(patch: Partial<PrefsSlice>): PrefsSlice {
   if (patch.glassBlur !== undefined) patch = { ...patch, glassBlur: Number.isFinite(patch.glassBlur) ? Math.min(60, Math.max(0, Math.round(patch.glassBlur))) : DEFAULTS.glassBlur };
   if (patch.cardGlassOpacity !== undefined) patch = { ...patch, cardGlassOpacity: Number.isFinite(patch.cardGlassOpacity) ? Math.min(1, Math.max(0, patch.cardGlassOpacity)) : DEFAULTS.cardGlassOpacity };
   if (patch.shadowIntensity !== undefined) patch = { ...patch, shadowIntensity: clampShadowIntensity(patch.shadowIntensity) };
+  if (patch.customFontFamily !== undefined) {
+    const family = normalizeFontFamily(patch.customFontFamily);
+    if (family === null) return cur;
+    patch = { ...patch, customFontFamily: family };
+  }
   const next = { ...cur, ...patch };
+  if (next.fontMode === "custom" && !next.customFontFamily) return cur;
   if (patch.controlRadius !== undefined && patch.radius === undefined) {
     next.controlRadius = clampControlRadius(patch.controlRadius);
     next.radius = radiusModeFromControlPx(next.controlRadius);
@@ -354,6 +368,7 @@ export function applyShellTheme(): void {
     "--field-placeholder": "var(--text-muted)",
     "--field-border": "var(--control-border)",
   }).forEach(([name, value]) => el.style.setProperty(name, value));
+  applyFontPreference(prefs.fontMode, prefs.customFontFamily);
   applyRadiusCssVars(el, prefs.controlRadius);
   applyShadcnAccentVars(el, prefs.accentPreset, prefs.customAccent, theme, prefs.uiPreset);
   const blur = prefs.glassBlur;
