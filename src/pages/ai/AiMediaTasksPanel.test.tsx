@@ -507,3 +507,72 @@ it("does not assert delivery failure for an interrupted legacy row with conflict
   expect(screen.getByText("最近阶段：已提交")).toBeTruthy();
   expect(screen.queryByText("媒体未能送达")).toBeNull();
 });
+
+it.each([
+  { details: { song_name: " 晴天 ", song_artist: " 周杰伦 ", song_id: 12345 }, summary: "晴天 - 周杰伦", name: "晴天", artist: "周杰伦" },
+  { details: { song_name: "合唱曲", song_artist: "歌手甲 / 歌手乙" }, summary: "合唱曲 - 歌手甲 / 歌手乙", name: "合唱曲", artist: "歌手甲 / 歌手乙" },
+  { details: { song_name: "晴天", song_artist: "  " }, summary: "晴天", name: "晴天" },
+  { details: { song_name: "晴天", song_artist: 123 }, summary: "晴天", name: "晴天" },
+  { details: { song_name: "  ", song_artist: "不能用于摘要", song_id: 12345 }, summary: "歌曲 12345" },
+  { details: { song_name: false, song_id: " 67890 " }, summary: "歌曲 67890" },
+  { details: { song_name: { invalid: true }, song_id: "abc-123" }, summary: "歌曲 abc-123" },
+  { details: { song_name: 33, song_id: " " }, summary: null },
+  { details: { song_id: false }, summary: null },
+  { details: { song_id: Infinity }, summary: null },
+  { details: { song_id: 0 }, summary: null },
+  { details: { song_artist: "孤立歌手" }, summary: null },
+  { details: {}, summary: null },
+])("uses a single normalized song summary for list, detail and accessible name: $summary", async ({ details, summary, name, artist }) => {
+  const user = userEvent.setup();
+  mockMediaRows([
+    { ...baseTask, request_id: "req-song", capability: "request", state: "succeeded", details, stages: [] },
+    { ...baseTask, request_id: "sing-song", capability: "sing", state: "succeeded", details: { ...details, speaker: "pallas" }, stages: [] },
+  ]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  const requestSummary = summary ?? "点歌";
+  const singSummary = summary ?? "翻唱";
+  const requestButton = await screen.findByRole("button", { name: `查看详情：点歌 ${requestSummary}` });
+  expect(screen.getByRole("button", { name: `查看详情：唱歌 ${singSummary}` })).toBeTruthy();
+  await user.click(requestButton);
+  const detail = await screen.findByRole("region", { name: "任务详情" });
+  expect(within(detail).getByText(`点歌 · ${requestSummary}`, { exact: true })).toBeTruthy();
+  expect(within(screen.getByRole("navigation", { name: "切换媒体任务" })).getByText(`唱歌 · ${singSummary}`, { exact: true })).toBeTruthy();
+  if (typeof details.song_id === "string" && details.song_id.trim() || typeof details.song_id === "number" && Number.isSafeInteger(details.song_id) && details.song_id > 0) {
+    expect(within(detail).getByText("歌曲 ID", { exact: true }).nextElementSibling?.textContent).toBe(String(details.song_id).trim());
+  }
+  if (name) expect(within(detail).getByText("歌名", { exact: true }).nextElementSibling?.textContent).toBe(name);
+  else expect(within(detail).queryByText("歌名", { exact: true })).toBeNull();
+  if (artist) expect(within(detail).getByText("歌手", { exact: true }).nextElementSibling?.textContent).toBe(artist);
+  else expect(within(detail).queryByText("歌手", { exact: true })).toBeNull();
+  expect(within(detail).getByRole("link", { name: "相关日志" }).getAttribute("href")).toBe("/logs?q=req-song");
+  await user.click(within(detail).getByRole("button", { name: "复制 ID" }));
+  expect(mediaApi.copyTextToClipboard).toHaveBeenCalledWith("req-song");
+  await user.click(within(screen.getByRole("navigation", { name: "切换媒体任务" })).getByText(`唱歌 · ${singSummary}`, { exact: true }));
+  await waitFor(() => expect(within(detail).getByText(`唱歌 · ${singSummary}`, { exact: true })).toBeTruthy());
+  expect(within(detail).getByText("pallas", { exact: true })).toBeTruthy();
+});
+
+it("sends the song-name search to the existing list API without fetching per-row details", async () => {
+  const item = { ...baseTask, request_id: "search-song", capability: "request", state: "succeeded", details: { song_id: 12345, song_name: "晴天", song_artist: "周杰伦" } };
+  mediaApi.fetchMediaTasks.mockImplementation(async params => ({ scope: { bot_id: 10001, group_id: 0 }, state: "all", q: params.q, counts: { all: 1, active: 0 }, items: [item], total: 1, count: 1, offset: 0, limit: 20 }));
+  const user = userEvent.setup();
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("晴天 - 周杰伦")).toBeTruthy();
+  const search = screen.getByPlaceholderText("搜索歌名、歌曲 ID 或任务 ID");
+  await user.type(search, "晴天");
+  await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(expect.objectContaining({ q: "晴天" })));
+  expect(mediaApi.fetchMediaTaskDetail).not.toHaveBeenCalled();
+});
+
+it("keeps play, image and voice summaries unchanged even with song metadata", async () => {
+  mockMediaRows([
+    { ...baseTask, request_id: "play", capability: "play", state: "succeeded", details: { song_name: "晴天", song_artist: "周杰伦", speaker: "pallas" } },
+    { ...baseTask, request_id: "draw", capability: "draw", state: "succeeded", details: { song_name: "晴天", prompt_chars: 8 } },
+    { ...baseTask, request_id: "tts", capability: "tts", state: "succeeded", details: { song_name: "晴天", text_chars: 12 } },
+  ]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  expect(await screen.findByText("随机播放 · pallas")).toBeTruthy();
+  expect(screen.getByText("8 字提示词")).toBeTruthy();
+  expect(screen.getByText("12 字")).toBeTruthy();
+  expect(screen.queryByText("晴天 - 周杰伦")).toBeNull();
+});
