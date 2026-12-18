@@ -1172,9 +1172,12 @@ export type AiInstallRequest = {
   plan_id?: string;
 };
 
+export type MediaInstallRedis = import("./generated/pallasConsoleOpenapi").components["schemas"]["MediaRedisPlan"];
+
 export type AiInstallPlan = {
   plan_id: string;
   expires_at: number;
+  redis?: MediaInstallRedis | null;
   steps: string[];
   blocked_reasons: string[];
   starts_runtime: boolean;

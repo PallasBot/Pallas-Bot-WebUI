@@ -212,3 +212,46 @@ it("blocks install when deferred config is unresolved even before a rollback act
   expect((screen.getByRole("button",{name:"复检安装结果"}) as HTMLButtonElement).disabled).toBe(false);
   expect(screen.queryByRole("button",{name:"回退本次配置"})).toBeNull();
 });
+
+it("shows the dedicated Redis plan before confirmation and keeps the confirmed plan ID", async () => {
+  api.runtime.mockResolvedValue({ running: false, can_manage: false, health: { ok: false } });
+  api.plan.mockResolvedValue({ plan_id:"with-redis", expires_at:Date.now()/1000+100, steps:["redis","bootstrap"], blocked_reasons:[], starts_runtime:true, redis:{source:"will_create",reason_code:"redis_managed_create",package_version:"8.0.2-3+deb13u3"} });
+  api.open.mockReturnValue(new StubEventSource());
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path:"*", element:<DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={()=>undefined}><AiConfigMediaSection/></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries:["/media?panel=sing"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  await user.click(await screen.findByRole("button",{name:"安装并启动媒体服务"}));
+  expect(await screen.findByText("将创建专用 Redis；版本 8.0.2-3+deb13u3；确认后创建本机专用实例")).toBeTruthy();
+  expect(screen.getByText("步骤：准备专用 Redis → 准备依赖")).toBeTruthy();
+  expect(api.install).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button",{name:"确认安装"}));
+  await waitFor(()=>expect(api.install).toHaveBeenCalledWith(expect.objectContaining({plan_id:"with-redis"})));
+});
+
+it("shows Redis recovery from latest snapshot, without arbitrary reason or version data", async () => {
+  api.installLatest.mockResolvedValue({job_id:"redis-interrupted",phase:"failed",recovery_state:"requires_recheck",allowed_actions:["recheck"],updated_at:1700000000,steps:[{step:"redis",status:"intent"}],result:{redis:{source:"needs_recheck",reason_code:"redis://user:secret@localhost",package_version:"redis://secret@localhost"}}});
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{ path:"*", element:<DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={()=>undefined}><AiConfigMediaSection/></AiConfigChromeProvider></DraftProtectionProvider> }], { initialEntries:["/media?panel=service"] });
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  expect(await screen.findByText("Redis 需要复检")).toBeTruthy();
+  expect(screen.getByText("准备专用 Redis：待核验")).toBeTruthy();
+  expect(document.body.textContent).not.toContain("secret");
+  await user.click(screen.getByRole("button",{name:"复检安装结果"}));
+  await waitFor(()=>expect(api.recheck).toHaveBeenCalledWith("redis-interrupted"));
+  expect(api.install).not.toHaveBeenCalled();
+});
+
+it("does not confirm a Redis-blocked installation", async () => {
+  api.runtime.mockResolvedValue({ running:false, can_manage:false, health:{ok:false} });
+  api.plan.mockResolvedValue({plan_id:"redis-blocked",expires_at:Date.now()/1000+100,steps:[],blocked_reasons:["媒体 Redis 预检未通过"],starts_runtime:false,redis:{source:"external_required",reason_code:"redis_package_unavailable",package_version:null},preflight:[{id:"redis",label:"媒体 Redis",status:"missing",required:true,reason:"缺少外部连接"}]});
+  const user = userEvent.setup();
+  const queryClient = new QueryClient({defaultOptions:{queries:{retry:false}}});
+  const router = createMemoryRouter([{path:"*",element:<DraftProtectionProvider><AiConfigChromeProvider search="" setSearch={()=>undefined}><AiConfigMediaSection/></AiConfigChromeProvider></DraftProtectionProvider>}],{initialEntries:["/media?panel=sing"]});
+  render(<QueryClientProvider client={queryClient}><RouterProvider router={router}/></QueryClientProvider>);
+  await user.click(await screen.findByRole("button",{name:"安装并启动媒体服务"}));
+  expect(await screen.findByText("需要外部 Redis；当前平台无可信软件包；配置外部 Redis")).toBeTruthy();
+  expect(screen.queryByRole("alertdialog")).toBeNull();
+  expect(api.install).not.toHaveBeenCalled();
+});
