@@ -57,6 +57,34 @@ it("debounces explicit fields and retries a stale revision without overwriting c
   expect(readPrefs().accentPreset).toBe("sky");
 });
 
+it("does not overwrite a concurrently changed preference field after a revision conflict", async () => {
+  const fresh = data({ revision: "r2", prefs: { ...PREFS_DEFAULTS, theme: "light" } });
+  api.fetch.mockResolvedValueOnce(data()).mockResolvedValueOnce(fresh);
+  api.patch.mockRejectedValueOnce(fail(409));
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readUiPreferencesSync().mode).toBe("server"));
+  writePrefs({ theme: "dark" });
+  await waitFor(() => expect(readUiPreferencesSync().notice).not.toBe(""));
+  expect(api.patch).toHaveBeenCalledTimes(1);
+  expect(readPrefs().theme).toBe("light");
+  expect(readLocalPrefs().theme).toBe("light");
+  expect(readUiPreferencesSync().error).toBe("");
+});
+
+it("retries only the non-conflicting fields after a revision conflict", async () => {
+  const fresh = data({ revision: "r2", prefs: { ...PREFS_DEFAULTS, theme: "light", tablePageSize: 20 } });
+  const saved = data({ revision: "r3", prefs: { ...fresh.prefs, botGitHistoryLimit: 30 } });
+  api.fetch.mockResolvedValueOnce(data()).mockResolvedValueOnce(fresh);
+  api.patch.mockRejectedValueOnce(fail(409)).mockResolvedValueOnce(saved);
+  stop = startUiPreferencesSync();
+  await waitFor(() => expect(readUiPreferencesSync().mode).toBe("server"));
+  writePrefs({ theme: "dark", botGitHistoryLimit: 30 });
+  await waitFor(() => expect(api.patch).toHaveBeenCalledTimes(2));
+  expect(api.patch.mock.calls[1].slice(0, 2)).toEqual(["r2", { prefs: { botGitHistoryLimit: 30 }, wallpaper: {} }]);
+  expect(readPrefs()).toMatchObject({ theme: "light", botGitHistoryLimit: 30 });
+  expect(readUiPreferencesSync().notice).not.toBe("");
+});
+
 it("only an old endpoint 404 falls back to local writes; 503 remains a visible retryable failure", async () => {
   api.fetch.mockRejectedValue(fail(503));
   stop = startUiPreferencesSync();

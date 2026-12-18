@@ -4,8 +4,8 @@ import { deleteUiWallpaper, fetchUiPreferences, fetchUiWallpaperImage, patchUiPr
 import { applyManagedPrefs, readLocalPrefs, readPrefs, setPrefsSyncWriter, writePrefs } from "@/theme/applyShellTheme";
 import { applyManagedWallpaper, isWallpaperData, parseWallpaperSnapshot, readWallpaperSnapshot, readWallpaperView, setWallpaperSyncWriter, writeWallpaper } from "@/theme/wallpaperPrefs";
 
-type SyncState = { mode: "checking" | "server" | "legacy" | "error"; busy: boolean; error: string; imageError: string; hasImage: boolean };
-const idle: SyncState = { mode: "legacy", busy: false, error: "", imageError: "", hasImage: false };
+type SyncState = { mode: "checking" | "server" | "legacy" | "error"; busy: boolean; error: string; imageError: string; hasImage: boolean; notice: string };
+const idle: SyncState = { mode: "legacy", busy: false, error: "", imageError: "", hasImage: false, notice: "" };
 const MIGRATION_KEY = "pallas_console_wallpaper_migration_v1";
 function readMigrationMarker(): string | null {
   try { return localStorage.getItem(MIGRATION_KEY); } catch { return null; }
@@ -39,6 +39,29 @@ function empty(p: UiPreferencesPatch) {
 function merge(a: UiPreferencesPatch, b: UiPreferencesPatch): UiPreferencesPatch {
   return { prefs: { ...a.prefs, ...b.prefs }, wallpaper: { ...a.wallpaper, ...b.wallpaper } };
 }
+type Conflicts = { prefs: string[]; wallpaper: string[] };
+function conflictingFields(previous: UiPreferences, next: UiPreferences, patch: UiPreferencesPatch): Conflicts {
+  const conflicts: Conflicts = { prefs: [], wallpaper: [] };
+  for (const group of ["prefs", "wallpaper"] as const) {
+    const fields = patch[group] as Record<string, unknown> | undefined;
+    if (!fields) continue;
+    const before = previous[group] as unknown as Record<string, unknown>;
+    const after = next[group] as unknown as Record<string, unknown>;
+    for (const key of Object.keys(fields)) {
+      if (!Object.is(before[key], after[key]) && !Object.is(after[key], fields[key])) conflicts[group].push(key);
+    }
+  }
+  return conflicts;
+}
+function withoutConflicts(patch: UiPreferencesPatch, conflicts: Conflicts): UiPreferencesPatch {
+  const next: UiPreferencesPatch = {
+    prefs: patch.prefs ? { ...patch.prefs } : undefined,
+    wallpaper: patch.wallpaper ? { ...patch.wallpaper } : undefined,
+  };
+  for (const key of conflicts.prefs) delete (next.prefs as Record<string, unknown>)[key];
+  for (const key of conflicts.wallpaper) delete (next.wallpaper as Record<string, unknown>)[key];
+  return next;
+}
 
 function legacyFile(data: string): File | null {
   if (!isWallpaperData(data)) return null;
@@ -56,7 +79,7 @@ type Session = {
 
 export function startUiPreferencesSync(): () => void {
   session?.stop();
-  updateState({ mode: "checking", busy: true, error: "", imageError: "", hasImage: false });
+  updateState({ mode: "checking", busy: true, error: "", imageError: "", hasImage: false, notice: "" });
   const abort = new AbortController();
   const signal = abort.signal;
   const localPrefs = readLocalPrefs();
@@ -221,27 +244,46 @@ export function startUiPreferencesSync(): () => void {
 
   async function flush() {
     if (signal.aborted || !canonical || migration || empty(pending)) return;
-    const batch = pending;
+    let batch = pending;
     pending = {};
     inFlight = batch;
-    updateState({ mode: "server", busy: true, error: "" });
+    let notice = "";
+    updateState({ mode: "server", busy: true, error: "", notice: "" });
     try {
       let result: UiPreferences;
       try { result = await patchUiPreferences(canonical.revision, batch, signal); }
       catch (error) {
         if (status(error) !== 409) throw error;
-        accept(await fetchUiPreferences(signal));
-        // Retry only the user's explicit changed fields, once.
+        const previous = canonical;
+        const fresh = await fetchUiPreferences(signal);
+        const kept = withoutConflicts(batch, conflictingFields(previous, fresh, batch));
+        inFlight = {};
+        accept(fresh);
+        if (empty(kept)) {
+          if (Object.keys(batch.prefs ?? {}).length || Object.keys(batch.wallpaper ?? {}).length) {
+            notice = "设置已在其他客户端修改，未覆盖冲突项；请重新确认后调整";
+          }
+          updateState({ busy: false, error: "", notice });
+          return;
+        }
+        if (Object.keys(kept.prefs ?? {}).length !== Object.keys(batch.prefs ?? {}).length ||
+          Object.keys(kept.wallpaper ?? {}).length !== Object.keys(batch.wallpaper ?? {}).length) {
+          notice = "部分设置已在其他客户端修改，冲突项未覆盖；请重新确认后调整";
+        }
+        batch = kept;
+        inFlight = batch;
+        paint();
+        // Retry only fields not changed concurrently on the server, once.
         result = await patchUiPreferences(canonical!.revision, batch, signal);
       }
       inFlight = {};
       accept(result, batch.wallpaper?.preset !== undefined);
-      if (!signal.aborted) updateState({ busy: false, error: "" });
+      if (!signal.aborted) updateState({ busy: false, error: "", notice });
     } catch (error) {
       pending = merge(batch, pending);
       inFlight = {};
       paint();
-      if (!signal.aborted) updateState({ busy: false, error: axiosErrorDetail(error) || "偏好保存失败" });
+      if (!signal.aborted) updateState({ busy: false, error: axiosErrorDetail(error) || "偏好保存失败", notice: "" });
       throw error;
     }
   }

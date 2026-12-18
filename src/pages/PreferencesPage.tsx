@@ -176,8 +176,9 @@ export default function PreferencesPage() {
           <p>{sync.mode === "legacy" ? "当前 Bot 版本不支持同步，仅此浏览器生效" : "同一 Bot 所有客户端共享外观与偏好"}</p>
         </div>
         {sync.mode !== "legacy" && (sync.mode === "checking" || sync.busy) ? <p className="muted" role="status">正在同步偏好…</p> : null}
-        {sync.mode === "server" && !sync.busy && !sync.error && !sync.imageError ? <p className="muted" role="status">已与服务器同步</p> : null}
+        {sync.mode === "server" && !sync.busy && !sync.error && !sync.imageError && !sync.notice ? <p className="muted" role="status">已与服务器同步</p> : null}
         {sync.error || sync.imageError ? <div className="alert alert--err" role="alert">{sync.error || sync.imageError} <Button size="sm" variant="outline" onClick={retryUiPreferences}>重试</Button></div> : null}
+        {sync.notice ? <p className="alert alert--warn" role="status">{sync.notice}</p> : null}
         {localError ? <p className="alert alert--err" role="alert">{localError}</p> : null}
         <div className="prefs-page__grid">
           <PrefsSettingCard title="外观" wide headerAction={
