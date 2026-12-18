@@ -26,11 +26,11 @@ export default function ExpressionSampleList({ label, items, scope, actions, que
   className?: string;
 }) {
   return (
-    <div className={cn("ai-learning-example-list divide-y divide-border border-pallas-border", className)}>
+    <div className={cn("ai-learning-example-list divide-y divide-[var(--surface-divider)] border-[var(--foundation-panel-edge)]", className)}>
       <div aria-hidden className="ai-learning-workspace__sample-heading ai-learning-workspace__sample-pair bg-pallas-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground sm:px-4">
         <span>前句</span><span>接话</span>
       </div>
-      <div className="divide-y divide-border" role="list" aria-label={label}>
+      <div className="divide-y divide-[var(--surface-divider)]" role="list" aria-label={label}>
         {items.map((item) => {
           const strategy = item.behavior_strategy;
           return (
@@ -54,7 +54,7 @@ export default function ExpressionSampleList({ label, items, scope, actions, que
               </div>
               <ExpressionSampleFacts item={item} />
               {strategy ? (
-                <div className="mt-2 break-words border-t pt-2 text-xs leading-5 text-muted-foreground">
+                <div className="mt-2 break-words border-t border-t-[var(--surface-divider)] pt-2 text-xs leading-5 text-muted-foreground">
                   <span className="mr-2 font-medium text-pallas-foreground/80">策略</span>
                   {strategy.scene ? <span>{strategy.scene}</span> : null}
                   {strategy.action ? <span>：{strategy.action}</span> : null}

@@ -259,7 +259,7 @@ export default function DatabaseLifecyclePanel() {
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent className="database-lifecycle__dialog gap-0 overflow-hidden bg-card p-0">
-          <DialogHeader className="border-b px-4 py-3 text-left">
+          <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
             <DialogTitle>{selected?.label ?? "生命周期策略"}</DialogTitle>
             <p className="muted m-0 text-sm">{selected?.present_objects.join("、") || "尚未发现物理对象"}</p>
           </DialogHeader>

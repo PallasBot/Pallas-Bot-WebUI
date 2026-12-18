@@ -513,7 +513,7 @@ export default function AiHistoryPage() {
               onValueChange={(tab) => setDetailTab(tab as SessionDetailTab)}
               className="flex min-h-0 flex-1 flex-col"
             >
-              <div className="ai-session-frame__header border-b px-3 py-2.5 sm:px-4">
+              <div className="ai-session-frame__header border-b border-b-[var(--surface-divider)] px-3 py-2.5 sm:px-4">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <Button
                     type="button"
@@ -586,7 +586,7 @@ export default function AiHistoryPage() {
                   ) : null}
                 </div>
                 {detailTab === "turns" ? (
-                  <div id="ai-session-context-maintenance" hidden={!maintenanceOpen} className="shrink-0 space-y-2 border-t px-3 py-2.5 sm:px-4">
+                  <div id="ai-session-context-maintenance" hidden={!maintenanceOpen} className="shrink-0 space-y-2 border-t border-t-[var(--surface-divider)] px-3 py-2.5 sm:px-4">
                     <p className="text-xs text-muted-foreground">只影响模型读取的上下文，不会发送群聊或私聊消息</p>
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                       <Input
@@ -633,7 +633,7 @@ export default function AiHistoryPage() {
             </Tabs>
           ) : (
             <>
-              <div className="ai-session-frame__header border-b px-3 py-2.5 sm:px-4">
+              <div className="ai-session-frame__header border-b border-b-[var(--surface-divider)] px-3 py-2.5 sm:px-4">
                 <div className="flex min-w-0 flex-1 items-center gap-2">
                   <PeerPlaceholderAvatar className="size-9" kind="group" />
                   <div className="min-w-0">

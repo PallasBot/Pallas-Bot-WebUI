@@ -187,7 +187,7 @@ export function AiModelSelect({
         onOpenAutoFocus={(e) => e.preventDefault()}
         onWheel={(e) => e.stopPropagation()}
       >
-        <div className="space-y-2 border-b p-2">
+        <div className="space-y-2 border-b border-b-[var(--surface-divider)] p-2">
           <div className="flex gap-1">
             <Button
               type="button"

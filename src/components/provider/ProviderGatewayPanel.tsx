@@ -600,7 +600,7 @@ export default function ProviderGatewayPanel({
             onOpenAutoFocus={(e) => e.preventDefault()}
             onWheel={(e) => e.stopPropagation()}
           >
-            <div className="shrink-0 space-y-2 border-b p-2">
+            <div className="shrink-0 space-y-2 border-b border-b-[var(--surface-divider)] p-2">
               {allowManual ? (
                 <div className="flex gap-1" role="tablist" aria-label="网关配置方式">
                   <Button
@@ -802,7 +802,7 @@ export default function ProviderGatewayPanel({
               {error ? <p className="text-xs text-destructive">{error}</p> : null}
             </div>
 
-            <div className="flex shrink-0 flex-wrap gap-2 border-t p-3">
+            <div className="flex shrink-0 flex-wrap gap-2 border-t border-t-[var(--surface-divider)] p-3">
               <Button type="button" size="sm" icon={Save} iconMotion="scale" disabled={busy} onClick={() => void saveDraft()}>
                 {busy ? "保存中…" : "保存"}
               </Button>

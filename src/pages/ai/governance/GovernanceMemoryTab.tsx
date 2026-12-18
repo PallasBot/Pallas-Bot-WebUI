@@ -713,15 +713,15 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             <CardContent>
               <StateBlock loading={hierQ.isLoading} error={hierQ.error}>
                 <div className="grid gap-2 text-sm sm:grid-cols-3">
-                  <div className="rounded-pallas-md border px-3 py-2">
+                  <div className="rounded-pallas-md border border-[var(--foundation-panel-edge)] px-3 py-2">
                     <div className="text-xs text-muted-foreground">当前层数</div>
                     <div className="font-medium">{num(hierQ.data?.max_layer)}</div>
                   </div>
-                  <div className="rounded-pallas-md border px-3 py-2">
+                  <div className="rounded-pallas-md border border-[var(--foundation-panel-edge)] px-3 py-2">
                     <div className="text-xs text-muted-foreground">上次重建</div>
                     <div className="font-medium">{formatTs(hierQ.data?.last_rebuild_at)}</div>
                   </div>
-                  <div className="rounded-pallas-md border px-3 py-2 sm:col-span-1">
+                  <div className="rounded-pallas-md border border-[var(--foundation-panel-edge)] px-3 py-2 sm:col-span-1">
                     <div className="text-xs text-muted-foreground">范围摘要</div>
                     <div className="font-medium">
                       {hierQ.data?.group_summary?.trim() || "—"}
@@ -773,7 +773,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     命中 {num(retrieveResult.hit_count)} 条 · 查询：{String(retrieveResult.query || "")}
                   </p>
                   {Array.isArray(retrieveResult.hits) && retrieveResult.hits.length ? (
-                    <ul className="divide-y rounded-pallas-md border text-xs">
+                    <ul className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] text-xs">
                       {(retrieveResult.hits as Array<Record<string, unknown>>).map((hit, index) => (
                         <li key={String(hit.id ?? index)} className="space-y-1 px-3 py-2">
                           <div className="break-words text-sm">{String(hit.content || "")}</div>
@@ -788,7 +788,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </ul>
                   ) : <p className="text-xs text-muted-foreground">这次查询没有召回任何记忆</p>}
                   {retrieveResult.prompt_text ? (
-                    <details className="rounded-pallas-md border px-3 py-2 text-xs">
+                    <details className="rounded-pallas-md border border-[var(--foundation-panel-edge)] px-3 py-2 text-xs">
                       <summary className="cursor-pointer font-medium text-foreground">查看注入系统的记忆文本</summary>
                       <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap break-words font-mono text-xs text-muted-foreground">
                         {String(retrieveResult.prompt_text)}
@@ -809,7 +809,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
 
         <MemoryPanelContent active={activePanel} value="episodes" role="region" aria-label="记忆查询" tabIndex={-1} className="ai-memory-workbench">
           <Card className="min-w-0 overflow-hidden shadow-none">
-            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b p-4 sm:p-5">
+            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-b-[var(--surface-divider)] p-4 sm:p-5">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base">记忆条目</CardTitle>
@@ -830,7 +830,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 {composeOpen ? "收起" : "写入记忆"}
               </Button>
             </CardHeader>
-            <div id="memory-episode-compose" hidden={!composeOpen} className="space-y-2 border-b p-4 sm:p-5">
+            <div id="memory-episode-compose" hidden={!composeOpen} className="space-y-2 border-b border-b-[var(--surface-divider)] p-4 sm:p-5">
               <Label htmlFor="memory-episode-draft">记忆内容</Label>
               <p className="text-xs text-muted-foreground">写入范围：{scopeName}</p>
               <Textarea
@@ -851,7 +851,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </Button>
             </div>
             <form
-              className="flex flex-wrap items-center gap-2 border-b px-4 py-3 sm:px-5"
+              className="flex flex-wrap items-center gap-2 border-b border-b-[var(--surface-divider)] px-4 py-3 sm:px-5"
               aria-label="记忆查询"
               role="search"
               onSubmit={(event) => {
@@ -895,7 +895,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 </Button>
               ) : null}
             </form>
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b bg-pallas-muted/20 px-4 py-2 text-xs text-muted-foreground sm:px-5">
+            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-b-[var(--surface-divider)] bg-pallas-muted/20 px-4 py-2 text-xs text-muted-foreground sm:px-5">
               <span className="font-medium text-foreground">查询结果</span>
               <span role="status">
                 {recordType === "episodes"
@@ -949,7 +949,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               ) : (
                 <StateBlock loading={episodesQ.isLoading} error={episodesQ.error}>
                   {episodes.length ? (
-                    <ul aria-label="记忆条目" className="divide-y divide-border">
+                    <ul aria-label="记忆条目" className="divide-y divide-[var(--surface-divider)]">
                       {episodes.map((item) => (
                         <li key={item.id} className="flex items-start gap-2 px-4 py-3 sm:gap-3 sm:px-5">
                           <button type="button" className="ai-memory-workbench__record console-route-link min-w-0 flex-1 space-y-1 p-1 text-left"
@@ -1079,7 +1079,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 <MemoryRecordSelect value="entities" onChange={selectRecordType} />
               </div>
               <StateBlock loading={entitiesQ.isLoading} error={entitiesQ.error}>
-                <div className="divide-y rounded-pallas-md border empty:hidden">
+                <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] empty:hidden">
                   {entities.map((ent) => (
                     <div key={ent.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
                       <div className="min-w-0 flex-1 break-words">
@@ -1192,7 +1192,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </div>
               <StateBlock loading={edgesQ.isLoading} error={edgesQ.error}
                 empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "没有匹配的关系" : "暂无关系记录"}>
-                <div className="divide-y rounded-pallas-md border empty:hidden">
+                <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] empty:hidden">
                   {filteredEdges.map((edge) => {
                     const src = entities.find((e) => e.id === edge.source_entity_id)?.name;
                     const tgt = entities.find((e) => e.id === edge.target_entity_id)?.name;
@@ -1312,7 +1312,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       <div className="mb-2 text-xs font-medium text-muted-foreground">
                         第 {layer} 层 · {items.length} 个
                       </div>
-                      <div className="divide-y rounded-pallas-md border">
+                      <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                         {items.map((cat) => (
                           <div key={cat.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
                             <div className="min-w-0 flex-1 break-words">
@@ -1384,7 +1384,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         onRetry={() => void memTrashQ.refetch()}
                       />
                     ) : (
-                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
+                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {(memTrashQ.data?.items ?? []).map((raw) => {
                         const trashId = String(raw.trash_id || "");
                         const entry = (raw.entry && typeof raw.entry === "object" ? raw.entry : {}) as Record<string, unknown>;
@@ -1449,7 +1449,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       实体 · {(trash?.entities ?? []).length}
                     </div>
-                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
+                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {(trash?.entities ?? []).map((ent) => (
                         <div
                           key={ent.id}
@@ -1495,7 +1495,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       关系 · {(trash?.edges ?? []).length}
                     </div>
-                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
+                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {(trash?.edges ?? []).map((edge) => (
                         <div
                           key={edge.id}
@@ -1529,7 +1529,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       分类 · {(trash?.categories ?? []).length}
                     </div>
-                    <div className="max-h-64 divide-y overflow-auto rounded-pallas-md border">
+                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {(trash?.categories ?? []).map((cat) => (
                         <div
                           key={cat.id}
@@ -1653,7 +1653,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   {(scopesQ.data?.items ?? []).map((s) => (
                     <div
                       key={s.scope_key}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border px-3 py-2 text-sm"
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border border-[var(--foundation-panel-edge)] px-3 py-2 text-sm"
                     >
                       <div className="min-w-0">
                         <div className="break-words font-medium">{s.group_id ? `群 ${s.group_id}` : "全局记忆"}</div>

@@ -112,7 +112,7 @@ export default function DialogueStrategyForm({
         </Tabs>
       )}
       {groups.some((group) => group.area === "advanced") && (
-        <details className="border-t pt-3">
+        <details className="border-t border-t-[var(--surface-divider)] pt-3">
           <summary className="cursor-pointer py-1 text-sm font-medium">进阶设置</summary>
           {renderArea("advanced")}
         </details>

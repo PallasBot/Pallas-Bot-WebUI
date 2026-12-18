@@ -125,7 +125,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                   </Button>
                 </div>
                 <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有对话约束">
-                <div className="divide-y rounded-pallas-md border text-sm">
+                <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] text-sm">
                   {prefs.map((item) => {
                     const id = String(item.id || "");
                     const active = item.is_active !== false;

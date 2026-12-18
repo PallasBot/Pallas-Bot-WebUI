@@ -400,7 +400,7 @@ export default function FileManagerPage() {
       </div>
       <Dialog open={Boolean(editPath)} onOpenChange={(open) => !open && setEditPath(null)}>
         <DialogContent className="file-manager__edit-dialog gap-0 overflow-hidden bg-card p-0">
-          <DialogHeader className="border-b px-4 py-3 text-left">
+          <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
             <DialogTitle>编辑文件</DialogTitle>
             <p className="muted m-0 text-sm break-all">{editPath}</p>
           </DialogHeader>
@@ -436,7 +436,7 @@ export default function FileManagerPage() {
 
       <Dialog open={Boolean(imageUrl)} onOpenChange={(open) => !open && setImageUrl(null)}>
         <DialogContent className="file-manager__image-dialog gap-0 overflow-hidden bg-card p-0">
-          <DialogHeader className="border-b px-4 py-3 text-left">
+          <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
             <DialogTitle>图片预览</DialogTitle>
             <p className="muted m-0 text-sm break-all">{imageName}</p>
           </DialogHeader>
@@ -448,7 +448,7 @@ export default function FileManagerPage() {
 
       <Dialog open={createOpen} onOpenChange={(open) => !open && setCreateOpen(false)}>
         <DialogContent className="file-manager__small-dialog gap-0 overflow-hidden bg-card p-0">
-          <DialogHeader className="border-b px-4 py-3 text-left">
+          <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
             <DialogTitle>{createIsDir ? "新建文件夹" : "新建文件"}</DialogTitle>
             <p className="muted m-0 text-sm break-all">{path || "项目根"}</p>
           </DialogHeader>
@@ -465,7 +465,7 @@ export default function FileManagerPage() {
 
       <Dialog open={Boolean(renameEntry)} onOpenChange={(open) => !open && setRenameEntry(null)}>
         <DialogContent className="file-manager__small-dialog gap-0 overflow-hidden bg-card p-0">
-          <DialogHeader className="border-b px-4 py-3 text-left">
+          <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
             <DialogTitle>重命名</DialogTitle>
             <p className="muted m-0 text-sm break-all">{path || "项目根"}</p>
           </DialogHeader>

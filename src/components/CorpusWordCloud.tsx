@@ -79,7 +79,7 @@ export default function CorpusWordCloud({
                 : tab === "pool" ? "社区共享池暂无累计高频词" : "本月暂无活跃热词"}
           </p>
         ) : (
-          <ol aria-label={source === "local" ? "本机热词排名" : "社区热词排名"} className="divide-y rounded-pallas-lg border">
+          <ol aria-label={source === "local" ? "本机热词排名" : "社区热词排名"} className="divide-y divide-[var(--surface-divider)] rounded-pallas-lg border border-[var(--foundation-panel-edge)]">
             {ranked.map(({ item, rank, scoreRatio }) => {
               const selected = choice?.scope === scopeKey && choice.keyword === item.keywords;
               const answers = item.answers ?? [];
@@ -105,10 +105,10 @@ export default function CorpusWordCloud({
                     <ChevronDown aria-hidden className={cn("size-4 text-muted-foreground", selected && "rotate-180")} />
                   </button>
                   {selected ? (
-                    <div className="min-w-0 border-t px-3 py-2.5 sm:px-4">
+                    <div className="min-w-0 border-t border-t-[var(--surface-divider)] px-3 py-2.5 sm:px-4">
                       <h3 className="text-xs font-semibold text-muted-foreground">代表回复</h3>
                       {answers.length ? (
-                        <ul className="mt-1 divide-y">
+                        <ul className="mt-1 divide-y divide-[var(--surface-divider)]">
                           {answers.map((answer, index) => (
                             <li key={index} className="py-1.5">
                               <p className="text-sm [overflow-wrap:anywhere]">{answer.message || answer.answer_keywords || "（无文案）"}</p>

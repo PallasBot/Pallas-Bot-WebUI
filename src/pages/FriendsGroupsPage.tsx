@@ -34,7 +34,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Bot, Check, ClipboardCheck, Layers, Search, UserPlus, Users, X } from "lucide-react";
+import { Bot, Check, ClipboardCheck, Search, UserPlus, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
@@ -559,23 +559,6 @@ export default function FriendsGroupsPage() {
       />
 
       <ChromeTools wrapOnNarrow>
-        <ChromeField label="选择" icon={Layers} className="shrink-0">
-          <Select value={section} onValueChange={(v) => selectSection(v as FgSectionId)}>
-            <SelectTrigger className={FG_SECTION_SEL} aria-label="好友或群聊">
-              <SelectValue placeholder="选择">
-                <ChromeOptionLabel icon={sectionMeta.icon}>{sectionMeta.label}</ChromeOptionLabel>
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent align="start">
-              {FG_SECTIONS.map((s) => (
-                <SelectItem key={s.id} value={s.id}>
-                  <ChromeOptionLabel icon={s.icon}>{s.label}</ChromeOptionLabel>
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </ChromeField>
-
         <div className="relative min-w-[8rem] flex-1 basis-[8rem]">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -594,6 +577,23 @@ export default function FriendsGroupsPage() {
             onChange={(e) => listSearch.onChange(e.target.value)}
           />
         </div>
+
+        <ChromeField label="选择" className="shrink-0">
+          <Select value={section} onValueChange={(v) => selectSection(v as FgSectionId)}>
+            <SelectTrigger className={FG_SECTION_SEL} aria-label="好友或群聊">
+              <SelectValue placeholder="选择">
+                <ChromeOptionLabel icon={sectionMeta.icon}>{sectionMeta.label}</ChromeOptionLabel>
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent align="start">
+              {FG_SECTIONS.map((s) => (
+                <SelectItem key={s.id} value={s.id}>
+                  <ChromeOptionLabel icon={s.icon}>{s.label}</ChromeOptionLabel>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </ChromeField>
 
         <div className={CHROME_TOOLS_TRAILING}>
           <ChromeField label="审批" icon={ClipboardCheck} className="shrink-0">

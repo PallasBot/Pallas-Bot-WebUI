@@ -621,7 +621,7 @@ export default function CommunityPage() {
               />
               <section aria-label="统计快照" className="min-w-0 rounded-pallas-md border p-3 sm:px-4">
                 <h3 className="text-sm font-semibold">统计快照</h3>
-                <dl className="mt-2 divide-y divide-border/70 text-sm">
+                <dl className="mt-2 divide-y divide-[var(--surface-divider)] text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
                     <dt className="text-muted-foreground">历史安装</dt>
                     <dd className="font-medium tabular-nums">
@@ -644,7 +644,7 @@ export default function CommunityPage() {
                   </div>
                 </dl>
                 {statsAsOfText || statsUrl || communityStats?.deployments_online_sharded != null || communityStats?.shard_workers_online_sum != null ? (
-                  <details className="border-t pt-2 text-xs text-muted-foreground">
+                  <details className="border-t border-t-[var(--surface-divider)] pt-2 text-xs text-muted-foreground">
                     <summary className="cursor-pointer rounded-sm py-1 font-medium outline-offset-2">统计来源与其他计数</summary>
                     <dl className="space-y-2 pt-1">
                       {statsAsOfText ? <div><dt className="font-medium">快照时间</dt><dd className="break-words">{communityStats?.as_of}</dd></div> : null}
@@ -796,7 +796,7 @@ export default function CommunityPage() {
                       </div>
                     </div>
 
-                    <div className="overflow-hidden rounded-pallas-lg border divide-y" aria-label="语料来源状态">
+                    <div className="overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)] divide-y divide-[var(--surface-divider)]" aria-label="语料来源状态">
                       {visibleSourceKeys.map((key) => {
                         const source = corpusStatus.sources?.[key];
                         const endpoint = sourceApiEntries.find((entry) => entry.key === key)?.url;

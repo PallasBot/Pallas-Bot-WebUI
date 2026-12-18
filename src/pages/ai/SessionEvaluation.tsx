@@ -19,7 +19,7 @@ function BehaviorAnnotateControls({
   const outcomeValue = run.final_outcome ?? "";
 
   return (
-    <div className="mt-2 space-y-2 border-t pt-2 text-xs">
+    <div className="mt-2 space-y-2 border-t border-t-[var(--surface-divider)] pt-2 text-xs">
       <div role="group" aria-label="评价标签" className="flex flex-wrap gap-1">
         {BEHAVIOR_LABEL_OPTIONS.map((label) => (
           <Button

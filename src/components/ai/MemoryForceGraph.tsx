@@ -300,10 +300,10 @@ export default function MemoryForceGraph({
             <Button type="button" size="sm" variant="ghost" onClick={() => setActive(null)}>取消选中</Button>
           </div>
           {activeNode.summary ? <TruncatedText text={activeNode.summary} lines={2} /> : null}
-          <div className="border-t pt-2">
+          <div className="border-t border-t-[var(--surface-divider)] pt-2">
             <h5 className="text-xs font-medium text-muted-foreground">图中关联 · {selectedEdges.length}</h5>
             {selectedEdges.length ? (
-              <ul className="mt-1 max-h-44 divide-y overflow-auto">
+              <ul className="mt-1 max-h-44 divide-y divide-[var(--surface-divider)] overflow-auto">
                 {selectedEdges.map((edge) => (
                   <li key={edge.id} className="break-words py-1.5">
                     <p className="text-xs text-muted-foreground">{edge.source_name || nodeMap.get(edge.source)?.label || edge.source} → {edge.target_name || nodeMap.get(edge.target)?.label || edge.target}</p>

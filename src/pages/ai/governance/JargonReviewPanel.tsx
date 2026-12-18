@@ -91,7 +91,7 @@ export function JargonEvidenceList({ evidence, entryGroup }: { evidence: readonl
   if (!evidence.length) return null;
   const visibleEvidence = evidence.slice(-JARGON_EVIDENCE_PREVIEW_COUNT);
   return (
-    <details className="mt-3 min-w-0 border-t pt-2 text-sm">
+    <details className="mt-3 min-w-0 border-t border-t-[var(--surface-divider)] pt-2 text-sm">
       <summary className="cursor-pointer select-none font-medium text-pallas-foreground/90">
         证据 {evidence.length} 条
       </summary>
@@ -99,7 +99,7 @@ export function JargonEvidenceList({ evidence, entryGroup }: { evidence: readonl
         {visibleEvidence.length < evidence.length ? (
           <p className="text-xs text-muted-foreground">显示最近载入的 {visibleEvidence.length} 条</p>
         ) : null}
-        <ul className="divide-y overflow-hidden rounded-pallas-md border" aria-label="聊天证据">
+        <ul className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-md border border-[var(--foundation-panel-edge)]" aria-label="聊天证据">
           {visibleEvidence.map((item, index) => (
             <li key={`${item.message_id}-${index}`} className="min-w-0 px-3 py-2.5">
               <blockquote className="min-w-0 whitespace-pre-wrap break-words border-l-2 border-primary/50 pl-2.5 leading-relaxed [overflow-wrap:anywhere]">
@@ -348,7 +348,7 @@ export default function JargonReviewPanel() {
             empty={!entries.length}
             emptyText="暂无黑话词条"
           >
-            <div className="divide-y divide-border rounded-pallas-lg border border-pallas-border" role="list" aria-label="黑话词条">
+            <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-lg border border-[var(--foundation-panel-edge)]" role="list" aria-label="黑话词条">
               {entries.map((entry) => (
                 <article role="listitem" key={entry.entry_id} className="min-w-0 px-3 py-3 sm:px-4">
                   <div className="flex flex-wrap items-center gap-1.5">

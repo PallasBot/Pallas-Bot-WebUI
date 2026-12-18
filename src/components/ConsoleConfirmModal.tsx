@@ -60,7 +60,7 @@ export default function ConsoleConfirmModal({
           <AlertDialogDescription asChild>
             <div className="space-y-2">
               <p>{subtitle}</p>
-              {details?.length ? <ul className="divide-y rounded-md border text-foreground">{details.map((detail, index) => <li key={index} className="px-3 py-2 [overflow-wrap:anywhere]">{detail}</li>)}</ul> : null}
+              {details?.length ? <ul className="divide-y divide-[var(--surface-divider)] rounded-md border border-[var(--foundation-panel-edge)] text-foreground">{details.map((detail, index) => <li key={index} className="px-3 py-2 [overflow-wrap:anywhere]">{detail}</li>)}</ul> : null}
               {warnings?.map((warning, index) => (
                 <p key={index} className="alert alert--warn m-0 [overflow-wrap:anywhere]">{warning}</p>
               ))}

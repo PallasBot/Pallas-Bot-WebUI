@@ -106,7 +106,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="flex max-h-[min(820px,calc(100dvh-24px))] w-[min(700px,calc(100vw-24px))] max-w-[min(700px,calc(100vw-24px))] flex-col gap-0 overflow-hidden bg-card p-0">
-        <DialogHeader className="border-b px-4 py-3 text-left">
+        <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
           <DialogTitle>WebUI · 版本选择</DialogTitle>
           <DialogDescription>
             {versionsQ.data?.current_tag ? `当前安装 ${versionsQ.data.current_tag}` : "选择兼容当前 Bot 的控制台版本"}
@@ -192,7 +192,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
             </div>
           ) : null}
         </div>
-        <DialogFooter className="flex flex-wrap items-center justify-end gap-2 border-t px-4 py-3">
+        <DialogFooter className="flex flex-wrap items-center justify-end gap-2 border-t border-t-[var(--surface-divider)] px-4 py-3">
           <p className="muted mr-auto text-xs">切换 WebUI 不会重启 Bot；不兼容的版本不会提供下载</p>
           <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
             取消

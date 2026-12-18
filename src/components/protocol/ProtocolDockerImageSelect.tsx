@@ -169,7 +169,7 @@ export default function ProtocolDockerImageSelect({
         onWheel={(e) => e.stopPropagation()}
         onTouchMove={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 border-b p-2">
+        <div className="shrink-0 border-b border-b-[var(--surface-divider)] p-2">
           <Input
             ref={inputRef}
             value={draft}
@@ -250,7 +250,7 @@ export default function ProtocolDockerImageSelect({
           </div>
         </div>
         {draft.trim() && draft.trim() !== safeValue ? (
-          <div className="shrink-0 border-t p-2">
+          <div className="shrink-0 border-t border-t-[var(--surface-divider)] p-2">
             <Button type="button" size="sm" className="w-full" icon={Check} iconMotion="scale" onClick={commitDraft}>
               使用「{draft.trim()}」
             </Button>

@@ -293,7 +293,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
       {!servers.length ? (
         <p className="text-xs text-muted-foreground">尚未配置 MCP 服务器；可点「添加服务器」接入</p>
       ) : (
-        <ul aria-label="已配置的 MCP 服务器" className="divide-y overflow-hidden rounded-[var(--radius-control,8px)] border">
+        <ul aria-label="已配置的 MCP 服务器" className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-[var(--radius-control,8px)] border border-[var(--foundation-panel-edge)]">
           {servers.map((server, index) => {
             const isOpen = expanded === index;
             const name = server.id.trim() || "新服务器";
@@ -329,7 +329,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                   aria-labelledby={`mcp-toggle-${index}`}
                   role="region"
                   hidden={!isOpen}
-                  className="space-y-3 border-t bg-pallas-muted/10 p-3"
+                  className="space-y-3 border-t border-t-[var(--surface-divider)] bg-pallas-muted/10 p-3"
                 >
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="space-y-1.5">
@@ -397,7 +397,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
                     />
                     <p className="text-xs text-muted-foreground">留空表示不限工具名，仍需符合「调用规则」才可调用</p>
                   </div>
-                  <div className="flex justify-end border-t pt-2">
+                  <div className="flex justify-end border-t border-t-[var(--surface-divider)] pt-2">
                     <Button
                       type="button"
                       size="sm"
@@ -420,7 +420,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
           })}
         </ul>
       )}
-      <div className="space-y-2 border-t pt-3">
+      <div className="space-y-2 border-t border-t-[var(--surface-divider)] pt-3">
         <h4 className="text-sm font-medium">远程接入限制</h4>
         <Label htmlFor="mcp-http-allowlist">HTTP / SSE 允许地址前缀</Label>
         <Input

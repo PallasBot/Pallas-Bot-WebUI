@@ -91,7 +91,7 @@ function KnowledgeSourceProbe({
   const hits = result?.items || [];
 
   return (
-    <div className="space-y-2 border-t pt-4">
+    <div className="space-y-2 border-t border-t-[var(--surface-divider)] pt-4">
       <h4 className="text-sm font-semibold">检索测试</h4>
       <p className="text-xs text-muted-foreground">
         仅查询这个语料源，结果会受最低分数和返回条数限制；不会发送群聊消息
@@ -193,7 +193,7 @@ function KnowledgeSourceDetailBody({ detail }: { detail: KnowledgeSourceDetail }
 
       <KnowledgeSourceProbe sourceId={detail.source_id} defaultTopK={detail.top_k} />
 
-      <div className="space-y-2 border-t pt-4">
+      <div className="space-y-2 border-t border-t-[var(--surface-divider)] pt-4">
         <h4 className="text-sm font-semibold">条目预览</h4>
         <div className="text-xs text-muted-foreground">
           共 <span className="tabular-nums text-pallas-foreground">{detail.chunk_count ?? 0}</span> 条
@@ -276,7 +276,7 @@ export default function KnowledgeSourcesTable({
         {term ? `找到 ${visible.length} / ${rows.length} 个语料源` : `共 ${rows.length} 个语料源`}
       </p>
       {visible.length ? (
-        <ul aria-label="语料源列表" className="divide-y divide-pallas-border overflow-hidden rounded-pallas-lg border border-pallas-border">
+        <ul aria-label="语料源列表" className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)]">
           {visible.map((row) => (
             <li key={row.source_id}>
               <button
@@ -317,7 +317,7 @@ export default function KnowledgeSourcesTable({
           event.preventDefault();
           openerRef.current.focus();
         }} className="flex max-h-[min(860px,calc(100dvh-32px))] w-[min(640px,calc(100vw-32px))] max-w-[min(640px,calc(100vw-32px))] flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="shrink-0 border-b px-4 py-3 pr-12 text-left sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-b-[var(--surface-divider)] px-4 py-3 pr-12 text-left sm:px-5">
             <DialogTitle className="truncate">
               {detailQ.data?.title || rows.find((row) => row.source_id === selectedId)?.title || selectedId || "语料源详情"}
             </DialogTitle>

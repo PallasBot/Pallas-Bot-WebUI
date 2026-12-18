@@ -258,7 +258,7 @@ export default function SharingGroupsPanel() {
             empty={!groups.length}
             emptyText="暂无互通组，新建后添加成员群并开启共享"
           >
-            <div className="divide-y overflow-hidden rounded-pallas-md border" role="list" aria-label="互通组列表">
+            <div className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-md border border-[var(--foundation-panel-edge)]" role="list" aria-label="互通组列表">
               {groups.map((group) => {
                 const enabledCapabilities = capabilities.filter((item) => group.capabilities?.[item.id]);
                 return (

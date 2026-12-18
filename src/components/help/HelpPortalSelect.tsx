@@ -149,7 +149,7 @@ export default function HelpPortalSelect({
         onWheel={(e) => e.stopPropagation()}
       >
         {allowCustom ? (
-          <div className="border-b p-2">
+          <div className="border-b border-b-[var(--surface-divider)] p-2">
             <Input
               ref={inputRef}
               value={draft}

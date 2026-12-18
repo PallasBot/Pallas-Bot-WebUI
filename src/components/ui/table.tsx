@@ -13,7 +13,7 @@ Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
   ({ className, ...props }, ref) => (
-    <thead ref={ref} className={cn("[&_tr]:border-b", className)} {...props} />
+    <thead ref={ref} className={cn("[&_tr]:border-b [&_tr]:border-b-[var(--surface-divider)]", className)} {...props} />
   ),
 );
 TableHeader.displayName = "TableHeader";
@@ -29,7 +29,7 @@ const TableFooter = React.forwardRef<HTMLTableSectionElement, React.HTMLAttribut
   ({ className, ...props }, ref) => (
     <tfoot
       ref={ref}
-      className={cn("border-t bg-muted/50 font-medium [&>tr]:last:border-b-0", className)}
+      className={cn("border-t border-t-[var(--surface-divider)] bg-muted/50 font-medium [&>tr]:last:border-b-0", className)}
       {...props}
     />
   ),
@@ -41,7 +41,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
     <tr
       ref={ref}
       className={cn(
-        "border-b border-[var(--border)] transition-colors hover:bg-[color-mix(in_srgb,var(--text)_4%,transparent)] data-[state=selected]:bg-muted",
+        "border-b border-[var(--surface-divider)] transition-colors hover:bg-[color-mix(in_srgb,var(--text)_4%,transparent)] data-[state=selected]:bg-muted",
         className,
       )}
       {...props}

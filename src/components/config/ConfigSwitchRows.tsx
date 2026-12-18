@@ -83,7 +83,7 @@ export default function ConfigSwitchRows({
   onValueChange: (name: string, value: string) => void;
 }) {
   return (
-    <div className="min-w-0 divide-y divide-pallas-border/50">
+    <div className="min-w-0 divide-y divide-[var(--surface-divider)]">
       {fields.map((field) => {
         const title = fieldDisplayTitle(field);
         return (

@@ -48,7 +48,7 @@ function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; 
   const servicePanel = !params.get("panel") || ["service", "runtime", "connection"].includes(params.get("panel") || "");
   const serviceParams = new URLSearchParams(params);
   serviceParams.set("panel", "service");
-  return <ul className="divide-y text-sm">
+  return <ul className="divide-y divide-[var(--surface-divider)] text-sm">
     {checks.map(check => {
       const state = CHECK[check.status] || CHECK.unknown;
       const redis = check.id === "redis" && check.status !== "ok";
@@ -100,7 +100,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
       {error ? <p className="text-xs text-muted-foreground" role="status">{error}</p> : null}
       {loading && !data ? <ConsoleBlockSkeleton lines={3} label="检查能力中" /> : null}
       {data ? <>
-        <div className="divide-y">
+        <div className="divide-y divide-[var(--surface-divider)]">
           {data.capabilities.filter(cap => !capabilityFilter || capabilityFilter.includes(cap.id)).map(cap => {
             const Icon = ICONS[cap.id] || ShieldCheck;
             const probeExpired = cap.probe_expires_at != null && cap.probe_expires_at * 1000 <= Date.now();
@@ -126,7 +126,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
             <CheckRows checks={data.preflight} onChoose={onChoose} onRecheck={onRecheck} />
           </details>
         </div>
-        {data.mode === "connect" ? <div className="space-y-2 border-t pt-2.5">
+        {data.mode === "connect" ? <div className="space-y-2 border-t border-t-[var(--surface-divider)] pt-2.5">
           <p className="text-xs text-muted-foreground">Docker 媒体编排目前支持 Linux/amd64 + NVIDIA GPU，需要兼容的 Bot 镜像</p>
           <div className="console-control-row console-control-row--compact flex flex-wrap gap-2">
             <Button size="sm" variant="outline" asChild><a href="https://raw.githubusercontent.com/PallasBot/Pallas-Bot/dev/docker-compose.media.yml" target="_blank" rel="noreferrer"><Download className="size-4" aria-hidden />编排模板</a></Button>

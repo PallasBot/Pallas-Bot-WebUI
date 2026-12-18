@@ -61,12 +61,12 @@ export default function ToolReliability(props: Props) {
         <CardTitle className="text-base">工具可靠性</CardTitle>
         <CardDescription>按最终失败次数排序；重试计入原调用，挽回指重试成功</CardDescription>
       </CardHeader>
-      <CardContent className="divide-y p-3 pt-0 sm:p-5 sm:pt-0">
+      <CardContent className="divide-y divide-[var(--surface-divider)] p-3 pt-0 sm:p-5 sm:pt-0">
         {tools.slice(0, 5).map(row)}
         {tools.length > 5 ? (
           <details>
             <summary className="cursor-pointer py-3 text-sm">其余 {tools.length - 5} 个工具</summary>
-            <div className="divide-y">{tools.slice(5).map(row)}</div>
+            <div className="divide-y divide-[var(--surface-divider)]">{tools.slice(5).map(row)}</div>
           </details>
         ) : null}
       </CardContent>

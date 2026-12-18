@@ -94,7 +94,11 @@ it("keeps cross-page request selection and explains it separately from list sear
 
   expect(screen.getByText(/当前 Bot 的全部好友申请（共 2 条，含其他分页）/)).not.toBeNull();
   expect(screen.getByText(/已选 2 条/)).not.toBeNull();
-  expect(screen.getByRole("searchbox", { name: "搜索好友…" })).not.toBeNull();
+  const search = screen.getByRole("searchbox", { name: "搜索好友…" });
+  const kind = screen.getByRole("combobox", { name: "好友或群聊" });
+  const approval = screen.getByRole("combobox", { name: "审批操作" });
+  expect(search.compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(kind.compareDocumentPosition(approval) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "下一页" }));
   expect(screen.getByText("申请者乙")).not.toBeNull();

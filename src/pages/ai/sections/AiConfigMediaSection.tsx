@@ -1356,7 +1356,7 @@ export default function AiConfigMediaSection() {
             {aiRootPath && <p className="break-all text-xs text-muted-foreground">安装目录：<code>{aiRootPath}</code></p>}
             {localInstallUi ? (
               <>
-                <div className="min-w-0 divide-y divide-pallas-border/50">
+                <div className="min-w-0 divide-y divide-[var(--surface-divider)]">
                   {INSTALL_SWITCHES.map((item) => {
                     const state = installSwitchState[item.key];
                     return (
@@ -1488,7 +1488,7 @@ export default function AiConfigMediaSection() {
                   })()}>补齐密钥</Button>
               ) : null}
             </div>
-            <section id="media-callback-runtime" aria-labelledby="media-callback-heading" className="min-w-0 space-y-3 border-t pt-3">
+            <section id="media-callback-runtime" aria-labelledby="media-callback-heading" className="min-w-0 space-y-3 border-t border-t-[var(--surface-divider)] pt-3">
               <h5 id="media-callback-heading" className="text-sm font-semibold">回调（AI → Bot）</h5>
               {(() => {
                 const cb = runtimeQ.data?.callback;
@@ -2121,7 +2121,7 @@ export default function AiConfigMediaSection() {
                 <summary className="cursor-pointer select-none px-3 py-2 text-xs text-muted-foreground">
                   查看原始状态
                 </summary>
-                <pre className="max-h-48 overflow-auto border-t bg-pallas-muted/30 p-2 text-xs">
+                <pre className="max-h-48 overflow-auto border-t border-t-[var(--surface-divider)] bg-pallas-muted/30 p-2 text-xs">
                   {JSON.stringify(statusQ.data, null, 2)}
                 </pre>
               </details>

@@ -267,7 +267,7 @@ export default function PluginVersionDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
       <DialogContent className="flex max-h-[min(860px,calc(100dvh-24px))] w-[min(760px,calc(100vw-24px))] max-w-[min(760px,calc(100vw-24px))] flex-col gap-0 overflow-hidden bg-card p-0">
-        <DialogHeader className="border-b px-4 py-3 text-left">
+        <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
           <DialogTitle>{title} · 版本选择</DialogTitle>
           <DialogDescription>
             {catalog
@@ -430,7 +430,7 @@ export default function PluginVersionDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="flex flex-wrap items-center gap-2 border-t px-4 py-3 sm:flex-nowrap">
+        <DialogFooter className="flex flex-wrap items-center gap-2 border-t border-t-[var(--surface-divider)] px-4 py-3 sm:flex-nowrap">
           <div className="mr-auto flex flex-col gap-1 text-sm">
             <label className="flex items-center gap-2">
               <Checkbox

@@ -117,7 +117,7 @@ export default function MemoryTimelineTab() {
             </span>
           </div>
           <StateBlock loading={list.isLoading} error={list.error} empty={!items.length} emptyText="暂无记忆记录">
-            <ul className="divide-y rounded-pallas-md border">
+            <ul className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
               {items.map((item) => (
                 <TimelineItem
                   key={item.id}

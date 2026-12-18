@@ -26,7 +26,7 @@ export function MemoryScopeSummary({ scopeName, stats, error }: {
 }) {
   return (
     <Card className="min-w-0 shadow-none">
-      <CardHeader className="border-b p-4">
+      <CardHeader className="border-b border-b-[var(--surface-divider)] p-4">
         <CardTitle className="text-sm">记忆范围</CardTitle>
         <CardDescription>{scopeName}</CardDescription>
       </CardHeader>
@@ -38,7 +38,7 @@ export function MemoryScopeSummary({ scopeName, stats, error }: {
             <div className="flex justify-between gap-2"><dt>{scopeName === "全部群聊及全局记忆" ? "全局图谱有效关系" : "有效关系"}</dt><dd className="tabular-nums">{num(stats.active_edge_count).toLocaleString()}</dd></div>
           </dl>
         ) : <p className="text-sm text-muted-foreground">{error ? "暂时无法读取统计" : "正在读取范围统计…"}</p>}
-        <p className="mt-3 border-t pt-3 text-xs leading-5 text-muted-foreground">按接口返回统计（最多 200 条），不随筛选变化</p>
+        <p className="mt-3 border-t border-t-[var(--surface-divider)] pt-3 text-xs leading-5 text-muted-foreground">按接口返回统计（最多 200 条），不随筛选变化</p>
       </CardContent>
     </Card>
   );

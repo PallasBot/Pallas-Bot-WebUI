@@ -1481,7 +1481,7 @@ export default function DatabasePage() {
         }}
       >
         <DialogContent className="max-w-[min(42rem,calc(100vw-24px))] gap-0 overflow-hidden p-0">
-          <DialogHeader className="border-b px-4 py-3 text-left">
+          <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
             <DialogTitle className="break-words text-left">
               {browseTable ? `${storageTableLabel(browseTable)} · ` : ""}
               {browseDetail ? browseRowIdLabel(browseDetail) : "行详情"}

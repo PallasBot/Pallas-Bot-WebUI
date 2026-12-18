@@ -235,7 +235,7 @@ function ToolDetailDialog({ row, onClose, onSaved, onRestoreFocus }: {
           onCloseAutoFocus={(event) => { event.preventDefault(); onRestoreFocus(); }}
           onPointerDownOutside={(event) => { if (dirty || busy) event.preventDefault(); }}
           onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }}>
-          <DialogHeader className="shrink-0 border-b px-4 py-4 pr-12 sm:px-5">
+          <DialogHeader className="shrink-0 border-b border-b-[var(--surface-divider)] px-4 py-4 pr-12 sm:px-5">
             <DialogTitle className="flex items-center gap-2"><Wrench className="size-5 shrink-0" aria-hidden />工具详情</DialogTitle>
             <DialogDescription className="break-all font-mono">{row.name}</DialogDescription>
           </DialogHeader>
@@ -265,7 +265,7 @@ function ToolDetailDialog({ row, onClose, onSaved, onRestoreFocus }: {
                 </details>
               )}
             </section>
-            <section className="space-y-3 border-t pt-4" aria-label="工具设置">
+            <section className="space-y-3 border-t border-t-[var(--surface-divider)] pt-4" aria-label="工具设置">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">工具设置</h3>
                 <Button type="button" variant="ghost" size="sm" icon={RotateCcw} disabled={!hasOverrides || busy}
@@ -309,7 +309,7 @@ function ToolDetailDialog({ row, onClose, onSaved, onRestoreFocus }: {
               {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
             </section>
           </div>
-          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t px-4 py-3 sm:px-5">
+          <DialogFooter className="shrink-0 flex-row flex-wrap items-center justify-end gap-2 border-t border-t-[var(--surface-divider)] px-4 py-3 sm:px-5">
             <Button type="button" variant="outline" onClick={() => void requestClose()} disabled={busy}>{dirty ? "取消" : "返回"}</Button>
             <Button type="button" icon={Save} iconMotion="scale" disabled={!dirty || busy}
               onClick={() => { setError(null); mutation.mutate(patch); }}>{busy ? "保存中…" : "保存设置"}</Button>
@@ -355,7 +355,7 @@ export default function LlmToolsTable({ items }: {
       {!rows.length ? (
         <p className="rounded-pallas-md border p-4 text-center text-sm text-muted-foreground">{term ? "没有匹配的工具" : "该来源暂无工具"}</p>
       ) : (
-        <ul aria-label="工具列表" className="divide-y divide-pallas-border overflow-hidden rounded-pallas-lg border border-pallas-border">
+        <ul aria-label="工具列表" className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-lg border border-[var(--foundation-panel-edge)]">
           {rows.map((row) => (
             <li key={row.name}>
               <button type="button" aria-label={`工具详情：${row.name}`}

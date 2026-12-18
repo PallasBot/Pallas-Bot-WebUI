@@ -45,8 +45,8 @@ function useDebouncedValue<T>(value: T, delayMs = 350): T {
 function EvidenceFacts({ title, facts }: { title: string; facts: readonly [string, string][] }) {
   return (
     <section aria-label={title} className="min-w-0">
-      <h6 className="border-b pb-1.5 text-xs font-semibold">{title}</h6>
-      <dl className="divide-y divide-border/70">
+      <h6 className="border-b border-b-[var(--surface-divider)] pb-1.5 text-xs font-semibold">{title}</h6>
+      <dl className="divide-y divide-[var(--surface-divider)]">
         {facts.map(([label, value]) => (
           <div key={label} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)] items-baseline gap-x-3 py-1.5 text-xs">
             <dt className="break-words text-muted-foreground">{label}</dt>
@@ -244,7 +244,7 @@ export default function GroupExpressionLearningCard() {
                         if (backButton.current?.getClientRects().length) backButton.current.focus();
                       });
                     }}
-                    className={`console-control block w-full min-w-0 border-b border-l-2 px-3 py-2.5 text-left transition-colors last:border-b-0 ${
+                    className={`console-control block w-full min-w-0 border-b border-b-[var(--surface-divider)] border-l-2 px-3 py-2.5 text-left transition-colors last:border-b-0 ${
                       active
                         ? "border-l-primary bg-primary/10"
                         : "border-l-transparent hover:bg-muted/60"
@@ -275,7 +275,7 @@ export default function GroupExpressionLearningCard() {
                   }}>
                     返回群列表
                   </Button>
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b pb-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-b-[var(--surface-divider)] pb-2">
                     <div className="min-w-0">
                       <h4 className="text-sm font-medium">群 {selected.group_id} · Bot {selected.bot_id}</h4>
                       <p className="mt-0.5 text-xs text-muted-foreground">
@@ -315,7 +315,7 @@ export default function GroupExpressionLearningCard() {
                       />
                     </StateBlock>
                   </section>
-                  <details className="min-w-0 border-t pt-2 text-sm">
+                  <details className="min-w-0 border-t border-t-[var(--surface-divider)] pt-2 text-sm">
                     <summary className="ai-learning-disclosure cursor-pointer rounded-pallas-sm py-1 font-medium">接话策略与回复画像</summary>
                     <div className="mt-2 space-y-3">
                       <section className="space-y-2" aria-label="接话策略">
@@ -353,7 +353,7 @@ export default function GroupExpressionLearningCard() {
                         <BehaviorPatterns item={selected} />
                       </section>
 
-                      <section className="space-y-2 border-t pt-3" aria-label="回复习惯画像">
+                      <section className="space-y-2 border-t border-t-[var(--surface-divider)] pt-3" aria-label="回复习惯画像">
                         <h5 className="text-sm font-medium">回复习惯画像</h5>
                         <StateBlock
                           loading={groupStyleQuery.isLoading}

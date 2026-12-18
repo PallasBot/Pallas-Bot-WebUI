@@ -537,7 +537,7 @@ function PeopleForScope() {
                       </div>
                     ) : null}
                     {profile.facts.length ? (
-                      <div className="mt-2 space-y-1 border-t pt-1.5">
+                      <div className="mt-2 space-y-1 border-t border-t-[var(--surface-divider)] pt-1.5">
                         <div className="text-xs font-medium text-muted-foreground">稳定偏好</div>
                         <ul className="space-y-1">
                           {profile.facts.map((fact, index) => (
