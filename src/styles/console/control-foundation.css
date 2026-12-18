@@ -33,11 +33,7 @@
 }
 
 /* The chrome row can be scrollable; draw the focus inside to avoid clipping. */
-:where(.shell__main-inner:not(.shell__main-inner--home)) .chrome-tools .console-control:focus-visible,
-:where(
-  .shell__main-inner:not(.shell__main-inner--home),
-  body:has(.shell__main-inner:not(.shell__main-inner--home)) .ui-surface-dialog
-) .console-control[role="combobox"][aria-expanded="true"] {
+:where(.shell__main-inner:not(.shell__main-inner--home)) .chrome-tools .console-control:focus-visible {
   outline: 2px solid var(--control-foundation-focus);
   outline-offset: -2px;
 }
@@ -47,6 +43,48 @@
   body:has(.shell__main-inner:not(.shell__main-inner--home)) .ui-surface-dialog
 ) .console-bool-switch__input:focus-visible + .console-bool-switch__track {
   outline-color: var(--control-foundation-focus);
+}
+
+/* Text fields may match :focus-visible after a pointer click. Keep their
+   focused border, not a second ring. The navigation modality is shared across
+   forms and portals; native :focus-visible still gates keyboard outlines.
+   Important declarations override the older toolbar and plugin form rings. */
+html :is(
+  input.console-control:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  textarea.console-control,
+  select.console-control,
+  input.inp:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  .textarea, .sel,
+  input.console-hub-page__search-input,
+  input.plugin-store-page__search-input,
+  button.console-control[role="combobox"],
+  button.console-hub-page__chrome-sel
+):is(:focus, [aria-expanded="true"], [data-state="open"]) {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--control-edge, var(--control-border))) !important;
+  box-shadow: none !important;
+  outline: none !important;
+}
+
+html:not([data-console-focus="pointer"]) :is(
+  input.console-control:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  textarea.console-control,
+  select.console-control,
+  input.inp:not([type="checkbox"], [type="radio"], [type="range"], [type="file"]),
+  .textarea, .sel,
+  input.console-hub-page__search-input,
+  input.plugin-store-page__search-input,
+  button.console-control[role="combobox"],
+  button.console-hub-page__chrome-sel
+):focus-visible {
+  outline: 2px solid var(--control-foundation-focus, var(--accent)) !important;
+  outline-offset: -2px;
+}
+
+/* Keep real keyboard navigation visible, including when forced colors are enabled. */
+@media (forced-colors: active) {
+  html:not([data-console-focus="pointer"]) .console-control:focus-visible {
+    outline-color: Highlight !important;
+  }
 }
 
 /* Read-only status colors are independent of the user's button accent. */

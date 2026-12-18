@@ -23,7 +23,9 @@ import "./styles/console/motion.css";
 import App from "./App";
 import RouteRecoveryPage from "./components/RouteRecoveryPage";
 import { applyShellTheme, installSystemThemeWatcher } from "./theme/applyShellTheme";
+import { installFocusModality } from "./utils/installFocusModality";
 
+installFocusModality();
 applyShellTheme();
 installSystemThemeWatcher();
 
