@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
-import { axiosErrorDetail } from "@/api/http";
 import { useQuery } from "@tanstack/react-query";
 import { Calendar, Copy, ListFilter, ListTodo, Layers, Search, ScrollText } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -9,6 +8,7 @@ import {
   fetchMediaTaskDetail,
   type MediaTaskCapability,
   type MediaTaskRow,
+  type MediaTaskStage,
   type MediaTaskStateFilter,
 } from "@/api/mediaTasksApi";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
@@ -53,10 +53,15 @@ const STATE_OPTIONS: Array<{ value: MediaTaskStateFilter; label: string }> = [
   { value: "failed", label: "失败" },
   { value: "cancelled", label: "已取消" },
   { value: "timeout", label: "超时" },
+  { value: "interrupted", label: "已中断" },
 ];
 
 const STATE_META: Record<string, { label: string; variant: BadgeProps["variant"] }> = {
   submitted: { label: "进行中", variant: "info" },
+  queued: { label: "排队中", variant: "info" },
+  running: { label: "执行中", variant: "info" },
+  delivering: { label: "投递中", variant: "info" },
+  interrupted: { label: "已中断", variant: "warn" },
   succeeded: { label: "已成功", variant: "success" },
   failed: { label: "失败", variant: "danger" },
   cancelled: { label: "已取消", variant: "secondary" },
@@ -66,6 +71,8 @@ const STATE_META: Record<string, { label: string; variant: BadgeProps["variant"]
 const STAGE_LABELS: Record<string, string> = {
   submitted: "已提交",
   callback_received: "收到媒体服务结果",
+  delivery_started: "开始投递",
+  interrupted: "投递中断",
   succeeded: "已送达",
   failed: "失败",
   cancelled: "已取消",
@@ -75,6 +82,7 @@ const STAGE_LABELS: Record<string, string> = {
 const PROGRESS_STAGE_LABELS: Record<string, string> = {
   queued: "进入媒体服务队列",
   cache_hit: "命中缓存",
+  load_model: "加载模型",
   download: "下载原曲",
   slice: "音频切片",
   separate: "人声分离",
@@ -92,11 +100,29 @@ const PROGRESS_STATUS_LABELS: Record<string, string> = {
   failed: "失败",
 };
 
-const FAILURE_LABELS: Record<string, string> = {
-  task_failed: "媒体服务执行失败",
-  delivery_failed: "结果已返回，但发送到群聊或私聊失败",
-  cancelled: "任务在回调前已取消或提交失败",
-  timeout: "等待媒体服务回调超时",
+const FAILURE_DIAGNOSES: Record<string, { label: string; hint: string }> = {
+  submit_failed: { label: "提交失败", hint: "检查连接及服务日志" },
+  connect_failed: { label: "未建立媒体服务连接", hint: "检查媒体服务地址及网络" },
+  submit_rejected: { label: "媒体服务拒绝提交", hint: "检查请求参数及服务日志" },
+  auth_failed: { label: "媒体服务鉴权失败", hint: "检查服务密钥" },
+  queue_failed: { label: "未能入队", hint: "检查执行队列及服务日志" },
+  download_failed: { label: "原曲下载失败", hint: "检查歌曲来源及网络" },
+  separation_failed: { label: "人声分离失败", hint: "检查分离模型及服务日志" },
+  synthesis_failed: { label: "语音合成失败", hint: "检查语音模型及服务日志" },
+  model_unavailable: { label: "模型不可用", hint: "检查模型就绪情况" },
+  worker_lost: { label: "执行进程中断", hint: "检查 Worker 及服务日志" },
+  delivery_failed: { label: "媒体未能送达", hint: "检查账号及发送日志" },
+  delivery_unknown: { label: "无法确认是否送达", hint: "先查看聊天记录，避免重复发送" },
+  timeout: { label: "等待结果超时", hint: "检查任务阶段及服务日志，避免重复提交" },
+  task_failed: { label: "媒体服务执行失败", hint: "查看相关日志" },
+  cancelled: { label: "任务已取消", hint: "查看相关日志" },
+  connect_error: { label: "媒体服务连接失败", hint: "检查媒体服务地址及网络" },
+  provider_unavailable: { label: "服务不可用", hint: "检查服务就绪情况" },
+  unsupported_operation: { label: "服务不支持该操作", hint: "检查服务能力及版本" },
+  invalid_upstream_response: { label: "媒体服务响应异常", hint: "查看相关日志" },
+  runtime_overloaded: { label: "执行服务过载", hint: "检查执行负载" },
+  rate_limited: { label: "媒体服务限流", hint: "检查服务限额" },
+  internal_error: { label: "媒体服务内部错误", hint: "查看相关日志" },
 };
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -111,6 +137,8 @@ const DETAIL_LABELS: Record<string, string> = {
   parent_task_type: "父任务",
   message_id: "消息 ID",
   file_size: "结果大小",
+  remote_task_id: "媒体任务 ID",
+  attempt: "执行尝试",
 };
 
 function normalizeCapability(raw: string | null): MediaTaskCapability | "all" {
@@ -119,25 +147,29 @@ function normalizeCapability(raw: string | null): MediaTaskCapability | "all" {
     : "all";
 }
 
+function lookup<T>(labels: Record<string, T>, key: unknown): T | undefined {
+  return typeof key === "string" && Object.hasOwn(labels, key) ? labels[key] : undefined;
+}
+
 function capabilityLabel(value: unknown): string {
-  const key = String(value || "");
-  return CAPABILITY_LABELS[key] || key || "媒体任务";
+  return lookup(CAPABILITY_LABELS, value) || "媒体任务";
 }
 
 function stateMeta(value: unknown) {
-  const key = String(value || "");
-  return STATE_META[key] || { label: key || "未知状态", variant: "secondary" as const };
+  return lookup(STATE_META, value) || { label: "未知状态", variant: "secondary" as const };
 }
 
 function formatTime(timestamp: number | null | undefined): string {
-  if (!timestamp || !Number.isFinite(timestamp)) return "—";
+  if (timestamp == null || !Number.isFinite(timestamp)) return "—";
+  const date = new Date(timestamp * 1000);
+  if (!Number.isFinite(date.getTime())) return "—";
   return new Intl.DateTimeFormat(undefined, {
     month: "2-digit",
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  }).format(new Date(timestamp * 1000));
+  }).format(date);
 }
 
 function formatDuration(ms: number | null | undefined): string | null {
@@ -176,38 +208,87 @@ function taskSummary(task: MediaTaskRow): string {
   return task.request_id;
 }
 
-function failureLabel(task: MediaTaskRow): string {
-  const failureClass = String(task.failure_class || "").trim();
-  if (failureClass && FAILURE_LABELS[failureClass]) return FAILURE_LABELS[failureClass];
-  if (failureClass) return failureClass;
-  const error = String(task.error || "").trim();
-  return error || "任务失败";
+function failureDiagnosis(task: MediaTaskRow) {
+  // 旧记录可能只带 error；仅允许完整匹配受控错误码，禁止渲染原始异常。
+  const failureClass = typeof task.failure_class === "string" ? task.failure_class.trim() : "";
+  const errorCode = typeof task.error === "string" ? task.error.trim() : "";
+  // 中断/超时只说明观测终止，旧记录的矛盾错误码不能据此断言送达失败。
+  if (task.state === "interrupted") return FAILURE_DIAGNOSES.delivery_unknown;
+  if (task.state === "timeout" || task.state === "cancelled") return FAILURE_DIAGNOSES[task.state];
+  return lookup(FAILURE_DIAGNOSES, failureClass || errorCode)
+    || { label: "任务失败", hint: "查看相关日志" };
 }
 
-function isMissingRoute(error: unknown) {
-  return isAxiosError(error) && error.response?.status === 404;
+const DIAGNOSIS_STATES = new Set(["failed", "cancelled", "timeout", "interrupted"]);
+
+function FailureDiagnosis({ task, detail = false }: { task: MediaTaskRow; detail?: boolean }) {
+  const { label, hint } = failureDiagnosis(task);
+  return (
+    <div className={detail ? "rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs [overflow-wrap:anywhere]" : "mt-1 text-xs [overflow-wrap:anywhere]"}>
+      <p className="text-destructive">{label}</p>
+      <p className="mt-0.5 text-muted-foreground">{hint}</p>
+      {task.callback_binding_expired === true ? <p className="mt-0.5 text-muted-foreground">Bot 回调登记已过期，不可再投递</p> : null}
+    </div>
+  );
+}
+
+function deliveryTiming(task: MediaTaskRow): string | null {
+  const duration = formatDuration(task.delivery_ms);
+  if (!duration) return null;
+  const hasSendEvidence = Object.hasOwn(task, "delivery_started_at") || Object.hasOwn(task, "delivery_finished_at");
+  if (!hasSendEvidence) return `回调至结束 ${duration}`;
+  // 新版只把实际发送起点到明确结果计作投递时间，区分旧版回调至结束口径。
+  const start = task.delivery_started_at;
+  const end = task.delivery_finished_at;
+  if (task.state !== "succeeded" && (task.state !== "failed" || task.failure_class !== "delivery_failed")) return null;
+  if (start == null || end == null || !Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end < start) return null;
+  return `投递 ${duration}`;
+}
+
+const ACTIVE_MEDIA_STATES = new Set(["submitted", "queued", "running", "delivering"]);
+
+function isPermanentMediaError(error: unknown) {
+  return isAxiosError(error) && [400, 401, 403, 404, 405, 422].includes(error.response?.status ?? 0);
 }
 
 function retryDelay(failureCount: number) {
   return Math.min(60_000, 5_000 * 2 ** Math.min(failureCount, 4));
 }
 
+function stageLabel(stage: MediaTaskStage): string | undefined {
+  return stage.event === "stage" ? lookup(PROGRESS_STAGE_LABELS, stage.detail) : lookup(STAGE_LABELS, stage.event);
+}
+
+function stageStatusLabel(stage: MediaTaskStage): string | undefined {
+  return stage.event === "stage" ? lookup(PROGRESS_STATUS_LABELS, stage.status) : undefined;
+}
+
 function latestProgress(task: MediaTaskRow): string | null {
-  if (task.state !== "submitted") return null;
-  const stage = task.stages?.at(-1);
-  if (!stage) return null;
-  if (stage.event !== "stage") return STAGE_LABELS[stage.event] || null;
-  const label = PROGRESS_STAGE_LABELS[stage.detail || ""] || stage.detail || "媒体处理";
-  return stage.status ? `${label} · ${PROGRESS_STATUS_LABELS[stage.status] || stage.status}` : label;
+  const showLast = task.state === "interrupted" || task.state === "timeout";
+  if (!showLast && !ACTIVE_MEDIA_STATES.has(task.state)) return null;
+  // 本地领取/发送时间也是可信进度证据，即使旧记录没有对应的阶段行。
+  if (task.delivery_started_at != null && Number.isFinite(task.delivery_started_at) && task.delivery_started_at >= 0) {
+    return `${showLast ? "最近阶段：" : ""}${STAGE_LABELS.delivery_started}`;
+  }
+  if (task.callback_received_at != null && Number.isFinite(task.callback_received_at) && task.callback_received_at >= 0) {
+    return `${showLast ? "最近阶段：" : ""}${STAGE_LABELS.callback_received}`;
+  }
+  // 终态追加的超时/中断记录不是执行阶段；忽略未知阶段和自由文本。
+  const stage = task.stages?.slice().reverse().find(item => !DIAGNOSIS_STATES.has(item.event) && item.event !== "succeeded" && !!stageLabel(item));
+  if (!stage) {
+    return Number.isFinite(task.submitted_at) && task.submitted_at >= 0 ? `${showLast ? "最近阶段：" : ""}${STAGE_LABELS.submitted}` : null;
+  }
+  const status = stageStatusLabel(stage);
+  return `${showLast ? "最近阶段：" : ""}${stageLabel(stage)}${status ? ` · ${status}` : ""}`;
 }
 
 function detailEntries(task: MediaTaskRow): Array<{ key: string; label: string; value: string }> {
   const details = task.details || {};
   return Object.entries(details)
-    .filter(([, value]) => value != null && typeof value !== "object")
+    .filter(([key, value]) => Object.hasOwn(DETAIL_LABELS, key) && value != null && ["string", "boolean", "number"].includes(typeof value))
     .map(([key, value]) => ({
       key,
-      label: DETAIL_LABELS[key] || key,
+      label: DETAIL_LABELS[key],
       value: key === "file_size" ? (formatFileSize(value) || String(value)) : String(value),
     }));
 }
@@ -228,6 +309,9 @@ export default function AiMediaTasksPanel() {
   const [offset, setOffset] = useState(0);
   const [copiedId, setCopiedId] = useState("");
   const backButton = useRef<HTMLButtonElement>(null);
+  const searchInput = useRef<HTMLInputElement>(null);
+  const detailButtons = useRef(new Map<string, HTMLButtonElement>());
+  const returningFrom = useRef("");
   useRegisterAiObservationChrome({ middle: null });
 
   function updateParams(changes: Record<string, string>) {
@@ -241,6 +325,10 @@ export default function AiMediaTasksPanel() {
     }, { replace: true });
   }
   function setSelectedId(value: string) { updateParams({ request: value }); }
+  function returnToList() {
+    returningFrom.current = selectedId;
+    setSelectedId("");
+  }
 
   useEffect(() => {
     setOffset(0);
@@ -250,10 +338,6 @@ export default function AiMediaTasksPanel() {
     const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 250);
     return () => window.clearTimeout(timer);
   }, [search]);
-
-  useEffect(() => {
-    if (selectedId) backButton.current?.focus();
-  }, [selectedId]);
 
   const todayKey = new Date().toDateString();
   const selectedRange = useMemo(() => {
@@ -281,12 +365,12 @@ export default function AiMediaTasksPanel() {
         limit: TASKS_PER_PAGE,
       }),
     enabled: scopeIsValid,
-    retry: (count, error) => !isMissingRoute(error) && count < 2,
+    retry: (count, error) => !isPermanentMediaError(error) && count < 2,
     refetchInterval: (query) => {
       const data = query.state.data;
-      if (isMissingRoute(query.state.error)) return false;
+      if (isPermanentMediaError(query.state.error)) return false;
       if (query.state.error || !data) return retryDelay(query.state.fetchFailureCount);
-      return stateFilter === "active" || (data.counts?.active || 0) > 0 ? 3000 : 15000;
+      return (data.counts?.active ?? 0) > 0 || data.items.some(task => ACTIVE_MEDIA_STATES.has(task.state)) ? 3000 : 30000;
     },
   });
 
@@ -299,24 +383,36 @@ export default function AiMediaTasksPanel() {
     || (selectedRange.submittedTo != null && result.submitted_to !== selectedRange.submittedTo)
     || (debouncedSearch && result.q !== debouncedSearch)
   ));
-  const tasks = scopeMismatch || filterMismatch ? [] : (result?.items || []);
+  const scopedItems = scopeMismatch || filterMismatch ? [] : (result?.items || []);
+  const tasks = scopedItems.filter(task => (scopeBot == null || task.bot_id === scopeBot) && (scopeGroup == null || task.group_id === scopeGroup));
+  const rowScopeMismatch = scopedItems.length !== tasks.length;
   const listSelected = selectedId ? tasks.find((item) => item.request_id === selectedId) : undefined;
   const detailQuery = useQuery({
     queryKey: ["media-tasks", "detail", scopeBot, scopeGroup, selectedId],
     queryFn: () => fetchMediaTaskDetail(selectedId, { botId: scopeBot, groupId: scopeGroup }),
-    enabled: scopeIsValid && !scopeMismatch && !filterMismatch && !!selectedId,
+    enabled: scopeIsValid && !!selectedId,
     placeholderData: listSelected,
-    retry: (count, error) => !isMissingRoute(error) && count < 2,
+    retry: (count, error) => !isPermanentMediaError(error) && count < 2,
     refetchInterval: query => {
-      if (isMissingRoute(query.state.error)) return false;
+      if (isPermanentMediaError(query.state.error)) return false;
       if (query.state.error) return retryDelay(query.state.fetchFailureCount);
-      return query.state.data?.state === "submitted" ? 3000 : false;
+      return ACTIVE_MEDIA_STATES.has(query.state.data?.state ?? "") ? 3000 : false;
     },
   });
   const detail = detailQuery.data;
   const detailMatchesScope = detail && detail.request_id === selectedId
     && (scopeBot == null || detail.bot_id === scopeBot) && (scopeGroup == null || detail.group_id === scopeGroup);
-  const selected = detailMatchesScope && scopeIsValid && !scopeMismatch && !filterMismatch ? detail : listSelected;
+  const selected = detailMatchesScope && scopeIsValid ? detail : listSelected;
+  const hasSelected = !!selected;
+  useEffect(() => {
+    if (selectedId) {
+      backButton.current?.focus();
+    } else if (returningFrom.current) {
+      const button = detailButtons.current.get(returningFrom.current);
+      (button || searchInput.current)?.focus();
+      returningFrom.current = "";
+    }
+  }, [selectedId, hasSelected]);
   const counts = scopeMismatch || filterMismatch ? undefined : result?.counts;
   const total = scopeMismatch || filterMismatch ? 0 : result?.total ?? 0;
   const pageCount = result?.count ?? 0;
@@ -384,7 +480,7 @@ export default function AiMediaTasksPanel() {
             </ChromeField>
             <div className="relative min-w-0 sm:w-48">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input className="pl-8" value={search} maxLength={128} placeholder="搜索任务" aria-label="搜索任务"
+              <Input ref={searchInput} className="pl-8" value={search} maxLength={128} placeholder="搜索任务" aria-label="搜索任务"
                 onChange={event => updateParams({ q: event.target.value, request: "" })} />
             </div>
           </div>
@@ -395,16 +491,17 @@ export default function AiMediaTasksPanel() {
           {scopeMismatch ? (
             <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误判，未展示媒体任务</p>
           ) : null}
+          {rowScopeMismatch ? <p className="alert alert--err" role="alert">部分任务归属与所选范围不一致，已隐藏</p> : null}
           {tasksQuery.isRefetchError && result ? (
             <p className="alert alert--err" role="alert">刷新失败，仍显示上次媒体任务列表</p>
           ) : null}
-          <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result || !tasksQuery.error ? undefined :
+          <StateBlock loading={!selectedId && scopeIsValid && tasksQuery.isLoading} error={selectedId || result || !tasksQuery.error ? undefined :
             isAxiosError(tasksQuery.error) && tasksQuery.error.response?.status === 404
               ? new Error("当前 Bot 尚不支持媒体任务接口；同步更新并重启 Bot 后重试")
-              : new Error(axiosErrorDetail(tasksQuery.error) || "媒体任务暂不可用")}>
+              : new Error("媒体任务暂不可用，检查连接及服务日志")}>
             {selectedId && !selected ? (
               <div className="space-y-2">
-                <Button size="sm" variant="outline" onClick={() => setSelectedId("")}>返回列表</Button>
+                <Button ref={backButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
                 <StateBlock loading={detailQuery.isFetching} error={detailQuery.error ? new Error("任务不存在或暂不可查看") : undefined} empty emptyText="当前范围没有该任务">{null}</StateBlock>
               </div>
             ) : tasks.length || selected ? (
@@ -422,7 +519,7 @@ export default function AiMediaTasksPanel() {
                         <span className="line-clamp-2 [overflow-wrap:anywhere]">
                           {capabilityLabel(task.capability)} · {taskSummary(task)}
                         </span>
-                        <span className="text-xs text-muted-foreground">
+                        <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
                           {stateMeta(task.state).label} · {task.request_id}
                         </span>
                       </button>
@@ -431,7 +528,7 @@ export default function AiMediaTasksPanel() {
                   <div className="min-w-0 rounded-pallas-md border [overflow-wrap:anywhere]" role="region" aria-label="任务详情">
                     <div className="flex items-center justify-between gap-2 border-b p-3">
                       <h3 className="text-sm font-medium">任务详情</h3>
-                      <Button ref={backButton} size="sm" variant="outline" onClick={() => setSelectedId("")}>返回列表</Button>
+                      <Button ref={backButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
                     </div>
                     <div className="space-y-3 p-3">
                       {detailQuery.isError ? <p role="status" className="text-xs text-muted-foreground">详情刷新失败，仍显示上次记录</p> : null}
@@ -462,27 +559,19 @@ export default function AiMediaTasksPanel() {
                       </div>
                       <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         {formatDuration(selected.queue_wait_ms) ? <span>排队 {formatDuration(selected.queue_wait_ms)}</span> : null}
+                        {formatDuration(selected.task_runtime_ms) ? <span>执行 {formatDuration(selected.task_runtime_ms)}</span> : null}
                         {formatDuration(selected.callback_wait_ms) ? <span>提交至回调 {formatDuration(selected.callback_wait_ms)}</span> : null}
-                        {formatDuration(selected.delivery_ms) ? <span>回调至结束 {formatDuration(selected.delivery_ms)}</span> : null}
+                        {deliveryTiming(selected) ? <span>{deliveryTiming(selected)}</span> : null}
                         <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
                       </div>
-                      {selected.state === "failed" || selected.state === "cancelled" || selected.state === "timeout" ? (
-                        <div className="rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
-                          失败原因：{failureLabel(selected)}
-                        </div>
-                      ) : null}
+                      {latestProgress(selected) ? <p className="text-xs text-muted-foreground">{latestProgress(selected)}</p> : null}
+                      {DIAGNOSIS_STATES.has(selected.state) ? <FailureDiagnosis task={selected} detail /> : null}
                       <section aria-label="任务阶段" className="space-y-1.5">
                         <h4 className="text-xs font-medium text-muted-foreground">阶段</h4>
                         <ol className="space-y-1.5 text-xs">
                           {(selected.stages || []).map((stage, index) => {
-                            const isProgress = stage.event === "stage";
-                            const stageKey = String(stage.detail || "");
-                            const label = isProgress
-                              ? (PROGRESS_STAGE_LABELS[stageKey] || stageKey || "媒体处理")
-                              : (STAGE_LABELS[stage.event] || stage.event);
-                            const statusLabel = isProgress && stage.status
-                              ? (PROGRESS_STATUS_LABELS[stage.status] || stage.status)
-                              : null;
+                            const label = stageLabel(stage) || "未知阶段";
+                            const statusLabel = stageStatusLabel(stage);
                             return (
                               <li key={`${stage.event}-${stage.detail || ""}-${index}`} className="flex flex-wrap items-baseline gap-x-2">
                                 <span className="font-medium">{label}</span>
@@ -492,9 +581,6 @@ export default function AiMediaTasksPanel() {
                                   </span>
                                 ) : null}
                                 <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
-                                {!isProgress && stage.detail ? (
-                                  <span className="text-muted-foreground">{stage.detail}</span>
-                                ) : null}
                               </li>
                             );
                           })}
@@ -520,7 +606,6 @@ export default function AiMediaTasksPanel() {
                 <ul className="divide-y rounded-pallas-md border">
                   {tasks.map((task) => {
                     const meta = stateMeta(task.state);
-                    const failed = task.state === "failed" || task.state === "cancelled" || task.state === "timeout";
                     const duration = formatDuration(task.duration_ms);
                     return (
                       <li key={task.request_id} className="flex min-w-0 flex-col gap-2 px-2.5 py-2.5 text-sm sm:px-3 lg:flex-row lg:items-center lg:justify-between lg:gap-3">
@@ -538,9 +623,7 @@ export default function AiMediaTasksPanel() {
                             {duration ? <span>耗时 {duration}</span> : null}
                           </div>
                           {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
-                          {failed ? (
-                            <p className="mt-1 text-xs text-destructive [overflow-wrap:anywhere]">{failureLabel(task)}</p>
-                          ) : null}
+                          {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}
                         </div>
                         <div className="flex shrink-0 flex-wrap gap-1">
                           <Button
@@ -548,6 +631,10 @@ export default function AiMediaTasksPanel() {
                             variant="ghost"
                             className="px-2 text-xs"
                             aria-label={`查看详情：${capabilityLabel(task.capability)} ${taskSummary(task)}`}
+                            ref={node => {
+                              if (node) detailButtons.current.set(task.request_id, node);
+                              else detailButtons.current.delete(task.request_id);
+                            }}
                             onClick={() => setSelectedId(task.request_id)}
                           >
                             详情
@@ -593,7 +680,6 @@ export default function AiMediaTasksPanel() {
                   disabled={offset === 0 || tasksQuery.isFetching}
                   onClick={() => {
                     setOffset((value) => Math.max(0, value - TASKS_PER_PAGE));
-                    setSelectedId("");
                   }}
                 >
                   上一页
@@ -604,7 +690,6 @@ export default function AiMediaTasksPanel() {
                   disabled={!canGoNext || tasksQuery.isFetching}
                   onClick={() => {
                     setOffset((value) => value + TASKS_PER_PAGE);
-                    setSelectedId("");
                   }}
                 >
                   下一页

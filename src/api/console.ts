@@ -1161,7 +1161,7 @@ export async function putAiRuntimeCallback(body: {
   return envelopeData(res) || res;
 }
 
-export async function postAiInstall(body: {
+export type AiInstallRequest = {
   action: "clone" | "bootstrap" | "clone_and_bootstrap" | "update";
   no_start?: boolean;
   remote_only?: boolean;
@@ -1169,7 +1169,33 @@ export async function postAiInstall(body: {
   use_gpu?: boolean;
   prepare_media_token?: boolean;
   prepare_capabilities?: Array<"sing" | "tts" | "request" | "play">;
-}): Promise<{ job_id: string; action?: string }> {
+  plan_id?: string;
+};
+
+export type AiInstallPlan = {
+  plan_id: string;
+  expires_at: number;
+  steps: string[];
+  blocked_reasons: string[];
+  starts_runtime: boolean;
+  disk_bytes?: number | null;
+  download_bytes?: number | null;
+};
+
+export async function previewAiInstall(body: AiInstallRequest): Promise<AiInstallPlan | undefined> {
+  try {
+    const { data: res } = await http.post("/ai-extension/install/plan", body);
+    const plan = envelopeData<AiInstallPlan>(res);
+    if (!plan?.plan_id) throw new Error("媒体安装计划响应不完整");
+    return plan;
+  } catch (error) {
+    const status = isAxiosError(error) ? error.response?.status : undefined;
+    if (status === 404 || status === 405) return undefined;
+    throw error;
+  }
+}
+
+export async function postAiInstall(body: AiInstallRequest): Promise<{ job_id: string; action?: string }> {
   const { data: res } = await http.post("/ai-extension/install", body, { timeout: 60_000 });
   return envelopeData(res) || res;
 }

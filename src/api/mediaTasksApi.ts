@@ -1,7 +1,7 @@
 import { http } from "./http";
 
 export type MediaTaskCapability = "sing" | "tts" | "play" | "request" | "draw";
-export type MediaTaskStateFilter = "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout";
+export type MediaTaskStateFilter = "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout" | "interrupted";
 
 export type MediaTaskStage = {
   event: string;
@@ -19,6 +19,11 @@ export type MediaTaskRow = {
   user_id?: number | null;
   submitted_at: number;
   callback_received_at?: number | null;
+  /** 缺少字段表示旧版 Bot；null 表示新契约尚无实际发送证据。 */
+  delivery_started_at?: number | null;
+  delivery_finished_at?: number | null;
+  /** true 表示已知本地回调登记硬过期；false / 缺失不代表仍可投递。 */
+  callback_binding_expired?: boolean | null;
   finished_at?: number | null;
   updated_at: number;
   failure_class?: string | null;

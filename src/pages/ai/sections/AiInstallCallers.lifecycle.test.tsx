@@ -28,6 +28,7 @@ vi.mock("@/api/console", async (importOriginal) => ({
   fetchAiRuntimeStatus: api.runtime,
   fetchMediaAssetsDownloadActive: api.mediaDownloadActive,
   postAiInstall: api.install,
+  previewAiInstall: vi.fn().mockResolvedValue(undefined),
   openAiInstallJobEventSource: api.open,
 }));
 

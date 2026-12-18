@@ -28,6 +28,7 @@ export function AiObservationScopeProvider({ children }: { children: ReactNode }
         (previous) => {
           const next = new URLSearchParams(previous);
           const normalized = value.trim();
+          if (next.get("tab") === "media" && normalized !== (previous.get(key) || "")) next.delete("request");
           if (normalized) next.set(key, normalized);
           else next.delete(key);
           return next;
