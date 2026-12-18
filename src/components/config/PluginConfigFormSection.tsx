@@ -12,6 +12,7 @@ export default function PluginConfigFormSection({
   title = "插件设置",
   subtitle,
   defaultOpen = true,
+  revealKey,
   children,
   footer,
   className,
@@ -24,6 +25,8 @@ export default function PluginConfigFormSection({
   title?: string;
   subtitle?: ReactNode;
   defaultOpen?: boolean;
+  /** Route-driven anchor visits can reopen a collapsed section without remounting the form. */
+  revealKey?: string;
   children: ReactNode;
   /** 折叠设置表单时仍保留必要的状态与操作 */
   footer?: ReactNode;
@@ -37,6 +40,9 @@ export default function PluginConfigFormSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const headingId = useId();
+  useLayoutEffect(() => {
+    if (revealKey !== undefined) setOpen(true);
+  }, [revealKey]);
   useLayoutEffect(() => {
     if (!id) return;
     const sync = () => {

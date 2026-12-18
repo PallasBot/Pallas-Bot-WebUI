@@ -4578,8 +4578,11 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
 @media (min-width: 861px) {
   .shell[data-sidebar-width="compact"] { --shell-sidebar-w: 228px; }
   .shell[data-sidebar-width="wide"] { --shell-sidebar-w: 288px; }
-  .shell[data-sidebar-layout="floating"] {
-    grid-template-columns: calc(var(--shell-sidebar-w) + 12px) minmax(0, 1fr);
+  .shell[data-sidebar-layout="floating"]:not(.shell--sidebar-collapsed) {
+    --floating-sidebar-inset-start: clamp(14px, 1.25vw, 18px);
+    --floating-sidebar-inset-end: clamp(8px, 0.8vw, 12px);
+    --floating-sidebar-inset-block: clamp(32px, 6vh, 48px);
+    grid-template-columns: calc(var(--shell-sidebar-w) + var(--floating-sidebar-inset-start) + var(--floating-sidebar-inset-end)) minmax(0, 1fr);
   }
   .shell[data-sidebar-layout="floating"].shell--sidebar-collapsed {
     grid-template-columns: calc(3.5rem + 12px) minmax(0, 1fr);
@@ -4590,6 +4593,9 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     border: 1px solid var(--shell-chrome-edge);
     border-radius: var(--radius-shell, 10px);
     box-shadow: var(--shell-chrome-shadow-y), var(--shell-chrome-inset);
+  }
+  html[data-layout="hub"] .shell[data-sidebar-layout="floating"]:not(.shell--sidebar-collapsed) > .shell__sidebar {
+    margin: var(--floating-sidebar-inset-block) var(--floating-sidebar-inset-end) var(--floating-sidebar-inset-block) var(--floating-sidebar-inset-start);
   }
   html[data-layout="hub"] .shell[data-sidebar-layout="line"] > .shell__sidebar {
     background: color-mix(in srgb, var(--bg-deep) 88%, transparent);

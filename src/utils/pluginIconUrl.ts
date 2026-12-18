@@ -4,6 +4,28 @@ import brandAvatarUrl from "@/assets/brand-avatar.png?url";
 /** 构建时带内容哈希，避免固定路径命中旧品牌图。 */
 export const PALLAS_MASCOT_ICON_URL = brandAvatarUrl;
 
+/** Only request thumbnails for same-origin plugin image routes.
+ * Old Bot versions ignore the query and still serve the original image.
+ * Never rewrite README URLs, external images or animated/unsupported formats.
+ */
+export function pluginThumbnailUrl(src: string, size: 128 | 384 = 128): string {
+  const input = src.trim();
+  if (!input || typeof window === "undefined") return input;
+  try {
+    const url = new URL(input, window.location.href);
+    if (url.origin !== window.location.origin ||
+      !/^\/(?:pallas)\/(?:plugin-assets|store-assets)\//.test(url.pathname) ||
+      !/\.(?:png|jpe?g|webp)$/i.test(url.pathname)) return input;
+    url.searchParams.set("pb_thumb", String(size));
+    return input.startsWith("/") && !input.startsWith("//")
+      ? `${url.pathname}${url.search}${url.hash}`
+      : url.toString();
+  } catch {
+    return input;
+  }
+}
+
+
 function catalogImage(url?: string | null) {
   const value = url?.trim();
   return value === "/pallas/assets/brand-avatar.png" ? PALLAS_MASCOT_ICON_URL : value;

@@ -105,7 +105,7 @@ export default function PluginHelpTagField({
         <Tags className="size-4" aria-hidden />
         帮助图分组
       </label>
-      <div className="min-w-0 max-w-64 flex-1">
+      <div className="min-w-0 max-w-[160px] flex-1">
         <HelpTagSelect
           id={selectId}
           className={selectClassName}

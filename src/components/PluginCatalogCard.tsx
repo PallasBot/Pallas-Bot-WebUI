@@ -148,7 +148,7 @@ export default function PluginCatalogCard({
   return (
     <li data-plugin-route-name={plugin.name} className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")} onClick={openFromRow}>
       <div className="plugin-manage-row__icon" title={pluginSourceDir(plugin) || sourceLabel}>
-        <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" loading={iconLoading} />
+        <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" loading={iconLoading} verifyLocalPng />
       </div>
 
       <div className="plugin-manage-row__identity">

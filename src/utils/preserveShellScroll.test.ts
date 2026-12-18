@@ -39,15 +39,20 @@ it("scrolls the pinned body without moving its fixed header", () => {
         </div>
       </div>
     </div>`;
+  const shell = document.querySelector<HTMLElement>(".shell__main")!;
   const inner = document.querySelector<HTMLElement>(".shell__main-inner")!;
   const body = document.querySelector<HTMLElement>(".page-viewport__body")!;
   const target = document.getElementById("target")!;
+  // Model an old native hash jump: the hidden wrappers were displaced.
+  shell.scrollTop = 197;
+  inner.scrollTop = 31;
   body.scrollTop = 20;
   body.getBoundingClientRect = () => ({ top: 100 } as DOMRect);
   target.getBoundingClientRect = () => ({ top: 300 } as DOMRect);
 
   scrollShellMainToElement(target);
 
+  expect(shell.scrollTop).toBe(0);
   expect(inner.scrollTop).toBe(0);
   expect(body.scrollTop).toBe(220);
 });
@@ -72,4 +77,23 @@ it.each([
     expect(inner.scrollTo).not.toHaveBeenCalled();
     expect(inner.scrollTop).toBe(300);
   }
+});
+
+
+it("aligns mobile anchors below the fixed top bar without moving the shell", () => {
+  document.body.innerHTML = `
+    <div class="shell__mobile-topbar"></div>
+    <div class="shell__main"><div class="shell__main-inner"><div id="target"></div></div></div>`;
+  const shell = document.querySelector<HTMLElement>(".shell__main")!;
+  const inner = document.querySelector<HTMLElement>(".shell__main-inner")!;
+  const topbar = document.querySelector<HTMLElement>(".shell__mobile-topbar")!;
+  const target = document.getElementById("target")!;
+  inner.scrollTop = 20;
+  shell.scrollTop = 120;
+  topbar.getBoundingClientRect = () => ({ bottom: 44 } as DOMRect);
+  inner.getBoundingClientRect = () => ({ top: 0 } as DOMRect);
+  target.getBoundingClientRect = () => ({ top: 300 } as DOMRect);
+  scrollShellMainToElement(target);
+  expect(shell.scrollTop).toBe(0);
+  expect(inner.scrollTop).toBe(268);
 });

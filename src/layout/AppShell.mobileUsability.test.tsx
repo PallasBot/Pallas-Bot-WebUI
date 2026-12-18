@@ -614,6 +614,8 @@ it("supports keyboard selection in the workspace dropdown", async () => {
     trigger.focus();
     await user.keyboard("{Enter}");
     const ai = await screen.findByRole("menuitem", { name: "AI 工作区" });
+    expect(ai.classList.contains("gap-[8px]")).toBe(true);
+    expect(screen.getByRole("menuitem", { name: "常规" }).classList.contains("gap-[8px]")).toBe(true);
     await user.click(ai);
     await waitFor(() => expect(router.state.location.pathname).toBe("/ai/config/provider"));
     expect(screen.getByRole("button", { name: "切换工作区：AI 工作区" })).toBeTruthy();

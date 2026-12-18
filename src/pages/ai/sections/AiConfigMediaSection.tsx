@@ -295,17 +295,6 @@ export default function AiConfigMediaSection() {
     },
   });
   const installQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
-  useEffect(() => {
-    if (panel === "service" && location.hash === "#media-redis") {
-      const section = document.getElementById("media-redis");
-      section?.focus({preventScroll:true});
-      section?.scrollIntoView?.({block:"start"});
-      return;
-    }
-    if (panel !== "service" || !location.hash.startsWith("#media-") || runtimeQ.isLoading || aiCfgQ.isLoading || installQ.isLoading) return;
-    const target = document.getElementById(location.hash.slice(1));
-    if (target) scrollShellMainToElement(target, { smooth: false });
-  }, [panel, location.hash, runtimeQ.isLoading, aiCfgQ.isLoading, installQ.isLoading]);
   const readinessQ = useQuery({
     queryKey: ["media-readiness"],
     queryFn: fetchMediaReadiness,
@@ -313,6 +302,20 @@ export default function AiConfigMediaSection() {
     retry: false,
     refetchInterval: query => query.state.error ? 30_000 : 60_000,
   });
+
+  useEffect(() => {
+    if (panel !== "service" || !location.hash.startsWith("#media-") || runtimeQ.isLoading || aiCfgQ.isLoading || installQ.isLoading || readinessQ.isLoading) return;
+    // The destination may have just expanded a collapsed form. Measure after its
+    // layout effect commits, otherwise the old shorter scroll range clamps the jump.
+    const frame = requestAnimationFrame(() => {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        if (location.hash === "#media-redis") target.focus({ preventScroll: true });
+        scrollShellMainToElement(target, { smooth: false });
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [panel, location.hash, location.key, runtimeQ.isLoading, aiCfgQ.isLoading, installQ.isLoading, readinessQ.isLoading]);
 
   const canPrepareManaged = readinessQ.data?.mode === "local" && (installQ.data?.can_clone === true || installQ.data?.is_managed === true);
 
@@ -1332,6 +1335,7 @@ export default function AiConfigMediaSection() {
         <div className="space-y-4">
           <PluginConfigFormSection
             id="media-install-runtime"
+            revealKey={location.hash === "#media-install-runtime" ? location.key : undefined}
             title="安装与运行"
             footer={installTaskStatus}
             subtitle={
@@ -1435,8 +1439,8 @@ export default function AiConfigMediaSection() {
           </PluginConfigFormSection>
 
           <PluginConfigFormSection
-            key={location.hash === "#media-callback-runtime" || location.hash === "#media-connect-runtime" ? location.hash : "media-connection"}
             id="media-connect-runtime"
+            revealKey={location.hash === "#media-callback-runtime" || location.hash === "#media-connect-runtime" ? location.key : undefined}
             title="连接"
             subtitle={
               localInstallUi

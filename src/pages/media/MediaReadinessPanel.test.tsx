@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import MediaReadinessPanel from "./MediaReadinessPanel";
@@ -40,4 +40,28 @@ it("links a feature blocker to its actual service configuration section", async 
   render(<MemoryRouter initialEntries={["/media?panel=tts"]}><MediaReadinessPanel loading={false} onChoose={vi.fn()} data={{mode:"local", preflight:[], capabilities:[{id:"tts",label:"牛牛说",state:"missing",checks:[{id:"auth",label:"API 鉴权",status:"missing",reason:"缺少连接设置",required:true,action:"configure_token"}]}]}} /></MemoryRouter>);
   await userEvent.click(screen.getByText("牛牛说"));
   expect(screen.getByRole("link",{name:"连接设置"}).getAttribute("href")).toBe("/media?panel=service#media-connect-runtime");
+});
+
+
+it.each(["service", "runtime", "connection", "sing"])("uses router navigation for runtime settings from %s, including repeat visits", async panel => {
+  function LocationProbe() {
+    const location = useLocation();
+    return <output data-testid="location">{location.pathname}{location.search}{location.hash}|{location.key}</output>;
+  }
+  render(<MemoryRouter initialEntries={[`/media?panel=${panel}&scope=kept`]}>
+    <MediaReadinessPanel loading={false} onChoose={vi.fn()} data={{ mode:"local", preflight:[], capabilities:[
+      { id:"sing", label:"唱歌",state:"missing",checks:[{id:"runtime",label:"服务",status:"missing",reason:"待设置",required:true,action:"configure_runtime"}] }
+    ] }} />
+    <LocationProbe />
+  </MemoryRouter>);
+  await userEvent.click(screen.getByText("唱歌"));
+  const link = screen.getByRole("link",{name:"运行设置"});
+  const dest = `/media?panel=${panel === "sing" ? "service" : panel}&scope=kept#media-install-runtime`;
+  expect(link.getAttribute("href")).toBe(dest);
+  await userEvent.click(link);
+  const first = screen.getByTestId("location").textContent;
+  expect(first).toContain(dest);
+  await userEvent.click(link);
+  expect(screen.getByTestId("location").textContent).toContain(dest);
+  expect(screen.getByTestId("location").textContent).not.toBe(first);
 });
