@@ -291,7 +291,7 @@ export default function PluginStoreCard({
 
       <div className="ui-card__footer">
         <div className="plugin-store-card__foot" onClick={(e) => e.stopPropagation()}>
-          <div className="plugin-store-card__foot-main">
+          <div className="plugin-store-card__foot-main console-control-row console-control-row--compact">
             {showUninstall || showUpdate ? (
               <>
                 {showUpdate && (!updateDisabled || updateBusy || updateQueued) ? (

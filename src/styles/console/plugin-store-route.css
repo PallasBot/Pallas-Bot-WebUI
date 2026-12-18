@@ -255,18 +255,23 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card__layout {
-  padding: 12px 14px 2px;
-  column-gap: 10px;
-  row-gap: 2px;
+  grid-template-columns: 56px minmax(0, 1fr);
+  padding: 12px 14px 6px;
+  column-gap: 12px;
+  row-gap: 4px;
 }
 
 .plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner) .plugin-store-card__layout {
-  padding-right: 48px;
+  padding-right: 14px;
+}
+
+.plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner) .plugin-store-card__info {
+  padding-right: 32px;
 }
 
 .plugin-store-page--hub .plugin-store-card__cover {
-  width: 48px;
-  height: 48px;
+  width: 56px;
+  height: 56px;
   border: 2px solid var(--border);
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
   border-radius: 999px;
@@ -288,8 +293,8 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card__avatar {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
 }
 
 .plugin-store-page--hub .plugin-store-card__title {
@@ -297,7 +302,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
   align-items: center;
   max-width: 100%;
   min-width: 0;
-  font-size: 0.9375rem;
+  font-size: 1rem;
   font-weight: 600;
   overflow: visible;
 }
@@ -315,8 +320,8 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 
 .plugin-store-page--hub .plugin-store-card__author,
 .plugin-store-page--hub .plugin-store-card__byline {
-  margin-top: 1px;
-  font-size: 0.6875rem;
+  margin-top: 2px;
+  font-size: 0.75rem;
 }
 
 .plugin-store-page--hub .plugin-store-card__meta-row,
@@ -383,6 +388,7 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card__foot-main {
+  --console-row-control-height: var(--console-compact-row-height);
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   flex: 1 1 auto;
@@ -393,7 +399,8 @@ html[data-theme="light"] .plugin-store-page--hub .plugin-store-card {
 }
 
 .plugin-store-page--hub .plugin-store-card__foot-main .ui-btn {
-  min-height: var(--console-row-height);
+  height: var(--console-compact-row-height);
+  min-height: var(--console-compact-row-height);
   font-size: 13px;
   font-weight: 500;
 }

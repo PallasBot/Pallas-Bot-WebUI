@@ -33,28 +33,32 @@
   }
 
   .plugin-store-page--hub .plugin-store-card__layout {
-    grid-template-columns: 36px minmax(0, 1fr);
+    grid-template-columns: 44px minmax(0, 1fr);
     column-gap: 8px;
     row-gap: 2px;
-    padding: 10px 10px 2px;
+    padding: 10px 10px 4px;
   }
 
   .plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner) .plugin-store-card__layout {
-    padding-right: 26px;
+    padding-right: 10px;
+  }
+
+  .plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner) .plugin-store-card__info {
+    padding-right: 34px;
   }
 
   .plugin-store-page--hub .plugin-store-card__cover {
-    width: 36px;
-    height: 36px;
+    width: 44px;
+    height: 44px;
   }
 
   .plugin-store-page--hub .plugin-store-card__avatar {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
   }
 
   .plugin-store-page--hub .plugin-store-card__title {
-    font-size: 0.8125rem;
+    font-size: 0.875rem;
   }
 
   .plugin-store-page--hub .plugin-store-card__title-text {
@@ -91,10 +95,32 @@
   }
 
   .plugin-store-page--hub .plugin-store-card__foot-main .ui-btn {
-    min-height: 34px;
+    min-height: var(--console-compact-row-height);
     padding: 0 6px;
     gap: 4px;
     font-size: 12px;
+  }
+
+
+  /* Single-action cards keep the overflow menu alongside the primary action,
+     freeing the narrow header without crowding cards with two visible actions. */
+  .plugin-store-page--hub .plugin-store-card:has(.plugin-store-card__foot-main > :only-child, .plugin-store-card__secondary-with-install) .plugin-store-card__menu-corner {
+    top: auto;
+    bottom: 10px;
+    right: 10px;
+  }
+
+  .plugin-store-page--hub .plugin-store-card:has(.plugin-store-card__foot-main > :only-child, .plugin-store-card__secondary-with-install) .plugin-store-card__menu {
+    top: auto;
+    bottom: calc(100% + 4px);
+  }
+
+  .plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner):has(.plugin-store-card__foot-main > :only-child, .plugin-store-card__secondary-with-install) .plugin-store-card__info {
+    padding-right: 2px;
+  }
+
+  .plugin-store-page--hub .plugin-store-card:has(> .plugin-store-card__menu-corner):has(.plugin-store-card__foot-main > :only-child, .plugin-store-card__secondary-with-install) .plugin-store-card__foot {
+    padding-right: calc(10px + var(--console-compact-row-height) + 6px);
   }
 
   .plugin-store-page--hub .plugin-store-card__foot-ico {
@@ -160,7 +186,19 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 38px;
+  min-height: var(--console-compact-row-height);
   color: var(--text-muted);
   font-size: 0.75rem;
+}
+
+@media (max-width: 360px) {
+  .plugin-store-page--hub .plugin-store-card__layout {
+    grid-template-columns: 40px minmax(0, 1fr);
+    column-gap: 6px;
+  }
+
+  .plugin-store-page--hub .plugin-store-card__cover {
+    width: 40px;
+    height: 40px;
+  }
 }
