@@ -4542,6 +4542,51 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
 }
 
 
+/* 运行分区页头：窄屏仍将当前页动作放在标题右侧。 */
+@media (max-width: 560px) {
+  .ai-runtime-nav.seg-tabs--routes > a {
+    flex: 1 1 auto;
+    white-space: nowrap;
+    padding-inline: 0.25rem;
+  }
+
+  .ai-runtime-masthead > .page-masthead__actions {
+    min-width: 0;
+    max-width: 76%;
+    flex: 0 1 auto;
+  }
+
+  .ai-runtime-masthead > :first-child {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+
+  .ai-runtime-masthead:has(.ai-observation-layout__tools--tasks) > .page-masthead__actions {
+    flex: 1 1 auto;
+    justify-content: flex-end;
+  }
+
+  .ai-runtime-masthead .ai-observation-layout__tools--tasks .chrome-tools__field > button[role="combobox"],
+  .ai-runtime-masthead .ai-observation-layout__tools--logs .chrome-tools__field > button[role="combobox"] {
+    padding-inline: 0.5rem;
+    gap: 0.25rem;
+  }
+
+  .ai-runtime-masthead .ai-observation-layout__tools--logs,
+  .ai-runtime-masthead .ai-observation-layout__tools--logs .chrome-tools__field,
+  .ai-runtime-masthead .ai-observation-layout__tools--logs .chrome-tools__field > button[role="combobox"] {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 360px) {
+  .ai-runtime-nav.seg-tabs--routes > a {
+    font-size: 14px;
+    padding-inline: 0.125rem;
+  }
+}
+
 /* 任务范围在手机端同排等宽，避免留下一段无意义空白。 */
 @media (max-width: 560px) {
   .ai-observation-layout__tools--tasks {

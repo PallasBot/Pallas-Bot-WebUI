@@ -10,7 +10,7 @@ import {
 } from "@/config/aiObservationSections";
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
 import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
-import AiObservationChromeTools, { AiObservationPageActions } from "@/components/ai/AiObservationChromeTools";
+import AiObservationChromeTools, { AiObservationPageActions, AiObservationRefresh } from "@/components/ai/AiObservationChromeTools";
 import { canonicalSessionSearch } from "@/config/aiWorkspaceNav";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import PageMasthead from "@/components/PageMasthead";
@@ -42,6 +42,8 @@ export default function AiObservationLayout() {
 
   const section = aiObservationSectionFromPath(location.pathname) ?? "statistics";
   const meta = aiObservationMeta(section);
+  const isRuntime = RUNTIME_VIEWS.some(({ id }) => id === section);
+  const scopeInHeader = section === "tasks" || section === "logs";
 
   const onRefresh = useCallback(async () => {
     const keys = SECTION_REFRESH_KEYS[section] || [];
@@ -77,12 +79,15 @@ export default function AiObservationLayout() {
             showNavIcon={section !== "tasks" && section !== "logs"}
             title={section === "tasks" ? <><ListTodo className="panel__title-ico size-[1.15em] shrink-0 opacity-80" aria-hidden />任务</> : section === "logs" ? <><ScrollText className="panel__title-ico size-[1.15em] shrink-0 opacity-80" aria-hidden />运行日志</> : meta.label}
             description={meta.lead}
-            responsiveActions
-            actions={<AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} />}
+            className={isRuntime ? "ai-runtime-masthead" : undefined}
+            responsiveActions={!isRuntime}
+            actions={scopeInHeader ? (
+              <AiObservationChromeTools inline className={`ai-observation-layout__tools--${section} flex min-w-0 flex-wrap items-center gap-2`} section={section} />
+            ) : <AiObservationPageActions onRefresh={onRefresh} refreshing={refreshing} showRefresh={!isRuntime} />}
           />
-          {RUNTIME_VIEWS.some(({ id }) => id === section) ? (
+          {isRuntime ? (
             <div className="console-control-row flex min-w-0 flex-wrap items-center gap-2">
-              <nav aria-label="运行分区" className="seg-tabs--routes seg-tabs__list--full-narrow ai-runtime-nav inline-flex w-fit max-w-full self-start flex-wrap">
+              <nav aria-label="运行分区" className="seg-tabs--routes seg-tabs__list--full-narrow ai-runtime-nav inline-flex min-w-0 w-fit max-w-full self-start flex-wrap max-[560px]:flex-1">
                 {RUNTIME_VIEWS.map(({ id, label, icon: Icon }) => (
                   <Link key={id} to={workspaceLink(aiObservationSectionPath(id))}
                     aria-current={id === section ? "page" : undefined}
@@ -95,10 +100,10 @@ export default function AiObservationLayout() {
                   </Link>
                 ))}
               </nav>
-              {section === "logs" || section === "tasks" ? <AiObservationChromeTools inline className={`ai-observation-layout__tools--${section} flex min-w-0 flex-wrap items-center gap-2`} section={section} /> : null}
+              <AiObservationRefresh onRefresh={onRefresh} refreshing={refreshing} showLabel />
             </div>
           ) : null}
-          {section !== "logs" && section !== "tasks" ? <AiObservationChromeTools
+          {!scopeInHeader ? <AiObservationChromeTools
             className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
             section={section}
           /> : null}

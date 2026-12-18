@@ -48,24 +48,37 @@ export default function AiObservationChromeTools({
   </div> : toolbar;
 }
 
+export function AiObservationRefresh({
+  onRefresh,
+  refreshing = false,
+  showLabel = false,
+}: {
+  onRefresh?: () => void | Promise<unknown>;
+  refreshing?: boolean;
+  showLabel?: boolean;
+}) {
+  const slots = useAiObservationChromeSlots();
+  const refresh = slots.onRefresh ?? onRefresh;
+  return refresh ? <RefreshIconButton busy={refreshing} label="刷新" showLabel={showLabel} onClick={refresh} /> : null;
+}
+
 export function AiObservationPageActions({
   onRefresh,
   refreshing = false,
   trailing,
+  showRefresh = true,
 }: {
   onRefresh?: () => void | Promise<unknown>;
   refreshing?: boolean;
   trailing?: ReactNode;
+  showRefresh?: boolean;
 }) {
   const slots = useAiObservationChromeSlots();
-  const refresh = slots.onRefresh ?? onRefresh;
   return (
     <>
       {slots.trailing}
       {trailing}
-      {refresh ? (
-        <RefreshIconButton busy={refreshing} label="刷新" onClick={refresh} />
-      ) : null}
+      {showRefresh ? <AiObservationRefresh onRefresh={onRefresh} refreshing={refreshing} /> : null}
     </>
   );
 }
