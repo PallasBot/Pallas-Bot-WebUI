@@ -79,7 +79,7 @@ npm run sync:console-openapi-types   # 从 ../Pallas-Bot/openspec 生成
 
 合入 `main` 的 Release 会跑 `prepend_changelog_section.sh`，**只认** `## [Unreleased]`：
 
-1. 在 `dev` 的 `CHANGELOG.md` 里、`<!-- entries -->` 下写 **`## [Unreleased]`**（含 `### 更新公告`；**第一条写最低 Bot 版本**，如「需要 Bot ≥ x.y.z；请勿只升控制台」）。
+1. 在 `dev` 的 `CHANGELOG.md` 里、`<!-- entries -->` 下写 **`## [Unreleased]`**。在 `### 更新公告` 前注明 `release-manifest.json` 要求的最低 Bot 提交（短 SHA、完整提交标题、完整 SHA 链接）及首个包含该提交的正式版（如有）。发布后核对 GitHub Release 顶部兼容提示。
 2. `chore(release): vX.Y.Z` 作 **`dev` tip** 时：把 Unreleased 升成正式段 **或** 仍保留 Unreleased 交给 Release 升版；**不要**在 tip 里手写已存在版本号的第二段 `## [X.Y.Z]`。
 3. **不要手改** `package.json` / `package-lock.json` 的 version（合入 `main` 后由 Release 递增并打 `v*` tag）。
 4. 若 tip 已是 `## [0.8.x]` 且无 Unreleased，Release 会再插一整段同版本 commit 列表 → **重复两段**；务必先 Unreleased。

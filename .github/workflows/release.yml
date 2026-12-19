@@ -92,6 +92,7 @@ jobs:
           {
             echo "commit=$MIN_COMMIT"
             echo "short=${MIN_COMMIT:0:8}"
+            echo "subject=$(git -C .bot-compat log -1 --format=%s "$MIN_COMMIT")"
             echo "version=${FIRST_TAG:+$FIRST_TAG 已包含此提交。}"
           } >> "$GITHUB_OUTPUT"
 
@@ -252,7 +253,7 @@ jobs:
             release-manifest.json
           body: |
             > [!IMPORTANT]
-            > 请先将 Bot 更新至提交 [`${{ steps.compat.outputs.short }}`](https://github.com/PallasBot/Pallas-Bot/commit/${{ steps.compat.outputs.commit }}) 或更高版本。${{ steps.compat.outputs.version }}
+            > 请先将 Bot 更新至提交 [`${{ steps.compat.outputs.short }}` · ${{ steps.compat.outputs.subject }}](https://github.com/PallasBot/Pallas-Bot/commit/${{ steps.compat.outputs.commit }}) 或更高版本。${{ steps.compat.outputs.version }}
 
             ## 更新内容
 
