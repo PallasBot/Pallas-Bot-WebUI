@@ -1632,6 +1632,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/system/runtime": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** System Runtime */
+        get: operations["_system_runtime_pallas_api_system_runtime_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/home/overview": {
         parameters: {
             query?: never;
@@ -9247,6 +9264,21 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[dict[str, Any]] */
+        _ApiOkResponse_dict_str__Any__: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[dict[str, _PromptOverrideBody]] */
         _ApiOkResponse_dict_str___PromptOverrideBody__: {
             /**
@@ -16016,6 +16048,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _system_runtime_pallas_api_system_runtime_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_dict_str__Any__"];
                 };
             };
             /** @description Validation Error */

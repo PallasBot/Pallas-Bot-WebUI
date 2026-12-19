@@ -608,6 +608,20 @@ export async function fetchSystem(): Promise<SystemData> {
   return systemInflight;
 }
 
+/** Lightweight performance sampling. Older Bots keep the existing system snapshot path. */
+export async function fetchSystemRuntime(signal?: AbortSignal): Promise<NonNullable<SystemData["runtime"]> | null> {
+  try {
+    const runtime = await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/system/runtime"]["get"]>(
+      "/system/runtime", { signal },
+    );
+    if (!runtime || typeof runtime !== "object") throw new Error("/system/runtime: 响应异常");
+    return runtime as NonNullable<SystemData["runtime"]>;
+  } catch (error) {
+    if (isAxiosError(error) && [404, 405].includes(error.response?.status ?? 0)) return null;
+    throw error;
+  }
+}
+
 let pluginsCache: { data: PluginRow[]; ts: number } | null = null;
 let pluginsInflight: Promise<PluginRow[]> | null = null;
 let pluginsFetchGen = 0;

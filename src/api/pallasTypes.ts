@@ -34,6 +34,7 @@ export interface SystemData {
   bot_count: number;
   console: { static_root?: string; http_base?: string; version?: string; pallas_webui_dev_mode?: boolean };
   runtime?: {
+    sampled_at?: number;
     /** null = source deployment; absent = older backend */
     docker?: {
       image_version?: string | null;

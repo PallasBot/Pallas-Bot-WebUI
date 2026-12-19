@@ -15,6 +15,7 @@ import {
   fetchPluginRunStats,
   fetchRequestOverview,
   fetchSystem,
+  fetchSystemRuntime,
   fetchUpdateCheckAll,
   fetchWebuiAutoUpdateStatus,
   peekHomeOverviewCache,
@@ -40,7 +41,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { readSavedHomeAccount, writeSavedHomeAccount } from "@/utils/chartsPageHelpers";
 import RefreshIconButton from "@/components/RefreshIconButton";
-import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import ConsolePageSkeleton, { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import PendingValue from "@/components/PendingValue";
 import StatusTone from "@/components/StatusTone";
 import { Badge, badgeVariants } from "@/components/ui/badge";
@@ -89,6 +90,7 @@ function DashboardVersionValue({ label, value, display = value, suffix, detail, 
 
 /** 首屏后资源轮询；overview 已带一份快照 */
 const HOME_SYSTEM_POLL_MS = 30_000;
+const HOME_RUNTIME_POLL_MS = 3_000;
 const HOME_THROUGHPUT_POLL_MS = 5 * 60 * 1000;
 const HOME_UPDATE_STALE_MS = 10 * 60 * 1000;
 const HOME_CONN_DURATION_TICK_MS = 1000;
@@ -309,6 +311,14 @@ export default function HomePage() {
     refetchIntervalInBackground: false,
     staleTime: HOME_SYSTEM_POLL_MS,
   });
+  const runtimeQ = useQuery({
+    queryKey: ["home-runtime"],
+    queryFn: ({ signal }) => fetchSystemRuntime(signal),
+    refetchInterval: (query) => query.state.data === null ? false : HOME_RUNTIME_POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: (query) => query.state.data === null ? HOME_SYSTEM_POLL_MS : HOME_RUNTIME_POLL_MS,
+    refetchOnWindowFocus: true,
+  });
   const communityQ = useQuery({
     queryKey: ["community-stats"],
     queryFn: () => fetchCommunityStats(),
@@ -460,7 +470,7 @@ export default function HomePage() {
 
   const scopedMatcherErrorLog = scopedPluginRunRow?.matcher_error_log ?? [];
 
-  const runtime = system?.runtime;
+  const runtime = runtimeQ.data ? { ...system?.runtime, ...runtimeQ.data } : system?.runtime;
   const dockerMetrics = runtime?.docker;
   const isDocker = dockerMetrics !== undefined
     ? dockerMetrics !== null
@@ -693,6 +703,7 @@ export default function HomePage() {
     try {
       const [overviewResult] = await Promise.all([
         overviewQ.refetch(),
+        runtimeQ.data !== null && runtimeQ.refetch(),
         versionsQ.refetch(),
         communityQ.refetch(),
         selectedConnected && accountStatsQ.refetch(),
@@ -719,7 +730,7 @@ export default function HomePage() {
     }
   }
 
-  const pageReady = Boolean(overviewQ.data);
+  const pageReady = Boolean(overviewQ.data || runtimeQ.data);
   const overviewRefreshing = overviewQ.isFetching && Boolean(overviewQ.data);
   const versionMetaPending = versionsQ.isFetching;
 
@@ -742,9 +753,9 @@ export default function HomePage() {
             <div className="home-kpi-bar">
               <MetricTile icon={Bot} label="在线 Bot">
                 <span className="metric-tile__value metric-tile__value--inline">
-                  {String(bots.length)}
+                  {overviewQ.data ? String(bots.length) : "—"}
                   <span className="metric-tile__sep"> / </span>
-                  {String(sortedDbBots.length || bots.length)}
+                  {overviewQ.data ? String(sortedDbBots.length || bots.length) : "—"}
                 </span>
               </MetricTile>
               <MetricTile icon={MessagesSquare} label="消息 收 / 发">
@@ -805,6 +816,18 @@ export default function HomePage() {
           </div>
 
           <div className="home-grid">
+            {!overviewQ.data ? (
+              <Card className={cn(HOME_PANEL, "home-card--acct")} style={{ gridArea: "acct" }}>
+                <CardHeader className={HOME_PANEL_HD}>
+                  <CardTitle className={HOME_PANEL_TITLE}>Bot 账号</CardTitle>
+                </CardHeader>
+                <CardContent className={HOME_PANEL_BD}>
+                  {overviewQ.isPending ? <ConsoleBlockSkeleton lines={6} /> : (
+                    <p className="muted">概况加载失败</p>
+                  )}
+                </CardContent>
+              </Card>
+            ) : (
             <Card
               className={cn(HOME_PANEL, "home-card--acct overflow-visible")}
               style={{ gridArea: "acct" }}
@@ -1054,6 +1077,7 @@ export default function HomePage() {
                 </CardContent>
               )}
             </Card>
+            )}
 
             <Card
               className={cn(
@@ -1069,12 +1093,12 @@ export default function HomePage() {
                   <PanelTitleIcon icon={Activity} />
                   {isDocker ? "容器性能" : "系统性能"}
                 </CardTitle>
-                <span className={HOME_PANEL_TAG}>{isDocker ? "Docker" : "节点采样"}</span>
+                <span className={HOME_PANEL_TAG}>{runtimeQ.isError ? "采样异常" : isDocker ? "Docker" : "节点采样"}</span>
               </CardHeader>
               <CardContent className={HOME_PANEL_BD}>
                 {!perfSampled ? (
                   <p className="muted" style={{ margin: 0 }}>
-                    当前未上报 CPU/内存/磁盘/GPU 等指标
+                    {runtimeQ.isPending ? "正在采样" : "当前未上报 CPU/内存/磁盘/GPU 等指标"}
                   </p>
                 ) : (
                   <div className="home-sys-grid">

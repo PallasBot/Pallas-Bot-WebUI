@@ -426,6 +426,20 @@ describe("selected generated console contracts", () => {
   });
 });
 
+describe("dashboard runtime endpoint", () => {
+  it("passes the abort signal; only unsupported routes use the old system fallback", async () => {
+    const { fetchSystemRuntime } = await import("./consoleApi");
+    const signal = new AbortController().signal;
+    transport.openapiGet.mockResolvedValueOnce({ cpu_percent: 31 });
+    expect(await fetchSystemRuntime(signal)).toEqual({ cpu_percent: 31 });
+    expect(transport.openapiGet).toHaveBeenCalledWith("/system/runtime", { signal });
+    transport.openapiGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 404 } });
+    expect(await fetchSystemRuntime()).toBeNull();
+    transport.openapiGet.mockRejectedValueOnce({ isAxiosError: true, response: { status: 500 } });
+    await expect(fetchSystemRuntime()).rejects.toMatchObject({ response: { status: 500 } });
+  });
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   transport.openapiGet.mockRejectedValue(new Error("Unexpected OpenAPI GET"));
