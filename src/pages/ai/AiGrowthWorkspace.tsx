@@ -56,7 +56,6 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
         <PageMasthead
           showNavIcon={false}
           title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
-          description={!learning && memoryView === "records" ? "查看记忆来源，审核或修正" : undefined}
           responsiveActions
           className="ai-scope-masthead"
           actions={(!learning || showLearningScope) ? (
