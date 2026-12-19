@@ -4,6 +4,25 @@
 
 <!-- entries -->
 
+## [1.0.1] - 2026-12-18
+
+### Added
+
+* feat(ui): 缓存账号头像并按需刷新 ([97dd16c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/97dd16ca07afe7d39e2952116bf01ed3ef9f368b))
+* feat(release): 校验联合发版版本并支持按标签重建 ([c0b4a43](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c0b4a43c7503b786157af1bcc474ae7d77110908))
+
+### Fixed
+
+* fix(webui): 支持 GitHub Markdown 提示块渲染 ([9142b7a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/9142b7aec2f9fe6e6b9eb0f3522f3e8db0bda651))
+
+### Changed
+
+* docs(release): 精简 v1.0.0 更新公告 ([5df3661](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/5df36615cc9377074cda14addff76e3dedb1548a))
+* docs(release): 优化发行页结构与安装说明 ([0bf54fb](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0bf54fb8d6680933d4d54cc2f084daab769abece))
+
+**完整变更**: [`v1.0.0...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.0.0...HEAD)
+
+
 ## [1.0.0] - 2026-12-18
 
 需要 Bot 提交 [`d937274f`](https://github.com/PallasBot/Pallas-Bot/commit/d937274fec691aea91b8e87b3f64c9b7ac312ee4) 或更高版本，Bot v4.6.0 已包含该提交。

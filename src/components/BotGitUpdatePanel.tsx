@@ -289,7 +289,7 @@ export default function BotGitUpdatePanel({
               onValueChange={(v) => void onModeChange(v === "commit" ? "commit" : "release")}
               disabled={locked || releaseOnly}
             >
-              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[7.5rem]")}>
+              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[9rem]")}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
