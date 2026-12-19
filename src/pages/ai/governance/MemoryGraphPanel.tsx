@@ -36,13 +36,14 @@ export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName
               </div>
               <CardDescription>
                 {graphQ.data
-                  ? `${graphScopeName} · ${graphQ.data.nodes.length} 个节点 · ${graphLinksOnScreen.length} 条连线`
+                  ? `${graphScopeName} · ${graphQ.data.nodes.length} 个节点${graphQ.data.total_nodes > graphQ.data.nodes.length ? ` / 共 ${graphQ.data.total_nodes}` : ""} · ${graphLinksOnScreen.length} 条连线${graphQ.data.total_edges > graphLinksOnScreen.length ? ` / 共 ${graphQ.data.total_edges}` : ""}`
                   : scopeName}
               </CardDescription>
             </CardHeader>
             <CardContent>
               <StateBlock loading={graphQ.isLoading} error={graphQ.error}>
                 <MemoryForceGraph
+                  key={`${bot}:${group ?? "all"}`}
                   nodes={graphQ.data?.nodes ?? []}
                   edges={graphLinksOnScreen}
                 />

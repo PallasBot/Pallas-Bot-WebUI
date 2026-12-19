@@ -1,7 +1,7 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
 import Graph from "graphology";
 import forceAtlas2 from "graphology-layout-forceatlas2";
-import { Minus, Plus, RotateCcw } from "lucide-react";
+import { Maximize, Minus, Plus, X } from "lucide-react";
 import AiSearchInput from "@/components/ai/AiSearchInput";
 import TruncatedText from "@/components/TruncatedText";
 import type { MemoryGraphLink, MemoryGraphNode } from "@/api/memoryGraphApi";
@@ -80,15 +80,15 @@ function layoutForce(nodes: MemoryGraphNode[], edges: MemoryGraphLink[], width: 
     maxY = Math.max(maxY, y);
   });
 
-  const pad = 36;
+  const pad = 44;
   const spanX = Math.max(maxX - minX, 1);
   const spanY = Math.max(maxY - minY, 1);
   const scale = Math.min((width - pad * 2) / spanX, (height - pad * 2) / spanY);
   const out: Record<string, Pos> = {};
   for (const [id, p] of Object.entries(raw)) {
     out[id] = {
-      x: pad + (p.x - minX) * scale,
-      y: pad + (p.y - minY) * scale,
+      x: (width - spanX * scale) / 2 + (p.x - minX) * scale,
+      y: (height - spanY * scale) / 2 + (p.y - minY) * scale,
     };
   }
   return out;
@@ -109,9 +109,46 @@ export function memoryNodeKindLabel(kind?: string): string {
   return kind;
 }
 
-/**
- * ForceAtlas2 布局 + 缩放 / 节点搜索高亮（SVG，无 sigma）。
- */
+const LEGEND = [
+  { kind: "person", label: "人物" },
+  { kind: "bot", label: "机器人" },
+  { kind: "category", label: "分类" },
+  { kind: "concept", label: "概念 / 其他" },
+];
+
+const ZERO_PAN = { x: 0, y: 0 };
+
+function displayLabel(node: MemoryGraphNode): string {
+  const chars = Array.from(node.label || node.id);
+  return chars.length > 12 ? `${chars.slice(0, 11).join("")}…` : chars.join("");
+}
+
+/** Keep labels at readable screen sizes, with selected/search results taking priority. */
+function visibleLabelIds(
+  nodes: MemoryGraphNode[],
+  positions: Record<string, Pos>,
+  radius: (id: string) => number,
+  priority: (id: string) => number,
+  width: number,
+  height: number,
+) {
+  const labels = new Set<string>();
+  const boxes: { left: number; right: number; top: number; bottom: number }[] = [];
+  for (const node of [...nodes].sort((a, b) => priority(b.id) - priority(a.id))) {
+    const p = positions[node.id];
+    if (!p || p.x < 0 || p.y < 0 || p.x > width || p.y > height) continue;
+    const half = Array.from(displayLabel(node)).length * 6 + 4;
+    const y = p.y + radius(node.id) + 15;
+    const x = Math.max(half, Math.min(width - half, p.x));
+    const box = { left: x - half, right: x + half, top: y - 13, bottom: y + 2 };
+    if (box.bottom > height || boxes.some((b) => b.left < box.right && b.right > box.left && b.top < box.bottom && b.bottom > box.top)) continue;
+    boxes.push(box);
+    labels.add(node.id);
+  }
+  return labels;
+}
+
+/** ForceAtlas2 graph with a responsive viewport, semantic legend and local relationship inspection. */
 export default function MemoryForceGraph({
   nodes,
   edges,
@@ -123,200 +160,242 @@ export default function MemoryForceGraph({
 }) {
   const [active, setActive] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
+  const [pan, setPan] = useState<Pos>(ZERO_PAN);
   const [nodeQuery, setNodeQuery] = useState("");
-  const width = 640;
-  const height = 360;
+  const viewport = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ id: number; x: number; y: number; origin: Pos } | null>(null);
+  const [size, setSize] = useState({ width: 640, height: 400 });
+  const { width, height } = size;
 
-  const pos = useMemo(() => layoutForce(nodes, edges, width, height), [nodes, edges]);
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const measure = () => {
+      const next = { width: Math.max(200, Math.round(element.clientWidth)), height: Math.max(240, Math.round(element.clientHeight)) };
+      if (!element.clientWidth || !element.clientHeight) return;
+      setSize((old) => old.width === next.width && old.height === next.height ? old : next);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [nodes.length > 0]);
+
+  const pos = useMemo(() => layoutForce(nodes, edges, width, height), [nodes, edges, width, height]);
+  const degree = useMemo(() => {
+    const result = new Map<string, number>();
+    for (const edge of edges) {
+      result.set(edge.source, (result.get(edge.source) ?? 0) + 1);
+      if (edge.source !== edge.target) result.set(edge.target, (result.get(edge.target) ?? 0) + 1);
+    }
+    return result;
+  }, [edges]);
 
   const matchIds = useMemo(() => {
     const needle = nodeQuery.trim().toLowerCase();
     if (!needle) return null;
     return new Set(
       nodes
-        .filter((n) => {
-          const label = (n.label || "").toLowerCase();
-          const id = n.id.toLowerCase();
-          const summary = (n.summary || "").toLowerCase();
-          return label.includes(needle) || id.includes(needle) || summary.includes(needle);
-        })
+        .filter((n) => [n.label, n.id, n.summary].some((value) => value?.toLowerCase().includes(needle)))
         .map((n) => n.id),
     );
   }, [nodeQuery, nodes]);
 
+  const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
+  const activeNode = active ? nodeMap.get(active) : undefined;
   const selectedEdges = useMemo(
-    () => active ? edges.filter((edge) => edge.source === active || edge.target === active) : [],
-    [active, edges],
+    () => activeNode ? edges.filter((edge) => edge.source === activeNode.id || edge.target === activeNode.id) : [],
+    [activeNode, edges],
   );
   const activeEdgeIds = new Set(selectedEdges.map((edge) => edge.id));
   const relatedNodeIds = new Set(selectedEdges.flatMap((edge) => [edge.source, edge.target]));
-  const nodeMap = new Map(nodes.map((node) => [node.id, node]));
-  const activeNode = active ? nodeMap.get(active) : undefined;
 
-  const cx = width / 2;
-  const cy = height / 2;
-  const transform = `translate(${cx} ${cy}) scale(${zoom}) translate(${-cx} ${-cy})`;
+  const radius = (id: string) => activeNode?.id === id ? 12 : 6 + Math.min(5, Math.sqrt(degree.get(id) ?? 0));
+  const priority = (id: string) => (activeNode?.id === id ? 10000 : matchIds?.has(id) ? 1000 : relatedNodeIds.has(id) ? 500 : 0) + (degree.get(id) ?? 0);
+  const projected = Object.fromEntries(Object.entries(pos).map(([id, p]) => [id, {
+    x: width / 2 + (p.x - width / 2) * zoom + pan.x,
+    y: height / 2 + (p.y - height / 2) * zoom + pan.y,
+  }]));
+  const labelIds = visibleLabelIds(nodes, projected, radius, priority, width, height);
+  const litNode = (id: string) => activeNode
+    ? activeNode.id === id || relatedNodeIds.has(id) || Boolean(matchIds?.has(id))
+    : !matchIds || matchIds.has(id);
+
+  const selectAndCenter = (id: string) => {
+    setActive(id);
+    const p = pos[id];
+    if (p) setPan({ x: (width / 2 - p.x) * zoom, y: (height / 2 - p.y) * zoom });
+  };
+
+  function startPan(event: PointerEvent<SVGSVGElement>) {
+    if (event.button !== 0 || (event.pointerType === "touch" && zoom <= 1)
+      || (event.target as Element).closest('[role="button"]')) return;
+    drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY, origin: pan };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function movePan(event: PointerEvent<SVGSVGElement>) {
+    const current = drag.current;
+    if (!current || current.id !== event.pointerId) return;
+    setPan({ x: current.origin.x + event.clientX - current.x, y: current.origin.y + event.clientY - current.y });
+  }
+
+  function endPan(event: PointerEvent<SVGSVGElement>) {
+    if (drag.current?.id !== event.pointerId) return;
+    drag.current = null;
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+  }
 
   if (!nodes.length) {
     return <p className="rounded-pallas-md border border-dashed p-6 text-center text-sm text-muted-foreground">当前范围没有可显示的节点；可以在「实体」中添加，或从记忆条目抽取</p>;
   }
 
   return (
-    <div className={cn("space-y-2", className)}>
+    <div className={cn("min-w-0 space-y-3", className)}>
       <div className="flex flex-wrap items-center gap-2">
         <AiSearchInput
-          className="min-w-[10rem] flex-1"
+          className="min-w-0 flex-1 basis-36"
           placeholder="搜索节点…"
           aria-label="搜索图谱节点"
           value={nodeQuery}
           onValueChange={setNodeQuery}
         />
-        <div className="flex items-center gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 w-8 p-0"
-            aria-label="缩小"
-            onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.15).toFixed(2))))}
-          >
-            <Minus className="size-3.5" />
+        <div className="flex shrink-0 items-center gap-1">
+          <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="缩小"
+            disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}>
+            <Minus className="size-4" />
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 w-8 p-0"
-            aria-label="放大"
-            onClick={() => setZoom((z) => Math.min(2.5, Number((z + 0.15).toFixed(2))))}
-          >
-            <Plus className="size-3.5" />
+          <span className="w-10 text-center text-xs tabular-nums text-muted-foreground">{Math.round(zoom * 100)}%</span>
+          <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="放大"
+            disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}>
+            <Plus className="size-4" />
           </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            className="h-8 w-8 p-0"
-            aria-label="重置缩放"
-            onClick={() => setZoom(1)}
-          >
-            <RotateCcw className="size-3.5" />
+          <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="重置缩放" title="适应视图"
+            onClick={() => { setZoom(1); setPan(ZERO_PAN); }}>
+            <Maximize className="size-4" />
           </Button>
-          <span className="w-10 text-center text-xs text-muted-foreground">{Math.round(zoom * 100)}%</span>
         </div>
       </div>
       {matchIds ? <div role="status" className="text-xs text-muted-foreground">匹配 {matchIds.size} 个节点</div> : null}
       {matchIds?.size ? (
         <div className="flex max-h-28 flex-wrap gap-1.5 overflow-auto" aria-label="匹配的节点">
           {nodes.filter((node) => matchIds.has(node.id)).map((node) => (
-            <Button key={node.id} size="sm" variant="outline" className="max-w-full" aria-pressed={active === node.id}
-              onClick={() => setActive(node.id)}><span className="truncate">{node.label || node.id}</span></Button>
+            <Button key={node.id} size="sm" variant="outline" className="max-w-full" aria-pressed={activeNode?.id === node.id}
+              onClick={() => selectAndCenter(node.id)}><span className="truncate">{node.label || node.id}</span></Button>
           ))}
         </div>
       ) : null}
-      <div className="relative overflow-hidden rounded-pallas-lg border bg-pallas-muted/20">
-        <svg
-          viewBox={`0 0 ${width} ${height}`}
-          className="aspect-[16/10] h-auto min-h-36 w-full sm:h-[min(22rem,55vh)] sm:aspect-auto"
-          role="group"
-          aria-label="记忆关系图"
-        >
-          <g transform={transform}>
+      <div className="overflow-hidden rounded-pallas-lg border">
+        <div ref={viewport}
+          className="relative h-[21rem] overflow-hidden bg-pallas-muted/20 sm:h-[min(32rem,60vh)]"
+          style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--text) 11%, transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
+          <svg viewBox={`0 0 ${width} ${height}`} className={cn("h-full w-full select-none cursor-grab active:cursor-grabbing", zoom > 1 ? "touch-none" : "touch-pan-y")}
+            role="group" aria-label="记忆关系图"
+            onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan}
+            onPointerCancel={endPan} onLostPointerCapture={() => { drag.current = null; }}>
             {edges.map((edge) => {
-              const a = pos[edge.source];
-              const b = pos[edge.target];
+              const a = projected[edge.source];
+              const b = projected[edge.target];
               if (!a || !b) return null;
-              const lit = !active || activeEdgeIds.has(edge.id);
+              const selected = activeEdgeIds.has(edge.id);
+              const lit = activeNode ? selected : !matchIds || matchIds.has(edge.source) || matchIds.has(edge.target);
               return (
-                <line
-                  key={edge.id}
-                  x1={a.x}
-                  y1={a.y}
-                  x2={b.x}
-                  y2={b.y}
-                  stroke="currentColor"
-                  className={cn("text-pallas-border", lit ? "opacity-80" : "opacity-20")}
-                  strokeWidth={lit ? 1.6 : 1}
-                />
+                <line key={edge.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor"
+                  className={cn("pointer-events-none", selected ? "text-primary" : "text-foreground")}
+                  opacity={selected ? 0.85 : lit ? 0.22 : 0.05}
+                  strokeWidth={selected ? 2 : 1.2} strokeLinecap="round" />
               );
             })}
-            {nodes.map((node) => {
-              const p = pos[node.id];
+            {[...nodes].sort((a, b) => priority(a.id) - priority(b.id)).map((node) => {
+              const p = projected[node.id];
               if (!p) return null;
-              const matched = matchIds == null || matchIds.has(node.id);
-              const lit = matched || active === node.id || relatedNodeIds.has(node.id);
-              const emphasized = !active || active === node.id || relatedNodeIds.has(node.id) || matchIds?.has(node.id);
-              const focused = active === node.id;
+              const lit = litNode(node.id);
+              const focused = activeNode?.id === node.id;
+              const r = radius(node.id);
+              const label = displayLabel(node);
+              const half = Array.from(label).length * 6 + 4;
+              const labelX = Math.max(half, Math.min(width - half, p.x));
               return (
-                <g
-                  key={node.id}
-                  className="group cursor-pointer outline-none"
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`查看节点：${node.label || node.id}`}
-                  aria-pressed={focused}
-                  onClick={() => setActive((cur) => (cur === node.id ? null : node.id))}
+                <g key={node.id} className="group cursor-pointer outline-none"
+                  role="button" tabIndex={0} aria-label={`查看节点：${node.label || node.id}`} aria-pressed={focused}
+                  onClick={() => setActive((current) => current === node.id ? null : node.id)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
                     event.preventDefault();
-                    setActive((cur) => (cur === node.id ? null : node.id));
-                  }}
-                >
-                  <circle cx={p.x} cy={p.y} r={18} fill="transparent" stroke="currentColor"
-                    strokeWidth={2} className="opacity-0 group-focus-visible:opacity-100" />
-                  <circle
-                    cx={p.x}
-                    cy={p.y}
-                    r={focused ? 14 : matchIds?.has(node.id) ? 13 : 11}
-                    fill={kindColor(node.kind)}
-                    opacity={lit && emphasized ? 1 : 0.18}
-                    stroke={matchIds?.has(node.id) ? "currentColor" : "none"}
-                    strokeWidth={matchIds?.has(node.id) ? 2 : 0}
-                  />
-                  <text
-                    x={p.x}
-                    y={p.y + 24}
-                    textAnchor="middle"
-                    className="fill-pallas-foreground text-[10px]"
-                    opacity={lit && emphasized ? 1 : 0.25}
-                  >
-                    {(node.label || node.id).slice(0, 8)}
-                  </text>
+                    if (activeNode?.id === node.id) setActive(null);
+                    else selectAndCenter(node.id);
+                  }}>
+                  <title>{node.label || node.id} · {memoryNodeKindLabel(node.kind)}</title>
+                  <circle cx={p.x} cy={p.y} r={Math.max(r + 5, 16)} fill="transparent" />
+                  <circle cx={p.x} cy={p.y} r={r + 4} fill="none" stroke="currentColor" strokeWidth={2}
+                    className={cn("text-primary", focused || matchIds?.has(node.id) ? "opacity-90" : "opacity-0 group-hover:opacity-50 group-focus-visible:opacity-100")} />
+                  <circle cx={p.x} cy={p.y} r={r} fill={kindColor(node.kind)} opacity={lit ? 1 : 0.2}
+                    stroke="var(--card)" strokeWidth={1.5} />
+                  {labelIds.has(node.id) && (lit || (!activeNode && !matchIds)) ? (
+                    <text x={labelX} y={p.y + r + 15} textAnchor="middle"
+                      className={cn("pointer-events-none fill-current text-foreground text-[12px]", focused ? "font-semibold" : "font-medium")}
+                      style={{ paintOrder: "stroke", stroke: "var(--card)", strokeWidth: 4, strokeLinejoin: "round" }}>
+                      {label}
+                    </text>
+                  ) : null}
                 </g>
               );
             })}
-          </g>
-        </svg>
+          </svg>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="节点图例">
+            {LEGEND.map(({ kind, label }) => (
+              <span key={kind} className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full" style={{ backgroundColor: kindColor(kind) }} aria-hidden="true" />{label}
+              </span>
+            ))}
+          </div>
+          <span>点击节点查看关联 · 放大后可拖动</span>
+        </div>
       </div>
       {activeNode ? (
-        <section className="space-y-2 rounded-pallas-md border px-3 py-2 text-sm">
+        <section className="min-w-0 space-y-3 rounded-pallas-md border px-3 py-3 text-sm" aria-label="节点详情">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 break-words">
-              <h4 className="font-semibold">{activeNode.label || activeNode.id}</h4>
-              <div className="text-xs text-muted-foreground">
-                {memoryNodeKindLabel(activeNode.kind)}{activeNode.is_speaker ? " · 发言者" : ""}
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: kindColor(activeNode.kind) }} aria-hidden="true" />
+                <h4 className="font-semibold">{activeNode.label || activeNode.id}</h4>
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {memoryNodeKindLabel(activeNode.kind)}{activeNode.is_speaker ? " · 发言者" : ""} · {selectedEdges.length} 条关联
               </div>
             </div>
-            <Button type="button" size="sm" variant="ghost" onClick={() => setActive(null)}>取消选中</Button>
+            <Button type="button" size="sm" variant="ghost" className="shrink-0" aria-label="取消选中" onClick={() => setActive(null)}>
+              <X className="size-4" />
+            </Button>
           </div>
           {activeNode.summary ? <TruncatedText text={activeNode.summary} lines={2} /> : null}
           <div className="border-t border-t-[var(--surface-divider)] pt-2">
             <h5 className="text-xs font-medium text-muted-foreground">图中关联 · {selectedEdges.length}</h5>
             {selectedEdges.length ? (
-              <ul className="mt-1 max-h-44 divide-y divide-[var(--surface-divider)] overflow-auto">
-                {selectedEdges.map((edge) => (
-                  <li key={edge.id} className="break-words py-1.5">
-                    <p className="text-xs text-muted-foreground">{edge.source_name || nodeMap.get(edge.source)?.label || edge.source} → {edge.target_name || nodeMap.get(edge.target)?.label || edge.target}</p>
-                    {edge.fact ? <TruncatedText text={edge.id.startsWith("catlink:") ? (edge.fact === "member_of" ? "属于该分类" : "是下级分类") : edge.fact} lines={2} /> : null}
-                  </li>
-                ))}
+              <ul className="mt-1 max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto">
+                {selectedEdges.map((edge) => {
+                  const other = edge.source === activeNode.id ? edge.target : edge.source;
+                  return (
+                    <li key={edge.id} className="break-words py-2">
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                        <span>{edge.source_name || nodeMap.get(edge.source)?.label || edge.source} → {edge.target_name || nodeMap.get(edge.target)?.label || edge.target}</span>
+                        {other !== activeNode.id && nodeMap.has(other) ? (
+                          <button type="button" className="font-medium text-primary underline-offset-2 hover:underline"
+                            onClick={() => selectAndCenter(other)}>定位{nodeMap.get(other)?.label || other}</button>
+                        ) : null}
+                      </div>
+                      {edge.fact ? <TruncatedText text={edge.id.startsWith("catlink:") ? (edge.fact === "member_of" ? "属于该分类" : "是下级分类") : edge.fact} lines={2} /> : null}
+                    </li>
+                  );
+                })}
               </ul>
             ) : <p className="mt-1 text-xs text-muted-foreground">当前视图没有与该节点相连的关系</p>}
           </div>
         </section>
-      ) : (
-        <p className="text-xs text-muted-foreground">点击节点，或使用 Tab 选中后按回车查看关系</p>
-      )}
+      ) : null}
     </div>
   );
 }

@@ -12598,6 +12598,7 @@ export interface operations {
                 category?: string;
                 query?: string;
                 limit?: number;
+                changes_only?: boolean;
                 token?: string | null;
             };
             header?: {

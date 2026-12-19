@@ -66,12 +66,14 @@ const fetchConversationKernelMemoryTrash = vi.fn().mockResolvedValue({ items: []
 const postConversationKernelMemoryTrashRestore = vi.fn().mockResolvedValue({ restored: true });
 const postConversationKernelMemoryTrashPurge = vi.fn().mockResolvedValue({ purged: true });
 const fetchConversationKernelMemoryPreferences = vi.fn().mockResolvedValue({ items: [] });
+const fetchConversationKernelMemoryTimeline = vi.fn().mockResolvedValue({ items: [], count: 0, limit: 100 });
 const fetchConversationKernelMidTerm = vi.fn().mockResolvedValue({ items: [] });
 
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
   fetchConversationKernelMemoryPreferences,
   fetchConversationKernelMidTerm,
+  fetchConversationKernelMemoryTimeline,
   postConversationKernelMemory,
   postConversationKernelMemoryClear,
   postConversationKernelMemoryDelete,
@@ -180,7 +182,7 @@ describe("GovernanceMemoryTab", () => {
     const { router } = renderRoute(fullScope + "&view=maintenance&panel=trash");
     const nav = await screen.findByRole("navigation", { name: "记忆页面" }, { timeout: 15000 });
     expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "记忆查询", "记忆流", "人物与关系", "对话约束与回顾", "知识图谱", "记忆检修",
+      "记忆查询", "变更记录", "人物与关系", "对话约束与回顾", "知识图谱", "记忆检修",
     ]);
     expect(within(nav).getAllByRole("link", { current: "page" })).toHaveLength(1);
     expectMemoryPage("记忆检修");
@@ -195,6 +197,27 @@ describe("GovernanceMemoryTab", () => {
     expect(await screen.findByRole("link", { name: "回收站", current: "page" }, { timeout: 15000 })).not.toBeNull();
   }, 20000);
 
+
+  it("prefers recorded changes and keeps snapshots available through the original timeline link", async () => {
+    const user = userEvent.setup();
+    const audit = { id: "1", source: "audit", title: "修正了旧约定", category: "memory", action: "corrected" };
+    const snapshot = { id: "2", source: "state", title: "当前记住的约定", category: "memory", action: "updated" };
+    // Older Bot returns the combined response even with changesOnly requested.
+    fetchConversationKernelMemoryTimeline.mockResolvedValueOnce({ items: [snapshot, audit], count: 2, limit: 100 })
+      .mockResolvedValueOnce({ items: [snapshot, audit], count: 2, limit: 100 });
+    renderRoute(fullScope + "&view=timeline");
+    expect(await screen.findByText(audit.title)).not.toBeNull();
+    expect(screen.queryByText(snapshot.title)).toBeNull();
+    expectMemoryPage("变更记录");
+    expect(fetchConversationKernelMemoryTimeline).toHaveBeenCalledWith(expect.objectContaining({
+      changesOnly: true, botId: 10001, groupId: 20002,
+    }));
+    await user.click(screen.getByRole("combobox", { name: "显示范围" }));
+    await user.click(await screen.findByRole("option", { name: "含状态快照" }));
+    expect(await screen.findByText(snapshot.title)).not.toBeNull();
+    expect(screen.getByText("状态快照", { exact: true })).not.toBeNull();
+    expect(fetchConversationKernelMemoryTimeline).toHaveBeenLastCalledWith(expect.objectContaining({ changesOnly: false }));
+  }, 20000);
 
   it("retains a memory draft when canceling a section change and discards after confirming", async () => {
     const user = userEvent.setup();

@@ -1937,7 +1937,8 @@ export async function fetchConversationKernelMemoryTimeline(params: {
   category?: string;
   query?: string;
   limit?: number;
-}): Promise<{ items: MemoryTimelineEvent[]; count: number; limit: number }> {
+  changesOnly?: boolean;
+}): Promise<{ items: MemoryTimelineEvent[]; count: number; limit: number; changes_only?: boolean }> {
   return (await consoleOpenapiGet<
     ConsoleOpenapiPaths["/pallas/api/llm/conversation-kernel/memory/timeline"]["get"]
   >("/llm/conversation-kernel/memory/timeline", {
@@ -1947,8 +1948,9 @@ export async function fetchConversationKernelMemoryTimeline(params: {
       ...(params.category ? { category: params.category } : {}),
       ...(params.query?.trim() ? { query: params.query.trim() } : {}),
       limit: params.limit ?? 100,
+      ...(params.changesOnly ? { changes_only: true } : {}),
     },
-  })) as { items: MemoryTimelineEvent[]; count: number; limit: number };
+  })) as { items: MemoryTimelineEvent[]; count: number; limit: number; changes_only?: boolean };
 }
 
 export async function fetchConversationKernelMemoryTrash(params: {

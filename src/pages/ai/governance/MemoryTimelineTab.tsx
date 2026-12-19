@@ -63,11 +63,13 @@ export default function MemoryTimelineTab() {
   const { scope } = useAiGovernanceScope();
   const bot = scope?.botId ?? 0;
   const group = scope?.groupId ?? null;
+  const [view, setView] = useState<"changes" | "all">("changes");
+  const changesOnly = view === "changes";
   const [category, setCategory] = useState("all");
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string | null>(null);
   const list = useQuery({
-    queryKey: ["memory-timeline", bot, group, category, query.trim()],
+    queryKey: ["memory-timeline", bot, group, view, category, query.trim()],
     enabled: bot > 0,
     queryFn: () =>
       fetchConversationKernelMemoryTimeline({
@@ -76,23 +78,38 @@ export default function MemoryTimelineTab() {
         category: category === "all" ? "" : category,
         query: query.trim(),
         limit: 100,
+        changesOnly,
       }),
   });
   if (!bot) return <p className="text-sm text-muted-foreground">请先选择机器人</p>;
-  const items = list.data?.items ?? [];
+  const returned = list.data?.items ?? [];
+  const items = changesOnly ? returned.filter((item) => item.source === "audit") : returned;
+  const legacyLimited = changesOnly && list.data?.changes_only !== true && returned.length >= (list.data?.limit ?? 100);
   return (
     <div className="space-y-3">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Clock3 className="size-4" aria-hidden /> 记忆流
+            <Clock3 className="size-4" aria-hidden /> 记忆变更
           </CardTitle>
           <CardDescription>
-            按更新时间查看记忆的新增、修改、审核与遗忘记录
+            按时间查看新增、修正、审核与遗忘；可切换包含当前状态快照
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex flex-wrap items-center gap-2">
+            <div className="min-w-0 basis-36 grow sm:max-w-44">
+              <Select value={view} onValueChange={(value) => {
+                setView(value === "all" ? "all" : "changes");
+                setExpanded(null);
+              }}>
+                <SelectTrigger aria-label="显示范围"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="changes">仅变更</SelectItem>
+                  <SelectItem value="all">含状态快照</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
             <div className="min-w-0 basis-44 grow sm:max-w-56">
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger aria-label="筛选记忆类型">
@@ -107,8 +124,8 @@ export default function MemoryTimelineTab() {
             </div>
             <AiSearchInput
               className="min-w-0 flex-[2] basis-56"
-              aria-label="搜索记忆流"
-              placeholder="搜索内容、来源或用户 QQ"
+              aria-label="搜索记忆变更"
+              placeholder="搜索记录内容"
               value={query}
               onValueChange={setQuery}
             />
@@ -116,12 +133,15 @@ export default function MemoryTimelineTab() {
               {list.isFetching ? "正在读取…" : list.isError ? "暂时无法读取" : `显示 ${items.length} 条`}
             </span>
           </div>
-          <StateBlock loading={list.isLoading} error={list.error} empty={!items.length} emptyText="暂无记忆记录">
+          {legacyLimited && <p className="text-xs text-muted-foreground">旧版 Bot 仅在返回的最近记录中筛选变更</p>}
+          <StateBlock loading={list.isLoading} error={list.error} empty={!items.length}
+            emptyText={changesOnly ? "没有匹配的变更记录；可切换查看状态快照" : "暂无记忆记录"}>
             <ul className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
               {items.map((item) => (
                 <TimelineItem
                   key={item.id}
                   item={item}
+                  showSource={!changesOnly}
                   open={expanded === item.id}
                   onToggle={() => setExpanded((current) => current === item.id ? null : item.id)}
                 />
@@ -134,7 +154,7 @@ export default function MemoryTimelineTab() {
   );
 }
 
-function TimelineItem({ item, open, onToggle }: { item: MemoryTimelineEvent; open: boolean; onToggle: () => void }) {
+function TimelineItem({ item, showSource, open, onToggle }: { item: MemoryTimelineEvent; showSource: boolean; open: boolean; onToggle: () => void }) {
   const metadata = item.metadata || {};
   const evidence = Array.isArray(metadata.evidence) ? metadata.evidence : [];
   return (
@@ -151,6 +171,7 @@ function TimelineItem({ item, open, onToggle }: { item: MemoryTimelineEvent; ope
           <span className="flex flex-wrap items-center gap-1.5">
             <Badge variant="secondary">{categoryLabels[item.category] || item.category}</Badge>
             <Badge variant="outline">{actionLabels[item.action] || item.action}</Badge>
+            {showSource && item.source === "state" ? <span className="text-xs text-muted-foreground">状态快照</span> : null}
             {item.group_id ? <span className="text-xs text-muted-foreground">群 {item.group_id}</span> : <span className="text-xs text-muted-foreground">全部范围</span>}
             <span className="text-xs text-muted-foreground" title={formatTs(item.time)}>{relativeTimeAgo(item.time) || "—"}</span>
           </span>
