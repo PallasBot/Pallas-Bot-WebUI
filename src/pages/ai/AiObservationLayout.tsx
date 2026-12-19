@@ -71,6 +71,13 @@ export default function AiObservationLayout() {
     );
   }
 
+  const filters = !scopeInHeader ? (
+    <AiObservationChromeTools
+      className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
+      section={section}
+    />
+  ) : null;
+
   return (
     <AiObservationScopeProvider>
       <AiObservationChromeProvider>
@@ -103,11 +110,11 @@ export default function AiObservationLayout() {
               <AiObservationRefresh onRefresh={onRefresh} refreshing={refreshing} showLabel />
             </div>
           ) : null}
-          {!scopeInHeader ? <AiObservationChromeTools
-            className={`ai-observation-layout__tools ai-observation-layout__tools--${section}`}
-            section={section}
-          /> : null}
-          <div className="page-viewport__body"><Outlet /></div>
+          {section !== "overview" && filters}
+          <div className="page-viewport__body">
+            {section === "overview" && filters}
+            <Outlet />
+          </div>
         </div>
       </AiObservationChromeProvider>
     </AiObservationScopeProvider>

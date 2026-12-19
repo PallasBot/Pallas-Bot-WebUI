@@ -23,7 +23,7 @@ const DialogOverlay = React.forwardRef<
 ));
 DialogOverlay.displayName = DialogPrimitive.Overlay.displayName;
 
-const pinnedDialogClassPattern = /(?:^|\s)(?:plugin-config-dialog|bot-config-dialog)(?:\s|$)/;
+const pinnedDialogClassPattern = /(?:^|\s)(?:plugin-config-dialog|bot-config-dialog|version-select-dialog)(?:\s|$)/;
 
 function isNarrowDialogViewport() {
   return typeof window !== "undefined" &&

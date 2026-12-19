@@ -39,7 +39,6 @@ import ConsoleDeleteConfirmModal from "@/components/ConsoleDeleteConfirmModal";
 import ChromeTools from "@/components/ChromeTools";
 import PageFill from "@/components/layout/PageFill";
 import PageMasthead from "@/components/PageMasthead";
-import PagePinned from "@/components/layout/PagePinned";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import { Button } from "@/components/ui/button";
 import {
@@ -295,56 +294,55 @@ export default function FileManagerPage() {
 
   return (
     <PageFill className="file-manager page-viewport">
-      <PagePinned>
-        <PageMasthead
-          title="文件管理"
-          description="浏览、预览和编辑项目文件"
-          actions={<RefreshIconButton busy={listQ.isFetching} label="刷新" showLabel onClick={invalidate} />}
-        />
-        <div className="file-manager__breadcrumb" aria-label="当前路径">
-          {segments.map((segment, index) => {
-            const active = index === segments.length - 1;
-            return (
-              <span key={segment.path} className="file-manager__crumb">
-                <button
-                  type="button"
-                  className={cn("file-manager__crumb-link", active && "file-manager__crumb--active")}
-                  onClick={() => enterDir(segment.path)}
-                >
-                  {segment.label}
-                </button>
-                {renderCrumbMenu(segment)}
-              </span>
-            );
-          })}
-        </div>
-        <ChromeTools>
-          <Button type="button" variant="outline" size="sm" onClick={() => enterDir(parts.slice(0, -1).join("/"))} disabled={!path} icon={ArrowUp}>
-            上级
-          </Button>
-          <Button type="button" size="sm" variant="outline" icon={FolderPlus} onClick={() => { setCreateIsDir(true); setCreateName(""); setCreateOpen(true); }}>
-            新建文件夹
-          </Button>
-          <Button type="button" size="sm" variant="outline" icon={Plus} onClick={() => { setCreateIsDir(false); setCreateName(""); setCreateOpen(true); }}>
-            新建文件
-          </Button>
-          <Button type="button" size="sm" icon={Upload} onClick={() => uploadInputRef.current?.click()}>
-            上传
-          </Button>
-          <input
-            ref={uploadInputRef}
-            type="file"
-            className="file-manager__hidden-input"
-            onChange={(event) => {
-              const file = event.target.files?.[0];
-              if (file) void doUpload(file);
-              event.target.value = "";
-            }}
-          />
-        </ChromeTools>
-      </PagePinned>
-
+      <PageMasthead
+        title="文件管理"
+        description="浏览、预览和编辑项目文件"
+        actions={<RefreshIconButton busy={listQ.isFetching} label="刷新" showLabel onClick={invalidate} />}
+      />
       <div className="page-viewport__body">
+        <div className="file-manager__operations">
+          <div className="file-manager__breadcrumb" aria-label="当前路径">
+            {segments.map((segment, index) => {
+              const active = index === segments.length - 1;
+              return (
+                <span key={segment.path} className="file-manager__crumb">
+                  <button
+                    type="button"
+                    className={cn("file-manager__crumb-link", active && "file-manager__crumb--active")}
+                    onClick={() => enterDir(segment.path)}
+                  >
+                    {segment.label}
+                  </button>
+                  {renderCrumbMenu(segment)}
+                </span>
+              );
+            })}
+          </div>
+          <ChromeTools>
+            <Button type="button" variant="outline" size="sm" onClick={() => enterDir(parts.slice(0, -1).join("/"))} disabled={!path} icon={ArrowUp}>
+              上级
+            </Button>
+            <Button type="button" size="sm" variant="outline" icon={FolderPlus} onClick={() => { setCreateIsDir(true); setCreateName(""); setCreateOpen(true); }}>
+              新建文件夹
+            </Button>
+            <Button type="button" size="sm" variant="outline" icon={Plus} onClick={() => { setCreateIsDir(false); setCreateName(""); setCreateOpen(true); }}>
+              新建文件
+            </Button>
+            <Button type="button" size="sm" icon={Upload} onClick={() => uploadInputRef.current?.click()}>
+              上传
+            </Button>
+            <input
+              ref={uploadInputRef}
+              type="file"
+              className="file-manager__hidden-input"
+              onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) void doUpload(file);
+                event.target.value = "";
+              }}
+            />
+          </ChromeTools>
+        </div>
       {error ? <div className="alert alert--err">{error}</div> : null}
       {listQ.isLoading ? (
         <p className="muted">正在读取目录…</p>

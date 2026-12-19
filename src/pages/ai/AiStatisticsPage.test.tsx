@@ -31,3 +31,14 @@ it("switches the real statistics content from fixed chrome without the old tab c
   expect(await screen.findByRole("region", {name:"费用统计"})).toBeTruthy();
   expect(screen.queryByRole("region", {name:"用量统计"})).toBeNull();
 });
+
+it("keeps runtime navigation above the scrollable overview filters", async () => {
+  api.stats.mockResolvedValue({ bot: {}, ai: {}, ai_reachable: true, history: { rows: [] } });
+  api.knowledge.mockResolvedValue({ items: [] });
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{retry:false}}})}><MemoryRouter initialEntries={["/ai/overview"]}>
+    <Routes><Route path="/ai" element={<AiObservationLayout />}><Route path="overview" element={<AiStatisticsPage view="overview" />} /></Route></Routes>
+  </MemoryRouter></QueryClientProvider>);
+  const range = await screen.findByRole("button", { name: /选择日期范围/ });
+  expect(range.closest(".page-viewport__body")).not.toBeNull();
+  expect(screen.getByRole("navigation", { name: "运行分区" }).closest(".page-viewport__body")).toBeNull();
+});

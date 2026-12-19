@@ -1,7 +1,12 @@
-/* Use one vertical rhythm for the path, toolbar and list, without stacking
- * additional margins on top of PageFill/PagePinned gaps. */
+/* Keep the path and file operations together in the scrolling body. */
 .file-manager.page-fill,
-.file-manager > .page-pinned {
+.file-manager > .page-viewport__body {
+  gap: 0.75rem;
+}
+
+.file-manager__operations {
+  display: flex;
+  flex-direction: column;
   gap: 0.75rem;
 }
 

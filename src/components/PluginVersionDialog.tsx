@@ -16,6 +16,7 @@ import {
 import { axiosErrorDetail } from "@/api/http";
 import type { PluginVersionEntry } from "@/api/pallasTypes";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
+import VersionDialogFooter from "@/components/VersionDialogFooter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -23,7 +24,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -266,8 +266,8 @@ export default function PluginVersionDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent className="flex max-h-[min(860px,calc(100dvh-24px))] w-[min(760px,calc(100vw-24px))] max-w-[min(760px,calc(100vw-24px))] flex-col gap-0 overflow-hidden bg-card p-0">
-        <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
+      <DialogContent className="version-select-dialog flex max-h-[min(860px,calc(100dvh-24px))] w-[min(760px,calc(100vw-24px))] max-w-[min(760px,calc(100vw-24px))] flex-col gap-0 overflow-hidden bg-card p-0">
+        <DialogHeader className="shrink-0 border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
           <DialogTitle>{title} · 版本选择</DialogTitle>
           <DialogDescription>
             {catalog
@@ -276,7 +276,7 @@ export default function PluginVersionDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-3">
+        <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
           {catalogQ.isLoading ? <p className="muted" role="status">正在读取版本列表…</p> : null}
           {catalogQ.isError ? (
             <p className="alert alert--err">{axiosErrorDetail(catalogQ.error) || "版本列表加载失败"}</p>
@@ -430,8 +430,8 @@ export default function PluginVersionDialog({
           ) : null}
         </div>
 
-        <DialogFooter className="flex flex-wrap items-center gap-2 border-t border-t-[var(--surface-divider)] px-4 py-3 sm:flex-nowrap">
-          <div className="mr-auto flex flex-col gap-1 text-sm">
+        <VersionDialogFooter details={
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
             <label className="flex items-center gap-2">
               <Checkbox
                 checked={lockVersion}
@@ -449,12 +449,14 @@ export default function PluginVersionDialog({
               完成后重启 Bot
             </label>
           </div>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+        }>
+          <Button type="button" variant="outline" className="shrink-0" disabled={busy} onClick={() => onOpenChange(false)}>
             取消
           </Button>
           <Button
             type="button"
             disabled={!canSubmit}
+            className="h-auto min-w-0 whitespace-normal break-all"
             icon={RefreshCw}
             iconMotion="spin"
             iconBusy={busy}
@@ -466,7 +468,7 @@ export default function PluginVersionDialog({
                 ? versionActionLabel(selectedEntry, installed, currentVersion)
                 : "选择版本"}
           </Button>
-        </DialogFooter>
+        </VersionDialogFooter>
       </DialogContent>
     </Dialog>
   );

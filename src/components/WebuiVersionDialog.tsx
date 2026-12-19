@@ -8,6 +8,7 @@ import {
 } from "@/api/consoleApi";
 import { axiosErrorDetail } from "@/api/http";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
+import VersionDialogFooter from "@/components/VersionDialogFooter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -15,7 +16,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -105,14 +105,14 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent className="flex max-h-[min(820px,calc(100dvh-24px))] w-[min(700px,calc(100vw-24px))] max-w-[min(700px,calc(100vw-24px))] flex-col gap-0 overflow-hidden bg-card p-0">
-        <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
+      <DialogContent className="version-select-dialog flex max-h-[min(820px,calc(100dvh-24px))] w-[min(700px,calc(100vw-24px))] max-w-[min(700px,calc(100vw-24px))] flex-col gap-0 overflow-hidden bg-card p-0">
+        <DialogHeader className="shrink-0 border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
           <DialogTitle>WebUI · 版本选择</DialogTitle>
           <DialogDescription>
             {versionsQ.data?.current_tag ? `当前安装 ${versionsQ.data.current_tag}` : "选择兼容当前 Bot 的控制台版本"}
           </DialogDescription>
         </DialogHeader>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto px-4 py-3">
+        <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
           {versionsQ.isLoading ? <p className="muted" role="status">正在读取发布版本…</p> : null}
           {versionsQ.isError ? (
             <p className="alert alert--err">{axiosErrorDetail(versionsQ.error) || "WebUI 版本列表加载失败"}</p>
@@ -192,15 +192,14 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
             </div>
           ) : null}
         </div>
-        <DialogFooter className="flex flex-wrap items-center justify-end gap-2 border-t border-t-[var(--surface-divider)] px-4 py-3">
-          <p className="muted mr-auto text-xs">切换 WebUI 不会重启 Bot；不兼容的版本不会提供下载</p>
-          <Button type="button" variant="outline" disabled={busy} onClick={() => onOpenChange(false)}>
+        <VersionDialogFooter details={<p className="muted m-0 text-xs">切换 WebUI 不会重启 Bot；不兼容的版本不会提供下载</p>}>
+          <Button type="button" variant="outline" className="shrink-0" disabled={busy} onClick={() => onOpenChange(false)}>
             取消
           </Button>
-          <Button type="button" disabled={!selected?.compatible || busy} onClick={() => void applySelected()}>
+          <Button type="button" className="h-auto min-w-0 whitespace-normal break-all" disabled={!selected?.compatible || busy} onClick={() => void applySelected()}>
             {busy ? "切换中…" : selected?.current ? "重新安装此版本" : selected ? `切换至 ${selected.tag}` : "选择版本"}
           </Button>
-        </DialogFooter>
+        </VersionDialogFooter>
       </DialogContent>
     </Dialog>
   );
