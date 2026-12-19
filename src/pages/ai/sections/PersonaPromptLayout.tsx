@@ -2,6 +2,7 @@ import { useId, useState, type ReactNode } from "react";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import PromptCharacterCount from "@/components/ai/PromptCharacterCount";
 import { Textarea } from "@/components/ui/textarea";
 
 export function PersonaPromptOptions<T extends string>({
@@ -64,9 +65,10 @@ export function PersonaPromptLayout({
             <label htmlFor={id} className="text-sm font-semibold">{fieldLabel}</label>
             <p id={`${id}-hint`} className="text-xs text-muted-foreground">{fieldHint}</p>
           </div>
-          <Textarea id={id} aria-describedby={`${id}-hint`} className="ai-persona-prompt-input"
+          <Textarea id={id} aria-describedby={`${id}-hint ${id}-count`} className="ai-persona-prompt-input"
             value={value} onChange={(event) => onChange(event.target.value)} disabled={disabled}
             placeholder={placeholder} maxLength={maxLength} />
+          <PromptCharacterCount id={`${id}-count`} value={value} />
         </section>
         <section id={`${id}-preview-pane`} className="ai-persona-prompt-pane ai-persona-prompt-pane--preview" aria-labelledby={`${id}-preview`}>
           <div className="ai-persona-prompt-pane__header">

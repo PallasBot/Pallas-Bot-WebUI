@@ -2156,6 +2156,7 @@ export type BasePromptPreviewData = ConsoleOpenapiComponents["schemas"]["_BasePr
 export type BasePromptOverrideData = Omit<BasePromptPreviewData, "mode" | "versions"> & {
   mode: "append" | "replace";
   text: string;
+  builtin_text?: string | null;
   versions: Array<{ id: string; mode: "append" | "replace"; text: string; builtin_sha256: string; updated_at: string }>;
 };
 export type LlmStickerLabelOverviewData = ConsoleOpenapiComponents["schemas"]["_StickerLabelOverviewData"];

@@ -1,3 +1,5 @@
+import { useId } from "react";
+import PromptCharacterCount from "@/components/ai/PromptCharacterCount";
 import { ArrowRight, Clipboard, Eye, EyeOff, Save } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { PromptPreviewSection, PromptSectionOverride } from "@/api/console";
@@ -28,6 +30,7 @@ export function PromptSection({
   scopeLabel: string;
   personaHref?: string;
 }) {
+  const countId = useId();
   const temporary = section.id === "persona";
   const canSave = !temporary && onSave != null;
   const copy = async (content: string, label: string) => {
@@ -68,10 +71,11 @@ export function PromptSection({
           </fieldset>
           <label className="ai-governance-prompt-section__content-field">
             <strong>{temporary ? "本轮临时内容" : "覆盖内容"}</strong>
-            <Textarea aria-label={`${section.title}${temporary ? "本轮内容" : "覆盖内容"}`} rows={6} value={draft.content}
+            <Textarea aria-label={`${section.title}${temporary ? "本轮内容" : "覆盖内容"}`} rows={6} value={draft.content} aria-describedby={countId}
               disabled={draft.mode === "disable"}
               placeholder={draft.mode === "append" ? "追加给模型的规则或上下文" : temporary ? "输入本轮试答使用的内容" : "输入保存后要发送给模型的本段内容"}
               onChange={(event) => onDraftChange({ ...draft, content: event.target.value })} />
+            <PromptCharacterCount id={countId} value={draft.content} />
           </label>
           {!section.content && dynamic && <p className="text-xs text-muted-foreground">填写消息并刷新后可查看</p>}
           <details className="ai-governance-prompt-section__original">

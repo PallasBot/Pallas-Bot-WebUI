@@ -190,12 +190,25 @@
   border-top: 1px solid var(--border);
 }
 
+.ai-persona-builtin {
+  min-width: 0;
+}
+
+.ai-persona-builtin .ai-persona-prompt-display {
+  min-height: 0;
+  margin-top: 0.6rem;
+}
+
+.ai-persona-prompt-pane--editor {
+  grid-template-rows: auto 1fr auto;
+}
+
 .ai-persona-history {
   border-top: 1px solid var(--border);
   padding-top: 0.7rem;
 }
 
-.ai-persona-history summary {
+:is(.ai-persona-history, .ai-persona-builtin) > summary {
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -204,7 +217,7 @@
   font-size: 0.875rem;
 }
 
-.ai-persona-history summary::after {
+:is(.ai-persona-history, .ai-persona-builtin) > summary::after {
   content: "";
   width: 0.4rem;
   height: 0.4rem;
@@ -214,7 +227,7 @@
   margin: -0.15rem 0.2rem 0;
 }
 
-.ai-persona-history[open] summary::after {
+:is(.ai-persona-history, .ai-persona-builtin)[open] > summary::after {
   margin-top: 0.2rem;
   transform: rotate(225deg);
 }

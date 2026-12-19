@@ -3,7 +3,7 @@ import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState
 import { useDraftProtection } from "@/components/DraftProtection";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Globe2, History, RotateCcw, Save } from "lucide-react";
+import { FileText, Globe2, History, RotateCcw, Save } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { postBasePromptClear, postBasePromptContent, postBasePromptEnabled, postBasePromptRestore, postBasePromptSave } from "@/api/console";
 import type { BasePromptOverrideData } from "@/api/pallasTypes";
@@ -64,7 +64,10 @@ export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?
         restore: "已恢复历史版本",
         clear: "已恢复纯内置基础提示词",
       }[action.type];
-      if (result) qc.setQueryData(contentKey, result);
+      if (result) qc.setQueryData<BasePromptOverrideData>(contentKey, (previous) => ({
+        builtin_text: previous?.builtin_text,
+        ...result,
+      }));
       pushConsoleToast(message, "ok");
       await Promise.all([
         ...(result ? [] : [qc.invalidateQueries({ queryKey: contentKey })]),
@@ -114,6 +117,22 @@ export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?
               aria-describedby="base-prompt-toggle-hint" onCheckedChange={(enabled) => mutation.mutate({ type: "enable", enabled })} />
           </div>
           {data?.builtin_updated && <p className="text-sm text-muted-foreground">内置提示词已有更新，建议检查自定义内容是否仍合适</p>}
+          {data && <details className="ai-persona-builtin">
+            <summary>
+              <FileText className="size-4" aria-hidden="true" />
+              <strong>内置基础提示词</strong>
+              <span className="text-xs text-muted-foreground">只读</span>
+            </summary>
+            <div className="ai-persona-prompt-display">
+              {data.builtin_text === undefined ? (
+                <p className="text-muted-foreground">当前 Bot 版本不支持在此读取内置正文，更新 Bot 后重试</p>
+              ) : data.builtin_text ? (
+                <pre>{data.builtin_text}</pre>
+              ) : (
+                <p className="text-muted-foreground">当前 Bot 未提供内置正文</p>
+              )}
+            </div>
+          </details>}
           <PersonaPromptOptions title="应用方式" options={BASE_MODES} value={draft.mode}
             onChange={(mode) => setLocal({ ...draft, mode })} disabled={busy} />
           <PersonaPromptLayout fieldLabel="自定义基础提示词" fieldHint="在这里写全局都适用的角色设定和语气规则"
@@ -123,7 +142,7 @@ export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?
             preview={<>
               {draft.mode === "append" && <div className="ai-persona-baseline">
                 <strong className="text-sm">内置基础提示词</strong>
-                <span className="text-xs text-muted-foreground">此处不显示内置正文</span>
+                <span className="text-xs text-muted-foreground">先使用上方的只读原文，再追加自定义内容</span>
               </div>}
               {draft.text.trim() ? <pre>{draft.text}</pre> : <p className="text-muted-foreground">尚未填写自定义内容</p>}
             </>} />

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import type { ReactNode } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -45,4 +45,26 @@ it.each([[false, "使用内置"], [true, "自定义已启用"]])("uses the same 
   mount(<BasePromptGovernanceSection />);
   const badge = await screen.findByText(label, {exact:true});
   expect(badge.classList.contains("badge--outline")).toBe(true);
+});
+
+
+it("shows the Bot baseline separately from the draft in replacement mode", async () => {
+  api.postBasePromptContent.mockResolvedValue({
+    enabled: true, mode: "replace", text: "自定义", builtin_text: "只读原文",
+  });
+  mount(<BasePromptGovernanceSection />);
+  fireEvent.click(await screen.findByText("内置基础提示词", { exact: true }));
+  const original = screen.getByText("只读原文");
+  expect(original.closest("details")?.open).toBe(true);
+  const editor = screen.getByRole("textbox", { name: "自定义基础提示词" });
+  expect((editor as HTMLTextAreaElement).value).toBe("自定义");
+  fireEvent.change(editor, { target: { value: "牛 👩‍💻\n abc" } });
+  expect(screen.getByText("5 字")).not.toBeNull();
+  expect(original.textContent).toBe("只读原文");
+});
+
+it("distinguishes an older Bot from an empty built-in prompt", async () => {
+  api.postBasePromptContent.mockResolvedValue({ enabled: false, mode: "append", text: "" });
+  mount(<BasePromptGovernanceSection />);
+  expect(await screen.findByText(/当前 Bot 版本不支持在此读取内置正文/)).not.toBeNull();
 });
