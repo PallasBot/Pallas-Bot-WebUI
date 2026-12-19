@@ -3553,6 +3553,33 @@ html[data-layout="hub"] .plugins-page__body .console-hub-page__masthead-actions 
   min-height: var(--ui-ctrl-height, 36px);
 }
 
+html[data-layout="hub"] .shell--sidebar-collapsed .shell__nav-clip {
+  container-type: size;
+}
+
+html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav {
+  --rail-size: clamp(28px, calc((100cqh - 30px) / 15), 36px);
+  scrollbar-width: none;
+  scroll-snap-type: y mandatory;
+  overscroll-behavior: contain;
+  gap: 0;
+}
+
+html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav::-webkit-scrollbar {
+  display: none;
+}
+
+html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav .shell__nav-item {
+  scroll-snap-align: start;
+  flex: none;
+}
+
+html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav .shell__nav-group {
+  margin-top: 2px;
+  padding-top: 2px;
+  flex: none;
+}
+
 html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav .shell__nav-link,
 html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav .shell__nav-link--child,
 html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav .shell__nav-item .shell__nav-link,
@@ -3560,8 +3587,8 @@ html[data-layout="hub"] .shell--sidebar-collapsed nav.shell__nav .shell__nav-gro
   justify-content: center;
   align-items: center;
   width: 36px;
-  height: 36px;
-  min-height: 36px;
+  height: var(--rail-size);
+  min-height: var(--rail-size);
   max-width: 36px;
   margin-inline: auto;
   padding: 0;
@@ -3578,7 +3605,7 @@ html[data-layout="hub"] .shell--sidebar-collapsed .shell__nav-group-children {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
+  gap: 0;
   padding: 0;
   margin: 0;
   border: none;

@@ -232,7 +232,7 @@ function NavItemLink({
         onMouseEnter={() => { if (!exact) prefetchRouteChunk(to); }}
         onFocus={() => { if (!exact) prefetchRouteChunk(to); }}
         onTouchStart={() => { if (!exact) prefetchRouteChunk(to); }}
-        title={showNotice ? notice || item.label : item.label}
+        title={notice ? `${item.label} · ${notice}` : item.label}
         className={cn(
           linkClass,
           child && "shell__nav-link--child",
