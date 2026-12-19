@@ -535,7 +535,8 @@ it("switches plugin configuration from searchable recents without bypassing dirt
   await user.type(filter, "missing");
   expect(screen.getByText("没有匹配的配置项")).toBeTruthy();
   expect(screen.queryByDisplayValue("unsaved draft")).toBeNull();
-  await user.clear(filter);
+  await user.click(screen.getByRole("button", { name: "清除配置搜索" }));
+  expect(screen.getByDisplayValue("unsaved draft")).toBeTruthy();
   await user.type(filter, "DEMO_DISPLAY_NAME");
   expect(screen.getByDisplayValue("unsaved draft")).toBeTruthy();
   await user.click(pickerButton);

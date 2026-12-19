@@ -280,7 +280,7 @@ export default function ChartsPage() {
   const dagMagRatio = groupMetricsPending ? (
     <PendingValue pending />
   ) : groupMetrics?.dag_mag_ratio != null && Number.isFinite(groupMetrics.dag_mag_ratio) ? (
-    groupMetrics.dag_mag_ratio.toFixed(2)
+    `${(groupMetrics.dag_mag_ratio * 100).toFixed(1)}%`
   ) : (
     "—"
   );
@@ -465,7 +465,6 @@ export default function ChartsPage() {
       <PageMasthead
         className="charts-page__masthead"
         title="数据看板"
-        description="消息、插件与群聊的趋势与排行"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -498,19 +497,22 @@ export default function ChartsPage() {
               <MetricTile label="今日活跃群" value={dagValue} />
               <div className="charts-dashboard__metric-strip">
                 <MetricTile label={`近 ${groupMetrics?.mag_days ?? 30} 天活跃群`} value={magValue} />
-                <MetricTile label="今日 / 近期活跃比例" value={dagMagRatio} />
+                <MetricTile label="今日活跃群占比" value={dagMagRatio} hint={`占近 ${groupMetrics?.mag_days ?? 30} 天活跃群`} />
               </div>
             </Card>
             <Card className="charts-dashboard__metric-card" role="region" aria-label="今日运行">
               <h2><PanelTitleIcon icon={Activity} /> 今日运行</h2>
-              <MetricTile label="今日消息" value={accountTodayMsg} hint="收 / 发" />
+              <MetricTile label="今日消息" value={accountTodayMsg} hint="接收 / 发送" />
               <div className="charts-dashboard__metric-strip">
                 <MetricTile label="今日插件处理" value={accountMatcherRuns} hint={`异常 ${accountMatcherErrors}`} />
-                <MetricTile label="今日 API" value={accountTodayApi} hint="协议调用" />
+                <MetricTile label="今日协议调用" value={accountTodayApi} />
               </div>
             </Card>
             <Card className="charts-dashboard__metric-card" role="region" aria-label="所选区间">
               <h2><PanelTitleIcon icon={BarChart3} /> 所选区间</h2>
+              <p className="text-sm tabular-nums text-muted-foreground">
+                {queryRange.start === queryRange.end ? queryRange.start : `${queryRange.start} 至 ${queryRange.end}`}
+              </p>
               <div className="charts-dashboard__metric-strip">
                 <MetricTile
                   label="区间插件处理"
@@ -518,7 +520,7 @@ export default function ChartsPage() {
                   hint={rangeTotalsPending ? "加载中" : dailyRangeQ.isError ? "数据暂不可用" : `日均 ${Math.round(rangeCommandTotal / rangeDayCount).toLocaleString()}`}
                 />
                 <MetricTile
-                  label="区间 API"
+                  label="区间协议调用"
                   value={rangeTotalsPending ? <PendingValue pending /> : dailyRangeQ.isError ? "—" : rangeApiTotal.toLocaleString()}
                   hint={rangeTotalsPending ? "加载中" : dailyRangeQ.isError ? "数据暂不可用" : `日均 ${Math.round(rangeApiTotal / rangeDayCount).toLocaleString()}`}
                 />
@@ -678,12 +680,12 @@ export default function ChartsPage() {
             <div className="charts-page__kpi home-kpi-bar charts-page__kpi--ingress-key" aria-label="入站调度关键指标">
               <MetricTile label="群消息" value={ingressMetric(ingress?.group_messages)} hint="今日累计" />
               <MetricTile label="入站分发 P95" value={ingressMetric(ingress?.ingress_duration_ms_p95, " ms")} hint={`背压 ${ingressMetric(ingress?.overload_signals)}`} />
-              <MetricTile label="入站全执行 P95" value={ingressMetric(ingress?.ingress_full_ms_p95, " ms")} hint="含 matcher/handler 执行" />
+              <MetricTile label="入站全执行 P95" value={ingressMetric(ingress?.ingress_full_ms_p95, " ms")} hint="含消息匹配和处理耗时" />
                <MetricTile label="调度等待 P95" value={ingressMetric(scheduler.waitP95Ms, " ms")} hint={`执行 ${ingressMetric(scheduler.runP95Ms, " ms")} · 背压 ${ingressMetric(scheduler.backpressureWaits)}`} />
                <MetricTile label="复读准备 P95" value={ingressMetric(ingress?.hotpath?.repeater_prepare_ms_p95, " ms")} hint={`任务 ${ingressMetric(passiveRepeater.runP95Ms, " ms")} · 最老 ${ingressMetric(passiveRepeater.activeOldestMs, " ms")}`} />
                <MetricTile label="复读任务" value={ingressMetric(passiveRepeater.active)} hint="当前执行中" />
                <MetricTile label="Matcher 完成率" value={completionRate} hint={`完成 ${ingressMetric(capacity.completed)}/${ingressMetric(capacity.selected)} · 忙 ${ingressMetric(capacity.laneBusy)}`} />
-              <MetricTile label="Chat Lane" value={chatLane} hint="执行中 / 上限" />
+              <MetricTile label="对话并发" value={chatLane} hint="执行中 / 上限" />
               <MetricTile label="后台任务" value={ingressMetric(workAux.pending)} hint={`执行中 ${ingressMetric(workAux.leased)} · ${ingressMetric(workAux.consumers)} 路`} />
             </div>
             <div className="charts-page__ingress-board">

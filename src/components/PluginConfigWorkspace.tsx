@@ -11,7 +11,7 @@ import {
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Layers, Search, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { FileText, Layers, Search, Shield, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginConfig,
@@ -321,6 +321,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     occurredAt: number;
   } | null>(null);
   const [fieldSearch, setFieldSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
   const [detailTab, setDetailTab] = useState<ConfigTab>("config");
   const fieldValuesRef = useRef(fieldValues);
   fieldValuesRef.current = fieldValues;
@@ -773,12 +774,19 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         </ChromeTools>
       )}
       {inConfigDialog && (showSearch || modeToggle) && (
-        <div className="mb-4 flex flex-wrap items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {showSearch && (
             <div className="relative min-w-0 flex-[1_1_14rem]">
               <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input type="search" aria-label="搜索配置项" placeholder="搜索配置项、键名或说明"
-                className="pl-9" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
+              <Input ref={searchInput} type="search" aria-label="搜索配置项" placeholder="搜索配置项、键名或说明"
+                className="h-9 px-9 [&::-webkit-search-cancel-button]:hidden" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
+              {fieldSearch && (
+                <button type="button" aria-label="清除配置搜索"
+                  className="absolute right-0 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
+                  onClick={() => { setFieldSearch(""); searchInput.current?.focus(); }}>
+                  <X className="size-4" aria-hidden />
+                </button>
+              )}
             </div>
           )}
           {modeToggle}

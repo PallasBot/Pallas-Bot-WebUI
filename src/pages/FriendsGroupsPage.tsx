@@ -33,7 +33,6 @@ import UserSocialConfigModal from "@/components/social/UserSocialConfigModal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Bot, Check, ClipboardCheck, Search, UserPlus, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
@@ -48,11 +47,16 @@ import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 
 const FG_PANEL = "friends-groups-page__panel flex flex-col overflow-hidden shadow-none";
 const FG_PANEL_HD =
-  "panel__hd panel__hd--split flex-row items-start justify-between space-y-0 border-b px-4 py-3";
+  "panel__hd panel__hd--split flex-row flex-wrap items-center justify-between gap-2 space-y-0 border-b px-4 py-2.5";
 const FG_PANEL_BD = "panel__bd px-4 pb-4 pt-3";
 const FG_SECTION_SEL = "chrome-section-compact-sel h-9 w-auto shrink-0";
 
 const FG_LIST_SKEL_ROWS = 8;
+
+function listCount(total: number, matched: number, unit: string, truncated?: boolean) {
+  const scope = truncated ? "已加载" : "共";
+  return `${matched < total ? `匹配 ${matched} ${unit} · ` : ""}${scope} ${total} ${unit}`;
+}
 
 type FgSectionId = "friends" | "groups";
 type FgApproveAction = "approve-selected" | "reject-selected" | "approve-all";
@@ -519,7 +523,6 @@ export default function FriendsGroupsPage() {
 
       <PageMasthead
         title="好友与群聊"
-        description="管理好友、群聊与加入请求"
         responsiveActions
         actions={
           <>
@@ -571,7 +574,7 @@ export default function FriendsGroupsPage() {
           <Input
             type="search"
             className={CHROME_SEARCH_INPUT}
-            placeholder={listSearch.placeholder}
+            placeholder={section === "friends" ? "搜索 QQ、昵称或备注" : "搜索群号、群名或成员数"}
             title={listSearch.title}
             aria-label={listSearch.placeholder}
             autoComplete="off"
@@ -614,7 +617,7 @@ export default function FriendsGroupsPage() {
               >
                 <SelectValue
                   placeholder={
-                    pickedApproveCount > 0 ? `审批（${pickedApproveCount}）` : "审批操作"
+                    pickedApproveCount > 0 ? `审批所选 ${pickedApproveCount} 条` : "审批操作"
                   }
                 />
               </SelectTrigger>
@@ -626,7 +629,7 @@ export default function FriendsGroupsPage() {
                   拒绝所选
                 </SelectItem>
                 <SelectItem value="approve-all" disabled={approveRowCount === 0 || busy}>
-                  全部同意
+                  全部同意（{approveRowCount} 条）
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -644,8 +647,10 @@ export default function FriendsGroupsPage() {
                 好友列表
                 {selfIdStr && listsBusy ? (
                   <span className="muted text-xs font-normal">列表加载中…</span>
-                ) : friends?.truncated ? (
-                  <Badge variant="secondary">已截断</Badge>
+                ) : selfIdStr && friends && !friends.error && !offlineFriendMsg ? (
+                  <span className="muted text-xs font-normal tabular-nums">
+                    {listCount(friends.friends?.length ?? 0, filteredFriends.length, "位", friends.truncated)}
+                  </span>
                 ) : null}
               </CardTitle>
             </CardHeader>
@@ -763,7 +768,7 @@ export default function FriendsGroupsPage() {
               ) : (
                 <>
                   <p className="muted mb-2 text-xs" aria-live="polite">
-                    全选范围：当前 Bot 的全部好友申请（共 {requestRows.length} 条，含其他分页）；已选 {pickedFriendKeys.size} 条
+                    已选 {pickedFriendKeys.size} 条 · 全选包含当前 Bot 所有分页的好友申请，不受好友搜索影响
                   </p>
                   <div className="table-wrap">
                     <table className="data console-data-table">
@@ -868,8 +873,10 @@ export default function FriendsGroupsPage() {
                 群聊列表
                 {selfIdStr && listsBusy ? (
                   <span className="muted text-xs font-normal">列表加载中…</span>
-                ) : groups?.truncated ? (
-                  <Badge variant="secondary">已截断 · limit {groups?.limit}</Badge>
+                ) : selfIdStr && groups && !groups.error && !offlineGroupMsg ? (
+                  <span className="muted text-xs font-normal tabular-nums">
+                    {listCount(groups.groups?.length ?? 0, filteredGroups.length, "个", groups.truncated)}
+                  </span>
                 ) : null}
               </CardTitle>
             </CardHeader>
@@ -980,7 +987,7 @@ export default function FriendsGroupsPage() {
               ) : (
                 <>
                   <p className="muted mb-2 text-xs" aria-live="polite">
-                    全选范围：当前 Bot 的全部入群请求（共 {groupRequestRows.length} 条，含其他分页）；已选 {pickedGroupKeys.size} 条
+                    已选 {pickedGroupKeys.size} 条 · 全选包含当前 Bot 所有分页的入群请求，不受群聊搜索影响
                   </p>
                   <div className="table-wrap">
                     <table className="data console-data-table">

@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Cpu, FolderOpen, Globe, Puzzle, RefreshCw, Search, Tags, Users } from "lucide-react";
+import { Boxes, Cpu, FolderOpen, Globe, Puzzle, Search, Tags, Users } from "lucide-react";
 import {
   fetchCommunityPluginStore,
   fetchOfficialExtensions,
@@ -21,7 +21,7 @@ import PluginCatalogCard from "@/components/PluginCatalogCard";
 import PluginConfigDialog from "@/components/PluginConfigDialog";
 import PluginUninstallDialog from "@/components/PluginUninstallDialog";
 import PageMasthead from "@/components/PageMasthead";
-import { Button } from "@/components/ui/button";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -224,21 +224,9 @@ export default function PluginsPage() {
       <div className="plugins-page__body page-viewport">
         <PageMasthead
           title="插件管理"
-          description="管理插件状态、权限、冷却与参数"
           responsiveActions
           actions={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              icon={RefreshCw}
-              iconMotion="spin"
-              iconBusy={pluginsQ.isFetching}
-              disabled={pluginsQ.isFetching}
-              onClick={() => void refreshPlugins()}
-            >
-              {pluginsQ.isFetching ? "刷新中…" : "刷新"}
-            </Button>
+            <RefreshIconButton busy={pluginsQ.isFetching} showLabel onClick={refreshPlugins} />
           }
         />
 
@@ -252,7 +240,7 @@ export default function PluginsPage() {
             <Input
               type="search"
               className={CHROME_SEARCH_INPUT}
-              placeholder="搜索插件…"
+              placeholder="搜索插件名、模块或说明"
               aria-label="搜索插件"
               autoComplete="off"
               value={q}
@@ -306,8 +294,8 @@ export default function PluginsPage() {
           <div className="plugins-page__catalog-hd">
             <h2 id="plugin-list-heading" className="plugins-page__catalog-title">插件列表</h2>
             {pluginsQ.data ? <span className="muted plugins-page__catalog-count">
-              共 {pluginsQ.data?.length ?? 0} 个
-              {filtered.length !== (pluginsQ.data?.length ?? 0) ? <> · 显示 {filtered.length}</> : null}
+              {filtered.length < pluginsQ.data.length && `匹配 ${filtered.length} 个 · `}
+              共 {pluginsQ.data.length} 个
             </span> : null}
           </div>
 
@@ -321,7 +309,7 @@ export default function PluginsPage() {
             <div className="plugin-manage-groups">
               {groupedPlugins.map(({ id, label, rows }) => (
                 <section className="plugin-manage-group" key={id} aria-labelledby={`plugin-group-${id}`}>
-                  <header className="plugin-manage-group__header">
+                  <header className={activeCategory === "all" || groupedPlugins.length > 1 ? "plugin-manage-group__header" : "sr-only"}>
                     <h3 id={`plugin-group-${id}`}>{label}</h3>
                     <span className="plugin-manage-group__count">{rows.length} 个</span>
                   </header>

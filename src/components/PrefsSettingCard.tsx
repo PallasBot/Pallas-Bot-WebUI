@@ -19,6 +19,7 @@ export default function PrefsSettingCard({
   return (
     <section
       id={cardId || undefined}
+      tabIndex={cardId ? -1 : undefined}
       className={`prefs-setting-card panel${wide ? " prefs-setting-card--wide" : ""}`}
     >
       <header className="prefs-setting-card__hd">

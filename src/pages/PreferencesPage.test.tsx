@@ -35,6 +35,10 @@ it("removes redundant page headings and puts sync status beside reset in appeara
   const header = screen.getByRole("heading", { name: "外观" }).closest("header")!;
   expect(within(header).getByText("已同步").getAttribute("title")).toContain("共享偏好");
   expect(within(header).getByRole("button", { name: "恢复默认外观" })).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "密钥与安全" }));
+  expect(document.activeElement?.id).toBe("console-password");
+  fireEvent.click(screen.getByRole("button", { name: "布局" }));
+  expect(document.activeElement?.id).toBe("console-layout");
 });
 it.each([
   [{ mode: "checking", busy: true }, "连接中"],

@@ -333,7 +333,6 @@ export default function InstancesPage() {
 
       <PageMasthead
         title="数据库实例"
-        description="管理数据库中的 Bot 账号"
         responsiveActions
         actions={
           q.isLoading && !data ? (
@@ -361,7 +360,7 @@ export default function InstancesPage() {
               <Input
                 type="search"
                 className={CHROME_SEARCH_INPUT}
-                placeholder="搜索账号…"
+                placeholder="搜索账号、昵称、管理员或禁用插件"
                 aria-label="搜索账号"
                 autoComplete="off"
                 disabled
@@ -384,7 +383,7 @@ export default function InstancesPage() {
               </CardTitle>
               <div className="inst-db-panel__hd-side">
                 <span className="inst-db-stat muted">
-                  当前已连接 <PendingValue pending /> / <PendingValue pending /> 账号
+                  已连接 <PendingValue pending /> · 共 <PendingValue pending /> 个账号
                 </span>
               </div>
             </CardHeader>
@@ -408,7 +407,7 @@ export default function InstancesPage() {
               <Input
                 type="search"
                 className={CHROME_SEARCH_INPUT}
-                placeholder="搜索账号…"
+                placeholder="搜索账号、昵称、管理员或禁用插件"
                 aria-label="搜索账号"
                 autoComplete="off"
                 value={dbBotSearchQ}
@@ -434,11 +433,11 @@ export default function InstancesPage() {
                   size="sm"
                   className="shrink-0 gap-1"
                   disabled={deleteBusy || filteredDbBotConfigs.length === 0}
-                  aria-label="选项"
+                  aria-label="批量操作"
                 >
                   {deleteBusy
                     ? "处理中…"
-                    : `选项${selectedAccounts.size > 0 ? `（${selectedAccounts.size}）` : ""}`}
+                    : selectedAccounts.size ? `已选 ${selectedAccounts.size} 个` : "批量操作"}
                   <ChevronDown className="size-3.5 opacity-70" aria-hidden />
                 </Button>
               </DropdownMenuTrigger>
@@ -447,7 +446,7 @@ export default function InstancesPage() {
                   disabled={pagedDbAccountIds.length === 0}
                   onSelect={() => toggleSelectAllDbOnPage()}
                 >
-                  {dbCardsPageAllSelected ? "取消全选" : "全选本页"}
+                  {dbCardsPageAllSelected ? "取消全选本页" : "全选本页"}
                 </DropdownMenuItem>
                 <DropdownMenuItem
                   disabled={selectedAccounts.size === 0}
@@ -461,7 +460,7 @@ export default function InstancesPage() {
                   disabled={selectedAccounts.size === 0 || deleteBusy}
                   onSelect={() => openDeleteModal()}
                 >
-                  删除选中
+                  删除所选账号配置
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
@@ -480,9 +479,9 @@ export default function InstancesPage() {
                 />
               </CardTitle>
               <div className="inst-db-panel__hd-side">
-                <span className="inst-db-stat muted">
-                  当前已连接 <strong className="inst-db-stat__num">{dbBotsConnectedCount}</strong> /{" "}
-                  {dbBotsTotalCount} 账号
+                <span className="inst-db-stat muted tabular-nums">
+                  {filteredDbBotConfigs.length < dbBotsTotalCount && `匹配 ${filteredDbBotConfigs.length} · `}
+                  已连接 <strong className="inst-db-stat__num">{dbBotsConnectedCount}</strong> · 共 {dbBotsTotalCount} 个账号
                 </span>
               </div>
             </CardHeader>
@@ -499,8 +498,7 @@ export default function InstancesPage() {
                   </p>
                 ) : !filteredDbBotConfigs.length && nonebotBotsNeedingInit.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
-                    数据库中尚无 Bot 配置；下方「消息框架」中已连接但未入库的牛牛可点{" "}
-                    <strong>初始化配置</strong> 写入号主与其它选项（不依赖协议端「创建牛牛」流程）
+                    暂无账号配置，请在下方「消息框架」中为已连接的账号选择「初始化配置」
                   </p>
                 ) : !filteredDbBotConfigs.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
@@ -544,6 +542,7 @@ export default function InstancesPage() {
                                 <button
                                   type="button"
                                   className="data-summary-card__title-link"
+                                  title="编辑账号配置"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     startEdit(c);

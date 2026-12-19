@@ -88,11 +88,12 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
   onRecheck?: () => void;
   capabilityFilter?: string[];
 }) {
+  const pendingChecks = data?.preflight.filter(check => check.required && check.status !== "ok").length ?? 0;
   return <Card aria-label="能力就绪">
     <CardContent className="space-y-2 p-3 sm:p-4">
-      <div className="flex items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden />能力就绪</h4>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {data ? <span className="text-xs text-muted-foreground">{refreshing ? "检查中…" : data.mode === "connect" ? "连接已有服务" : "本机托管"}</span> : null}
           {onRecheck ? <Button size="sm" variant="outline" icon={RotateCw} disabled={refreshing} onClick={onRecheck}>复检</Button> : null}
         </div>
@@ -107,10 +108,12 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
             const state = error || probeExpired || cap.checks.some(check => check.required && check.status !== "ok") && cap.state === "ready" ? STATE.unknown : STATE[cap.state] || STATE.unknown;
             const outstanding = cap.checks.filter(check => check.required && check.status !== "ok").length;
             return <details key={cap.id} className="group">
-              <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 py-2.5 text-sm [&::-webkit-details-marker]:hidden">
+              <summary className="flex min-w-0 cursor-pointer list-none items-center gap-2 py-2 text-sm [&::-webkit-details-marker]:hidden">
                 <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                <span className="min-w-0 flex-1 font-medium">{cap.label}</span>
-                {outstanding > 0 ? <span className="text-xs text-muted-foreground">{outstanding} 项待确认</span> : null}
+                <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-2">
+                  <span className="font-medium">{cap.label}</span>
+                  {outstanding > 0 ? <span className="text-xs text-muted-foreground">{outstanding} 项待确认</span> : null}
+                </span>
                 <Badge variant={state.variant} size="compact">{state.label}</Badge>
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
               </summary>
@@ -119,12 +122,15 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
               <Button size="sm" variant="ghost" asChild><Link to={`/ai/tasks?tab=media&capability=${cap.id}&state=failed${cap.latest_failure_task_id ? `&request=${encodeURIComponent(cap.latest_failure_task_id)}` : ""}`}>最近失败任务</Link></Button>
             </details>;
           })}
-          <details className="group">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 py-2.5 text-sm font-medium [&::-webkit-details-marker]:hidden">
-              环境预检 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+          {data.preflight.length > 0 && <details className="group">
+            <summary className="flex cursor-pointer list-none items-center gap-2 py-2 text-sm font-medium [&::-webkit-details-marker]:hidden">
+              <ShieldCheck className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+              <span className="flex-1">环境预检</span>
+              {pendingChecks > 0 && <span className="text-xs font-normal text-muted-foreground">{pendingChecks} 项待确认</span>}
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
             </summary>
             <CheckRows checks={data.preflight} onChoose={onChoose} onRecheck={onRecheck} />
-          </details>
+          </details>}
         </div>
         {data.mode === "connect" ? <div className="space-y-2 border-t border-t-[var(--surface-divider)] pt-2.5">
           <p className="text-xs text-muted-foreground">Docker 媒体编排目前支持 Linux/amd64 + NVIDIA GPU，需要兼容的 Bot 镜像</p>

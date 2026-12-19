@@ -33,7 +33,7 @@ function FeatureShortcut({ feature, onChoose }: { feature: Feature; onChoose: ()
       type="button"
       onClick={onChoose}
       className={cn(
-        "group grid min-h-16 w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-lg border border-pallas-border p-3 text-left sm:grid-cols-[auto_minmax(0,1fr)_auto]",
+        "group grid h-full w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-lg border border-pallas-border p-2.5 text-left sm:grid-cols-[auto_minmax(0,1fr)_auto]",
         "hover:bg-pallas-muted/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
     >
@@ -63,15 +63,13 @@ export default function MediaServiceOverview<T extends Feature>({
             {deployment && !error ? <span className="text-xs text-muted-foreground">{deployment}</span> : null}
           </div>
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" role="status">
-            {state.tone === "warn" ? (
-              <Badge variant="warn" size="compact" className="shrink-0">{state.label}</Badge>
-            ) : <span className="text-sm font-medium">{state.label}</span>}
+            <Badge variant={state.tone} size="compact" className="shrink-0">{state.label}</Badge>
             <p className="text-xs leading-relaxed text-muted-foreground">{state.description}</p>
           </div>
         </CardContent>
       </Card>
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-        <section className="min-w-0 space-y-2" aria-label="模型与素材">
+        <section className="grid min-w-0 grid-rows-[auto_1fr] gap-2" aria-label="模型与素材">
           <h4 className="text-xs font-medium text-muted-foreground">模型与素材</h4>
           <FeatureShortcut feature={asset} onChoose={() => onChoose(asset.value)} />
         </section>

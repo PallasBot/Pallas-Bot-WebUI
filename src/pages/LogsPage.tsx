@@ -703,7 +703,6 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
       <PagePinned>
         <PageMasthead
           title="运行日志"
-          description="查看并筛选结构化或原始日志"
         />
 
         {diagnostic ? (
@@ -805,7 +804,7 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
             <Input
               type="search"
               className={CHROME_SEARCH_INPUT}
-              placeholder="搜索日志…"
+              placeholder={view === "feed" ? "搜索内容、来源、级别或时间" : "搜索原始日志"}
               aria-label="搜索日志"
               autoComplete="off"
               value={q}
@@ -896,9 +895,11 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
           {payload?.max != null ? (
             <div className="logs-page__status">
               <div className="logs-page__status-meta">
-                <Badge variant={streamBadgeVariant}>{streamBadgeLabel}</Badge>
+                {view === "feed" && <Badge variant={streamBadgeVariant}>{streamBadgeLabel}</Badge>}
                 <span className="text-xs text-muted-foreground tabular-nums">
-                  历史 {historyEntryCount}{liveExtraCount ? ` · 实时新增 ${liveExtraCount}` : ""} · 显示 {visibleCount}
+                  {view === "feed"
+                    ? `历史 ${historyEntryCount} 条${liveExtraCount ? ` · 实时新增 ${liveExtraCount}` : ""} · 显示 ${visibleCount} 条`
+                    : `原始日志 ${displayLines.length} 行 · 显示 ${visibleCount} 行`}
                 </span>
               </div>
               {!followLogTail && visibleCount > 0 ? (

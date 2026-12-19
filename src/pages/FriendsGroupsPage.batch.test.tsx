@@ -73,7 +73,7 @@ it.each(["friend", "group"])("opens the dashboard Bot's %s requests", async (kin
 it("keeps cross-page request selection and explains it separately from list search", async () => {
   const user = userEvent.setup();
   api.fetchInstances.mockResolvedValue({ nonebot_bots: [], db_bot_configs: [{ account: 10001 }] });
-  api.fetchFriendList.mockResolvedValue({ self_id: 10001, friends: [] });
+  api.fetchFriendList.mockResolvedValue({ self_id: 10001, friends: [{ user_id: 33, nickname: "好友甲" }] });
   api.fetchGroupList.mockResolvedValue({ self_id: 10001, groups: [] });
   api.fetchRequestOverview.mockResolvedValue({
     bots: [{
@@ -103,7 +103,7 @@ it("keeps cross-page request selection and explains it separately from list sear
   const selectAll = await screen.findByRole("checkbox", { name: /全选当前 Bot 全部好友申请/ });
   await user.click(selectAll);
 
-  expect(screen.getByText(/当前 Bot 的全部好友申请（共 2 条，含其他分页）/)).not.toBeNull();
+  expect(screen.getByText(/全选包含当前 Bot 所有分页的好友申请/)).not.toBeNull();
   expect(screen.getByText(/已选 2 条/)).not.toBeNull();
   const search = screen.getByRole("searchbox", { name: "搜索好友…" });
   const kind = screen.getByRole("combobox", { name: "好友或群聊" });
@@ -111,11 +111,12 @@ it("keeps cross-page request selection and explains it separately from list sear
   expect(search.compareDocumentPosition(kind) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(kind.compareDocumentPosition(approval) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "下一页" }));
+  await user.click(within(document.getElementById("friends-groups-friend-requests")!).getByRole("button", { name: "下一页" }));
   expect(screen.getByText("申请者乙")).not.toBeNull();
   expect((screen.getByRole("checkbox", { name: "选择待确认好友申请 22" }) as HTMLInputElement).checked).toBe(true);
 
   await user.type(screen.getByRole("searchbox", { name: "搜索好友…" }), "无匹配好友");
+  expect(screen.getByText("匹配 0 位 · 共 1 位")).toBeTruthy();
   expect(screen.getByText("申请者乙")).not.toBeNull();
   expect((screen.getByRole("checkbox", { name: "选择待确认好友申请 22" }) as HTMLInputElement).checked).toBe(true);
   expect(screen.getByText(/已选 2 条/)).not.toBeNull();

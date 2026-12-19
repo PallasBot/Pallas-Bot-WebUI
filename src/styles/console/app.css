@@ -9892,6 +9892,9 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
 .console-toast__msg {
   flex: 1;
   min-width: 0;
+  max-height: 30dvh;
+  overflow: auto;
+  white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
@@ -13492,9 +13495,22 @@ html[data-layout="hub"] .plugin-config-page__raw-toml.textarea {
 }
 
 @media (max-width: 560px) {
+  .plugin-config-dialog .plugin-config-workspace .plugin-config-form-grid,
   .plugin-config-form-grid.plugin-config-form-grid--paired {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.plugin-config-dialog .plugin-config-form-grid {
+  gap: 14px 18px;
+}
+
+.plugin-config-dialog .plugin-config-form-item {
+  gap: 6px;
+}
+
+.friends-groups-page .console-data-table :is(th, td) {
+  padding-block: 6px;
 }
 
 /* 配置表单作用域：控件外观由视觉收口样式接管 */
@@ -14106,10 +14122,9 @@ html[data-theme="light"] .corpus-hot__pill-score {
   }
 }
 
-/* ── 数据库总览 / 备份管理 KPI（扁平 MetricTile） ── */
+/* ── 数据库总览 KPI（扁平 MetricTile） ── */
 /* 与下方面板间距由 .console-hub-page 的 gap 统一，勿再叠 margin */
-.database-page__kpi,
-.database-backups-page__kpi {
+.database-page__kpi {
   margin-bottom: 0;
   flex: 0 0 auto;
   width: 100%;
@@ -14118,8 +14133,7 @@ html[data-theme="light"] .corpus-hot__pill-score {
 }
 
 /* 提示叠在数值下；勿继承 Home 横向 flex-end 把数值顶到底 */
-.database-page__kpi .metric-tile__value-slot,
-.database-backups-page__kpi .metric-tile__value-slot {
+.database-page__kpi .metric-tile__value-slot {
   flex: 0 0 auto;
   flex-direction: column;
   align-items: flex-start;
@@ -14163,10 +14177,20 @@ html[data-theme="light"] .corpus-hot__pill-score {
   min-width: 0;
 }
 
-.database-backups-page__dir-row .inp,
-.database-backups-page__dir-row .ui-input-wrap {
+.database-backups-page__dir-row input {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+@media (max-width: 560px) {
+  .database-backups-page__dir-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .database-backups-page__dir-row input {
+    grid-column: 1 / -1;
+  }
 }
 
 .database-backups-page__dir-row > .btn,

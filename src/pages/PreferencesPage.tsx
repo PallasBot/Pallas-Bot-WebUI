@@ -139,10 +139,14 @@ export default function PreferencesPage() {
 
   useEffect(() => subscribePrefs(() => setPrefs(readPrefs())), []);
 
+  function jumpTo(id: string) {
+    const target = document.getElementById(id);
+    target?.focus({ preventScroll: true });
+    scrollShellMainToElement(target, { smooth: true });
+  }
+
   useEffect(() => {
-    if (location.hash !== "#console-password") return;
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    scrollShellMainToElement(document.getElementById("console-password"), { smooth: !reduced });
+    if (location.hash === "#console-password") jumpTo("console-password");
   }, [location.hash]);
 
   function patchPrefs(patch: Partial<PrefsSlice>): boolean {
@@ -191,7 +195,13 @@ export default function PreferencesPage() {
 
   return (
     <div className="console-hub-page prefs-page page-viewport">
-      <PageMasthead title="偏好与密钥" />
+      <PageMasthead title="偏好与密钥" responsiveActions actions={
+        <nav aria-label="偏好分区" className="flex flex-wrap gap-1">
+          {[["console-appearance", "外观"], ["console-background", "背景"], ["console-layout", "布局"], ["console-password", "密钥与安全"]].map(([id, label]) => (
+            <Button key={id} type="button" size="sm" variant="ghost" className="px-2" onClick={() => jumpTo(id)}>{label}</Button>
+          ))}
+        </nav>
+      } />
 
       <div className="page-viewport__body">
       {setupKnown && setupQ.data?.requires_setup ? (
@@ -319,8 +329,8 @@ export default function PreferencesPage() {
 
           <WallpaperSettings />
 
-          <PrefsSettingCard title="布局与导航" wide headerAction={
-            <Button type="button" variant="outline" icon={RotateCcw} size="sm"
+          <PrefsSettingCard cardId="console-layout" title="布局与导航" wide headerAction={
+            <Button type="button" variant="outline" icon={RotateCcw} size="sm" aria-label="恢复默认布局"
               onClick={() => patchPrefs({ sidebarLayout: PREFS_DEFAULTS.sidebarLayout, sidebarWidth: PREFS_DEFAULTS.sidebarWidth,
                 workspaceSwitchMode: PREFS_DEFAULTS.workspaceSwitchMode, sidebarCollapsed: PREFS_DEFAULTS.sidebarCollapsed,
                 density: PREFS_DEFAULTS.density })}>

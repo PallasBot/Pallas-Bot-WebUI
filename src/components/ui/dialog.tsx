@@ -72,14 +72,14 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 function DialogTitle({ className, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("text-left text-lg font-semibold leading-none tracking-tight", className)}
+      className={cn("min-w-0 text-left text-lg font-semibold leading-tight tracking-tight [overflow-wrap:anywhere]", className)}
       {...props}
     />
   );
 }
 
 function DialogDescription({ className, ...props }: React.ComponentPropsWithoutRef<typeof DialogPrimitive.Description>) {
-  return <DialogPrimitive.Description className={cn("text-left text-sm text-muted-foreground", className)} {...props} />;
+  return <DialogPrimitive.Description className={cn("min-w-0 text-left text-sm text-muted-foreground [overflow-wrap:anywhere]", className)} {...props} />;
 }
 
 function DialogFooter({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {

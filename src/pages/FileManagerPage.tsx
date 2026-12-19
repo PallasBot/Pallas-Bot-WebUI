@@ -296,7 +296,6 @@ export default function FileManagerPage() {
     <PageFill className="file-manager page-viewport">
       <PageMasthead
         title="文件管理"
-        description="浏览、预览和编辑项目文件"
         actions={<RefreshIconButton busy={listQ.isFetching} label="刷新" showLabel onClick={invalidate} />}
       />
       <div className="page-viewport__body">
@@ -309,6 +308,7 @@ export default function FileManagerPage() {
                   <button
                     type="button"
                     className={cn("file-manager__crumb-link", active && "file-manager__crumb--active")}
+                    aria-current={active ? "location" : undefined}
                     onClick={() => enterDir(segment.path)}
                   >
                     {segment.label}
@@ -318,7 +318,7 @@ export default function FileManagerPage() {
               );
             })}
           </div>
-          <ChromeTools>
+          <ChromeTools wrapOnNarrow>
             <Button type="button" variant="outline" size="sm" onClick={() => enterDir(parts.slice(0, -1).join("/"))} disabled={!path} icon={ArrowUp}>
               上级
             </Button>
@@ -343,11 +343,18 @@ export default function FileManagerPage() {
             />
           </ChromeTools>
         </div>
-      {error ? <div className="alert alert--err">{error}</div> : null}
+      {listQ.isError ? (
+        <p role="alert" className="alert alert--err [overflow-wrap:anywhere]">
+          {listQ.data ? "刷新失败，仍显示上次读取的目录" : "无法读取目录"}：{axiosErrorDetail(listQ.error)}
+        </p>
+      ) : null}
       {listQ.isLoading ? (
-        <p className="muted">正在读取目录…</p>
-      ) : (
+        <p className="muted" role="status">正在读取目录…</p>
+      ) : listQ.data ? (
         <div className="file-manager__list">
+          {sortedEntries.length > 0 && <p className="text-xs tabular-nums text-muted-foreground">
+            当前目录 · {sortedEntries.length} 项
+          </p>}
           {sortedEntries.map((entry) => {
             const { Icon, color } = fileVisual(entry);
             return (
@@ -359,7 +366,7 @@ export default function FileManagerPage() {
                 <span className="file-manager__item-icon" style={{ color }}>
                   <Icon aria-hidden="true" />
                 </span>
-                <span className="file-manager__item-name" title={entry.name}>{entry.name}</span>
+                <button type="button" className="file-manager__item-name text-left">{entry.name}</button>
                 <span className="file-manager__item-size">{entry.is_dir ? "" : formatBytes(entry.size)}</span>
                 <span className="file-manager__item-mtime">
                   {new Date(entry.mtime * 1000).toLocaleString("zh-CN", { hour12: false })}
@@ -391,9 +398,9 @@ export default function FileManagerPage() {
               </div>
             );
           })}
-          {sortedEntries.length === 0 ? <p className="muted file-manager__empty">目录为空</p> : null}
+          {sortedEntries.length === 0 ? <p role="status" className="muted file-manager__empty">目录为空，可新建文件或上传</p> : null}
         </div>
-      )}
+      ) : null}
 
       </div>
       <Dialog open={Boolean(editPath)} onOpenChange={(open) => !open && setEditPath(null)}>
@@ -407,11 +414,12 @@ export default function FileManagerPage() {
               <textarea
                 autoComplete="off"
                 className="file-manager__editor"
+                aria-label="文件内容"
                 value={editContent}
                 onChange={(event) => setEditContent(event.target.value)}
                 spellCheck={false}
               />
-              {error ? <p className="alert alert--err m-0">{error}</p> : null}
+              {error ? <p role="alert" className="alert alert--err m-0 [overflow-wrap:anywhere]">{error}</p> : null}
               <div className="file-manager__edit-actions">
                 {editingIsJson ? (
                   <Button type="button" variant="outline" icon={Braces} onClick={formatJson}>

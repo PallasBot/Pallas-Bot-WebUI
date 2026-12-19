@@ -63,7 +63,7 @@ export default function WallpaperSettings() {
     }
   }
   return (
-    <PrefsSettingCard title="自定义背景" lead={legacy ? "仅本机浏览器；PNG、JPEG、WebP，最大 2 MB" : "最大 20 MB，GIF 仅保留首帧"} wide
+    <PrefsSettingCard cardId="console-background" title="自定义背景" lead={legacy ? "仅本机浏览器；PNG、JPEG、WebP，最大 2 MB" : "最大 20 MB，GIF 仅保留首帧"} wide
       headerAction={<Button type="button" size="sm" variant="outline" icon={RotateCcw} disabled={!enabled && !busy || (!legacy && (uploadBlocked || busy))}
         onClick={() => void reset()}>清除背景</Button>}>
       <div className="prefs-wallpaper">

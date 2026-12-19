@@ -14,8 +14,12 @@ it("shows actual readiness and routes to a missing prerequisite without executin
       { id: "model", label: "模型", status: "missing", reason: "缺少音色", required: true, action: "download_assets" },
       { id: "worker", label: "Worker", status: "unknown", reason: "无法验证远端进程", required: true },
     ] }],
-    preflight: [],
+    preflight: [
+      { id: "queue", label: "队列", status: "failed", reason: "连接失败", required: true },
+      { id: "optional", label: "可选项", status: "unknown", reason: "未检测", required: false },
+    ],
   }}/></MemoryRouter>);
+  expect(screen.getByText("环境预检").closest("summary")?.textContent).toContain("1 项待确认");
   expect(screen.getByText("连接已有服务")).toBeTruthy();
   const details = screen.getByText("唱歌").closest("details")!;
   expect(within(details).getByText("待配置")).toBeTruthy();
@@ -29,6 +33,7 @@ it("does not show a stale or inconsistent readiness badge and filters failures b
   const onRecheck = vi.fn();
   render(<MemoryRouter><MediaReadinessPanel loading={false} error="刷新失败" onRecheck={onRecheck} onChoose={vi.fn()} data={{ mode:"local", preflight:[], capabilities:[{ id:"tts", label:"牛牛说", state:"ready", checks:[{id:"worker", label:"队列消费", status:"unknown", required:true, reason:"待复检"}] }] }} /></MemoryRouter>);
   expect(screen.queryByText("可用", {exact:true})).toBeNull();
+  expect(screen.queryByText("环境预检")).toBeNull();
   expect(screen.getByText("待确认", {exact:true})).toBeTruthy();
   await userEvent.click(screen.getByText("牛牛说"));
   expect(screen.getByRole("link",{name:"最近失败任务"}).getAttribute("href")).toContain("capability=tts&state=failed");

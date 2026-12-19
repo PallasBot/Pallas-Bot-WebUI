@@ -13,7 +13,8 @@ import {
 import type { DbBackupJobData, DbBackupRunRow, DbOverviewData } from "@/api/pallasTypes";
 import BackupDirPicker from "@/components/BackupDirPicker";
 import BackupTargetTree from "@/components/BackupTargetTree";
-import ConsolePageSkeleton, { SkelValue } from "@/components/ConsolePageSkeleton";
+import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import PageMasthead from "@/components/PageMasthead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,7 @@ import {
 import { useDbBackup } from "@/hooks/useDbBackup";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { formatBackupBytes, formatBackupElapsed } from "@/utils/dbBackupFormat";
-import { ArrowLeft, FolderCheck, FolderOpen, HardDrive, History, RefreshCw } from "lucide-react";
+import { ArrowLeft, FolderCheck, FolderOpen, HardDrive, History, Plus } from "lucide-react";
 import BtnIco from "@/components/BtnIco";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import "@/styles/event-timeline.css";
@@ -76,6 +77,7 @@ export default function DatabaseBackupsPage() {
   const [pageErr, setPageErr] = useState("");
   const [pageOk, setPageOk] = useState("");
   const [pageReady, setPageReady] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const [listBusy, setListBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [runs, setRuns] = useState<DbBackupRunRow[]>([]);
@@ -404,7 +406,7 @@ export default function DatabaseBackupsPage() {
 
       <PageMasthead
         title="备份管理"
-        description="创建、下载、恢复或删除备份"
+        responsiveActions
         actions={
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button asChild variant="outline" size="sm" className="group">
@@ -413,18 +415,7 @@ export default function DatabaseBackupsPage() {
                 返回数据库
               </Link>
             </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              icon={RefreshCw}
-              iconMotion="spin"
-              iconBusy={listBusy}
-              disabled={listBusy}
-              onClick={() => void loadRuns()}
-            >
-              {listBusy ? "刷新中…" : "刷新"}
-            </Button>
+            <RefreshIconButton busy={listBusy} showLabel onClick={loadRuns} />
           </div>
         }
       />
@@ -432,67 +423,18 @@ export default function DatabaseBackupsPage() {
       <div className="page-viewport__body">
       {pageReady || runs.length ? (
         <>
-          <section className="database-backups-page__kpi home-kpi-bar">
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">数据库后端</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">{backup.backendLabel}</span>
-                <span className="database-page__kpi-hint muted">
-                  {backup.backupInfo?.tool_name ? (
-                    `工具 ${backup.backupInfo.tool_name}`
-                  ) : (
-                    <SkelValue className="skel-value--wide" />
-                  )}
-                </span>
-              </div>
-            </div>
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">连接</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">
-                  {backup.backupInfo
-                    ? `${backup.backupInfo.connection.host}:${backup.backupInfo.connection.port}`
-                    : "—"}
-                </span>
-                <span className="database-page__kpi-hint muted">{backup.backupInfo?.connection.database ?? "—"}</span>
-              </div>
-            </div>
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">备份数量</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">{runs.length}</span>
-                <span className="database-page__kpi-hint muted">当前父目录下可清理的历史备份</span>
-              </div>
-            </div>
-            <div className="metric-tile">
-              <div className="metric-tile__head">
-                <span className="metric-tile__label">合计体积</span>
-              </div>
-              <div className="metric-tile__value-slot">
-                <span className="metric-tile__value metric-tile__value--inline">{formatBackupBytes(totalBytes)}</span>
-                <span className="database-page__kpi-hint muted" title={connectionHint}>
-                  {connectionHint}
-                </span>
-              </div>
-            </div>
-          </section>
-
           <section className="panel database-backups-page__panel">
             <div className="panel__hd panel__hd--split database-backups-page__create-hd">
               <h2 className="panel__title flex items-center gap-1.5">
                 <PanelTitleIcon icon={HardDrive} />
-                创建备份
+                备份目录
               </h2>
               <div className="row-actions database-backups-page__hd-actions">
-                <button type="button" className="btn btn--primary" disabled={anyJobBusy || !backup.toolReady} onClick={() => void startBackup()}>
-                  {backup.busy ? "备份中…" : "开始备份"}
-                </button>
+                <Button type="button" size="sm" variant={createOpen ? "outline" : "default"}
+                  icon={createOpen ? undefined : Plus} aria-expanded={createOpen} aria-controls="backup-create"
+                  onClick={() => setCreateOpen(!createOpen)}>
+                  {createOpen ? "收起设置" : "创建备份"}
+                </Button>
               </div>
             </div>
             <div className="panel__bd">
@@ -529,10 +471,13 @@ export default function DatabaseBackupsPage() {
 
               <div className="database-backups-page__form">
                 <div className="prefs-form-field">
-                  <label className="prefs-form-field__label">备份父目录</label>
+                  <p className="mb-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                    {backup.backendLabel} · {connectionHint} {backup.backupInfo?.tool_name && `· ${backup.backupInfo.tool_name}`}
+                  </p>
                   <div className="database-backups-page__dir-row">
                     <Input
-                      placeholder="留空使用默认"
+                      aria-label="备份父目录"
+                      placeholder="留空使用默认目录"
                       value={backup.outputParent}
                       disabled={listBusy || deleting || backup.busy}
                       onChange={(e) => backup.setOutputParent(e.target.value)}
@@ -560,11 +505,14 @@ export default function DatabaseBackupsPage() {
                       {listBusy ? "刷新中…" : "应用目录"}
                     </Button>
                   </div>
-                  <p className="prefs-form-field__hint muted">将在该目录下创建带时间戳的子文件夹；列表扫描同一父目录</p>
+                  <p className="prefs-form-field__hint muted">应用目录后刷新历史列表，新备份保存在该目录的子文件夹中</p>
                 </div>
+              </div>
+              <div id="backup-create" hidden={!createOpen} className="border-t pt-3">
                 <div className="prefs-form-field">
-                  <label className="prefs-form-field__label">目录后缀（可选）</label>
+                  <label className="prefs-form-field__label" htmlFor="backup-label">目录后缀（可选）</label>
                   <Input
+                    id="backup-label"
                     placeholder="例如 before_upgrade"
                     value={backup.label}
                     disabled={backup.busy}
@@ -651,8 +599,12 @@ export default function DatabaseBackupsPage() {
                     />
                   </div>
                 ) : null}
+                <div className="flex justify-end pt-2">
+                  <Button type="button" size="sm" disabled={anyJobBusy || !backup.toolReady} onClick={() => void startBackup()}>
+                    {backup.busy ? "备份中…" : "开始备份"}
+                  </Button>
+                </div>
               </div>
-
               {backup.busy ? (
                 <div className="database-backup-progress" role="status" aria-live="polite">
                   <div className="database-backup-progress__head">
@@ -701,10 +653,10 @@ export default function DatabaseBackupsPage() {
 
           <section className="panel database-backups-page__panel database-backups-page__panel--list">
             <div className="panel__hd panel__hd--split database-backups-page__list-hd">
-              <h2 className="panel__title flex items-center gap-1.5">
+              <h2 className="panel__title flex flex-wrap items-center gap-1.5">
                 <PanelTitleIcon icon={History} />
                 历史备份
-                {runs.length ? <span className="muted database-backups-page__list-count">{runs.length} 项</span> : null}
+                {runs.length ? <span className="muted database-backups-page__list-count">{runs.length} 项 · {formatBackupBytes(totalBytes)}</span> : null}
               </h2>
               <div className="row-actions database-backups-page__hd-actions">
                 <button
@@ -734,7 +686,7 @@ export default function DatabaseBackupsPage() {
                       全选
                     </label>
                     <span className="muted database-backups-page__mobile-count">
-                      {selectedCount} / {runs.length} 已选
+                      已选 {selectedCount} 项
                     </span>
                   </div>
                   <ul className="database-backups-page__cards event-timeline" aria-label="备份列表">

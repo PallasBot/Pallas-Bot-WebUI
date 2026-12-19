@@ -459,11 +459,11 @@ export default function UpdatePage() {
     : aiRuntime.state === "update_available" ? "available"
     : aiRuntime.state === "current" ? "current" : "unknown";
   const states = [webState, botState, runtimeState];
-  const updates = states.filter((state) => state === "available").length;
+  const updates = ["WebUI", "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
   const incomplete = states.includes("failed") || webState === "unknown" || botState === "unknown"
     || (runtimeState === "unknown" && aiRuntime.state !== "external");
   const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
-    : updates > 0 ? `${updates} 项发现新版本${incomplete ? "，部分版本状态未确认" : ""}`
+    : updates.length ? `${updates.join("、")} 有新版本${incomplete ? "，部分版本状态未确认" : ""}`
     : incomplete ? "部分版本状态未确认" : "没有发现新版本";
   const webApplyDisabled = busy || webState !== "available" || !web?.latest_tag;
   const autoReady = Boolean(autoQ.data) && !autoQ.isError;
@@ -1134,14 +1134,14 @@ export default function UpdatePage() {
       <PageMasthead
         title="更新"
         responsiveActions
-        description={
+        description={pageTab === "system" && (
           <>
             {updateMastheadLead}
             {checkedAtDisplay !== "—" ? (
               <span className="update-page__checked-at muted"> · 上次检查 {checkedAtDisplay}</span>
             ) : null}
           </>
-        }
+        )}
         actions={
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button
@@ -1391,7 +1391,7 @@ export default function UpdatePage() {
             <div className="update-page__panel-hd-main min-w-0">
               <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
                 <PanelTitleIcon icon={Cpu} />
-                AI Runtime
+                媒体服务（AI Runtime）
                 {!runtimeFailed && !aiInstallQ.isFetching && aiRuntime.state === "external"
                   ? <span className="text-xs font-normal text-muted-foreground">外部管理</span>
                   : <ReleaseStatus state={runtimeState} />}
@@ -1423,6 +1423,9 @@ export default function UpdatePage() {
             <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
               <PanelTitleIcon icon={Timer} />
               自动更新
+              {autoReady && <span className="text-xs font-normal text-muted-foreground">
+                {autoTargets.length ? `已开启：${autoTargets.join("、")}` : "全部关闭"}
+              </span>}
             </CardTitle>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
@@ -1430,9 +1433,7 @@ export default function UpdatePage() {
               {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置；重新加载后再修改" : "正在读取自动更新设置…"}</p> : null}
               <div className="update-page__auto-settings">
               <section className="update-page__auto-section" aria-labelledby="update-auto-targets">
-                <ConfigSectionHeading id="update-auto-targets" title="更新项目"
-                  description="选择需要自动更新的项目"
-                  trailing={autoReady ? <span className="muted text-xs">{autoTargets.length ? `已开启 ${autoTargets.length} / 3 项` : "全部关闭"}</span> : null} />
+                <ConfigSectionHeading id="update-auto-targets" title="更新项目" />
                 <div className="update-page__auto-toggles">
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">

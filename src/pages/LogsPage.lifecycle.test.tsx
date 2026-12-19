@@ -335,6 +335,8 @@ it("opens the error archive from the log actions toolbar and provides a return a
 it("opens a task error archive entry from a task id query and expands the match", async () => {
   api.fetchLogErrors.mockResolvedValue({
     log_error_log: [{
+      at: 1797403430, plugin: "log", exc_type: "Error", message: "其他错误", traceback: "",
+    }, {
       at: 1797403440,
       plugin: "task/media",
       exc_type: "TaskError",
@@ -354,6 +356,7 @@ it("opens a task error archive entry from a task id query and expands the match"
   expect(await screen.findByRole("heading", { name: "日志报错" })).toBeTruthy();
   const search = screen.getByRole("searchbox", { name: "搜索报错" }) as HTMLInputElement;
   expect(search.value).toBe("req-task-1");
+  expect(await screen.findByText("匹配 1 条 · 共 2 条")).toBeTruthy();
   expect(await screen.findByText(/任务 ID：\[req-task-1\]/)).toBeTruthy();
   expect(screen.getByText("媒体任务")).toBeTruthy();
 });
@@ -368,6 +371,7 @@ it("opens a task-linked search in all log sources instead of showing unrelated r
   });
   render(<MemoryRouter initialEntries={["/logs?q=req-media-123"]}><LogsPage /></MemoryRouter>);
   expect(await screen.findByRole("button", { name: /task req-media-123 finished/ })).toBeTruthy();
+  expect(screen.getByText(/显示 1 条/)).toBeTruthy();
   expect(screen.queryByText("another task finished")).toBeNull();
   expect(api.fetchLogs.mock.calls.some(([, , source]) => source === undefined)).toBe(true);
 });

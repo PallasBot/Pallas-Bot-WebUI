@@ -734,7 +734,6 @@ export default function DatabasePage() {
 
       <PageMasthead
         title="数据库"
-        description="查看存储、数据与备份"
         responsiveActions
         actions={
           <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
@@ -823,18 +822,18 @@ export default function DatabasePage() {
                 size="sm"
                 className="shrink-0 gap-1"
                 disabled={socialConfigsBusy || deleteBusy}
-                aria-label="选项"
+                aria-label="批量操作"
               >
                 {deleteBusy
                   ? "处理中…"
-                  : `选项${socialSelectedCount > 0 ? `（${socialSelectedCount}）` : ""}`}
+                  : socialSelectedCount ? `已选 ${socialSelectedCount} 条` : "批量操作"}
                 <ChevronDown className="size-3.5 opacity-70" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="min-w-0 w-max">
               <DropdownMenuItem
                 id="social-select-page"
-                textValue={socialPageAllSelected ? "取消全选" : "全选本页"}
+                textValue={socialPageAllSelected ? "取消全选本页" : "全选本页"}
                 disabled={
                   activeSection === "group"
                     ? pagedGroupIds.length === 0
@@ -845,7 +844,7 @@ export default function DatabasePage() {
                   else toggleSelectAllUsersOnPage();
                 }}
               >
-                {socialPageAllSelected ? "取消全选" : "全选本页"}
+                {socialPageAllSelected ? "取消全选本页" : "全选本页"}
               </DropdownMenuItem>
               <DropdownMenuItem
                 id="social-clear-selection"
@@ -861,7 +860,7 @@ export default function DatabasePage() {
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 id="social-delete-selected"
-                textValue="删除选中"
+                textValue="删除所选配置"
                 className="text-destructive focus:text-destructive"
                 disabled={socialSelectedCount === 0 || deleteBusy}
                 onSelect={() => {
@@ -872,7 +871,7 @@ export default function DatabasePage() {
                   }
                 }}
               >
-                删除选中
+                删除所选配置
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -939,9 +938,19 @@ export default function DatabasePage() {
 
       <Card id={activeMeta.panelId} className={DB_PANEL}>
         <CardHeader className={DB_PANEL_HD}>
-          <CardTitle className="panel__title flex items-center gap-1.5">
+          <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
             <PanelTitleIcon icon={activeSection === "tables" && browseTable ? Table2 : activeMeta.icon} />
             {panelTitle}
+            {activeSection === "group" && groupQ.data && !groupQ.error && (
+              <span className="muted text-xs font-normal tabular-nums">
+                {groupListQ.trim() && `匹配 ${nf.format(filteredGroupConfigs.length)} 条 · `}已加载 {nf.format(groupConfigs.length)} 条
+              </span>
+            )}
+            {activeSection === "user" && userQ.data && !userQ.error && (
+              <span className="muted text-xs font-normal tabular-nums">
+                {userListQ.trim() && `匹配 ${nf.format(filteredUserConfigs.length)} 条 · `}已加载 {nf.format(userConfigs.length)} 条
+              </span>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent className={DB_PANEL_BD}>

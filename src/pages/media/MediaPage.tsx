@@ -62,7 +62,6 @@ export default function MediaPage() {
               )}
             />
           )}
-          description="管理唱歌、语音、画画与点歌设置"
         />
         <AiSectionNav
           className="media-panel-nav"

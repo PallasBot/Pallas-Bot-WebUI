@@ -172,7 +172,6 @@ export default function LogErrorsPage() {
       <PagePinned>
         <PageMasthead
           title="日志报错"
-          description="查看运行报错与堆栈"
           responsiveActions
           actions={
             <>
@@ -185,6 +184,7 @@ export default function LogErrorsPage() {
               <RefreshIconButton
                 busy={query.isFetching}
                 label="刷新"
+                showLabel
                 onClick={() => void query.refetch()}
               />
             </>
@@ -222,7 +222,7 @@ export default function LogErrorsPage() {
             <Input
               type="search"
               className={CHROME_SEARCH_INPUT}
-              placeholder="搜索报错…"
+              placeholder="搜索异常类型、模块、摘要或堆栈"
               aria-label="搜索报错"
               autoComplete="off"
               value={q}
@@ -240,10 +240,18 @@ export default function LogErrorsPage() {
               title={entries.length ? "清空本机和各分片的报错归档" : "暂无记录可清理"}
               onClick={() => void clearLogErrors()}
             >
-              {clearing ? "清空中…" : "清空记录"}
+              {clearing ? "清空中…" : "清空全部"}
             </Button>
           </div>
         </ChromeTools>
+        {entries.length > 0 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
+            <span>{q.trim() ? `匹配 ${displayEntries.length} 条 · ` : ""}共 {entries.length} 条</span>
+            {displayEntries.length > 0 && (
+              <span>{q.trim() ? "最近匹配" : "最近报错"} {formatLogDisplayDateTime(displayEntries[0].at)}</span>
+            )}
+          </div>
+        )}
       </PagePinned>
 
       <div className="log-errors-page__list-wrap">
@@ -282,7 +290,7 @@ export default function LogErrorsPage() {
                       ) : null}
                     </span>
                     {tb && isTracebackTruncated(it.traceback) ? (
-                      <span className="text-xs text-muted-foreground">落盘时已截断</span>
+                      <span className="text-xs text-muted-foreground">堆栈已截断</span>
                     ) : null}
                     <time className="log-error-card__time">{formatLogDisplayDateTime(it.at)}</time>
                     <ChevronRight

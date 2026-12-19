@@ -2,7 +2,7 @@
 .plugin-manage-groups {
   display: grid;
   min-width: 0;
-  gap: 20px;
+  gap: 16px;
 }
 
 .plugin-manage-group {
@@ -56,10 +56,10 @@ html[data-surface="glass"] .plugin-manage-list {
 .plugin-manage-row {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto;
-  min-height: 64px;
+  min-height: 58px;
   align-items: center;
   gap: 4px 10px;
-  padding: 7px 10px;
+  padding: 6px 10px;
   min-width: 0;
   cursor: pointer;
 }
