@@ -44,7 +44,7 @@ export async function trackRestartFromPluginResult(
     phase: online ? "online" : "timeout",
     msg: botRestartPhaseLabel(online ? "online" : "timeout"),
     busy: false,
-    progressPercent: online ? 100 : undefined,
+    progressPercent: online ? 100 : 0,
   });
   onPhase?.(online ? "online" : "timeout");
   return online;

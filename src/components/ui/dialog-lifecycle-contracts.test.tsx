@@ -7,6 +7,24 @@ import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, Dia
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import BotRestartProgressDialog from "@/components/BotRestartProgressDialog";
+import { getBotRestartSession, resetBotRestartSession, syncRestartSession } from "@/state/botRestartSession";
+
+it.each(["timeout", "failed", "online"] as const)("allows closing restart status only after %s", async (phase) => {
+  const user = userEvent.setup();
+  syncRestartSession({ open: true, busy: true, phase: "reconnecting", progressPercent: 58 });
+  const view = render(<BotRestartProgressDialog />);
+  try {
+    await user.keyboard("{Escape}");
+    expect(getBotRestartSession().open).toBe(true);
+    React.act(() => syncRestartSession({ busy: false, phase }));
+    await user.keyboard("{Escape}");
+    expect(getBotRestartSession().open).toBe(false);
+  } finally {
+    view.unmount();
+    resetBotRestartSession();
+  }
+});
 
 function installCssEscapeShim() {
   Object.defineProperty(globalThis, "CSS", {

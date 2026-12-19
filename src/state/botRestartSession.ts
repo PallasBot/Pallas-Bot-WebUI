@@ -60,7 +60,6 @@ export function resetBotRestartSession() {
 export function botRestartInProgress(s: Session = session): boolean {
   return (
     s.busy
-    || (s.open && s.phase !== "online")
     || (s.phase !== "idle"
       && s.phase !== "online"
       && s.phase !== "timeout"
