@@ -1,5 +1,5 @@
 import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, RefreshCw, Smile } from "lucide-react";
+import { Ban, ChevronDown, RefreshCw, Smile } from "lucide-react";
 import { fetchLlmStickerLabelOverview, postLlmStickerLabelManage } from "@/api/console";
 import { axiosErrorDetail } from "@/api/http";
 import type { LlmStickerLabelManageRequest, LlmStickerLabelOverviewData } from "@/api/pallasTypes";
@@ -7,7 +7,8 @@ import PageMasthead from "@/components/PageMasthead";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import "@/styles/event-timeline.css";
 import StickerLabelGallery, { stickerGalleryQueryKey } from "./StickerLabelGallery";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
@@ -54,91 +55,72 @@ function StickerLabelCard({
   const notSticker = num(labels.not_sticker);
   const denom = sticker + notSticker;
   const stickerPct = denom > 0 ? Math.round((sticker / denom) * 100) : 0;
-  const vlmAvoid = num(data.vlm_refine_avoided);
-  const vlmActual = num(data.vlm_refine_actual);
-  const vlmDenom = vlmAvoid + vlmActual;
-  const vlmAvoidPct = vlmDenom > 0 ? Math.round((vlmAvoid / vlmDenom) * 100) : 0;
-  const hasIssue =
-    num(labels.low_confidence) > 0 || num(jobs.pending) > 0 || num(jobs.failed) > 0 || data.label_circuit_open;
-
+  const vision = data.vision;
   return (
-    <div className="space-y-3">
-      <div className="space-y-3 rounded-pallas-md border px-3 py-3 sm:px-4">
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="text-xl font-semibold leading-none tabular-nums">{fmtInt(total)}</span>
-          <span className="text-sm text-muted-foreground">已标注</span>
-          <span className="ml-auto text-sm text-muted-foreground tabular-nums">{denom > 0 ? `表情占 ${stickerPct}%` : "暂无分类数据"}</span>
-        </div>
-        <div className="flex h-1.5 overflow-hidden rounded-full bg-pallas-muted" aria-hidden="true">
-          <div className="bg-primary" style={{ width: `${stickerPct}%` }} />
-          <div className="bg-muted-foreground/40" style={{ width: `${Math.max(100 - stickerPct, 0)}%` }} />
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">表情 {fmtInt(sticker)}</span>
-          <span className="text-xs text-muted-foreground">非表情 {fmtInt(notSticker)}</span>
-          {num(labels.low_confidence) > 0 ? <Badge variant="warn">低置信 {fmtInt(labels.low_confidence)}</Badge> : null}
-          {num(jobs.pending) > 0 ? <Badge variant="pending">待处理 {fmtInt(jobs.pending)}</Badge> : null}
-          {num(jobs.failed) > 0 ? <Badge variant="destructive">失败 {fmtInt(jobs.failed)}</Badge> : null}
-          {data.label_circuit_open ? <Badge variant="warn">标注异常，已暂时停止</Badge> : null}
-          {data.lazy_labels_paused ? <span className="text-xs text-muted-foreground">按需标注已暂停</span> : null}
-          {!hasIssue ? <span className="text-xs text-muted-foreground">无低置信、待处理与失败任务</span> : null}
-        </div>
-      </div>
-      <details className="rounded-pallas-md border px-3 py-2 text-sm">
-        <summary className="cursor-pointer select-none text-muted-foreground">详细统计</summary>
-        <div className="mt-2 grid gap-x-5 gap-y-3 sm:grid-cols-3">
+    <details className="group text-sm">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-5 gap-y-2 tabular-nums [&::-webkit-details-marker]:hidden">
+        <span className="flex items-baseline gap-2">已标注 <strong className="text-lg">{fmtInt(total)}</strong></span>
+        <span className={num(labels.low_confidence) ? "text-amber-700 dark:text-amber-400" : "text-muted-foreground"}>低置信 {fmtInt(labels.low_confidence)}</span>
+        <span className="text-muted-foreground">待处理 {fmtInt(jobs.pending)}</span>
+        <span className={num(jobs.failed) ? "text-destructive" : "text-muted-foreground"}>失败 {fmtInt(jobs.failed)}</span>
+        {data.label_circuit_open && <Badge variant="warn">标注异常，已暂时停止</Badge>}
+        {data.lazy_labels_paused && <Badge variant="pending">按需标注已暂停</Badge>}
+        <span className="ml-auto inline-flex items-center gap-1 text-sm font-medium">
+          统计与管理<ChevronDown aria-hidden className="size-4 group-open:rotate-180" />
+        </span>
+      </summary>
+      <div className="mt-3 space-y-3 border-t pt-3">
+        <div className="grid gap-x-6 gap-y-3 md:grid-cols-3">
           <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">标注质量</div>
-            <Kv label="低置信" title="置信度较低、可能需要复核的标签">{fmtInt(labels.low_confidence)}</Kv>
-            <Kv label="标签版本" title="每次全量重排后递增">v{fmtInt(labels.current_version)}</Kv>
+            <div className="text-xs font-medium text-muted-foreground">{denom > 0 ? `表情占 ${stickerPct}%` : "暂无分类数据"}</div>
+            <Kv label="表情">{fmtInt(sticker)}</Kv>
+            <Kv label="非表情">{fmtInt(notSticker)}</Kv>
+            <Kv label="使用当前规则">{fmtInt(labels.current_version)} 条</Kv>
           </div>
           <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">发送表现</div>
-            <Kv label="发送命中" title="带表情标签发送的命中次数">{fmtInt(data.send_hits)}</Kv>
+            <div className="text-xs font-medium text-muted-foreground">今日表情选取</div>
+            {vision ? <>
+              <Kv label="视觉模型调用" title="按尝试调用模型的任务计数，重试只算一次">{fmtInt(vision.requests)} 次</Kv>
+              <Kv label="成功选中">{fmtInt(vision.selected)} 次</Kv>
+            </> : <p className="text-xs text-muted-foreground">当前后端暂未提供选取明细</p>}
+            <Kv label="成功发送">{fmtInt(data.send_hits)} 次</Kv>
           </div>
-          <div className="space-y-1">
-            <div className="text-xs font-medium text-muted-foreground">视觉精修</div>
-            <Kv label="避免 / 实际" title="避免 = 本地直接判定，未调用视觉模型；实际 = 真实调用次数">
-              {`${fmtInt(vlmAvoid)} / ${fmtInt(vlmActual)}`}
-            </Kv>
-            {vlmDenom > 0 ? (
-              <>
-                <div className="flex h-1.5 overflow-hidden rounded-full bg-pallas-muted" aria-hidden="true">
-                  <div className="bg-primary" style={{ width: `${vlmAvoidPct}%` }} />
-                  <div className="bg-muted-foreground/40" style={{ width: `${100 - vlmAvoidPct}%` }} />
-                </div>
-                <p className="text-xs text-muted-foreground">避免率 {vlmAvoidPct}%</p>
-              </>
-            ) : null}
-          </div>
+          {vision && <div className="space-y-1">
+            <div className="text-xs font-medium text-muted-foreground">今日未选中</div>
+            <Kv label="未匹配">{fmtInt(vision.no_match)} 次</Kv>
+            <Kv label="跳过选取">{fmtInt(vision.skipped)} 次</Kv>
+            <Kv label="选取失败">{fmtInt(vision.failed)} 次</Kv>
+          </div>}
         </div>
-      </details>
+      <p className="text-xs text-muted-foreground">今日数据仅统计最近 500 个选图任务</p>
+      <p className="text-xs text-muted-foreground">重新排队或暂停会影响所有 Bot，已有标签保留</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" disabled={busy} onClick={() => onManage({ action: "requeue" })}>
-          全局重新排队过期标签
+          过期标签重新排队
         </Button>
         <Button size="sm" variant={data.lazy_labels_paused ? "default" : "outline"} icon={Ban} disabled={busy} onClick={() => onManage({ action: "pause", paused: !data.lazy_labels_paused })}>
           {data.lazy_labels_paused ? "恢复按需标注" : "暂停按需标注"}
         </Button>
       </div>
       {jobs.recent_errors?.length ? (
-        <details className="rounded-pallas-md border border-destructive/30 px-3 py-2 text-sm">
-          <summary className="cursor-pointer select-none text-destructive">最近失败：{jobs.recent_errors.length} 条</summary>
-          <div className="mt-2 space-y-1.5">
-            {jobs.recent_errors.slice(0, 3).map((error) => (
-              <div key={error.job_id} className="rounded-pallas-md bg-pallas-muted/30 px-2.5 py-1.5">
-                <div className="flex items-baseline justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="min-w-0 truncate">{error.job_id}</span>
-                  <span className="shrink-0 tabular-nums">{fmtTime(error.created_at)}</span>
+        <details className="border-t pt-3 text-sm">
+          <summary className="cursor-pointer select-none">最近失败：{jobs.recent_errors.length} 条</summary>
+          <ol className="event-timeline mt-3">
+            {jobs.recent_errors.map((error) => (
+              <li key={error.job_id} data-tone="error">
+                <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                  <span className="event-tag">{error.state === "failed" ? "失败" : error.state}</span>
+                  <span className="min-w-0 truncate" title={error.job_id}>{error.job_id}</span>
+                  <span className="ml-auto tabular-nums">{fmtTime(error.created_at)}</span>
                 </div>
-                <p className="mt-0.5 break-words text-destructive">{error.error}</p>
-                <p className="text-xs text-muted-foreground">状态：{error.state}</p>
-              </div>
+                <p className="mt-1 break-words">{error.error}</p>
+              </li>
             ))}
-          </div>
+          </ol>
         </details>
       ) : null}
-    </div>
+      </div>
+    </details>
   );
 }
 
@@ -163,7 +145,7 @@ export default function AiStickerLabelsPage() {
         responsiveActions
         hideLeadOnNarrow={false}
         title={<><Smile className="size-[1.1em] shrink-0" aria-hidden />表情标注</>}
-        description="识别结果与标注进度，标注全局共用"
+        description="标注由所有 Bot 和群共用"
         actions={<Button variant="outline" size="sm" icon={RefreshCw} iconMotion="spin"
           iconBusy={refreshing} disabled={refreshing || manage.isPending} onClick={() => void Promise.all([
             overview.refetch(),
@@ -171,21 +153,15 @@ export default function AiStickerLabelsPage() {
           ])}>刷新</Button>}
       />
       <div className="page-viewport__body">
-      <StickerLabelGallery />
-      <Card className="shadow-none">
-        <CardHeader>
-          <CardTitle className="text-base">标注概览</CardTitle>
-          <CardDescription>全局标注队列；重新排队或暂停影响所有 Bot，已有标签保留</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <Card className="px-4 py-3 shadow-none" aria-label="标注概览">
           {overview.isRefetchError && overview.data ? <p role="alert" className="mb-2 text-sm text-destructive">刷新失败，仍显示上次标注统计</p> : null}
           <StateBlock loading={overview.isLoading} error={overview.data ? undefined : overview.error} empty={!overview.data}
             emptyText="暂无标注数据">
             {overview.data ? <StickerLabelCard data={overview.data} busy={manage.isPending || overview.isError}
               onManage={(action) => manage.mutate(action)} /> : null}
           </StateBlock>
-        </CardContent>
-      </Card>
+        </Card>
+        <StickerLabelGallery />
       </div>
     </div>
   );

@@ -35,6 +35,29 @@ function setup() {
   return userEvent.setup();
 }
 
+it("keeps queue actions collapsed and exposes every reported failure on demand", async () => {
+  const client = new QueryClient();
+  const user = userEvent.setup();
+  api.overview.mockResolvedValue({
+    labels: { total: 30, sticker: 20, not_sticker: 10, low_confidence: 2, current_version: 28 },
+    vision: { requests: 7, selected: 3, no_match: 4, skipped: 2, failed: 0 }, send_hits: 1,
+    jobs: { pending: 1, failed: 4, recent_errors: [1, 2, 3, 4].map(id => ({
+      job_id: String(id), error: `任务 ${id} 超时`, state: "failed", created_at: 1700000000,
+    })) },
+  });
+  render(<QueryClientProvider client={client}><MemoryRouter><AiStickerLabelsPage /></MemoryRouter></QueryClientProvider>);
+  const toggle = await screen.findByText("统计与管理");
+  expect(toggle.closest("details")?.open).toBe(false);
+  await user.click(toggle);
+  expect(screen.getByText("使用当前规则").parentElement?.textContent).toContain("28 条");
+  expect(screen.getByText("视觉模型调用").parentElement?.textContent).toContain("7 次");
+  expect(screen.getByText("成功发送").parentElement?.textContent).toContain("1 次");
+  expect(screen.getByRole("button", { name: "暂停按需标注" })).toBeTruthy();
+  await user.click(screen.getByText(/最近失败/));
+  expect(screen.getByText("任务 4 超时")).toBeTruthy();
+  expect(api.manage).not.toHaveBeenCalled();
+});
+
 it("shows the real label, leaves uncached pictures unavailable and exposes detail", async () => {
   const user = setup();
   const card = await screen.findByRole("button", { name: "查看标签：表示赞同" });

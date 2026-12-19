@@ -507,7 +507,9 @@ describe("GovernanceStyleTab", () => {
     const user = userEvent.setup();
     renderRoute("/ai/sticker-labels");
 
-    await user.click(await screen.findByRole("button", { name: "全局重新排队过期标签" }));
+    await user.click(await screen.findByText("统计与管理"));
+    expect(screen.getByText("当前后端暂未提供选取明细")).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "过期标签重新排队" }));
     await waitFor(() => expect(postLlmStickerLabelManage).toHaveBeenLastCalledWith(
       { action: "requeue" },
     ));

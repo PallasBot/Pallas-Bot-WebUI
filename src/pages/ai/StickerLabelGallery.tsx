@@ -9,7 +9,8 @@ import { fetchStickerLabelItems, fetchStickerLabelPreview, type StickerLabelFilt
 import StateBlock from "@/components/StateBlock";
 import SegTabs from "@/components/SegTabs";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import AiSearchInput from "@/components/ai/AiSearchInput";
 
@@ -63,7 +64,7 @@ function StickerPreview({ item, eager = false }: { item: StickerLabelItem; eager
 
   const missing = failed || !item.has_preview;
   return (
-    <div ref={target} className="grid aspect-square min-w-0 place-items-center overflow-hidden rounded-pallas-md border border-pallas-border bg-pallas-muted/40">
+    <div ref={target} className="grid aspect-square w-full min-w-0 place-items-center overflow-hidden rounded-pallas-md bg-pallas-muted/40">
       {src && !failed ? (
         <img className="size-full object-contain p-2" src={src} alt="" onError={() => setFailed(true)} />
       ) : (
@@ -80,16 +81,11 @@ function Confidence({ item }: { item: StickerLabelItem }) {
   const percent = typeof item.confidence === "number" && Number.isFinite(item.confidence)
     ? Math.round(Math.max(0, Math.min(1, item.confidence)) * 100) : null;
   return (
-    <div className="min-w-0 space-y-1">
-      <div className="flex flex-wrap items-center justify-between gap-x-1 text-xs text-muted-foreground">
-        <span>{item.needs_review ? "待复核" : item.kind === "sticker" ? "表情" : "非表情"}</span>
-        <span className="tabular-nums">{percent == null ? "无置信度" : `${percent}%`}</span>
-      </div>
-      {percent == null ? null : (
-        <div aria-hidden className="h-1 rounded-full bg-pallas-muted">
-          <div className={`h-full rounded-full ${item.needs_review ? "bg-amber-600" : "bg-primary"}`} style={{ width: `${percent}%` }} />
-        </div>
-      )}
+    <div className="mt-auto flex min-w-0 flex-wrap items-center justify-between gap-1 text-xs text-muted-foreground">
+      <Badge size="compact" variant={item.needs_review ? "warn" : item.kind === "sticker" ? "info" : "neutral"}>
+        {item.needs_review ? "待复核" : item.kind === "sticker" ? "表情" : "非表情"}
+      </Badge>
+      <span className="tabular-nums" title="识别置信度">{percent == null ? "无置信度" : `${percent}%`}</span>
     </div>
   );
 }
@@ -124,25 +120,29 @@ function StickerTile({ item }: { item: StickerLabelItem }) {
     }}>
       <DialogTrigger asChild>
         <button type="button" aria-label={`查看标签：${title}`}
-          className="group flex min-w-0 flex-col gap-2 rounded-pallas-md border border-pallas-border bg-card p-2 text-left transition-colors hover:border-foreground/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
+          className="flex min-w-0 flex-col gap-2 rounded-pallas-md border border-pallas-border p-2 text-left transition-colors hover:border-foreground/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring">
           <StickerPreview item={item} />
-          <span className="truncate text-sm font-semibold" title={title}>{title}</span>
+          <span className="line-clamp-2 break-words text-sm font-medium leading-5" title={title}>{title}</span>
           <Confidence item={item} />
         </button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>表情标签详情</DialogTitle>
-          <DialogDescription>查看牛牛为这张图片记录的含义和使用场景</DialogDescription>
+          <DialogDescription className="sr-only">{title}</DialogDescription>
         </DialogHeader>
-        <div className="grid min-h-0 gap-3 overflow-y-auto sm:grid-cols-[10rem_minmax(0,1fr)]">
-          <div className="mx-auto w-full max-w-40"><StickerPreview item={item} eager /></div>
-          <div className="space-y-2 break-words">
-            <h3 className="font-semibold">{title}</h3>
+        <div className="grid min-h-0 gap-5 overflow-y-auto sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <div className="mx-auto w-full max-w-64"><StickerPreview item={item} eager /></div>
+          <div className="min-w-0 space-y-3 break-words">
+            <h3 className="font-semibold leading-relaxed">{title}</h3>
             <Confidence item={item} />
-            {tags.length ? <p className="text-sm text-muted-foreground">{tags.join(" · ")}</p> : null}
-            {item.usage?.length ? <p className="text-sm"><strong>适用：</strong>{item.usage.join("、")}</p> : null}
-            {item.avoid?.length ? <p className="text-sm"><strong>避免：</strong>{item.avoid.join("、")}</p> : null}
+            {tags.length ? (
+              <div className="flex flex-wrap gap-1.5">
+                {tags.map(tag => <Badge key={tag} variant="secondary" className="max-w-full whitespace-normal">{tag}</Badge>)}
+              </div>
+            ) : null}
+            {item.usage?.length ? <div><h4 className="mb-1 text-xs text-muted-foreground">适用场景</h4><p className="text-sm">{item.usage.join("、")}</p></div> : null}
+            {item.avoid?.length ? <div><h4 className="mb-1 text-xs text-muted-foreground">避免使用</h4><p className="text-sm">{item.avoid.join("、")}</p></div> : null}
           </div>
         </div>
         <div className="space-y-2 border-t border-pallas-border pt-3">
@@ -196,12 +196,8 @@ export default function StickerLabelGallery() {
   }, [page, list.isSuccess, list.data]);
 
   return (
-    <Card className="shadow-none">
-      <CardHeader>
-        <CardTitle className="text-base">识别结果</CardTitle>
-        <CardDescription>未缓存原图的记录仅显示标签</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
+    <Card className="space-y-4 p-3 shadow-none sm:p-4">
+        <h2 className="sr-only">识别结果</h2>
         {!oldBot ? (
           <div className="console-control-row console-control-row--compact flex flex-wrap items-center justify-between gap-2">
             <SegTabs ariaLabel="表情标签筛选" tone="inset" size="toolbar" value={filter}
@@ -226,16 +222,19 @@ export default function StickerLabelGallery() {
         ) : null}
         {oldBot ? (
           <p className="rounded-pallas-md border border-pallas-border p-3 text-sm text-muted-foreground">
-            当前 Bot 尚不支持图片预览；下方标注队列仍可使用；更新 Bot 后可查看单张表情
+            当前 Bot 尚不支持图片预览；更新 Bot 后可查看单张表情
           </p>
         ) : (
           <>
           {list.isRefetchError && list.data ? <p role="alert" className="text-sm text-destructive">刷新失败，仍显示上次识别记录</p> : null}
           <StateBlock loading={list.isLoading} error={list.data ? undefined : list.error} empty={!list.data?.items.length}
             emptyText={filter === "sticker" && !term ? "暂无识别记录" : "没有匹配的记录"}>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
+            <div className="grid gap-3" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(clamp((100% - 3.75rem) / 6, 9.5rem, 50% - .375rem), 1fr))" }}>
               {list.data?.items.map((item) => <StickerTile key={item.content_hash} item={item} />)}
             </div>
+            {list.data?.items.some(item => !item.has_preview) && (
+              <p className="mt-3 text-xs text-muted-foreground">未缓存原图的记录仅显示标签</p>
+            )}
           </StateBlock>
           </>
         )}
@@ -246,7 +245,6 @@ export default function StickerLabelGallery() {
             <Button size="sm" variant="outline" disabled={!list.data?.has_more || list.isFetching} onClick={() => setPage((n) => n + 1)}>下一页</Button>
           </div>
         ) : null}
-      </CardContent>
     </Card>
   );
 }

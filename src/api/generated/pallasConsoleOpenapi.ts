@@ -11479,6 +11479,7 @@ export interface components {
         _StickerLabelOverviewData: {
             labels: components["schemas"]["_StickerLabelStatsData"];
             jobs: components["schemas"]["_StickerLabelJobStatsData"];
+            vision?: components["schemas"]["_StickerSelectionStats"] | null;
             /**
              * Lazy Labels Paused
              * @default false
@@ -11578,6 +11579,19 @@ export interface components {
              * @default 0
              */
             low_confidence: number;
+        };
+        /** _StickerSelectionStats */
+        _StickerSelectionStats: {
+            /** Requests */
+            requests: number;
+            /** Selected */
+            selected: number;
+            /** No Match */
+            no_match: number;
+            /** Skipped */
+            skipped: number;
+            /** Failed */
+            failed: number;
         };
         /** _SystemRestartBody */
         _SystemRestartBody: {

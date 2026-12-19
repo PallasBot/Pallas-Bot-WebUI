@@ -281,16 +281,16 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                   <div className="space-y-1">
                     <div className="flex items-center gap-1.5 text-base font-semibold">
                       <PanelTitleIcon icon={ImageIcon} />
-                      VLM 选图
+                      今日表情选取
                     </div>
                     <p className="text-sm text-muted-foreground">
-                      durable work 任务的当日实时状态；Token
+                      选取和发送统计今日最近 500 个任务；Token
                       与费用按当前日期区间汇总
                     </p>
                   </div>
                   <div className="console-panel-grid grid-cols-2 lg:grid-cols-4">
                     <IconStatCard
-                      title="调用 / 命中"
+                      title="视觉模型调用 / 成功选中"
                       value={`${stickerVisionData.requests} / ${stickerVisionData.selected}`}
                       icon={ImageIcon}
                       subtitle={`候选 ${stickerVisionData.candidate_total ?? 0} · 未匹配 ${stickerVisionData.no_match ?? 0}`}
