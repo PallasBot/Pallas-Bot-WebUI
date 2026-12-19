@@ -162,6 +162,14 @@ export default function MemoryForceGraph({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<Pos>(ZERO_PAN);
   const [nodeQuery, setNodeQuery] = useState("");
+  const [showResults, setShowResults] = useState(false);
+  const details = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (active && details.current) {
+      details.current.scrollTop = 0;
+      details.current.focus({ preventScroll: true });
+    }
+  }, [active]);
   const viewport = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; y: number; origin: Pos } | null>(null);
   const [size, setSize] = useState({ width: 640, height: 400 });
@@ -171,7 +179,7 @@ export default function MemoryForceGraph({
     const element = viewport.current;
     if (!element) return;
     const measure = () => {
-      const next = { width: Math.max(200, Math.round(element.clientWidth)), height: Math.max(240, Math.round(element.clientHeight)) };
+      const next = { width: element.clientWidth, height: element.clientHeight };
       if (!element.clientWidth || !element.clientHeight) return;
       setSize((old) => old.width === next.width && old.height === next.height ? old : next);
     };
@@ -193,14 +201,14 @@ export default function MemoryForceGraph({
   }, [edges]);
 
   const matchIds = useMemo(() => {
-    const needle = nodeQuery.trim().toLowerCase();
+    const needle = showResults && nodeQuery.trim().toLowerCase();
     if (!needle) return null;
     return new Set(
       nodes
         .filter((n) => [n.label, n.id, n.summary].some((value) => value?.toLowerCase().includes(needle)))
         .map((n) => n.id),
     );
-  }, [nodeQuery, nodes]);
+  }, [nodeQuery, nodes, showResults]);
 
   const nodeMap = useMemo(() => new Map(nodes.map((node) => [node.id, node])), [nodes]);
   const activeNode = active ? nodeMap.get(active) : undefined;
@@ -213,19 +221,20 @@ export default function MemoryForceGraph({
 
   const radius = (id: string) => activeNode?.id === id ? 12 : 6 + Math.min(5, Math.sqrt(degree.get(id) ?? 0));
   const priority = (id: string) => (activeNode?.id === id ? 10000 : matchIds?.has(id) ? 1000 : relatedNodeIds.has(id) ? 500 : 0) + (degree.get(id) ?? 0);
+  const center = activeNode ? pos[activeNode.id] : null;
   const projected = Object.fromEntries(Object.entries(pos).map(([id, p]) => [id, {
-    x: width / 2 + (p.x - width / 2) * zoom + pan.x,
-    y: height / 2 + (p.y - height / 2) * zoom + pan.y,
+    x: width / 2 + (p.x - (center?.x ?? width / 2)) * zoom + pan.x,
+    y: height / 2 + (p.y - (center?.y ?? height / 2)) * zoom + pan.y,
   }]));
-  const labelIds = visibleLabelIds(nodes, projected, radius, priority, width, height);
+  const labelIds = visibleLabelIds(nodes.filter(n => zoom >= 1 || priority(n.id) >= 3), projected, radius, priority, width, height);
   const litNode = (id: string) => activeNode
     ? activeNode.id === id || relatedNodeIds.has(id) || Boolean(matchIds?.has(id))
     : !matchIds || matchIds.has(id);
 
-  const selectAndCenter = (id: string) => {
+  const selectAndCenter = (id: string | null) => {
+    setShowResults(false);
     setActive(id);
-    const p = pos[id];
-    if (p) setPan({ x: (width / 2 - p.x) * zoom, y: (height / 2 - p.y) * zoom });
+    setPan(ZERO_PAN);
   };
 
   function startPan(event: PointerEvent<SVGSVGElement>) {
@@ -252,16 +261,37 @@ export default function MemoryForceGraph({
   }
 
   return (
-    <div className={cn("min-w-0 space-y-3", className)}>
-      <div className="flex flex-wrap items-center gap-2">
+    <div className={cn("memory-map__stage", className)} onKeyDown={(event) => {
+      if (event.key !== "Escape") return;
+      if (matchIds) setShowResults(false);
+      else selectAndCenter(null);
+    }}>
+      <div className="memory-map__search" onBlur={event => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setShowResults(false);
+      }}>
         <AiSearchInput
-          className="min-w-0 flex-1 basis-36"
+          onFocus={() => setShowResults(true)}
+          onClick={() => setShowResults(true)}
           placeholder="搜索节点…"
           aria-label="搜索图谱节点"
           value={nodeQuery}
-          onValueChange={setNodeQuery}
+          onValueChange={value => { setNodeQuery(value); setShowResults(true); }}
         />
-        <div className="flex shrink-0 items-center gap-1">
+        {matchIds && (
+          <div className="memory-map__results" aria-label="匹配的节点">
+            <div role="status" className="px-2 py-1 text-xs text-muted-foreground">匹配 {matchIds.size} 个节点</div>
+            {nodes.filter(node => matchIds.has(node.id)).map(node => (
+              <Button key={node.id} size="sm" variant="ghost" className="w-full justify-start" aria-pressed={activeNode?.id === node.id}
+                onClick={() => selectAndCenter(node.id)}>
+                <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: kindColor(node.kind) }} />
+                <span className="truncate">{node.label || node.id}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="memory-map__canvas">
+        <div className="memory-map__zoom">
           <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="缩小"
             disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}>
             <Minus className="size-4" />
@@ -272,24 +302,11 @@ export default function MemoryForceGraph({
             <Plus className="size-4" />
           </Button>
           <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="重置缩放" title="适应视图"
-            onClick={() => { setZoom(1); setPan(ZERO_PAN); }}>
+            onClick={() => { setZoom(1); selectAndCenter(null); }}>
             <Maximize className="size-4" />
           </Button>
         </div>
-      </div>
-      {matchIds ? <div role="status" className="text-xs text-muted-foreground">匹配 {matchIds.size} 个节点</div> : null}
-      {matchIds?.size ? (
-        <div className="flex max-h-28 flex-wrap gap-1.5 overflow-auto" aria-label="匹配的节点">
-          {nodes.filter((node) => matchIds.has(node.id)).map((node) => (
-            <Button key={node.id} size="sm" variant="outline" className="max-w-full" aria-pressed={activeNode?.id === node.id}
-              onClick={() => selectAndCenter(node.id)}><span className="truncate">{node.label || node.id}</span></Button>
-          ))}
-        </div>
-      ) : null}
-      <div className="overflow-hidden rounded-pallas-lg border">
-        <div ref={viewport}
-          className="relative h-[21rem] overflow-hidden bg-pallas-muted/20 sm:h-[min(32rem,60vh)]"
-          style={{ backgroundImage: "radial-gradient(color-mix(in srgb, var(--text) 11%, transparent) 1px, transparent 1px)", backgroundSize: "20px 20px" }}>
+        <div ref={viewport} className="memory-map__viewport">
           <svg viewBox={`0 0 ${width} ${height}`} className={cn("h-full w-full select-none cursor-grab active:cursor-grabbing", zoom > 1 ? "touch-none" : "touch-pan-y")}
             role="group" aria-label="记忆关系图"
             onPointerDown={startPan} onPointerMove={movePan} onPointerUp={endPan}
@@ -303,7 +320,7 @@ export default function MemoryForceGraph({
               return (
                 <line key={edge.id} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="currentColor"
                   className={cn("pointer-events-none", selected ? "text-primary" : "text-foreground")}
-                  opacity={selected ? 0.85 : lit ? 0.22 : 0.05}
+                  opacity={selected ? 0.85 : lit ? 0.16 : 0.04}
                   strokeWidth={selected ? 2 : 1.2} strokeLinecap="round" />
               );
             })}
@@ -319,12 +336,11 @@ export default function MemoryForceGraph({
               return (
                 <g key={node.id} className="group cursor-pointer outline-none"
                   role="button" tabIndex={0} aria-label={`查看节点：${node.label || node.id}`} aria-pressed={focused}
-                  onClick={() => setActive((current) => current === node.id ? null : node.id)}
+                  onClick={() => selectAndCenter(focused ? null : node.id)}
                   onKeyDown={(event) => {
                     if (event.key !== "Enter" && event.key !== " ") return;
                     event.preventDefault();
-                    if (activeNode?.id === node.id) setActive(null);
-                    else selectAndCenter(node.id);
+                    selectAndCenter(focused ? null : node.id);
                   }}>
                   <title>{node.label || node.id} · {memoryNodeKindLabel(node.kind)}</title>
                   <circle cx={p.x} cy={p.y} r={Math.max(r + 5, 16)} fill="transparent" />
@@ -344,7 +360,7 @@ export default function MemoryForceGraph({
             })}
           </svg>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t px-3 py-2 text-xs text-muted-foreground">
+        <div className="memory-map__legend text-xs text-muted-foreground">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2" aria-label="节点图例">
             {LEGEND.map(({ kind, label }) => (
               <span key={kind} className="inline-flex items-center gap-1.5">
@@ -352,11 +368,10 @@ export default function MemoryForceGraph({
               </span>
             ))}
           </div>
-          <span>点击节点查看关联 · 放大后可拖动</span>
         </div>
       </div>
       {activeNode ? (
-        <section className="min-w-0 space-y-3 rounded-pallas-md border px-3 py-3 text-sm" aria-label="节点详情">
+        <section ref={details} tabIndex={-1} className="memory-map__details space-y-3 text-sm" aria-label="节点详情">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0 break-words">
               <div className="flex flex-wrap items-center gap-2">
@@ -367,7 +382,7 @@ export default function MemoryForceGraph({
                 {memoryNodeKindLabel(activeNode.kind)}{activeNode.is_speaker ? " · 发言者" : ""} · {selectedEdges.length} 条关联
               </div>
             </div>
-            <Button type="button" size="sm" variant="ghost" className="shrink-0" aria-label="取消选中" onClick={() => setActive(null)}>
+            <Button type="button" size="sm" variant="ghost" className="shrink-0" aria-label="取消选中" onClick={() => selectAndCenter(null)}>
               <X className="size-4" />
             </Button>
           </div>
@@ -375,7 +390,7 @@ export default function MemoryForceGraph({
           <div className="border-t border-t-[var(--surface-divider)] pt-2">
             <h5 className="text-xs font-medium text-muted-foreground">图中关联 · {selectedEdges.length}</h5>
             {selectedEdges.length ? (
-              <ul className="mt-1 max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto">
+              <ul className="mt-1 divide-y divide-[var(--surface-divider)]">
                 {selectedEdges.map((edge) => {
                   const other = edge.source === activeNode.id ? edge.target : edge.source;
                   return (

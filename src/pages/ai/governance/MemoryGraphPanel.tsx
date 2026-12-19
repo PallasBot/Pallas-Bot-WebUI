@@ -1,11 +1,13 @@
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Expand, Shrink, Settings2 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { useQuery } from "@tanstack/react-query";
 import { fetchMemoryGraph } from "@/api/memoryGraphApi";
 import MemoryForceGraph from "@/components/ai/MemoryForceGraph";
 import StateBlock from "@/components/StateBlock";
-import { Card, CardContent, CardHeader, CardDescription, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import "./MemoryGraphPanel.css";
 
 /** Mounted only when inspecting the graph; query scope belongs to this panel. */
 export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName, settingsHref }: {
@@ -15,6 +17,23 @@ export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName
   graphScopeName: string;
   settingsHref: string;
 }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const sync = () => setFullscreen(document.fullscreenElement === panel.current);
+    document.addEventListener("fullscreenchange", sync);
+    return () => document.removeEventListener("fullscreenchange", sync);
+  }, []);
+  async function toggleFullscreen() {
+    setFailed(false);
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await panel.current?.requestFullscreen();
+    } catch {
+      setFailed(true);
+    }
+  }
   const graphQ = useQuery({
     queryKey: ["memory-graph", bot || null, group],
     queryFn: () => fetchMemoryGraph({ botId: bot, groupId: group }),
@@ -25,30 +44,26 @@ export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName
     const ids = new Set(graphNodes?.map((node) => node.id));
     return graphEdges?.filter((link) => ids.has(link.source) && ids.has(link.target)) ?? [];
   }, [graphNodes, graphEdges]);
+  const data = graphQ.data;
   return (
-          <Card>
-            <CardHeader>
-              <div className="flex min-w-0 items-center justify-between gap-2">
-              <CardTitle className="text-base">图谱视图</CardTitle>
-              <Button asChild variant="outline" size="sm" className="shrink-0">
-                <Link to={settingsHref}>图谱设置</Link>
-              </Button>
-              </div>
-              <CardDescription>
-                {graphQ.data
-                  ? `${graphScopeName} · ${graphQ.data.nodes.length} 个节点${graphQ.data.total_nodes > graphQ.data.nodes.length ? ` / 共 ${graphQ.data.total_nodes}` : ""} · ${graphLinksOnScreen.length} 条连线${graphQ.data.total_edges > graphLinksOnScreen.length ? ` / 共 ${graphQ.data.total_edges}` : ""}`
-                  : scopeName}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <StateBlock loading={graphQ.isLoading} error={graphQ.error}>
-                <MemoryForceGraph
-                  key={`${bot}:${group ?? "all"}`}
-                  nodes={graphQ.data?.nodes ?? []}
-                  edges={graphLinksOnScreen}
-                />
-              </StateBlock>
-            </CardContent>
-          </Card>
+    <Card ref={panel} className="memory-map">
+      <div className="memory-map__actions">
+        <Button asChild variant="outline" size="sm">
+          <Link to={settingsHref} aria-label="图谱设置"><Settings2 className="size-4" /><span>图谱设置</span></Link>
+        </Button>
+        {document.fullscreenEnabled && (
+          <Button variant="outline" size="sm" aria-label={fullscreen ? "退出全屏" : "全屏"} onClick={toggleFullscreen}>
+            {fullscreen ? <Shrink className="size-4" /> : <Expand className="size-4" />}
+          </Button>
+        )}
+      </div>
+      <StateBlock loading={graphQ.isLoading} error={graphQ.error}>
+        <MemoryForceGraph key={`${bot}:${group ?? "all"}`} nodes={graphNodes ?? []} edges={graphLinksOnScreen} />
+      </StateBlock>
+      <footer className="border-t px-3 py-2 text-xs text-muted-foreground">
+        {data ? `${graphScopeName} · ${data.nodes.length} 个节点${data.total_nodes > data.nodes.length ? ` / 共 ${data.total_nodes}` : ""} · ${graphLinksOnScreen.length} 条连线${data.total_edges > graphLinksOnScreen.length ? ` / 共 ${data.total_edges}` : ""}` : scopeName}
+        {failed && <span role="alert"> · 浏览器未允许全屏</span>}
+      </footer>
+    </Card>
   );
 }

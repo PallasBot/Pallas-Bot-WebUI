@@ -90,10 +90,10 @@ export default function MemoryRecordReader({
             ) : (
               <>
                 <div className="ai-memory-workbench__dialog-body min-h-0 space-y-2">
-                  <p className="ai-growth-primary-text whitespace-pre-wrap break-words text-sm leading-relaxed">
+                  <p className="ai-growth-primary-text whitespace-pre-wrap break-words text-base leading-7">
                     {openRecord.content || "这条记录没有附加说明"}
                   </p>
-                  {openRecord.keywords ? <p className="break-words text-xs text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
+                  {openRecord.keywords ? <p className="break-words border-t pt-3 text-xs leading-relaxed text-muted-foreground">关键词：{openRecord.keywords}</p> : null}
                 </div>
                 {openRecord.editableEpisodeId ? <DialogFooter className="ai-memory-workbench__dialog-footer">
                   <Button ref={editAction} type="button" size="sm" variant="outline" icon={Pencil}

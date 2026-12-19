@@ -312,9 +312,17 @@ describe("GovernanceMemoryTab", () => {
     expect(settings.getAttribute("href")).toContain("bot=10001&group=20002&scene=group_chat#graph");
     expect(settings.closest(".ui-surface-card")).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "图谱设置" })).toBeNull();
+    fetchMemoryGraphCategories.mockResolvedValueOnce({ items: [
+      { id: "1", name: "兴趣", summary: "音乐", layer: 1 },
+      { id: "2", name: "地点", layer: 2 },
+    ], total: 2 });
     await user.click(within(nav).getByRole("link", { name: "分类" }));
     const categories = await screen.findByRole("region", { name: "图谱分类" });
     expect(within(categories).getByRole("link", { name: "图谱设置" }).closest(".ui-surface-card")).toBeTruthy();
+    await within(categories).findByText("地点");
+    await user.type(within(categories).getByRole("searchbox", { name: "筛选已加载分类" }), "音乐");
+    expect(within(categories).queryByText("地点")).toBeNull();
+    expect(within(categories).getByText("兴趣")).not.toBeNull();
   });
 
   it("returns to the previous maintenance tab after one panel change", async () => {
@@ -370,6 +378,11 @@ describe("GovernanceMemoryTab", () => {
     await user.click(await screen.findByRole("combobox", { name: "记录类型" }));
     await user.click(await screen.findByRole("option", { name: "关系" }));
     expect(await screen.findByText("老周喜欢奶茶")).not.toBeNull();
+    const toolbar = screen.getByRole("search", { name: "记忆查询" });
+    await user.click(within(toolbar).getByRole("button", { name: "新建关系" }));
+    expect(screen.getByRole("textbox", { name: "关系说明" })).toBeTruthy();
+    await user.click(within(toolbar).getByRole("button", { name: "收起" }));
+    expect(screen.queryByRole("textbox", { name: "关系说明" })).toBeNull();
     await user.type(screen.getByRole("searchbox", { name: "筛选已加载关系" }), "奶茶");
     expect(screen.queryByText("老周周末有空")).toBeNull();
     expectMemoryPage("记忆查询");
@@ -509,7 +522,7 @@ describe("GovernanceMemoryTab", () => {
     expect(await screen.findByText("老周")).not.toBeNull();
     expectMemoryPage("记忆查询");
     expect(screen.queryByRole("navigation", { name: "维护工具" })).toBeNull();
-    await user.click(screen.getByText("新建实体"));
+    await user.click(within(screen.getByRole("search", { name: "记忆查询" })).getByRole("button", { name: "新建实体" }));
     await user.type(screen.getByPlaceholderText("实体名称"), "奶茶店");
     await user.click(screen.getByRole("button", { name: "添加" }));
     await waitFor(() =>

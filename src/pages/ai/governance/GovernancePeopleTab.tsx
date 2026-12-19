@@ -373,7 +373,7 @@ function PeopleForScope() {
             emptyText={profileSearch.trim() ? "没有匹配的档案" : "还没有稳定偏好或关系备注"}
           >
             <p className="mb-2 text-xs text-muted-foreground" role="status">共 {profiles.length} 位，显示 {visibleProfiles.length} 位</p>
-            <ul className="max-h-[min(32rem,65vh)] space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+            <ul className="ai-memory-profiles">
               {visibleProfiles.map((profile) => {
                 const id = Number(profile.note?.id ?? 0);
                 const affinity = Number(profile.note?.affinity ?? 0);
@@ -383,10 +383,10 @@ function PeopleForScope() {
                 return (
                   <li
                     key={String(profile.userId)}
-                    className="rounded-pallas-md border px-2.5 py-2 text-sm leading-snug"
+                    className="min-w-0 space-y-3 rounded-pallas-md border p-4 text-sm leading-relaxed"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="min-w-0 break-words font-medium">
+                      <span className="min-w-0 break-words font-semibold">
                         {displayName ? `${displayName}（QQ ${profile.userId}）` : `QQ ${profile.userId}`}
                       </span>
                       {profile.note != null && Number.isFinite(id) && id > 0 ? (
@@ -468,8 +468,8 @@ function PeopleForScope() {
                             </Button>
                           </div>
                         ) : profile.note.content ? (
-                          <div className="space-y-0.5">
-                            <p className="text-muted-foreground">{String(profile.note.content)}</p>
+                          <div className="space-y-1">
+                            <p className="whitespace-pre-wrap break-words">{String(profile.note.content)}</p>
                             <p className="text-[11px] text-muted-foreground">来源：{noteSourceLabel(profile.note.source)}</p>
                           </div>
                         ) : (
@@ -538,7 +538,7 @@ function PeopleForScope() {
                     ) : null}
                     {profile.facts.length ? (
                       <div className="mt-2 space-y-1 border-t border-t-[var(--surface-divider)] pt-1.5">
-                        <div className="text-xs font-medium text-muted-foreground">稳定偏好</div>
+                        <div className="text-xs font-medium text-muted-foreground">稳定偏好 · {profile.facts.length}</div>
                         <ul className="space-y-1">
                           {profile.facts.map((fact, index) => (
                             <li key={String(fact.fact_id || `${profile.userId}-${index}`)} className="flex min-w-0 items-start justify-between gap-2 text-sm leading-snug">

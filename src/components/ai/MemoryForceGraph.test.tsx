@@ -40,10 +40,13 @@ describe("MemoryForceGraph", () => {
     await user.type(screen.getByRole("searchbox", { name: "搜索图谱节点" }), "群友");
     expect(screen.getByRole("status").textContent).toBe("匹配 1 个节点");
     await user.click(within(screen.getByLabelText("匹配的节点")).getByRole("button", { name: "老周" }));
+    expect(screen.queryByLabelText("匹配的节点")).toBeNull();
     expect(screen.getByRole("button", { name: "查看节点：老周" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("region", { name: "节点详情" }).textContent).toContain("发言者");
     await user.click(screen.getByRole("button", { name: "清除搜索" }));
     expect(screen.queryByRole("status")).toBeNull();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("region", { name: "节点详情" })).toBeNull();
   });
 
   it("keeps the zoom reset available and does not scale label typography", async () => {

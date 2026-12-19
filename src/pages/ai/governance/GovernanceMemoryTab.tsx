@@ -152,10 +152,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const [episodeQuery, setEpisodeQuery] = useState("");
   const [source, setSource] = useState("");
   const [entityQuery, setEntityQuery] = useState("");
+  const [speakersOnly, setSpeakersOnly] = useState(false);
   const [edgeQuery, setEdgeQuery] = useState("");
+  const [categoryQuery, setCategoryQuery] = useState("");
   const episodeFilter = useDeferredValue(episodeQuery.trim());
   const entityFilter = useDeferredValue(entityQuery.trim());
   const [recordType, setRecordType] = useState<"all" | "episodes">("episodes");
+  const recordsOpen = tab === "episodes" || tab === "entities" || tab === "edges";
+  const selectedType = tab === "entities" || tab === "edges" ? tab : recordType;
   function selectRecordType(value: MemoryRecordType) {
     if (value === "entities" || value === "edges") {
       setTab(value);
@@ -214,7 +218,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
 
   const statsQ = useQuery({
     queryKey: ["memory-graph-stats", bot || null, group],
-    enabled: tab === "episodes" || tab === "overview" || tab === "categories",
+    enabled: recordsOpen || tab === "overview" || tab === "categories",
     queryFn: () => fetchMemoryGraphStats({ botId: bot, groupId: group }),
   });
   const episodesQ = useQuery({
@@ -596,6 +600,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
 
 
   const entities = entitiesQ.data?.items ?? [];
+  const visibleEntities = speakersOnly ? entities.filter(entity => entity.is_speaker) : entities;
   const edges = edgesQ.data?.items ?? [];
   const edgeKeyword = edgeQuery.trim().toLocaleLowerCase();
   const filteredEdges = edgeKeyword ? edges.filter((edge) => {
@@ -606,7 +611,10 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   }) : edges;
   const episodes = episodesQ.data?.items ?? [];
   const categories = categoriesQ.data?.items ?? [];
-  const categoriesByLayer = groupCategoriesByLayer(categories);
+  const categoryKeyword = categoryQuery.trim().toLocaleLowerCase();
+  const categoriesByLayer = groupCategoriesByLayer(categoryKeyword ? categories.filter(category =>
+    [category.name, category.summary].some(value => value?.toLocaleLowerCase().includes(categoryKeyword))
+  ) : categories);
   const trash = trashQ.data;
   const matchingSearch = searchHits?.query === episodeQuery.trim() ? searchHits : null;
   const searchResultCount = matchingSearch
@@ -615,6 +623,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const scopeName = group == null ? "全部群聊及全局记忆" : `群 ${group}`;
   const graphSettingsHref = memorySettingsLink(location.search, "graph");
   const graphScopeName = group == null ? "全局图谱（不含各群图谱）" : `群 ${group}`;
+  const queryScope = tab === "entities" || tab === "edges" ? graphScopeName : scopeName;
+  const resultQuery = tab === "entities" ? entitiesQ : tab === "edges" ? edgesQ : episodesQ;
+  const countLabel = tab === "entities" ? `显示 ${visibleEntities.length} 条 · 单次最多 80 条`
+    : tab === "edges" ? `显示 ${filteredEdges.length} 条 · 单次最多 100 条`
+    : `显示 ${episodes.length} 条 · 单次最多 50 条`;
 
   async function rebuildCategories() {
     if (await confirm({
@@ -631,7 +644,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   }
 
   return (
-    <div className="min-w-0 space-y-3">
+    <div className={activePanel === "graph" ? "memory-map-layout" : "min-w-0 space-y-3"}>
       {panels ? (
         <div className={`ai-memory-panel-heading console-control-row console-control-row--compact${maintenanceSection ? " ai-memory-panel-heading--maintenance" : ""}`}>
 
@@ -648,7 +661,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           ) : null}
         </div>
       ) : null}
-      <div className="min-w-0">
+      <div className={activePanel === "graph" ? "contents" : "min-w-0"}>
         <MemoryPanelContent active={activePanel} value="overview" aria-label="索引与抽取" className="space-y-3">
           <Card className="shadow-none">
             <CardHeader>
@@ -803,75 +816,39 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </Card>
         </MemoryPanelContent>
 
-        <MemoryPanelContent active={activePanel} value="graph" aria-label="图谱视图">
+        <MemoryPanelContent active={activePanel} value="graph" aria-label="图谱视图" className="memory-map-panel">
           <MemoryGraphPanel bot={bot} group={group} scopeName={scopeName} graphScopeName={graphScopeName} settingsHref={graphSettingsHref} />
         </MemoryPanelContent>
 
-        <MemoryPanelContent active={activePanel} value="episodes" role="region" aria-label="记忆查询" tabIndex={-1} className="ai-memory-workbench">
+        {recordsOpen && <section data-state="active" aria-label="记忆查询" tabIndex={-1} className="ai-memory-workbench">
           <Card className="min-w-0 overflow-hidden shadow-none">
-            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 border-b border-b-[var(--surface-divider)] p-4 sm:p-5">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <CardTitle className="text-base">记忆条目</CardTitle>
-                  {group == null ? <span className="text-xs text-muted-foreground">全部范围</span> : null}
-                </div>
-                <CardDescription className="mt-1">
-                  查看、筛选、修正或冻结记忆条目
-                </CardDescription>
-              </div>
-              <Button
-                type="button"
-                size="sm"
-                icon={Plus}
-                aria-expanded={composeOpen}
-                aria-controls="memory-episode-compose"
-                onClick={() => setComposeOpen(!composeOpen)}
-              >
-                {composeOpen ? "收起" : "写入记忆"}
-              </Button>
-            </CardHeader>
-            <div id="memory-episode-compose" hidden={!composeOpen} className="space-y-2 border-b border-b-[var(--surface-divider)] p-4 sm:p-5">
-              <Label htmlFor="memory-episode-draft">记忆内容</Label>
-              <p className="text-xs text-muted-foreground">写入范围：{scopeName}</p>
-              <Textarea
-                id="memory-episode-draft"
-                value={draft}
-                onChange={(e) => setDraft(e.target.value)}
-                placeholder="记录一条长期记忆…"
-                rows={3}
-              />
-              <Button
-                type="button"
-                size="sm"
-                icon={Save}
-                disabled={!draft.trim() || createEpisodeM.isPending}
-                onClick={() => createEpisodeM.mutate({ botId: bot, groupId: group, content: draft.trim() })}
-              >
-                保存
-              </Button>
-            </div>
+            <h3 className="sr-only">{tab === "entities" ? "实体" : tab === "edges" ? "关系" : "记忆条目"}</h3>
             <form
-              className="flex flex-wrap items-center gap-2 border-b border-b-[var(--surface-divider)] px-4 py-3 sm:px-5"
+              className="ai-memory-query grid items-center gap-2 border-b border-b-[var(--surface-divider)] px-4 py-3 sm:px-5"
               aria-label="记忆查询"
               role="search"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (recordType !== "episodes" && episodeQuery.trim() && !searchM.isPending) {
+                if (selectedType === "all" && episodeQuery.trim() && !searchM.isPending) {
                   searchM.mutate({ botId: bot, groupId: group, query: episodeQuery.trim() });
                 }
               }}
             >
-              <MemorySearchField
+              {tab === "entities" ? (
+                <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
+              ) : tab === "edges" ? (
+                <MemorySearchField label="筛选已加载关系" query={edgeQuery} onChange={setEdgeQuery} />
+              ) : <MemorySearchField
                 label={recordType === "episodes" ? "筛选记忆条目" : "跨类型搜索关键词"}
                 query={episodeQuery}
                 onChange={(query) => {
                   setEpisodeQuery(query);
                   if (searchM.isError) searchM.reset();
                 }}
-              />
-              <MemoryRecordSelect value={recordType} onChange={selectRecordType} />
-              {recordType === "episodes" && (
-                <div className="w-full min-w-0 sm:w-44">
+              />}
+              <MemoryRecordSelect value={selectedType} onChange={selectRecordType} />
+              {selectedType === "episodes" && (
+                <div className="min-w-0">
                   <Select
                     value={source || "all"}
                     onValueChange={(value) => setSource(value === "all" ? "" : value)}
@@ -889,22 +866,93 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   </Select>
                 </div>
               )}
-              {recordType !== "episodes" ? (
+              {selectedType === "entities" && (
+                <div className="flex items-center gap-2">
+                  <Switch id="speaker-entities" checked={speakersOnly} onCheckedChange={setSpeakersOnly} />
+                  <Label htmlFor="speaker-entities" className="text-xs font-normal">仅发言者</Label>
+                </div>
+              )}
+              {selectedType === "edges" && (
+                <div className="flex items-center gap-2">
+                  <Switch id="include-invalid-edges" checked={includeInvalidEdges} onCheckedChange={setIncludeInvalidEdges} />
+                  <Label htmlFor="include-invalid-edges" className="text-xs font-normal">显示失效关系</Label>
+                </div>
+              )}
+              {selectedType === "all" ? (
                 <Button type="submit" size="sm" icon={Search} disabled={!episodeQuery.trim() || searchM.isPending}>
                   查询
                 </Button>
               ) : null}
+              <Button
+                type="button"
+                icon={Plus}
+                aria-expanded={composeOpen}
+                aria-controls="memory-record-compose"
+                onClick={() => setComposeOpen(!composeOpen)}
+              >
+                {composeOpen ? "收起" : tab === "entities" ? "新建实体" : tab === "edges" ? "新建关系" : "写入记忆"}
+              </Button>
             </form>
+            <div id="memory-record-compose" hidden={!composeOpen} className="space-y-2 border-b border-b-[var(--surface-divider)] p-4 sm:p-5">
+              <p className="text-xs text-muted-foreground">写入范围：{queryScope}</p>
+              {tab === "entities" ? (
+                <div className="flex flex-wrap gap-2">
+                  <Input className="min-w-[10rem] flex-1" aria-label="实体名称" placeholder="实体名称"
+                    value={entityName} onChange={(e) => setEntityName(e.target.value)} />
+                  <Button size="sm" icon={Plus} disabled={!entityName.trim() || entityM.isPending}
+                    onClick={() => entityM.mutate({ botId: bot, groupId: group, name: entityName.trim() })}>
+                    添加
+                  </Button>
+                </div>
+              ) : tab === "edges" ? (
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input aria-label="起点实体 ID" placeholder="起点实体 ID" value={edgeSource}
+                      onChange={(e) => setEdgeSource(e.target.value)} />
+                    <Input aria-label="终点实体 ID" placeholder="终点实体 ID" value={edgeTarget}
+                      onChange={(e) => setEdgeTarget(e.target.value)} />
+                  </div>
+                  <Input aria-label="关系说明" placeholder="关系说明" value={edgeFact}
+                    onChange={(e) => setEdgeFact(e.target.value)} />
+                  <Button size="sm" icon={GitBranchPlus}
+                    disabled={!edgeFact.trim() || !edgeSource.trim() || !edgeTarget.trim() || edgeM.isPending}
+                    onClick={() => edgeM.mutate({
+                      botId: bot, groupId: group, fact: edgeFact.trim(),
+                      sourceEntityId: edgeSource.trim(), targetEntityId: edgeTarget.trim(),
+                    })}>
+                    添加关系
+                  </Button>
+                </div>
+              ) : <>
+              <Label htmlFor="memory-episode-draft">记忆内容</Label>
+              <Textarea
+                id="memory-episode-draft"
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="记录一条长期记忆…"
+                rows={3}
+              />
+              <Button
+                type="button"
+                size="sm"
+                icon={Save}
+                disabled={!draft.trim() || createEpisodeM.isPending}
+                onClick={() => createEpisodeM.mutate({ botId: bot, groupId: group, content: draft.trim() })}
+              >
+                保存
+              </Button>
+              </>}
+            </div>
             <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-b-[var(--surface-divider)] bg-pallas-muted/20 px-4 py-2 text-xs text-muted-foreground sm:px-5">
-              <span className="font-medium text-foreground">查询结果</span>
+              <span className="font-medium text-foreground">查询结果{group == null ? ` · ${queryScope}` : ""}</span>
               <span role="status">
-                {recordType === "episodes"
-                  ? episodesQ.isFetching ? "正在读取…" : episodesQ.isError ? "暂时无法读取" : `显示 ${episodes.length} 条 · 单次最多 50 条`
+                {selectedType !== "all"
+                  ? resultQuery.isFetching ? "正在读取…" : resultQuery.isError ? "暂时无法读取" : countLabel
                   : searchM.isPending ? "正在搜索…" : matchingSearch ? "显示 " + searchResultCount + " 条" : "输入关键词后查询"}
               </span>
             </div>
             <CardContent className="p-0">
-              {recordType !== "episodes" ? (
+              {selectedType === "all" ? (
                 <StateBlock loading={searchM.isPending} error={searchM.error}>
                   {matchingSearch ? (
                     <div className="space-y-3 p-4 text-sm sm:p-5">
@@ -946,20 +994,20 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="p-6 text-center text-sm text-muted-foreground">输入关键词后，按记录类型查询当前作用域</p>
                   )}
                 </StateBlock>
-              ) : (
+              ) : selectedType === "episodes" ? (
                 <StateBlock loading={episodesQ.isLoading} error={episodesQ.error}>
                   {episodes.length ? (
                     <ul aria-label="记忆条目" className="divide-y divide-[var(--surface-divider)]">
                       {episodes.map((item) => (
-                        <li key={item.id} className="flex items-start gap-2 px-4 py-3 sm:gap-3 sm:px-5">
-                          <button type="button" className="ai-memory-workbench__record console-route-link min-w-0 flex-1 space-y-1 p-1 text-left"
+                        <li key={item.id} className="flex items-center gap-2 px-4 py-2.5 hover:bg-muted/40 focus-within:bg-muted/40 sm:gap-3 sm:px-5">
+                          <button type="button" className="ai-memory-workbench__record min-w-0 flex-1 space-y-1 text-left"
                             aria-label={`查看记忆条目 ${item.id}`}
                             onClick={({ currentTarget }) => readRecord(episodeRecord(item), currentTarget)}>
                             <span className="ai-growth-primary-text line-clamp-2 break-words text-sm font-medium leading-relaxed">{item.content}</span>
-                            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-                              <span className="break-words">{memorySourceLabel(item.source)}</span>
-                              {item.group_id && item.group_id !== group ? <span>群 {item.group_id}</span> : null}
-                              <span title={formatTs(item.updated_at ?? item.created_at)}>{relativeTimeAgo(item.updated_at ?? item.created_at)}</span>
+                            <span className="block break-words text-xs text-muted-foreground">
+                              {memorySourceLabel(item.source)}
+                              {item.group_id && item.group_id !== group ? ` · 群 ${item.group_id}` : null}
+                              {" · "}<span title={formatTs(item.updated_at ?? item.created_at)}>{relativeTimeAgo(item.updated_at ?? item.created_at)}</span>
                             </span>
                           </button>
                           <DropdownMenu>
@@ -1028,60 +1076,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </p>
                   )}
                 </StateBlock>
-              )}
-            </CardContent>
-          </Card>
-          <aside aria-label="记忆范围概况">
-            <MemoryScopeSummary scopeName={scopeName} stats={statsQ.data} error={statsQ.isError} />
-          </aside>
-        </MemoryPanelContent>
-
-        {activePanel === "episodes" && group ? (
-          <div className="mt-3">
-            <ObservationReview key={`${bot}:${group}`} bot={bot} group={group} />
-          </div>
-        ) : null}
-
-        <MemoryPanelContent active={activePanel} value="entities" aria-label="实体列表" className="space-y-3">
-          <MemoryDisclosure label="新建实体" description="新增图谱节点">
-              <div className="flex flex-wrap gap-2">
-              <Input
-                className="min-w-[10rem] flex-1"
-                aria-label="实体名称"
-                placeholder="实体名称"
-                value={entityName}
-                onChange={(e) => setEntityName(e.target.value)}
-              />
-              <Button
-                size="sm"
-                icon={Plus}
-                disabled={!entityName.trim() || entityM.isPending}
-                onClick={() =>
-                  entityM.mutate({
-                    botId: bot,
-                    groupId: group,
-                    name: entityName.trim(),
-                  })
-                }
-              >
-                添加
-              </Button>
-              </div>
-          </MemoryDisclosure>
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">实体</CardTitle>
-              <CardDescription>按名称或摘要筛选</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
-                <MemoryRecordSelect value="entities" onChange={selectRecordType} />
-              </div>
+              ) : selectedType === "entities" ? (
               <StateBlock loading={entitiesQ.isLoading} error={entitiesQ.error}>
-                <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] empty:hidden">
-                  {entities.map((ent) => (
-                    <div key={ent.id} className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm">
+                <div aria-label="实体列表" role="region" className="divide-y divide-[var(--surface-divider)] empty:hidden">
+                  {visibleEntities.map((ent) => (
+                    <div key={ent.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-5">
                       <div className="min-w-0 flex-1 break-words">
                         <div className="font-medium">{ent.name}</div>
                         <div className="text-xs text-muted-foreground">
@@ -1114,85 +1113,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </div>
                   ))}
                 </div>
-                {!entities.length ? (
-                  <p className="text-sm text-muted-foreground">暂无实体</p>
+                {!visibleEntities.length ? (
+                  <p className="p-6 text-center text-sm text-muted-foreground">{speakersOnly || entityFilter ? "没有匹配的实体" : "暂无实体"}</p>
                 ) : null}
               </StateBlock>
-            </CardContent>
-          </Card>
-        </MemoryPanelContent>
-
-        <MemoryPanelContent active={activePanel} value="edges" aria-label="关系列表" className="space-y-3">
-          <MemoryDisclosure label="新建关系" description="填写两个实体 ID 及关系">
-              <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  aria-label="起点实体 ID"
-                placeholder="起点实体 ID"
-                  value={edgeSource}
-                  onChange={(e) => setEdgeSource(e.target.value)}
-                />
-                <Input
-                  aria-label="终点实体 ID"
-                placeholder="终点实体 ID"
-                  value={edgeTarget}
-                  onChange={(e) => setEdgeTarget(e.target.value)}
-                />
-              </div>
-              <Input
-                aria-label="关系说明"
-                placeholder="关系说明"
-                value={edgeFact}
-                onChange={(e) => setEdgeFact(e.target.value)}
-              />
-              <Button
-                size="sm"
-                icon={GitBranchPlus}
-                disabled={
-                  !edgeFact.trim() ||
-                  !edgeSource.trim() ||
-                  !edgeTarget.trim() ||
-                  edgeM.isPending
-                }
-                onClick={() =>
-                  edgeM.mutate({
-                    botId: bot,
-                    groupId: group,
-                    fact: edgeFact.trim(),
-                    sourceEntityId: edgeSource.trim(),
-                    targetEntityId: edgeTarget.trim(),
-                  })
-                }
-              >
-                添加关系
-              </Button>
-              </div>
-          </MemoryDisclosure>
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
-              <div>
-                <CardTitle className="text-base">关系</CardTitle>
-                <CardDescription>最近加载的关系（最多 100 条）</CardDescription>
-              </div>
-              <div className="flex items-center gap-2">
-                <Switch
-                  id="include-invalid-edges"
-                  checked={includeInvalidEdges}
-                  onCheckedChange={setIncludeInvalidEdges}
-                />
-                <Label htmlFor="include-invalid-edges" className="text-xs font-normal">
-                  显示失效关系
-                </Label>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <div className="mb-3 flex flex-wrap items-center gap-2">
-                <MemorySearchField label="筛选已加载关系" query={edgeQuery} onChange={setEdgeQuery} />
-                <MemoryRecordSelect value="edges" onChange={selectRecordType} />
-              </div>
+              ) : (
               <StateBlock loading={edgesQ.isLoading} error={edgesQ.error}
                 empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "没有匹配的关系" : "暂无关系记录"}>
-                <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] empty:hidden">
+                <div aria-label="关系列表" role="region" className="divide-y divide-[var(--surface-divider)] empty:hidden">
                   {filteredEdges.map((edge) => {
                     const src = entities.find((e) => e.id === edge.source_entity_id)?.name;
                     const tgt = entities.find((e) => e.id === edge.target_entity_id)?.name;
@@ -1200,7 +1128,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     return (
                       <div
                         key={edge.id}
-                        className="flex min-w-0 flex-wrap items-start justify-between gap-2 px-3 py-2 text-sm"
+                        className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-5"
                       >
                         <div className="min-w-0 flex-1 break-words">
                           <div className="text-xs text-muted-foreground">
@@ -1240,28 +1168,23 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                   })}
                 </div>
               </StateBlock>
+              )}
             </CardContent>
           </Card>
-        </MemoryPanelContent>
+          <aside aria-label="记忆范围概况">
+            <MemoryScopeSummary scopeName={scopeName} stats={statsQ.data} error={statsQ.isError} />
+          </aside>
+        </section>}
+
+        {activePanel === "episodes" && group ? (
+          <div className="mt-3">
+            <ObservationReview key={`${bot}:${group}`} bot={bot} group={group} />
+          </div>
+        ) : null}
 
         <MemoryPanelContent active={activePanel} value="categories" aria-label="图谱分类" className="space-y-3">
-          <Card>
-            <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
-              <div>
-                <CardTitle className="text-base">新建分类</CardTitle>
-                <CardDescription>层级 1 到 16</CardDescription>
-              </div>
-              <Button
-                size="sm"
-                variant="outline"
-                icon={Layers}
-                disabled={hierRebuildM.isPending}
-                onClick={() => void rebuildCategories()}
-              >
-                重建分层
-              </Button>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-2">
+          <MemoryDisclosure label="新建分类" description="层级 1 到 16">
+            <div className="flex flex-wrap gap-2">
               <Input
                 className="min-w-[10rem] flex-1"
                 aria-label="分类名称"
@@ -1294,17 +1217,24 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               >
                 添加
               </Button>
-            </CardContent>
-          </Card>
+            </div>
+          </MemoryDisclosure>
           <Card>
             <CardHeader>
               <div className="flex min-w-0 items-center justify-between gap-2">
                 <CardTitle className="text-base">分类</CardTitle>
                 <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={graphSettingsHref}>图谱设置</Link></Button>
               </div>
-              <CardDescription>分类层级与成员数量</CardDescription>
+              <CardDescription>按名称或摘要筛选已加载的分类，最多 200 条</CardDescription>
             </CardHeader>
             <CardContent>
+              <div className="ai-memory-filters">
+                <MemorySearchField label="筛选已加载分类" query={categoryQuery} onChange={setCategoryQuery} />
+                <Button size="sm" variant="outline" icon={Layers} disabled={hierRebuildM.isPending}
+                  onClick={() => void rebuildCategories()}>
+                  重建分层
+                </Button>
+              </div>
               <StateBlock loading={categoriesQ.isLoading} error={categoriesQ.error}>
                 <div className="space-y-4">
                   {categoriesByLayer.map(({ layer, items }) => (
@@ -1352,8 +1282,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       </div>
                     </div>
                   ))}
-                  {!categories.length ? (
-                    <p className="text-sm text-muted-foreground">暂无分类信息</p>
+                  {!categoriesByLayer.length ? (
+                    <p className="text-sm text-muted-foreground">{categoryKeyword ? "没有匹配的分类" : "暂无分类信息"}</p>
                   ) : null}
                 </div>
               </StateBlock>
@@ -1582,7 +1512,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 </div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="ai-memory-danger" role="region" aria-label="批量清理">
+            <h3 className="px-5 pt-4 text-sm font-semibold text-destructive">批量清理</h3>
             <CardHeader>
               <CardTitle className="text-base">清理当前图谱</CardTitle>
               <CardDescription>仅清理图谱，保留记忆条目</CardDescription>
@@ -1604,9 +1535,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 清空当前图谱
               </Button>
             </CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
+            <CardHeader className="border-t">
               <CardTitle className="text-base">清空记忆条目</CardTitle>
               <CardDescription>
                 {group == null ? "删除当前机器人的全部记忆条目，包括每个群和全局；此操作不会清空图谱" : `仅删除群 ${group} 的记忆条目，不会清空图谱`}
