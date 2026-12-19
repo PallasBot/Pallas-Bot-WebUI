@@ -48,6 +48,7 @@ import GitMirrorDialog from "@/components/GitMirrorDialog";
 import PageMasthead from "@/components/PageMasthead";
 import SegTabs from "@/components/SegTabs";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
+import ChangelogTimeline from "@/components/ChangelogTimeline";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import ConsoleSwitch from "@/components/ConsoleSwitch";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
@@ -415,10 +416,6 @@ export default function UpdatePage() {
   const botCurrentDisplay = pallasBotVersionLabel(undefined, bot);
   const webReleaseNotesHtml = useMemo(() => releaseNotesToSafeHtml(web?.release_notes), [web?.release_notes]);
   const botReleaseNotesHtml = useMemo(() => releaseNotesToSafeHtml(bot?.release_notes), [bot?.release_notes]);
-  const changelogNotesHtml = useMemo(
-    () => releaseNotesToSafeHtml(changelog?.markdown),
-    [changelog?.markdown],
-  );
   const webReleaseNotesSummary = releaseNotesFoldSummary(web?.current_tag, web?.latest_tag, web?.has_update);
   const botReleaseNotesSummary = releaseNotesFoldSummary(bot?.current_tag, bot?.latest_tag, bot?.has_update);
 
@@ -1771,10 +1768,7 @@ export default function UpdatePage() {
             ) : changelog?.error ? (
               <p className="alert alert--err">{changelog.error}</p>
             ) : (changelog?.markdown || "").trim() ? (
-              <ReadmeMarkdown
-                html={changelogNotesHtml}
-                className="update-page__release-notes-body update-page__release-notes-body--md update-page__release-notes-body--dialog"
-              />
+              <ChangelogTimeline markdown={changelog?.markdown ?? ""} />
             ) : (
               <p className="muted">
                 暂无更新日志正文

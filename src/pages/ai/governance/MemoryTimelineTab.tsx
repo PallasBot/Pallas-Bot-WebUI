@@ -7,6 +7,7 @@ import AiSearchInput from "@/components/ai/AiSearchInput";
 import { formatTs, relativeTimeAgo } from "./memoryRecordPresentation";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
+import "@/styles/event-timeline.css";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -136,7 +137,7 @@ export default function MemoryTimelineTab() {
           {legacyLimited && <p className="text-xs text-muted-foreground">旧版 Bot 仅在返回的最近记录中筛选变更</p>}
           <StateBlock loading={list.isLoading} error={list.error} empty={!items.length}
             emptyText={changesOnly ? "没有匹配的变更记录；可切换查看状态快照" : "暂无记忆记录"}>
-            <ul className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
+            <ul className="ai-memory-timeline event-timeline">
               {items.map((item) => (
                 <TimelineItem
                   key={item.id}
@@ -158,7 +159,7 @@ function TimelineItem({ item, showSource, open, onToggle }: { item: MemoryTimeli
   const metadata = item.metadata || {};
   const evidence = Array.isArray(metadata.evidence) ? metadata.evidence : [];
   return (
-    <li className="min-w-0 px-3 py-2.5 text-sm">
+    <li data-action={item.action} className="min-w-0 text-sm">
       <Button
         type="button"
         variant="ghost"
@@ -170,10 +171,10 @@ function TimelineItem({ item, showSource, open, onToggle }: { item: MemoryTimeli
         <span className="min-w-0 flex-1 space-y-1">
           <span className="flex flex-wrap items-center gap-1.5">
             <Badge variant="secondary">{categoryLabels[item.category] || item.category}</Badge>
-            <Badge variant="outline">{actionLabels[item.action] || item.action}</Badge>
+            <span className="event-tag">{actionLabels[item.action] || item.action}</span>
             {showSource && item.source === "state" ? <span className="text-xs text-muted-foreground">状态快照</span> : null}
             {item.group_id ? <span className="text-xs text-muted-foreground">群 {item.group_id}</span> : <span className="text-xs text-muted-foreground">全部范围</span>}
-            <span className="text-xs text-muted-foreground" title={formatTs(item.time)}>{relativeTimeAgo(item.time) || "—"}</span>
+            <span className="ml-auto text-xs text-muted-foreground" title={formatTs(item.time)}>{relativeTimeAgo(item.time) || "—"}</span>
           </span>
           <span className="block break-words font-medium">{item.title || item.summary}</span>
         </span>

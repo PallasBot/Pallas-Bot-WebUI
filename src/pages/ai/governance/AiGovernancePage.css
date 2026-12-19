@@ -446,15 +446,21 @@
   min-height: 100%;
 }
 
-.ai-governance-workbench__stage-list {
-  display: grid;
-  gap: 0.25rem;
+.ai-governance-workbench__stage-list.event-timeline {
+  --event-offset: 22px;
+  container-type: inline-size;
+}
+
+.ai-governance-workbench__stage-list.event-timeline > li {
+  padding-bottom: .25rem;
+  padding-inline-start: 1rem;
 }
 
 .ai-governance-workbench__stage {
   display: grid;
+  width: 100%;
   min-width: 0;
-  grid-template-columns: 26px minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr) auto;
   align-items: center;
   gap: 0.5rem;
   border: 1px solid transparent;
@@ -500,24 +506,23 @@
 
 .ai-governance-workbench__panel-link svg { flex: none; }
 
-.ai-governance-workbench__stage strong,
-.ai-governance-workbench__stage small {
+.ai-governance-workbench__stage strong {
   display: block;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ai-governance-workbench__stage strong {
+  overflow-wrap: anywhere;
   font-size: 0.8125rem;
   font-weight: 600;
 }
 
-.ai-governance-workbench__stage small {
-  margin-top: 0.125rem;
-  color: var(--muted-foreground);
-  font-size: 0.6875rem;
+@container (max-width: 17rem) {
+  .ai-governance-workbench__stage {
+    grid-template-columns: 26px minmax(0, 1fr);
+    row-gap: .2rem;
+  }
+  .ai-governance-workbench__stage .event-tag {
+    grid-column: 2;
+    justify-self: start;
+  }
 }
 
 .ai-governance-workbench__editor-heading {
@@ -687,15 +692,6 @@
     position: static;
   }
 
-  .ai-governance-workbench__stage-list {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    max-width: 100%;
-  }
-
-  .ai-governance-workbench__stage {
-    min-width: 0;
-  }
 }
 
 @media (min-width: 901px) and (max-width: 1250px) {
@@ -1021,15 +1017,6 @@
     position: static;
   }
 
-  .ai-governance-workbench__stage-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    max-width: 100%;
-  }
-
-  .ai-governance-workbench__stage {
-    min-width: 0;
-  }
 
   .ai-governance-workbench__preview > details > summary {
     display: block;

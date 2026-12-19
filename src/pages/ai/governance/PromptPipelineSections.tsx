@@ -1,4 +1,5 @@
 import { useId } from "react";
+import "@/styles/event-timeline.css";
 import PromptCharacterCount from "@/components/ai/PromptCharacterCount";
 import { ArrowRight, Clipboard, Eye, EyeOff, Save } from "lucide-react";
 import { Link } from "react-router-dom";
@@ -122,22 +123,24 @@ export function PipelineStageNav({
         <span>回复阶段</span>
         <span className="text-xs text-muted-foreground">固定注入</span>
       </div>
-      <div className="ai-governance-workbench__stage-list">
+      <ol className="ai-governance-workbench__stage-list event-timeline">
         {sections.map((section, index) => {
           const selected = section.id === activeSectionId;
           const draft = drafts[section.id];
+          const injected = draft?.mode !== "disable" && section.active && included.has(section.id);
+          const status = draft?.mode === "disable" ? "本轮禁用" : !section.active ? "本轮未注入" : injected ? "已注入" : "本地已移除";
           return (
-            <button key={section.id} type="button" className={`ai-governance-workbench__stage${selected ? " is-active" : ""}`}
-              aria-current={selected ? "true" : undefined} aria-label={`切换到${section.title}`} onClick={() => onSelect(section.id)}>
-              <span className="ai-governance-workbench__stage-index">{String(index + 1).padStart(2, "0")}</span>
-              <span className="min-w-0 text-left">
+            <li key={section.id} data-tone={selected ? "info" : injected ? "success" : "neutral"}>
+              <button type="button" className={`ai-governance-workbench__stage${selected ? " is-active" : ""}`}
+                aria-current={selected ? "true" : undefined} aria-label={`切换到${section.title}`} onClick={() => onSelect(section.id)}>
+                <span className="ai-governance-workbench__stage-index">{String(index + 1).padStart(2, "0")}</span>
                 <strong>{section.title}</strong>
-                <small>{draft?.mode === "disable" ? "本轮禁用" : !section.active ? "本轮未注入" : included.has(section.id) ? "已注入" : "本地已移除"}</small>
-              </span>
-            </button>
+                <span className="event-tag">{status}</span>
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </nav>
   );
 }

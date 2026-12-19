@@ -99,29 +99,27 @@ html[data-layout="hub"][data-surface="solid"][data-theme="light"] .log-errors-pa
   margin: 0;
 }
 
-.log-errors-page__list {
+.log-errors-page__list.event-timeline {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-height: 100%;
+  padding: 1rem;
+  border: 1px solid var(--surface-edge, var(--border));
+  border-radius: var(--hub-radius-lg, var(--radius-lg));
+  background: var(--bg-card);
 }
 
 .log-error-card {
   flex: 0 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: var(--radius-lg);
-  border: 1px solid color-mix(in srgb, var(--danger) 22%, var(--border));
-  background: color-mix(in srgb, var(--bg-elev) 96%, var(--danger) 4%);
+  gap: 6px;
 }
 
 .log-error-card__hd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: 6px 8px;
   font-size: 12px;
   line-height: 1.35;
   width: 100%;
@@ -141,7 +139,8 @@ html[data-layout="hub"][data-surface="solid"][data-theme="light"] .log-errors-pa
 
 .log-error-card__chevron {
   flex: none;
-  margin-left: auto;
+  width: 1rem;
+  height: 1rem;
   color: var(--text-dim);
   transition: transform 0.18s var(--ease);
 }
@@ -152,25 +151,10 @@ html[data-layout="hub"][data-surface="solid"][data-theme="light"] .log-errors-pa
 
 .log-error-card__time {
   flex: none;
+  margin-left: auto;
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
-  white-space: nowrap;
-}
-
-.log-error-card__type {
-  flex: none;
-  max-width: min(12rem, 42vw);
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  font-weight: 700;
-  font-size: 11px;
-  font-family: var(--font-mono);
-  color: var(--danger);
-  background: color-mix(in srgb, var(--danger) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--danger) 28%, transparent);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
@@ -181,18 +165,11 @@ html[data-layout="hub"][data-surface="solid"][data-theme="light"] .log-errors-pa
   align-items: center;
   gap: 6px;
   min-width: 0;
-  justify-content: flex-end;
-}
-
-.log-error-card__source-tag {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  color: var(--text-muted);
 }
 
 .log-error-card__module {
   font-size: 11px;
-  color: var(--accent);
+  color: var(--text-muted);
 }
 
 .log-error-card__summary-row {
@@ -221,7 +198,6 @@ html[data-layout="hub"][data-surface="solid"][data-theme="light"] .log-errors-pa
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: var(--text-muted);
 }
 
 .log-error-card__actions {
@@ -272,10 +248,6 @@ html[data-layout="hub"][data-surface="solid"][data-theme="light"] .log-errors-pa
   overscroll-behavior: contain;
 }
 
-html[data-layout="hub"] .log-error-card {
-  border-radius: var(--hub-radius-lg);
-}
-
 html[data-layout="hub"] .log-errors-page__filter-row .inp[type="search"] {
   min-width: min(100%, 16rem);
   border-radius: 999px;
@@ -285,12 +257,14 @@ html[data-layout="hub"] .log-errors-page__filter-row .inp[type="search"] {
 
 @media (max-width: 560px) {
 
-  html[data-layout="hub"] .log-error-card {
-    padding: 10px 12px;
+  .log-errors-page__list.event-timeline {
+    padding: .75rem;
   }
 
-  html[data-layout="hub"] .log-error-card__type {
-    max-width: min(100%, 12rem);
+  .log-error-card__time {
+    flex-basis: 100%;
+    order: 1;
+    white-space: normal;
   }
 }
 
@@ -324,7 +298,6 @@ html[data-layout="hub"] .log-errors-page__body > .panel > .panel__bd {
   overflow: hidden;
 }
 
-/* Retain the error tint and border without leaving an opaque card on the wallpaper. */
-html[data-surface="glass"] .log-error-card {
-  background: rgb(from color-mix(in srgb, var(--bg-elev) 96%, var(--danger) 4%) r g b / var(--card-glass-opacity, 0.25));
+html[data-surface="glass"] .log-errors-page__list {
+  background: rgb(from var(--bg-card) r g b / var(--card-glass-opacity, 0.25));
 }

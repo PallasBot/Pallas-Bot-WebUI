@@ -25,7 +25,7 @@ import { cn } from "@/lib/utils";
 import PageFill from "@/components/layout/PageFill";
 import PagePinned from "@/components/layout/PagePinned";
 import RefreshIconButton from "@/components/RefreshIconButton";
-import { Badge } from "@/components/ui/badge";
+import "@/styles/event-timeline.css";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -256,29 +256,27 @@ export default function LogErrorsPage() {
               : entries.length && q ? "没有符合搜索条件的报错" : "暂无报错记录"}
           </p>
         ) : (
-          <div className="log-errors-page__list">
+          <div className="log-errors-page__list event-timeline">
             {displayEntries.map((it, idx) => {
               const key = cardKey(it, idx);
               const tb = (it.traceback ?? "").trim();
               const isOpen = expandedKeys.has(key);
               return (
-                <article key={key} className={cn("log-error-card", isOpen && "log-error-card--expanded")}>
+                <article key={key} data-tone="error" className={cn("log-error-card", isOpen && "log-error-card--expanded")}>
                   <button
                     type="button"
                     className="log-error-card__hd"
                     aria-expanded={isOpen}
                     onClick={() => toggleExpanded(key)}
                   >
-                    <time className="log-error-card__time">{formatLogDisplayDateTime(it.at)}</time>
-                    <Badge
-                      variant="destructive"
-                      className="log-error-card__type"
+                    <span
+                      className="event-tag"
                       title={it.exc_type !== it.displayExcType ? it.exc_type : undefined}
                     >
                       {it.displayExcType}
-                    </Badge>
+                    </span>
                     <span className="log-error-card__source">
-                      <span className="log-error-card__source-tag">{it.meta.source}</span>
+                      <span className="event-tag" data-tone="neutral">{it.meta.source}</span>
                       {it.meta.module && it.meta.module !== "log" ? (
                         <span className="log-error-card__module">{it.meta.module}</span>
                       ) : null}
@@ -286,19 +284,21 @@ export default function LogErrorsPage() {
                     {tb && isTracebackTruncated(it.traceback) ? (
                       <span className="text-xs text-muted-foreground">落盘时已截断</span>
                     ) : null}
+                    <time className="log-error-card__time">{formatLogDisplayDateTime(it.at)}</time>
                     <ChevronRight
                       className={cn("log-error-card__chevron", isOpen && "log-error-card__chevron--open")}
                       strokeWidth={1.75}
                       aria-hidden
                     />
                   </button>
+                  <p className={cn("log-error-card__summary", !isOpen && "log-error-card__summary--clamp")} title={it.message || undefined}>
+                    {it.message || "（无摘要）"}
+                  </p>
                   {isOpen ? (
                     <>
                       {tb ? (
                         <pre className="log-error-card__tb">{it.traceback}</pre>
-                      ) : (
-                        <p className="log-error-card__summary">{it.message || "（无摘要）"}</p>
-                      )}
+                      ) : null}
                       <div className="log-error-card__actions">
                         <Button
                           variant="outline"
@@ -331,11 +331,7 @@ export default function LogErrorsPage() {
                         </Button>
                       </div>
                     </>
-                  ) : (
-                    <p className="log-error-card__summary log-error-card__summary--clamp" title={it.message || undefined}>
-                      {it.message || "（无摘要）"}
-                    </p>
-                  )}
+                  ) : null}
                 </article>
               );
             })}

@@ -306,7 +306,7 @@
 }
 
 .update-page__changelog-body {
-  max-height: min(60vh, 28rem);
+  max-height: min(68dvh, 40rem);
 }
 
 .update-page__changelog-footer {

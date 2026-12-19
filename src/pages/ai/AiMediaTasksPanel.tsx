@@ -1,4 +1,5 @@
 import { taskListStyles } from "./taskListStyles";
+import "@/styles/event-timeline.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
@@ -611,25 +612,20 @@ export default function AiMediaTasksPanel() {
                       {DIAGNOSIS_STATES.has(selected.state) ? <FailureDiagnosis task={selected} detail /> : null}
                       <section aria-label="任务阶段" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                         <h4 className="text-xs font-medium text-muted-foreground">任务阶段</h4>
-                        <ol className="text-xs">
+                        <ol className="event-timeline text-xs">
                           {(selected.stages || []).map((stage, index) => {
                             const label = stageLabel(stage) || "未知阶段";
                             const statusLabel = stageStatusLabel(stage);
+                            const state = statusLabel ? stage.status : stage.event;
+                            const tone = ["failed", "timeout", "interrupted"].includes(state ?? "") ? "error"
+                              : state === "completed" || state === "succeeded" ? "success"
+                              : state === "cancelled" ? "neutral" : "info";
                             return (
-                              <li key={`${stage.event}-${stage.detail || ""}-${index}`} className="relative grid grid-cols-[0.75rem_minmax(0,1fr)] gap-x-2 pb-2.5 last:pb-0 group">
-                                <span aria-hidden className="relative flex justify-center">
-                                  <span className="absolute top-2 bottom-[-1.125rem] w-px bg-[var(--border-strong)] group-last:hidden" />
-                                  <span className="relative mt-[0.3rem] size-2 rounded-full border border-[var(--border-strong)] bg-[var(--bg-card)]" />
-                                </span>
-                                <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
-                                  <span className="flex flex-wrap items-baseline gap-x-2">
-                                    <span className="font-medium">{label}</span>
-                                    {statusLabel ? (
-                                      <span className={stage.status === "failed" ? "text-destructive" : "text-muted-foreground"}>{statusLabel}</span>
-                                    ) : null}
-                                  </span>
-                                  <span className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
-                                </div>
+                              <li key={`${stage.event}-${stage.detail || ""}-${index}`} data-tone={tone}
+                                className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                                <span className={statusLabel ? "font-medium text-sm" : "event-tag"}>{label}</span>
+                                {statusLabel && <span className="event-tag">{statusLabel}</span>}
+                                <span className="ml-auto tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
                               </li>
                             );
                           })}

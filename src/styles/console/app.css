@@ -14195,17 +14195,7 @@ html[data-theme="light"] .corpus-hot__pill-score {
 
 .database-backups-page__runs {
   min-width: 0;
-}
-
-.database-backups-page__mobile-toolbar {
-  display: none;
-}
-
-.database-backups-page__cards {
-  display: none;
-  list-style: none;
-  margin: 0;
-  padding: 0;
+  container-type: inline-size;
 }
 
 .database-backups-page__mobile-select-all {
@@ -14221,10 +14211,6 @@ html[data-theme="light"] .corpus-hot__pill-score {
 .database-backups-page__mobile-count {
   font-size: 12px;
   font-variant-numeric: tabular-nums;
-}
-
-.database-backups-page .console-data-table tbody tr.is-selected {
-  background: color-mix(in srgb, var(--accent) 7%, transparent);
 }
 
 .database-backups-page .database-backup-progress {
@@ -14290,103 +14276,59 @@ html[data-theme="light"] .corpus-hot__pill-score {
   }
 }
 
-@media (max-width: 560px) {
-  .database-backups-page__mobile-toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    margin-bottom: 10px;
-    padding: 8px 10px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
-    background: color-mix(in srgb, var(--bg-elev) 92%, transparent);
-  }
+.database-backups-page__mobile-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 1rem;
+  padding-bottom: .75rem;
+  border-bottom: 1px solid var(--surface-divider);
+}
 
-  .database-backups-page__cards {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-  }
+.database-backups-page__card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem 1.25rem;
+}
 
-  .database-backups-page__table {
-    display: none;
-  }
+.database-backups-page__card.is-selected .database-backups-page__card-name {
+  color: var(--accent);
+}
 
-  .database-backups-page__card {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-shell);
-    background: var(--bg-elev);
-  }
+.database-backups-page__card-hd {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: baseline;
+}
 
-  .database-backups-page__card.is-selected {
-    border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
-    background: color-mix(in srgb, var(--accent) 7%, var(--bg-elev));
-  }
+.database-backups-page__card-name,
+.database-backups-page__card-size {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
 
-  .database-backups-page__card-hd {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    gap: 10px;
-    align-items: start;
-  }
+.database-backups-page__card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
 
-  .database-backups-page__card-check {
-    margin-top: 3px;
-  }
+.database-backups-page__card > :is(.database-backups-page__download-progress, .database-backups-page__download-error) {
+  grid-column: 1 / -1;
+}
 
-  .database-backups-page__card-name {
-    font-size: 13px;
-    font-weight: 600;
-    line-height: 1.35;
-    word-break: break-all;
-    color: var(--text);
-  }
-
-  .database-backups-page__card-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
-    margin-top: 4px;
-    font-size: 12px;
-    line-height: 1.35;
-    color: var(--text-muted);
-  }
-
-  .database-backups-page__card-backend {
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: lowercase;
-    color: var(--text-muted);
-  }
-
-  .database-backups-page__card-time {
-    font-variant-numeric: tabular-nums;
-  }
-
-  .database-backups-page__card-size {
-    font-size: 13px;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-    color: var(--text);
-    padding-top: 1px;
-  }
-
-  .database-backups-page__card-path {
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
-    font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 1.45;
-    word-break: break-all;
-    color: var(--text-muted);
-  }
+@container (max-width: 40rem) {
+  .database-backups-page__card { grid-template-columns: minmax(0, 1fr); }
 }
 
 .database-backups-page__targets-hd {
@@ -14529,10 +14471,6 @@ html[data-theme="light"] .corpus-hot__pill-score {
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.database-backups-page__row-btns--table {
-  justify-content: flex-end;
 }
 
 .database-backups-page__card-actions {

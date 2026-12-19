@@ -31,6 +31,7 @@ import { formatBackupBytes, formatBackupElapsed } from "@/utils/dbBackupFormat";
 import { ArrowLeft, FolderCheck, FolderOpen, HardDrive, History, RefreshCw } from "lucide-react";
 import BtnIco from "@/components/BtnIco";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import "@/styles/event-timeline.css";
 
 type DownloadState = {
   status: "idle" | "downloading" | "done" | "failed";
@@ -736,9 +737,10 @@ export default function DatabaseBackupsPage() {
                       {selectedCount} / {runs.length} 已选
                     </span>
                   </div>
-                  <ul className="database-backups-page__cards" aria-label="备份列表">
+                  <ul className="database-backups-page__cards event-timeline" aria-label="备份列表">
                     {runs.map((row) => (
-                      <li key={`card-${row.path}`} className={`database-backups-page__card${selected.has(row.path) ? " is-selected" : ""}`}>
+                      <li key={row.path} data-tone={runStatus(row) === "failed" ? "error" : "info"}
+                        className={`database-backups-page__card${selected.has(row.path) ? " is-selected" : ""}`}>
                         <div className="database-backups-page__card-hd">
                           <input
                             type="checkbox"
@@ -753,8 +755,8 @@ export default function DatabaseBackupsPage() {
                               {row.name}
                             </div>
                             <div className="database-backups-page__card-meta">
-                              <span>{backupBackendLabel(row.backend)}</span>
-                              <span className="database-backups-page__card-time">{formatModifiedAt(row.modified_at)}</span>
+                              <span className="event-tag">{backupBackendLabel(row.backend)}</span>
+                              <span className="database-backups-page__card-time">修改于 {formatModifiedAt(row.modified_at)}</span>
                             </div>
                           </div>
                           <div className="database-backups-page__card-size">{formatBackupBytes(row.size_bytes)}</div>
@@ -786,51 +788,6 @@ export default function DatabaseBackupsPage() {
                       </li>
                     ))}
                   </ul>
-                  <div className="database-backups-page__table table-wrap">
-                    <table className="data console-data-table">
-                      <thead>
-                        <tr>
-                          <th style={{ width: 40 }}>
-                            <input type="checkbox" checked={allSelected} aria-label="全选" disabled={deleting} onChange={(e) => toggleSelectAll(e.target.checked)} />
-                          </th>
-                          <th>名称</th>
-                          <th>后端</th>
-                          <th style={{ textAlign: "right" }}>体积</th>
-                          <th>修改时间</th>
-                          <th>状态</th>
-                          <th style={{ textAlign: "right" }}>操作</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {runs.map((row) => (
-                          <tr key={row.path} className={selected.has(row.path) ? "is-selected" : undefined}>
-                            <td>
-                              <input type="checkbox" checked={selected.has(row.path)} aria-label={`选择 ${row.name}`} disabled={deleting} onChange={(e) => toggleRow(row.path, e.target.checked)} />
-                            </td>
-                            <td style={{ fontWeight: 600 }} className="database-backups-page__path-hover" title={row.path}>
-                              {row.name}
-                            </td>
-                            <td className="muted">{backupBackendLabel(row.backend)}</td>
-                            <td style={{ textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{formatBackupBytes(row.size_bytes)}</td>
-                            <td className="muted">{formatModifiedAt(row.modified_at)}</td>
-                            <td>
-                              {renderRunStatus(row)}
-                            </td>
-                            <td style={{ textAlign: "right" }}>
-                              <div className="database-backups-page__row-btns database-backups-page__row-btns--table">
-                                <button type="button" className="btn btn--primary database-backups-page__restore-btn" disabled={runStatus(row) !== "completed" || anyJobBusy || !restoreToolReady} onClick={() => void restoreRun(row)}>
-                                  {restoreBusy && restoreJob?.output_dir === row.path ? "恢复中…" : "恢复"}
-                                </button>
-                                <button type="button" className="btn database-backups-page__download-btn" disabled={runStatus(row) !== "completed" || downloadState(row.path).status === "downloading"} onClick={() => void downloadRun(row)}>
-                                  {downloadState(row.path).status === "downloading" ? "下载中…" : "下载"}
-                                </button>
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
                 </div>
               )}
             </div>

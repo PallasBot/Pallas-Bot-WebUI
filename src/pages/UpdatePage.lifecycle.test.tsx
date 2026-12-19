@@ -5,6 +5,48 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getActiveJob, setActiveJob } from "@/utils/activeJobSession";
 import UpdatePage from "@/pages/UpdatePage";
+import ChangelogTimeline from "@/components/ChangelogTimeline";
+
+it("groups date headings from plugin history and keeps linked version headings navigable", () => {
+  const { container } = render(<ChangelogTimeline markdown={`## [v2.1.0](https://github.com/example/plugin/releases) - 2026-12-20
+版本公告
+
+## 2026-12-19
+- 修正消息
+
+## 2026-12-18
+- 更新设置`} />);
+  const releases = container.querySelectorAll("details");
+  expect(releases).toHaveLength(3);
+  expect(releases[0].querySelector("summary a")?.getAttribute("href")).toBe("https://github.com/example/plugin/releases");
+  expect(releases[1].textContent).toContain("修正消息");
+  expect(releases[2].textContent).toContain("更新设置");
+});
+
+it("groups releases without swallowing the intro, history link or code samples", () => {
+  const { container } = render(<ChangelogTimeline markdown={`版本说明
+
+## [1.2.0] - 2026-12-18
+### Fixed
+- 修正记录
+
+    \`\`\`
+    ## [0.1.0]
+    \`\`\`
+
+## [1.1.0] - 2026-12-01
+旧版内容
+
+…（仅展示最近 2 个版本，完整历史见 [CHANGELOG.md](https://github.com/PallasBot/Pallas-Bot)）`} />);
+  const releases = container.querySelectorAll("details");
+  expect(releases).toHaveLength(2);
+  expect(releases[0].open).toBe(true);
+  expect(releases[0].textContent).toContain("修正记录");
+  expect(releases[1].open).toBe(false);
+  expect(releases[1].textContent).toContain("旧版内容");
+  expect(container.querySelector("a")?.closest("details")).toBeNull();
+  expect(container.textContent).toContain("版本说明");
+});
 
 const api = vi.hoisted(() => ({
   active: vi.fn(),

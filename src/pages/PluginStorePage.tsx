@@ -53,6 +53,7 @@ import PluginStoreCard, { type PluginStoreMenuItem } from "@/components/PluginSt
 import PluginVersionDialog from "@/components/PluginVersionDialog";
 import PluginStoreCardSkeleton from "@/components/PluginStoreCardSkeleton";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
+import { groupReleases } from "@/components/ChangelogTimeline";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import BtnIco from "@/components/BtnIco";
 import {
@@ -1807,7 +1808,7 @@ export default function PluginStorePage() {
                     该插件未提供 CHANGELOG.md，以下为根据 git 提交历史自动生成
                   </p>
                 ) : null}
-                <ReadmeMarkdown html={detailChangelogHtml} />
+                <ReadmeMarkdown html={detailChangelogHtml} enhance={groupReleases} />
               </>
             ) : (
               <p className="muted plugin-store-page__detail-fallback">暂无更新日志</p>

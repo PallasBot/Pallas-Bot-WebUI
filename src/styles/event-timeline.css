@@ -1,0 +1,112 @@
+.event-timeline {
+  --event-color: var(--chart-2, #3b82f6);
+  --event-offset: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.event-timeline > * {
+  position: relative;
+  min-width: 0;
+  padding-inline-start: 1.25rem;
+  padding-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.event-timeline > :last-child { padding-bottom: 0; }
+.event-timeline [data-tone="success"] { --event-color: var(--chart-3, #10b981); }
+.event-timeline [data-tone="error"] { --event-color: var(--destructive); }
+.event-timeline [data-tone="neutral"] { --event-color: var(--muted-foreground); }
+.event-timeline [data-tone="info"] { --event-color: var(--chart-2, #3b82f6); }
+
+.event-timeline > :not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: var(--event-offset);
+  height: 100%;
+  border-left: 1px solid color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.event-timeline > *::after {
+  content: "";
+  position: absolute;
+  top: calc(var(--event-offset) - 4px);
+  left: 0;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--event-color);
+  outline: 3px solid var(--card);
+}
+
+.event-timeline .event-tag {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 7px;
+  border: 1px solid color-mix(in srgb, var(--event-color) 30%, transparent);
+  border-radius: var(--radius-sm, 5px);
+  background: color-mix(in srgb, var(--event-color) 10%, transparent);
+  color: var(--text);
+  font-family: inherit;
+  font-size: .75rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+
+.changelog-timeline.event-timeline {
+  --event-offset: .8rem;
+  margin-block: 1rem;
+}
+
+.changelog-timeline.event-timeline > details {
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  padding-block-start: 0;
+  padding-inline-end: 0;
+  border: 0;
+  background: transparent;
+}
+
+.changelog-timeline.event-timeline > details:not(:last-child) { padding-bottom: 1rem; }
+.changelog-timeline.event-timeline > details:last-child { padding-bottom: 0; }
+
+.changelog-timeline.event-timeline > details > summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-height: 1.6rem;
+  cursor: pointer;
+  font-size: 1rem;
+  font-weight: 600;
+  margin: 0;
+  padding: 0;
+}
+
+.changelog-timeline > details > summary::before {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.changelog-timeline > details[open] > summary::before { transform: rotate(45deg); }
+.changelog-timeline > details > summary::-webkit-details-marker { display: none; }
+.changelog-timeline > details > summary span {
+  margin-left: auto;
+  font-weight: 400;
+  font-size: .8rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.changelog-timeline.event-timeline h3.event-tag {
+  display: block;
+  width: fit-content;
+  font-size: .75rem;
+  margin: .75rem 0 .35rem;
+}

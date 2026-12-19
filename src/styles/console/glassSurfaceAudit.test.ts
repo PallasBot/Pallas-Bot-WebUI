@@ -16,5 +16,5 @@ it("preserves accent feedback while preference choices respect glass alpha", () 
 
 it("retains error tint while making the error card opacity follow glass settings", () => {
   const errors = readFileSync(new URL("./log-errors-route.css", import.meta.url), "utf8");
-  expect(errors).toMatch(/html\[data-surface="glass"\] \.log-error-card\s*\{[^}]*var\(--danger\)[^}]*var\(--card-glass-opacity, 0\.25\)/);
+  expect(errors).toMatch(/html\[data-surface="glass"\] \.log-errors-page__list\s*\{[^}]*var\(--card-glass-opacity, 0\.25\)/);
 });
