@@ -40,7 +40,7 @@ import { useRegisterProtocolChrome } from "@/components/protocol/ProtocolChromeC
 import ChromeStatusFilter, {
   type ChromeStatusFilterOption,
 } from "@/components/ChromeStatusFilter";
-import { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
+import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -816,7 +816,7 @@ export default function ProtocolAccountsTab() {
 
   const chromeMiddle = useMemo(
     () => (
-      <>
+      <ChromeTools wrapOnNarrow>
         <div className="protocol-accounts-search relative min-w-[calc(13ch+2.75rem)] flex-1 basis-[calc(13ch+2.75rem)]">
           <Search
             className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
@@ -826,7 +826,7 @@ export default function ProtocolAccountsTab() {
           <Input
             type="search"
             className={CHROME_SEARCH_INPUT}
-            placeholder="搜索账号…"
+            placeholder="搜索账号、昵称或协议"
             aria-label="搜索账号"
             autoComplete="off"
             value={protoSearchQ}
@@ -854,11 +854,11 @@ export default function ProtocolAccountsTab() {
                   batchBusy ||
                   actionBusy.size > 0
                 }
-                aria-label="选项"
+                aria-label="批量操作"
               >
                 {restartAllBusy || restartSelectedBusy || stopSelectedBusy
                   ? "处理中…"
-                  : `选项${selected.size > 0 ? `（${selected.size}）` : ""}`}
+                  : selected.size ? `已选 ${selected.size} 个` : "批量操作"}
                 <ChevronDown className="size-3.5 opacity-70" aria-hidden />
               </Button>
             </DropdownMenuTrigger>
@@ -883,11 +883,11 @@ export default function ProtocolAccountsTab() {
               ) : null}
               <DropdownMenuItem
                 id="protocol-select-page"
-                textValue={protoCardsPageAllSelected ? "取消全选" : "全选本页"}
+                textValue={protoCardsPageAllSelected ? "取消全选本页" : "全选本页"}
                 disabled={pagedProtocolIds.length === 0}
                 onSelect={() => toggleSelectAllOnPage()}
               >
-                {protoCardsPageAllSelected ? "取消全选" : "全选本页"}
+                {protoCardsPageAllSelected ? "取消全选本页" : "全选本页"}
               </DropdownMenuItem>
               <DropdownMenuItem
                 id="protocol-clear-selection"
@@ -941,7 +941,7 @@ export default function ProtocolAccountsTab() {
             </DropdownMenuContent>
           </DropdownMenu>
         ) : null}
-      </>
+      </ChromeTools>
     ),
     [
       protoSearchQ,
@@ -952,13 +952,13 @@ export default function ProtocolAccountsTab() {
       stopSelectedBusy,
       deleteBusy,
       batchBusy,
-      protocolAccountsTotalCount,
+      protocolAccountsSorted,
       hasManagedProtocolAccounts,
       selected.size,
       selectedManagedIds.length,
       selectedExternalIds.length,
       actionBusy.size,
-      pagedProtocolIds.length,
+      pagedProtocolIds,
       protoCardsPageAllSelected,
     ],
   );
@@ -999,20 +999,21 @@ export default function ProtocolAccountsTab() {
         <CardHeader className={PROTO_PANEL_HD}>
           <CardTitle className="panel__title flex items-center gap-1.5">
             <PanelTitleIcon icon={Cable} />
-            已连接账号
+            协议账号
             <PanelHdCollapseCaret
               expanded={expProtocolAccounts}
-              label="已连接账号"
+              label="协议账号"
               onToggle={() => setExpProtocolAccounts((v) => !v)}
             />
           </CardTitle>
           <div className="inst-db-panel__hd-side">
-            <span className="inst-db-stat muted">
-              当前已连接{" "}
+            <span className="inst-db-stat muted tabular-nums">
+              {filteredProtocolAccounts.length < protocolAccountsTotalCount && `匹配 ${filteredProtocolAccounts.length} · `}
+              已连接{" "}
               <strong className="inst-db-stat__num">
                 {showAccountsLoading ? <PendingValue pending /> : protocolConnectedCount}
               </strong>{" "}
-              / {showAccountsLoading ? <PendingValue pending /> : protocolAccountsTotalCount} 账号
+              · 共 {showAccountsLoading ? <PendingValue pending /> : protocolAccountsTotalCount} 个账号
             </span>
           </div>
         </CardHeader>
@@ -1028,11 +1029,11 @@ export default function ProtocolAccountsTab() {
               <p className="alert alert--err">{protocolApiErrorMessage(accountsQ.error, "无法加载协议账号")}</p>
             ) : null}
 
-            {!showAccountsLoading && !filteredProtocolAccounts.length ? (
+            {!showAccountsLoading && !accountsQ.error && !filteredProtocolAccounts.length ? (
               <p className="muted">
                 {protocolAccountsSorted.length
                   ? "没有匹配的协议账号，试试调整搜索或筛选"
-                  : "没有匹配的协议账号"}
+                  : "暂无协议账号"}
               </p>
             ) : null}
 

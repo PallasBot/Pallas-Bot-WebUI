@@ -1,13 +1,17 @@
 import { useCallback, useState } from "react";
 import { Outlet } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import "@/styles/protocol-page-entry.css";
 import { useProtocolMount } from "@/hooks/useProtocolMount";
-import { ProtocolChromeProvider } from "@/components/protocol/ProtocolChromeContext";
-import { Button } from "@/components/ui/button";
+import { ProtocolChromeProvider, useProtocolChromeSlots } from "@/components/protocol/ProtocolChromeContext";
 import PageMasthead from "@/components/PageMasthead";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+
+function ProtocolTools() {
+  const { middle } = useProtocolChromeSlots();
+  return <>{middle}</>;
+}
 
 export default function ProtocolPage() {
   const qc = useQueryClient();
@@ -42,25 +46,12 @@ export default function ProtocolPage() {
       <div className="protocol-page console-hub-page page-viewport">
         <PageMasthead
           title="协议连接"
-          description="管理本机托管账号，或查看、断开外部连接"
-          actions={
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              icon={RefreshCw}
-              iconMotion="spin"
-              iconBusy={refreshing}
-              disabled={refreshing}
-              onClick={() => void onRefresh()}
-            >
-              {refreshing ? "刷新中…" : "刷新"}
-            </Button>
-          }
+          actions={<RefreshIconButton busy={refreshing} showLabel onClick={onRefresh} />}
         />
 
+      <ProtocolTools />
       <div className="page-viewport__body">
-        {err ? <p className="alert alert--err">{err}</p> : null}
+        {err ? <p role="alert" className="alert alert--err [overflow-wrap:anywhere]">{err}</p> : null}
 
         {!pageReady ? (
           <ConsolePageSkeleton panels={protocolExtensionInstalled ? 2 : 1} />
