@@ -52,6 +52,7 @@ it("separates recovery from changing a key and returns to a blank sign-in after 
   expect(screen.getByRole("alert").textContent).toContain("不一致");
   expect(api.change).not.toHaveBeenCalled();
   await user.clear(confirmation);
+  expect(screen.queryByRole("alert")).toBeNull();
   await user.type(confirmation, "test-new-key");
   await user.click(save);
   await waitFor(() => expect(screen.getByRole("heading", { name: "登录控制台" })).not.toBeNull());

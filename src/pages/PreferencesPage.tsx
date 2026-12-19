@@ -184,9 +184,11 @@ export default function PreferencesPage() {
       setPwd("");
       setPwd2("");
       setPwdOk(response.message || "控制台密钥已更新");
+      pushConsoleToast("控制台密钥已更新");
       await setupQ.refetch();
     } catch (error) {
       setPwdErr(axiosErrorDetail(error) || "无法更新密钥，请重试");
+      pushConsoleToast("密钥保存失败，请检查密钥设置", "err");
     } finally {
       pendingPassword.current = false;
       setPwdBusy(false);
@@ -375,7 +377,8 @@ export default function PreferencesPage() {
                 <Button type="button" size="sm" variant="outline" onClick={() => void setupQ.refetch()}>重新检查</Button>
               </div>
             ) : null}
-            <form className="prefs-password-form" onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
+            <form className="prefs-password-form" onChange={() => { setPwdErr(""); setPwdOk(""); }}
+              onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
               <div className="prefs-form-field">
                 <label htmlFor="prefs-password" className="prefs-form-field__label">新密钥</label>
                 <input id="prefs-password" className="inp" type="password" autoComplete="new-password"
@@ -388,6 +391,7 @@ export default function PreferencesPage() {
               </div>
               {pwdErr ? <p className="alert alert--err" role="alert">{pwdErr}</p> : null}
               {pwdOk ? <p className="alert alert--ok" role="status">{pwdOk}</p> : null}
+              {(pwd || pwd2) && !pwdBusy && <span className="muted text-sm">密钥尚未保存</span>}
               <Button type="submit" disabled={!canSavePassword}>{pwdBusy ? "正在保存…" : "保存密钥"}</Button>
             </form>
           </PrefsSettingCard>

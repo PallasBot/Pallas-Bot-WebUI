@@ -5,6 +5,7 @@ import { axiosErrorDetail } from "@/api/http";
 import PageMasthead from "@/components/PageMasthead";
 import { Button } from "@/components/ui/button";
 import PasswordInput from "@/components/ui/password-input";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { isKnownSetupStatus, setupCheckError, useConsoleSetupStatus } from "@/hooks/useConsoleSetupStatus";
 import "@/styles/setup-wizard-page.css";
 import { RefreshCw } from "lucide-react";
@@ -58,11 +59,13 @@ export default function SetupWizardPage() {
     try {
       const result = await changeConsoleLogin(p1);
       setPwdOk(result.message || "已更新");
+      pushConsoleToast("控制台密钥已更新");
       setP1("");
       setP2("");
       await setupQ.refetch();
     } catch (e) {
       setPwdErr(axiosErrorDetail(e) || "无法更新密钥，请重试");
+      pushConsoleToast("密钥保存失败，请检查首次设置", "err");
     } finally {
       pending.current = false;
       setPwdBusy(false);
@@ -90,7 +93,7 @@ export default function SetupWizardPage() {
         }
       />
 
-      {checking ? (
+      {checking && !known ? (
         <div className="alert alert--info" role="status">正在检查首次设置状态…</div>
       ) : !known ? (
         <div className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</div>
@@ -114,7 +117,8 @@ export default function SetupWizardPage() {
               {!known ? "未确认" : setupCompleted ? "已完成" : "待处理"}
             </span>
           </div>
-          <form className="setup-wizard-page__form" onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
+          <form className="setup-wizard-page__form" onChange={() => { setPwdErr(""); setPwdOk(""); }}
+            onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
             {pwdErr ? <div className="alert alert--err" role="alert">{pwdErr}</div> : null}
             {pwdOk ? <div className="alert alert--ok" role="status">{pwdOk}</div> : null}
             <div className="setup-wizard-page__field">
@@ -127,7 +131,7 @@ export default function SetupWizardPage() {
             </div>
             <div className="setup-wizard-page__actions">
               <Button type="submit" disabled={!canSave}>
-                {pwdBusy ? "提交中…" : "保存密钥"}
+                {pwdBusy ? "正在保存…" : "保存密钥"}
               </Button>
               {known ? <Button asChild variant="outline"><Link to="/preferences#console-password">打开密钥设置</Link></Button> : null}
             </div>

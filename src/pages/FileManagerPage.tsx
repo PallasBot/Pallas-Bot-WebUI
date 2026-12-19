@@ -36,6 +36,7 @@ import {
 } from "@/api/consoleApi";
 import type { FilesEntry } from "@/api/pallasTypes";
 import ConsoleDeleteConfirmModal from "@/components/ConsoleDeleteConfirmModal";
+import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import ChromeTools from "@/components/ChromeTools";
 import PageFill from "@/components/layout/PageFill";
 import PageMasthead from "@/components/PageMasthead";
@@ -167,15 +168,30 @@ export default function FileManagerPage() {
     }
   };
 
+  const { confirm, confirmDialog } = useConsoleConfirm();
+  const modified = editContent !== editOriginal;
+
+  async function closeEditor() {
+    if (editingBusy) return;
+    if (modified && !await confirm({
+      title: "放弃文件修改？",
+      subtitle: `关闭后将丢失对 ${editPath} 的未保存修改。`,
+      confirmLabel: "放弃修改",
+    })) return;
+    setEditPath(null);
+  }
+
   const saveEdit = async () => {
-    if (!editPath) return;
+    if (!editPath || editingBusy || !modified) return;
     setEditingBusy(true);
     try {
       await writeFileContent(editPath, editContent);
       pushConsoleToast("已保存", "ok");
       setEditPath(null);
+      invalidate();
     } catch (cause) {
       setError(axiosErrorDetail(cause) || "保存失败");
+      pushConsoleToast("保存失败，文件修改已保留", "err");
     } finally {
       setEditingBusy(false);
     }
@@ -403,10 +419,11 @@ export default function FileManagerPage() {
       ) : null}
 
       </div>
-      <Dialog open={Boolean(editPath)} onOpenChange={(open) => !open && setEditPath(null)}>
+      {confirmDialog}
+      <Dialog open={Boolean(editPath)} onOpenChange={(open) => !open && void closeEditor()}>
         <DialogContent className="file-manager__edit-dialog gap-0 overflow-hidden bg-card p-0">
           <DialogHeader className="border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
-            <DialogTitle>编辑文件</DialogTitle>
+            <DialogTitle>编辑文件{modified && !editingBusy && <span className="muted text-sm"> · 未保存</span>}</DialogTitle>
             <p className="muted m-0 text-sm break-all">{editPath}</p>
           </DialogHeader>
           {editPath ? (
@@ -416,23 +433,24 @@ export default function FileManagerPage() {
                 className="file-manager__editor"
                 aria-label="文件内容"
                 value={editContent}
-                onChange={(event) => setEditContent(event.target.value)}
+                readOnly={editingBusy}
+                onChange={(event) => { setEditContent(event.target.value); setError(""); }}
                 spellCheck={false}
               />
               {error ? <p role="alert" className="alert alert--err m-0 [overflow-wrap:anywhere]">{error}</p> : null}
               <div className="file-manager__edit-actions">
                 {editingIsJson ? (
-                  <Button type="button" variant="outline" icon={Braces} onClick={formatJson}>
+                  <Button type="button" variant="outline" icon={Braces} disabled={editingBusy} onClick={formatJson}>
                     格式化 JSON
                   </Button>
                 ) : null}
                 <span className="file-manager__edit-actions-spacer" />
-                {editContent !== editOriginal ? (
-                  <Button type="button" variant="outline" onClick={() => setEditContent(editOriginal)}>
+                {modified ? (
+                  <Button type="button" disabled={editingBusy} variant="outline" onClick={() => { setEditContent(editOriginal); setError(""); }}>
                     撤销修改
                   </Button>
                 ) : null}
-                <Button type="button" icon={Save} onClick={() => void saveEdit()} disabled={editingBusy}>
+                <Button type="button" icon={Save} onClick={() => void saveEdit()} disabled={editingBusy || !modified}>
                   {editingBusy ? "保存中…" : "保存"}
                 </Button>
               </div>

@@ -508,7 +508,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     onSuccess: async (response, snapshot) => {
       const result = configApplicationMessage(response, "配置已保存");
       setSaveError(null);
-      if (!isDialog) pushConsoleToast(result.message, result.failed ? "err" : "ok");
+      pushConsoleToast(result.message, result.failed ? "err" : "ok");
       const nextBaseline = JSON.stringify(snapshot);
       formBaselineRef.current = nextBaseline;
       setFormBaseline(nextBaseline);
@@ -536,7 +536,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         snapshot: JSON.stringify(fieldValuesRef.current),
         message: message.includes("草稿仍保留") ? message : `${message}；草稿仍保留`,
       });
-      if (!isDialog) pushConsoleToast(message, "err");
+      pushConsoleToast(message, "err");
     },
   });
 
@@ -570,7 +570,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     onSuccess: async (response, snapshot) => {
       const result = configApplicationMessage(response, "原始配置已保存");
       setSaveError(null);
-      if (!isDialog) pushConsoleToast(result.message, result.failed ? "err" : "ok");
+      pushConsoleToast(result.message, result.failed ? "err" : "ok");
       rawBaselineRef.current = snapshot;
       setRawBaseline(snapshot);
       await Promise.all([
@@ -594,7 +594,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         snapshot: rawRef.current,
         message: message.includes("草稿仍保留") ? message : `${message}；草稿仍保留`,
       });
-      if (!isDialog) pushConsoleToast(message, "err");
+      pushConsoleToast(message, "err");
     },
   });
 

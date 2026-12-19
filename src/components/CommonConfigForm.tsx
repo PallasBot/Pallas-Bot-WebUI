@@ -321,6 +321,7 @@ export default function CommonConfigForm({
           )}
           {inlineSave ? (
             <div className="mt-4">
+              {modeDirty && !saving && <span className="muted text-sm">未保存</span>}
               <UiButton variant="primary" size="sm" disabled={saving || !modeDirty} onClick={save}>
                 {saving ? "保存中…" : "保存"}
               </UiButton>
@@ -367,6 +368,7 @@ export default function CommonConfigForm({
           </div>
           {inlineSave ? (
             <div className="mt-3">
+              {modeDirty && !saving && <span className="muted text-sm">未保存</span>}
               <UiButton variant="primary" size="sm" disabled={saving || !modeDirty} onClick={save}>
                 {saving ? "保存中…" : "保存 TOML"}
               </UiButton>

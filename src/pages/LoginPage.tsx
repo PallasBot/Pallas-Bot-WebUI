@@ -121,7 +121,7 @@ export default function LoginPage() {
           <p>{changing ? "验证当前密钥后即可更换；更换后，已登录的会话会失效" : "输入登录密钥以继续"}</p>
         </div>
 
-        <form key={mode} className="login-page__form" onSubmit={(e) => void onSubmit(e)}>
+        <form key={mode} className="login-page__form" onChange={() => setError("")} onSubmit={(e) => void onSubmit(e)}>
           <div className="login-page__field" ref={currentField}>
             <label htmlFor="console-sign-in-key">{changing ? "当前密钥" : "登录密钥"}</label>
             <PasswordInput id="console-sign-in-key" fieldLabel={changing ? "当前密钥" : "登录密钥"}
