@@ -309,14 +309,29 @@
   max-height: min(68dvh, 40rem);
 }
 
-.update-page__changelog-footer {
+.update-page__changelog-dialog .update-page__changelog-footer {
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 8px 16px;
+}
+
+.update-page__changelog-footer .console-action {
+  width: auto;
+  min-width: 4rem;
+  flex: none;
 }
 
 .update-page__changelog-pref {
   cursor: pointer;
   user-select: none;
+}
+
+@media (max-width: 480px) {
+  .update-page__changelog-dialog .update-page__changelog-pref {
+    flex-basis: 100%;
+  }
 }
 
 .update-page__gh-fold {
@@ -1157,13 +1172,8 @@
     padding-left: 1.2rem;
   }
 
-  .update-page__changelog-footer {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .update-page__changelog-pref {
-    margin-right: 0;
+  .ui-surface-dialog.update-page__changelog-dialog {
+    padding: 0;
   }
 
   .update-page__release-primary {

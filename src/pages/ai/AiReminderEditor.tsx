@@ -97,7 +97,7 @@ export default function AiReminderEditor({
             ) : null}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={pending}>取消</AlertDialogCancel>
-              <Button type="submit" disabled={pending || submitDisabled}>
+              <Button type="submit" size="sm" disabled={pending || submitDisabled}>
                 {pending ? "创建中…" : "创建提醒"}
               </Button>
             </AlertDialogFooter>

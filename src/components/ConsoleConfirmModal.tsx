@@ -74,6 +74,7 @@ export default function ConsoleConfirmModal({
           <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
           <Button
             type="button"
+            size="sm"
             variant={confirmVariant}
             icon={hideConfirmIcon ? undefined : confirmVariant === "destructive" ? AlertTriangle : Check}
             iconMotion="scale"

@@ -449,10 +449,10 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>取消</AlertDialogCancel>
-            <Button type="button" variant="outline" className="text-destructive" icon={Trash2} iconMotion="scale" onClick={() => runClear(true)}>
+            <Button type="button" size="sm" variant="outline" className="text-destructive" icon={Trash2} iconMotion="scale" onClick={() => runClear(true)}>
               清空并继续学习
             </Button>
-            <Button type="button" variant="destructive" icon={Trash2} iconMotion="scale" onClick={() => runClear(false)}>
+            <Button type="button" size="sm" variant="destructive" icon={Trash2} iconMotion="scale" onClick={() => runClear(false)}>
               清空并暂停学习
             </Button>
           </AlertDialogFooter>

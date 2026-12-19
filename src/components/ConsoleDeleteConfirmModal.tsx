@@ -68,7 +68,7 @@ export default function ConsoleDeleteConfirmModal({
           <AlertDialogDescription>{subtitle}</AlertDialogDescription>
         </AlertDialogHeader>
 
-        {error ? <p className="alert alert--err m-0">{error}</p> : null}
+        {error ? <p role="alert" className="alert alert--err m-0">{error}</p> : null}
         {(warnings ?? []).map((w, wi) => (
           <p key={`warn-${wi}`} className="alert alert--err m-0">
             {w}
@@ -86,7 +86,7 @@ export default function ConsoleDeleteConfirmModal({
 
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>取消</AlertDialogCancel>
-          <Button type="button" variant={confirmVariant} icon={Trash2} disabled={busy} onClick={onConfirm}>
+          <Button type="button" size="sm" variant={confirmVariant} icon={confirmVariant === "destructive" ? Trash2 : undefined} disabled={busy} onClick={onConfirm}>
             {confirmText}
           </Button>
         </AlertDialogFooter>

@@ -46,6 +46,13 @@ afterEach(() => {
   cleanup();
 });
 
+it("identifies the package once before uninstalling without a directory confirmation", () => {
+  render(<PluginUninstallDialog open pluginRow={{ ...pluginRow, uninstall_kind: "pip", uninstall_target: "sample-package" }} onClose={vi.fn()} />);
+  expect(screen.getByRole("alertdialog").textContent?.split("sample-package")).toHaveLength(2);
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(api.uninstall).not.toHaveBeenCalled();
+});
+
 it("cancels the dialog's job watcher on unmount but keeps its resumable session", async () => {
   const user = userEvent.setup();
   const stream = new StubEventSource();

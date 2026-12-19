@@ -184,6 +184,7 @@ export function useExpressionSampleActions(getFallbackFocus?: () => HTMLElement 
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteMutation.isPending}>取消</AlertDialogCancel>
             <Button
+              size="sm"
               type="button"
               variant="destructive"
               icon={Trash2}

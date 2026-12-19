@@ -81,7 +81,6 @@ import { botSelectDropdownLabel } from "@/utils/botDisplay";
 import { readPrefs, writePrefs } from "@/theme/applyShellTheme";
 import {
   Bot,
-  Check,
   ChevronRight,
   Cpu,
   Download,
@@ -1754,12 +1753,12 @@ export default function UpdatePage() {
         }}
       >
         <DialogContent className="update-page__changelog-dialog gap-0 overflow-hidden bg-card p-0">
-          <DialogHeader className="border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3">
+          <DialogHeader className="shrink-0 border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] py-3 pl-4 pr-12">
             <DialogTitle>
-              {changelog?.kind === "bot" ? "Bot" : "WebUI"} CHANGELOG
-              {changelog?.tag ? ` · ${changelog.tag}` : ""}
+              {changelog?.kind === "bot" ? "Bot" : "WebUI"} 更新记录
+              {changelog?.tag && <span className="ml-2 text-sm font-normal text-muted-foreground">{changelog.tag}</span>}
             </DialogTitle>
-            <DialogDescription>查看仓库维护的版本变更记录</DialogDescription>
+            <DialogDescription className="sr-only">按版本查看更新内容</DialogDescription>
           </DialogHeader>
           <div className="update-page__changelog-body min-h-0 flex-1 overflow-auto px-4 py-3">
             {changelog?.loading ? (
@@ -1767,9 +1766,9 @@ export default function UpdatePage() {
                 正在加载更新日志…
               </p>
             ) : changelog?.error ? (
-              <p className="alert alert--err">{changelog.error}</p>
+              <p role="alert" className="alert alert--err">{changelog.error}</p>
             ) : (changelog?.markdown || "").trim() ? (
-              <ChangelogTimeline markdown={changelog?.markdown ?? ""} />
+              <ChangelogTimeline markdown={changelog?.markdown.replace(/^\s*#\s+changelog\s*(?=\n|$)/i, "") ?? ""} />
             ) : (
               <p className="muted">
                 暂无更新日志正文
@@ -1789,26 +1788,26 @@ export default function UpdatePage() {
               </p>
             )}
           </div>
-          <DialogFooter className="update-page__changelog-footer border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 sm:items-center">
+          <DialogFooter className="update-page__changelog-footer shrink-0 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-2">
             <label className="update-page__changelog-pref mr-auto flex items-center gap-2 text-sm text-muted-foreground">
               <Checkbox
                 checked={!showChangelogAfterUpdate}
                 onCheckedChange={(v) => setShowChangelogPref(v !== true)}
               />
-              <span>关闭后不再自动弹出</span>
+              <span>更新后不再自动弹出</span>
             </label>
             {changelog?.changelogUrl ? (
               <a
-                className="update-page__link self-center"
+                className="update-page__link self-center text-sm"
                 href={changelog.changelogUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                完整 CHANGELOG
+                完整记录 ↗
               </a>
             ) : null}
-            <Button type="button" icon={Check} iconMotion="scale" onClick={() => setChangelog(null)}>
-              知道了
+            <Button type="button" size="sm" variant="outline" onClick={() => setChangelog(null)}>
+              关闭
             </Button>
           </DialogFooter>
         </DialogContent>

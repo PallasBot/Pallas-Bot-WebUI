@@ -164,13 +164,13 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
           <AlertDialogHeader>
             <AlertDialogTitle id="plugin-uninstall-dialog-title">{requireName ? "删除" : "卸载"}插件「{displayTitle}」</AlertDialogTitle>
             <AlertDialogDescription>
-              将{targetText}；此操作不可撤销，卸载后需重启 Bot 才能从内存移除
+              {finished ? resultMsg : `将${targetText}`}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           {finished ? (
             <div className="space-y-3">
-              <p className="plugin-store-page__hint plugin-store-page__hint--ok m-0">{resultMsg}</p>
+              {needsRestart && !restartAvailable && <p className="muted m-0 text-sm">请手动重启 Bot 使更改生效。</p>}
               {needsRestart && restartAvailable ? (
                 <Button
                   type="button"
@@ -194,10 +194,8 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
             </div>
           ) : (
             <div className="space-y-3">
-              <p className="alert alert--err m-0">
-                {requireName
-                  ? `删除会${targetText}；请确认后输入插件名以继续`
-                  : `卸载会${targetText}；此操作不可撤销，确认后执行`}
+              <p className="m-0 text-sm">
+                <strong className="text-destructive">此操作不可撤销。</strong>重启 Bot 后，插件才会停止运行。
               </p>
               {requireName ? (
                 <label className="block space-y-1.5">
@@ -214,7 +212,7 @@ export default function PluginUninstallDialog({ open, pluginRow, onClose, onUnin
                   />
                 </label>
               ) : null}
-              {error ? <p className="alert alert--err m-0">{error}</p> : null}
+              {error ? <p role="alert" className="alert alert--err m-0">{error}</p> : null}
             </div>
           )}
 
