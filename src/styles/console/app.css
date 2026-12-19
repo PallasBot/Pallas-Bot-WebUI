@@ -9817,6 +9817,26 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
   cursor: not-allowed;
 }
 
+.console-overflow-hint {
+  position: fixed;
+  inset: 0 auto auto 0;
+  z-index: 12200;
+  width: max-content;
+  max-width: min(28rem, calc(100vw - 16px));
+  max-height: min(18rem, 45dvh);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: .8125rem;
+  line-height: 1.5;
+  box-shadow: 0 3px 10px rgb(0 0 0 / 12%);
+}
+
 .console-toast-host {
   position: fixed;
   inset-inline-start: 50%;

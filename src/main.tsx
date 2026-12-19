@@ -24,8 +24,10 @@ import App from "./App";
 import RouteRecoveryPage from "./components/RouteRecoveryPage";
 import { applyShellTheme, installSystemThemeWatcher } from "./theme/applyShellTheme";
 import { installFocusModality } from "./utils/installFocusModality";
+import { installOverflowHints } from "./utils/installOverflowHints";
 
 installFocusModality();
+installOverflowHints();
 applyShellTheme();
 installSystemThemeWatcher();
 

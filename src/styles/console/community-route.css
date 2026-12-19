@@ -175,6 +175,11 @@
   margin-bottom: 0;
 }
 
+.community-page__corpus-grid .metric-tile__value {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .community-page__usage-grid.home-kpi-bar {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin: 12px 0 0;

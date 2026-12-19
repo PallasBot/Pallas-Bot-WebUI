@@ -51,7 +51,7 @@ export default function TruncatedText({
   );
 
   return (
-    <div className={cn("min-w-0", className)}>
+    <div data-no-overflow-hint="" className={cn("min-w-0", className)}>
       {truncated ? (
         <TooltipProvider delayDuration={200}>
           <Tooltip>

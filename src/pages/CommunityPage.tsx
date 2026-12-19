@@ -276,7 +276,10 @@ export default function CommunityPage() {
     const ctx = formatCommunityStatNum(communityStats?.corpus?.contexts_total);
     const ans = formatCommunityStatNum(communityStats?.corpus?.answers_total);
     if (ctx === "—" && ans === "—") return "—";
-    return `${ctx} 词条 · ${ans} 回复`;
+    return <span className="flex flex-wrap gap-x-3 gap-y-1">
+      <span>{ctx} 词条</span>
+      <span>{ans} 回复</span>
+    </span>;
   }, [communityStats]);
 
   const corpusPoolHint = useMemo(() => {
@@ -306,7 +309,7 @@ export default function CommunityPage() {
     [communityStats],
   );
 
-  const statsAsOfText = (communityStats?.as_of || "").trim() ? `快照 ${communityStats?.as_of}` : "";
+  const statsAsOfText = communityStats?.as_of?.trim();
   const statsUrl = (communityStats?.stats_url || "").trim();
   const communityHubUrl = (federationOnboarding?.stats_primary_url || PALLAS_COMMUNITY_HUB).trim() || PALLAS_COMMUNITY_HUB;
 
@@ -479,7 +482,6 @@ export default function CommunityPage() {
       <PageMasthead
         title="统计与语料"
         className="community-workspace__masthead"
-        description="社区统计、共享语料、实例同步与投稿"
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
@@ -620,7 +622,10 @@ export default function CommunityPage() {
                 unavailable={statsQ.isError && !communityStats}
               />
               <section aria-label="统计快照" className="min-w-0 rounded-pallas-md border p-3 sm:px-4">
-                <h3 className="text-sm font-semibold">统计快照</h3>
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                  <h3 className="text-sm font-semibold">统计快照</h3>
+                  {statsAsOfText && <span className="text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">截至 {statsAsOfText}</span>}
+                </div>
                 <dl className="mt-2 divide-y divide-[var(--surface-divider)] text-sm">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 py-2">
                     <dt className="text-muted-foreground">历史安装</dt>
@@ -643,17 +648,17 @@ export default function CommunityPage() {
                     </dd>
                   </div>
                 </dl>
-                {statsAsOfText || statsUrl || communityStats?.deployments_online_sharded != null || communityStats?.shard_workers_online_sum != null ? (
+                {statsUrl || communityStats?.deployments_online_sharded != null || communityStats?.shard_workers_online_sum != null ? (
                   <details className="border-t border-t-[var(--surface-divider)] pt-2 text-xs text-muted-foreground">
                     <summary className="cursor-pointer rounded-sm py-1 font-medium outline-offset-2">统计来源与其他计数</summary>
                     <dl className="space-y-2 pt-1">
-                      {statsAsOfText ? <div><dt className="font-medium">快照时间</dt><dd className="break-words">{communityStats?.as_of}</dd></div> : null}
                       {statsUrl ? <div><dt className="font-medium">来源</dt><dd><a className="community-page__ext-link [overflow-wrap:anywhere]" href={statsUrl} target="_blank" rel="noopener noreferrer">{statsUrl}</a></dd></div> : null}
-                      {communityStats?.deployments_online_sharded != null || communityStats?.shard_workers_online_sum != null ? (
-                        <div><dt className="font-medium">分片安装 / 在线工作进程</dt><dd className="tabular-nums">
-                          {formatCommunityStatNum(communityStats?.deployments_online_sharded)} / {formatCommunityStatNum(communityStats?.shard_workers_online_sum)}
-                        </dd></div>
-                      ) : null}
+                      {communityStats?.deployments_online_sharded != null && (
+                        <div className="flex justify-between gap-2"><dt>在线分片部署</dt><dd>{formatCommunityStatNum(communityStats.deployments_online_sharded)} 套</dd></div>
+                      )}
+                      {communityStats?.shard_workers_online_sum != null && (
+                        <div className="flex justify-between gap-2"><dt>在线工作进程</dt><dd>{formatCommunityStatNum(communityStats.shard_workers_online_sum)} 个</dd></div>
+                      )}
                     </dl>
                   </details>
                 ) : null}
@@ -715,9 +720,9 @@ export default function CommunityPage() {
               <dl className="community-workspace__pool-counts">
                 <div><dt>累计入池</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_total)}</dd></div>
                 <div><dt>近期在线</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_online)}</dd></div>
-                <div><dt>去重活跃</dt><dd>{federationCoordActiveLabel}</dd></div>
+                <div><dt>参与去重</dt><dd>{federationCoordActiveLabel}</dd></div>
               </dl>
-              <p className="text-xs muted">前两项来自社区中心的登记与上报；去重活跃来自去重服务，不等同在线部署数</p>
+              <p className="text-xs muted">社区中心统计登记和在线数量，去重服务单独统计活跃部署</p>
             </div>
           </div>
           <details className="panel community-page__panel community-workspace__setup">
@@ -1030,7 +1035,7 @@ function MetricTile({
       </div>
       <div className="metric-tile__value-slot">
         <span className="metric-tile__value metric-tile__value--inline">{value}</span>
-        <span className="community-page__kpi-hint muted" title={hint}>
+        <span className="community-page__kpi-hint muted">
           {hint}
         </span>
       </div>
