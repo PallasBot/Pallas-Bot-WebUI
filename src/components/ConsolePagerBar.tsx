@@ -76,7 +76,7 @@ export default function ConsolePagerBar({
             </Select>
           </label>
         </div>
-        <div className="console-pager__nav">
+        {maxPage > 1 && <div className="console-pager__nav">
           <button
             type="button"
             className="btn console-pager__btn-prev"
@@ -89,6 +89,7 @@ export default function ConsolePagerBar({
             第
             <input
               className="inp console-pager__jump-inp"
+              aria-label="跳转到页码"
               type="number"
               min={1}
               max={maxPage}
@@ -109,7 +110,7 @@ export default function ConsolePagerBar({
           >
             下一页
           </button>
-        </div>
+        </div>}
       </div>
     </div>
   );

@@ -264,6 +264,12 @@ it("restores plugin filters from the URL and leaves a dirty editor alone on same
   expect((screen.getByRole("searchbox", { name: "搜索插件" }) as HTMLInputElement).value).toBe("demo");
   expect(screen.getByRole("combobox", { name: "插件分类" }).textContent).toContain("内置");
 
+  await user.type(screen.getByRole("searchbox", { name: "搜索插件" }), "missing");
+  await user.click(screen.getByRole("button", { name: "重置筛选" }));
+  expect(screen.getByTestId("current-location").textContent).toBe("/plugins?keep=yes#section");
+  await router.navigate("/plugins?keep=yes&q=demo&category=core#section");
+  await screen.findByDisplayValue("demo");
+
   await user.clear(screen.getByRole("searchbox", { name: "搜索插件" }));
   await user.type(screen.getByRole("searchbox", { name: "搜索插件" }), "dem");
   expect(screen.getByTestId("current-location").textContent).toBe(

@@ -1026,15 +1026,19 @@ export default function ProtocolAccountsTab() {
               </p>
             ) : null}
             {!showAccountsLoading && accountsQ.error ? (
-              <p className="alert alert--err">{protocolApiErrorMessage(accountsQ.error, "无法加载协议账号")}</p>
+              <p role="alert" className="alert alert--err">{protocolApiErrorMessage(accountsQ.error, "无法加载协议账号")}</p>
             ) : null}
 
             {!showAccountsLoading && !accountsQ.error && !filteredProtocolAccounts.length ? (
-              <p className="muted">
-                {protocolAccountsSorted.length
-                  ? "没有匹配的协议账号，试试调整搜索或筛选"
-                  : "暂无协议账号"}
-              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <span role="status" className="muted">{protocolAccountsSorted.length ? "没有匹配的协议账号" : "暂无协议账号"}</span>
+                {protocolAccountsSorted.length > 0 && (
+                  <Button type="button" size="sm" variant="outline" onClick={() => {
+                    setProtoSearchQ("");
+                    setProtoStatusFilter("all");
+                  }}>重置筛选</Button>
+                )}
+              </div>
             ) : null}
 
             {!showAccountsLoading && filteredProtocolAccounts.length > 0 ? (

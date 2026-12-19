@@ -360,7 +360,7 @@ export default function InstancesPage() {
               <Input
                 type="search"
                 className={CHROME_SEARCH_INPUT}
-                placeholder="搜索账号、昵称、管理员或禁用插件"
+                placeholder="账号、昵称、管理员、插件"
                 aria-label="搜索账号"
                 autoComplete="off"
                 disabled
@@ -407,7 +407,7 @@ export default function InstancesPage() {
               <Input
                 type="search"
                 className={CHROME_SEARCH_INPUT}
-                placeholder="搜索账号、昵称、管理员或禁用插件"
+                placeholder="账号、昵称、管理员、插件"
                 aria-label="搜索账号"
                 autoComplete="off"
                 value={dbBotSearchQ}
@@ -493,9 +493,14 @@ export default function InstancesPage() {
                   </p>
                 ) : null}
                 {!filteredDbBotConfigs.length && sortedDbBotConfigs.length ? (
-                  <p className="muted" style={{ margin: "0 0 10px" }}>
-                    没有匹配的账号，试试调整搜索或筛选
-                  </p>
+                  <div className="mb-2 flex flex-wrap items-center gap-2">
+                    <span role="status" className="muted">没有匹配的账号</span>
+                    <Button type="button" variant="outline" size="sm" onClick={() => {
+                      setDbBotSearchQ("");
+                      setDbBotStatusFilter("all");
+                      setInstDbPage(1);
+                    }}>重置筛选</Button>
+                  </div>
                 ) : !filteredDbBotConfigs.length && nonebotBotsNeedingInit.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
                     暂无账号配置，请在下方「消息框架」中为已连接的账号选择「初始化配置」
@@ -652,19 +657,19 @@ export default function InstancesPage() {
               <CardContent className={INST_PANEL_BD}>
                 {nonebotBotsNeedingInit.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
-                    {nonebotBotsNeedingInit.length} 个已连接牛牛尚未写入数据库配置，可在下表点{" "}
-                    <strong>初始化配置</strong> 添加号主
+                    {nonebotBotsNeedingInit.length} 个已连接账号尚未入库，选择「初始化配置」即可添加号主。
                   </p>
                 ) : null}
+                {!sortedNonebotBots.length ? <p className="muted" role="status">暂无在线连接</p> : (
                 <div className="table-wrap">
-                  <table className="data console-data-table">
+                  <table className="data console-data-table inst-connections">
                     <thead>
                       <tr>
                         <th>昵称</th>
-                        <th>self_id</th>
+                        <th>账号</th>
                         <th>适配器</th>
                         <th>连接键</th>
-                        <th>库配置</th>
+                        <th>配置状态</th>
                         <th style={{ minWidth: 96, width: "1%" }}>
                           操作
                         </th>
@@ -675,11 +680,11 @@ export default function InstancesPage() {
                         const acc = parseSelfId(b.self_id);
                         return (
                           <tr key={b.connection_key || `${b.self_id}-${i}`}>
-                            <td className="inst-account-nick">{nonebotRowNick(b.self_id) || "—"}</td>
-                            <td>{b.self_id}</td>
-                            <td className="muted">{b.adapter}</td>
-                            <td className="muted">{b.connection_key}</td>
-                            <td>
+                            <td data-label="昵称" className="inst-account-nick">{nonebotRowNick(b.self_id) || "—"}</td>
+                            <td data-label="账号">{b.self_id}</td>
+                            <td data-label="适配器" className="muted">{b.adapter}</td>
+                            <td data-label="连接键" className="muted">{b.connection_key}</td>
+                            <td data-label="配置状态">
                               {acc != null && accountInDb(acc) ? (
                                 <span>已入库</span>
                               ) : acc != null ? (
@@ -688,7 +693,7 @@ export default function InstancesPage() {
                                 <span className="muted">—</span>
                               )}
                             </td>
-                            <td>
+                            <td data-label="操作">
                               {acc != null && !accountInDb(acc) ? (
                                 <Button
                                   type="button"
@@ -710,6 +715,7 @@ export default function InstancesPage() {
                     </tbody>
                   </table>
                 </div>
+                )}
                 {sortedNonebotBots.length > 0 ? (
                   <ConsolePagerBar
                     page={instNbPage}

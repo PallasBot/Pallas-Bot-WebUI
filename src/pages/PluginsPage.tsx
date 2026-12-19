@@ -22,6 +22,7 @@ import PluginConfigDialog from "@/components/PluginConfigDialog";
 import PluginUninstallDialog from "@/components/PluginUninstallDialog";
 import PageMasthead from "@/components/PageMasthead";
 import RefreshIconButton from "@/components/RefreshIconButton";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -78,9 +79,12 @@ export default function PluginsPage() {
   const selectedPluginName = (routeName || "").trim();
   const configDialogOpen = Boolean(selectedPluginName);
 
-  function updateFilter(name: "q" | "category", value: string) {
+  function updateFilter(name: "q" | "category" | "reset", value = "") {
     const next = new URLSearchParams(location.search);
-    if (!value || (name === "category" && value === "all")) next.delete(name);
+    if (name === "reset") {
+      next.delete("q");
+      next.delete("category");
+    } else if (!value || (name === "category" && value === "all")) next.delete(name);
     else next.set(name, value);
     const search = next.toString();
     navigate(
@@ -287,7 +291,7 @@ export default function PluginsPage() {
 
       <div className="page-viewport__body">
         {pluginsQ.isError ? (
-          <p className="alert alert--err text-sm">加载失败：{(pluginsQ.error as Error).message}</p>
+          <p role="alert" className="alert alert--err text-sm">{pluginsQ.data ? "刷新失败，仍显示上次的插件列表" : "加载失败"}：{(pluginsQ.error as Error).message}</p>
         ) : null}
 
         <section ref={catalogRef} className="plugins-page__catalog" aria-labelledby="plugin-list-heading">
@@ -302,9 +306,12 @@ export default function PluginsPage() {
           {pluginsQ.isLoading ? (
             <p className="muted plugins-page__empty" role="status">正在加载插件…</p>
           ) : pluginsQ.isError && !pluginsQ.data ? null : filtered.length === 0 ? (
-            <p className="muted plugins-page__empty">
-              {(pluginsQ.data?.length ?? 0) ? "没有符合当前筛选条件的插件" : "暂无插件"}
-            </p>
+            <div className="plugins-page__empty flex flex-wrap items-center justify-center gap-2">
+              <span role="status" className="muted">{pluginsQ.data?.length ? "没有符合当前筛选条件的插件" : "暂无插件"}</span>
+              {Boolean(pluginsQ.data?.length) && (
+                <Button type="button" variant="outline" size="sm" onClick={() => updateFilter("reset")}>重置筛选</Button>
+              )}
+            </div>
           ) : (
             <div className="plugin-manage-groups">
               {groupedPlugins.map(({ id, label, rows }) => (

@@ -84,7 +84,7 @@
     width: 100%;
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    column-gap: 8px;
+    column-gap: 4px;
     row-gap: 8px;
     align-items: center;
   }
@@ -99,12 +99,25 @@
   }
 
   .console-pager__jump {
+    gap: 3px;
     grid-column: 2;
     grid-row: 1;
     justify-self: center;
     flex-wrap: wrap;
     justify-content: center;
     max-width: 100%;
+  }
+
+  .console-pager__jump .console-pager__jump-inp {
+    width: 3rem;
+    padding-inline: 4px;
+    font-size: 16px;
+    text-align: center;
+  }
+
+  .console-pager__nav .btn {
+    padding-inline: 3px;
+    white-space: nowrap;
   }
 
   .console-pager__btn-next {
