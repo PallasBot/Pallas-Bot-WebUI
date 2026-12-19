@@ -179,15 +179,6 @@ jobs:
           export BUILD_TIME="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
           npm run build:ci
 
-      - name: Sync console-version.json to release tag
-        env:
-          CONSOLE_VERSION: ${{ steps.ver.outputs.tag }}
-          GIT_COMMIT: ${{ steps.gitmeta.outputs.sha }}
-        run: |
-          BUILD_TIME=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          export CONSOLE_VERSION GIT_COMMIT BUILD_TIME
-          node ./scripts/write-console-version.mjs
-
       - name: Pack dist.zip
         run: |
           cp release-manifest.json dist/release-manifest.json

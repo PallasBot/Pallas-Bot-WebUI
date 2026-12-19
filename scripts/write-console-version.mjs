@@ -26,28 +26,29 @@ export async function resolveConsoleVersionMetadata({
   runGit: git = runGit,
 }) {
   const configuredCommit = String(env.GIT_COMMIT || "").trim();
-  const commit = configuredCommit || await git(["rev-parse", "HEAD"]) || "local";
+  const head = await git(["rev-parse", "HEAD"]);
+  const commit = head || configuredCommit || "local";
   const explicitVersion = String(env.CONSOLE_VERSION || "").trim();
-  if (explicitVersion) return { version: explicitVersion, commit };
-
-  const tag = await git(["describe", "--tags", "--exact-match"]);
-  if (tag) return { version: tag, commit };
-
-  const suffix = commit === "local" ? "" : `+${commit.slice(0, 7)}`;
-  return { version: `${packageVersion || "0.0.0"}-dev${suffix}`, commit };
+  const tags = head ? await git(["tag", "--points-at", "HEAD"]) : "";
+  const tag = tags.split("\n").find(t => /^v\d+\.\d+\.\d+$/.test(t) && (!explicitVersion || t === explicitVersion));
+  const dirty = head && await git(["status", "--porcelain", "--", ".", ":(exclude).bot-compat"]);
+  const known = /^[a-f0-9]{40}$/i.test(commit);
+  const channel = dirty ? "modified" : !known ? "unknown" : tag ? "release" : "development";
+  const base = explicitVersion || tag || packageVersion || "0.0.0";
+  const version = channel === "release" ? base : `${base}-dev${known ? `+${commit.slice(0, 7)}` : ""}`;
+  return { version, commit, channel, build_time: env.BUILD_TIME?.trim() || new Date().toISOString() };
 }
 
 async function main() {
   const pkgRaw = await readFile(pkgPath, "utf8");
   const pkg = JSON.parse(pkgRaw);
 
-  const { version, commit } = await resolveConsoleVersionMetadata({ packageVersion: pkg.version });
-  const buildTime = String(process.env.BUILD_TIME || "").trim() || new Date().toISOString();
+  const metadata = await resolveConsoleVersionMetadata({ packageVersion: pkg.version });
 
   await mkdir(distDir, { recursive: true });
   await writeFile(
     outPath,
-    `${JSON.stringify({ version, commit, build_time: buildTime }, null, 2)}\n`,
+    `${JSON.stringify(metadata, null, 2)}\n`,
     "utf8",
   );
   console.log(`[write-console-version] ${outPath}`);

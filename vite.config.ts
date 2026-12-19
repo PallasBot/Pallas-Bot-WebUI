@@ -4,9 +4,10 @@ import os from "node:os";
 import { fileURLToPath, URL } from "node:url";
 import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type UserConfig } from "vite";
 import { fontsourceWoff2Only } from "./src/build/fontsourceWoff2Only";
 import { precompressStatic } from "./src/build/precompressStatic";
+import { resolveConsoleVersionMetadata } from "./scripts/write-console-version.mjs";
 
 const reactSrc = fileURLToPath(new URL("./src", import.meta.url));
 
@@ -70,7 +71,8 @@ function resolveDevProxyTarget(env: Record<string, string>): string {
   return `http://127.0.0.1:${port}`;
 }
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
+  const metadata = await resolveConsoleVersionMetadata({ packageVersion: pkg.version });
   const env = loadEnv(mode, process.cwd(), "");
   const devProxyTarget = resolveDevProxyTarget(env);
 
@@ -78,8 +80,15 @@ export default defineConfig(({ mode }) => {
     base: BASE,
     define: {
       __WEBUI_VERSION__: JSON.stringify(webuiVersion),
+      __WEBUI_BUILD__: JSON.stringify({ ...metadata, serving: command === "serve" }),
     },
     plugins: [
+      {
+        name: "console-version",
+        generateBundle() {
+          this.emitFile({ type: "asset", fileName: "console-version.json", source: JSON.stringify(metadata, null, 2) });
+        },
+      },
       {
         name: "fontsource-woff2-only",
         enforce: "pre",

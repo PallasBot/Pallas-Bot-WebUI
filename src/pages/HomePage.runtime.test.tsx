@@ -54,6 +54,27 @@ function mount() {
   return render(<QueryClientProvider client={client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>);
 }
 
+it.each(["release", "development"])("shows the loaded %s build and keeps the full commit in details", async channel => {
+  const commit = "abc1234".padEnd(40, "0");
+  vi.stubGlobal("__WEBUI_BUILD__", {
+    channel, commit, version: channel === "release" ? "v1.0.1" : "1.0.1-dev+abc1234",
+    build_time: "2026-12-01T00:00:00Z",
+  });
+  api.overview.mockResolvedValue({ ...overview, health: { console: { version: "v1.0.2" } } });
+  api.runtime.mockResolvedValue(null);
+  api.system.mockResolvedValue(system);
+  try {
+    mount();
+    const button = await screen.findByRole("button", { name: /^控制台资源：/ });
+    expect(button.textContent).toBe(channel === "release" ? "v1.0.1正式" : "v1.0.1abc1234 · 开发");
+    button.click();
+    expect(await screen.findByText(commit)).toBeTruthy();
+    expect(await screen.findByText(/服务器资源已变化/)).toBeTruthy();
+  } finally {
+    vi.stubGlobal("__WEBUI_BUILD__", undefined);
+  }
+});
+
 describe("dashboard independent performance sampling", () => {
   it("shows CPU before a delayed overview, refreshes only runtime, then stops on unmount", async () => {
     let finishOverview!: (data: HomeOverviewData) => void;

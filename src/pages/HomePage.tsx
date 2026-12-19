@@ -31,7 +31,7 @@ import { mergeProtocolDisplayAccounts } from "@/utils/protocolDisplayAccounts";
 import { protocolBackendDisplayName } from "@/utils/protocolUi";
 import { pluginCountsAsLoadedInCatalog } from "@/utils/pluginLoadRoleLabel";
 import {
-  consoleResourceVersionLabel,
+  withVersionVPrefix,
   displayVersionWithoutSha,
 } from "@/utils/versionDisplay";
 import { copyTextToClipboard } from "@/utils/clipboard";
@@ -49,13 +49,14 @@ import { querySettled } from "@/utils/querySettled";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-function DashboardVersionValue({ label, value, display = value, suffix, detail, commit }: {
+function DashboardVersionValue({ label, value, display = value, suffix, detail, commit, copyValue = value }: {
   label: string;
   value: string;
   display?: string;
   suffix?: string;
   detail?: string;
   commit?: string | null;
+  copyValue?: string;
 }) {
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   if (value === "—") return <span className="home-ver-dl__val">{value}</span>;
@@ -64,7 +65,7 @@ function DashboardVersionValue({ label, value, display = value, suffix, detail, 
       <PopoverTrigger asChild>
         <button type="button" className="home-ver-dl__trigger"
           title={[value, detail, commit].filter(Boolean).join(" · ")}
-          aria-label={`${label}：${value}，完整版本信息`}>
+          aria-label={`${label}：${value}${suffix ? `，${suffix}` : ""}，完整版本信息`}>
           <span className="home-ver-dl__val">{display}</span>
           {suffix && (
             <span className={cn(badgeVariants({ variant: "outline", size: "compact" }), "home-ver-dl__suffix")}>
@@ -79,12 +80,36 @@ function DashboardVersionValue({ label, value, display = value, suffix, detail, 
         {detail && <p className="mt-2 text-xs text-muted-foreground">{detail}</p>}
         {commit && <div className="mt-2 select-all break-all font-mono text-xs text-muted-foreground">{commit}</div>}
         <Button type="button" variant="outline" size="sm" className="mt-3"
-          onClick={async () => setCopyState(await copyTextToClipboard(value) ? "copied" : "failed")}>
+          onClick={async () => setCopyState(await copyTextToClipboard(copyValue) ? "copied" : "failed")}>
           复制完整版本
         </Button>
         <span className="ml-2 text-xs" role="status">{copyState === "copied" ? "已复制" : copyState === "failed" ? "复制失败" : ""}</span>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function ConsoleVersion({ server }: { server?: { version?: string; commit?: string; build_time?: string } }) {
+  const build = typeof __WEBUI_BUILD__ === "undefined" ? undefined : __WEBUI_BUILD__;
+  const channel = build?.channel ?? "unknown";
+  const status = { release: "正式", development: "开发", modified: "修改", unknown: "未知" }[channel];
+  const commit = build && channel !== "unknown" ? build.commit : undefined;
+  const short = channel === "release" ? "" : commit?.slice(0, 7);
+  const version = withVersionVPrefix(build?.version ?? __WEBUI_VERSION__);
+  const different = build && !build.serving && (
+    (server?.commit && /^[a-f0-9]{40}$/i.test(server.commit) && commit && server.commit !== commit) ||
+    (server?.build_time && Date.parse(server.build_time) > Date.parse(build.build_time)) ||
+    (server?.version && withVersionVPrefix(server.version) !== version)
+  );
+  const time = build ? `构建时间：${new Date(build.build_time).toLocaleString()}` : "";
+  return (
+    <DashboardVersionValue label="控制台资源" value={version}
+      display={version.replace(/-dev(?:\+[a-f0-9]{7})?$/i, "")}
+      suffix={[short, status].filter(Boolean).join(" · ")}
+      detail={[time, different && "服务器资源已变化，请刷新页面。"].filter(Boolean).join("。")}
+      commit={commit}
+      copyValue={[version, status, commit, time].filter(Boolean).join("\n")}
+    />
   );
 }
 
@@ -1341,20 +1366,7 @@ export default function HomePage() {
                     <div className="home-ver-dl__row">
                       <dt>控制台资源</dt>
                       <dd>
-                        {(() => {
-                          const label = consoleResourceVersionLabel(health ?? null, webUpdate ?? null, {
-                            webuiBuildVersion: __WEBUI_VERSION__,
-                          });
-                          return (
-                            <span className="home-ver-dl__val" title={label && label !== "—" ? label : undefined}>
-                              {versionMetaPending && !webUpdate && (!label || label === "—") ? (
-                                <PendingValue pending />
-                              ) : (
-                                label
-                              )}
-                            </span>
-                          );
-                        })()}
+                        <ConsoleVersion server={health?.console} />
                       </dd>
                     </div>
                     <div className="home-ver-dl__row">
