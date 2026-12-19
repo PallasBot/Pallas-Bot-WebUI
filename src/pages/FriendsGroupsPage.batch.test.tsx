@@ -41,10 +41,10 @@ vi.mock("@/components/BotAccountCombobox", () => ({
   ),
 }));
 
-function renderPage() {
+function renderPage(entry = "/friends-groups") {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter([{ path: "*", element: <FriendsGroupsPage /> }], {
-    initialEntries: ["/friends-groups"],
+    initialEntries: [entry],
   });
   render(
     <QueryClientProvider client={queryClient}>
@@ -57,6 +57,17 @@ function renderPage() {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it.each(["friend", "group"])("opens the dashboard Bot's %s requests", async (kind) => {
+  api.fetchInstances.mockResolvedValue({ nonebot_bots: [], db_bot_configs: [{ account: 10001 }] });
+  api.fetchFriendList.mockResolvedValue({ friends: [] });
+  api.fetchGroupList.mockResolvedValue({ groups: [] });
+  api.fetchRequestOverview.mockResolvedValue({ bots: [] });
+  const panel = `friends-groups-${kind}-requests`;
+  renderPage(`/friends-groups?self_id=10001#${panel}`);
+  await waitFor(() => expect(api.fetchRequestOverview).toHaveBeenCalledWith({ selfId: 10001 }));
+  expect(document.getElementById(panel)).not.toBeNull();
 });
 
 it("keeps cross-page request selection and explains it separately from list search", async () => {

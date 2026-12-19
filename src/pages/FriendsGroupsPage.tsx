@@ -115,9 +115,8 @@ export default function FriendsGroupsPage() {
   const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<FgSectionId>(
-    () => sectionFromHash(typeof window !== "undefined" ? window.location.hash : "") ?? "friends",
+    () => sectionFromHash(location.hash) ?? "friends",
   );
-  const [selfIdStr, setSelfIdStr] = useState("");
   const [friendListQ, setFriendListQ] = useState("");
   const [groupListQ, setGroupListQ] = useState("");
   const [pageFriendReq, setPageFriendReq] = useState(1);
@@ -137,7 +136,8 @@ export default function FriendsGroupsPage() {
     () => botPickerRowsFromInstances(instances, favorites),
     [instances, favorites],
   );
-
+  const requestedId = new URLSearchParams(location.search).get("self_id");
+  const selfIdStr = botsVisible.find((bot) => bot.self_id === requestedId)?.self_id ?? "";
 
   const selfIdNum = useMemo(() => {
     const n = parseInt(selfIdStr, 10);
@@ -527,7 +527,10 @@ export default function FriendsGroupsPage() {
               <BotAccountCombobox
                 value={selfIdStr || "__none__"}
                 onValueChange={(v) => {
-                  setSelfIdStr(v === "__none__" ? "" : v);
+                  const params = new URLSearchParams(location.search);
+                  if (v === "__none__") params.delete("self_id");
+                  else params.set("self_id", v);
+                  navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
                   setFriendListQ("");
                   setGroupListQ("");
                 }}
