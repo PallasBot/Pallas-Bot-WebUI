@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [1.0.2] - 2026-12-19
 
 最低要求：Bot v4.6.1。使用开发版时，请确认已包含提交 [`dfc356a4` · fix(webui): 独立采样并缓存仪表盘性能指标](https://github.com/PallasBot/Pallas-Bot/commit/dfc356a46947b065b04b2de40a7ae3ca01fe573e)。
 
@@ -25,6 +25,23 @@
 * fix(ui): 完整显示更新页面的分支提交选项
 * fix(ui): 统一 GitHub Markdown 提示块渲染
 
+### 提交明细
+
+### Fixed
+
+* fix(ui): 加速仪表盘性能指标加载与刷新 ([e1b64b0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e1b64b08d118effa6e686e781551de68ecc36ea3))
+* fix(ui): 统一 GitHub Markdown 提示块渲染 ([25ba494](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/25ba494410f3c09d91c5d656e5f0f714d7c02edb))
+* fix(ui): 扩宽 Bot 版本记录条数选择器 ([bf03f2a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/bf03f2a035b3a56c2b59dfc40c3a08e3db93f817))
+* fix(ui): 区分服务商保存确认与连接检测 ([e379a35](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e379a35a39799f3ba6af960a77483d5f3bd1a718))
+* fix(ui): 修复任务编排备用模型残留 ([3521984](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3521984923e38edd27b6e6d875b684aa45c1eabd))
+
+### Changed
+
+* chore(release-tool): 发版时快进主干并同步 dev ([555d19a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/555d19aae41eaccf845b0e340ad47f5129759d7d))
+
+**完整变更**: [`v1.0.1...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.0.1...HEAD)
+
+
 ## [1.0.1] - 2026-12-18
 
 ### Added
@@ -42,7 +59,6 @@
 * docs(release): 优化发行页结构与安装说明 ([0bf54fb](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0bf54fb8d6680933d4d54cc2f084daab769abece))
 
 **完整变更**: [`v1.0.0...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.0.0...HEAD)
-
 
 ## [1.0.0] - 2026-12-18
 
@@ -359,7 +375,6 @@ Pallas 控制台正式进入 1.0。现在可以在多台设备上使用同一套
 * chore(ai): 移除学习返哺配置与纠错入口 ([0481d07](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0481d07249d2735d9aba4b993abf96dda62e18d9))
 
 **完整变更**: [`v0.9.37...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v0.9.37...HEAD)
-
 
 ## [0.9.37] - 2026-12-16
 
