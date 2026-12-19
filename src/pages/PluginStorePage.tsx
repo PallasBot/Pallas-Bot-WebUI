@@ -1403,7 +1403,7 @@ export default function PluginStorePage() {
           <Input
             type="search"
             className={CHROME_SEARCH_INPUT}
-            placeholder={storeSection === "official" ? "搜索扩展…" : "搜索插件…"}
+            placeholder={storeSection === "official" ? "搜索扩展名、包名或插件 ID" : "搜索插件"}
             aria-label={storeSection === "official" ? "搜索扩展" : "搜索插件"}
             autoComplete="off"
             value={searchQuery}

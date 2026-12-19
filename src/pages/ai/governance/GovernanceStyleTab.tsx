@@ -337,11 +337,8 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
         <TabsContent value="profile" className="mt-3">
           <Card className="shadow-none">
             <CardHeader>
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="space-y-1">
-                  <CardTitle className="text-base">回复习惯</CardTitle>
-
-                </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle className="text-base">回复习惯</CardTitle>
                 {groupReady ? <Button type="button" size="sm" variant="outline" onClick={() => setView("settings")}>调整学习设置</Button> : null}
               </div>
             </CardHeader>
@@ -411,7 +408,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5">
                       <CardTitle className="text-base">人设导出</CardTitle>
-                      <CardDescription>预览发给模型的人设文本，含所选群的覆盖</CardDescription>
+                      <CardDescription>预览应用所选群设置后发给模型的人设文本</CardDescription>
                     </div>
                     <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />
                   </div>

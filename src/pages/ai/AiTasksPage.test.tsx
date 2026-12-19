@@ -83,7 +83,7 @@ it("requests the selected scope and server-side page/state, and displays server 
 
   await screen.findByText("私聊提醒");
   expect(screen.getByRole("heading", { name: "Bot 10001 · 私聊" })).toBeTruthy();
-  expect(screen.getByText(/不包含 Bot 的其他后台任务/)).toBeTruthy();
+  expect(screen.getByText("仅统计提醒和主动跟进")).toBeTruthy();
   expect(screen.getByText("Bot 10001 · 私聊")).toBeTruthy();
   expect(api.fetchAgentTasks).toHaveBeenCalledWith({
     botId: 10001,

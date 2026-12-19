@@ -469,11 +469,11 @@ export default function AiHistoryPage() {
                 className="h-9 pl-8 text-sm"
               />
             </div>
-            <div className="flex items-baseline justify-between gap-2 pb-1">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 pb-1">
               <h2 className="text-xs font-medium text-muted-foreground">会话列表</h2>
               <span className="text-xs tabular-nums text-muted-foreground">
-                {filteredSessions.length}
-                {hasListFilters ? ` / ${sessionItems.length}` : ""} 条{!hasListFilters && sessionItems.length >= SESSION_LIST_LIMIT ? "（最近）" : ""}
+                {hasListFilters ? `匹配 ${filteredSessions.length} 条 · ` : ""}
+                {sessionItems.length >= SESSION_LIST_LIMIT ? "最近" : "共"} {sessionItems.length} 条
               </span>
             </div>
           </div>

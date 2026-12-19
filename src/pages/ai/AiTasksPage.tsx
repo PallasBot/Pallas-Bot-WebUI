@@ -423,7 +423,7 @@ function AiRemindersPanel() {
       ) : null}
       <Card>
         <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
-          <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
             </CardTitle>
@@ -441,10 +441,11 @@ function AiRemindersPanel() {
                 </Button>
               ) : null}
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs text-muted-foreground">
-                提醒到期后发回原群或私聊；主动跟进需用户确认，可在列表暂停或取消；下方计数不含后台调研，也不包含 Bot 的其他后台任务
-              </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            提醒到期后发回原群或私聊。主动跟进需用户确认，可在列表中暂停或取消。
+          </p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <p className="text-xs text-muted-foreground">仅统计提醒和主动跟进</p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
                   [
