@@ -37,6 +37,6 @@ it("loads the memory flow and expands evidence", async () => {
   await user.click(screen.getByRole("button", { name: /喜欢明日方舟/ }));
   expect(screen.getByText(/我喜欢明日方舟/)).toBeTruthy();
   expect(fetchTimeline).toHaveBeenCalledWith({
-    botId: 10001, groupId: 20002, category: "", query: "", limit: 100,
+    botId: 10001, groupId: 20002, category: "", query: "", limit: 100, changesOnly: true,
   });
 });
