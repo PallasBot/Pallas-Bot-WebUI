@@ -138,6 +138,9 @@ jobs:
             git push origin "HEAD:${{ github.event.pull_request.base.ref }}"
           else
             git push origin "HEAD:${GITHUB_REF_NAME}"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${GITHUB_REF_NAME}" = "dev" ]; then
+              git push origin "HEAD:main"
+            fi
           fi
           git push origin "${VERSION}"
 
