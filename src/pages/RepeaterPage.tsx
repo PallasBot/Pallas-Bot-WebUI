@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
+import BotAccountCombobox from "@/components/BotAccountCombobox";
+import { Combobox } from "@/components/ui/combobox";
 import { useQuery } from "@tanstack/react-query";
 import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
 import PageMasthead from "@/components/PageMasthead";
@@ -11,7 +14,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ChevronDown } from "lucide-react";
+import { Activity, ChevronDown, Clock, Search } from "lucide-react";
+import "@/styles/management-pages.css";
 import "@/styles/event-timeline.css";
 import { TabsContent } from "@/components/ui/tabs";
 
@@ -20,7 +24,6 @@ type TraceRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/trace"]["g
 type Metrics = OpenapiOkData<MetricsRequest>;
 const tabs = [
   { value: "overview", label: "概览" },
-  { value: "trace", label: "链路诊断" },
   { value: "config", label: "复读配置" },
 ];
 
@@ -81,9 +84,9 @@ function Timeline({ row }: { row: RecordRow }) {
         </div>
       </li>)}
     </ol>
-    <p className="border-t pt-2 text-xs text-muted-foreground">
-      学习 · {row.learn ? reasons[row.learn] ?? row.learn : "暂无记录"}{row.learn_ms != null && `（+${ms(row.learn_ms)}）`} · 单独记录，不累加
-    </p>
+    {row.learn_ms != null && <p className="border-t pt-2 text-xs text-muted-foreground">
+      学习记录时间 +{ms(row.learn_ms)} · 不累加到总耗时
+    </p>}
   </div>;
 }
 
@@ -93,16 +96,36 @@ function outcomeTone(outcome: string) {
   return outcomes[outcome] ? "neutral" : "error";
 }
 
+function RecentMessage({ row }: { row: RecordRow }) {
+  const [open, setOpen] = useState(false);
+  return <details className="group" data-tone={outcomeTone(row.outcome)} onToggle={event => setOpen(event.currentTarget.open)}>
+    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 pr-1 text-sm tabular-nums max-[380px]:gap-x-1 max-[380px]:text-xs">
+      <span>{new Date(row.at * 1000).toLocaleTimeString("zh-CN")}</span>
+      <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
+      <span className="ml-auto inline-flex items-center gap-1 font-medium">
+        {ms(row.total_ms)}
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+      </span>
+      <span className="w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        Bot {row.bot_id} · 群 {row.group_id} <span className="inline-block">消息 {row.message_id}</span>
+      </span>
+    </summary>
+    {open && <MessageDetails row={row} fields={{
+      bot_id: String(row.bot_id), group_id: String(row.group_id), message_id: String(row.message_id),
+    }} />}
+  </details>;
+}
+
 function Recent({ data }: { data: Metrics }) {
   const [filter, setFilter] = useState("all");
   const recent = data.recent ?? [];
   const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
-  const ranked = Object.entries(data.latency ?? {}).sort((a, b) => b[1].p95 - a[1].p95);
+  const ranked = Object.entries(data.latency ?? {}).filter(([key]) => key !== "total").sort((a, b) => b[1].p95 - a[1].p95);
   const total = data.latency?.total;
-  return <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
+  return <div className="grid min-w-0 items-start gap-4 min-[1180px]:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
     <Card className="min-w-0 space-y-2 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-semibold">最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
+        <h2 className="flex items-center gap-2 text-base font-semibold"><Activity className="hidden size-4 min-[400px]:block" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
         <Select value={filter} onValueChange={setFilter}>
           <SelectTrigger aria-label="筛选复读结果" className="h-9 w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -112,40 +135,34 @@ function Recent({ data }: { data: Metrics }) {
         </Select>
       </div>
       <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">近 2 分钟 · 最多 12 条成功记录和 20 条其他记录</p>
+        <p className="border-b border-[var(--surface-divider)] pb-3 text-xs text-muted-foreground">近 2 分钟 · 最多 12 条成功、20 条其他</p>
         {!rows.length && <div className="flex flex-wrap items-center gap-2 py-3 text-sm text-muted-foreground">
           {filter === "all" ? "暂无复读记录" : <>暂无符合条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
         </div>}
         <div className="event-timeline max-h-[32rem] overflow-auto">
-          {rows.map(row => <details className="group" data-tone={outcomeTone(row.outcome)} key={`${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`}>
-            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 pr-1 text-sm tabular-nums max-[380px]:gap-x-1 max-[380px]:text-xs">
-              <span>{new Date(row.at * 1000).toLocaleTimeString("zh-CN")}</span>
-              <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
-              <span className="ml-auto inline-flex items-center gap-1 font-medium">
-                {ms(row.total_ms)}
-                <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
-              </span>
-              <span className="w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
-                牛牛 {row.bot_id} · 群 {row.group_id} · 消息 {row.message_id}
-              </span>
-            </summary>
-            <Timeline row={row} />
-          </details>)}
+          {rows.map(row => <RecentMessage key={`${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`} row={row} />)}
         </div>
       </div>
     </Card>
     <Card className="min-w-0 space-y-2 p-4">
-      <h2 className="flex min-h-9 items-center gap-2 text-base font-semibold">首段延迟排行 <span className="text-xs font-normal text-muted-foreground">{total?.count ?? 0} 条</span></h2>
+      <h2 className="flex min-h-9 items-center gap-2 text-base font-semibold"><Clock className="size-4" aria-hidden />首段延迟排行 <span className="text-xs font-normal text-muted-foreground">{total?.count ?? 0} 条</span></h2>
       <div className="space-y-3">
-        <p className="text-xs text-muted-foreground">当前进程最近 512 条以内的成功首段 · 按 P95 降序（ms）</p>
+        <p className="text-xs text-muted-foreground">最近最多 512 条成功首段 · 各阶段按 P95 降序（ms）</p>
         {!total && <p className="text-sm">等待首条完整发送回执</p>}
         {total && <div className="max-h-[32rem] overflow-auto text-xs tabular-nums">
           <div className="sticky top-0 grid grid-cols-[1.5fr_repeat(3,1fr)] gap-1 bg-card py-2 text-right text-muted-foreground">
             <span className="text-left">阶段 / 样本</span><span>P50</span><span>P95</span><span>P99</span>
           </div>
-          {ranked.map(([key, v]) => <div key={key} className="grid grid-cols-[1.5fr_repeat(3,1fr)] items-center gap-1 border-t py-2 text-right [overflow-wrap:anywhere]">
-            <span className="text-left font-medium">{stagesZh[key] ?? key} <small>{v.count}</small></span>
+          <div className="grid grid-cols-[1.5fr_repeat(3,1fr)] gap-1 rounded-md bg-muted/60 py-2 text-right font-semibold [overflow-wrap:anywhere]">
+            <span className="text-left">首段总延迟</span>
+            {[total.p50, total.p95, total.p99].map((value, i) => <span key={i}>{value.toFixed(1)}</span>)}
+          </div>
+          {ranked.map(([key, v]) => <div key={key} className="grid grid-cols-[1.5fr_repeat(3,1fr)] items-center gap-1 border-b border-[var(--surface-divider)] py-2 text-right [overflow-wrap:anywhere]">
+            <span className="text-left font-medium">{stagesZh[key] ?? key} <small className="text-muted-foreground">{v.count}</small></span>
             {[v.p50, v.p95, v.p99].map((value, i) => <span className={i === 1 ? "font-semibold" : "text-muted-foreground"} key={i}>{value.toFixed(1)}</span>)}
+            <span aria-hidden className="col-span-4 h-1 overflow-hidden rounded bg-muted">
+              <span className="block h-full rounded bg-[var(--accent)] opacity-50" style={{ width: `${100 * v.p95 / (ranked[0][1].p95 || 1)}%` }} />
+            </span>
           </div>)}
         </div>}
       </div>
@@ -161,11 +178,21 @@ function Overview({ data }: { data: Metrics }) {
   }).join(" / ");
   return (
     <div className="space-y-4">
+      <Card className="repeater-summary">
+        {[
+          ["今日群消息", total?.toLocaleString("zh-CN")],
+          ["学习入队", c.learn_enqueued?.toLocaleString("zh-CN")],
+          ["候选查询", c.bundle_lookup_calls?.toLocaleString("zh-CN")],
+          ["首段延迟 P95", data.latency?.total ? ms(data.latency.total.p95) : undefined],
+        ].map(([label, value]) => <div className="min-w-0 px-4" key={label}>
+          <div className="text-xs text-muted-foreground">{label}</div>
+          <div className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg">{value ?? "—"}</div>
+        </div>)}
+      </Card>
       <Recent data={data} />
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 className="text-base font-semibold">今日统计</h2>
-        <span className="text-xs text-muted-foreground">{data.day_key} · 当前进程重启后重新计数，— 表示无样本</span>
-      </div>
+      <details className="management-disclosure">
+      <summary>今日统计<span>{data.day_key}</span><ChevronDown aria-hidden /></summary>
+      <p className="mb-3 text-xs text-muted-foreground">当前进程重启后重新计数，— 表示无样本</p>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <MetricsList title="复读学习" rows={{
           群消息: total, 学习入队: c.learn_enqueued, 入队占比: ratio(c.learn_enqueued, total),
@@ -195,10 +222,12 @@ function Overview({ data }: { data: Metrics }) {
           互通范围变化: c.reply_skip_scope, 无可发送内容: c.reply_skip_unplayable,
         }} />
       </div>
-      <p className="text-xs leading-relaxed text-muted-foreground">
+      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
         入口可能包含多账号副本；发送权按账号统计，实际投递以回执为准；耗时取各阶段最近最多 512 个样本
       </p>
-      <h2 className="text-base font-semibold">派发通道</h2>
+      </details>
+      <details className="management-disclosure">
+      <summary>派发通道<span>{Object.keys(lanes).length} 个通道</span><ChevronDown aria-hidden /></summary>
       {!Object.keys(lanes).length && <p className="text-sm text-muted-foreground">暂无通道活动</p>}
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {Object.entries(lanes).map(([name, lane]) => (
@@ -210,6 +239,7 @@ function Overview({ data }: { data: Metrics }) {
           }} />
         ))}
       </div>
+      </details>
     </div>
   );
 }
@@ -239,50 +269,80 @@ const reasons: Record<string, string> = {
   scope_changed: "互通范围已变化", no_delivery_segments: "无可发送内容",
 };
 
-function Trace() {
-  const [fields, setFields] = useState({ bot_id: "", group_id: "", message_id: "" });
-  const [submitted, setSubmitted] = useState<typeof fields | null>(null);
+type TraceFields = { bot_id: string; group_id: string; message_id: string };
+
+function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow }) {
   const query = useQuery({
-    queryKey: ["repeater-trace", submitted],
-    queryFn: () => consoleOpenapiGet<TraceRequest>("/repeater-metrics/trace", { params: submitted }),
-    enabled: submitted !== null, retry: false, gcTime: 0, refetchOnWindowFocus: false,
+    queryKey: ["repeater-trace", fields],
+    queryFn: () => consoleOpenapiGet<TraceRequest>("/repeater-metrics/trace", { params: fields }),
+    retry: false, gcTime: 0, refetchOnWindowFocus: false,
   });
-  const stages = query.data?.stages ?? {};
+  const timeline = row ?? query.data?.timeline;
+  const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
+  return <div className="min-w-0 space-y-2 text-sm">
+    {timeline && <Timeline row={timeline} />}
+    {query.isLoading && <p role="status">正在查询处理记录…</p>}
+    {query.error && <p role="alert">处理记录查询失败，检查 Bot 在线状态后重试</p>}
+    {query.isSuccess && !timeline && !Object.keys(stages).length && <p role="status">未找到记录，检查 Bot、群聊和消息 ID，或换一条近期消息</p>}
+    {!!Object.keys(stages).length && <dl className="divide-y divide-[var(--surface-divider)]">
+      {Object.entries(stages).map(([key, value]) => <div key={key} className="flex flex-wrap justify-between gap-x-2 py-1.5 [overflow-wrap:anywhere]">
+        <dt className="text-muted-foreground">{stageNames[key] ?? key}</dt><dd>{reasons[value] ?? value}</dd>
+      </div>)}
+    </dl>}
+    {query.isError && <Button variant="outline" size="sm" onClick={() => query.refetch()}>重试</Button>}
+  </div>;
+}
+
+function Trace() {
+  const [fields, setFields] = useState<TraceFields>({ bot_id: "", group_id: "", message_id: "" });
+  const [submitted, setSubmitted] = useState<TraceFields | null>(null);
+  const { bots, favorites, botReady, groupOptions, groupsQ } = useBotGroupOptions(fields.bot_id, fields.group_id);
+  const valid = botReady && /^[1-9]\d*$/.test(fields.group_id) && /^-?[1-9]\d*$/.test(fields.message_id);
+  function change(patch: Partial<TraceFields>) {
+    setSubmitted(null);
+    setFields({ ...fields, ...patch });
+  }
+  const chooseBot = (bot_id: string) => {
+    if (bot_id !== fields.bot_id) change({ bot_id, group_id: "" });
+  };
+  const [attempt, setAttempt] = useState(0);
   return (
     <div className="space-y-4">
       <Card className="space-y-3 p-4">
       <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={event => {
         event.preventDefault();
-        if (submitted) void query.refetch();
-        else setSubmitted(fields);
+        if (!valid) return;
+        setSubmitted(fields);
+        setAttempt(n => n + 1);
       }}>
-        {(["bot_id", "group_id", "message_id"] as const).map((key, i) => (
-          <label key={key} className="min-w-0 space-y-1 text-sm">
-            <span>{["牛牛账号", "群号", "消息 ID"][i]}</span>
-            <Input required autoComplete="off" maxLength={20} inputMode={i === 2 ? "text" : "numeric"}
-              pattern={i === 2 ? "-?[1-9][0-9]*" : "[1-9][0-9]*"} value={fields[key]}
-              onChange={event => {
-                setSubmitted(null);
-                setFields({ ...fields, [key]: event.target.value.trim() });
-              }} />
-          </label>
-        ))}
-        <Button type="submit" disabled={query.isFetching}>{query.isFetching ? "查询中…" : "查询"}</Button>
+        <div className="min-w-0 space-y-1 text-sm">
+          <span>Bot 账号</span>
+          {bots.length ? <BotAccountCombobox bots={bots} favorites={favorites} value={fields.bot_id} onValueChange={chooseBot}
+            ariaLabel="Bot 账号" placeholder="选择 Bot" triggerClassName="!w-full min-w-0 !max-w-none !justify-between" /> :
+            <Input aria-label="Bot 账号" placeholder="输入 Bot QQ" inputMode="numeric" maxLength={20}
+              value={fields.bot_id} onChange={event => chooseBot(event.target.value.trim())} />}
+        </div>
+        <div className="min-w-0 space-y-1 text-sm">
+          <span>群聊</span>
+          <Combobox ariaLabel="群聊" options={groupOptions} value={fields.group_id} disabled={!botReady}
+            onValueChange={group_id => change({ group_id })} loading={groupsQ.isLoading} allowCustom
+            triggerClassName="w-full min-w-0 max-w-none" placeholder={botReady ? "选择或输入群号" : "先选择 Bot"}
+            searchPlaceholder="搜索群名或输入群号" />
+        </div>
+        <label className="min-w-0 space-y-1 text-sm">
+          <span>消息 ID</span>
+          <Input required autoComplete="off" maxLength={20} placeholder="粘贴 ID，保留负号"
+            pattern="-?[1-9][0-9]*" value={fields.message_id}
+            onChange={event => change({ message_id: event.target.value.trim() })} />
+        </label>
+        <Button type="submit" disabled={!valid}>查询</Button>
       </form>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        消息 ID 取自<Link className="underline" to="/logs">运行日志</Link>，保留负号；账号须在线且近 45 秒收到该群消息<br />
-        记录最多保留 2 分钟，不含消息正文
+        从<Link className="underline" to="/logs">运行日志</Link>复制消息 ID，Bot 须在线且近 45 秒内收到该群消息<br />
+        记录保留 2 分钟，不含消息正文
       </p>
+      {submitted && <MessageDetails key={attempt} fields={submitted} />}
       </Card>
-      {submitted && (
-        <StateBlock loading={query.isLoading} error={query.error} empty={!Object.keys(stages).length && !query.data?.timeline}
-          emptyText="未找到可见记录，检查账号、群号和消息 ID，或用最近的消息重试">
-          {query.data?.timeline && <Card className="px-4 pt-3"><h2 className="font-semibold">阶段耗时</h2><Timeline row={query.data.timeline} /></Card>}
-          {!!Object.keys(stages).length && <MetricsList title="消息处理记录" rows={Object.fromEntries(
-            Object.entries(stages).map(([key, value]) => [stageNames[key] ?? key, reasons[value] ?? value]),
-          )} />}
-        </StateBlock>
-      )}
     </div>
   );
 }
@@ -290,32 +350,38 @@ function Trace() {
 export default function RepeaterPage() {
   const [params, setParams] = useSearchParams();
   const active = tabs.find(tab => tab.value === params.get("tab"))?.value ?? "overview";
+  const searching = params.get("tab") === "trace";
   const query = useQuery({
     queryKey: ["repeater-metrics"],
     queryFn: () => consoleOpenapiGet<MetricsRequest>("/repeater-metrics"),
     enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
   });
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="management-page">
       <PageMasthead title="复读" actions={active === "overview" && (
-        <RefreshIconButton busy={query.isFetching} onClick={() => query.refetch()} />
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="sm" aria-expanded={searching} onClick={() => setParams(searching ? {} : { tab: "trace" })}>
+            <Search aria-hidden className="size-4" />{searching ? "收起查询" : "按消息查询"}
+          </Button>
+          <RefreshIconButton busy={query.isFetching} onClick={() => query.refetch()} />
+        </div>
       )} />
-      <SegTabs value={active} options={tabs} onValueChange={tab => setParams({ tab })} fullOnNarrow
+      <SegTabs className="management-tabs" value={active} options={tabs} onValueChange={tab => setParams({ tab })} fullOnNarrow
         tone="accent" ariaLabel="复读分区" activationMode="manual">
-        <TabsContent value="overview">
+        <TabsContent value="overview" className="space-y-3">
+          {searching && <Trace />}
           <StateBlock loading={query.isLoading} error={query.error}>
             {query.data && <Overview data={query.data} />}
           </StateBlock>
         </TabsContent>
-        <TabsContent value="trace"><Trace /></TabsContent>
         <TabsContent value="config" className="repeater-config">
-          <div className="mb-3 flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline"><Link to="/plugins/repeater">插件管理与命令权限</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/ai/learning">Agent 语义风格与互通组</Link></Button>
-          </div>
           <PluginConfigWorkspace pluginName="repeater" compact shouldBlockNavigation={({ nextLocation }) =>
             nextLocation.pathname !== "/repeater" || new URLSearchParams(nextLocation.search).get("tab") !== "config"
           } />
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline"><Link to="/plugins/repeater">插件与命令权限</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/ai/learning">语义风格与互通组</Link></Button>
+          </div>
         </TabsContent>
       </SegTabs>
     </div>

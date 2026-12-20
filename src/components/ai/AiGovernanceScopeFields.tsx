@@ -15,9 +15,7 @@ function isPositiveInteger(value: string): boolean {
   return /^\d+$/.test(value.trim()) && Number.isSafeInteger(Number(value)) && Number(value) > 0;
 }
 
-/** AI 治理页范围固定为群聊，只选择 Bot 与群。 */
-export default function AiGovernanceScopeFields() {
-  const { botId, groupId, setBotId, setGroupId } = useAiGovernanceScope();
+export function useBotGroupOptions(botId: string, groupId: string) {
   const { favorites } = useBotFavorites();
   const instancesQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
   const botReady = isPositiveInteger(botId);
@@ -65,8 +63,13 @@ export default function AiGovernanceScopeFields() {
     return options;
   }, [groupId, groupsQ.data?.groups]);
 
-  const selectedBot = bots.find((bot) => bot.id === botId.trim());
+  return { favorites, bots, botReady, groupOptions, groupsQ };
+}
 
+export default function AiGovernanceScopeFields() {
+  const { botId, groupId, setBotId, setGroupId } = useAiGovernanceScope();
+  const { favorites, bots, botReady, groupOptions, groupsQ } = useBotGroupOptions(botId, groupId);
+  const selectedBot = bots.find((bot) => bot.id === botId.trim());
   return (
     <div className={CHROME_TOOLS_CLUSTER}>
       <ChromeField label="Bot" icon={Bot} className="shrink-0">
