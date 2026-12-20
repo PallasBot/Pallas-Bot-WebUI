@@ -48,7 +48,7 @@ const stagesZh: Record<string, string> = {
   total: "首段总延迟", ingress: "入站与去重", scheduler: "调度等待", dispatch: "派发至复读",
   gate: "复读门控", scrub: "消息审查", eligibility: "冷却与联动", keywords: "关键词提取",
   cache: "候选缓存", repeat: "连续复读", db_find: "语料检索", policy: "偏好与禁用规则",
-  scene: "场景判断", candidate: "候选筛选", lookup: "语料查询", answer: "回答生成",
+  select: "回答筛选", scene: "场景判断", candidate: "候选筛选", lookup: "语料查询", answer: "回答生成",
   deferred: "等待发送任务", stagger: "联动错峰", postprocess: "发送准备", typing: "模拟打字",
   outbound: "出口检查", claim: "首段认领", queue: "发送队列", throttle: "限速与重试等待",
   protocol: "协议调用", receipt: "回执返回", send_total: "发送与回执", repeater_delivery: "投递",
@@ -197,6 +197,10 @@ const stageNames: Record<string, string> = {
   claim: "首段发送权", repeater_delivery: "复读投递", agent_delivery: "Agent 投递",
 };
 const reasons: Record<string, string> = {
+  reject_empty: "语料中没有回答", reject_count: "回答次数不足", reject_ban: "回答已禁用",
+  reject_recent: "最近已回复相同关键词", reject_echo: "与原消息关键词相同", reject_scope: "超出互通范围",
+  reject_samples: "没有可用样本", reject_sources: "跨群来源数量不足",
+  reject_pick: "未选出回答文本", reject_plan: "无法生成发送内容",
   no_text: "无有效文本", no_keywords: "无关键词", context: "不符合语料查询条件",
   negative: "空结果命中", hit: "命中", miss: "未命中", timeout: "超时", db_timeout: "数据库超时",
   other: "查询异常", failed: "发送异常", delegated: "转交联动", duplicate: "重复回复", offline: "账号离线",
