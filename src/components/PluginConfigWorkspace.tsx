@@ -50,6 +50,7 @@ import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
+import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -781,15 +782,15 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         </ChromeTools>
       )}
       {isDialog && name === "repeater" && (
-        <Link className="mb-3 inline-block text-sm underline" to="/repeater">复读概览与链路诊断</Link>
+        <Link className="mb-3 inline-block text-sm underline" to="/repeater">复读概览与消息查询</Link>
       )}
       {isDialog && name === "pb_core" && <Link className="mb-3 inline-block text-sm underline" to="/settings">基础配置</Link>}
       {(inConfigDialog || standaloneConfig) && (showSearch || modeToggle) && (
-        <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className={standaloneConfig ? "config-editor-tools" : "mb-3 flex flex-wrap items-center gap-2"}>
           {showSearch && (
             <div className="relative min-w-0 flex-[1_1_14rem]">
               <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input ref={searchInput} type="search" aria-label="搜索配置项" placeholder="搜索配置项、键名或说明"
+              <Input ref={searchInput} type="search" aria-label="搜索配置项" placeholder={standaloneConfig ? "搜索配置项" : "搜索配置项、键名或说明"}
                 className="h-9 px-9 [&::-webkit-search-cancel-button]:hidden" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
               {fieldSearch && (
                 <button type="button" aria-label="清除配置搜索"
@@ -801,6 +802,11 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             </div>
           )}
           {inConfigDialog && modeToggle}
+          {standaloneConfig && showSearch && (
+            <Button size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
+              {saving ? "保存中…" : "保存配置"}
+            </Button>
+          )}
         </div>
       )}
 
@@ -920,7 +926,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       hideGroupHeaders={hideGroupHeaders}
                     />
                   ) : null}
-                  {!isDialog ? (
+                  {!isDialog && !(standaloneConfig && showSearch) ? (
                     <div className="mt-4">
                       <UiButton variant="primary" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
                         {saving ? "保存中…" : "保存配置"}
@@ -985,6 +991,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     <div
       className={cn(
         "plugin-config-page plugin-config-workspace",
+        standaloneConfig && "config-editor",
         isDialog && "plugin-config-workspace--dialog",
       )}
     >

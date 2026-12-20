@@ -242,22 +242,29 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   color: var(--text-muted);
 }
 
-:is(.plugin-config-dialog, .ai-config-form-page) section:has(> .config-section-heading) + section:has(> .config-section-heading) {
+:is(.plugin-config-dialog, .ai-config-form-page, .config-editor) section:has(> .config-section-heading) + section:has(> .config-section-heading) {
   border-top: 1px solid var(--border);
   padding-top: 1rem;
 }
 
-:is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading :is(h3, h4) {
+:is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading :is(h3, h4) {
   font-size: 1rem;
   line-height: 1.5;
 }
 
-:is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading > p {
-  padding-inline-start: 1.5rem;
+.config-editor .plugin-config-group-card__hero-main {
+  gap: .5rem;
+}
+
+.config-editor .plugin-config-group-card__hero-icon-svg {
+  width: 1rem;
+  height: 1rem;
 }
 
 /* Section content aligns with the title text, including on narrow screens. */
-:is(.plugin-config-dialog, .ai-config-form-page) .config-section-heading ~ div {
+:is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading > p,
+:is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading ~ div,
+.config-editor .plugin-config-group-card__hero + div {
   padding-inline-start: 1.5rem;
 }
 
