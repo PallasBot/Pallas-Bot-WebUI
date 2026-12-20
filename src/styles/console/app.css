@@ -15404,7 +15404,7 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
   margin-block-start: 6px;
 }
 @media (max-width: 560px) {
-  .repeater-config .ui-field__label-text.truncate {
+  :is(.repeater-config, .settings-config) .ui-field__label-text.truncate {
     white-space: normal !important;
     overflow-wrap: anywhere;
   }
