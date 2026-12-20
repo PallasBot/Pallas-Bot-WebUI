@@ -1737,6 +1737,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/repeater-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repeater Metrics */
+        get: operations["repeater_metrics_pallas_api_repeater_metrics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/repeater-metrics/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repeater Trace */
+        get: operations["repeater_trace_pallas_api_repeater_metrics_trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/repeater-metrics/history": {
         parameters: {
             query?: never;
@@ -7972,6 +8006,53 @@ export interface components {
              */
             restart_required: boolean;
         };
+        /** RepeaterLaneActivity */
+        RepeaterLaneActivity: {
+            /** Attempts */
+            attempts: number;
+            /** Slow */
+            slow: number;
+            /** Timeouts */
+            timeouts: number;
+            /** Wait Ms */
+            wait_ms: number;
+            /** Held Ms */
+            held_ms: number;
+            /** In Use */
+            in_use?: number | null;
+            /** Limit */
+            limit?: number | null;
+            /** Top Waiter */
+            top_waiter?: string | null;
+            /** Top Holder */
+            top_holder?: string | null;
+        };
+        /** RepeaterMetricsData */
+        RepeaterMetricsData: {
+            /** Day Key */
+            day_key: string;
+            /** Group Messages */
+            group_messages: number;
+            /** Counters */
+            counters: {
+                [key: string]: number;
+            };
+            /** Timings */
+            timings: {
+                [key: string]: number;
+            };
+            /** Lanes */
+            lanes: {
+                [key: string]: components["schemas"]["RepeaterLaneActivity"];
+            };
+        };
+        /** RepeaterTraceData */
+        RepeaterTraceData: {
+            /** Stages */
+            stages: {
+                [key: string]: string;
+            };
+        };
         /**
          * SemanticExamplesSummary
          * @description Stable snapshot metadata; mutable admission and delivery quotas stay in their owner.
@@ -8923,6 +9004,30 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["RedisSettingsSnapshot"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[RepeaterMetricsData] */
+        _ApiOkResponse_RepeaterMetricsData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["RepeaterMetricsData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[RepeaterTraceData] */
+        _ApiOkResponse_RepeaterTraceData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["RepeaterTraceData"];
             /** Error */
             error?: null;
         };
@@ -16273,6 +16378,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_ShardObservabilityData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repeater_metrics_pallas_api_repeater_metrics_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_RepeaterMetricsData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repeater_trace_pallas_api_repeater_metrics_trace_get: {
+        parameters: {
+            query: {
+                group_id: number;
+                bot_id: number;
+                message_id: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_RepeaterTraceData_"];
                 };
             };
             /** @description Validation Error */

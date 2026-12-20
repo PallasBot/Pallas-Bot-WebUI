@@ -4,6 +4,18 @@
 
 <!-- entries -->
 
+## [Unreleased]
+
+最低要求：Bot 开发版包含提交 [`28813161` · feat(webui): 提供复读概览与单消息诊断接口](https://github.com/PallasBot/Pallas-Bot/commit/28813161ec9c9169873a605268ac6684ee45b4f3)。
+
+### 更新公告
+
+- **复读**：在插件分组查看学习、接话和通道统计，按账号、群号与消息 ID 排查近期消息，或搜索并修改复读配置
+
+### Added
+
+* feat(repeater): 集中展示复读概览、诊断与配置
+
 ## [1.0.2] - 2026-12-19
 
 最低要求：Bot v4.6.1。使用开发版时，请确认已包含提交 [`dfc356a4` · fix(webui): 独立采样并缓存仪表盘性能指标](https://github.com/PallasBot/Pallas-Bot/commit/dfc356a46947b065b04b2de40a7ae3ca01fe573e)。

@@ -11,6 +11,7 @@ import { canonicalSessionSearch } from "@/config/aiWorkspaceNav";
 const AppShell = lazy(() => import("@/layout/AppShell"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const ChartsPage = lazy(() => import("@/pages/ChartsPage"));
+const RepeaterPage = lazy(() => import("@/pages/RepeaterPage"));
 const CommunityGalleryPage = lazy(() => import("@/pages/CommunityGalleryPage"));
 const CommunityPage = lazy(() => import("@/pages/CommunityPage"));
 const DatabaseBackupsPage = lazy(() => import("@/pages/DatabaseBackupsPage"));
@@ -97,6 +98,7 @@ export default function App() {
       >
         <Route index element={<HomePage />} />
         <Route path="charts" element={<ChartsPage />} />
+        <Route path="repeater" element={<RepeaterPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="log-errors" element={<LogErrorsPage />} />
         <Route path="instances" element={<InstancesPage />} />

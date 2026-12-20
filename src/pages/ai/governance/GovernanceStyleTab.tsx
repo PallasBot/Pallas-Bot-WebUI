@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gauge, Globe2, Link2, MessageSquare, MessagesSquare, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
 import {
@@ -376,7 +377,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                 </StateBlock>
               </section>
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
-                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用</p></div>
+                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用 · <Link className="underline" to="/repeater?tab=config">复读配置</Link></p></div>
                 <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
                   <SemanticStyleControls
                     data={semanticQ.data}
