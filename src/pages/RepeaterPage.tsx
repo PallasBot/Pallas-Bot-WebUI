@@ -9,6 +9,10 @@ import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { ChevronDown } from "lucide-react";
+import "@/styles/event-timeline.css";
 import { TabsContent } from "@/components/ui/tabs";
 
 type MetricsRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics"]["get"];
@@ -26,9 +30,9 @@ function ratio(value: number | undefined, total: number | undefined) {
 
 function MetricsList({ title, rows }: { title: string; rows: Record<string, number | string | null | undefined> }) {
   return (
-    <section className="panel min-w-0">
-      <div className="panel__hd"><h2 className="text-sm font-semibold">{title}</h2></div>
-      <dl className="panel__bd divide-y text-sm">
+    <Card className="min-w-0 px-4 py-3">
+      <h2 className="mb-1 text-base font-semibold">{title}</h2>
+      <dl className="divide-y divide-[var(--surface-divider)] text-sm">
         {Object.entries(rows).map(([label, value]) => (
           <div key={label} className="flex items-baseline justify-between gap-3 py-2">
             <dt className="shrink-0 text-muted-foreground">{label}</dt>
@@ -36,7 +40,7 @@ function MetricsList({ title, rows }: { title: string; rows: Record<string, numb
           </div>
         ))}
       </dl>
-    </section>
+    </Card>
   );
 }
 
@@ -66,7 +70,7 @@ function Timeline({ row }: { row: RecordRow }) {
     <p className="text-xs text-muted-foreground">
       {row.complete_origin ? "从收到群消息起" : "从复读入口起"} · 不含打字 {ms(Math.max(0, row.total_ms - typing))}
     </p>
-    <ol className="space-y-2 tabular-nums">
+    <ol className="space-y-2 tabular-nums [overflow-wrap:anywhere]">
       {row.steps.map((s, i) => <li key={i} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
         <span className="min-w-0 [overflow-wrap:anywhere]">{stagesZh[s.stage] ?? s.stage}
           {s.reason && <span className="text-muted-foreground"> · {reasons[s.reason] ?? s.reason}</span>}
@@ -83,6 +87,12 @@ function Timeline({ row }: { row: RecordRow }) {
   </div>;
 }
 
+function outcomeTone(outcome: string) {
+  if (outcome === "sent") return "success";
+  if (outcome === "pending") return "info";
+  return outcomes[outcome] ? "neutral" : "error";
+}
+
 function Recent({ data }: { data: Metrics }) {
   const [filter, setFilter] = useState("all");
   const recent = data.recent ?? [];
@@ -90,22 +100,32 @@ function Recent({ data }: { data: Metrics }) {
   const ranked = Object.entries(data.latency ?? {}).sort((a, b) => b[1].p95 - a[1].p95);
   const total = data.latency?.total;
   return <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
-    <section className="panel min-w-0">
-      <div className="panel__hd flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">最近复读</h2>
-        <select aria-label="筛选复读结果" className="rounded border bg-background px-2 py-1 text-sm"
-          value={filter} onChange={e => setFilter(e.target.value)}>
-          {Object.entries({ all: "全部", ...outcomes, failed: "发送失败" }).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
+    <Card className="min-w-0 space-y-2 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
+        <Select value={filter} onValueChange={setFilter}>
+          <SelectTrigger aria-label="筛选复读结果" className="h-9 w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
+              <SelectItem key={key} value={key}>{label}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
-      <div className="panel__bd space-y-2">
-        <p className="text-xs text-muted-foreground">近 2 分钟，最多 12 条成功与 20 条其他记录 · 展开查看各阶段及累计耗时</p>
-        <div className="max-h-[32rem] divide-y overflow-auto">
-          {!rows.length && <p className="py-3 text-sm">暂无符合条件的记录</p>}
-          {rows.map(row => <details key={`${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`}>
-            <summary className="cursor-pointer py-2 text-sm tabular-nums">
-              {new Date(row.at * 1000).toLocaleTimeString("zh-CN")} · {outcomes[row.outcome] ?? "发送失败"} · <b>{ms(row.total_ms)}</b>
-              <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground">近 2 分钟 · 最多 12 条成功记录和 20 条其他记录</p>
+        {!rows.length && <div className="flex flex-wrap items-center gap-2 py-3 text-sm text-muted-foreground">
+          {filter === "all" ? "暂无复读记录" : <>暂无符合条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
+        </div>}
+        <div className="event-timeline max-h-[32rem] overflow-auto">
+          {rows.map(row => <details className="group" data-tone={outcomeTone(row.outcome)} key={`${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`}>
+            <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 pr-1 text-sm tabular-nums max-[380px]:gap-x-1 max-[380px]:text-xs">
+              <span>{new Date(row.at * 1000).toLocaleTimeString("zh-CN")}</span>
+              <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
+              <span className="ml-auto inline-flex items-center gap-1 font-medium">
+                {ms(row.total_ms)}
+                <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+              </span>
+              <span className="w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
                 牛牛 {row.bot_id} · 群 {row.group_id} · 消息 {row.message_id}
               </span>
             </summary>
@@ -113,23 +133,23 @@ function Recent({ data }: { data: Metrics }) {
           </details>)}
         </div>
       </div>
-    </section>
-    <section className="panel min-w-0">
-      <div className="panel__hd"><h2 className="text-sm font-semibold">首段延迟与瓶颈</h2></div>
-      <div className="panel__bd space-y-3">
-        <p className="text-xs text-muted-foreground">当前进程最近 {total?.count ?? 0} 条成功首段（最多 512 条）· 按阶段 P95 降序，单位 ms</p>
+    </Card>
+    <Card className="min-w-0 space-y-2 p-4">
+      <h2 className="flex min-h-9 items-center gap-2 text-base font-semibold">首段延迟排行 <span className="text-xs font-normal text-muted-foreground">{total?.count ?? 0} 条</span></h2>
+      <div className="space-y-3">
+        <p className="text-xs text-muted-foreground">当前进程最近 512 条以内的成功首段 · 按 P95 降序（ms）</p>
         {!total && <p className="text-sm">等待首条完整发送回执</p>}
         {total && <div className="max-h-[32rem] overflow-auto text-xs tabular-nums">
-          <div className="grid grid-cols-[1.5fr_repeat(3,1fr)] gap-1 pb-2 text-right text-muted-foreground">
+          <div className="sticky top-0 grid grid-cols-[1.5fr_repeat(3,1fr)] gap-1 bg-card py-2 text-right text-muted-foreground">
             <span className="text-left">阶段 / 样本</span><span>P50</span><span>P95</span><span>P99</span>
           </div>
           {ranked.map(([key, v]) => <div key={key} className="grid grid-cols-[1.5fr_repeat(3,1fr)] items-center gap-1 border-t py-2 text-right [overflow-wrap:anywhere]">
             <span className="text-left font-medium">{stagesZh[key] ?? key} <small>{v.count}</small></span>
-            {[v.p50, v.p95, v.p99].map((value, i) => <span key={i}>{value.toFixed(1)}</span>)}
+            {[v.p50, v.p95, v.p99].map((value, i) => <span className={i === 1 ? "font-semibold" : "text-muted-foreground"} key={i}>{value.toFixed(1)}</span>)}
           </div>)}
         </div>}
       </div>
-    </section>
+    </Card>
   </div>;
 }
 
@@ -142,7 +162,10 @@ function Overview({ data }: { data: Metrics }) {
   return (
     <div className="space-y-4">
       <Recent data={data} />
-      <p className="text-xs text-muted-foreground">{data.day_key} · 当前进程今日累计，重启后重新计数；— 表示无样本</p>
+      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 className="text-base font-semibold">今日统计</h2>
+        <span className="text-xs text-muted-foreground">{data.day_key} · 当前进程重启后重新计数，— 表示无样本</span>
+      </div>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <MetricsList title="复读学习" rows={{
           群消息: total, 学习入队: c.learn_enqueued, 入队占比: ratio(c.learn_enqueued, total),
@@ -227,7 +250,8 @@ function Trace() {
   const stages = query.data?.stages ?? {};
   return (
     <div className="space-y-4">
-      <form className="panel grid items-end gap-3 p-4 sm:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={event => {
+      <Card className="space-y-3 p-4">
+      <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={event => {
         event.preventDefault();
         if (submitted) void query.refetch();
         else setSubmitted(fields);
@@ -243,18 +267,20 @@ function Trace() {
               }} />
           </label>
         ))}
-        <Button type="submit" disabled={query.isFetching}>查询</Button>
+        <Button type="submit" disabled={query.isFetching}>{query.isFetching ? "查询中…" : "查询"}</Button>
       </form>
-      <p className="text-sm leading-relaxed text-muted-foreground">
-        从运行日志复制消息 ID，保留负号；仅查询在线且近 45 秒收到该群消息的账号，记录最多保留 2 分钟，不含消息正文
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        消息 ID 取自<Link className="underline" to="/logs">运行日志</Link>，保留负号；账号须在线且近 45 秒收到该群消息<br />
+        记录最多保留 2 分钟，不含消息正文
       </p>
+      </Card>
       {submitted && (
         <StateBlock loading={query.isLoading} error={query.error} empty={!Object.keys(stages).length && !query.data?.timeline}
           emptyText="未找到可见记录，检查账号、群号和消息 ID，或用最近的消息重试">
-          {query.data?.timeline && <Timeline row={query.data.timeline} />}
-          <MetricsList title="本条消息的处理记录" rows={Object.fromEntries(
+          {query.data?.timeline && <Card className="px-4 pt-3"><h2 className="font-semibold">阶段耗时</h2><Timeline row={query.data.timeline} /></Card>}
+          {!!Object.keys(stages).length && <MetricsList title="消息处理记录" rows={Object.fromEntries(
             Object.entries(stages).map(([key, value]) => [stageNames[key] ?? key, reasons[value] ?? value]),
-          )} />
+          )} />}
         </StateBlock>
       )}
     </div>
@@ -270,7 +296,7 @@ export default function RepeaterPage() {
     enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
   });
   return (
-    <div className="console-hub-page min-w-0 space-y-4">
+    <div className="min-w-0 space-y-4">
       <PageMasthead title="复读" actions={active === "overview" && (
         <RefreshIconButton busy={query.isFetching} onClick={() => query.refetch()} />
       )} />
@@ -283,9 +309,9 @@ export default function RepeaterPage() {
         </TabsContent>
         <TabsContent value="trace"><Trace /></TabsContent>
         <TabsContent value="config" className="repeater-config">
-          <div className="mb-3 flex flex-wrap gap-4 text-sm underline">
-            <Link to="/plugins/repeater">插件管理与命令权限</Link>
-            <Link to="/ai/learning">Agent 语义风格与互通组</Link>
+          <div className="mb-3 flex flex-wrap gap-2">
+            <Button asChild size="sm" variant="outline"><Link to="/plugins/repeater">插件管理与命令权限</Link></Button>
+            <Button asChild size="sm" variant="outline"><Link to="/ai/learning">Agent 语义风格与互通组</Link></Button>
           </div>
           <PluginConfigWorkspace pluginName="repeater" compact shouldBlockNavigation={({ nextLocation }) =>
             nextLocation.pathname !== "/repeater" || new URLSearchParams(nextLocation.search).get("tab") !== "config"
