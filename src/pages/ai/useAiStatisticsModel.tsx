@@ -317,7 +317,7 @@ export default function useAiStatisticsModel({ view }: { view: "overview" | "usa
     () =>
       countShareRows([
         { key: "别名提及", count: selectedSpeak.mention },
-        { key: "氛围插嘴", count: selectedSpeak.ambient },
+        { key: "主动接话", count: selectedSpeak.ambient },
         { key: "续聊", count: selectedSpeak.followup },
         { key: "未触发", count: selectedSpeak.skip },
       ]),

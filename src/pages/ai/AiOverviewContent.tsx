@@ -213,7 +213,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                       发言感知
                     </CardTitle>
                     <CardDescription>
-                      非 @ 时别名提及 / 氛围插嘴 / 续聊触发与未触发占比
+                      非 @ 消息的触发方式占比，主动接话抽中后仍可保持沉默
                     </CardDescription>
                   </CardHeader>
                   <CardContent className="p-3 sm:p-6">
