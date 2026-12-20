@@ -39,6 +39,8 @@ npm run sync:console-openapi-types   # 从 ../Pallas-Bot/openspec 生成
 
 ### 代码风格
 
+- 新增页面或分区前先读 [控件与页面约定](docs/ui-conventions.md)，按「新页面验收」逐项核对。
+
 - 与周边 React/TS 文件保持一致：命名、导入顺序、组件结构。
 - 样式优先复用 `src/styles/console/` 与既有 utility class；页面特有样式放对应 css 或带页面根类名前缀。
 - 新增控件优先 shadcn（`src/components/ui/`）；注释保持精简。
