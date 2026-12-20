@@ -42,6 +42,97 @@ function MetricsList({ title, rows }: { title: string; rows: Record<string, numb
 
 const laneNames: Record<string, string> = { chat: "聊天", storage: "存储", remote: "远程服务", command: "命令", tool: "工具" };
 
+type RecordRow = Metrics["recent"][number];
+const stagesZh: Record<string, string> = {
+  shared: "等待合并查询",
+  total: "首段总延迟", ingress: "入站与去重", scheduler: "调度等待", dispatch: "派发至复读",
+  gate: "复读门控", scrub: "消息审查", eligibility: "冷却与联动", keywords: "关键词提取",
+  cache: "候选缓存", repeat: "连续复读", db_find: "语料检索", policy: "偏好与禁用规则",
+  scene: "场景判断", candidate: "候选筛选", lookup: "语料查询", answer: "回答生成",
+  deferred: "等待发送任务", stagger: "联动错峰", postprocess: "发送准备", typing: "模拟打字",
+  outbound: "出口检查", claim: "首段认领", queue: "发送队列", throttle: "限速与重试等待",
+  protocol: "协议调用", receipt: "回执返回", send_total: "发送与回执", repeater_delivery: "投递",
+};
+const outcomes: Record<string, string> = {
+  sent: "成功", pending: "处理中", skipped: "放弃", miss: "未命中", expired: "过期",
+  delegated: "转交联动", duplicate: "重复回复", filtered: "已过滤", offline: "账号离线",
+  scope_changed: "互通范围变化", unavailable: "账号不可用",
+};
+const ms = (n: number) => `${n.toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ms`;
+
+function Timeline({ row }: { row: RecordRow }) {
+  const typing = row.steps.reduce((sum, s) => sum + (s.stage === "typing" ? s.ms : 0), 0);
+  return <div className="space-y-2 py-3 text-sm">
+    <p className="text-xs text-muted-foreground">
+      {row.complete_origin ? "从收到群消息起" : "从复读入口起"} · 不含打字 {ms(Math.max(0, row.total_ms - typing))}
+    </p>
+    <ol className="space-y-2 tabular-nums">
+      {row.steps.map((s, i) => <li key={i} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
+        <span className="min-w-0 [overflow-wrap:anywhere]">{stagesZh[s.stage] ?? s.stage}
+          {s.reason && <span className="text-muted-foreground"> · {reasons[s.reason] ?? s.reason}</span>}
+        </span>
+        <span className="text-right">{ms(s.ms)} <small className="text-muted-foreground">（+{ms(s.end_ms)}）</small></span>
+        <div className="col-span-2 mt-1 h-1 rounded bg-muted">
+          <div className="h-full rounded bg-primary" style={{ width: `${Math.min(100, 100 * s.ms / (row.total_ms || 1))}%` }} />
+        </div>
+      </li>)}
+    </ol>
+    <p className="border-t pt-2 text-xs text-muted-foreground">
+      学习 · {row.learn ? reasons[row.learn] ?? row.learn : "暂无记录"}{row.learn_ms != null && `（+${ms(row.learn_ms)}）`} · 单独记录，不累加
+    </p>
+  </div>;
+}
+
+function Recent({ data }: { data: Metrics }) {
+  const [filter, setFilter] = useState("all");
+  const recent = data.recent ?? [];
+  const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
+  const ranked = Object.entries(data.latency ?? {}).sort((a, b) => b[1].p95 - a[1].p95);
+  const total = data.latency?.total;
+  return <div className="grid min-w-0 items-start gap-3 lg:grid-cols-2">
+    <section className="panel min-w-0">
+      <div className="panel__hd flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-sm font-semibold">最近复读</h2>
+        <select aria-label="筛选复读结果" className="rounded border bg-background px-2 py-1 text-sm"
+          value={filter} onChange={e => setFilter(e.target.value)}>
+          {Object.entries({ all: "全部", ...outcomes, failed: "发送失败" }).map(([k,v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+      <div className="panel__bd space-y-2">
+        <p className="text-xs text-muted-foreground">近 2 分钟，最多 12 条成功与 20 条其他记录 · 展开查看各阶段及累计耗时</p>
+        <div className="max-h-[32rem] divide-y overflow-auto">
+          {!rows.length && <p className="py-3 text-sm">暂无符合条件的记录</p>}
+          {rows.map(row => <details key={`${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`}>
+            <summary className="cursor-pointer py-2 text-sm tabular-nums">
+              {new Date(row.at * 1000).toLocaleTimeString("zh-CN")} · {outcomes[row.outcome] ?? "发送失败"} · <b>{ms(row.total_ms)}</b>
+              <span className="mt-1 block text-xs text-muted-foreground [overflow-wrap:anywhere]">
+                牛牛 {row.bot_id} · 群 {row.group_id} · 消息 {row.message_id}
+              </span>
+            </summary>
+            <Timeline row={row} />
+          </details>)}
+        </div>
+      </div>
+    </section>
+    <section className="panel min-w-0">
+      <div className="panel__hd"><h2 className="text-sm font-semibold">首段延迟与瓶颈</h2></div>
+      <div className="panel__bd space-y-3">
+        <p className="text-xs text-muted-foreground">当前进程最近 {total?.count ?? 0} 条成功首段（最多 512 条）· 按阶段 P95 降序，单位 ms</p>
+        {!total && <p className="text-sm">等待首条完整发送回执</p>}
+        {total && <div className="max-h-[32rem] overflow-auto text-xs tabular-nums">
+          <div className="grid grid-cols-[1.5fr_repeat(3,1fr)] gap-1 pb-2 text-right text-muted-foreground">
+            <span className="text-left">阶段 / 样本</span><span>P50</span><span>P95</span><span>P99</span>
+          </div>
+          {ranked.map(([key, v]) => <div key={key} className="grid grid-cols-[1.5fr_repeat(3,1fr)] items-center gap-1 border-t py-2 text-right [overflow-wrap:anywhere]">
+            <span className="text-left font-medium">{stagesZh[key] ?? key} <small>{v.count}</small></span>
+            {[v.p50, v.p95, v.p99].map((value, i) => <span key={i}>{value.toFixed(1)}</span>)}
+          </div>)}
+        </div>}
+      </div>
+    </section>
+  </div>;
+}
+
 function Overview({ data }: { data: Metrics }) {
   const { counters: c, timings, lanes, group_messages: total } = data;
   const latency = (stage: string) => ["p50", "p95"].map(pct => {
@@ -50,6 +141,7 @@ function Overview({ data }: { data: Metrics }) {
   }).join(" / ");
   return (
     <div className="space-y-4">
+      <Recent data={data} />
       <p className="text-xs text-muted-foreground">{data.day_key} · 当前进程今日累计，重启后重新计数；— 表示无样本</p>
       <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <MetricsList title="复读学习" rows={{
@@ -105,6 +197,9 @@ const stageNames: Record<string, string> = {
   claim: "首段发送权", repeater_delivery: "复读投递", agent_delivery: "Agent 投递",
 };
 const reasons: Record<string, string> = {
+  no_text: "无有效文本", no_keywords: "无关键词", context: "不符合语料查询条件",
+  negative: "空结果命中", hit: "命中", miss: "未命中", timeout: "超时", db_timeout: "数据库超时",
+  other: "查询异常", failed: "发送异常", delegated: "转交联动", duplicate: "重复回复", offline: "账号离线",
   enqueued: "已入队", accepted: "已通过", found: "找到候选", none: "无候选", text: "文本过滤", filtered: "已过滤",
   unavailable: "账号不可用或冷却中", fanout_lost: "联动未获选", teaching: "记忆教学", control: "停止或禁用",
   addressed: "点名", sensitive: "敏感内容", plugin_command: "命令", message_scrub: "消息审查",
@@ -150,8 +245,9 @@ function Trace() {
         从运行日志复制消息 ID，保留负号；仅查询在线且近 45 秒收到该群消息的账号，记录最多保留 2 分钟，不含消息正文
       </p>
       {submitted && (
-        <StateBlock loading={query.isLoading} error={query.error} empty={!Object.keys(stages).length}
+        <StateBlock loading={query.isLoading} error={query.error} empty={!Object.keys(stages).length && !query.data?.timeline}
           emptyText="未找到可见记录，检查账号、群号和消息 ID，或用最近的消息重试">
+          {query.data?.timeline && <Timeline row={query.data.timeline} />}
           <MetricsList title="本条消息的处理记录" rows={Object.fromEntries(
             Object.entries(stages).map(([key, value]) => [stageNames[key] ?? key, reasons[value] ?? value]),
           )} />
@@ -167,7 +263,7 @@ export default function RepeaterPage() {
   const query = useQuery({
     queryKey: ["repeater-metrics"],
     queryFn: () => consoleOpenapiGet<MetricsRequest>("/repeater-metrics"),
-    enabled: active === "overview", retry: false,
+    enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
   });
   return (
     <div className="console-hub-page min-w-0 space-y-4">

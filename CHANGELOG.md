@@ -6,11 +6,11 @@
 
 ## [Unreleased]
 
-最低要求：Bot 开发版包含提交 [`28813161` · feat(webui): 提供复读概览与单消息诊断接口](https://github.com/PallasBot/Pallas-Bot/commit/28813161ec9c9169873a605268ac6684ee45b4f3)。
+最低要求：Bot 开发版包含提交 [`7e66b721` · feat(repeater): 记录首段回复时间线与阶段延迟](https://github.com/PallasBot/Pallas-Bot/commit/7e66b72180d26c2e0b3c0bc798ba125a73ec54b7)。
 
 ### 更新公告
 
-- **复读**：在插件分组查看学习、接话和通道统计，按账号、群号与消息 ID 排查近期消息，或搜索并修改复读配置
+- **复读**：从侧栏直接查看近期接话时间线、延迟排行和学习统计，按账号、群号与消息 ID 排查消息，或搜索并修改复读配置
 
 ### Added
 

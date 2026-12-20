@@ -25,10 +25,16 @@ afterEach(() => {
 });
 
 it("按群消息计算入队比例，缺失值不当零", async () => {
-  get.mockResolvedValue({ group_messages: 80, day_key: "2026-12-20", counters: { learn_enqueued: 42 }, timings: {}, lanes: {} });
+  get.mockResolvedValue({ group_messages: 80, day_key: "2026-12-20", counters: { learn_enqueued: 42 }, timings: {}, lanes: {},
+    latency: { total: { count: 1, p50: 123, p95: 123, p99: 123 } },
+    recent: [{ group_id: 222, bot_id: 111, message_id: -33, at: 100, total_ms: 123, outcome: "sent",
+      steps: [{ stage: "typing", ms: 100, end_ms: 123 }] }],
+  });
   openPage();
   expect(await screen.findByText("52.5%")).toBeTruthy();
   expect(screen.queryByText("0%")).toBeNull();
+  await userEvent.click(screen.getByText(/消息 -33/));
+  expect(screen.getByText(/模拟打字/)).toBeTruthy();
   await userEvent.click(screen.getByText("复读配置"));
   expect(await screen.findByText("repeater 表单")).toBeTruthy();
 });

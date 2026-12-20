@@ -8027,8 +8027,25 @@ export interface components {
             /** Top Holder */
             top_holder?: string | null;
         };
+        /** RepeaterLatency */
+        RepeaterLatency: {
+            /** Count */
+            count: number;
+            /** P50 */
+            p50: number;
+            /** P95 */
+            p95: number;
+            /** P99 */
+            p99: number;
+        };
         /** RepeaterMetricsData */
         RepeaterMetricsData: {
+            /** Recent */
+            recent: components["schemas"]["RepeaterTimeline"][];
+            /** Latency */
+            latency: {
+                [key: string]: components["schemas"]["RepeaterLatency"];
+            };
             /** Day Key */
             day_key: string;
             /** Group Messages */
@@ -8046,12 +8063,47 @@ export interface components {
                 [key: string]: components["schemas"]["RepeaterLaneActivity"];
             };
         };
+        /** RepeaterStep */
+        RepeaterStep: {
+            /** Stage */
+            stage: string;
+            /** Ms */
+            ms: number;
+            /** End Ms */
+            end_ms: number;
+            /** Reason */
+            reason: string;
+        };
+        /** RepeaterTimeline */
+        RepeaterTimeline: {
+            /** Group Id */
+            group_id: number;
+            /** Bot Id */
+            bot_id: number;
+            /** Message Id */
+            message_id: number;
+            /** At */
+            at: number;
+            /** Total Ms */
+            total_ms: number;
+            /** Complete Origin */
+            complete_origin: boolean;
+            /** Steps */
+            steps: components["schemas"]["RepeaterStep"][];
+            /** Outcome */
+            outcome: string;
+            /** Learn */
+            learn: string | null;
+            /** Learn Ms */
+            learn_ms: number | null;
+        };
         /** RepeaterTraceData */
         RepeaterTraceData: {
             /** Stages */
             stages: {
                 [key: string]: string;
             };
+            timeline?: components["schemas"]["RepeaterTimeline"] | null;
         };
         /**
          * SemanticExamplesSummary
