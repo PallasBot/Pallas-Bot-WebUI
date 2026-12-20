@@ -34,7 +34,7 @@ export const DIALOGUE_STRATEGY_COPY: Partial<Record<string, { label: string; des
   },
   llm_speak_ambient_rate: {
     label: "主动接话概率",
-    description: "消息通过评分和频次限制后，再按这个概率决定是否触发；填 0.08 表示 8%，不是每 100 条消息一定回复 8 条",
+    description: "通过评分和频次限制后抽样；合并连发时每个窗口只抽一次，0.08 表示 8% 的接话机会，模型仍可保持沉默",
   },
   llm_speak_ambient_min_score: {
     label: "主动接话所需分数",
@@ -122,6 +122,6 @@ export const DIALOGUE_STRATEGY_COPY: Partial<Record<string, { label: string; des
   },
   llm_current_turn_decision_enabled: {
     label: "回复前让模型判断怎么接话",
-    description: "生成回复前，额外调用一次模型判断要不要回复、怎么接话、是否用工具；会增加用时和费用，可在「任务编排」选用不同模型",
+    description: "生成前额外调用一次模型，会增加用时和费用；合并连发时可从最多三位群友的话题中选一个或全部跳过；关闭后由规则选题",
   },
 };
