@@ -533,6 +533,20 @@ it("clears save feedback when switching plugins", async () => {
   await waitFor(() => expect(document.querySelector("p[role=status]")).toBeNull());
 });
 
+it("只将修改的核心字段发给后端，避免覆盖其他分区", async () => {
+  api.fetchPluginConfig.mockResolvedValue({
+    plugin: "pb_core",
+    fields: [
+      { name: "smtp_server", kind: "string", current: "old" },
+      { name: "command_start", kind: "json", current: ["/"] },
+    ],
+  });
+  renderWorkspace("/plugins/pb_core");
+  fireEvent.change(await screen.findByLabelText("smtp_server"), { target: { value: "new" } });
+  await userEvent.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledWith("pb_core", { smtp_server: "new" }));
+});
+
 it("disables Raw TOML for pb_core and resets the editor mode across plugin switches", async () => {
   const user = userEvent.setup();
   const router = renderWorkspace("/plugins/draft-test");

@@ -42,6 +42,8 @@ function commonConfigSectionRedirectTarget(sectionId: string): string | null {
 /** 旧 /common-config 链接统一重定向目标 path */
 export function commonConfigLegacyRedirectPath(sectionId: string): string {
   const id = sectionId.trim();
+  if (id === "log_level") return "/logs";
+  if (id === "command_start") return "/settings?section=command_start";
   if (id === "llm") return "/ai/config/dialogue?panel=form";
   if (id === "arknights_kb") return "/ai/config/dialogue?panel=arknights";
   if (id === "service_gateways") return "/media?panel=draw";

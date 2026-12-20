@@ -495,6 +495,12 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const saveForm = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
       const fields = cfgQ.data?.fields || [];
+      if (name === "pb_core" || name === "repeater") {
+        const original: Record<string, string> = JSON.parse(formBaselineRef.current);
+        const changed = fields.filter(({ name: key }) =>
+          (!fieldAllowSet || fieldAllowSet.has(key)) && snapshot[key] !== original[key]);
+        return putPluginConfig(name, collectFieldValues(changed, snapshot));
+      }
       const payload =
         name === "draw"
           ? collectDrawPluginValues(fields, snapshot)
@@ -758,8 +764,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     />
   ) : null;
   const inConfigDialog = workspaceSlot !== undefined && !compact;
-  const repeaterPage = compact && name === "repeater" && !isDialog;
-  const showSearch = (inConfigDialog || repeaterPage) && activeEditor && editorMode === "form" && formFields.length > 0;
+  const standaloneConfig = compact && (name === "repeater" || name === "pb_core") && !isDialog;
+  const showSearch = (inConfigDialog || standaloneConfig) && activeEditor && editorMode === "form" && formFields.length > 0;
   const query = showSearch ? fieldSearch.trim().toLowerCase() : "";
 
   const configBody = (
@@ -777,7 +783,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       {isDialog && name === "repeater" && (
         <Link className="mb-3 inline-block text-sm underline" to="/repeater">复读概览与链路诊断</Link>
       )}
-      {(inConfigDialog || repeaterPage) && (showSearch || modeToggle) && (
+      {isDialog && name === "pb_core" && <Link className="mb-3 inline-block text-sm underline" to="/settings">基础配置</Link>}
+      {(inConfigDialog || standaloneConfig) && (showSearch || modeToggle) && (
         <div className="mb-3 flex flex-wrap items-center gap-2">
           {showSearch && (
             <div className="relative min-w-0 flex-[1_1_14rem]">

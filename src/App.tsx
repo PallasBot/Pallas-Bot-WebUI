@@ -12,6 +12,7 @@ const AppShell = lazy(() => import("@/layout/AppShell"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const ChartsPage = lazy(() => import("@/pages/ChartsPage"));
 const RepeaterPage = lazy(() => import("@/pages/RepeaterPage"));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
 const CommunityGalleryPage = lazy(() => import("@/pages/CommunityGalleryPage"));
 const CommunityPage = lazy(() => import("@/pages/CommunityPage"));
 const DatabaseBackupsPage = lazy(() => import("@/pages/DatabaseBackupsPage"));
@@ -45,7 +46,7 @@ function CommonConfigLegacyRedirect({ fromPathParam = false }: { fromPathParam?:
   const { sectionId } = useParams();
   const [search] = useSearchParams();
   const id = fromPathParam ? String(sectionId || "") : String(search.get("section") || "");
-  if (!id.trim()) return <Navigate to="/plugins" replace />;
+  if (!id.trim()) return <Navigate to="/settings" replace />;
   return <Navigate to={commonConfigLegacyRedirectPath(id)} replace />;
 }
 
@@ -99,6 +100,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="charts" element={<ChartsPage />} />
         <Route path="repeater" element={<RepeaterPage />} />
+        <Route path="settings" element={<SettingsPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="log-errors" element={<LogErrorsPage />} />
         <Route path="instances" element={<InstancesPage />} />

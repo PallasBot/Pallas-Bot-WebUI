@@ -15,6 +15,7 @@ import {
   Repeat2,
   ScrollText,
   Server,
+  Settings,
   Sparkles,
   Store,
   Users,
@@ -63,6 +64,7 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
     icon: Globe2,
     notice: COMMUNITY_FEDERATION_NOTICE,
   },
+  { to: "/settings", label: "基础配置", section: "", icon: Settings },
   { to: "/preferences", label: "偏好", section: "", icon: Palette },
   { to: "/update", label: "更新", section: "", icon: Download },
 ];
