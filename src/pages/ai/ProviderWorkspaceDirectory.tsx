@@ -1,4 +1,5 @@
 import { useState } from "react";
+import "@/styles/config-directory.css";
 import { Cloud, HardDrive, Plus } from "lucide-react";
 import type { LlmProviderRow } from "@/api/console";
 import AiSearchInput from "@/components/ai/AiSearchInput";
@@ -34,7 +35,7 @@ export default function ProviderWorkspaceDirectory({
     <Card className="llm-provider-workspace__list llm-provider-directory">
       {providers.length ? (
         <>
-          <div className="llm-provider-directory__compact">
+          <div className="config-directory__compact">
             <Select
               value={selected ? String(selectedIndex) : ""}
               disabled={busy}
@@ -55,7 +56,7 @@ export default function ProviderWorkspaceDirectory({
               添加服务商
             </Button>
           </div>
-          <CardContent className="llm-provider-directory__desktop">
+          <CardContent className="config-directory__desktop">
             <div className="llm-provider-directory__head">
               <div className="flex min-w-0 items-center gap-2">
                 <h2>服务商</h2>

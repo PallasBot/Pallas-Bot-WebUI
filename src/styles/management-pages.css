@@ -1,0 +1,108 @@
+.management-page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 18px;
+  padding-block: 6px 20px;
+}
+
+.management-page > .page-masthead {
+  margin: 0;
+  align-items: center;
+}
+
+.management-tabs > [role="tabpanel"] {
+  margin-top: 16px;
+}
+
+.repeater-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-block: 16px;
+}
+
+.repeater-summary > div + div {
+  border-inline-start: 1px solid var(--surface-divider);
+}
+
+.management-disclosure {
+  border-top: 1px solid var(--surface-divider);
+}
+
+.management-disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding-block: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+
+.management-disclosure > summary span {
+  color: var(--muted-foreground);
+  font-size: .8125rem;
+  font-weight: 400;
+}
+
+.management-disclosure > summary svg {
+  width: 16px;
+  margin-left: auto;
+}
+
+.management-disclosure[open] > summary svg {
+  transform: rotate(180deg);
+}
+
+.config-directory__compact.settings-select {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0;
+}
+
+.management-page .config-editor > .plugin-config-page__card {
+  display: contents;
+}
+
+.management-page .config-editor .plugin-config-page__card-bd {
+  padding: 0;
+}
+
+.config-editor-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.management-page .config-editor .plugin-config-form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+}
+
+@media (min-width: 1180px) and (min-height: 580px) {
+  .settings-directory {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+}
+
+@media (max-width: 600px) {
+  .management-page {
+    padding-top: 10px;
+    gap: 20px;
+  }
+
+  .repeater-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+
+  .repeater-summary > div:nth-child(odd) {
+    border: 0;
+  }
+
+  .management-page .config-editor .plugin-config-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

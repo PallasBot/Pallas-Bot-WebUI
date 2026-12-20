@@ -7,7 +7,7 @@
 
 - 页头用 `PageMasthead`，正文用 `Card`；筛选用 `Select`，显示结果数，筛选无匹配时提供清除入口。
 - 事件列表复用 `event-timeline.css` 的 `event-timeline`、`data-tone` 和 `event-tag`；普通状态用紧凑 `Badge`，同时保留文字。示例：`RepeaterPage.tsx`。
-- 分区导航在窄屏默认收起，保留当前分区名称，切换后露出表单；跨页入口与分区选中态分开。示例：`SettingsPage.tsx`。
+- 分区较多时可在桌面使用侧栏。基础配置和服务商复用 `config-directory.css` 的 1180px 断点。窄屏分区切换只用独立的全宽 `Select`，不加卡片、工具条或重复标签；服务商等对象列表有添加操作时才并排放按钮。示例：`SettingsPage.tsx`、`ProviderWorkspaceDirectory.tsx`。
 - 保存结果复用 `pushConsoleToast`，未保存、重启要求和可操作错误留在页面；确认框只说明一次目标和风险。
 - 截断内容沿用 `installOverflowHints`，不为敏感字段添加提示。桌面和 ≤560px 检查长文本、空状态、筛选、展开与草稿保护。
 

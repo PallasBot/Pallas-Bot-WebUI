@@ -1,0 +1,27 @@
+.config-directory__desktop {
+  display: none;
+}
+
+.config-directory__compact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .5rem;
+  padding: .75rem;
+}
+
+@media (min-width: 1180px) {
+  .config-directory-layout {
+    grid-template-columns: clamp(12rem, 17vw, 15rem) minmax(0, 1fr);
+  }
+
+  .config-directory__compact {
+    display: none;
+  }
+
+  .config-directory__desktop {
+    display: grid;
+    gap: .75rem;
+    padding: .75rem;
+  }
+}

@@ -760,18 +760,6 @@ summary.llm-provider-form-group__heading::after {
 }
 
 /* The AI navigation stays in the shell; the inner rail only switches providers. */
-.llm-provider-directory__desktop {
-  display: none;
-}
-
-.llm-provider-directory__compact {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem;
-}
-
 .llm-provider-workspace--directory .llm-provider-workspace__editor-more {
   display: inline-flex;
 }
@@ -779,16 +767,6 @@ summary.llm-provider-form-group__heading::after {
 @media (min-width: 1180px) {
   .llm-provider-workspace--directory[data-has-editor="true"] {
     grid-template-columns: clamp(12rem, 17vw, 15rem) minmax(0, 1fr);
-  }
-
-  .llm-provider-directory__compact {
-    display: none;
-  }
-
-  .llm-provider-directory__desktop {
-    display: grid;
-    gap: 0.75rem;
-    padding: 0.75rem;
   }
 
   .llm-provider-workspace--directory .llm-provider-workspace__editor-actions > .llm-provider-workspace__library-test {
