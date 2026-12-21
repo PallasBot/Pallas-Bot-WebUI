@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import "@/styles/console/plugin-store-route.css";
 import "./plugin-store-mobile.css";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -437,6 +440,8 @@ export default function PluginStorePage() {
       : storeSection === "community"
         ? filteredCommunityRows.length
         : filteredLocalRows.length;
+
+  const pager = useConsoleLocalPager(resultCount, JSON.stringify([storeSection, activeTab, searchQuery.trim()]), 24);
 
   const emptyHint = useMemo(() => {
     if (storeSection === "official") {
@@ -1581,7 +1586,7 @@ export default function PluginStorePage() {
           )
         ) : (
           <div className="plugin-store-page__grid">
-            {filteredRows.map((row) => {
+            {slicePage(filteredRows, pager.page, pager.pageSize).map((row) => {
               const result = officialActionState[row.package] ?? null;
               const installed = extensionInstalled(row);
               return (
@@ -1643,7 +1648,7 @@ export default function PluginStorePage() {
           )
         ) : (
           <div className="plugin-store-page__grid">
-            {filteredCommunityRows.map((row) => {
+            {slicePage(filteredCommunityRows, pager.page, pager.pageSize).map((row) => {
               const result = communityActionState[row.plugin_id] ?? null;
               const versions = communityVersionDisplay(row);
               const installed = communityInstalled(row);
@@ -1698,7 +1703,7 @@ export default function PluginStorePage() {
         renderEmpty(searchQuery ? "没有匹配的插件" : "暂无本地插件")
       ) : (
         <div className="plugin-store-page__grid">
-          {filteredLocalRows.map((row) => {
+          {slicePage(filteredLocalRows, pager.page, pager.pageSize).map((row) => {
             const community = localCommunityMatch(row, communityRowById);
             return (
               <PluginStoreCard
@@ -1725,6 +1730,8 @@ export default function PluginStorePage() {
           })}
         </div>
       )}
+
+      {resultCount > 24 && <ConsolePagerBar {...pager} unit="个" />}
 
       </div>
       <Dialog

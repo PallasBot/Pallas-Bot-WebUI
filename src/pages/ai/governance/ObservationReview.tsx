@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight, ClipboardCheck } from "lucide-react";
@@ -5,6 +8,7 @@ import { fetchObservations, reviewObservation, type Observation } from "@/api/ag
 import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,7 +22,6 @@ const ALL_FILTER = "all";
 export function ObservationReview({ bot, group }: { bot: number; group: number }) {
   const [filter, setFilter] = useState(ALL_FILTER);
   const [query, setQuery] = useState("");
-  const [limit, setLimit] = useState(20);
   const qc = useQueryClient();
   const key = ["observations", bot, group];
   const list = useQuery({ queryKey: key, queryFn: () => fetchObservations(bot, group) });
@@ -33,13 +36,14 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
   const rows = list.data ?? [];
   const visible = rows.filter(r => (filter === ALL_FILTER || filter === r.kind || filter === r.status)
     && `${r.content} ${r.user}`.includes(query.trim()));
+  const pager = useConsoleLocalPager(visible.length, JSON.stringify([bot, group, filter, query]));
   const filters = Object.entries({ ...kinds, ...states });
   return (
     <Card className="min-w-0" role="region" aria-label="群聊发现">
       <CardHeader className="gap-1 px-3 pb-2 pt-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <CardTitle className="flex items-center gap-2 text-sm font-semibold">
-            <ClipboardCheck className="panel__title-ico size-4 shrink-0" aria-hidden />
+            <PanelTitleIcon icon={ClipboardCheck} />
             群聊发现
           </CardTitle>
           <span className="text-xs text-muted-foreground">群 {group}</span>
@@ -67,13 +71,13 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
         </div>
         {list.isError ? <p role="alert" className="py-2 text-muted-foreground">暂时无法读取群聊发现，请检查服务端版本</p> : list.isLoading ? <p role="status" className="py-2 text-muted-foreground">正在读取…</p> : !visible.length && <p className="py-2 text-muted-foreground">{rows.length ? "没有匹配的记录" : "最近 30 天暂无群聊发现"}</p>}
         {mutation.isError && <p role="alert">操作失败，记录可能已更新</p>}
-        {visible.slice(0, limit).map(row => (
+        {slicePage(visible, pager.page, pager.pageSize).map(row => (
           <ObservationItem key={`${row.id}:${row.version}`} row={row} rows={rows} busy={mutation.isPending}
             submit={(action, content, target) => mutation.mutate({
               bot_id: bot, group_id: group, id: row.id, version: row.version, action, content, target,
             })} />
         ))}
-        {visible.length > limit && <Button variant="outline" onClick={() => setLimit(limit + 20)}>显示更多</Button>}
+        {visible.length > 20 && <ConsolePagerBar {...pager} />}
       </CardContent>
     </Card>
   );

@@ -178,6 +178,56 @@ describe("GovernanceMemoryTab", () => {
     vi.clearAllMocks();
   });
 
+  it("pages loaded memory without extra fetches and resets after filtering", async () => {
+    const user = userEvent.setup();
+    const items = Array.from({ length: 43 }, (_, i) => ({ id: String(i + 1), content: `记忆 ${i + 1}` }));
+    fetchMemoryGraphEpisodes.mockResolvedValueOnce({ items });
+    renderRoute(fullScope);
+    const list = await screen.findByRole("list", { name: "记忆条目" }, { timeout: 15000 });
+    const queries = fetchMemoryGraphEpisodes.mock.calls.length;
+    expect(within(list).getAllByRole("listitem")).toHaveLength(20);
+    await user.click(screen.getByRole("button", { name: "下一页" }));
+    expect(within(list).getByRole("button", { name: "查看记忆条目 21" })).toBeTruthy();
+    expect(within(list).queryByRole("button", { name: "查看记忆条目 1" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "下一页" }));
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(fetchMemoryGraphEpisodes).toHaveBeenCalledTimes(queries);
+    fetchMemoryGraphEpisodes.mockResolvedValueOnce({ items: items.slice(0, 21) });
+    await user.type(screen.getByRole("searchbox", { name: "筛选记忆条目" }), "忆");
+    await waitFor(() => expect(screen.getByRole("spinbutton", { name: "跳转到页码" })).toHaveProperty("value", "1"));
+    expect(await screen.findByRole("button", { name: "查看记忆条目 1" })).toBeTruthy();
+  }, 20000);
+
+  it("keeps the write action beside search and uses icons only on visible primary card headings", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+    const form = await screen.findByRole("search", { name: "记忆查询" }, { timeout: 15000 });
+    const query = within(form).getByRole("searchbox", { name: "筛选记忆条目" });
+    const write = within(form).getByRole("button", { name: "写入记忆" });
+    expect(write.parentElement?.contains(query)).toBe(true);
+    expect(screen.getByRole("heading", { name: "记忆条目" }).classList.contains("sr-only")).toBe(true);
+    expect(screen.queryByRole("heading", { name: "记忆查询" })).toBeNull();
+    const icon = async (name: string) => {
+      expect((await screen.findByRole("heading", { name }))
+        .querySelector('svg.panel__title-ico[aria-hidden="true"]')).toBeTruthy();
+    };
+    await icon("记忆范围");
+    await icon("群聊发现");
+    for (const [nav, headings] of [
+      ["变更记录", ["记忆变更"]],
+      ["对话约束与回顾", ["对话约束", "个人会话回顾"]],
+      ["知识图谱", ["知识图谱"]],
+      ["分类", ["分类"]],
+      ["记忆检修", ["当前范围", "分层分类"]],
+      ["检索调优", ["检索调优"]],
+      ["回收站", ["回收站", "批量清理"]],
+      ["导入导出", ["记忆范围", "导入 JSON", "导出"]],
+    ] as const) {
+      await selectMemoryPage(user, nav);
+      for (const heading of headings) await icon(heading);
+    }
+  }, 20000);
+
   it("exposes the five memory sections with one selected page", async () => {
     const { router } = renderRoute(fullScope + "&view=maintenance&panel=trash");
     const nav = await screen.findByRole("navigation", { name: "记忆页面" }, { timeout: 15000 });

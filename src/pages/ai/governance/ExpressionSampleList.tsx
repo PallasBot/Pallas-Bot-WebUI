@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import type { SemanticStyleExampleData } from "@/api/pallasTypes";
 import { cn } from "@/lib/utils";
 import {
@@ -17,21 +20,23 @@ function HighlightSampleMatch({ text, query }: { text: string; query: string }) 
   );
 }
 
-export default function ExpressionSampleList({ label, items, scope, actions, query = "", className }: {
+export default function ExpressionSampleList({ label, items, scope, actions, query = "", resetKey = "", className }: {
   label: string;
   items: readonly SemanticStyleExampleData[];
   scope: SampleScope;
   actions: Pick<ReturnType<typeof useExpressionSampleActions>, "openEdit" | "openDelete">;
   query?: string;
+  resetKey?: string;
   className?: string;
 }) {
+  const pager = useConsoleLocalPager(items.length, JSON.stringify([scope.botId, scope.groupId, scope.scene, query, resetKey]), 12);
   return (
     <div className={cn("ai-learning-example-list divide-y divide-[var(--surface-divider)] border-[var(--foundation-panel-edge)]", className)}>
       <div aria-hidden className="ai-learning-workspace__sample-heading ai-learning-workspace__sample-pair bg-pallas-muted/30 px-3 py-2 text-xs font-medium text-muted-foreground sm:px-4">
         <span>前句</span><span>接话</span>
       </div>
       <div className="divide-y divide-[var(--surface-divider)]" role="list" aria-label={label}>
-        {items.map((item) => {
+        {slicePage(items, pager.page, pager.pageSize).map((item) => {
           const strategy = item.behavior_strategy;
           return (
             <article role="listitem" key={item.example_id} className="min-w-0 px-3 py-3 sm:px-4">
@@ -65,6 +70,7 @@ export default function ExpressionSampleList({ label, items, scope, actions, que
           );
         })}
       </div>
+      {items.length > 12 && <div className="px-3 py-2 sm:px-4"><ConsolePagerBar {...pager} embedded unit="组" /></div>}
     </div>
   );
 }

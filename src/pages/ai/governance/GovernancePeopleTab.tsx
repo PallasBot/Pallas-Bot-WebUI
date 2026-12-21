@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
 import { Heart, PenLine, Plus, SlidersHorizontal, Trash2 } from "lucide-react";
@@ -31,7 +34,7 @@ const AFFINITY_LEVELS: Array<{ max: number; label: string }> = [
   { max: 0.8, label: "朋友" },
 ];
 
-const PROFILE_PAGE_SIZE = 50;
+const PROFILE_PAGE_SIZE = 20;
 
 function affinityLevel(affinity: number): string {
   for (const level of AFFINITY_LEVELS) {
@@ -91,7 +94,6 @@ function PeopleForScope() {
   const [userId, setUserId] = useState("");
   const [content, setContent] = useState("");
   const [profileSearch, setProfileSearch] = useState("");
-  const [visibleCount, setVisibleCount] = useState(PROFILE_PAGE_SIZE);
   const [addingFact, setAddingFact] = useState(false);
 
   const factsQuery = useQuery({
@@ -277,11 +279,8 @@ function PeopleForScope() {
     });
   }, [profiles, profileSearch, friendNames]);
 
-  useEffect(() => {
-    setVisibleCount(PROFILE_PAGE_SIZE);
-  }, [profileSearch, bot, group]);
-
-  const visibleProfiles = filteredProfiles.slice(0, visibleCount);
+  const pager = useConsoleLocalPager(filteredProfiles.length, JSON.stringify([bot, group, profileSearch]), PROFILE_PAGE_SIZE);
+  const visibleProfiles = slicePage(filteredProfiles, pager.page, pager.pageSize);
 
   if (!botReady) {
     return <p className="mt-4 text-sm text-muted-foreground">请先选择 Bot QQ</p>;
@@ -576,17 +575,7 @@ function PeopleForScope() {
                 );
               })}
             </ul>
-            {filteredProfiles.length > visibleProfiles.length ? (
-              <div className="flex justify-center pt-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setVisibleCount((count) => count + PROFILE_PAGE_SIZE)}
-                >
-                  加载更多（剩余 {filteredProfiles.length - visibleProfiles.length} 位）
-                </Button>
-              </div>
-            ) : null}
+            {filteredProfiles.length > PROFILE_PAGE_SIZE && <ConsolePagerBar {...pager} unit="位" />}
           </StateBlock>
         </CardContent>
       </Card>

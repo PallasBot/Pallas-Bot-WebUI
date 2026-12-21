@@ -8,6 +8,7 @@ import { formatTs, relativeTimeAgo } from "./memoryRecordPresentation";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import "@/styles/event-timeline.css";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -91,7 +92,7 @@ export default function MemoryTimelineTab() {
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
-            <Clock3 className="size-4" aria-hidden /> 记忆变更
+            <PanelTitleIcon icon={Clock3} /> 记忆变更
           </CardTitle>
           <CardDescription>
             按时间查看新增、修正、审核与遗忘；可切换包含当前状态快照

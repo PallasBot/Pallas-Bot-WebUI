@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
@@ -100,7 +103,10 @@ export default function DatabaseBackupsPage() {
   const ok = pageOk || backup.ok;
 
   const totalBytes = useMemo(() => runs.reduce((s, r) => s + (r.size_bytes ?? 0), 0), [runs]);
-  const allSelected = runs.length > 0 && runs.every((r) => selected.has(r.path));
+  const runsPager = useConsoleLocalPager(runs.length, "backup-history");
+  const visibleRuns = slicePage(runs, runsPager.page, runsPager.pageSize);
+  const selectionLabel = runs.length > visibleRuns.length ? "全选本页" : "全选";
+  const allSelected = visibleRuns.length > 0 && visibleRuns.every(row => selected.has(row.path));
   const selectedCount = selected.size;
   const selectedBytes = useMemo(
     () => runs.filter((r) => selected.has(r.path)).reduce((s, r) => s + (r.size_bytes ?? 0), 0),
@@ -279,11 +285,14 @@ export default function DatabaseBackupsPage() {
   }
 
   function toggleSelectAll(checked: boolean) {
-    if (!checked) {
-      setSelected(new Set());
-      return;
-    }
-    setSelected(new Set(runs.map((r) => r.path)));
+    setSelected(previous => {
+      const next = new Set(previous);
+      for (const run of visibleRuns) {
+        if (checked) next.add(run.path);
+        else next.delete(run.path);
+      }
+      return next;
+    });
   }
 
   function toggleAllTargets(checked: boolean) {
@@ -682,15 +691,15 @@ export default function DatabaseBackupsPage() {
                 <div className="database-backups-page__runs">
                   <div className="database-backups-page__mobile-toolbar">
                     <label className="database-backups-page__mobile-select-all">
-                      <input type="checkbox" checked={allSelected} aria-label="全选" disabled={deleting} onChange={(e) => toggleSelectAll(e.target.checked)} />
-                      全选
+                      <input type="checkbox" checked={allSelected} aria-label={selectionLabel} disabled={deleting} onChange={(e) => toggleSelectAll(e.target.checked)} />
+                      {selectionLabel}
                     </label>
                     <span className="muted database-backups-page__mobile-count">
                       已选 {selectedCount} 项
                     </span>
                   </div>
                   <ul className="database-backups-page__cards event-timeline" aria-label="备份列表">
-                    {runs.map((row) => (
+                    {visibleRuns.map((row) => (
                       <li key={row.path} data-tone={runStatus(row) === "failed" ? "error" : "info"}
                         className={`database-backups-page__card${selected.has(row.path) ? " is-selected" : ""}`}>
                         <div className="database-backups-page__card-hd">
@@ -740,6 +749,7 @@ export default function DatabaseBackupsPage() {
                       </li>
                     ))}
                   </ul>
+                  {runs.length > 20 && <ConsolePagerBar {...runsPager} unit="项" />}
                 </div>
               )}
             </div>

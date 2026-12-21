@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -147,6 +150,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
       return `${row.title} ${row.id}`.toLowerCase().includes(keyword);
     });
   }, [sourceRows, search, tab]);
+  const pager = useConsoleLocalPager(filtered.length, JSON.stringify([source, tab, search.trim()]));
   const eligibleForBatch = useMemo(
     () => rows.filter((row) => row.hasUpdate === true && !row.locked && row.updateEnabled),
     [rows],
@@ -342,7 +346,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
             </div>
           ) : (
             <ul className="divide-y divide-[var(--surface-divider)]" aria-label="已安装插件版本">
-              {filtered.map((row) => {
+              {slicePage(filtered, pager.page, pager.pageSize).map((row) => {
                 const key = `${row.kind}:${row.id}`;
                 const busy = busyKey === key;
                 const status = row.hasUpdate === true
@@ -400,6 +404,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
               })}
             </ul>
           )}
+          {filtered.length > 20 && <div className="border-t px-4 py-3"><ConsolePagerBar {...pager} unit="项" embedded /></div>}
         </section>
         {footer}
       </div>

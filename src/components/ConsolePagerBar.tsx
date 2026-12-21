@@ -13,6 +13,9 @@ export default function ConsolePagerBar({
   page,
   pageSize,
   total,
+  hasNext,
+  shownCount,
+  busy = false,
   unit = "条",
   embedded,
   onPageChange,
@@ -20,23 +23,33 @@ export default function ConsolePagerBar({
 }: {
   page: number;
   pageSize: number;
-  total: number;
+  /** Leave unset for cursor-like endpoints that only expose has_more. */
+  total?: number;
+  hasNext?: boolean;
+  shownCount?: number;
+  busy?: boolean;
   unit?: string;
   embedded?: boolean;
   onPageChange: (page: number) => void;
-  onPageSizeChange: (size: number) => void;
+  onPageSizeChange?: (size: number) => void;
 }) {
-  const maxPage = totalPages(total, pageSize);
+  const maxPage = total == null ? null : totalPages(total, pageSize);
+  const canGoNext = maxPage == null ? hasNext === true : page < maxPage && hasNext !== false;
+  const showNavigation = (maxPage ?? 1) > 1 || page > 1 || canGoNext;
   const [jumpStr, setJumpStr] = useState(String(page));
 
   useEffect(() => {
     setJumpStr(String(page));
   }, [page]);
 
-  if (total <= 0) return null;
+  if ((total === 0 || total == null) && !showNavigation) return null;
 
   function emitPage(next: number) {
-    onPageChange(Math.min(maxPage, Math.max(1, next)));
+    if (busy || next === page) return;
+    const last = maxPage ?? page + Number(canGoNext);
+    if (next > page && !canGoNext) return;
+    const clamped = Math.min(last, Math.max(1, next));
+    if (clamped !== page) onPageChange(clamped);
   }
 
   function goJump() {
@@ -50,14 +63,17 @@ export default function ConsolePagerBar({
   return (
     <div className={`console-pager${embedded ? " console-pager--embedded" : ""}`}>
       <div className="console-pager__bar">
-        <div className="console-pager__meta">
-          <span className="muted console-pager__total">
-            共 {total} {unit}
-          </span>
-          <label className="muted console-pager__size">
+        {(total != null || onPageSizeChange) && <div className="console-pager__meta">
+          {total != null && <span className="muted console-pager__total">
+            {shownCount == null ? "" : shownCount > 0
+              ? `第 ${(page - 1) * pageSize + 1}–${(page - 1) * pageSize + shownCount} ${unit}，`
+              : "暂无记录，"}共 {total} {unit}
+          </span>}
+          {onPageSizeChange && <label className="muted console-pager__size">
             每页
             <Select
               value={String(pageSize)}
+              disabled={busy}
               onValueChange={(v) => {
                 const n = parseInt(v, 10);
                 if (Number.isFinite(n)) onPageSizeChange(n);
@@ -74,18 +90,18 @@ export default function ConsolePagerBar({
                 ))}
               </SelectContent>
             </Select>
-          </label>
-        </div>
-        {maxPage > 1 && <div className="console-pager__nav">
+          </label>}
+        </div>}
+        {showNavigation && <div className="console-pager__nav">
           <button
             type="button"
             className="btn console-pager__btn-prev"
-            disabled={page <= 1}
+            disabled={busy || page <= 1}
             onClick={() => emitPage(page - 1)}
           >
             上一页
           </button>
-          <span className="muted console-pager__jump">
+          {maxPage == null ? <span className="muted console-pager__jump">第 {page} 页</span> : <span className="muted console-pager__jump">
             第
             <input
               className="inp console-pager__jump-inp"
@@ -93,6 +109,7 @@ export default function ConsolePagerBar({
               type="number"
               min={1}
               max={maxPage}
+              disabled={busy}
               value={jumpStr}
               onChange={(e) => setJumpStr(e.target.value)}
               onBlur={goJump}
@@ -101,11 +118,11 @@ export default function ConsolePagerBar({
               }}
             />
             / {maxPage} 页
-          </span>
+          </span>}
           <button
             type="button"
             className="btn console-pager__btn-next"
-            disabled={page >= maxPage}
+            disabled={busy || !canGoNext}
             onClick={() => emitPage(page + 1)}
           >
             下一页

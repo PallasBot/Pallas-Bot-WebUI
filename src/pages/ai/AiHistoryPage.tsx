@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -410,6 +413,8 @@ export default function AiHistoryPage() {
     });
   }, [sessionItems, listQuery, chatKind, botAccount, groupNames]);
 
+  const sessionsPager = useConsoleLocalPager(filteredSessions.length, JSON.stringify([botAccount, chatKind, listQuery.trim()]));
+
   const hasListFilters = Boolean(listQuery.trim()) || chatKind !== "all";
   useEffect(() => {
     if (!selectedKey || !q.isSuccess || q.isFetching || dirty) return;
@@ -495,7 +500,9 @@ export default function AiHistoryPage() {
                   ) : null}
                 </div>
               ) : null}
-              <SessionListRows filteredSessions={filteredSessions} selectedKey={selectedKey} onSelect={selectSession} />
+              <SessionListRows filteredSessions={slicePage(filteredSessions, sessionsPager.page, sessionsPager.pageSize)} selectedKey={selectedKey} onSelect={selectSession} />
+              {filteredSessions.length > 20 && <div className="border-t px-3 py-3"><ConsolePagerBar {...sessionsPager} embedded
+                onPageChange={page => { sessionsPager.onPageChange(page); if (listScroll.current) listScroll.current.scrollTop = 0; }} /></div>}
             </StateBlock>
           </div>
         </div>

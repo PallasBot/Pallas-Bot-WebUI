@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useCallback, useEffect, useMemo, useState, type ClipboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -72,6 +75,8 @@ export default function CommunityGallerySection() {
     () => botPickerRowsFromInstances(instQ.data, favorites),
     [instQ.data, favorites],
   );
+  const posts = mineQ.data?.posts ?? [];
+  const pager = useConsoleLocalPager(posts.length, "my-gallery-posts");
   const [selfIdStr, setSelfIdStr] = useState("");
   const [text, setText] = useState("");
   const [nickname, setNickname] = useState("");
@@ -300,7 +305,7 @@ export default function CommunityGallerySection() {
             <p className="text-sm text-muted-foreground">暂无记录</p>
           ) : (
             <ul className="grid gap-3 sm:grid-cols-2">
-              {mineQ.data.posts.map((post) => {
+              {slicePage(posts, pager.page, pager.pageSize).map((post) => {
                 const asShot = Boolean(post.image_url) && !galleryPostHasBot(post);
                 if (asShot) {
                   return (
@@ -412,6 +417,7 @@ export default function CommunityGallerySection() {
               })}
             </ul>
           )}
+          {posts.length > 20 && <ConsolePagerBar {...pager} unit="篇" />}
         </CardContent>
       </Card>
       {confirmDialog}

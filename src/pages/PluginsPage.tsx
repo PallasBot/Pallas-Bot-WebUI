@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
@@ -166,6 +169,12 @@ export default function PluginsPage() {
     [filtered, favorites, officialQ.data],
   );
 
+  const pager = useConsoleLocalPager(filtered.length, JSON.stringify([activeCategory, q.trim()]));
+  const pageRows = new Set(slicePage(groupedPlugins.flatMap(({ rows }) => rows), pager.page, pager.pageSize));
+  const pageGroups = groupedPlugins.map(group => ({
+    ...group, total: group.rows.length, rows: group.rows.filter(row => pageRows.has(row)),
+  })).filter(group => group.rows.length > 0);
+
   const updates = new Set([
     ...(officialQ.data ?? []).filter((row) => row.has_update).flatMap((row) => [row.package, ...(row.plugin_ids ?? [])]),
     ...(communityQ.data?.plugins ?? []).filter((row) => row.has_update).map((row) => row.plugin_id),
@@ -315,11 +324,11 @@ export default function PluginsPage() {
             </div>
           ) : (
             <div className="plugin-manage-groups">
-              {groupedPlugins.map(({ id, label, rows }) => (
+              {pageGroups.map(({ id, label, rows, total }) => (
                 <section className="plugin-manage-group" key={id} aria-labelledby={`plugin-group-${id}`}>
                   <header className={activeCategory === "all" || groupedPlugins.length > 1 ? "plugin-manage-group__header" : "sr-only"}>
                     <h3 id={`plugin-group-${id}`}>{label}</h3>
-                    <span className="plugin-manage-group__count">{rows.length} 个</span>
+                    <span className="plugin-manage-group__count">{rows.length === total ? total : `${rows.length} / ${total}`} 个</span>
                   </header>
                   <ul className="plugin-manage-list" role="list" aria-labelledby={`plugin-group-${id}`}>
                     {rows.map((p) => (
@@ -345,6 +354,7 @@ export default function PluginsPage() {
               ))}
             </div>
           )}
+          {filtered.length > 20 && <ConsolePagerBar {...pager} unit="个" />}
         </section>
       </div>
       </div>

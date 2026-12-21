@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import {
   ChevronDown,
+  Crosshair,
   Download,
   Ellipsis,
   GitBranchPlus,
@@ -63,6 +64,11 @@ import { useDraftProtection } from "@/components/DraftProtection";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import { memoryNodeKindLabel } from "@/components/ai/MemoryForceGraph";
 import StateBlock from "@/components/StateBlock";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { slicePage } from "@/utils/paginate";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
 import TruncatedText from "@/components/TruncatedText";
 import { Button } from "@/components/ui/button";
 import CopyIconButton from "@/components/CopyIconButton";
@@ -168,6 +174,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
       setTab("episodes");
     }
   }
+  const queryResultsStart = useRef<HTMLDivElement>(null);
   const [composeOpen, setComposeOpen] = useState(false);
   const [openRecord, setOpenRecord] = useState<ReadableRecord | null>(null);
   const recordTrigger = useRef<HTMLButtonElement | null>(null);
@@ -612,22 +619,48 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const episodes = episodesQ.data?.items ?? [];
   const categories = categoriesQ.data?.items ?? [];
   const categoryKeyword = categoryQuery.trim().toLocaleLowerCase();
-  const categoriesByLayer = groupCategoriesByLayer(categoryKeyword ? categories.filter(category =>
+  const groupedCategories = groupCategoriesByLayer(categoryKeyword ? categories.filter(category =>
     [category.name, category.summary].some(value => value?.toLocaleLowerCase().includes(categoryKeyword))
   ) : categories);
+  const filteredCategories = groupedCategories.flatMap(({ items }) => items);
+  const categoryPager = useConsoleLocalPager(filteredCategories.length, categoryKeyword);
+  const categoriesByLayer = groupCategoriesByLayer(slicePage(filteredCategories, categoryPager.page, categoryPager.pageSize));
   const trash = trashQ.data;
+  const trashedEpisodes = memTrashQ.data?.items ?? [];
+  const trashedEntities = trash?.entities ?? [];
+  const trashedEdges = trash?.edges ?? [];
+  const trashedCategories = trash?.categories ?? [];
+  const episodeTrashPager = useConsoleLocalPager(trashedEpisodes.length, "episode-trash");
+  const entityTrashPager = useConsoleLocalPager(trashedEntities.length, "entity-trash");
+  const edgeTrashPager = useConsoleLocalPager(trashedEdges.length, "edge-trash");
+  const categoryTrashPager = useConsoleLocalPager(trashedCategories.length, "category-trash");
+  const scopes = scopesQ.data?.items ?? [];
+  const scopePager = useConsoleLocalPager(scopes.length, "memory-scopes");
   const matchingSearch = searchHits?.query === episodeQuery.trim() ? searchHits : null;
-  const searchResultCount = matchingSearch
-    ? matchingSearch.episodes.length + matchingSearch.entities.length + matchingSearch.edges.length
-    : 0;
+  const searchGroups: { label: string; records: ReadableRecord[] }[] = matchingSearch ? [
+    { label: "记忆条目", records: matchingSearch.episodes.map(episodeRecord) },
+    { label: "实体", records: matchingSearch.entities.map(e => ({ kind: "实体", id: e.id, title: e.name, content: e.summary || "" })) },
+    { label: "关系", records: matchingSearch.edges.map(e => ({ kind: "关系", id: e.id, content: e.fact })) },
+  ] : [];
+  const searchRecords = searchGroups.flatMap(({ label, records }) => records.map(record => ({ label, record })));
+  const loadedCount = selectedType === "all" ? searchRecords.length : selectedType === "entities" ? visibleEntities.length
+    : selectedType === "edges" ? filteredEdges.length : episodes.length;
+  const paginationKey = JSON.stringify([selectedType, episodeFilter, source, entityFilter, speakersOnly, edgeKeyword, includeInvalidEdges, selectedType === "all" ? searchM.submittedAt : 0]);
+  const queryPager = useConsoleLocalPager(loadedCount, paginationKey);
+  const { page: queryPage, pageSize: queryPageSize } = queryPager;
+  const searchPage = slicePage(searchRecords, queryPage, queryPageSize);
+  const changeQueryPage = (page: number) => {
+    queryPager.onPageChange(page);
+    const anchor = queryResultsStart.current;
+    anchor?.focus({ preventScroll: true });
+    scrollShellMainToElement(anchor);
+  };
   const scopeName = group == null ? "全部群聊及全局记忆" : `群 ${group}`;
   const graphSettingsHref = memorySettingsLink(location.search, "graph");
   const graphScopeName = group == null ? "全局图谱（不含各群图谱）" : `群 ${group}`;
   const queryScope = tab === "entities" || tab === "edges" ? graphScopeName : scopeName;
   const resultQuery = tab === "entities" ? entitiesQ : tab === "edges" ? edgesQ : episodesQ;
-  const countLabel = tab === "entities" ? `显示 ${visibleEntities.length} 条 · 单次最多 80 条`
-    : tab === "edges" ? `显示 ${filteredEdges.length} 条 · 单次最多 100 条`
-    : `显示 ${episodes.length} 条 · 单次最多 50 条`;
+  const countLabel = `已载入 ${loadedCount} 条 · 单次最多 ${tab === "entities" ? 80 : tab === "edges" ? 100 : 50} 条`;
 
   async function rebuildCategories() {
     if (await confirm({
@@ -665,7 +698,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <MemoryPanelContent active={activePanel} value="overview" aria-label="索引与抽取" className="space-y-3">
           <Card className="shadow-none">
             <CardHeader>
-              <CardTitle className="text-base">当前范围</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Crosshair} />当前范围</CardTitle>
               <CardDescription>
                 {group == null
                   ? "条目按全部群聊及全局记忆统计，图谱仅统计全局；条目最多统计最近 200 条"
@@ -692,7 +725,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
-                <CardTitle className="text-base">分层分类</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Layers} />分层分类</CardTitle>
                 <CardDescription>从当前记忆抽取图谱并分层归类</CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -755,7 +788,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <MemoryPanelContent active={activePanel} value="tuning" aria-label="检索调优" className="space-y-3">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">检索调优</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Search} />检索调优</CardTitle>
               <CardDescription>
                 预览当前范围召回的记忆与注入文本，不会写入
               </CardDescription>
@@ -824,7 +857,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card className="min-w-0 overflow-hidden shadow-none">
             <h3 className="sr-only">{tab === "entities" ? "实体" : tab === "edges" ? "关系" : "记忆条目"}</h3>
             <form
-              className="ai-memory-query grid items-center gap-2 border-b border-b-[var(--surface-divider)] px-4 py-3 sm:px-5"
+              className="ai-memory-query console-control-row console-control-row--compact grid items-center gap-2 border-b border-b-[var(--surface-divider)] px-4 py-3 sm:px-5"
               aria-label="记忆查询"
               role="search"
               onSubmit={(event) => {
@@ -834,64 +867,71 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 }
               }}
             >
-              {tab === "entities" ? (
-                <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
-              ) : tab === "edges" ? (
-                <MemorySearchField label="筛选已加载关系" query={edgeQuery} onChange={setEdgeQuery} />
-              ) : <MemorySearchField
-                label={recordType === "episodes" ? "筛选记忆条目" : "跨类型搜索关键词"}
-                query={episodeQuery}
-                onChange={(query) => {
-                  setEpisodeQuery(query);
-                  if (searchM.isError) searchM.reset();
-                }}
-              />}
-              <MemoryRecordSelect value={selectedType} onChange={selectRecordType} />
-              {selectedType === "episodes" && (
-                <div className="min-w-0">
-                  <Select
-                    value={source || "all"}
-                    onValueChange={(value) => setSource(value === "all" ? "" : value)}
-                  >
-                    <SelectTrigger aria-label="记忆来源">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="all">全部来源</SelectItem>
-                      <SelectItem value="auto_ip_knowledge">IP 知识</SelectItem>
-                      <SelectItem value="auto_episode">群聊事件</SelectItem>
-                      <SelectItem value="auto_episode_summary">群聊摘要</SelectItem>
-                      <SelectItem value="teach">明确教导</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              )}
-              {selectedType === "entities" && (
-                <div className="flex items-center gap-2">
-                  <Switch id="speaker-entities" checked={speakersOnly} onCheckedChange={setSpeakersOnly} />
-                  <Label htmlFor="speaker-entities" className="text-xs font-normal">仅发言者</Label>
-                </div>
-              )}
-              {selectedType === "edges" && (
-                <div className="flex items-center gap-2">
-                  <Switch id="include-invalid-edges" checked={includeInvalidEdges} onCheckedChange={setIncludeInvalidEdges} />
-                  <Label htmlFor="include-invalid-edges" className="text-xs font-normal">显示失效关系</Label>
-                </div>
-              )}
-              {selectedType === "all" ? (
-                <Button type="submit" size="sm" icon={Search} disabled={!episodeQuery.trim() || searchM.isPending}>
-                  查询
+              <div className="ai-memory-query__search-actions">
+                {tab === "entities" ? (
+                  <MemorySearchField label="筛选实体" query={entityQuery} onChange={setEntityQuery} />
+                ) : tab === "edges" ? (
+                  <MemorySearchField label="筛选已加载关系" query={edgeQuery} onChange={setEdgeQuery} />
+                ) : <MemorySearchField
+                  label={recordType === "episodes" ? "筛选记忆条目" : "跨类型搜索关键词"}
+                  query={episodeQuery}
+                  onChange={(query) => {
+                    setEpisodeQuery(query);
+                    if (searchM.isError) searchM.reset();
+                  }}
+                />}
+                {selectedType === "all" ? (
+                  <Button type="submit" size="sm" icon={Search} className="shrink-0" disabled={!episodeQuery.trim() || searchM.isPending}>
+                    查询
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  icon={Plus}
+                  size="sm"
+                  variant="outline"
+                  className="shrink-0 whitespace-nowrap"
+                  aria-expanded={composeOpen}
+                  aria-controls="memory-record-compose"
+                  onClick={() => setComposeOpen(!composeOpen)}
+                >
+                  {composeOpen ? "收起" : tab === "entities" ? "新建实体" : tab === "edges" ? "新建关系" : "写入记忆"}
                 </Button>
-              ) : null}
-              <Button
-                type="button"
-                icon={Plus}
-                aria-expanded={composeOpen}
-                aria-controls="memory-record-compose"
-                onClick={() => setComposeOpen(!composeOpen)}
-              >
-                {composeOpen ? "收起" : tab === "entities" ? "新建实体" : tab === "edges" ? "新建关系" : "写入记忆"}
-              </Button>
+              </div>
+              <div className="ai-memory-query__filters">
+                <MemoryRecordSelect value={selectedType} onChange={selectRecordType} />
+                {selectedType === "episodes" && (
+                  <div className="min-w-0">
+                    <Select
+                      value={source || "all"}
+                      onValueChange={(value) => setSource(value === "all" ? "" : value)}
+                    >
+                      <SelectTrigger aria-label="记忆来源">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="all">全部来源</SelectItem>
+                        <SelectItem value="auto_ip_knowledge">IP 知识</SelectItem>
+                        <SelectItem value="auto_episode">群聊事件</SelectItem>
+                        <SelectItem value="auto_episode_summary">群聊摘要</SelectItem>
+                        <SelectItem value="teach">明确教导</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+                {selectedType === "entities" && (
+                  <div className="flex items-center gap-2">
+                    <Switch id="speaker-entities" checked={speakersOnly} onCheckedChange={setSpeakersOnly} />
+                    <Label htmlFor="speaker-entities" className="text-xs font-normal">仅发言者</Label>
+                  </div>
+                )}
+                {selectedType === "edges" && (
+                  <div className="flex items-center gap-2">
+                    <Switch id="include-invalid-edges" checked={includeInvalidEdges} onCheckedChange={setIncludeInvalidEdges} />
+                    <Label htmlFor="include-invalid-edges" className="text-xs font-normal">显示失效关系</Label>
+                  </div>
+                )}
+              </div>
             </form>
             <div id="memory-record-compose" hidden={!composeOpen} className="space-y-2 border-b border-b-[var(--surface-divider)] p-4 sm:p-5">
               <p className="text-xs text-muted-foreground">写入范围：{queryScope}</p>
@@ -943,12 +983,12 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </Button>
               </>}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-1.5 border-b border-b-[var(--surface-divider)] bg-pallas-muted/20 px-4 py-2 text-xs text-muted-foreground sm:px-5">
+            <div ref={queryResultsStart} tabIndex={-1} className="flex flex-wrap items-center justify-between gap-1.5 border-b border-b-[var(--surface-divider)] bg-pallas-muted/20 px-4 py-2 text-xs text-muted-foreground sm:px-5">
               <span className="font-medium text-foreground">查询结果{group == null ? ` · ${queryScope}` : ""}</span>
               <span role="status">
                 {selectedType !== "all"
                   ? resultQuery.isFetching ? "正在读取…" : resultQuery.isError ? "暂时无法读取" : countLabel
-                  : searchM.isPending ? "正在搜索…" : matchingSearch ? "显示 " + searchResultCount + " 条" : "输入关键词后查询"}
+                  : searchM.isPending ? "正在搜索…" : matchingSearch ? `已载入 ${loadedCount} 条` : "输入关键词后查询"}
               </span>
             </div>
             <CardContent className="p-0">
@@ -959,36 +999,13 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       <p className="break-words text-xs text-muted-foreground">
                         “{matchingSearch.query}”的搜索结果
                       </p>
-                      <div className="space-y-1.5">
-                        <div className="mb-1 text-xs text-muted-foreground">记忆条目 · {matchingSearch.episodes.length}</div>
-                        {matchingSearch.episodes.length ? (
-                          matchingSearch.episodes.map((e) => (
-                            <MemorySearchHit key={e.id} record={episodeRecord(e)} onRead={readRecord} />
-                          ))
-                        ) : (
-                          <p className="p-3 text-muted-foreground">暂无匹配结果</p>
-                        )}
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="mb-1 text-xs text-muted-foreground">实体 · {matchingSearch.entities.length}</div>
-                        {matchingSearch.entities.length ? (
-                          matchingSearch.entities.map((e) => (
-                            <MemorySearchHit key={e.id} record={{ kind: "实体", id: e.id, title: e.name, content: e.summary || "" }} onRead={readRecord} />
-                          ))
-                        ) : (
-                          <p className="p-3 text-muted-foreground">暂无匹配结果</p>
-                        )}
-                      </div>
-                      <div className="space-y-1.5">
-                        <div className="mb-1 text-xs text-muted-foreground">关系 · {matchingSearch.edges.length}</div>
-                        {matchingSearch.edges.length ? (
-                          matchingSearch.edges.map((e) => (
-                            <MemorySearchHit key={e.id} record={{ kind: "关系", id: e.id, content: e.fact }} onRead={readRecord} />
-                          ))
-                        ) : (
-                          <p className="p-3 text-muted-foreground">暂无匹配结果</p>
-                        )}
-                      </div>
+                      {searchPage.length ? searchGroups.map(({ label, records }) => {
+                        const rows = searchPage.filter(hit => hit.label === label);
+                        return rows.length ? <div key={label} className="space-y-1.5">
+                          <div className="mb-1 text-xs text-muted-foreground">{label} · {records.length}</div>
+                          {rows.map(({ record }) => <MemorySearchHit key={record.id} record={record} onRead={readRecord} />)}
+                        </div> : null;
+                      }) : <p className="p-3 text-muted-foreground">暂无匹配结果</p>}
                     </div>
                   ) : (
                     <p className="p-6 text-center text-sm text-muted-foreground">输入关键词后，按记录类型查询当前作用域</p>
@@ -998,7 +1015,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                 <StateBlock loading={episodesQ.isLoading} error={episodesQ.error}>
                   {episodes.length ? (
                     <ul aria-label="记忆条目" className="divide-y divide-[var(--surface-divider)]">
-                      {episodes.map((item) => (
+                      {slicePage(episodes, queryPage, queryPageSize).map((item) => (
                         <li key={item.id} className="flex items-center gap-2 px-4 py-2.5 hover:bg-muted/40 focus-within:bg-muted/40 sm:gap-3 sm:px-5">
                           <button type="button" className="ai-memory-workbench__record min-w-0 flex-1 space-y-1 text-left"
                             aria-label={`查看记忆条目 ${item.id}`}
@@ -1079,7 +1096,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               ) : selectedType === "entities" ? (
               <StateBlock loading={entitiesQ.isLoading} error={entitiesQ.error}>
                 <div aria-label="实体列表" role="region" className="divide-y divide-[var(--surface-divider)] empty:hidden">
-                  {visibleEntities.map((ent) => (
+                  {slicePage(visibleEntities, queryPage, queryPageSize).map((ent) => (
                     <div key={ent.id} className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-5">
                       <div className="min-w-0 flex-1 break-words">
                         <div className="font-medium">{ent.name}</div>
@@ -1121,7 +1138,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               <StateBlock loading={edgesQ.isLoading} error={edgesQ.error}
                 empty={!filteredEdges.length} emptyText={edgeQuery.trim() ? "没有匹配的关系" : "暂无关系记录"}>
                 <div aria-label="关系列表" role="region" className="divide-y divide-[var(--surface-divider)] empty:hidden">
-                  {filteredEdges.map((edge) => {
+                  {slicePage(filteredEdges, queryPage, queryPageSize).map((edge) => {
                     const src = entities.find((e) => e.id === edge.source_entity_id)?.name;
                     const tgt = entities.find((e) => e.id === edge.target_entity_id)?.name;
                     const invalid = edge.invalid_at != null;
@@ -1170,6 +1187,13 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </StateBlock>
               )}
             </CardContent>
+            {loadedCount > 0 && !(selectedType === "all"
+              ? searchM.isPending || searchM.isError
+              : resultQuery.isLoading || resultQuery.isError) && (
+              <div className="border-t border-[var(--surface-divider)] px-4 py-3 sm:px-5">
+                <ConsolePagerBar {...queryPager} embedded onPageChange={changeQueryPage} />
+              </div>
+            )}
           </Card>
           <aside aria-label="记忆范围概况">
             <MemoryScopeSummary scopeName={scopeName} stats={statsQ.data} error={statsQ.isError} />
@@ -1222,7 +1246,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <div className="flex min-w-0 items-center justify-between gap-2">
-                <CardTitle className="text-base">分类</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Layers} />分类</CardTitle>
                 <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={graphSettingsHref}>图谱设置</Link></Button>
               </div>
               <CardDescription>按名称或摘要筛选已加载的分类，最多 200 条</CardDescription>
@@ -1286,6 +1310,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="text-sm text-muted-foreground">{categoryKeyword ? "没有匹配的分类" : "暂无分类信息"}</p>
                   ) : null}
                 </div>
+                {filteredCategories.length > 20 && <ConsolePagerBar {...categoryPager} unit="个" />}
               </StateBlock>
             </CardContent>
           </Card>
@@ -1294,7 +1319,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <MemoryPanelContent active={activePanel} value="trash" aria-label="回收与清理" className="space-y-3">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">回收站</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Trash2} />回收站</CardTitle>
               <CardDescription>
                 已删除的记忆、实体、分类与失效关系
               </CardDescription>
@@ -1314,8 +1339,9 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         onRetry={() => void memTrashQ.refetch()}
                       />
                     ) : (
+                    <>
                     <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
-                      {(memTrashQ.data?.items ?? []).map((raw) => {
+                      {slicePage(trashedEpisodes, episodeTrashPager.page, episodeTrashPager.pageSize).map((raw) => {
                         const trashId = String(raw.trash_id || "");
                         const entry = (raw.entry && typeof raw.entry === "object" ? raw.entry : {}) as Record<string, unknown>;
                         const content = String(entry.content || "");
@@ -1363,6 +1389,8 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除记忆条目</p>
                       ) : null}
                     </div>
+                      {trashedEpisodes.length > 20 && <ConsolePagerBar {...episodeTrashPager} />}
+                    </>
                     )}
                   </div>
                   {trashQ.isLoading ? (
@@ -1380,7 +1408,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       实体 · {(trash?.entities ?? []).length}
                     </div>
                     <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
-                      {(trash?.entities ?? []).map((ent) => (
+                      {slicePage(trashedEntities, entityTrashPager.page, entityTrashPager.pageSize).map((ent) => (
                         <div
                           key={ent.id}
                           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
@@ -1420,13 +1448,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除实体</p>
                       ) : null}
                     </div>
+                      {trashedEntities.length > 20 && <ConsolePagerBar {...entityTrashPager} />}
                   </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       关系 · {(trash?.edges ?? []).length}
                     </div>
                     <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
-                      {(trash?.edges ?? []).map((edge) => (
+                      {slicePage(trashedEdges, edgeTrashPager.page, edgeTrashPager.pageSize).map((edge) => (
                         <div
                           key={edge.id}
                           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
@@ -1454,13 +1483,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无失效关系</p>
                       ) : null}
                     </div>
+                      {trashedEdges.length > 20 && <ConsolePagerBar {...edgeTrashPager} />}
                   </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       分类 · {(trash?.categories ?? []).length}
                     </div>
                     <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
-                      {(trash?.categories ?? []).map((cat) => (
+                      {slicePage(trashedCategories, categoryTrashPager.page, categoryTrashPager.pageSize).map((cat) => (
                         <div
                           key={cat.id}
                           className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
@@ -1506,6 +1536,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除分类</p>
                       ) : null}
                     </div>
+                      {trashedCategories.length > 20 && <ConsolePagerBar {...categoryTrashPager} />}
                   </div>
                   </>
                   )}
@@ -1513,7 +1544,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             </CardContent>
           </Card>
           <Card className="ai-memory-danger" role="region" aria-label="批量清理">
-            <h3 className="px-5 pt-4 text-sm font-semibold text-destructive">批量清理</h3>
+            <h3 className="flex items-center gap-1.5 px-5 pt-4 text-sm font-semibold text-destructive"><PanelTitleIcon icon={Trash2} />批量清理</h3>
             <CardHeader>
               <CardTitle className="text-base">清理当前图谱</CardTitle>
               <CardDescription>仅清理图谱，保留记忆条目</CardDescription>
@@ -1567,7 +1598,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
-                <CardTitle className="text-base">记忆范围</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Crosshair} />记忆范围</CardTitle>
                 <CardDescription>查看已有记忆的全局或群聊范围</CardDescription>
               </div>
               <Button size="sm" variant="outline" icon={ChevronDown} aria-expanded={scopesOpen}
@@ -1579,7 +1610,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
             {scopesOpen ? <CardContent>
               <StateBlock loading={scopesQ.isLoading} error={scopesQ.error}>
                 <div className="space-y-2">
-                  {(scopesQ.data?.items ?? []).map((s) => (
+                  {slicePage(scopes, scopePager.page, scopePager.pageSize).map((s) => (
                     <div
                       key={s.scope_key}
                       className="flex flex-wrap items-center justify-between gap-2 rounded-pallas-md border border-[var(--foundation-panel-edge)] px-3 py-2 text-sm"
@@ -1613,13 +1644,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="text-sm text-muted-foreground">还没有记忆范围记录</p>
                   ) : null}
                 </div>
+                {scopes.length > 20 && <ConsolePagerBar {...scopePager} unit="项" />}
               </StateBlock>
             </CardContent> : null}
             </div>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">导入 JSON</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Upload} />导入 JSON</CardTitle>
               <CardDescription>导入实体、关系与分类到所选范围，不含记忆条目</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1662,7 +1694,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">导出</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Download} />导出</CardTitle>
               <CardDescription>{group == null ? "全部范围的最近记忆，图谱仅取全局" : "当前群的记忆和图谱"} 上限：记忆/实体各 200，关系/分类各 500；不是完整备份</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

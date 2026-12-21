@@ -1,9 +1,13 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
+import { History, ListChecks, Plus } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { fetchConversationKernelMemoryPreferences, fetchConversationKernelMidTerm, postConversationKernelMemoryPreference, postConversationKernelMemoryPreferenceDelete, postConversationKernelMidTermDelete } from "@/api/fullConsole";
 import { useDraftProtection } from "@/components/DraftProtection";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -75,13 +79,15 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
     onError: (e) => notifyErr(axiosErrorDetail(e)),
   });
   const prefs = prefsQ.data?.items ?? [];
+  const prefsPager = useConsoleLocalPager(prefs.length, JSON.stringify([bot, group, "preferences"]));
   const midItems = midQ.data?.items ?? [];
+  const midPager = useConsoleLocalPager(midItems.length, JSON.stringify([bot, group, "conversation-review"]));
   return (
     <>
           <div className="console-panel-grid lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">对话约束</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={ListChecks} />对话约束</CardTitle>
                 <CardDescription>仅约束当前范围的回复方式</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -126,7 +132,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                 </div>
                 <StateBlock loading={prefsQ.isLoading} error={prefsQ.error} empty={!prefs.length} emptyText="还没有对话约束">
                 <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)] text-sm">
-                  {prefs.map((item) => {
+                  {slicePage(prefs, prefsPager.page, prefsPager.pageSize).map((item) => {
                     const id = String(item.id || "");
                     const active = item.is_active !== false;
                     return (
@@ -180,17 +186,18 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                   })}
                 </div>
                 </StateBlock>
-              </CardContent>
+                {prefs.length > 20 && <ConsolePagerBar {...prefsPager} />}
+          </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="text-base">个人会话回顾</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={History} />个人会话回顾</CardTitle>
                 <CardDescription>按用户压缩长会话；删除后下次对话会重建；群摘要见「记忆条目」</CardDescription>
               </CardHeader>
               <CardContent>
                 <StateBlock loading={midQ.isLoading} error={midQ.error}>
                   <div className="max-h-64 space-y-2 overflow-auto text-sm">
-                    {midItems.map((item, idx) => {
+                    {slicePage(midItems, midPager.page, midPager.pageSize).map((item, idx) => {
                       const userId = Number(item.user_id || 0);
                       const messageId = String(item.message_id || "");
                       return (
@@ -229,7 +236,8 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                     ) : null}
                   </div>
                 </StateBlock>
-              </CardContent>
+                {midItems.length > 20 && <ConsolePagerBar {...midPager} />}
+          </CardContent>
             </Card>
           </div>
       {confirmDialog}

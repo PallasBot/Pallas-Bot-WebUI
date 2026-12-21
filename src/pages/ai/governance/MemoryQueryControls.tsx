@@ -1,5 +1,6 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Crosshair } from "lucide-react";
 import type { MemoryGraphStats } from "@/api/memoryGraphApi";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import AiSearchInput from "@/components/ai/AiSearchInput";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -27,7 +28,7 @@ export function MemoryScopeSummary({ scopeName, stats, error }: {
   return (
     <Card className="min-w-0 shadow-none">
       <CardHeader className="border-b border-b-[var(--surface-divider)] p-4">
-        <CardTitle className="text-sm">记忆范围</CardTitle>
+        <CardTitle className="flex items-center gap-1.5 text-sm"><PanelTitleIcon icon={Crosshair} />记忆范围</CardTitle>
         <CardDescription>{scopeName}</CardDescription>
       </CardHeader>
       <CardContent className="px-4 py-3">

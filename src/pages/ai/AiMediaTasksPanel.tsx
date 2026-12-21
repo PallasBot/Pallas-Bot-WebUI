@@ -1,3 +1,4 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
 import "@/styles/event-timeline.css";
 import "@/styles/status-pending.css";
@@ -725,33 +726,9 @@ export default function AiMediaTasksPanel() {
             )}
           </StateBlock>
           {result && !scopeMismatch && !filterMismatch ? (
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-              <span>
-                {pageCount ? `第 ${offset + 1}–${offset + pageCount} 条` : "暂无记录"}，共 {total} 条
-              </span>
-              <div className="flex gap-2">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={offset === 0 || tasksQuery.isFetching}
-                  onClick={() => {
-                    setOffset((value) => Math.max(0, value - TASKS_PER_PAGE));
-                  }}
-                >
-                  上一页
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  disabled={!canGoNext || tasksQuery.isFetching}
-                  onClick={() => {
-                    setOffset((value) => value + TASKS_PER_PAGE);
-                  }}
-                >
-                  下一页
-                </Button>
-              </div>
-            </div>
+            <ConsolePagerBar embedded total={total} page={offset / TASKS_PER_PAGE + 1}
+              pageSize={TASKS_PER_PAGE} shownCount={pageCount} busy={tasksQuery.isFetching} hasNext={canGoNext}
+              onPageChange={next => setOffset((next - 1) * TASKS_PER_PAGE)} />
           ) : null}
         </CardContent>
       </Card>

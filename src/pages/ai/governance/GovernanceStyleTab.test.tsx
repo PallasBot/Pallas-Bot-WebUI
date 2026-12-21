@@ -255,11 +255,59 @@ describe("GovernanceStyleTab", () => {
     vi.clearAllMocks();
   });
 
+  it("pages loaded expression samples and returns to page one on source changes", async () => {
+    const user = userEvent.setup();
+    const baseline = await fetchLlmPersonaSemanticStyleExamples.getMockImplementation()?.();
+    const first = baseline.items[0];
+    fetchLlmPersonaSemanticStyleExamples.mockResolvedValueOnce({
+      total: 20,
+      items: Array.from({ length: 20 }, (_, i) => ({
+        ...first, example_id: String(i + 1), created_at: 100 - i, trigger_text: `例句 ${i + 1}`,
+        learning_type: i < 16 ? "observed" : "self_reflection",
+      })),
+    });
+    renderRoute(fullScope);
+    const list = await screen.findByRole("list", { name: "本群样本" }, { timeout: 5000 });
+    const queries = fetchLlmPersonaSemanticStyleExamples.mock.calls.length;
+    expect(within(list).getAllByRole("listitem")).toHaveLength(12);
+    await user.click(screen.getByRole("button", { name: "下一页" }));
+    expect(within(list).getByText("例句 13")).toBeTruthy();
+    expect(within(list).queryByText("例句 1")).toBeNull();
+    await user.click(screen.getByRole("tab", { name: "真人接话" }));
+    expect(within(list).getByText("例句 1")).toBeTruthy();
+    expect(screen.getByRole("spinbutton", { name: "跳转到页码" })).toHaveProperty("value", "1");
+    expect(fetchLlmPersonaSemanticStyleExamples).toHaveBeenCalledTimes(queries);
+  }, 15000);
+
+  it("uses shared decorative icons on primary cards across all learning tabs", async () => {
+    const user = userEvent.setup();
+    renderRoute(fullScope);
+    const tabs = await screen.findByRole("tablist", { name: "表达学习分区" }, { timeout: 5000 });
+
+    for (const [tab, headings] of [
+      ["表达样本", ["表达样本"]],
+      ["群黑话", ["群黑话词条"]],
+      ["回复习惯", ["回复习惯"]],
+      ["学习设置", ["群风格画像", "语义风格"]],
+      ["跨群浏览", ["群表达学习"]],
+      ["互通组", ["互通组管理"]],
+      ["维护", ["人设导出"]],
+    ] as const) {
+      await user.click(within(tabs).getByRole("tab", { name: tab }));
+      for (const name of headings) {
+        const heading = await screen.findByRole("heading", { name });
+        expect(heading.querySelector('svg.panel__title-ico[aria-hidden="true"]')).not.toBeNull();
+      }
+    }
+  }, 10000);
+
   it("keeps group cards hidden and Bot export available when only a Bot is set", async () => {
     const user = userEvent.setup();
     renderRoute(botOnlyScope);
 
     expect(await screen.findByText("请在页头选择 Bot 和群号，以查看本群学到的表达", {}, { timeout: 5000 })).not.toBeNull();
+    expect(screen.getByText("接话样本供 AI 回复时参考。")).toBeTruthy();
+    expect(screen.queryByText(/搜索仅覆盖已载入的样本/)).toBeNull();
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
     await user.click(screen.getByRole("tab", { name: "维护" }));
     expect(screen.queryByRole("heading", { name: "全局表情标签" })).toBeNull();
@@ -541,6 +589,7 @@ describe("GovernanceStyleTab", () => {
 
     const tabs = await screen.findByRole("tablist", { name: "表达学习分区" });
     const scope = screen.getByRole("region", { name: "学习范围" });
+    expect(screen.getByText(/接话样本供 AI 回复时参考。收录不代表已引用/)).toBeTruthy();
     expect(scope.closest("header")?.querySelector("h1")?.textContent).toBe("学习");
     expect(within(tabs).getAllByRole("tab").map(tab => tab.textContent)).toEqual(["表达样本", "群黑话", "回复习惯", "学习设置", "跨群浏览", "互通组", "维护"]);
     expect(within(tabs).queryByText("查看与设置", { exact: true })).toBeNull();

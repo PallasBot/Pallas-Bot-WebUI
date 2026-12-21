@@ -1,6 +1,10 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Globe2 } from "lucide-react";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   fetchLlmPersonaGroupStyle,
   fetchLlmPersonaSemanticStyleExamples,
@@ -157,6 +161,7 @@ export default function GroupExpressionLearningCard() {
     queryFn: () => fetchLlmPersonaSemanticStyleGroups({ query: debouncedSearch, limit: 100 }),
   });
   const groups = groupsQuery.data?.items ?? [];
+  const groupPager = useConsoleLocalPager(groups.length, debouncedSearch, 12);
   const selected = groups.find((item) => groupScopeKey(item) === selectedKey) ?? null;
   const selectedScene = selected?.scene ?? "group_chat";
 
@@ -198,7 +203,7 @@ export default function GroupExpressionLearningCard() {
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
-          <CardTitle className="text-base">群表达学习</CardTitle>
+          <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Globe2} />群表达学习</CardTitle>
           {groupsQuery.data ? <span className="text-xs text-muted-foreground">{num(groupsQuery.data.total)} 条群记录</span> : null}
         </div>
         <CardDescription>
@@ -227,44 +232,47 @@ export default function GroupExpressionLearningCard() {
           }
         >
           <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-            <div className={`overflow-hidden rounded-pallas-md border lg:block lg:max-h-[38rem] lg:overflow-y-auto ${selected ? "hidden" : ""}`} role="group" aria-label="群表达学习列表">
-              {groups.map((item) => {
-                const key = groupScopeKey(item);
-                const active = key === selectedKey;
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={(event) => {
-                      selectedButton.current = event.currentTarget;
-                      setSelectedKey(key);
-                      requestAnimationFrame(() => {
-                        // The list stays visible on desktop; only hand focus off when it is hidden.
-                        if (backButton.current?.getClientRects().length) backButton.current.focus();
-                      });
-                    }}
-                    className={`console-control block w-full min-w-0 border-b border-b-[var(--surface-divider)] border-l-2 px-3 py-2.5 text-left transition-colors last:border-b-0 ${
-                      active
-                        ? "border-l-primary bg-primary/10"
-                        : "border-l-transparent hover:bg-muted/60"
-                    }`}
-                  >
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-medium">群 {item.group_id}</span>
-                      <span className="text-xs text-muted-foreground">样本 {num(item.sample_count)}</span>
-                    </div>
-                    <div className="mt-1 break-words text-xs text-muted-foreground">
-                      Bot {item.bot_id} · {sceneLabel(item.scene)} · 更新 {fmtTime(item.updated_at)}
-                    </div>
-                    <div className="ai-growth-meta mt-2">
-                      <span className="text-xs text-muted-foreground">可直接参考 {num(item.direct_pair_count)}</span>
-                      <span className="text-xs text-muted-foreground">策略 {item.behavior_strategies?.length ?? 0}</span>
-                      <span className="text-xs text-muted-foreground">模式 {(item.behavior_patterns?.length ?? 0) + (item.continuation_patterns?.length ?? 0)}</span>
-                    </div>
-                  </button>
-                );
-              })}
+            <div className={`min-w-0 self-start lg:block ${selected ? "hidden" : ""}`}>
+              <div className={`overflow-hidden rounded-pallas-md border lg:max-h-[38rem] lg:overflow-y-auto`} role="group" aria-label="群表达学习列表">
+                {slicePage(groups, groupPager.page, groupPager.pageSize).map((item) => {
+                  const key = groupScopeKey(item);
+                  const active = key === selectedKey;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={(event) => {
+                        selectedButton.current = event.currentTarget;
+                        setSelectedKey(key);
+                        requestAnimationFrame(() => {
+                          // The list stays visible on desktop; only hand focus off when it is hidden.
+                          if (backButton.current?.getClientRects().length) backButton.current.focus();
+                        });
+                      }}
+                      className={`console-control block w-full min-w-0 border-b border-b-[var(--surface-divider)] border-l-2 px-3 py-2.5 text-left transition-colors last:border-b-0 ${
+                        active
+                          ? "border-l-primary bg-primary/10"
+                          : "border-l-transparent hover:bg-muted/60"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-medium">群 {item.group_id}</span>
+                        <span className="text-xs text-muted-foreground">样本 {num(item.sample_count)}</span>
+                      </div>
+                      <div className="mt-1 break-words text-xs text-muted-foreground">
+                        Bot {item.bot_id} · {sceneLabel(item.scene)} · 更新 {fmtTime(item.updated_at)}
+                      </div>
+                      <div className="ai-growth-meta mt-2">
+                        <span className="text-xs text-muted-foreground">可直接参考 {num(item.direct_pair_count)}</span>
+                        <span className="text-xs text-muted-foreground">策略 {item.behavior_strategies?.length ?? 0}</span>
+                        <span className="text-xs text-muted-foreground">模式 {(item.behavior_patterns?.length ?? 0) + (item.continuation_patterns?.length ?? 0)}</span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              {groups.length > 12 && <ConsolePagerBar {...groupPager} unit="组" />}
             </div>
             <div className="min-w-0">
               {selected ? (

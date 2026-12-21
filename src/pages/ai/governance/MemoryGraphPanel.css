@@ -26,6 +26,7 @@
 }
 
 .memory-map__stage {
+  position: relative;
   contain: size;
   display: flex;
   flex: 1;
@@ -36,24 +37,24 @@
 
 .memory-map > :first-child + :not(.memory-map__stage) {
   margin: auto;
-  padding: 4rem 1rem;
+  padding: 1.5rem 1rem;
 }
 
-.memory-map__actions, .memory-map__search {
+.memory-map__search {
   position: absolute;
   top: .75rem;
   z-index: 2;
 }
 
 .memory-map__actions {
-  right: .75rem;
+  flex-shrink: 0;
   display: flex;
   gap: .5rem;
 }
 
 .memory-map__search {
   left: .75rem;
-  width: min(20rem, 100% - 13rem);
+  width: min(20rem, 100% - 1.5rem);
 }
 
 .memory-map__results, .memory-map__zoom, .memory-map__legend {
@@ -131,7 +132,6 @@
 
 @container (max-width: 520px) {
   .memory-map__actions a span { display: none; }
-  .memory-map__search { width: calc(100% - 8rem); }
   .memory-map__legend {
     position: static;
     border: none;

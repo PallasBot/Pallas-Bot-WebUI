@@ -46,18 +46,33 @@
 }
 
 .ai-memory-query {
-  grid-template-columns: minmax(0, 1fr) 7rem 9rem 7rem;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.ai-memory-query > :is(div, button) {
+.ai-memory-query__search-actions,
+.ai-memory-query__filters {
   min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+
+.ai-memory-query__search-actions > :first-child {
+  min-width: 0;
+}
+
+.ai-memory-query__filters > * {
+  min-width: 0;
+  width: clamp(7.5rem, 19cqi, 9rem);
+}
+
+.ai-memory-query__filters button[role="combobox"] {
   width: 100%;
 }
 
-@container (max-width: 37rem) {
-  .ai-memory-query { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .ai-memory-query > :first-child,
-  .ai-memory-query > [aria-controls="memory-record-compose"] { grid-column: 1 / -1; }
+@container (max-width: 32rem) {
+  .ai-memory-query { grid-template-columns: minmax(0, 1fr); }
+  .ai-memory-query__filters > * { flex: 1 1 0; }
 }
 
 .ai-memory-workbench__record {

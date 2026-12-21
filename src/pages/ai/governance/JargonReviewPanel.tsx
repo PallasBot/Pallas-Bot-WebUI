@@ -1,6 +1,10 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Ban, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import { Ban, BookOpen, CircleCheck, Pencil, Plus, Trash2 } from "lucide-react";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   createJargonEntry,
   deleteJargonEntry,
@@ -304,13 +308,14 @@ export default function JargonReviewPanel() {
   };
 
   const entries = entriesQuery.data?.items ?? [];
+  const pager = useConsoleLocalPager(entries.length, JSON.stringify([groupId, status, debouncedSearch]));
 
   return (
     <div className="space-y-3">
       <Card className="shadow-none">
         <CardHeader className="p-3 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="text-base">群黑话词条</CardTitle>
+            <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={BookOpen} />群黑话词条</CardTitle>
             <Button size="sm" icon={Plus} onClick={openCreate}>
               新增词条
             </Button>
@@ -349,7 +354,7 @@ export default function JargonReviewPanel() {
             emptyText="暂无黑话词条"
           >
             <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-lg border border-[var(--foundation-panel-edge)]" role="list" aria-label="黑话词条">
-              {entries.map((entry) => (
+              {slicePage(entries, pager.page, pager.pageSize).map((entry) => (
                 <article role="listitem" key={entry.entry_id} className="min-w-0 px-3 py-3 sm:px-4">
                   <div className="flex flex-wrap items-center gap-1.5">
                     <h4 className="min-w-0 break-words text-sm font-semibold">{entry.term}</h4>
@@ -413,6 +418,7 @@ export default function JargonReviewPanel() {
                 </article>
               ))}
             </div>
+            {entries.length > 20 && <ConsolePagerBar {...pager} />}
           </StateBlock>
         </CardContent>
       </Card>

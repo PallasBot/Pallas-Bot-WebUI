@@ -1,3 +1,4 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, ListTree, MessagesSquare } from "lucide-react";
@@ -303,11 +304,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
             </div>
           </li>)}
         </ul>
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <Button variant="outline" size="sm" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>上一页</Button>
-          <span className="text-sm">第 {offset / pageSize + 1} 页</span>
-          <Button variant="outline" size="sm" disabled={offset + pageSize >= page.total} onClick={() => setOffset(offset + pageSize)}>下一页</Button>
-        </div>
+        <ConsolePagerBar embedded total={page.total} page={offset / pageSize + 1} pageSize={pageSize}
+          busy={query.isFetching} onPageChange={next => setOffset((next - 1) * pageSize)} />
       </>}
     </CardContent>
   </Card>;

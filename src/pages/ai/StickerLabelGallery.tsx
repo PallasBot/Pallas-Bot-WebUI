@@ -1,3 +1,4 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImageOff, Smile } from "lucide-react";
@@ -238,13 +239,8 @@ export default function StickerLabelGallery() {
           </StateBlock>
           </>
         )}
-        {page > 0 || list.data?.has_more ? (
-          <div className="flex items-center justify-between gap-2">
-            <Button size="sm" variant="outline" disabled={page === 0 || list.isFetching} onClick={() => setPage((n) => Math.max(0, n - 1))}>上一页</Button>
-            <span className="text-xs text-muted-foreground">第 {page + 1} 页</span>
-            <Button size="sm" variant="outline" disabled={!list.data?.has_more || list.isFetching} onClick={() => setPage((n) => n + 1)}>下一页</Button>
-          </div>
-        ) : null}
+        <ConsolePagerBar embedded page={page + 1} pageSize={LIMIT} hasNext={list.data?.has_more === true}
+          busy={list.isFetching} onPageChange={next => setPage(next - 1)} />
     </Card>
   );
 }

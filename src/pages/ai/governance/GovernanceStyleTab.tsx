@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Gauge, Globe2, Link2, MessageSquare, MessagesSquare, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
+import { FileDown, Gauge, Globe2, Link2, MessageSquare, MessagesSquare, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
 import {
   fetchGroupStyleGovernance,
   fetchLlmRepeaterSemanticStyle,
@@ -21,6 +21,7 @@ import type {
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiScopeHint from "@/components/ai/AiScopeHint";
 import CollapseToggle from "@/components/CollapseToggle";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import StateBlock from "@/components/StateBlock";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -321,7 +322,19 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
         <div className="page-viewport__body">
         <TabsContent value="results" className="mt-3">
           <Card className="shadow-none">
-            <CardContent className="p-3 sm:p-4">
+            <CardHeader className="p-3 sm:p-4">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0 space-y-1">
+                  <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={MessageSquare} />表达样本</CardTitle>
+                  <CardDescription className="text-xs">
+                    接话样本供 AI 回复时参考。
+                    {groupReady && "收录不代表已引用；搜索仅覆盖已载入的样本（最多 20 组）。"}
+                  </CardDescription>
+                </div>
+                {groupReady && sampleActions}
+              </div>
+            </CardHeader>
+            <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
               {!groupReady ? <AiScopeHint>请在页头选择 Bot 和群号，以查看本群学到的表达</AiScopeHint> : (
                 <SemanticStyleExamplesView
                   key={scopeKey}
@@ -329,7 +342,6 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                   data={semanticExamplesQ.data}
                   loading={semanticExamplesQ.isLoading}
                   error={semanticExamplesQ.error}
-                  actions={sampleActions}
                 />
               )}
             </CardContent>
@@ -339,7 +351,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           <Card className="shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="text-base">回复习惯</CardTitle>
+                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Gauge} />回复习惯</CardTitle>
                 {groupReady ? <Button type="button" size="sm" variant="outline" onClick={() => setView("settings")}>调整学习设置</Button> : null}
               </div>
             </CardHeader>
@@ -364,7 +376,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置</AiScopeHint> : (
             <div className="grid gap-4 xl:grid-cols-2">
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
-                <div><h3 className="text-sm font-medium">群风格画像</h3><p className="text-xs text-muted-foreground">设置本群回复习惯的采集与使用</p></div>
+                <div><h3 className="flex items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={Gauge} />群风格画像</h3><p className="text-xs text-muted-foreground">设置本群回复习惯的采集与使用</p></div>
                 <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
                   <GroupStyleControls
                     data={groupGovernanceQ.data}
@@ -377,7 +389,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                 </StateBlock>
               </section>
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
-                <div><h3 className="text-sm font-medium">语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用 · <Link className="underline" to="/repeater?tab=config">复读配置</Link></p></div>
+                <div><h3 className="flex items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={MessagesSquare} />语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用 · <Link className="underline" to="/repeater?tab=config">复读配置</Link></p></div>
                 <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
                   <SemanticStyleControls
                     data={semanticQ.data}
@@ -408,7 +420,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                 <CardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5">
-                      <CardTitle className="text-base">人设导出</CardTitle>
+                      <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={FileDown} />人设导出</CardTitle>
                       <CardDescription>预览应用所选群设置后发给模型的人设文本</CardDescription>
                     </div>
                     <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />

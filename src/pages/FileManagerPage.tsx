@@ -1,3 +1,6 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -267,6 +270,7 @@ export default function FileManagerPage() {
       }),
     [entries],
   );
+  const pager = useConsoleLocalPager(sortedEntries.length, path);
   const editingIsJson = editPath?.toLowerCase().endsWith(".json") === true;
   const parts = useMemo(() => (path ? path.split("/") : []), [path]);
   const segments = useMemo(() => {
@@ -372,7 +376,7 @@ export default function FileManagerPage() {
           {sortedEntries.length > 0 && <p className="text-xs tabular-nums text-muted-foreground">
             当前目录 · {sortedEntries.length} 项
           </p>}
-          {sortedEntries.map((entry) => {
+          {slicePage(sortedEntries, pager.page, pager.pageSize).map((entry) => {
             const { Icon, color } = fileVisual(entry);
             return (
               <div
@@ -415,6 +419,7 @@ export default function FileManagerPage() {
               </div>
             );
           })}
+          {sortedEntries.length > 20 && <ConsolePagerBar {...pager} unit="项" />}
           {sortedEntries.length === 0 ? <p role="status" className="muted file-manager__empty">目录为空，可新建文件或上传</p> : null}
         </div>
       ) : null}

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import type { SemanticStyleExamplesData } from "@/api/pallasTypes";
 import AiSearchInput from "@/components/ai/AiSearchInput";
@@ -14,13 +14,11 @@ export default function SemanticStyleExamplesView({
   data,
   loading,
   error,
-  actions,
 }: {
   scope: SampleScope;
   data: SemanticStyleExamplesData | undefined;
   loading: boolean;
   error: unknown;
-  actions: ReactNode;
 }) {
   const items = data?.items ?? [];
   const [source, setSource] = useState<"all" | "observed" | "self_reflection">("all");
@@ -36,13 +34,6 @@ export default function SemanticStyleExamplesView({
   ).sort((a, b) => (sort === "newest" ? b.created_at - a.created_at : a.created_at - b.created_at));
   return (
     <section className="ai-learning-workspace__sample-panel min-w-0 space-y-3" aria-label="表达样本">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-
-          <p className="text-xs text-muted-foreground">样本被收录不代表回复时已引用；搜索仅覆盖已载入的样本（最多 20 组）</p>
-        </div>
-        {actions}
-      </div>
       {items.length ? (
         <div className="ai-learning-workspace__sample-tools">
           <AiSearchInput ref={searchField} className="ai-learning-workspace__sample-search"
@@ -72,7 +63,7 @@ export default function SemanticStyleExamplesView({
       <StateBlock loading={loading} error={error} empty={!filtered.length}
         emptyText={items.length ? "没有匹配的样本" : "暂无表达样本"}>
         <ExpressionSampleList
-          label="本群样本" items={filtered} scope={scope} actions={sampleActions} query={query}
+          label="本群样本" items={filtered} scope={scope} actions={sampleActions} query={query} resetKey={`${source}:${sort}`}
           className="-mx-3 border-y sm:-mx-4"
         />
       </StateBlock>

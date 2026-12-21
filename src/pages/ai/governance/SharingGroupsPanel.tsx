@@ -1,6 +1,10 @@
+import ConsolePagerBar from "@/components/ConsolePagerBar";
+import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
+import { slicePage } from "@/utils/paginate";
 import { Fragment, useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { Link2, Pencil, Plus, Trash2 } from "lucide-react";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   createSharingGroup,
   deleteSharingGroup,
@@ -100,6 +104,7 @@ export default function SharingGroupsPanel() {
     ? groupsQuery.data.capabilities
     : DEFAULT_CAPABILITIES;
   const groups = groupsQuery.data?.items ?? [];
+  const pager = useConsoleLocalPager(groups.length, "sharing-groups");
 
   useEffect(() => {
     if (!creating && !editing) return;
@@ -236,7 +241,7 @@ export default function SharingGroupsPanel() {
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1.5">
-              <CardTitle className="text-base">互通组管理</CardTitle>
+              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Link2} />互通组管理</CardTitle>
               <CardDescription>
                 选择组内可共享的内容；共享仅在组内生效
               </CardDescription>
@@ -259,7 +264,7 @@ export default function SharingGroupsPanel() {
             emptyText="暂无互通组，新建后添加成员群并开启共享"
           >
             <div className="divide-y divide-[var(--surface-divider)] overflow-hidden rounded-pallas-md border border-[var(--foundation-panel-edge)]" role="list" aria-label="互通组列表">
-              {groups.map((group) => {
+              {slicePage(groups, pager.page, pager.pageSize).map((group) => {
                 const enabledCapabilities = capabilities.filter((item) => group.capabilities?.[item.id]);
                 return (
                   <article role="listitem" key={group.group_id} className="min-w-0 px-3 py-3 sm:px-4">
@@ -313,6 +318,7 @@ export default function SharingGroupsPanel() {
                 );
               })}
             </div>
+            {groups.length > 20 && <ConsolePagerBar {...pager} unit="组" />}
           </StateBlock>
         </CardContent>
       </Card>
