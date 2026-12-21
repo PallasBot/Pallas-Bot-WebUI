@@ -48,3 +48,31 @@ describe("console version metadata", () => {
     });
   });
 });
+
+describe("downloadable development builds", () => {
+  const commit = "310ccb8f86ea64bc465f7ee5f1e10189ecf05f82";
+  const runGit = (status = "") => async ([cmd]: string[]) => (
+    cmd === "rev-parse" ? commit : cmd === "status" ? status : "v0.6.49"
+  );
+
+  it("keeps the exact development tag even when HEAD also has a stable tag", async () => {
+    await expect(resolveConsoleVersionMetadata({
+      packageVersion: "0.6.49",
+      env: { CONSOLE_VERSION: `dev-${commit}`, BUILD_TIME: "2026-12-21T00:00:00Z" },
+      runGit: runGit(),
+    })).resolves.toEqual({
+      version: `dev-${commit}`, commit, channel: "development", build_time: "2026-12-21T00:00:00Z",
+    });
+  });
+
+  it.each([
+    [`dev-${"b".repeat(40)}`, ""],
+    [`dev-${commit}`, " M src/main.ts"],
+  ])("refuses to package %s with mismatched or dirty source", async (tag, status) => {
+    await expect(resolveConsoleVersionMetadata({
+      packageVersion: "0.6.49",
+      env: { CONSOLE_VERSION: tag },
+      runGit: runGit(status),
+    })).rejects.toThrow("matching clean source commit");
+  });
+});

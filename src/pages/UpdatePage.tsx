@@ -33,6 +33,7 @@ import {
 } from "@/utils/installJobStream";
 import { getActiveJob } from "@/utils/activeJobSession";
 import { pallasBotVersionLabel, updateCheckCurrentTagLabel } from "@/utils/versionDisplay";
+import { isWebuiDevTag } from "@/utils/webuiDevTag";
 import { aiRuntimeUpdateOverview, releaseCheckState, type ReleaseCheckState } from "@/utils/updateOverview";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import {
@@ -451,7 +452,8 @@ export default function UpdatePage() {
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
   const isDocker = bot?.deployment_mode === "docker";
   const botTrack = !isDocker && (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
-  const webState = releaseCheckState(web, { checking: q.isFetching, failed: q.isError });
+  const webDevInstalled = isWebuiDevTag(web?.current_tag);
+  const webState = webDevInstalled ? "development" : releaseCheckState(web, { checking: q.isFetching, failed: q.isError });
   const botState = releaseCheckState(bot, { checking: q.isFetching, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? bot?.latest_commit : undefined, currentRef: botTrack === "branch" ? bot?.current_commit : undefined });
   const runtimeFailed = aiInstallQ.isError || Boolean(aiInstallQ.data?.update_check_error);
   const runtimeState: ReleaseCheckState = runtimeFailed ? "failed" : aiInstallQ.isFetching ? "checking"
@@ -1227,7 +1229,7 @@ export default function UpdatePage() {
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
-            <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || "未取得"} />
+            <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || "未取得"} latestLabel={webDevInstalled ? "最新正式版" : undefined} />
             {(web?.has_update || applyKind === "web") ? (
               <div className="update-page__release-actions">
                 <div className="update-page__release-primary">

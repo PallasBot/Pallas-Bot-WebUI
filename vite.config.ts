@@ -6,6 +6,7 @@ import react from "@vitejs/plugin-react-swc";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig, loadEnv, type UserConfig } from "vite";
 import { fontsourceWoff2Only } from "./src/build/fontsourceWoff2Only";
+import { isWebuiDevTag, shortenWebuiDevTag } from "./src/utils/webuiDevTag";
 import { precompressStatic } from "./src/build/precompressStatic";
 import { resolveConsoleVersionMetadata } from "./scripts/write-console-version.mjs";
 
@@ -19,6 +20,7 @@ const pkg = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), 
 function webuiVersionForDefine(raw: string): string {
   const s = raw.trim();
   if (!s) return s;
+  if (isWebuiDevTag(s)) return shortenWebuiDevTag(s);
   if (/^v/i.test(s)) return `v${s.slice(1)}`;
   if (/^\d/.test(s)) return `v${s}`;
   return s;

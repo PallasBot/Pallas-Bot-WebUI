@@ -52,7 +52,7 @@ jobs:
         with:
           repository: PallasBot/Pallas-Bot
           ref: dev
-          path: Pallas-Bot-dev
+          path: .bot-compat/dev
           sparse-checkout: |
             openspec
           sparse-checkout-cone-mode: true
@@ -62,7 +62,7 @@ jobs:
         with:
           repository: PallasBot/Pallas-Bot
           ref: main
-          path: Pallas-Bot-main
+          path: .bot-compat/main
           sparse-checkout: |
             openspec
           sparse-checkout-cone-mode: true
@@ -70,10 +70,12 @@ jobs:
       - name: Check generated OpenAPI types drift
         run: >-
           npm run check:console-openapi-types --
-          --input Pallas-Bot-dev/openspec/pallas-console-v1.json
-          --input Pallas-Bot-main/openspec/pallas-console-v1.json
+          --input .bot-compat/dev/openspec/pallas-console-v1.json
+          --input .bot-compat/main/openspec/pallas-console-v1.json
 
       - name: Type check and build
+        env:
+          CONSOLE_VERSION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && format('dev-{0}', github.sha) || '' }}
         run: npm run build:ci
 
       - name: Include compatibility manifest
@@ -87,3 +89,51 @@ jobs:
           name: webui-dev
           path: dist/
           if-no-files-found: error
+
+  publish-dev:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'PallasBot/Pallas-Bot-WebUI'
+    needs: [smoke, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download verified build
+        uses: actions/download-artifact@v7
+        with:
+          name: webui-dev
+          path: dist
+
+      - name: Pack development build
+        run: |
+          set -euo pipefail
+          cd dist
+          test -s index.html
+          jq -e --arg sha "$GITHUB_SHA" '.version == ("dev-" + $sha) and .commit == $sha and .channel == "development"' console-version.json
+          jq -e '.schema_version == 1 and ((.requires.bot.min_commit // "") | test("^[0-9a-f]{40}$"))' release-manifest.json
+          zip -qr ../dist.zip .
+
+      - name: Publish opt-in prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tag="dev-${GITHUB_SHA}"
+          ref_api="repos/${GH_REPO}/git/ref/tags/${tag}"
+          if ! ref=$(gh api "$ref_api"); then
+            ref=$(gh api --method POST "repos/${GH_REPO}/git/refs" \
+              -f "ref=refs/tags/${tag}" -f "sha=${GITHUB_SHA}")
+          fi
+          jq -e --arg sha "$GITHUB_SHA" '.object.type == "commit" and .object.sha == $sha' <<<"$ref"
+          if existing=$(gh release view "$tag" --json isDraft,isPrerelease,assets); then
+            # A rerun must never replace the assets of an already published build.
+            jq -e '.isPrerelease and (.isDraft | not) and
+              (([.assets[].name] | index("dist.zip")) != null) and
+              (([.assets[].name] | index("release-manifest.json")) != null)' <<<"$existing"
+            exit 0
+          fi
+          min_bot=$(jq -r '.requires.bot.min_commit' dist/release-manifest.json)
+          gh release create "$tag" dist.zip dist/release-manifest.json \
+            --verify-tag --prerelease --latest=false \
+            --title "WebUI Dev ${GITHUB_SHA:0:7}" \
+            --notes "开发版，仅手动安装。WebUI 提交：${GITHUB_SHA}。最低 Bot 提交：${min_bot}。"

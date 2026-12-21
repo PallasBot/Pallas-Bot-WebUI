@@ -20,7 +20,11 @@ vi.mock("@/api/consoleApi", async (original) => ({
 }));
 
 function mount(node: ReactNode) {
-  return render(<QueryClientProvider client={new QueryClient({defaultOptions: {queries: {retry: false}}})}>{node}</QueryClientProvider>);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  function Wrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  }
+  return render(node, { wrapper: Wrapper });
 }
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
@@ -79,4 +83,82 @@ it("keeps plugin lock and restart controls visible above the shared action group
   await user.click(within(footer).getByRole("button", {name: "取消"}));
   expect(close).toHaveBeenCalledWith(false);
   expect(api.updateOfficialExtensionAsync).not.toHaveBeenCalled();
+});
+
+const devTag = "dev-0123456789abcdef0123456789abcdef01234567";
+const oldDevTag = "dev-9876543210abcdef9876543210abcdef98765432";
+const stableCatalog = {
+  repo: "test/webui",
+  current_tag: devTag,
+  versions: [{ tag: "v1.0.2", compatible: true }],
+};
+
+it("defaults to stable and can roll back from an installed development build without sending a channel", async () => {
+  const user = userEvent.setup();
+  api.fetchWebuiVersions.mockResolvedValue(stableCatalog);
+  api.postUpdateApply.mockRejectedValue(new Error("测试终止安装"));
+  mount(<WebuiVersionDialog open onOpenChange={vi.fn()} />);
+
+  expect(screen.getByRole("tab", { name: "正式版" }).getAttribute("aria-selected")).toBe("true");
+  await user.click(await screen.findByRole("button", { name: "切换至 v1.0.2" }));
+  expect(screen.getByText("当前安装 开发版 01234567")).toBeTruthy();
+  expect(api.fetchWebuiVersions).toHaveBeenCalledWith(20);
+  expect(api.postUpdateApply).toHaveBeenCalledWith("v1.0.2");
+  await screen.findByText("测试终止安装");
+});
+
+it("does not offer an install if an old Bot silently ignores the development channel", async () => {
+  const user = userEvent.setup();
+  api.fetchWebuiVersions.mockResolvedValue(stableCatalog);
+  mount(<WebuiVersionDialog open onOpenChange={vi.fn()} />);
+  await screen.findByRole("radio", { name: /v1\.0\.2/ });
+  await user.click(screen.getByRole("tab", { name: "开发版" }));
+  expect((await screen.findByRole("alert")).textContent).toContain("当前 Bot 不支持开发版频道");
+  expect(api.fetchWebuiVersions).toHaveBeenLastCalledWith(20, "dev");
+  expect(screen.queryByRole("radio")).toBeNull();
+  expect((screen.getByRole("button", { name: "选择版本" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(api.postUpdateApply).not.toHaveBeenCalled();
+});
+
+it("uses compact development labels, sends the full immutable tag and resets selections between channels", async () => {
+  const user = userEvent.setup();
+  api.fetchWebuiVersions.mockImplementation((_limit, channel) => Promise.resolve(
+    channel === "dev" ? {
+      ...stableCatalog,
+      channel: "dev",
+      current_tag: "v1.0.2",
+      versions: [
+        { tag: devTag, compatible: true, published_at: "2026-12-21T02:33:00Z" },
+        { tag: oldDevTag, compatible: true },
+        { tag: "dev-latest", compatible: true },
+        { tag: "v1.0.1", compatible: true },
+        { tag: "dev-cccccccccccccccccccccccccccccccccccccccc", compatible: false, reason: "需要更新 Bot" },
+      ],
+    } : { ...stableCatalog, current_tag: "v1.0.2" },
+  ));
+  api.postUpdateApply.mockRejectedValue(new Error("测试终止安装"));
+  const close = vi.fn();
+  const view = mount(<WebuiVersionDialog open onOpenChange={close} />);
+  await screen.findByRole("button", { name: "切换至 v1.0.2" });
+  await user.click(screen.getByRole("tab", { name: "开发版" }));
+  const devRow = await screen.findByRole("radio", { name: /01234567/ });
+  expect(devRow.textContent).toMatch(/2026-12-21.*兼容当前 Bot/);
+  expect(screen.getAllByRole("radio")).toHaveLength(2);
+  expect(screen.queryByText(devTag)).toBeNull();
+  const incompatibleOnly = screen.getByRole("checkbox", { name: "仅显示兼容版本" });
+  await user.click(incompatibleOnly);
+  expect((screen.getByRole("radio", { name: /cccccccc/ }) as HTMLButtonElement).disabled).toBe(true);
+
+  await user.click(screen.getByRole("radio", { name: /98765432/ }));
+  await user.click(screen.getByRole("tab", { name: "正式版" }));
+  await screen.findByRole("button", { name: "切换至 v1.0.2" });
+  expect(screen.queryByRole("radio", { name: /98765432/ })).toBeNull();
+
+  await user.click(screen.getByRole("tab", { name: "开发版" }));
+  await user.click(await screen.findByRole("button", { name: "切换至 开发版 01234567" }));
+  expect(api.postUpdateApply).toHaveBeenCalledExactlyOnceWith(devTag, "dev");
+  await screen.findByText("测试终止安装");
+  view.rerender(<WebuiVersionDialog open={false} onOpenChange={close} />);
+  view.rerender(<WebuiVersionDialog open onOpenChange={close} />);
+  expect(await screen.findByRole("tab", { name: "正式版", selected: true })).toBeTruthy();
 });
