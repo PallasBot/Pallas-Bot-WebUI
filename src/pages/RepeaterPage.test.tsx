@@ -8,8 +8,12 @@ import RepeaterPage from "./RepeaterPage";
 
 const get = vi.hoisted(() => vi.fn());
 const instances = vi.hoisted(() => vi.fn());
+const fetchConfig = vi.hoisted(() => vi.fn());
+const saveConfig = vi.hoisted(() => vi.fn());
 vi.mock("@/api/fullConsole", () => ({
   fetchInstances: instances,
+  fetchPluginConfig: fetchConfig,
+  putPluginConfig: saveConfig,
   fetchGroupList: async () => ({ groups: [{ group_id: 222, group_name: "测试群" }] }),
 }));
 vi.mock("@/hooks/useBotFavorites", () => ({ useBotFavorites: () => ({ favorites: new Set() }) }));
@@ -17,6 +21,13 @@ vi.mock("@/api/consoleOpenapiClient", () => ({ consoleOpenapiGet: get }));
 vi.mock("@/components/PluginConfigWorkspace", () => ({
   default: ({ pluginName }: { pluginName: string }) => <div>{pluginName} 表单</div>,
 }));
+
+const config = (enabled: boolean) => ({
+  plugin: "repeater", module: "repeater",
+  fields: [{ name: "diagnostic_message_preview", kind: "bool", current: enabled }],
+  application: { saved: true, runtime_status: "applied" },
+});
+fetchConfig.mockResolvedValue({ fields: [] });
 
 function openPage(tab = "overview") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -28,6 +39,8 @@ function openPage(tab = "overview") {
 afterEach(() => {
   cleanup();
   get.mockReset();
+  fetchConfig.mockReset().mockResolvedValue({ fields: [] });
+  saveConfig.mockReset();
 });
 
 it("按群消息计算入队比例，缺失值不当零", async () => {
@@ -42,16 +55,16 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
   expect(screen.queryByText("0%")).toBeNull();
   expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics")).toHaveLength(1);
   expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
-  await userEvent.click(screen.getByText(/消息 -33/));
+  await userEvent.click(screen.getByText(/消息 ID -33/));
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "111", group_id: "222", message_id: "-33", include_content: true } }));
   expect(screen.getByText(/模拟打字/)).toBeTruthy();
   const filter = screen.getByRole("combobox", { name: "筛选复读结果" });
   await userEvent.click(filter);
   await userEvent.click(await screen.findByRole("option", { name: "未命中" }));
-  expect(screen.queryByText(/消息 -33/)).toBeNull();
+  expect(screen.queryByText(/消息 ID -33/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "清除筛选" }));
-  expect(screen.getByText(/消息 -33/)).toBeTruthy();
+  expect(screen.getByText(/消息 ID -33/)).toBeTruthy();
   await userEvent.click(screen.getByText("复读配置"));
   expect(await screen.findByText("repeater 表单")).toBeTruthy();
 });
@@ -64,15 +77,15 @@ it("选择 Bot 和群后保留负消息 ID，换 Bot 清除群和结果", async 
   const enter = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   await userEvent.click(await screen.findByRole("combobox", { name: "Bot 账号" }));
   await userEvent.click(await screen.findByRole("option", { name: /111/ }));
-  await userEvent.click(screen.getByLabelText("群聊"));
+  await userEvent.click(screen.getByRole("combobox", { name: "群聊" }));
   await userEvent.click(await screen.findByRole("option", { name: /测试群/ }));
   enter("消息 ID", "-33");
   fireEvent.click(screen.getByRole("button", { name: "查询" }));
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "111", group_id: "222", message_id: "-33", include_content: true } }));
-  await userEvent.click(screen.getByLabelText("Bot 账号"));
+  await userEvent.click(screen.getByRole("combobox", { name: "Bot 账号" }));
   await userEvent.click(await screen.findByRole("option", { name: /333/ }));
-  expect(screen.getByLabelText("群聊").textContent).not.toContain("测试群");
+  expect(screen.getByRole("combobox", { name: "群聊" }).textContent).not.toContain("测试群");
   expect(screen.queryByText("已入队")).toBeNull();
 });
 
@@ -137,7 +150,7 @@ it("首屏精简记录，键盘只展开一条，并按累计耗时绘制阶段"
   expect(within(list).getAllByRole("button")).toHaveLength(8);
   expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
 
-  const first = within(list).getByRole("button", { name: /消息 100/ });
+  const first = within(list).getByRole("button", { name: /消息 ID 100/ });
   first.focus();
   await userEvent.keyboard("{Enter}");
   expect(first.getAttribute("aria-expanded")).toBe("true");
@@ -149,13 +162,13 @@ it("首屏精简记录，键盘只展开一条，并按累计耗时绘制阶段"
   expect(parseFloat(bar?.style.insetInlineStart ?? "")).toBeCloseTo(41.67);
   expect(bar?.style.insetInlineEnd).toBe("50%");
 
-  const second = within(list).getByRole("button", { name: /消息 101/ });
+  const second = within(list).getByRole("button", { name: /消息 ID 101/ });
   await userEvent.click(second);
   expect(first.getAttribute("aria-expanded")).toBe("false");
   expect(second.getAttribute("aria-expanded")).toBe("true");
   expect(within(list).getAllByRole("region", { name: "耗时明细" })).toHaveLength(1);
   await userEvent.click(screen.getByRole("button", { name: "展开其余 2 条" }));
-  expect(within(list).getByRole("button", { name: /消息 109/ })).toBeTruthy();
+  expect(within(list).getByRole("button", { name: /消息 ID 109/ })).toBeTruthy();
 });
 
 it("正文只在详情显示，能区分实际投递、未投递和非文本内容，并在过期后清除", async () => {
@@ -178,16 +191,95 @@ it("正文只在详情显示，能区分实际投递、未投递和非文本内�
     };
   });
   openPage();
-  const first = await screen.findByRole("button", { name: /消息 150/ });
+  const first = await screen.findByRole("button", { name: /消息 ID 150/ });
   expect(screen.queryByText(/群友原话/)).toBeNull();
   await userEvent.click(first);
   let preview = await screen.findByRole("region", { name: "消息正文" });
   expect(within(preview).getByText("未投递")).toBeTruthy();
   expect(within(preview).getByText("群友原话 <em>按文本展示</em>")).toBeTruthy();
   expect(preview.querySelector("em")).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: /消息 151/ }));
+  await userEvent.click(screen.getByRole("button", { name: /消息 ID 151/ }));
   preview = await screen.findByRole("region", { name: "消息正文" });
   expect(within(preview).getByText("真正发出的句子")).toBeTruthy();
   expect(within(preview).getByText("已投递非文本内容")).toBeTruthy();
   await waitFor(() => expect(screen.queryByText("真正发出的句子")).toBeNull(), { timeout: 1500 });
+});
+
+it("页头和主标签不进入正文滚动区，查询入口明确是按消息 ID", async () => {
+  get.mockResolvedValue({ counters: {}, timings: {}, lanes: {} });
+  openPage();
+  const header = screen.getByRole("heading", { name: "复读" });
+  const tabs = screen.getByRole("tablist", { name: "复读分区" });
+  const summary = await screen.findByText("今日群消息");
+  const body = summary.closest(".page-viewport__body");
+  expect(body).toBeTruthy();
+  expect(body?.contains(header)).toBe(false);
+  expect(body?.contains(tabs)).toBe(false);
+  expect(body?.contains(screen.getByRole("search", { name: "按消息 ID 查询" }))).toBe(true);
+  expect(body?.contains(screen.getByLabelText("消息 ID"))).toBe(true);
+  expect(header.closest("header")?.contains(screen.getByRole("combobox", { name: "Bot 账号" }))).toBe(true);
+  expect(screen.getByRole("combobox", { name: "Bot 账号" }).textContent).toContain("全部 Bot");
+  expect(screen.getByRole("combobox", { name: "群聊" }).textContent).toContain("全部群聊");
+  await userEvent.click(screen.getByRole("tab", { name: "复读配置" }));
+  expect(body?.contains(screen.getByText("repeater 表单"))).toBe(true);
+});
+
+it("概览直接保存同一个正文开关，不写其他配置，关闭后清掉已打开的正文", async () => {
+  fetchConfig.mockResolvedValue(config(false));
+  saveConfig.mockImplementation(async (_, values) => config(values.diagnostic_message_preview));
+  get.mockImplementation(async (path) => path === "/repeater-metrics" ? {
+    counters: {}, timings: {}, lanes: {},
+    recent: [{ bot_id: 111, group_id: 222, message_id: -33, at: 100, outcome: "sent", total_ms: 25, steps: [] }],
+  } : { stages: {}, message_preview: { source: "仅详情正文", delivered: [], more: false, remaining_ms: 10000 } });
+  openPage();
+  const toggle = await screen.findByRole("checkbox", { name: "显示消息正文" }) as HTMLInputElement;
+  expect(toggle.checked).toBe(false);
+  await userEvent.click(toggle);
+  await waitFor(() => expect(toggle.checked).toBe(true));
+  expect(saveConfig).toHaveBeenNthCalledWith(1, "repeater", { diagnostic_message_preview: true });
+  await userEvent.click(screen.getByRole("button", { name: /消息 ID -33/ }));
+  expect(await screen.findByText("仅详情正文")).toBeTruthy();
+  await userEvent.click(toggle);
+  await waitFor(() => expect(screen.queryByText("仅详情正文")).toBeNull());
+  expect(toggle.checked).toBe(false);
+  expect(saveConfig).toHaveBeenNthCalledWith(2, "repeater", { diagnostic_message_preview: false });
+});
+
+it("旧 Bot 没有正文开关时不假装可用，保存失败时保留服务端状态", async () => {
+  get.mockResolvedValue({ counters: {}, timings: {}, lanes: {} });
+  openPage();
+  await screen.findByRole("heading", { name: /最近复读/ });
+  expect(screen.queryByRole("checkbox", { name: "显示消息正文" })).toBeNull();
+  cleanup();
+  fetchConfig.mockResolvedValue(config(false));
+  saveConfig.mockRejectedValue(new Error("write failed"));
+  openPage();
+  const toggle = await screen.findByRole("checkbox", { name: "显示消息正文" }) as HTMLInputElement;
+  await userEvent.click(toggle);
+  expect(await screen.findByText("未能确认保存结果，请重试")).toBeTruthy();
+  expect(toggle.checked).toBe(false);
+});
+
+it("汇总下按负消息 ID 找最近记录，歧义时不盲查多个群", async () => {
+  get.mockImplementation(async (path) => path === "/repeater-metrics" ? {
+    counters: {}, timings: {}, lanes: {},
+    recent: [111, 333].map(bot_id => ({ bot_id, group_id: 222, message_id: -33, at: 100, outcome: "sent", total_ms: 25, steps: [] })),
+  } : { stages: { learn: "enqueued" } });
+  openPage();
+  await screen.findByRole("heading", { name: /最近复读/ });
+  const input = screen.getByRole("searchbox", { name: "消息 ID" });
+  fireEvent.change(input, { target: { value: "-33" } });
+  await userEvent.click(screen.getByRole("button", { name: "查询" }));
+  expect(screen.getByText(/多条同 ID/)).toBeTruthy();
+  expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
+  await userEvent.click(screen.getByRole("button", { name: "Bot 333 · 群 222" }));
+  expect(await screen.findByText("已入队")).toBeTruthy();
+  expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics/trace")).toHaveLength(1);
+  expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "333", group_id: "222", message_id: "-33", include_content: true } }));
+  await userEvent.click(screen.getByRole("button", { name: "清除查询" }));
+  expect((input as HTMLInputElement).value).toBe("");
+  fireEvent.change(input, { target: { value: "900" } });
+  await userEvent.click(screen.getByRole("button", { name: "查询" }));
+  expect(screen.getByText(/最近复读中未找到此消息 ID/)).toBeTruthy();
+  expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics/trace")).toHaveLength(1);
 });

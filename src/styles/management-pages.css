@@ -11,8 +11,18 @@
   align-items: center;
 }
 
-.management-tabs > [role="tabpanel"] {
+.management-tabs > .page-viewport__body > [role="tabpanel"] {
   margin-top: 16px;
+}
+
+@media (min-height: 340px) {
+  .management-tabs.page-viewport {
+    gap: 16px;
+  }
+
+  .management-tabs > .page-viewport__body > [role="tabpanel"] {
+    margin-top: 0;
+  }
 }
 
 .repeater-summary {

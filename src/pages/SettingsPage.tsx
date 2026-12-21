@@ -78,19 +78,21 @@ export default function SettingsPage() {
   }
   const section = params.get("section") ?? "";
   const selected = grouped.get(section);
-  return <div className="management-page">
+  return <div className="management-page page-viewport">
     <PageMasthead title="基础配置" actions={<RelatedPages />} />
-    <StateBlock loading={config.isLoading} error={config.error}>
-      <div className="config-directory-layout grid min-w-0 items-start gap-3">
-        <SettingsNavigation key={section} section={selected ? section : ""} grouped={grouped} count={fields.length} />
-        <div className="settings-config min-w-0 space-y-3">
-          {section && !selected && <p role="status">该分区当前不可用，已显示全部核心配置</p>}
-          <PluginConfigWorkspace key={section} pluginName="pb_core" compact includeFields={selected}
-            shouldBlockNavigation={({ nextLocation }) => nextLocation.pathname !== "/settings"
-              || (new URLSearchParams(nextLocation.search).get("section") ?? "") !== section} />
-          <p className="text-xs leading-relaxed text-muted-foreground">仅保存修改项 · 启动参数和数据库连接在 <code>config/pallas.toml</code> 中修改，重启 Bot 后生效</p>
+    <div className="page-viewport__body">
+      <StateBlock loading={config.isLoading} error={config.error}>
+        <div className="config-directory-layout grid min-w-0 items-start gap-3">
+          <SettingsNavigation key={section} section={selected ? section : ""} grouped={grouped} count={fields.length} />
+          <div className="settings-config min-w-0 space-y-3">
+            {section && !selected && <p role="status">该分区当前不可用，已显示全部核心配置</p>}
+            <PluginConfigWorkspace key={section} pluginName="pb_core" compact includeFields={selected}
+              shouldBlockNavigation={({ nextLocation }) => nextLocation.pathname !== "/settings"
+                || (new URLSearchParams(nextLocation.search).get("section") ?? "") !== section} />
+            <p className="text-xs leading-relaxed text-muted-foreground">仅保存修改项 · 启动参数和数据库连接在 <code>config/pallas.toml</code> 中修改，重启 Bot 后生效</p>
+          </div>
         </div>
-      </div>
-    </StateBlock>
+      </StateBlock>
+    </div>
   </div>;
 }

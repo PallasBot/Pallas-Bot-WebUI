@@ -17,7 +17,7 @@
   font-size: 1.25rem;
   font-weight: 600;
 }
-.setup-wizard-page { display: grid; gap: 16px; }
+.setup-wizard-page { display: flex; flex-direction: column; gap: 16px; }
 .setup-wizard-page__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 .setup-wizard-page__card { min-width: 0; display: flex; flex-direction: column; gap: 16px; padding: 16px; }
 .setup-wizard-page__card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }

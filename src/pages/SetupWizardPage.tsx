@@ -73,7 +73,7 @@ export default function SetupWizardPage() {
   }
 
   return (
-    <div className="console-hub-page setup-wizard-page">
+    <div className="console-hub-page setup-wizard-page page-viewport">
       <PageMasthead
         title="首次设置"
         description="更换默认密钥，连接账号并安装插件"
@@ -93,116 +93,118 @@ export default function SetupWizardPage() {
         }
       />
 
-      {checking && !known ? (
-        <div className="alert alert--info" role="status">正在检查首次设置状态…</div>
-      ) : !known ? (
-        <div className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</div>
-      ) : requiresSetup ? (
-        <div className="alert alert--warn">
-          完成首次设置后才能访问其他页面
-          {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请先更换</span> : null}
-        </div>
-      ) : setupCompleted ? (
-        <div className="alert alert--ok">首次设置已完成，可以继续使用控制台</div>
-      ) : null}
+      <div className="page-viewport__body">
+        {checking && !known ? (
+          <div className="alert alert--info" role="status">正在检查首次设置状态…</div>
+        ) : !known ? (
+          <div className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</div>
+        ) : requiresSetup ? (
+          <div className="alert alert--warn">
+            完成首次设置后才能访问其他页面
+            {setupQ.data?.default_password_active ? <span> 默认密钥仍有效，请先更换</span> : null}
+          </div>
+        ) : setupCompleted ? (
+          <div className="alert alert--ok">首次设置已完成，可以继续使用控制台</div>
+        ) : null}
 
-      <section className="setup-wizard-page__grid">
-        <div className="panel setup-wizard-page__card">
-          <div className="setup-wizard-page__card-head">
-            <div>
-              <h3 className="setup-wizard-page__title">步骤 1 · 更换控制台密钥</h3>
-              <p className="muted setup-wizard-page__lead">新密钥至少 6 个字符；保存后会自动检查是否已完成设置</p>
+        <section className="setup-wizard-page__grid">
+          <div className="panel setup-wizard-page__card">
+            <div className="setup-wizard-page__card-head">
+              <div>
+                <h3 className="setup-wizard-page__title">步骤 1 · 更换控制台密钥</h3>
+                <p className="muted setup-wizard-page__lead">新密钥至少 6 个字符；保存后会自动检查是否已完成设置</p>
+              </div>
+              <span className={`setup-wizard-page__pill${setupCompleted ? " is-done" : requiresSetup ? " is-warn" : ""}`}>
+                {!known ? "未确认" : setupCompleted ? "已完成" : "待处理"}
+              </span>
             </div>
-            <span className={`setup-wizard-page__pill${setupCompleted ? " is-done" : requiresSetup ? " is-warn" : ""}`}>
-              {!known ? "未确认" : setupCompleted ? "已完成" : "待处理"}
-            </span>
+            <form className="setup-wizard-page__form" onChange={() => { setPwdErr(""); setPwdOk(""); }}
+              onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
+              {pwdErr ? <div className="alert alert--err" role="alert">{pwdErr}</div> : null}
+              {pwdOk ? <div className="alert alert--ok" role="status">{pwdOk}</div> : null}
+              <div className="setup-wizard-page__field">
+                <label htmlFor="setup-new-key" className="setup-wizard-page__label">新密钥</label>
+                <PasswordInput id="setup-new-key" name="new-password" fieldLabel="新密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p1} onChange={(e) => setP1(e.target.value)} />
+              </div>
+              <div className="setup-wizard-page__field">
+                <label htmlFor="setup-confirm-key" className="setup-wizard-page__label">确认密钥</label>
+                <PasswordInput id="setup-confirm-key" name="confirm-password" fieldLabel="确认密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p2} onChange={(e) => setP2(e.target.value)} />
+              </div>
+              <div className="setup-wizard-page__actions">
+                <Button type="submit" disabled={!canSave}>
+                  {pwdBusy ? "正在保存…" : "保存密钥"}
+                </Button>
+                {known ? <Button asChild variant="outline"><Link to="/preferences#console-password">打开密钥设置</Link></Button> : null}
+              </div>
+            </form>
           </div>
-          <form className="setup-wizard-page__form" onChange={() => { setPwdErr(""); setPwdOk(""); }}
-            onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
-            {pwdErr ? <div className="alert alert--err" role="alert">{pwdErr}</div> : null}
-            {pwdOk ? <div className="alert alert--ok" role="status">{pwdOk}</div> : null}
-            <div className="setup-wizard-page__field">
-              <label htmlFor="setup-new-key" className="setup-wizard-page__label">新密钥</label>
-              <PasswordInput id="setup-new-key" name="new-password" fieldLabel="新密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p1} onChange={(e) => setP1(e.target.value)} />
-            </div>
-            <div className="setup-wizard-page__field">
-              <label htmlFor="setup-confirm-key" className="setup-wizard-page__label">确认密钥</label>
-              <PasswordInput id="setup-confirm-key" name="confirm-password" fieldLabel="确认密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p2} onChange={(e) => setP2(e.target.value)} />
-            </div>
-            <div className="setup-wizard-page__actions">
-              <Button type="submit" disabled={!canSave}>
-                {pwdBusy ? "正在保存…" : "保存密钥"}
-              </Button>
-              {known ? <Button asChild variant="outline"><Link to="/preferences#console-password">打开密钥设置</Link></Button> : null}
-            </div>
-          </form>
-        </div>
 
-        <div className="panel setup-wizard-page__card">
-          <div className="setup-wizard-page__card-head">
-            <div>
-              <h3 className="setup-wizard-page__title">步骤 2 · 接入 OneBot</h3>
-              <p className="muted setup-wizard-page__lead">请自行准备并配置 OneBot 协议端，按其说明连接到 Bot，并自行遵守上游许可及适用规则</p>
+          <div className="panel setup-wizard-page__card">
+            <div className="setup-wizard-page__card-head">
+              <div>
+                <h3 className="setup-wizard-page__title">步骤 2 · 接入 OneBot</h3>
+                <p className="muted setup-wizard-page__lead">请自行准备并配置 OneBot 协议端，按其说明连接到 Bot，并自行遵守上游许可及适用规则</p>
+              </div>
+              <span className="setup-wizard-page__pill">推荐</span>
             </div>
-            <span className="setup-wizard-page__pill">推荐</span>
-          </div>
-          <div className="setup-wizard-page__action-stack">
-            {canEnter ? (
-              <Link to="/instances" className="btn btn--primary btn--block">
-                查看实例与连接
-              </Link>
-            ) : (
-              <button type="button" className="btn btn--primary btn--block" disabled>
-                {known ? "更换密钥后可查看实例" : "检查状态后可查看实例"}
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="panel setup-wizard-page__card">
-          <div className="setup-wizard-page__card-head">
-            <div>
-              <h3 className="setup-wizard-page__title">步骤 3 · 扩展与插件</h3>
-              <p className="muted setup-wizard-page__lead">按需安装官方扩展；语料复读与群玩法不依赖 AI 服务</p>
-            </div>
-            <span className="setup-wizard-page__pill">推荐</span>
-          </div>
-          <div className="setup-wizard-page__action-stack">
-            {canEnter ? (
-              <>
-                <Link to="/plugin-store" className="btn btn--primary btn--block">
-                  打开插件商店
+            <div className="setup-wizard-page__action-stack">
+              {canEnter ? (
+                <Link to="/instances" className="btn btn--primary btn--block">
+                  查看实例与连接
                 </Link>
-                <Link to="/plugins" className="btn btn--block">
-                  查看插件列表
-                </Link>
-              </>
-            ) : (
-              <>
-                <button type="button" className="btn" disabled>
-                  {known ? "更换密钥后可安装扩展" : "检查状态后可安装扩展"}
+              ) : (
+                <button type="button" className="btn btn--primary btn--block" disabled>
+                  {known ? "更换密钥后可查看实例" : "检查状态后可查看实例"}
                 </button>
-                <button type="button" className="btn" disabled>
-                  {known ? "更换密钥后可查看插件" : "检查状态后可查看插件"}
-                </button>
-              </>
-            )}
+              )}
+            </div>
           </div>
-        </div>
-      </section>
 
-      <div className="panel setup-wizard-page__card">
-        <div className="setup-wizard-page__card-head">
-          <div>
-            <h3 className="setup-wizard-page__title">继续使用控制台</h3>
-            <p className="muted setup-wizard-page__lead">设置完成后，可返回刚才尝试打开的页面</p>
+          <div className="panel setup-wizard-page__card">
+            <div className="setup-wizard-page__card-head">
+              <div>
+                <h3 className="setup-wizard-page__title">步骤 3 · 扩展与插件</h3>
+                <p className="muted setup-wizard-page__lead">按需安装官方扩展；语料复读与群玩法不依赖 AI 服务</p>
+              </div>
+              <span className="setup-wizard-page__pill">推荐</span>
+            </div>
+            <div className="setup-wizard-page__action-stack">
+              {canEnter ? (
+                <>
+                  <Link to="/plugin-store" className="btn btn--primary btn--block">
+                    打开插件商店
+                  </Link>
+                  <Link to="/plugins" className="btn btn--block">
+                    查看插件列表
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <button type="button" className="btn" disabled>
+                    {known ? "更换密钥后可安装扩展" : "检查状态后可安装扩展"}
+                  </button>
+                  <button type="button" className="btn" disabled>
+                    {known ? "更换密钥后可查看插件" : "检查状态后可查看插件"}
+                  </button>
+                </>
+              )}
+            </div>
           </div>
-        </div>
-        <div className="setup-wizard-page__actions">
-          <button type="button" className="btn btn--primary" disabled={!canEnter} onClick={() => navigate(redirectTarget)}>
-            继续到 {redirectTargetLabel}
-          </button>
-          {canEnter ? <Link to="/" className="btn">回到仪表盘</Link> : null}
+        </section>
+
+        <div className="panel setup-wizard-page__card">
+          <div className="setup-wizard-page__card-head">
+            <div>
+              <h3 className="setup-wizard-page__title">继续使用控制台</h3>
+              <p className="muted setup-wizard-page__lead">设置完成后，可返回刚才尝试打开的页面</p>
+            </div>
+          </div>
+          <div className="setup-wizard-page__actions">
+            <button type="button" className="btn btn--primary" disabled={!canEnter} onClick={() => navigate(redirectTarget)}>
+              继续到 {redirectTargetLabel}
+            </button>
+            {canEnter ? <Link to="/" className="btn">回到仪表盘</Link> : null}
+          </div>
         </div>
       </div>
     </div>

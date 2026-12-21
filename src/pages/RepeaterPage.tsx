@@ -3,13 +3,15 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
-import { Combobox } from "@/components/ui/combobox";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
+import ChromeField from "@/components/ChromeField";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
 import PageMasthead from "@/components/PageMasthead";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import RepeaterIngressMetrics from "@/components/RepeaterIngressMetrics";
+import RepeaterPreviewControl, { REPEATER_TRACE_QUERY_KEY } from "@/components/RepeaterPreviewControl";
 import RepeaterOverviewDetails from "@/components/RepeaterOverviewDetails";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
@@ -17,12 +19,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, ChevronDown, Clock, Search } from "lucide-react";
+import { Activity, Bot, ChevronDown, Clock, Search, Users } from "lucide-react";
 import "@/styles/management-pages.css";
 import "@/styles/event-timeline.css";
 import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
+import { shellMainScrollRoot } from "@/utils/preserveShellScroll";
 
 type MetricsRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics"]["get"];
 type TraceRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/trace"]["get"];
@@ -121,7 +124,7 @@ function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean;
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </span>
       <span className="repeater-record__ids">
-        <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 {row.message_id}</span>
+        <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 ID {row.message_id}</span>
       </span>
     </button>
     <div id={detailId} hidden={!open} className="repeater-record__detail">
@@ -134,15 +137,14 @@ function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean;
 
 const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`;
 
-function Recent({ data }: { data: Metrics }) {
+function Recent({ recent }: { recent: RecordRow[] }) {
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
-  const recent = data.recent ?? [];
   const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
   const visibleCount = Math.max(8, rows.findIndex(row => recentKey(row) === selected) + 1);
   return <Card className="min-w-0 space-y-3 p-4">
-    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
       <Select value={filter} onValueChange={value => { setFilter(value); setSelected(null); setShowAll(false); }}>
         <SelectTrigger aria-label="筛选复读结果" className="h-9 w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
@@ -151,7 +153,7 @@ function Recent({ data }: { data: Metrics }) {
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
-      <p className="col-span-2 text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条</p>
+      <p className="basis-full text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条</p>
     </div>
     {!rows.length ? <div className="flex flex-wrap items-center gap-2 border-t border-[var(--surface-divider)] pt-3 text-sm text-muted-foreground">
       {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
@@ -281,10 +283,11 @@ function LatencyRanking({ latency }: { latency: Metrics["latency"] }) {
   );
 }
 
-function Overview({ data }: { data: Metrics }) {
+function Overview({ data, recent, scoped }: { data: Metrics; recent: RecordRow[]; scoped: boolean }) {
   const { counters: c, group_messages: total } = data;
   return (
     <div className="space-y-4">
+      {scoped && <p className="text-xs text-muted-foreground">Bot 和群聊仅筛选查询与最近复读；统计和图表为全局汇总。</p>}
       <Card className="repeater-summary">
         {[
           ["今日群消息", total?.toLocaleString("zh-CN")],
@@ -296,7 +299,7 @@ function Overview({ data }: { data: Metrics }) {
           <div className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg">{value ?? "—"}</div>
         </div>)}
       </Card>
-      <Recent data={data} />
+      <Recent recent={recent} />
       <LatencyRanking latency={data.latency} />
       <RepeaterIngressMetrics />
       <RepeaterOverviewDetails data={data} />
@@ -357,7 +360,7 @@ function MessagePreview({ data, outcome }: { data: NonNullable<TraceData["messag
   </section>;
 }
 
-const traceKey = (fields: TraceFields) => ["repeater-trace", fields.bot_id, fields.group_id, fields.message_id] as const;
+const traceKey = (fields: TraceFields) => [...REPEATER_TRACE_QUERY_KEY, fields.bot_id, fields.group_id, fields.message_id] as const;
 
 function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow }) {
   const queryClient = useQueryClient();
@@ -420,58 +423,78 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
   </div>;
 }
 
-function Trace() {
-  const [fields, setFields] = useState<TraceFields>({ bot_id: "", group_id: "", message_id: "" });
-  const [submitted, setSubmitted] = useState<TraceFields | null>(null);
-  const { bots, favorites, botReady, groupOptions, groupsQ } = useBotGroupOptions(fields.bot_id, fields.group_id);
-  const valid = botReady && /^[1-9]\d*$/.test(fields.group_id) && /^-?[1-9]\d*$/.test(fields.message_id);
-  function change(patch: Partial<TraceFields>) {
-    setSubmitted(null);
-    setFields({ ...fields, ...patch });
+const ALL = "__all__";
+const isPositiveId = (value: string) => /^[1-9]\d*$/.test(value);
+const fieldsFor = (row: RecordRow): TraceFields => ({
+  bot_id: String(row.bot_id), group_id: String(row.group_id), message_id: String(row.message_id),
+});
+
+type TraceSelection = { messageId: string; matches: TraceFields[]; selected: TraceFields | null };
+
+function RepeaterScope({
+  botId, groupId, recent, onBotChange, onGroupChange,
+}: {
+  botId: string;
+  groupId: string;
+  recent: RecordRow[];
+  onBotChange: (id: string) => void;
+  onGroupChange: (id: string) => void;
+}) {
+  const { bots, favorites, groupOptions, groupsQ } = useBotGroupOptions(botId, groupId);
+  const botOptions = new Map(bots.map(bot => [bot.id, bot]));
+  const groups = new Map<string, ComboboxOption>(groupOptions.map(option => [option.value, option]));
+  for (const row of recent) {
+    const { bot_id, group_id } = fieldsFor(row);
+    if (isPositiveId(bot_id) && !botOptions.has(bot_id)) botOptions.set(bot_id, { id: bot_id, nickname: "" });
+    if ((!botId || bot_id === botId) && isPositiveId(group_id) && !groups.has(group_id)) {
+      groups.set(group_id, { value: group_id, label: group_id });
+    }
   }
-  const chooseBot = (bot_id: string) => {
-    if (bot_id !== fields.bot_id) change({ bot_id, group_id: "" });
-  };
-  const [attempt, setAttempt] = useState(0);
-  return (
-    <div className="space-y-4">
-      <Card className="space-y-3 p-4">
-      <form className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_1fr_auto]" onSubmit={event => {
-        event.preventDefault();
-        if (!valid) return;
-        setSubmitted(fields);
-        setAttempt(n => n + 1);
-      }}>
-        <div className="min-w-0 space-y-1 text-sm">
-          <span>Bot 账号</span>
-          {bots.length ? <BotAccountCombobox bots={bots} favorites={favorites} value={fields.bot_id} onValueChange={chooseBot}
-            ariaLabel="Bot 账号" placeholder="选择 Bot" triggerClassName="!w-full min-w-0 !max-w-none !justify-between" /> :
-            <Input aria-label="Bot 账号" placeholder="输入 Bot QQ" inputMode="numeric" maxLength={20}
-              value={fields.bot_id} onChange={event => chooseBot(event.target.value.trim())} />}
-        </div>
-        <div className="min-w-0 space-y-1 text-sm">
-          <span>群聊</span>
-          <Combobox ariaLabel="群聊" options={groupOptions} value={fields.group_id} disabled={!botReady}
-            onValueChange={group_id => change({ group_id })} loading={groupsQ.isLoading} allowCustom
-            triggerClassName="w-full min-w-0 max-w-none" placeholder={botReady ? "选择或输入群号" : "先选择 Bot"}
-            searchPlaceholder="搜索群名或输入群号" />
-        </div>
-        <label className="min-w-0 space-y-1 text-sm">
-          <span>消息 ID</span>
-          <Input required autoComplete="off" maxLength={20} placeholder="粘贴 ID，保留负号"
-            pattern="-?[1-9][0-9]*" value={fields.message_id}
-            onChange={event => change({ message_id: event.target.value.trim() })} />
-        </label>
-        <Button type="submit" disabled={!valid}>查询</Button>
-      </form>
-      <p className="text-xs leading-relaxed text-muted-foreground">
-        从<Link className="underline" to="/logs">运行日志</Link>复制消息 ID，Bot 需在线，并在近 45 秒内收到该群消息<br />
-        记录保留 2 分钟；正文默认关闭，可在<Link className="underline" to="/repeater?tab=config">复读配置</Link>中开启
-      </p>
-      {submitted && <MessageDetails key={attempt} fields={submitted} />}
-      </Card>
+  return <>
+    <ChromeField icon={Bot} label="Bot 账号" className="repeater-scope__field">
+      <BotAccountCombobox ariaLabel="Bot 账号" value={botId || ALL} bots={[...botOptions.values()]} favorites={favorites}
+        leadingOption={{ value: ALL, label: "全部 Bot" }} searchThreshold={1}
+        onValueChange={value => onBotChange(value === ALL ? "" : value)}
+        triggerClassName="repeater-scope__trigger" />
+    </ChromeField>
+    <ChromeField icon={Users} label="群聊" className="repeater-scope__field">
+      <Combobox ariaLabel="群聊" value={groupId || ALL} loading={groupsQ.isLoading} allowCustom
+        options={[{ value: ALL, label: "全部群聊" }, ...groups.values()]} searchPlaceholder="搜索群名或输入群号"
+        onValueChange={value => { if (value === ALL || isPositiveId(value)) onGroupChange(value === ALL ? "" : value); }}
+        triggerClassName="repeater-scope__trigger" />
+    </ChromeField>
+  </>;
+}
+
+function TraceResult({
+  selection, onSelect, onClear, attempt,
+}: {
+  selection: TraceSelection;
+  onSelect: (fields: TraceFields) => void;
+  onClear: () => void;
+  attempt: number;
+}) {
+  return <Card className="min-w-0 space-y-3 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="min-w-0 break-all text-sm font-semibold">消息 ID {selection.messageId}</h2>
+      <Button variant="ghost" size="sm" onClick={onClear}>清除查询</Button>
     </div>
-  );
+    {selection.matches.length > 1 && <div className="space-y-2">
+      <p className="text-xs text-muted-foreground">有多条同 ID 的记录，请选择要查看的 Bot 和群聊。</p>
+      <div className="flex flex-wrap gap-2">
+        {selection.matches.map(fields => (
+          <Button key={`${fields.bot_id}:${fields.group_id}`} variant="outline" size="sm"
+            aria-pressed={selection.selected === fields} onClick={() => onSelect(fields)}>
+            Bot {fields.bot_id} · 群 {fields.group_id}
+          </Button>
+        ))}
+      </div>
+    </div>}
+    {selection.selected && <MessageDetails key={attempt} fields={selection.selected} />}
+    {!selection.matches.length && <p role="status" className="text-xs text-muted-foreground">
+      最近复读中未找到此消息 ID。可指定接收消息的 Bot 和群聊后再查。
+    </p>}
+  </Card>;
 }
 
 export default function RepeaterPage() {
@@ -479,42 +502,90 @@ export default function RepeaterPage() {
   const queryClient = useQueryClient();
   const ingressFetching = useIsFetching({ queryKey: INGRESS_DISPATCH_QUERY_KEY });
   const active = tabs.find(tab => tab.value === params.get("tab"))?.value ?? "overview";
-  const searching = params.get("tab") === "trace";
+  const [scope, setScope] = useState({ botId: "", groupId: "" });
+  const { botId, groupId } = scope;
+  const [messageId, setMessageId] = useState("");
+  const searchId = useId();
+  const [selection, setSelection] = useState<TraceSelection | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    shellMainScrollRoot().scrollTop = 0;
+  }, [active]);
   const query = useQuery({
     queryKey: ["repeater-metrics"],
     queryFn: () => consoleOpenapiGet<MetricsRequest>("/repeater-metrics"),
     enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
   });
+  const recent = query.data?.recent ?? [];
+  const scoped = Boolean(botId || groupId);
+  const visibleRecent = scoped ? recent.filter(row =>
+    (!botId || String(row.bot_id) === botId) && (!groupId || String(row.group_id) === groupId)) : recent;
+  const canSearch = /^-?[1-9]\d*$/.test(messageId) && ((botId && groupId) || query.isSuccess);
+  function changeScope(value: typeof scope) {
+    setScope(value);
+    setSelection(null);
+    shellMainScrollRoot().scrollTop = 0;
+  }
+  function search() {
+    if (!canSearch) return;
+    const matches = botId && groupId
+      ? [{ bot_id: botId, group_id: groupId, message_id: messageId }]
+      : [...new Map(visibleRecent.filter(row => String(row.message_id) === messageId).map(row => {
+        const fields = fieldsFor(row);
+        return [`${fields.bot_id}:${fields.group_id}`, fields] as const;
+      })).values()];
+    setSelection({ messageId, matches, selected: matches.length === 1 ? matches[0] : null });
+    setAttempt(n => n + 1);
+  }
   return (
-    <div className="management-page">
-      <PageMasthead title="复读" actions={active === "overview" && (
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="sm" aria-expanded={searching} onClick={() => setParams(searching ? {} : { tab: "trace" })}>
-            <Search aria-hidden className="size-4" />{searching ? "收起查询" : "按消息查询"}
-          </Button>
-          <RefreshIconButton busy={query.isFetching || Boolean(ingressFetching)} onClick={() => {
-            void Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: INGRESS_DISPATCH_QUERY_KEY, type: "active" })]);
-          }} />
-        </div>
+    <div className="management-page page-viewport-chain">
+      <PageMasthead title="复读" className="repeater-masthead" actions={active === "overview" && (
+        <RepeaterScope botId={botId} groupId={groupId} recent={recent}
+          onBotChange={value => { if (value !== botId) changeScope({ botId: value, groupId: "" }); }}
+          onGroupChange={value => { if (value !== groupId) changeScope({ botId, groupId: value }); }} />
       )} />
-      <SegTabs className="management-tabs" value={active} options={tabs} onValueChange={tab => setParams({ tab })} fullOnNarrow
-        tone="accent" ariaLabel="复读分区" activationMode="manual">
-        <TabsContent value="overview" className="space-y-3">
-          {searching && <Trace />}
-          <StateBlock loading={query.isLoading} error={query.error}>
-            {query.data && <Overview data={query.data} />}
-          </StateBlock>
-          {!query.data && query.isError && <RepeaterIngressMetrics />}
-        </TabsContent>
-        <TabsContent value="config" className="repeater-config">
-          <PluginConfigWorkspace pluginName="repeater" compact shouldBlockNavigation={({ nextLocation }) =>
-            nextLocation.pathname !== "/repeater" || new URLSearchParams(nextLocation.search).get("tab") !== "config"
-          } />
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button asChild size="sm" variant="outline"><Link to="/plugins/repeater">插件与命令权限</Link></Button>
-            <Button asChild size="sm" variant="outline"><Link to="/ai/learning">语义风格与互通组</Link></Button>
-          </div>
-        </TabsContent>
+      <SegTabs className="management-tabs page-viewport" listClassName="self-start" value={active} options={tabs}
+        onValueChange={tab => setParams({ tab })} fullOnNarrow tone="accent" ariaLabel="复读分区" activationMode="manual">
+        <div className="page-viewport__body">
+          <TabsContent value="overview" className="space-y-3">
+            <Card className="repeater-tools">
+              <form className="repeater-tools__search" role="search" aria-label="按消息 ID 查询"
+                onSubmit={event => { event.preventDefault(); search(); }}>
+                <div className="relative min-w-0 flex-1">
+                  <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input type="search" className="pl-9" aria-label="消息 ID" aria-describedby={searchId}
+                    placeholder="输入消息 ID" autoComplete="off" maxLength={20} required pattern="-?[1-9][0-9]*"
+                    value={messageId} onChange={event => { setMessageId(event.target.value.trim()); setSelection(null); }} />
+                </div>
+                <Button type="submit" disabled={!canSearch}>查询</Button>
+              </form>
+              <div className="repeater-tools__actions">
+                <RepeaterPreviewControl />
+                <RefreshIconButton showLabel busy={query.isFetching || Boolean(ingressFetching)} onClick={() => Promise.all([
+                  query.refetch(), queryClient.refetchQueries({ queryKey: INGRESS_DISPATCH_QUERY_KEY, type: "active" }),
+                ])} />
+              </div>
+              <p id={searchId} className="text-xs text-muted-foreground">
+                从<Link className="underline" to="/logs">运行日志</Link>复制消息 ID，保留负号。汇总仅查最近复读；指定 Bot 和群聊可直接查询。
+              </p>
+            </Card>
+            {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }}
+              onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
+            <StateBlock loading={query.isLoading} error={query.error}>
+              {query.data && <Overview key={`${botId}:${groupId}`} data={query.data} recent={visibleRecent} scoped={scoped} />}
+            </StateBlock>
+            {!query.data && query.isError && <RepeaterIngressMetrics />}
+          </TabsContent>
+          <TabsContent value="config" className="repeater-config">
+            <PluginConfigWorkspace pluginName="repeater" compact shouldBlockNavigation={({ nextLocation }) =>
+              nextLocation.pathname !== "/repeater" || new URLSearchParams(nextLocation.search).get("tab") !== "config"
+            } />
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button asChild size="sm" variant="outline"><Link to="/plugins/repeater">插件与命令权限</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/ai/learning">语义风格与互通组</Link></Button>
+            </div>
+          </TabsContent>
+        </div>
       </SegTabs>
     </div>
   );
