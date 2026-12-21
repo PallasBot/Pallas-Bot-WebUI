@@ -13,3 +13,12 @@ it("does not carry the toolbar margin through the file operations group", () => 
   const css = readFileSync(new URL("../pages/fileManager.css", import.meta.url), "utf8");
   expect(css).toMatch(/\.file-manager__operations > \.chrome-tools\s*\{\s*margin-bottom:\s*0;/);
 });
+
+it("does not let the scroll body bleed upward over fixed page controls", () => {
+  const css = readFileSync(new URL("./console/console-hub.css", import.meta.url), "utf8");
+  const body = [...css.matchAll(/\.page-viewport__body\s*\{([^{}]+)\}/g)]
+    .map(match => match[1])
+    .find(rule => rule.includes("overflow: auto;"));
+  expect(body).toMatch(/padding:\s*0\s/);
+  expect(body).toMatch(/margin:\s*0\s/);
+});

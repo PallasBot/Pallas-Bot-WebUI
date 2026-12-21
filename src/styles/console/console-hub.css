@@ -4547,9 +4547,10 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
     gap: var(--console-panel-gap, var(--hub-page-gap, 18px));
     overflow: auto;
     overscroll-behavior-y: contain;
-    /* room for panel shadows, focus outlines and the scrollbar */
-    padding: 8px 10px 10px;
-    margin: -8px calc(-1 * min(20px, var(--layout-gutter, 20px))) -10px -10px;
+    /* Keep the scroll edge below the fixed navigation, including zero-gap chains.
+       Side and bottom space still accommodates shadows, focus outlines and scrollbars. */
+    padding: 0 10px 10px;
+    margin: 0 calc(-1 * min(20px, var(--layout-gutter, 20px))) -10px -10px;
     scrollbar-gutter: stable;
   }
 
