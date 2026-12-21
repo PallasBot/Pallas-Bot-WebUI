@@ -38,3 +38,9 @@ describe("社区投稿子页", () => {
     expect(isNavActive("/community-gallery-other", "/community")).toBe(false);
   });
 });
+
+it("复读和基础配置在接入与社交分组前，仍是独立入口", () => {
+  const group = MAIN_NAV_ITEMS.findIndex(item => item.section === "接入与社交");
+  expect(MAIN_NAV_ITEMS.slice(group - 2, group).map(({ to, section }) => [to, section]))
+    .toEqual([["/repeater", ""], ["/settings", ""]]);
+});

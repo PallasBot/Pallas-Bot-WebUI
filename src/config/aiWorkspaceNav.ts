@@ -1,4 +1,4 @@
-import { Brain, ChartNoAxesCombined, GitBranch, GraduationCap, LayoutDashboard, MessagesSquare, Server, Smile, UsersRound } from "lucide-react";
+import { Brain, ChartNoAxesCombined, GitBranch, GraduationCap, LayoutDashboard, ListTodo, MessagesSquare, Server, Smile, UsersRound } from "lucide-react";
 import type { MainNavItem } from "@/config/mainNav";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 import { aiObservationMeta, aiObservationSectionFromPath } from "@/config/aiObservationSections";
@@ -10,6 +10,7 @@ export const AI_WORKSPACE_ITEMS: MainNavItem[] = [
   { to: "/ai/people", label: "人物", section: "学习与记忆", icon: UsersRound },
   { to: "/ai/sticker-labels", label: "表情标注", section: "学习与记忆", icon: Smile },
   { to: "/ai/overview", label: "运行概览", section: "AI 观测", icon: LayoutDashboard },
+  { to: "/ai/tasks", label: "任务", section: "AI 观测", icon: ListTodo },
   { to: "/ai/statistics", label: "用量统计", section: "AI 观测", icon: ChartNoAxesCombined },
   { to: "/ai/session", label: "会话记录", section: "AI 观测", icon: MessagesSquare },
   { to: "/ai/diagnostics", label: "回复诊断", section: "AI 观测", icon: GitBranch },
@@ -75,7 +76,7 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
     target = "/ai/learning";
   } else {
     const observation = aiObservationSectionFromPath(path);
-    if (observation) target = "/ai/" + (observation === "tasks" || observation === "logs" ? "overview" : observation);
+    if (observation) target = "/ai/" + (observation === "logs" ? "overview" : observation);
   }
   return AI_WORKSPACE_ITEMS.find((item) => item.to === target);
 }

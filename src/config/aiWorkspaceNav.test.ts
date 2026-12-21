@@ -7,7 +7,7 @@ describe("AI workspace sections", () => {
       "基础配置", "学习与记忆", "AI 观测",
     ]);
     expect(AI_WORKSPACE_ITEMS.filter(({ section }) => section === "AI 观测").map(({ label }) => label))
-      .toEqual(["运行概览", "用量统计", "会话记录", "回复诊断"]);
+      .toEqual(["运行概览", "任务", "用量统计", "会话记录", "回复诊断"]);
   });
 
   it.each([
@@ -19,7 +19,7 @@ describe("AI workspace sections", () => {
     ["/ai/config/memory", "", "AI 配置"],
     ["/ai/config/tools", "", "AI 配置"],
     ["/ai/statistics", "", "用量统计"],
-    ["/ai/tasks", "", "运行概览"],
+    ["/ai/tasks", "", "任务"],
     ["/ai/logs", "", "运行概览"],
     ["/ai/governance", "?tab=people", "人物"],
     ["/ai/memory", "?view=people", "人物"],

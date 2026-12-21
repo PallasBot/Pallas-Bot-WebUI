@@ -414,7 +414,7 @@ it("updates document.title to follow the current navigation entry", async () => 
 it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in the drawer and on desktop", async ({ id, label, path }) => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell(path);
-  const linkLabel = id === "session" ? "会话记录" : id === "tasks" || id === "logs" ? "运行概览" : label;
+  const linkLabel = id === "session" ? "会话记录" : id === "logs" ? "运行概览" : label;
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const mobile = within(await screen.findByRole("dialog", { name: "主导航" }));
   const ai = within(mobile.getByRole("navigation", { name: "AI 工作区" }));
@@ -427,6 +427,16 @@ it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in 
   expect(within(screen.getByRole("navigation", { name: "AI 工作区" })).getByRole("link", {
     name: linkLabel,
   }).getAttribute("aria-current")).toBe("page");
+});
+
+it("opens the independent Tasks entry with the current Bot/group scope", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/ai/learning?bot=10001&group=20002&scene=group_chat");
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+  await user.click(drawer.getByRole("link", { name: "任务" }));
+  expect(router.state.location.pathname).toBe("/ai/tasks");
+  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
 });
 
 it("switches AI workspace sections and returns to the normal menu", async () => {
