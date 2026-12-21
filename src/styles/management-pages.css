@@ -106,3 +106,79 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+.repeater-latency__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+  row-gap: 4px;
+  align-items: center;
+}
+
+.repeater-latency__plot,
+.repeater-latency__axis,
+.repeater-latency__bounds {
+  grid-column: 1 / -1;
+}
+
+.repeater-latency__plot {
+  grid-row: 2;
+  position: relative;
+  height: 16px;
+  margin-inline: 5px;
+  border-radius: 6px;
+  background: linear-gradient(to right, transparent 49.7%, var(--surface-divider) 49.7%, var(--surface-divider) 50.3%, transparent 50.3%), var(--foundation-inset-fill, var(--surface-divider));
+}
+
+.repeater-latency__axis {
+  margin-inline: 5px;
+}
+
+.repeater-latency__value {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.repeater-latency__range,
+.repeater-latency__p95 {
+  position: absolute;
+  top: 50%;
+  border-radius: 999px;
+}
+
+.repeater-latency__range {
+  min-width: 1px;
+  height: 4px;
+  transform: translateY(-50%);
+  background: color-mix(in srgb, var(--accent) 50%, var(--surface-divider));
+}
+
+.repeater-latency__p95 {
+  width: 9px;
+  height: 9px;
+  transform: translate(-50%, -50%);
+  background: var(--accent);
+}
+
+@media (min-width: 640px) {
+  .repeater-latency__row {
+    grid-template-columns: minmax(9rem, 1fr) minmax(0, 2fr) 7.75rem;
+    column-gap: 14px;
+  }
+
+  .repeater-latency__plot,
+  .repeater-latency__bounds,
+  .repeater-latency__axis {
+    grid-column: 2;
+  }
+
+  .repeater-latency__plot,
+  .repeater-latency__axis {
+    grid-row: 1;
+  }
+
+  .repeater-latency__value {
+    grid-column: 3;
+  }
+}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -40,7 +40,8 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
   openPage();
   expect(await screen.findByText("52.5%")).toBeTruthy();
   expect(screen.queryByText("0%")).toBeNull();
-  expect(get).toHaveBeenCalledTimes(1);
+  expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics")).toHaveLength(1);
+  expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
   await userEvent.click(screen.getByText(/消息 -33/));
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", { params: { bot_id: "111", group_id: "222", message_id: "-33" } });
@@ -73,4 +74,43 @@ it("选择 Bot 和群后保留负消息 ID，换 Bot 清除群和结果", async 
   await userEvent.click(await screen.findByRole("option", { name: /333/ }));
   expect(screen.getByLabelText("群聊").textContent).not.toContain("测试群");
   expect(screen.queryByText("已入队")).toBeNull();
+});
+
+it("把首段总延迟和阶段 P95 排行分开，并标出主动等待", async () => {
+  get.mockResolvedValue({ counters: {}, timings: {}, lanes: {}, recent: [], latency: {
+    total: { count: 91, p50: 4277, p95: 6340, p99: 7028 },
+    db_find: { count: 84, p50: 16, p95: 268, p99: 375 },
+    typing: { count: 91, p50: 3052, p95: 5036, p99: 5229 },
+    protocol: { count: 91, p50: 242, p95: 545, p99: 765 },
+    scrub: { count: 0, p50: 0, p95: 0, p99: 0 },
+  } });
+  openPage();
+  const recent = await screen.findByRole("heading", { name: /最近复读/ });
+  const region = screen.getByRole("region", { name: "首段延迟排行" });
+  expect(recent.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(region).getByText(/首段总延迟/)).toBeTruthy();
+  const rows = within(within(region).getByRole("list", { name: "按 P95 排序的延迟阶段" })).getAllByRole("listitem");
+  expect(rows).toHaveLength(3);
+  expect(rows[0].textContent).toContain("模拟打字");
+  expect(rows[0].textContent).toContain("主动等待");
+  expect(rows[0].textContent).toContain("P95 5,036 ms");
+  expect(rows[1].textContent).toContain("协议调用");
+  expect(rows[2].textContent).toContain("语料检索");
+});
+
+it("用排序条展示未接话原因，以占用率展示派发通道，同时保留明细", async () => {
+  get.mockResolvedValue({
+    day_key: "2026-12-21", recent: [], latency: {},
+    counters: { reply_skip_recent: 7, bundle_stage_db_miss: 21, reply_skip_text: 2 },
+    timings: { bundle_ms_p50: 10, bundle_ms_p95: 25 },
+    lanes: { chat: { in_use: 1, limit: 4, attempts: 9, wait_ms: 1200, timeouts: 0 } },
+  });
+  openPage();
+  const today = await screen.findByRole("region", { name: "今日统计" });
+  expect(within(today).getByText("未找到语料").compareDocumentPosition(within(today).getByText("近期重复")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(within(today).getByText("25 ms")).toBeTruthy();
+  const lanes = screen.getByRole("region", { name: "派发通道" });
+  expect(within(lanes).getByText("1 / 4")).toBeTruthy();
+  await userEvent.click(within(lanes).getByText("等待与占用明细"));
+  expect(within(lanes).getByText("1.2 s")).toBeTruthy();
 });

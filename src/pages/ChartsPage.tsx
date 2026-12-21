@@ -1,14 +1,14 @@
 import "@/styles/console/charts-route.css";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
-import { Activity, BarChart3, Bot, CircleAlert, LineChart, UsersRound } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Activity, BarChart3, Bot, ChevronRight, CircleAlert, LineChart, UsersRound } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   fetchConsoleDailyStats,
   fetchInstances,
 } from "@/api/fullConsole";
-import { fetchIngressDispatch, fetchIngressDispatchHistory } from "@/api/consoleApi";
+import { fetchIngressDispatchHistory } from "@/api/consoleApi";
 import type { BotConfigPublic, ConsoleDailyStatRow } from "@/api/pallasTypes";
 import ChartsHorizontalRankBars from "@/components/ChartsHorizontalRankBars";
 import ChartsMonthlyCommandChart from "@/components/ChartsMonthlyCommandChart";
@@ -28,6 +28,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useAccountPluginCharts } from "@/hooks/useAccountPluginCharts";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
+import { INGRESS_POLL_MS, useIngressDispatch } from "@/hooks/useIngressDispatch";
 import { cn } from "@/lib/utils";
 import { botAccountFavoriteRank, botSelectDropdownLabel } from "@/utils/botDisplay";
 import {
@@ -48,7 +49,7 @@ import { matcherPluginDisplayName } from "@/utils/pluginDisplayLabel";
 import type { NamedSeriesInput } from "@/utils/namedSeriesTrend";
 import { aggregateDailyChartRows } from "@/utils/chartsAggregation";
 import { querySettled } from "@/utils/querySettled";
-import { ingressCapacityMetrics, ingressPassiveMetrics, ingressSchedulerMetrics, ingressWorkAuxMetrics } from "@/utils/ingressDispatchWorkQueue";
+import { ingressCapacityMetrics, ingressSchedulerMetrics, ingressWorkAuxMetrics } from "@/utils/ingressDispatchWorkQueue";
 import {
   buildIngressHistoryView,
   DEFAULT_INGRESS_HISTORY_WINDOW_SEC,
@@ -63,7 +64,6 @@ const CHART_PANEL_HD =
 const CHART_PANEL_BD = "panel__bd space-y-3 px-4 pb-4 pt-3";
 /** 与区间趋势 Matcher 序列同色，柱图不跟主题走 */
 const PLUGIN_TODAY_BAR_ACCENT = "#7c3aed";
-const INGRESS_POLL_MS = 15_000;
 const ALL_BOTS = "__aggregate__";
 
 function MetricTile({
@@ -114,13 +114,7 @@ export default function ChartsPage() {
 
   const { favorites } = useBotFavorites();
   const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
-  const ingressQ = useQuery({
-    queryKey: ["ingress-dispatch"],
-    queryFn: fetchIngressDispatch,
-    refetchInterval: INGRESS_POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: INGRESS_POLL_MS,
-  });
+  const ingressQ = useIngressDispatch();
   const ingressHistoryQ = useQuery({
     queryKey: ["ingress-dispatch-history", ingressHistoryWindowSec],
     queryFn: () => fetchIngressDispatchHistory(ingressHistoryWindowSec),
@@ -391,11 +385,6 @@ export default function ChartsPage() {
   const ingress = ingressQ.data;
   const workAux = ingressWorkAuxMetrics(ingress?.work_aux);
   const scheduler = ingressSchedulerMetrics(ingress?.conversation_scheduler);
-  const passiveRepeater = ingressPassiveMetrics({
-    active: ingress?.conversation_scheduler?.passive_repeater_active,
-    run_ms_p95: ingress?.conversation_scheduler?.passive_repeater_run_ms_p95,
-    active_oldest_ms: ingress?.conversation_scheduler?.passive_repeater_active_oldest_ms,
-  });
   const capacity = ingressCapacityMetrics(ingress?.lanes, {
     selected: ingress?.matchers_selected,
     completed: ingress?.matchers_run,
@@ -653,6 +642,9 @@ export default function ChartsPage() {
               <div className="flex min-w-0 items-center gap-1.5">
                 <PanelTitleIcon icon={Activity} />
                 <h2 className="panel__title">入站调度</h2>
+                <Link to="/repeater" className="ml-2 inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline">
+                  查看复读运行<ChevronRight className="size-3" aria-hidden />
+                </Link>
               </div>
               <div className="charts-page__ingress-actions console-control-row console-control-row--compact">
                 <Badge variant={ingressStatusVariant} role="status">
@@ -682,8 +674,6 @@ export default function ChartsPage() {
               <MetricTile label="入站分发 P95" value={ingressMetric(ingress?.ingress_duration_ms_p95, " ms")} hint={`背压 ${ingressMetric(ingress?.overload_signals)}`} />
               <MetricTile label="入站全执行 P95" value={ingressMetric(ingress?.ingress_full_ms_p95, " ms")} hint="含消息匹配和处理耗时" />
                <MetricTile label="调度等待 P95" value={ingressMetric(scheduler.waitP95Ms, " ms")} hint={`执行 ${ingressMetric(scheduler.runP95Ms, " ms")} · 背压 ${ingressMetric(scheduler.backpressureWaits)}`} />
-               <MetricTile label="复读准备 P95" value={ingressMetric(ingress?.hotpath?.repeater_prepare_ms_p95, " ms")} hint={`任务 ${ingressMetric(passiveRepeater.runP95Ms, " ms")} · 最老 ${ingressMetric(passiveRepeater.activeOldestMs, " ms")}`} />
-               <MetricTile label="复读任务" value={ingressMetric(passiveRepeater.active)} hint="当前执行中" />
                <MetricTile label="Matcher 完成率" value={completionRate} hint={`完成 ${ingressMetric(capacity.completed)}/${ingressMetric(capacity.selected)} · 忙 ${ingressMetric(capacity.laneBusy)}`} />
               <MetricTile label="对话并发" value={chatLane} hint="执行中 / 上限" />
               <MetricTile label="后台任务" value={ingressMetric(workAux.pending)} hint={`执行中 ${ingressMetric(workAux.leased)} · ${ingressMetric(workAux.consumers)} 路`} />
