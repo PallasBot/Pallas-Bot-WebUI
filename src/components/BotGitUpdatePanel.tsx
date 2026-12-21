@@ -61,7 +61,15 @@ function formatGitDate(raw: string): string {
   return s.length > 16 ? s.slice(0, 16) : s;
 }
 
+export type BotBranchSnapshot = {
+  branch: string;
+  local: string;
+  tip: string;
+  atTip: boolean;
+};
+
 type Props = {
+  onBranchSnapshot?: (snapshot: BotBranchSnapshot | null) => void;
   disabled?: boolean;
   expectedDeploymentMode?: string;
   applyBusy?: boolean;
@@ -85,6 +93,7 @@ type Props = {
 export default function BotGitUpdatePanel({
   disabled = false,
   expectedDeploymentMode,
+  onBranchSnapshot,
   applyBusy = false,
   applyPercent = 0,
   applyHint = "",
@@ -138,6 +147,25 @@ export default function BotGitUpdatePanel({
     retry: 1,
   });
 
+  useEffect(() => {
+    if (!onBranchSnapshot) return;
+    if (!historyEnabled || mode !== "commit") {
+      onBranchSnapshot(null);
+      return;
+    }
+    // Changing only the row limit should not replace the last verified tip with a stale summary.
+    if (!historyQ.isSuccess || historyQ.isFetching || historyQ.isPlaceholderData) return;
+    const history = historyQ.data;
+    const newest = history?.items.find((item) => item.is_latest);
+    if (history?.mode !== "commit" || history.branch !== branch || !newest) {
+      onBranchSnapshot(null);
+      return;
+    }
+    const local = history.head?.short_sha || history.head?.sha || history.items.find((item) => item.is_head)?.short_ref || "";
+    const tip = newest.short_ref || newest.ref;
+    onBranchSnapshot({ branch, local, tip, atTip: Boolean(newest.is_head) });
+  }, [branch, historyEnabled, historyQ.data, historyQ.isSuccess, historyQ.isFetching, historyQ.isPlaceholderData, mode, onBranchSnapshot]);
+
   const branches = [...ALLOWED_TRACK_BRANCHES];
 
   const items = historyQ.data?.items || [];
@@ -145,10 +173,11 @@ export default function BotGitUpdatePanel({
   const collapsed = !expanded && items.length > previewItems.length;
   const visibleItems = collapsed ? previewItems : items;
   const headIndex = useMemo(() => items.findIndex((it) => it.is_head), [items]);
-  const head = statusQ.data?.head || historyQ.data?.head;
+  const head = historyQ.data?.head || statusQ.data?.head;
   const metaParts: string[] = [];
-  // 「本地当前」标在对应历史行上；仅当 HEAD 不在近 N 条里时再提示
-  if (headIndex < 0 && (head?.short_sha || head?.tag)) {
+  // Loading or stale placeholder rows cannot establish the current commit is outside the result.
+  if (historyEnabled && historyQ.isSuccess && !historyQ.isFetching && !historyQ.isPlaceholderData
+    && headIndex < 0 && (head?.short_sha || head?.tag)) {
     metaParts.push(`本地当前 ${head.tag || head.short_sha}（不在近 ${historyLimit} 条内）`);
   }
   if (mode === "commit" && statusQ.data?.upstream_ref) {
@@ -223,7 +252,9 @@ export default function BotGitUpdatePanel({
     const rollback = opts.direction === "rollback";
     const safeTitle = rollback ? "回退 Bot" : "更新 Bot";
     const forceTitle = rollback ? "强制回退 Bot" : "强制更新 Bot";
-    const safeConfirm = rollback ? "回退到此" : opts.restart ? "更新并重启" : "更新";
+    const safeConfirm = rollback ? "回退到此"
+      : releaseOnly ? (opts.restart ? "覆盖并重启" : "覆盖更新")
+      : opts.restart ? "更新并重启" : "更新";
     const forceConfirm = rollback ? "强制回退" : "强制更新";
     if (
       !(await confirm({
@@ -356,7 +387,9 @@ export default function BotGitUpdatePanel({
               }
             >
               <ArrowUpToLine className={cn(BTN_ICO, "group-hover:-translate-y-0.5")} aria-hidden />
-              {statusQ.data?.restart_available ? "更新并重启" : "更新到最新"}
+              {releaseOnly
+                ? statusQ.data?.restart_available ? "覆盖并重启" : "覆盖到最新"
+                : statusQ.data?.restart_available ? "更新并重启" : "更新到最新"}
             </Button>
             {supportsForce && showForce ? (
               <Button
@@ -422,7 +455,7 @@ export default function BotGitUpdatePanel({
             ) : (
               visibleItems.map((item) => {
                 const rollback = headIndex >= 0 ? items.indexOf(item) > headIndex : !item.is_latest;
-                const safeLabel = rollback ? "回退到此" : "更新到此";
+                const safeLabel = rollback ? "回退到此" : releaseOnly ? "覆盖到此" : "更新到此";
                 const forceLabel = rollback ? "强制回退" : "强制更新";
                 return (
                   <tr key={`${item.kind}:${item.ref}`} className={cn(item.is_head && "bot-git-panel__row--head")}>

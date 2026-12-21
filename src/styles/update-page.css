@@ -1094,27 +1094,6 @@
   background: color-mix(in srgb, var(--bg-muted) 55%, transparent);
 }
 
-.update-page__docker-hint {
-  margin: 0;
-  padding: 0;
-  border: none;
-  background: transparent;
-}
-
-.update-page__docker-steps {
-  margin: 0 0 8px;
-  padding-left: 1.25rem;
-}
-
-.update-page__docker-steps li {
-  margin-bottom: 4px;
-}
-
-.update-page__docker-foot {
-  margin: 0 !important;
-  font-size: 12px;
-}
-
 .update-page__apply {
   margin-top: 14px;
 }
@@ -1434,26 +1413,111 @@
   .update-page__auto-settings .update-page__auto-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
+.update-page__release-summary--triple {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.update-page__release-summary--triple :is(.update-page__release-stat-label, .update-page__release-stat-value, .update-page__release-stat-sub) {
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.update-page__version-value-trigger {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: start;
+  cursor: pointer;
+}
+
+.update-page__version-value-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.update-page__version-label-short {
+  display: none;
+}
+
+.update-page__version-popover {
+  max-width: calc(100vw - 24px);
+  overflow-wrap: anywhere;
+}
+
+.update-page__docker-hint,
+.update-page__docker-auto,
+.update-page__docker-overlay {
+  min-width: 0;
+  margin-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control, 8px);
+}
+
+.update-page__docker-hint,
+.update-page__docker-auto {
+  padding: 14px;
+}
+
 .update-page__docker-hint {
   display: grid;
-  gap: 8px;
-  min-width: 0;
-  border-top: 1px solid var(--border);
-  padding-top: 12px;
+  gap: 12px;
+  scroll-margin-top: 12px;
+}
+
+.update-page__docker-heading,
+.update-page__docker-auto {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+}
+
+.update-page__docker-heading .update-page__release-section-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.update-page__docker-heading p,
+.update-page__docker-auto p,
+.update-page__docker-script-panel > p {
+  margin: 4px 0 0;
+}
+
+.update-page__docker-script-panel {
+  padding-top: 8px;
+}
+
+.update-page__docker-command-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 12px;
 }
 
 .update-page__docker-command {
   display: grid;
   gap: 4px;
   min-width: 0;
-  margin: 8px 0;
 }
+
+.update-page__docker-command-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
 .update-page__docker-command-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 6px;
 }
+
 .update-page__docker-command-row code {
   display: block;
   min-width: 0;
@@ -1464,18 +1528,55 @@
   background: var(--bg-muted);
   font-size: .75rem;
 }
-.update-page__docker-manual {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control, 8px);
-  padding: 4px 8px;
+
+.update-page__docker-notes {
+  display: grid;
+  gap: 4px;
+  border-top: 1px solid var(--border);
+  padding-top: 9px;
+  font-size: 12px;
 }
 
-/* Standalone platform tabs fill the available track on narrow screens. */
+.update-page__docker-notes p {
+  margin: 0;
+}
+
+.update-page__docker-manual {
+  margin-top: 0;
+}
+
+.update-page__docker-overlay {
+  padding: 4px 12px;
+}
+
+.update-page__docker-overlay[open] {
+  padding-bottom: 12px;
+}
+
+@media (max-width: 767px) {
+  .update-page__docker-command-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 560px) {
+  .update-page__release-summary--triple > div {
+    padding: 8px;
+  }
+
+  .update-page__version-label-full {
+    display: none;
+  }
+
+  .update-page__version-label-short {
+    display: inline;
+  }
+
   .update-page__docker-platform-tabs {
     display: flex;
     width: 100%;
   }
+
   .update-page__docker-platform-tabs > .ui-tab-trigger {
     flex: 1 1 0;
     min-width: 0;

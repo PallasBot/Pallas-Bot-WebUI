@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { useEffect } from "react";
+import type { BotBranchSnapshot } from "@/components/BotGitUpdatePanel";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
@@ -53,6 +55,7 @@ const api = vi.hoisted(() => ({
   check: vi.fn(),
   open: vi.fn(),
   toast: vi.fn(),
+  branchSnapshot: null as BotBranchSnapshot | null,
 }));
 
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
@@ -74,7 +77,12 @@ vi.mock("@/hooks/useConsoleConfirm", () => ({
   useConsoleConfirm: () => ({ confirm: vi.fn(), confirmDialog: null }),
 }));
 vi.mock("@/hooks/useBotFavorites", () => ({ useBotFavorites: () => ({ favorites: new Set<number>() }) }));
-vi.mock("@/components/BotGitUpdatePanel", () => ({ default: () => null }));
+vi.mock("@/components/BotGitUpdatePanel", () => ({
+  default: ({ onBranchSnapshot }: { onBranchSnapshot?: (data: BotBranchSnapshot | null) => void }) => {
+    useEffect(() => onBranchSnapshot?.(api.branchSnapshot), [onBranchSnapshot]);
+    return null;
+  },
+}));
 vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
 
 class StubEventSource {
@@ -90,6 +98,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   api.active.mockResolvedValue(null);
+  api.branchSnapshot = null;
   api.check.mockResolvedValue({ webui: {}, bot: {}, plugins: [] });
 });
 
@@ -206,4 +215,82 @@ it("shows a prior check immediately, then checks fresh on demand and preserves a
   expect((await screen.findByText(/刷新失败，显示上次成功检查/)).textContent).toContain("网络不可用");
   expect(screen.getByText("v1.0.2")).toBeTruthy();
   expect(api.check).toHaveBeenLastCalledWith("fresh");
+});
+
+it("puts the Docker host guide above the opt-in overlay and links it from automatic updates", async () => {
+  api.check.mockResolvedValue({
+    webui: {},
+    bot: {
+      deployment_mode: "docker", current_tag: "v4.7.0", runtime_version: "v4.7.0",
+      image_version: "v4.6.0", latest_tag: "v4.8.0", has_update: true,
+    },
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(["health"], { pallas_bot: "4.6.1" });
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/update"]}><UpdatePage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const guide = await screen.findByRole("region", { name: "宿主机镜像更新" });
+  const bot = within(container.querySelector<HTMLElement>("#console-update-bot")!);
+  const overlay = bot.getByText("容器内覆盖更新").closest("details")!;
+  expect(overlay.open).toBe(false);
+  expect(guide.compareDocumentPosition(overlay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(bot.getByText("4.6.1")).toBeTruthy();
+  expect(bot.getByText("容器内已安装 v4.7.0")).toBeTruthy();
+  expect(bot.getByText("v4.6.0")).toBeTruthy();
+
+  fireEvent.mouseDown(screen.getByRole("tab", { name: "自动更新" }), { button: 0, ctrlKey: false });
+  expect(await screen.findByText("宿主机镜像定时更新")).toBeTruthy();
+  expect(screen.getByText("Bot 本体（容器内覆盖）")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "查看宿主机命令" }));
+  expect(await screen.findByRole("region", { name: "宿主机镜像更新" })).toBe(document.activeElement);
+});
+
+it("distinguishes boot version, local checkout and remote tip and makes a long version readable", async () => {
+  api.check.mockResolvedValue({
+    webui: {},
+    bot: { deployment_mode: "dev_clone", update_track: "branch", current_tag: "", current_commit: "", latest_commit: "abcdef0890123456", has_update: true },
+  });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  queryClient.setQueryData(["health"], { pallas_bot: "v4.7.0-5-g1122334" });
+  queryClient.setQueryData(["bot-git-status"], { head: { short_sha: "7654321" } });
+  const { container } = render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter initialEntries={["/update"]}><UpdatePage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("本地当前提交");
+  const stats = within(container.querySelector<HTMLElement>("#console-update-bot .update-page__release-summary")!);
+  expect(stats.getAllByRole("definition").map((cell) => cell.textContent)).toEqual([
+    "v4.7.0-5-g1122334", "7654321", "abcdef0",
+  ]);
+  fireEvent.click(stats.getByRole("button", { name: "查看完整Bot 启动版本" }));
+  const details = await screen.findByRole("dialog", { name: "Bot 启动版本" });
+  expect(within(details).getByText("v4.7.0-5-g1122334")).toBeTruthy();
+});
+
+it("uses the latest row of the same branch instead of a cached older remote tip", async () => {
+  api.branchSnapshot = { branch: "dev", local: "12ef10d", tip: "12ef10d", atTip: true };
+  api.check.mockResolvedValue({
+    webui: {},
+    bot: {
+      deployment_mode: "dev_clone", update_track: "branch", update_branch: "dev",
+      current_commit: "eb871c4", latest_commit: "eb871c4", has_update: false,
+    },
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["health"], { pallas_bot: "v4.7.0-2-g12ef10d" });
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/update"]}><UpdatePage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("分支已同步");
+  const stats = within(container.querySelector<HTMLElement>("#console-update-bot .update-page__release-summary")!);
+  expect(stats.getAllByRole("definition").map((cell) => cell.textContent)).toEqual([
+    "v4.7.0-2-g12ef10d", "12ef10d", "12ef10d",
+  ]);
+  expect(stats.queryByText("eb871c4")).toBeNull();
 });

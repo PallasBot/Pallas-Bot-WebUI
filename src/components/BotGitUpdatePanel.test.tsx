@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BotGitUpdatePanel from "./BotGitUpdatePanel";
@@ -7,6 +7,7 @@ import DockerImageUpdateGuide from "./DockerImageUpdateGuide";
 
 const mocks = vi.hoisted(() => ({
   status: vi.fn(),
+  historyLimit: 10,
   history: vi.fn(),
   config: vi.fn(),
   copy: vi.fn(async () => true),
@@ -19,13 +20,14 @@ vi.mock("@/api/fullConsole", async (original) => ({
   putPluginConfig: mocks.config,
 }));
 vi.mock("@/hooks/useConsolePrefs", () => ({
-  useConsolePrefs: () => ({ botGitHistoryLimit: 10, setBotGitHistoryLimit: vi.fn() }),
+  useConsolePrefs: () => ({ botGitHistoryLimit: mocks.historyLimit, setBotGitHistoryLimit: vi.fn() }),
 }));
 vi.mock("@/utils/clipboard", () => ({ copyTextToClipboard: mocks.copy }));
 vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: mocks.toast }));
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.historyLimit = 10;
   mocks.status.mockResolvedValue({
     deployment_mode: "docker", git_available: false, update_track: "branch", restart_available: true, container_overlay_update: false,
   });
@@ -52,7 +54,7 @@ it("uses release-only history and safe in-container update", async () => {
   expect(mocks.history).toHaveBeenCalledWith({ mode: "release", branch: "", limit: 10 });
   expect(screen.queryByText("分支提交")).toBeNull();
   expect(screen.queryByText("显示强制操作")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "更新并重启" }));
+  fireEvent.click(screen.getByRole("button", { name: "覆盖并重启" }));
   await waitFor(() => expect(apply).toHaveBeenCalledWith({
     mode: "release", branch: "", ref: "", strategy: "safe", restart: true,
   }));
@@ -76,10 +78,10 @@ it("blocks actions if deployment status differs", async () => {
 });
 it("copies Linux commands and switches to Windows commands", async () => {
   render(<DockerImageUpdateGuide />);
-  fireEvent.click(screen.getByRole("button", { name: "复制立即更新" }));
+  fireEvent.click(screen.getByRole("button", { name: "复制立即更新命令" }));
   await waitFor(() => expect(mocks.copy).toHaveBeenCalledWith("bash update.sh"));
   fireEvent.mouseDown(screen.getByRole("tab", { name: "Windows" }), { button: 0, ctrlKey: false });
-  const windows = await screen.findByRole("button", { name: "复制PowerShell 安装定时更新（默认每天 04:00）" });
+  const windows = await screen.findByRole("button", { name: "复制启用定时更新（默认每天 04:00）命令" });
   fireEvent.click(windows);
   await waitFor(() => expect(mocks.copy).toHaveBeenCalledWith(".\\update.ps1 -InstallAuto"));
 });
@@ -95,4 +97,32 @@ it("preserves source deployment controls and force operations", async () => {
   expect(historyLimit.textContent).toContain("近 10 条");
   expect(historyLimit.classList.contains("min-w-[8rem]")).toBe(true);
   expect(historyLimit.classList.contains("shrink-0")).toBe(true);
+});
+
+it("waits for the new history before saying that the current commit is outside the limit", async () => {
+  const head = { tag: "v4.4.9", short_sha: "12ef10d" };
+  mocks.status.mockResolvedValue({
+    deployment_mode: "docker", git_available: false, update_track: "release", head,
+  });
+  const entries = [
+    { kind: "release", ref: "v4.5.0", short_ref: "v4.5.0", is_latest: true },
+    { kind: "release", ref: "v4.4.9", short_ref: "v4.4.9", is_head: true },
+  ];
+  let finish!: (payload: unknown) => void;
+  mocks.history.mockImplementation(({ limit }) => limit === 50
+    ? new Promise(resolve => { finish = resolve; })
+    : Promise.resolve({ mode: "release", items: entries, head }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const draw = () => <QueryClientProvider client={client}>
+    <BotGitUpdatePanel expectedDeploymentMode="docker" onApply={vi.fn()} confirm={vi.fn()} />
+  </QueryClientProvider>;
+  const view = render(draw());
+  await screen.findByText("v4.4.9");
+  mocks.historyLimit = 50;
+  view.rerender(draw());
+  await screen.findByText(/加载历史/);
+  expect(screen.queryByText(/不在近 50 条内/)).toBeNull();
+
+  await act(async () => finish({ mode: "release", items: entries.slice(0, 1), head }));
+  expect(await screen.findByText(/不在近 50 条内/)).toBeTruthy();
 });

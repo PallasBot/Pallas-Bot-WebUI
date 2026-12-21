@@ -18,8 +18,11 @@ import {
   type UpdateChangelogTarget,
   type WebuiAutoUpdateStatusData,
 } from "@/api/fullConsole";
-import BotGitUpdatePanel from "@/components/BotGitUpdatePanel";
-import DockerImageUpdateGuide from "@/components/DockerImageUpdateGuide";
+import BotGitUpdatePanel, { type BotBranchSnapshot } from "@/components/BotGitUpdatePanel";
+import DockerImageUpdateGuide, { DOCKER_IMAGE_GUIDE_ID } from "@/components/DockerImageUpdateGuide";
+import type { BotGitStatusData } from "@/api/pallasTypes";
+import type { HealthResponse } from "@/api/health";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import PluginVersionPanel from "@/components/PluginVersionPanel";
 import WebuiVersionDialog from "@/components/WebuiVersionDialog";
 import DiagnosticLogLink from "@/components/DiagnosticLogLink";
@@ -32,7 +35,7 @@ import {
   InstallJobStreamInterruptedError,
 } from "@/utils/installJobStream";
 import { getActiveJob } from "@/utils/activeJobSession";
-import { pallasBotVersionLabel, updateCheckCurrentTagLabel } from "@/utils/versionDisplay";
+import { botStartupVersion, pallasBotVersionLabel, updateCheckCurrentTagLabel } from "@/utils/versionDisplay";
 import { isWebuiDevTag } from "@/utils/webuiDevTag";
 import { aiRuntimeUpdateOverview, releaseCheckState, type ReleaseCheckState } from "@/utils/updateOverview";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
@@ -312,22 +315,59 @@ const RELEASE_STATES = {
   unknown: { label: "未确认", tone: "secondary" },
 } as const;
 
-function ReleaseStatus({ state }: { state: ReleaseCheckState }) {
+function ReleaseStatus({ state, labelOverride }: { state: ReleaseCheckState; labelOverride?: string }) {
   const { label, tone } = RELEASE_STATES[state];
-  return <Badge className={UPDATE_STATUS_PILL} variant={tone}>{label}</Badge>;
+  return <Badge className={UPDATE_STATUS_PILL} variant={tone}>{labelOverride ?? label}</Badge>;
 }
 
-function VersionPair({ current, latest, latestLabel = "最新版本" }: { current: string; latest: string; latestLabel?: string }) {
+function VersionPair({
+  current, latest, currentLabel = "当前版本", latestLabel = "最新版本",
+}: { current: string; latest: string; currentLabel?: string; latestLabel?: string }) {
   return (
     <dl className="update-page__release-summary">
       <div className="update-page__release-stat">
-        <dt className="update-page__release-stat-label">当前版本</dt>
+        <dt className="update-page__release-stat-label">{currentLabel}</dt>
         <dd className="update-page__release-stat-value">{current}</dd>
       </div>
       <div className="update-page__release-stat">
         <dt className="update-page__release-stat-label">{latestLabel}</dt>
         <dd className="update-page__release-stat-value">{latest}</dd>
       </div>
+    </dl>
+  );
+}
+
+function VersionSummary({ items }: { items: ReadonlyArray<{
+  label: string; shortLabel: string; value?: string | null; note?: string;
+}> }) {
+  return (
+    <dl className="update-page__release-summary update-page__release-summary--triple">
+      {items.map(({ label, shortLabel, value, note }) => {
+        const shown = value?.trim() || "未取得";
+        return (
+          <div className="update-page__release-stat" key={label}>
+            <dt className="update-page__release-stat-label" title={label} aria-label={label}>
+              <span className="update-page__version-label-full">{label}</span>
+              <span className="update-page__version-label-short" aria-hidden="true">{shortLabel}</span>
+            </dt>
+            <dd className="update-page__release-stat-value" title={shown}>
+              {shown.length > 10 || note ? (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button type="button" className="update-page__version-value-trigger" aria-label={`查看完整${label}`}>{shown}</button>
+                  </PopoverTrigger>
+                  <PopoverContent className="update-page__version-popover" aria-label={label}>
+                    <p className="muted text-xs">{label}</p>
+                    <p className="mt-1 font-medium">{shown}</p>
+                    {note ? <p className="mt-1 muted text-xs">{note}</p> : null}
+                  </PopoverContent>
+                </Popover>
+              ) : shown}
+            </dd>
+            {note ? <dd className="update-page__release-stat-sub muted" title={note}>{note}</dd> : null}
+          </div>
+        );
+      })}
     </dl>
   );
 }
@@ -344,6 +384,17 @@ export default function UpdatePage() {
     const raw = new URLSearchParams(location.search).get("tab");
     return raw === "plugins" || raw === "auto" ? raw : "system";
   });
+  const [focusDockerGuide, setFocusDockerGuide] = useState(false);
+  const [dockerOverlayOpen, setDockerOverlayOpen] = useState(false);
+  const [branchSnapshot, setBranchSnapshot] = useState<BotBranchSnapshot | null>(null);
+  useEffect(() => {
+    if (pageTab !== "system" || !focusDockerGuide) return;
+    const guide = document.getElementById(DOCKER_IMAGE_GUIDE_ID);
+    guide?.focus({ preventScroll: true });
+    guide?.scrollIntoView?.({ block: "start", behavior: "instant" });
+    setFocusDockerGuide(false);
+  }, [pageTab, focusDockerGuide]);
+
   const [pluginRefreshHost, setPluginRefreshHost] = useState<HTMLDivElement | null>(null);
   const [webuiVersionOpen, setWebuiVersionOpen] = useState(false);
   const [applyKind, setApplyKind] = useState<ApplyKind | null>(null);
@@ -436,12 +487,6 @@ export default function UpdatePage() {
   const webCallout = web?.has_update ? "更新完成后页面会自动刷新，不需要重启 Bot" : null;
   const botCallout = useMemo((): { kind: "warn" | "info"; text: string } | null => {
     if (!bot) return null;
-    if (bot.deployment_mode === "docker") {
-      return {
-        kind: "warn",
-        text: "控制台更新只覆盖当前容器，docker compose restart 后仍保留；重建容器会恢复为镜像版本",
-      };
-    }
     if (bot.deployment_mode === "release_tag_dirty") {
       return {
         kind: "warn",
@@ -455,10 +500,6 @@ export default function UpdatePage() {
     if (!bot) return [] as string[];
     const parts: string[] = [botDeployLabel(bot.deployment_mode)];
     if (bot.git_available && bot.current_branch) parts.push(`分支 ${bot.current_branch}`);
-    if (bot.deployment_mode === "docker") {
-      if (bot.runtime_version) parts.push(`运行版 ${bot.runtime_version}`);
-      if (bot.image_version) parts.push(`镜像版 ${bot.image_version}`);
-    }
     if (bot.dirty && (bot.dirty_file_count ?? 0) > 0) parts.push(`改动 ${bot.dirty_file_count} 项`);
     return parts;
   }, [bot]);
@@ -467,15 +508,30 @@ export default function UpdatePage() {
   const checkingSummary = q.isFetching && (!q.data || Boolean(q.data.refresh_pending));
   const isDocker = bot?.deployment_mode === "docker";
   const botTrack = !isDocker && (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
+  // Observe data already fetched by AppShell and the version list.
+  const health = useQuery<HealthResponse>({ queryKey: ["health"], enabled: false });
+  const localGit = useQuery<BotGitStatusData>({ queryKey: ["bot-git-status"], enabled: false });
+  const bootVersion = botStartupVersion(health.data);
+  const selectedBranch = bot?.update_branch?.trim() || bot?.upstream_ref?.replace(/^origin\//, "") || bot?.current_branch;
+  const branchHistory = botTrack === "branch" && branchSnapshot?.branch === selectedBranch ? branchSnapshot : null;
+  const localCommit = [branchHistory?.local, localGit.data?.head?.short_sha, localGit.data?.head?.sha, bot?.current_commit]
+    .map((commit) => commit?.trim())
+    .find((commit) => /^[0-9a-f]{7,40}$/i.test(commit ?? ""))?.slice(0, 7);
+  const branchTip = (branchHistory?.tip || bot?.latest_commit)?.slice(0, 7);
+  const branchResult = branchHistory?.atTip
+    ? { ...bot, has_update: false }
+    : branchHistory && branchTip !== bot?.latest_commit?.slice(0, 7)
+      ? { ...bot, has_update: undefined }
+      : bot;
   const webDevInstalled = isWebuiDevTag(web?.current_tag);
   const webState = webDevInstalled && !web?.error && !q.isError ? "development" : releaseCheckState(web, { checking: checkingSummary, failed: q.isError });
-  const botState = releaseCheckState(bot, { checking: checkingSummary, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? bot?.latest_commit : undefined, currentRef: botTrack === "branch" ? bot?.current_commit : undefined });
+  const botState = releaseCheckState(branchResult, { checking: checkingSummary, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? branchTip : undefined, currentRef: botTrack === "branch" ? localCommit : undefined });
   const runtimeFailed = aiInstallQ.isError || Boolean(aiInstallQ.data?.update_check_error);
   const runtimeState: ReleaseCheckState = runtimeFailed ? "failed" : aiInstallQ.isFetching ? "checking"
     : aiRuntime.state === "update_available" ? "available"
     : aiRuntime.state === "current" ? "current" : "unknown";
   const states = [webState, botState, runtimeState];
-  const updates = ["WebUI", "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
+  const updates = ["WebUI", isDocker ? "Bot 正式版" : "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
   const incomplete = states.includes("failed") || webState === "unknown" || botState === "unknown"
     || (runtimeState === "unknown" && aiRuntime.state !== "external");
   const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
@@ -1325,9 +1381,11 @@ export default function UpdatePage() {
               <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
                 <PanelTitleIcon icon={Bot} />
                 {isDocker ? "Bot 本体 · Docker" : "Bot 本体"}
-                  <ReleaseStatus state={botState} />
+                <ReleaseStatus state={botState} labelOverride={isDocker
+                  ? botState === "available" ? "GitHub 有新正式版" : botState === "current" ? "容器内已安装最新正式版" : undefined
+                  : botTrack === "branch" && botState === "current" ? "分支已同步" : undefined} />
               </CardTitle>
-              {botMetaParts.length ? (
+              {!isDocker && botMetaParts.length ? (
                 <p className="update-page__panel-hd-meta muted">{botMetaParts.join(" · ")}</p>
               ) : null}
             </div>
@@ -1344,19 +1402,65 @@ export default function UpdatePage() {
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
-            <VersionPair current={botCurrentDisplay}
-              latest={botTrack === "branch" ? bot?.latest_commit?.slice(0, 7) || "未取得" : bot?.latest_tag || "未取得"}
-              latestLabel={botTrack === "branch" ? "分支最新提交" : "最新正式版"} />
-            {isDocker ? <h3 className="update-page__release-section-title">容器内覆盖更新</h3> : null}
-            <BotGitUpdatePanel
-              expectedDeploymentMode={bot?.deployment_mode}
-              disabled={busy && applyKind !== "bot"}
-              applyBusy={applyKind === "bot"}
-              applyPercent={applyPercent}
-              applyHint={applyHint}
-              confirm={confirm}
-              onApply={applyBotGit}
-            />
+            {isDocker ? (
+              <VersionSummary items={[
+                {
+                  label: "Bot 启动版本", shortLabel: "启动版本", value: bootVersion,
+                  note: bot?.runtime_version && bootVersion?.replace(/^v/i, "") !== bot.runtime_version.replace(/^v/i, "")
+                    ? `容器内已安装 ${bot.runtime_version}` : undefined,
+                },
+                { label: "当前容器镜像", shortLabel: "当前镜像", value: bot?.image_version },
+                { label: "GitHub 最新正式版", shortLabel: "最新正式版", value: bot?.latest_tag },
+              ]} />
+            ) : botTrack === "branch" ? (
+              <VersionSummary items={[
+                { label: "Bot 启动版本", shortLabel: "启动版本", value: bootVersion },
+                { label: "本地当前提交", shortLabel: "本地提交", value: localCommit },
+                { label: "分支最新提交", shortLabel: "分支最新", value: branchTip },
+              ]} />
+            ) : (
+              <VersionPair
+                current={botCurrentDisplay !== "—" ? botCurrentDisplay : bootVersion || localCommit || "未取得"}
+                currentLabel={botCurrentDisplay !== "—" ? "当前版本" : bootVersion ? "Bot 启动版本" : localCommit ? "本地当前提交" : "当前版本"}
+                latest={bot?.latest_tag || "未取得"}
+                latestLabel="最新正式版"
+              />
+            )}
+
+            {isDocker ? <DockerImageUpdateGuide /> : null}
+
+            {isDocker ? (
+              <details
+                className="update-page__docker-overlay"
+                open={dockerOverlayOpen}
+                onToggle={(ev) => setDockerOverlayOpen(ev.currentTarget.open)}
+              >
+                <UpdateFoldSummary>容器内覆盖更新</UpdateFoldSummary>
+                <p className="muted">不更新镜像；普通重启保留覆盖，重建容器恢复为镜像版本</p>
+                {dockerOverlayOpen ? (
+                  <BotGitUpdatePanel
+                    expectedDeploymentMode={bot?.deployment_mode}
+                    disabled={busy && applyKind !== "bot"}
+                    applyBusy={applyKind === "bot"}
+                    applyPercent={applyPercent}
+                    applyHint={applyHint}
+                    confirm={confirm}
+                    onApply={applyBotGit}
+                  />
+                ) : null}
+              </details>
+            ) : (
+              <BotGitUpdatePanel
+                onBranchSnapshot={setBranchSnapshot}
+                expectedDeploymentMode={bot?.deployment_mode}
+                disabled={busy && applyKind !== "bot"}
+                applyBusy={applyKind === "bot"}
+                applyPercent={applyPercent}
+                applyHint={applyHint}
+                confirm={confirm}
+                onApply={applyBotGit}
+              />
+            )}
 
             {bot?.error ? (
               <p className="alert alert--err update-page__release-inline-alert">
@@ -1373,8 +1477,6 @@ export default function UpdatePage() {
                 {botCallout.text}
               </div>
             ) : null}
-
-            {isDocker ? <DockerImageUpdateGuide /> : null}
 
             <details className="update-page__release-fold update-page__release-notes">
               <UpdateFoldSummary>{botReleaseNotesSummary}</UpdateFoldSummary>
@@ -1453,11 +1555,23 @@ export default function UpdatePage() {
               <PanelTitleIcon icon={Timer} />
               自动更新
               {autoReady && <span className="text-xs font-normal text-muted-foreground">
-                {autoTargets.length ? `已开启：${autoTargets.join("、")}` : "全部关闭"}
+                {isDocker ? "控制台任务 · " : ""}{autoTargets.length ? `已开启：${autoTargets.join("、")}` : "全部关闭"}
               </span>}
             </CardTitle>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
+            {isDocker ? (
+              <section className="update-page__docker-auto" aria-labelledby="update-docker-auto-title">
+                <div className="min-w-0">
+                  <h3 id="update-docker-auto-title" className="update-page__release-section-title">宿主机镜像定时更新</h3>
+                  <p className="muted">由宿主机脚本开启，无需挂载 Docker socket；控制台无法读取宿主机任务状态</p>
+                </div>
+                <Button type="button" variant="outline" size="sm" onClick={() => {
+                  setFocusDockerGuide(true);
+                  setPageTab("system");
+                }}>查看宿主机命令</Button>
+              </section>
+            ) : null}
             <div className="update-page__auto" id="console-update-webui-auto">
               {!autoReady ? <p className="muted" role="status">{autoQ.isError ? "无法读取自动更新设置；重新加载后再修改" : "正在读取自动更新设置…"}</p> : null}
               <div className="update-page__auto-settings">
@@ -1480,10 +1594,10 @@ export default function UpdatePage() {
                 </div>
                 <div className="update-page__auto-row">
                   <div className="update-page__auto-copy min-w-0">
-                    <div className="update-page__auto-title">Bot 本体</div>
+                    <div className="update-page__auto-title">{isDocker ? "Bot 本体（容器内覆盖）" : "Bot 本体"}</div>
                     <p className="update-page__auto-desc muted">
                       {isDocker
-                        ? "仅容器内覆盖更新；镜像定时更新由宿主机脚本负责"
+                        ? "自动应用正式版，不更新镜像；重建容器后恢复镜像版本"
                         : botTrack === "branch"
                         ? "分支更新：可拉取所选分支并重启 Bot"
                         : "正式版更新：仅无本地改动的正式版安装可自动更新并重启"}

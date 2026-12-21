@@ -38,6 +38,8 @@ import { shortenWebuiDevTag } from "@/utils/webuiDevTag";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { Button } from "@/components/ui/button";
 import { dashboardVersionDisplay } from "@/utils/dashboardVersionDisplay";
+import { botStartupVersion } from "@/utils/versionDisplay";
+import type { HealthResponse } from "@/api/health";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { readSavedHomeAccount, writeSavedHomeAccount } from "@/utils/chartsPageHelpers";
@@ -374,6 +376,7 @@ export default function HomePage() {
   }, [accountPickerOpen]);
 
   const health = overviewQ.data?.health;
+  const currentHealth = useQuery<HealthResponse>({ queryKey: ["health"], enabled: false });
   const system = systemQ.data ?? overviewQ.data?.system;
   const bots = overviewQ.data?.bots ?? [];
   const plugins = overviewQ.data?.plugins ?? [];
@@ -716,11 +719,15 @@ export default function HomePage() {
 
   const gpuDevices = runtime?.gpu?.available ? runtime.gpu.devices ?? [] : [];
 
-  const botVersion = dashboardVersionDisplay(botUpdate?.current_tag?.trim() || health?.pallas_bot, {
-    commit: botUpdate?.current_commit,
-    development: botUpdate?.development_build,
-    dirty: botUpdate?.dirty,
-  });
+  const runningBotVersion = botStartupVersion(currentHealth.data) ?? botStartupVersion(health);
+  const knownCheckoutVersion = botUpdate?.current_tag?.trim() || botUpdate?.current_commit?.slice(0, 7);
+  const botVersion = runningBotVersion
+    ? dashboardVersionDisplay(runningBotVersion)
+    : dashboardVersionDisplay(knownCheckoutVersion, {
+      commit: botUpdate?.current_commit,
+      development: botUpdate?.development_build,
+      dirty: botUpdate?.dirty,
+    });
   const autoUpdateDetails = pendingAutoUpdateItems(autoUpdateQ.data?.pending_notice)
     .map(item => pendingAutoUpdateLabel(item)).filter(Boolean).join("；");
   const bothUpdates = Boolean(botUpdate?.has_update && webUpdate?.has_update);
@@ -1359,8 +1366,8 @@ export default function HomePage() {
                           <DashboardVersionValue label="Pallas-Bot" value={botVersion.raw}
                             display={botVersion.version}
                             suffix={[botVersion.hash, botVersion.dirty ? "修改" : botVersion.development ? "开发" : ""].filter(Boolean).join(" · ")}
-                            detail={botVersion.dirty ? "工作区有修改" : botVersion.development ? "开发构建" : undefined}
-                            commit={botUpdate?.current_commit}
+                            detail={runningBotVersion ? (botVersion.dirty ? "启动时工作区有修改" : "Bot 启动时上报") : knownCheckoutVersion ? "未取得启动版本，显示本地工作区" : undefined}
+                            commit={runningBotVersion ? undefined : botUpdate?.current_commit}
                           />
                         )}
                       </dd>
@@ -1391,9 +1398,9 @@ export default function HomePage() {
                     <>
                       {([
                         ["镜像版本", dockerImageVersion],
-                        ["运行版本", dockerRuntimeVersion],
+                        ["容器内已安装", dockerRuntimeVersion],
                       ] as const).map(([label, value]) => {
-                        const formatted = label === "运行版本" ? dashboardVersionDisplay(value) : null;
+                        const formatted = label === "容器内已安装" ? dashboardVersionDisplay(value) : null;
                         return (
                           <div key={label} className="home-ver-dl__row">
                             <dt>{label}</dt>

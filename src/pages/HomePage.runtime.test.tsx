@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({
   runtime: vi.fn(),
   overview: vi.fn(),
   system: vi.fn(),
+  update: vi.fn(async () => ({})),
 }));
 vi.mock("@/api/fullConsole", () => ({
   fetchSystemRuntime: api.runtime,
@@ -21,7 +22,7 @@ vi.mock("@/api/fullConsole", () => ({
   fetchMessageStats: vi.fn(async () => null),
   fetchPluginRunStats: vi.fn(),
   fetchRequestOverview: vi.fn(),
-  fetchUpdateCheckAll: vi.fn(async () => ({})),
+  fetchUpdateCheckAll: api.update,
   fetchWebuiAutoUpdateStatus: vi.fn(async () => ({})),
   peekHomeOverviewCache: () => null,
   peekInstancesCache: () => null,
@@ -48,9 +49,10 @@ afterEach(() => {
   clients.splice(0).forEach(client => client.clear());
   vi.resetAllMocks();
 });
-function mount() {
+function mount(health?: { pallas_bot: string }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   clients.push(client);
+  if (health) client.setQueryData(["health"], health);
   return render(<QueryClientProvider client={client}><MemoryRouter><HomePage /></MemoryRouter></QueryClientProvider>);
 }
 
@@ -110,4 +112,16 @@ describe("dashboard independent performance sampling", () => {
     await new Promise(resolve => setTimeout(resolve, 3300));
     expect(api.runtime).toHaveBeenCalledTimes(1);
   }, 8_000);
+});
+
+
+it("uses the current health startup identity instead of an old checkout tag or commit", async () => {
+  api.overview.mockResolvedValue({ ...overview, health: { pallas_bot: "v4.6.1-5-geb871c4" } });
+  api.runtime.mockResolvedValue(null);
+  api.system.mockResolvedValue(system);
+  api.update.mockResolvedValue({ bot: { current_tag: "v4.6.1", current_commit: "eb871c4", dirty: true } });
+  mount({ pallas_bot: "v4.7.0-2-g12ef10d" });
+  const version = await screen.findByRole("button", { name: /^Pallas-Bot：v4.7.0/ });
+  expect(version.textContent).toContain("12ef10");
+  expect(version.textContent).not.toMatch(/eb871c|修改/);
 });

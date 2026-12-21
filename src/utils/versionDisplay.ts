@@ -32,6 +32,12 @@ function pickCleanVersion(input: string | null | undefined): string {
   return cleaned || raw;
 }
 
+/** The process reports this identity at boot; never fill it with the current checkout. */
+export function botStartupVersion(health: Pick<HealthResponse, "pallas_bot"> | null | undefined): string | undefined {
+  const version = health?.pallas_bot?.trim();
+  return version && !/^(?:unknown|—)$/i.test(version) ? version : undefined;
+}
+
 export type ConsoleResourceVersionOptions = {
   /** 构建时 package.json 版本（__WEBUI_VERSION__） */
   webuiBuildVersion?: string;
