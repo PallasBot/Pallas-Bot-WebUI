@@ -26008,6 +26008,7 @@ export interface operations {
     _update_check_all_pallas_api_update_check_all_get: {
         parameters: {
             query?: {
+                mode?: "normal" | "cached" | "fresh";
                 token?: string | null;
             };
             header?: {

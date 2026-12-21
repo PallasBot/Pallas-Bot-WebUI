@@ -381,7 +381,21 @@ export default function UpdatePage() {
     cron_hour: 4,
     cron_minute: 0,
   });
-  const q = useQuery({ queryKey: ["update-check-all"], queryFn: fetchUpdateCheckAll });
+  const forceNextCheck = useRef(false);
+  const q = useQuery({
+    queryKey: ["update-check-all"],
+    queryFn: async ({ queryKey, signal }) => {
+      if (forceNextCheck.current) {
+        forceNextCheck.current = false;
+        return fetchUpdateCheckAll("fresh");
+      }
+      const cached = await fetchUpdateCheckAll("cached");
+      if (!cached.refresh_pending || signal.aborted) return cached;
+      qc.setQueryData(queryKey, cached);
+      return fetchUpdateCheckAll();
+    },
+    retry: false,
+  });
   const aiInstallQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
   const autoQ = useQuery({
     queryKey: ["webui-auto-update-status"],
@@ -450,11 +464,12 @@ export default function UpdatePage() {
   }, [bot]);
 
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
+  const checkingSummary = q.isFetching && (!q.data || Boolean(q.data.refresh_pending));
   const isDocker = bot?.deployment_mode === "docker";
   const botTrack = !isDocker && (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
   const webDevInstalled = isWebuiDevTag(web?.current_tag);
-  const webState = webDevInstalled ? "development" : releaseCheckState(web, { checking: q.isFetching, failed: q.isError });
-  const botState = releaseCheckState(bot, { checking: q.isFetching, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? bot?.latest_commit : undefined, currentRef: botTrack === "branch" ? bot?.current_commit : undefined });
+  const webState = webDevInstalled && !web?.error && !q.isError ? "development" : releaseCheckState(web, { checking: checkingSummary, failed: q.isError });
+  const botState = releaseCheckState(bot, { checking: checkingSummary, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? bot?.latest_commit : undefined, currentRef: botTrack === "branch" ? bot?.current_commit : undefined });
   const runtimeFailed = aiInstallQ.isError || Boolean(aiInstallQ.data?.update_check_error);
   const runtimeState: ReleaseCheckState = runtimeFailed ? "failed" : aiInstallQ.isFetching ? "checking"
     : aiRuntime.state === "update_available" ? "available"
@@ -466,7 +481,7 @@ export default function UpdatePage() {
   const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
     : updates.length ? `${updates.join("、")} 有新版本${incomplete ? "，部分版本状态未确认" : ""}`
     : incomplete ? "部分版本状态未确认" : "没有发现新版本";
-  const webApplyDisabled = busy || webState !== "available" || !web?.latest_tag;
+  const webApplyDisabled = busy || q.isFetching || webState !== "available" || !web?.latest_tag;
   const autoReady = Boolean(autoQ.data) && !autoQ.isError;
   const autoTargets = [
     ...(autoDraft.webui_enabled ? ["控制台 WebUI"] : []),
@@ -1139,8 +1154,10 @@ export default function UpdatePage() {
           <>
             {updateMastheadLead}
             {checkedAtDisplay !== "—" ? (
-              <span className="update-page__checked-at muted"> · 上次检查 {checkedAtDisplay}</span>
+              <span className="update-page__checked-at muted"> · 上次成功检查 {checkedAtDisplay}</span>
             ) : null}
+            {q.isFetching && q.data ? <span className="muted"> · 正在刷新</span> : null}
+            {q.isError ? <span role="status" className="muted"> · 刷新失败</span> : null}
           </>
         )}
         actions={
@@ -1166,13 +1183,18 @@ export default function UpdatePage() {
               iconMotion="spin"
               iconBusy={q.isFetching || aiInstallQ.isFetching}
               disabled={q.isFetching || aiInstallQ.isFetching || busy}
-              onClick={() => void Promise.all([q.refetch(), aiInstallQ.refetch(),
-                qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
-                qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-                qc.invalidateQueries({ queryKey: ["plugin-versions-official"] }),
-                qc.invalidateQueries({ queryKey: ["plugin-versions-community"] }),
-                qc.invalidateQueries({ queryKey: ["webui-release-versions"] }),
-              ])}
+              onClick={() => {
+                forceNextCheck.current = true;
+                void Promise.all([
+                  q.refetch(),
+                  aiInstallQ.refetch(),
+                  qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
+                  qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
+                  qc.invalidateQueries({ queryKey: ["plugin-versions-official"] }),
+                  qc.invalidateQueries({ queryKey: ["plugin-versions-community"] }),
+                  qc.invalidateQueries({ queryKey: ["webui-release-versions"] }),
+                ]);
+              }}
             >
               {q.isFetching || aiInstallQ.isFetching ? "检查中…" : "检查更新"}
             </Button>}
@@ -1256,7 +1278,10 @@ export default function UpdatePage() {
             ) : null}
 
             {web?.error ? (
-              <p className="alert alert--err update-page__release-inline-alert">{web.error}</p>
+              <p className="alert alert--err update-page__release-inline-alert">
+                {web.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(web.checked_at)}）：` : "检查失败："}
+                {web.error}
+              </p>
             ) : null}
 
             <details className="update-page__release-fold update-page__release-notes">
@@ -1334,7 +1359,10 @@ export default function UpdatePage() {
             />
 
             {bot?.error ? (
-              <p className="alert alert--err update-page__release-inline-alert">{bot.error}</p>
+              <p className="alert alert--err update-page__release-inline-alert">
+                {bot.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(bot.checked_at)}）：` : "检查失败："}
+                {bot.error}
+              </p>
             ) : botCallout ? (
               <div
                 className={cn(

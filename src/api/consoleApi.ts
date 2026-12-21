@@ -4474,26 +4474,30 @@ export async function fetchWebuiVersions(
 
 let botUpdateCheckInflight: Promise<BotUpdateCheckData> | null = null;
 
-let updateCheckAllInflight: Promise<UpdateCheckAllData> | null = null;
+type UpdateCheckMode = "normal" | "cached" | "fresh";
+const updateCheckAllInflight = new Map<UpdateCheckMode, Promise<UpdateCheckAllData>>();
 
-export async function fetchUpdateCheckAll(): Promise<UpdateCheckAllData> {
-  if (!updateCheckAllInflight) {
-    updateCheckAllInflight = (async () => {
-      try {
-        return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check-all"]["get"]>(
-          "/update/check-all",
-        )) as UpdateCheckAllData;
-      } catch (err) {
-        // Old Bot versions may only expose the two independent readers. Never mask auth or network errors.
-        if (!isAxiosError(err) || (err.response?.status !== 404 && err.response?.status !== 405)) throw err;
-        const [webui, bot] = await Promise.all([fetchUpdateCheck(), fetchBotUpdateCheck()]);
-        return { webui, bot, checked_at: Math.max(webui.checked_at || 0, bot.checked_at || 0) || Date.now() / 1_000 };
-      }
-    })().finally(() => {
-      updateCheckAllInflight = null;
-    });
-  }
-  return updateCheckAllInflight;
+export function fetchUpdateCheckAll(): Promise<UpdateCheckAllData>;
+export function fetchUpdateCheckAll(mode: UpdateCheckMode): Promise<UpdateCheckAllData>;
+export async function fetchUpdateCheckAll(mode: UpdateCheckMode = "normal"): Promise<UpdateCheckAllData> {
+  const running = updateCheckAllInflight.get(mode);
+  if (running) return running;
+
+  const request = (async () => {
+    try {
+      type Operation = ConsoleOpenapiPaths["/pallas/api/update/check-all"]["get"];
+      return (mode === "normal"
+        ? await consoleOpenapiGet<Operation>("/update/check-all")
+        : await consoleOpenapiGet<Operation>("/update/check-all", { params: { mode } })) as UpdateCheckAllData;
+    } catch (err) {
+      // Old Bot versions may only expose the two independent readers. Never mask auth or network errors.
+      if (!isAxiosError(err) || (err.response?.status !== 404 && err.response?.status !== 405)) throw err;
+      const [webui, bot] = await Promise.all([fetchUpdateCheck(), fetchBotUpdateCheck()]);
+      return { webui, bot, checked_at: Math.max(webui.checked_at || 0, bot.checked_at || 0) };
+    }
+  })().finally(() => updateCheckAllInflight.delete(mode));
+  updateCheckAllInflight.set(mode, request);
+  return request;
 }
 
 export async function fetchBotUpdateCheck(): Promise<BotUpdateCheckData> {

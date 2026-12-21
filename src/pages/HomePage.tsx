@@ -318,7 +318,7 @@ export default function HomePage() {
 
   const versionsQ = useQuery({
     queryKey: ["update-check-all"],
-    queryFn: fetchUpdateCheckAll,
+    queryFn: () => fetchUpdateCheckAll(),
     enabled: overviewSettled,
     staleTime: HOME_UPDATE_STALE_MS,
   });

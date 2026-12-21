@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -174,4 +174,36 @@ it("identifies an installed WebUI dev build without calling it the latest stable
   expect(webui.getByText("开发版本")).toBeTruthy();
   expect(webui.getByText("最新正式版")).toBeTruthy();
   expect(webui.queryByText("已是最新")).toBeNull();
+});
+
+it("shows a prior check immediately, then checks fresh on demand and preserves a failed side's result", async () => {
+  const stamp = Date.UTC(2026, 11, 21, 7, 0) / 1000;
+  const old = { webui: { current_tag: "v1.0.1", latest_tag: "v1.0.2", has_update: true, checked_at: stamp }, bot: {} };
+  let finish!: (result: unknown) => void;
+  api.check.mockResolvedValueOnce({ ...old, checked_at: stamp, refresh_pending: true })
+    .mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }))
+    .mockResolvedValueOnce({
+      ...old,
+      checked_at: stamp,
+      webui: { ...old.webui, error: "网络不可用", using_cached_result: true },
+    });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/update"]}>
+        <UpdatePage />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+
+  await screen.findByText("v1.0.2");
+  expect(screen.getByText(/上次成功检查/)).toBeTruthy();
+  expect(api.check.mock.calls).toEqual([["cached"], []]);
+
+  await act(async () => finish({ ...old, checked_at: stamp }));
+  const check = await screen.findByRole("button", { name: "检查更新" });
+  fireEvent.click(check);
+  expect((await screen.findByText(/刷新失败，显示上次成功检查/)).textContent).toContain("网络不可用");
+  expect(screen.getByText("v1.0.2")).toBeTruthy();
+  expect(api.check).toHaveBeenLastCalledWith("fresh");
 });

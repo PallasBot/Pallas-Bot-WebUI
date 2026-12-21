@@ -2432,6 +2432,7 @@ export interface UpdateCheckData {
   release_notes?: string | null;
   error: string | null;
   checked_at: number;
+  using_cached_result?: boolean;
 }
 
 export interface UpdateApplyJobStartData {
@@ -2483,6 +2484,7 @@ export interface UpdateCheckAllData {
   webui: UpdateCheckData;
   bot: BotUpdateCheckData;
   checked_at: number;
+  refresh_pending?: boolean;
 }
 
 /** Bot 本体更新检查 */
@@ -2509,6 +2511,7 @@ export interface BotUpdateCheckData {
   release_notes?: string | null;
   error: string | null;
   checked_at: number;
+  using_cached_result?: boolean;
   /** 运行目录部署形态（控制台 git 更新策略） */
   deployment_mode?: BotDeploymentMode;
   git_available?: boolean;

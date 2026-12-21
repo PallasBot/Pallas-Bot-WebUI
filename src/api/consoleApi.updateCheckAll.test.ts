@@ -26,6 +26,15 @@ describe("combined update read", () => {
     expect(network.get.mock.calls).toEqual([["/update/check-all"]]);
   });
 
+  it("does not reuse a cached read for an explicit remote check", async () => {
+    network.get.mockResolvedValue(result);
+    await Promise.all([fetchUpdateCheckAll("cached"), fetchUpdateCheckAll("fresh"), fetchUpdateCheckAll("fresh")]);
+    expect(network.get.mock.calls).toEqual([
+      ["/update/check-all", { params: { mode: "cached" } }],
+      ["/update/check-all", { params: { mode: "fresh" } }],
+    ]);
+  });
+
   it.each([404, 405])("falls back to old Bot routes for HTTP %s", async (status) => {
     network.get.mockRejectedValueOnce(apiError(status)).mockResolvedValueOnce(webui).mockResolvedValueOnce(bot);
     await expect(fetchUpdateCheckAll()).resolves.toEqual(result);

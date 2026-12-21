@@ -433,9 +433,10 @@ export default function AppShell() {
   });
   const updateCheckQ = useQuery({
     queryKey: ["update-check-all"],
-    queryFn: fetchUpdateCheckAll,
+    queryFn: () => fetchUpdateCheckAll(),
     staleTime: 60_000,
-    enabled: deferred && showRegularNavNotices,
+    // The update page owns this query there so its cache-first read can render first.
+    enabled: deferred && showRegularNavNotices && !isNavActive(location.pathname, "/update"),
   });
   const aiInstallQ = useQuery({
     queryKey: ["ai-install"],
