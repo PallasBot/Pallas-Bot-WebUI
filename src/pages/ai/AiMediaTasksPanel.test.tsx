@@ -172,7 +172,8 @@ it("lists media tasks with scope, capability filters, details, stages and copy I
   await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
   const detail = screen.getByRole("region", { name: "任务详情" });
   expect(within(detail).getByText("人声分离")).toBeTruthy();
-  expect(within(detail).getByText("进行中")).toBeTruthy();
+  expect(within(detail).getByText("已开始")).toBeTruthy();
+  expect(within(detail).queryByText("进行中")).toBeNull();
   expect(within(detail).getByText("收到媒体服务结果")).toBeTruthy();
   expect(within(detail).getByText("已送达")).toBeTruthy();
   expect(within(detail).getByText("2.0 KB")).toBeTruthy();
@@ -392,7 +393,7 @@ it.each(["interrupted", "timeout"])("shows the last known non-terminal stage for
     { event: state, at: 1797081010 },
   ] }]);
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
-  const latest = "最近阶段：加载模型 · 进行中";
+  const latest = "最近阶段：加载模型 · 已开始";
   expect(await screen.findByText(latest)).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
   const detail = await screen.findByRole("region", { name: "任务详情" });
@@ -497,6 +498,41 @@ it("does not leak unknown API errors in the list", async () => {
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   expect(await screen.findByText(/媒体任务暂不可用/)).toBeTruthy();
   expect(screen.queryByText(/SECRET/)).toBeNull();
+});
+
+it("polls a live detail, then removes the animation and keeps start events as history", async () => {
+  vi.useFakeTimers();
+  try {
+    const task = {
+      ...baseTask, request_id: "polling-live", capability: "sing", state: "running",
+      callback_received_at: null, finished_at: null,
+      stages: [{ event: "stage", detail: "download", status: "started", at: 1797081005 }],
+    };
+    mockMediaRows([]);
+    mediaApi.fetchMediaTaskDetail.mockReset().mockResolvedValueOnce(task).mockResolvedValue({
+      ...task, state: "succeeded",
+      stages: [...task.stages,
+        { event: "stage", detail: "download", status: "completed", at: 1797081006 },
+        { event: "succeeded", at: 1797081015 }],
+    });
+    renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=polling-live");
+    await act(async () => { await vi.advanceTimersByTimeAsync(20); });
+    const detail = screen.getByRole("region", { name: "任务详情" });
+    const history = within(detail).getByRole("region", { name: "任务阶段" });
+    expect(within(history).getByText("进行中")).toBeTruthy();
+    expect(detail.querySelector(".status-tone--pending")).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(3200); });
+    expect(within(history).queryByText("进行中")).toBeNull();
+    expect(within(history).getByText("已开始")).toBeTruthy();
+    expect(within(history).getByText("完成")).toBeTruthy();
+    expect(within(history).getByText("已送达")).toBeTruthy();
+    expect(detail.querySelector(".status-tone--pending")).toBeNull();
+    const calls = mediaApi.fetchMediaTaskDetail.mock.calls.length;
+    await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+    expect(mediaApi.fetchMediaTaskDetail.mock.calls).toHaveLength(calls);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("backs off a detail request failure and resumes without clearing selection, then stops active detail polling", async () => {

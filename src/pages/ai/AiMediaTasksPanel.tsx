@@ -1,5 +1,6 @@
 import { taskListStyles } from "./taskListStyles";
 import "@/styles/event-timeline.css";
+import "@/styles/status-pending.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
@@ -97,7 +98,7 @@ const PROGRESS_STAGE_LABELS: Record<string, string> = {
 };
 
 const PROGRESS_STATUS_LABELS: Record<string, string> = {
-  started: "进行中",
+  started: "已开始",
   completed: "完成",
   failed: "失败",
 };
@@ -307,7 +308,7 @@ function latestProgress(task: MediaTaskRow): string | null {
   if (!stage) {
     return Number.isFinite(task.submitted_at) && task.submitted_at >= 0 ? `${showLast ? "最近阶段：" : ""}${STAGE_LABELS.submitted}` : null;
   }
-  const status = stageStatusLabel(stage);
+  const status = !showLast && stage.status === "started" ? "进行中" : stageStatusLabel(stage);
   return `${showLast ? "最近阶段：" : ""}${stageLabel(stage)}${status ? ` · ${status}` : ""}`;
 }
 
@@ -469,6 +470,9 @@ export default function AiMediaTasksPanel() {
 
   const detailEntriesList = useMemo(() => (selected ? detailEntries(selected) : []), [selected]);
   const timings = selected ? taskTimings(selected) : [];
+  const isLive = Boolean(selected && ACTIVE_MEDIA_STATES.has(selected.state) && !detailQuery.isError);
+  const liveStep = isLive && selected?.callback_received_at == null && selected?.delivery_started_at == null
+    ? (selected?.stages?.length ?? 0) - 1 : -1;
 
   return (
     <div className="space-y-4">
@@ -570,7 +574,13 @@ export default function AiMediaTasksPanel() {
                       {detailQuery.isError ? <p role="status" className="text-xs text-muted-foreground">详情刷新失败，仍显示上次记录</p> : null}
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{capabilityLabel(selected.capability)} · {taskSummary(selected)}</span>
-                        <Badge size="compact" variant={stateMeta(selected.state).variant}>{stateMeta(selected.state).label}</Badge>
+                        <span className="inline-flex" role="status" aria-label="任务当前状态">
+                          <Badge size="compact" variant={stateMeta(selected.state).variant}
+                            className={isLive ? "status-tone status-tone--pending" : undefined}>
+                            {isLive && <span className="status-tone__dot" aria-hidden />}
+                            {stateMeta(selected.state).label}
+                          </Badge>
+                        </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                         <span>Bot {selected.bot_id}</span>
@@ -615,7 +625,8 @@ export default function AiMediaTasksPanel() {
                         <ol className="event-timeline text-xs">
                           {(selected.stages || []).map((stage, index) => {
                             const label = stageLabel(stage) || "未知阶段";
-                            const statusLabel = stageStatusLabel(stage);
+                            const activeStep = index === liveStep && stage.event === "stage" && stage.status === "started" && !!stageLabel(stage);
+                            const statusLabel = activeStep ? "进行中" : stageStatusLabel(stage);
                             const state = statusLabel ? stage.status : stage.event;
                             const tone = ["failed", "timeout", "interrupted"].includes(state ?? "") ? "error"
                               : state === "completed" || state === "succeeded" ? "success"
