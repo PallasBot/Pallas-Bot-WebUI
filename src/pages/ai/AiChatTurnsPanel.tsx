@@ -1,9 +1,13 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { ArrowLeft, Copy, ListTree, MessagesSquare } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { getTurn, getTurns, type TurnEvent, type TurnState } from "@/api/chatTurnsApi";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import { parseScopeBotId, parseScopeGroupId, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
+import { copyTextToClipboard } from "@/utils/clipboard";
+import { taskListStyles } from "./taskListStyles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -106,6 +110,27 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const [reason, setReason] = useState("");
   const [offset, setOffset] = useState(0);
   const [id, open] = useState("");
+  const [copyResult, setCopyResult] = useState<{ id: string; ok: boolean } | null>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const originId = useRef("");
+  const restoreFocus = useRef(false);
+  const detailButtons = useRef(new Map<string, HTMLButtonElement>());
+  useLayoutEffect(() => {
+    if (id) returnButton.current?.focus();
+    else if (restoreFocus.current) {
+      detailButtons.current.get(originId.current)?.focus();
+      restoreFocus.current = false;
+    }
+  }, [id]);
+
+  function openRow(value: string) {
+    originId.current = value;
+    open(value);
+  }
+
+  async function copyId(value: string) {
+    setCopyResult({ id: value, ok: await copyTextToClipboard(value) });
+  }
   const scope = { bot_id: bot, group_id: group };
   const filters = { ...scope, state, layer: layer === "all" ? undefined : layer, reason: reason || undefined,
     offset, limit: pageSize } as const;
@@ -119,41 +144,73 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
   }
   return <Card className="min-w-0">
-    <CardHeader className="flex flex-row flex-wrap items-center gap-2">
-      <CardTitle className="mr-auto">{id ? "回合时间线" : `最近回合${page ? ` · ${page.total}` : ""}`}</CardTitle>
-      {id && <Button variant="outline" size="sm" onClick={() => open("")}>返回列表</Button>}
-      <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>刷新</Button>
-    </CardHeader>
-    <CardContent className="min-w-0 space-y-4">
-      {!id && <form className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_2fr_auto_auto]"
+    <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
+      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+        <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
+          <PanelTitleIcon icon={id ? ListTree : MessagesSquare} />
+          {id ? "回合时间线" : "最近回合"}
+        </CardTitle>
+        {id ? (
+          <Button ref={returnButton} variant="outline" size="sm" icon={ArrowLeft}
+            onClick={() => { restoreFocus.current = true; open(""); }}>返回列表</Button>
+        ) : page ? (
+          <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>
+        ) : null}
+      </div>
+      {!id && <form className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_2fr_auto_auto]"
         onSubmit={e => { e.preventDefault(); setReason(draft.trim()); setOffset(0); }}>
         <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
         <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
-        <Input aria-label="原因代码" className="col-span-2 min-w-0 sm:col-span-1" value={draft} maxLength={64}
+        <Input aria-label="原因代码" className="col-span-2 min-w-0 lg:col-span-1" value={draft} maxLength={64}
           placeholder="原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onChange={e => setDraft(e.target.value)} />
         <Button type="submit">筛选</Button><Button type="button" variant="outline" onClick={reset}>清除筛选</Button>
       </form>}
+    </CardHeader>
+    <CardContent className={taskListStyles.content}>
+      <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
+      {copyResult && !copyResult.ok && <p role="alert" className="text-xs text-destructive">复制失败，请重试</p>}
       {query.isLoading && <p role="status">加载回合中…</p>}
       {query.isError && <p role="alert">{missing ? id ? "该回合已不在最近记录中" : "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
       {query.data?.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
       {id && turn?.turn_id === id && <>
-        <div className="flex flex-wrap items-center gap-2"><Badge>{states[turn.state]}</Badge>
-          <code className="break-all text-xs">{id}</code></div>
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--surface-divider)] pb-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <Badge>{states[turn.state]}</Badge>
+            <code className="min-w-0 break-all text-xs">{id}</code>
+          </div>
+          <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
+            onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
+        </div>
         <Timeline events={turn.events} open={open} />
       </>}
       {!id && page && <>
-        {!page.items.length && <p role="status">当前范围没有匹配的回合</p>}
-        <div className="divide-y divide-[var(--surface-divider)]">
-          {page.items.map(row => <button key={row.turn_id} type="button" onClick={() => open(row.turn_id)}
-            className="flex w-full flex-wrap items-center gap-2 rounded-sm px-1 py-3 text-left text-sm hover:bg-muted focus-visible:ring-2">
-            <Badge variant={row.state === "failed" ? "danger" : row.state === "sent" ? "success" : "secondary"}>{states[row.state]}</Badge>
-            <span>{layers[row.last_event.layer]}</span>
-            <span className="break-all font-medium">{label(row.last_event.reason || row.last_event.decision)}</span>
-            <span className="ml-auto flex flex-wrap gap-2 text-xs tabular-nums text-muted-foreground">
-              <span>{row.event_count} 条事件</span><time>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
-            </span>
-          </button>)}
-        </div>
+        {!page.items.length && <p role="status" className={taskListStyles.empty}>当前范围没有匹配的回合</p>}
+        <ul aria-label="最近回合列表" className={`${taskListStyles.list} ${taskListStyles.plainListBody}`}>
+          {page.items.map(row => <li key={row.turn_id}
+            className={`rounded-sm hover:bg-muted/50 ${taskListStyles.adaptiveRow}`}>
+            <div className={`cursor-pointer space-y-1 ${taskListStyles.rowSummary}`} onClick={() => openRow(row.turn_id)}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant={row.state === "failed" ? "danger" : row.state === "sent" ? "success" : "secondary"}>{states[row.state]}</Badge>
+                <span>{layers[row.last_event.layer]}</span>
+                <span className="[overflow-wrap:anywhere] font-medium">{label(row.last_event.reason || row.last_event.decision)}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
+                <span>{row.event_count} 条事件</span><time>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
+              </div>
+            </div>
+            <div className={`ml-auto ${taskListStyles.actions}`}>
+              <Button variant="ghost" size="sm" className="px-2 text-xs"
+                aria-label={`查看回合详情：${row.turn_id.slice(0, 8)}`}
+                ref={node => {
+                  if (node) detailButtons.current.set(row.turn_id, node);
+                  else detailButtons.current.delete(row.turn_id);
+                }}
+                onClick={() => openRow(row.turn_id)}>详情</Button>
+              <Button variant="ghost" size="sm" className="px-2 text-xs" icon={Copy}
+                onClick={() => void copyId(row.turn_id)}>{copyResult?.id === row.turn_id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
+            </div>
+          </li>)}
+        </ul>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <Button variant="outline" size="sm" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>上一页</Button>
           <span className="text-sm">第 {offset / pageSize + 1} 页</span>

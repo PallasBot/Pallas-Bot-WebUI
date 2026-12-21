@@ -26,7 +26,7 @@ const SECTION_REFRESH_KEYS: Record<AiObservationSectionId, string[][]> = {
   overview: [["llm-task-stats"]],
   statistics: [["llm-task-stats"]],
   session: [],
-  tasks: [["agent-tasks"], ["media-tasks"]],
+  tasks: [["agent-tasks"], ["media-tasks"], ["chat-turns"], ["chat-turn"]],
   logs: [["ai-extension-logs"]],
 };
 
