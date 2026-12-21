@@ -38,7 +38,7 @@ permissions:
 jobs:
   checks:
     permissions:
-      contents: read
+      contents: write
     uses: ./.github/workflows/ci.yml
     if: >-
       (github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository) ||
