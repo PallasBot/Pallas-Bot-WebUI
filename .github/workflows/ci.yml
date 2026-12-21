@@ -26,6 +26,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:smoke
+      - run: node --test scripts/dev-release-notes.test.mjs
 
   bundle:
     runs-on: ubuntu-latest
@@ -125,6 +126,17 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Checkout release commit and history
+        uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+
       - name: Download verified build
         uses: actions/download-artifact@v7
         with:
@@ -160,8 +172,8 @@ jobs:
               (([.assets[].name] | index("release-manifest.json")) != null)' <<<"$existing"
             exit 0
           fi
-          min_bot=$(jq -r '.requires.bot.min_commit' dist/release-manifest.json)
+          node scripts/dev-release-notes.mjs dist/release-manifest.json > "$RUNNER_TEMP/webui-dev-notes.md"
           gh release create "$tag" dist.zip dist/release-manifest.json \
             --verify-tag --prerelease --latest=false \
             --title "WebUI Dev ${GITHUB_SHA:0:7}" \
-            --notes "开发版，仅手动安装。WebUI 提交：${GITHUB_SHA}。最低 Bot 提交：${min_bot}。"
+            --notes-file "$RUNNER_TEMP/webui-dev-notes.md"
