@@ -50,7 +50,7 @@ HTMLElement.prototype.scrollIntoView = vi.fn();
 function setShellNarrow(next: boolean) {
   shellNarrow = next;
   for (const listener of mediaListeners) {
-    listener({ matches: next, media: "(max-width: 860px)" } as MediaQueryListEvent);
+    listener({ matches: next, media: "(width < 64rem)" } as MediaQueryListEvent);
   }
 }
 
@@ -103,7 +103,7 @@ beforeEach(() => {
     configurable: true,
     value: vi.fn((media: string) => ({
       media,
-      get matches() { return media.includes("860px") ? shellNarrow : false; },
+      get matches() { return media === "(width < 64rem)" ? shellNarrow : false; },
       addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => mediaListeners.add(listener),
       removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => mediaListeners.delete(listener),
     })),

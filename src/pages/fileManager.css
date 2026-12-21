@@ -10,6 +10,11 @@
   gap: 0.75rem;
 }
 
+/* The operations group sits in a gap-controlled body; don't add another gap after the toolbar. */
+.file-manager__operations > .chrome-tools {
+  margin-bottom: 0;
+}
+
 .file-manager__breadcrumb {
   display: flex;
   align-items: center;

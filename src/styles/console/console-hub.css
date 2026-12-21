@@ -958,6 +958,7 @@ html[data-layout="hub"][data-theme="light"] .plugins-page__search-input .inp {
 .console-hub-page > .console-hub-page__chrome-tools,
 .page-pinned > .console-hub-page__chrome-tools,
 .page-fill > .console-hub-page__chrome-tools,
+.page-viewport__body > :is(.console-hub-page__chrome-tools, .chrome-tools),
 .console-hub-page--fill > .console-hub-page__chrome-tools,
 .protocol-accounts-tab > .console-hub-page__chrome-tools,
 .charts-page--dashboard > .console-hub-page__chrome-tools,
@@ -1553,6 +1554,7 @@ html[data-layout="hub"] .console-hub-page__chrome-tools button[class*="inline-fl
   .console-hub-page > .console-hub-page__chrome-tools,
   .page-pinned > .console-hub-page__chrome-tools,
   .page-fill > .console-hub-page__chrome-tools,
+  .page-viewport__body > :is(.console-hub-page__chrome-tools, .chrome-tools),
   .console-hub-page--fill > .console-hub-page__chrome-tools,
   .protocol-accounts-tab > .console-hub-page__chrome-tools,
   .charts-page--dashboard > .console-hub-page__chrome-tools,
@@ -2004,7 +2006,7 @@ html[data-layout="hub"] .bot-config-edit__grid {
   gap: 12px 14px;
 }
 
-@media (max-width: 860px) {
+@media (width < 64rem) {
   html[data-layout="hub"] {
     --layout-gutter: 14px;
     --layout-page-top: calc(var(--shell-chrome-h, 52px) + var(--shell-mobile-safe-top) + 1.5rem);
@@ -4588,7 +4590,7 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
   }
 }
 
-@media (max-width: 860px) and (min-height: 340px) and (max-height: 539px) {
+@media (width < 64rem) and (min-height: 340px) and (max-height: 539px) {
   html[data-layout="hub"] .shell__main-inner:has(> :is(.page-viewport, .page-viewport-chain)),
   html[data-layout="hub"] .shell__main-inner:has(> [data-ui-zone="ai-native"] > :is(.page-viewport, .page-viewport-chain)) {
     --layout-page-top: calc(var(--shell-chrome-h, 52px) + var(--shell-mobile-safe-top) + 8px);
@@ -4674,7 +4676,7 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
 }
 
 /* Desktop navigation preferences do not affect the mobile drawer. */
-@media (min-width: 861px) {
+@media (min-width: 64rem) {
   .shell[data-sidebar-width="compact"] { --shell-sidebar-w: 228px; }
   .shell[data-sidebar-width="wide"] { --shell-sidebar-w: 288px; }
   .shell[data-sidebar-layout="floating"]:not(.shell--sidebar-collapsed) {

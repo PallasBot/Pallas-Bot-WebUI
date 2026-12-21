@@ -161,17 +161,19 @@ function logout() {
   form.submit();
 }
 
-/** 与现有控件一致：≤860px 走移动顶栏 + 抽屉 */
-function useIsShellNarrow(bp = 860) {
+// 与 app.css 的 lg 一致：小于 1024px 走顶栏 + 抽屉。
+const SHELL_NARROW_QUERY = "(width < 64rem)";
+
+function useIsShellNarrow() {
   const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia(`(max-width: ${bp}px)`).matches,
+    () => typeof window !== "undefined" && window.matchMedia(SHELL_NARROW_QUERY).matches,
   );
   useEffect(() => {
-    const mq = window.matchMedia(`(max-width: ${bp}px)`);
+    const mq = window.matchMedia(SHELL_NARROW_QUERY);
     const fn = () => setNarrow(mq.matches);
     mq.addEventListener("change", fn);
     return () => mq.removeEventListener("change", fn);
-  }, [bp]);
+  }, []);
   return narrow;
 }
 

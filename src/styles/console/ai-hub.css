@@ -394,7 +394,7 @@ html[data-theme="light"][data-surface="solid"] .ai-hub-panel {
   overflow: auto;
 }
 
-@media (max-width: 860px) {
+@media (width < 64rem) {
   .ai-history-split {
     grid-template-columns: minmax(0, 1fr);
   }

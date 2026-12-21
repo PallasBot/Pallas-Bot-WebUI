@@ -1394,7 +1394,7 @@ html[data-theme="light"] .shell__topbar-back:hover {
   flex-shrink: 0;
 }
 
-@media (max-width: 860px) {
+@media (width < 64rem) {
   .shell__topbar {
     padding-left: 0;
     padding-right: 10px;
@@ -2769,7 +2769,7 @@ html[data-theme="light"] .shell-toolbar__seg button.is-on {
   color: var(--accent);
 }
 
-@media (min-width: 861px) {
+@media (min-width: 64rem) {
   .shell {
     transition: grid-template-columns 0.22s var(--ease);
   }
@@ -3059,7 +3059,7 @@ html[data-theme="light"] .shell-toolbar__seg button.is-on {
   word-break: break-all;
 }
 
-@media (max-width: 860px) {
+@media (width < 64rem) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -15226,14 +15226,14 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
   --shell-mobile-safe-right: env(safe-area-inset-right, 0px);
   --shell-mobile-safe-bottom: env(safe-area-inset-bottom, 0px);
   --shell-mobile-safe-left: env(safe-area-inset-left, 0px);
-  --shell-mobile-tabbar-h: calc(62px + var(--shell-mobile-safe-bottom));
+  --shell-mobile-tabbar-h: 0px;
 }
 
 .shell-mobile-tabbar {
   display: none;
 }
 
-@media (max-width: 860px) {
+@media (width < 64rem) {
   .shell__mobile-topbar {
     height: calc(var(--shell-chrome-h, 52px) + var(--shell-mobile-safe-top));
     padding: var(--shell-mobile-safe-top) calc(12px + var(--shell-mobile-safe-right)) 0
@@ -15242,6 +15242,13 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
 
   .shell-mobile-nav__panel {
     padding-top: var(--shell-mobile-safe-top);
+  }
+}
+
+/* 平板和矮横屏通过顶栏抽屉导航，不预留隐藏底栏的高度。 */
+@media (width < 48rem) and (min-height: 540px) {
+  :root {
+    --shell-mobile-tabbar-h: calc(62px + var(--shell-mobile-safe-bottom));
   }
 
   .shell-mobile-tabbar {

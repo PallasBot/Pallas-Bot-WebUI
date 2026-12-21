@@ -1393,7 +1393,7 @@
   margin-top: 8px;
 }
 
-@media (max-width: 860px) {
+@media (width < 64rem) {
   .ai-history-split,
   .ai-history-page__workspace--observe {
     grid-template-columns: minmax(0, 1fr);

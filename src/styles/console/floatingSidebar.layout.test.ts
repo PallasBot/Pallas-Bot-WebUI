@@ -16,7 +16,7 @@ it("gives the expanded floating sidebar more vertical breathing room without ove
 
 it("scopes expanded margins to desktop floating mode and preserves collapsed rail sizing", () => {
   const desktop = css.slice(css.indexOf("/* Desktop navigation preferences"), css.indexOf(".shell__workspace-action {"));
-  expect(desktop).toContain("@media (min-width: 861px)");
+  expect(desktop).toContain("@media (min-width: 64rem)");
   expect(desktop).toMatch(/\.shell\[data-sidebar-layout="floating"\]\.shell--sidebar-collapsed\s*\{[^}]*grid-template-columns: calc\(3\.5rem \+ 12px\)/);
   expect(desktop).toMatch(/\.shell\[data-sidebar-layout="floating"\]:not\(\.shell--sidebar-collapsed\) > \.shell__sidebar\s*\{\s*margin: var\(--floating-sidebar-inset-block\) var\(--floating-sidebar-inset-end\) var\(--floating-sidebar-inset-block\) var\(--floating-sidebar-inset-start\);/);
 });
