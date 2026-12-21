@@ -76,7 +76,7 @@ it("选择 Bot 和群后保留负消息 ID，换 Bot 清除群和结果", async 
   expect(screen.queryByText("已入队")).toBeNull();
 });
 
-it("把首段总延迟和阶段 P95 排行分开，并标出主动等待", async () => {
+it("处理与主动等待分别按 P95 排序，刻度互不影响", async () => {
   get.mockResolvedValue({ counters: {}, timings: {}, lanes: {}, recent: [], latency: {
     total: { count: 91, p50: 4277, p95: 6340, p99: 7028 },
     db_find: { count: 84, p50: 16, p95: 268, p99: 375 },
@@ -89,13 +89,17 @@ it("把首段总延迟和阶段 P95 排行分开，并标出主动等待", async
   const region = screen.getByRole("region", { name: "首段延迟排行" });
   expect(recent.compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(region).getByText(/首段总延迟/)).toBeTruthy();
-  const rows = within(within(region).getByRole("list", { name: "按 P95 排序的延迟阶段" })).getAllByRole("listitem");
-  expect(rows).toHaveLength(3);
-  expect(rows[0].textContent).toContain("模拟打字");
-  expect(rows[0].textContent).toContain("主动等待");
-  expect(rows[0].textContent).toContain("P95 5,036 ms");
-  expect(rows[1].textContent).toContain("协议调用");
-  expect(rows[2].textContent).toContain("语料检索");
+  const handling = within(region).getByRole("region", { name: "处理与排队" });
+  const wait = within(region).getByRole("region", { name: "主动等待" });
+  const rows = within(handling).getAllByRole("listitem");
+  expect(rows).toHaveLength(2);
+  expect(rows[0].textContent).toContain("协议调用");
+  expect(rows[1].textContent).toContain("语料检索");
+  expect(handling.querySelector(".repeater-latency__axis")?.textContent).toContain("900 ms");
+  expect(within(handling).queryByText("模拟打字")).toBeNull();
+  expect(within(wait).getByText("模拟打字")).toBeTruthy();
+  expect(within(wait).getByText("5.04 秒")).toBeTruthy();
+  expect(wait.querySelector(".repeater-latency__axis")?.textContent).toContain("6 秒");
 });
 
 it("用排序条展示未接话原因，以占用率展示派发通道，同时保留明细", async () => {

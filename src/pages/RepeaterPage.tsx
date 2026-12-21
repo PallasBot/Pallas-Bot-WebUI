@@ -131,64 +131,108 @@ function hasLatencySamples(value: LatencyBucket | undefined): value is LatencyBu
   return Boolean(value && value.count > 0 && [value.p50, value.p95, value.p99].every(n => Number.isFinite(n) && n >= 0));
 }
 
-function LatencyRanking({ latency }: { latency: Metrics["latency"] }) {
-  const total = latency?.total;
-  const ranked = Object.entries(latency ?? {})
-    .filter(([key, value]) => key !== "total" && hasLatencySamples(value))
-    .sort((a, b) => b[1].p95 - a[1].p95);
-  const maxP99 = Math.max(1, ...ranked.map(([, value]) => Math.max(value.p50, value.p95, value.p99)));
-  const tick = 10 ** Math.floor(Math.log10(maxP99));
-  const max = Math.ceil(maxP99 / tick) * tick;
+const INTENTIONAL_WAIT = new Set(["typing", "stagger"]);
+const PROCESSING_VISIBLE = 6;
+
+function chartTime(value: number) {
+  if (value < 1_000) return ms(value);
+  return `${(value / 1_000).toLocaleString("zh-CN", { maximumFractionDigits: 2 })} 秒`;
+}
+
+function LatencyGroup({ rows, waiting = false }: { rows: Array<[string, LatencyBucket]>; waiting?: boolean }) {
+  const title = waiting ? "主动等待" : "处理与排队";
+  const maxP99 = Math.max(1, ...rows.map(([, value]) => Math.max(value.p50, value.p95, value.p99)));
+  const rawStep = maxP99 / 3;
+  const unit = 10 ** Math.floor(Math.log10(rawStep));
+  const step = ([1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10].find(n => n * unit >= rawStep) ?? 10) * unit;
+  const max = 3 * step;
   const position = (n: number) => `${100 * n / max}%`;
-  function renderRows(rows: typeof ranked) {
-    return rows.map(([key, value]) => (
-      <li key={key} className="repeater-latency__row border-t border-[var(--surface-divider)] py-2.5">
-        <div className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">
-          {stagesZh[key] ?? key}
-          <span className="ml-2 text-xs font-normal text-muted-foreground">{value.count} 样本</span>
-          {(key === "typing" || key === "stagger") && (
-            <span className="ml-2 inline-block rounded bg-muted px-1.5 py-0.5 text-xs font-normal text-muted-foreground">主动等待</span>
-          )}
+  const ticks = [0, max / 3, 2 * max / 3, max];
+  const visible = waiting ? rows : rows.slice(0, PROCESSING_VISIBLE);
+  const remaining = rows.slice(visible.length);
+  function renderRows(entries: typeof rows) {
+    return entries.map(([key, value]) => (
+      <li key={key} className="repeater-latency__row border-t border-[var(--surface-divider)] py-2">
+        <div className="repeater-latency__stage min-w-0 [overflow-wrap:anywhere]">
+          <span className="text-sm font-medium">{stagesZh[key] ?? key}</span>
+          <span className="text-xs text-muted-foreground">{value.count} 样本</span>
         </div>
         <div className="repeater-latency__plot" aria-hidden="true">
+          <div className="repeater-latency__track" />
+          {ticks.slice(1, -1).map(mark => <div key={mark} className="repeater-latency__gridline" style={{ left: position(mark) }} />)}
           <div className="repeater-latency__range" style={{ left: position(value.p50), width: position(Math.max(0, value.p99 - value.p50)) }} />
+          <div className="repeater-latency__body" style={{ left: position(value.p50), width: position(Math.max(0, value.p95 - value.p50)) }} />
           <div className="repeater-latency__p95" style={{ left: position(value.p95) }} />
         </div>
-        <span className="repeater-latency__value whitespace-nowrap text-right text-xs font-semibold tabular-nums">P95 {ms(value.p95)}</span>
-        <div className="repeater-latency__bounds flex flex-wrap justify-between gap-x-3 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
-          <span>P50 {ms(value.p50)}</span><span>P99 {ms(value.p99)}</span>
+        <span className="repeater-latency__value whitespace-nowrap text-right text-sm font-semibold tabular-nums">
+          <span className="mr-1 text-[0.65rem] font-medium text-muted-foreground">P95</span>{chartTime(value.p95)}
+        </span>
+        <div className="repeater-latency__bounds flex flex-wrap gap-x-2 gap-y-0.5 text-xs tabular-nums text-muted-foreground">
+          <span>P50 {chartTime(value.p50)}</span><span>P99 {chartTime(value.p99)}</span>
         </div>
       </li>
     ));
   }
 
+  return <section aria-label={title} data-wait={waiting || undefined} className="repeater-latency__group min-w-0">
+    <header className="repeater-latency__axis-row">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+        <h3 className="text-sm font-semibold">{title}</h3>
+        {waiting && <span className="text-xs text-muted-foreground">单独刻度</span>}
+      </div>
+      <div className="repeater-latency__axis flex justify-between gap-1 text-[0.65rem] tabular-nums text-muted-foreground" aria-hidden="true">
+        {ticks.map(mark => <span key={mark} className="whitespace-nowrap">{mark === 0 ? "0" : chartTime(mark)}</span>)}
+      </div>
+    </header>
+    <ol aria-label={waiting ? "按 P95 排序的主动等待" : "按 P95 排序的处理阶段"}>{renderRows(visible)}</ol>
+    {remaining.length > 0 && <details className="border-t border-[var(--surface-divider)] py-2">
+      <summary className="cursor-pointer text-xs font-medium">其余处理阶段 · {remaining.length} 项</summary>
+      <ol start={visible.length + 1} aria-label="其余延迟阶段" className="mt-2">{renderRows(remaining)}</ol>
+    </details>}
+  </section>;
+}
+
+function LatencyRanking({ latency }: { latency: Metrics["latency"] }) {
+  const total = latency?.total;
+  const ranked = Object.entries(latency ?? {})
+    .filter(([key, value]) => key !== "total" && hasLatencySamples(value))
+    .sort((a, b) => b[1].p95 - a[1].p95);
+  const handling = ranked.filter(([key]) => !INTENTIONAL_WAIT.has(key));
+  const waiting = ranked.filter(([key]) => INTENTIONAL_WAIT.has(key));
+
   return (
     <Card role="region" aria-label="首段延迟排行" className="min-w-0 space-y-3 p-4">
-      <h2 className="flex min-h-9 items-center gap-2 text-base font-semibold"><Clock className="size-4" aria-hidden />首段延迟排行</h2>
-      <p className="text-xs text-muted-foreground">最近最多 512 条成功首段 · 阶段按 P95 降序</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+        <h2 className="flex items-center gap-2 text-base font-semibold"><Clock className="size-4" aria-hidden />首段延迟排行</h2>
+        <p className="text-xs text-muted-foreground">最近最多 512 条成功首段</p>
+      </div>
       {hasLatencySamples(total) && (
-        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 rounded-md bg-muted/60 px-3 py-2 text-xs tabular-nums">
-          <span className="font-semibold">首段总延迟 <span className="font-normal text-muted-foreground">{total.count} 样本</span></span>
-          <span>P50 {ms(total.p50)}</span><span className="font-semibold">P95 {ms(total.p95)}</span><span>P99 {ms(total.p99)}</span>
+        <div className="repeater-latency__summary rounded-md bg-[var(--foundation-inset-fill)] p-3">
+          <div className="min-w-0">
+            <div className="text-sm font-semibold">首段总延迟</div>
+            <div className="text-xs text-muted-foreground">{total.count} 样本</div>
+          </div>
+          <dl className="grid grid-cols-3 gap-x-2 tabular-nums sm:gap-x-4" aria-label="首段总延迟分位数">
+            {([["P50", total.p50], ["P95", total.p95], ["P99", total.p99]] as const).map(([name, value]) => (
+              <div key={name} className="min-w-0">
+                <dt className="text-xs text-muted-foreground">{name}</dt>
+                <dd className={name === "P95" ? "text-base font-semibold" : "text-sm font-medium"}>{chartTime(value)}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       )}
       {!ranked.length ? (
         <p className="text-sm text-muted-foreground">{hasLatencySamples(total) ? "暂无阶段样本" : "等待首条完整发送回执"}</p>
       ) : (
         <>
-          <div className="repeater-latency__row text-xs text-muted-foreground">
-            <span>线段：P50–P99 · 圆点：P95</span>
-            <div className="repeater-latency__axis flex justify-between gap-1 tabular-nums" aria-hidden="true">
-              <span>0</span><span>{ms(max / 2)}</span><span>{ms(max)}</span>
-            </div>
-          </div>
-          <ol aria-label="按 P95 排序的延迟阶段">{renderRows(ranked.slice(0, 8))}</ol>
-          {ranked.length > 8 && (
-            <details className="border-t border-[var(--surface-divider)] pt-2">
-              <summary className="cursor-pointer text-sm font-medium">其余阶段 · {ranked.length - 8} 项</summary>
-              <ol start={9} aria-label="其余延迟阶段" className="mt-2">{renderRows(ranked.slice(8))}</ol>
-            </details>
-          )}
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5"><span className="repeater-latency__legend-range" aria-hidden />P50–P99 区间</span>
+            <span className="inline-flex items-center gap-1.5"><span className="repeater-latency__legend-dot" aria-hidden />P95 排名</span>
+            <span>各组刻度独立，阶段耗时不相加</span>
+          </p>
+          {handling.length > 0 && <LatencyGroup rows={handling} />}
+          {waiting.length > 0 && <LatencyGroup rows={waiting} waiting />}
         </>
       )}
     </Card>
