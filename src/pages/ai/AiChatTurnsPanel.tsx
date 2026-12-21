@@ -61,7 +61,12 @@ const timingLabels = {
   delivery_latency_ms: "投递",
 } as const;
 
-function TurnTimings({ events }: { events: TurnEvent[] }) {
+function TurnTimings({ events, state }: { events: TurnEvent[]; state: TurnState }) {
+  const last = events.at(-1);
+  const stoppedAtGate = state === "skip" && (last?.stage === "speak" || last?.stage === "reply_gate");
+  const emptyText = stoppedAtGate
+    ? `在${label(last.stage)}时跳过，未记录该阶段耗时`
+    : state === "incomplete" ? "回合记录不完整，暂无阶段耗时" : "该回合未上报阶段耗时";
   const recorded = new Map<string, number>();
   const save = (name: string, value: number | undefined) => {
     if (typeof value === "number" && Number.isFinite(value) && value >= 0) recorded.set(name, value);
@@ -86,7 +91,7 @@ function TurnTimings({ events }: { events: TurnEvent[] }) {
         <dt className="text-xs text-muted-foreground">{name}</dt>
         <dd className="text-sm font-semibold tabular-nums">{value}</dd>
       </div>)}
-    </dl> : <p className="text-xs text-muted-foreground">未记录阶段耗时</p>}
+    </dl> : <p className="text-xs text-muted-foreground">{emptyText}</p>}
   </section>;
 }
 
@@ -252,7 +257,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                 <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
                   onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
               </div>
-              <TurnTimings events={turn.events} />
+              <TurnTimings events={turn.events} state={turn.state} />
               <section aria-label="回合时间线" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                 <h4 className="text-xs font-medium text-muted-foreground">回合时间线</h4>
                 {turn.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}

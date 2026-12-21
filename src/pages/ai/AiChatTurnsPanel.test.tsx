@@ -62,6 +62,7 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   const detailName = `查看回合详情：${id.slice(0, 8)}`;
   await user.click(within(list).getByRole("button", { name: detailName }));
   expect(await screen.findByText("回复检查")).toBeTruthy();
+  expect(screen.getByText("在回复检查时跳过，未记录该阶段耗时")).toBeTruthy();
   expect(api.getTurn).toHaveBeenLastCalledWith(id, { bot_id: 10001, group_id: 20001 });
   api.copyTextToClipboard.mockClear();
   await user.click(screen.getByRole("button", { name: "已复制" }));
@@ -88,7 +89,7 @@ it("switches sibling details using the existing list and displays only reported 
       { ...event, stage: "provider", metrics: { latency_ms: 2500 } },
       { ...event, stage: "provider", metrics: { latency_ms: 620, context_assembly_ms: 42 } },
       { ...event, stage: "delivery", metrics: { delivery_latency_ms: 1280, send_queue_wait_ms: 0, first_reply_latency_ms: -1 } },
-    ] : [event] }));
+    ] : [{ ...event, stage: "speak", layer: "perception", reason: "back_and_forth" }] }));
 
   const user = userEvent.setup();
   renderTasks();
@@ -110,7 +111,7 @@ it("switches sibling details using the existing list and displays only reported 
   await user.click(second);
   expect(second.getAttribute("aria-current")).toBe("true");
   expect(document.activeElement).toBe(second);
-  expect(await screen.findByText("未记录阶段耗时")).toBeTruthy();
+  expect(await screen.findByText("在接话筛选时跳过，未记录该阶段耗时")).toBeTruthy();
   expect(api.getTurn).toHaveBeenLastCalledWith(secondId, { bot_id: 10001, group_id: 20001 });
   expect(api.getTurns).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "返回列表" }));
