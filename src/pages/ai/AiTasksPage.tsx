@@ -729,20 +729,19 @@ function AiRemindersPanel() {
 }
 
 const TASK_TABS = [
-  { value: "reminders", label: "AI 提醒" },
   { value: "media", label: "媒体任务" },
   { value: "turns", label: "聊天回合" },
+  { value: "reminders", label: "AI 提醒" },
 ] as const;
 
 export default function AiTasksPage() {
   const [params, setParams] = useSearchParams();
-  const tab = TASK_TABS.find(item => item.value === params.get("tab"))?.value ?? "reminders";
+  const tab = TASK_TABS.find(item => item.value === params.get("tab"))?.value ?? "media";
   const setTab = (value: string) => {
     preserveShellMainScroll(() => {
       setParams((prev) => {
         const next = new URLSearchParams(prev);
-        if (value !== "reminders") next.set("tab", value);
-        else next.delete("tab");
+        next.set("tab", value);
         return next;
       }, { replace: true });
     });

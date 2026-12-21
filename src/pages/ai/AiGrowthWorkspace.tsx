@@ -4,7 +4,7 @@ import {
   Clock3,
   GitBranch,
   GraduationCap,
-  Heart,
+  UsersRound,
   Layers,
   MessageSquare,
   SlidersHorizontal,
@@ -33,15 +33,16 @@ const Timeline = lazy(() => import("./governance/MemoryTimelineTab"));
 const VIEW_ICONS: Record<string, LucideIcon> = {
   records: MessageSquare,
   timeline: Clock3,
-  people: Heart,
   preferences: SlidersHorizontal,
   graph: GitBranch,
   maintenance: Wrench,
 };
 
-export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory" }) {
+export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory" | "people" }) {
   const location = useLocation();
   const learning = kind === "learning";
+  const people = kind === "people";
+  const memory = kind === "memory";
   const [learningView, setLearningView] = useState<LearningView>("results");
   useEffect(() => {
     if (!learning) setLearningView("results");
@@ -49,22 +50,23 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
   const showLearningScope = learningView !== "crossgroup" && learningView !== "sharing";
   const memoryView = memoryViewFromSearch(location.search);
 
-  const Icon = learning ? GraduationCap : Brain;
+  const Icon = learning ? GraduationCap : people ? UsersRound : Brain;
+  const title = learning ? "学习" : people ? "人物" : "记忆";
   return (
     <AiGovernanceScope>
       <div data-ui-zone="ai-governance" data-growth-workspace className={learning ? "console-hub-page ai-governance-page w-full page-viewport-chain" : "console-hub-page ai-governance-page w-full page-viewport"}>
         <PageMasthead
           showNavIcon={false}
-          title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{learning ? "学习" : "记忆"}</>}
+          title={<><Icon className="size-[1.1em] shrink-0" aria-hidden />{title}</>}
           responsiveActions
           className="ai-scope-masthead"
           actions={(!learning || showLearningScope) ? (
-            <section aria-label={learning ? "学习范围" : "记忆范围"} className="ai-scope-masthead__scope">
+            <section aria-label={`${title}范围`} className="ai-scope-masthead__scope">
               <AiGovernanceScopeFields />
             </section>
           ) : null}
         />
-        {!learning ? (
+        {memory ? (
           <AiSectionNav
             ariaLabel="记忆页面"
             activeId={memoryView}
@@ -78,13 +80,13 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
         ) : null}
         <div className={learning ? "page-viewport-chain" : "page-viewport__body"}>
         <Suspense
-          key={learning ? "learning" : memoryView === "people" || memoryView === "timeline" ? memoryView : "memory"}
+          key={memory && memoryView === "timeline" ? "timeline" : kind}
           fallback={<ConsolePageSkeleton panels={2} />}
         >
-          {!learning && memoryView === "settings"
+          {memory && memoryView === "settings"
             ? <Navigate to={memorySettingsLink(location.search, location.hash.replace(/^#/, ""))} state={location.state} replace />
             : null}
-          {learning ? <Learning view={learningView} setView={setLearningView} /> : memoryView === "settings" ? null : memoryView === "people" ? <People /> : memoryView === "timeline" ? <Timeline /> : <Memory />}
+          {learning ? <Learning view={learningView} setView={setLearningView} /> : people ? <People /> : memoryView === "settings" ? null : memoryView === "timeline" ? <Timeline /> : <Memory />}
         </Suspense>
         </div>
       </div>

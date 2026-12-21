@@ -1,4 +1,4 @@
-import { Brain, ChartNoAxesCombined, GitBranch, GraduationCap, LayoutDashboard, MessagesSquare, Server, Smile } from "lucide-react";
+import { Brain, ChartNoAxesCombined, GitBranch, GraduationCap, LayoutDashboard, MessagesSquare, Server, Smile, UsersRound } from "lucide-react";
 import type { MainNavItem } from "@/config/mainNav";
 import { aiConfigSectionPath, aiDialoguePanelFromSearch, type AiDialoguePanel } from "@/config/aiConfigSections";
 import { aiObservationMeta, aiObservationSectionFromPath } from "@/config/aiObservationSections";
@@ -7,6 +7,7 @@ export const AI_WORKSPACE_ITEMS: MainNavItem[] = [
   { to: "/ai/config/provider", label: "AI 配置", section: "基础配置", icon: Server },
   { to: "/ai/learning", label: "学习", section: "学习与记忆", icon: GraduationCap },
   { to: "/ai/memory", label: "记忆", section: "学习与记忆", icon: Brain },
+  { to: "/ai/people", label: "人物", section: "学习与记忆", icon: UsersRound },
   { to: "/ai/sticker-labels", label: "表情标注", section: "学习与记忆", icon: Smile },
   { to: "/ai/overview", label: "运行概览", section: "AI 观测", icon: LayoutDashboard },
   { to: "/ai/statistics", label: "用量统计", section: "AI 观测", icon: ChartNoAxesCombined },
@@ -67,9 +68,9 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
     target = "/ai/config/provider";
   } else if (path === "/ai/governance") {
     const tab = new URLSearchParams(search).get("tab");
-    target = tab === "style" ? "/ai/learning" : tab === "memory" || tab === "people" ? "/ai/memory" : "/ai/diagnostics";
-  } else if (path === "/ai/people") {
-    target = "/ai/memory";
+    target = tab === "style" ? "/ai/learning" : tab === "people" ? "/ai/people" : tab === "memory" ? "/ai/memory" : "/ai/diagnostics";
+  } else if (path === "/ai/memory" && new URLSearchParams(search).get("view") === "people") {
+    target = "/ai/people";
   } else if (path === "/ai/persona") {
     target = "/ai/learning";
   } else {
@@ -81,8 +82,8 @@ export function activeAiWorkspaceItem(pathname: string, search: string): MainNav
 
 const AI_SCOPE_KEYS = ["bot", "group", "scene"] as const;
 const GROUP_SCOPE_ROUTES = new Set([
-  "/ai/learning", "/ai/memory", "/ai/diagnostics",
-  "/ai/governance", "/ai/people", "/ai/persona", // 旧入口仍能带范围跳转
+  "/ai/learning", "/ai/memory", "/ai/people", "/ai/diagnostics",
+  "/ai/governance", "/ai/persona", // 旧入口仍能带范围跳转
   "/ai/config/persona", "/ai/config/memory", // 仅这两块配置包含分群操作
 ]);
 

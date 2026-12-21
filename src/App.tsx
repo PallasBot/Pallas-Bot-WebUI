@@ -56,17 +56,24 @@ function AiHistoryRedirect() {
 }
 
 /** 旧治理入口按原 tab 迁至各独立页面，保留 Bot 和群范围。 */
-function AiLegacyGovernanceRedirect({ people = false }: { people?: boolean }) {
+function AiLegacyGovernanceRedirect() {
   const location = useLocation();
   const params = new URLSearchParams(location.search);
-  const tab = people ? "people" : params.get("tab");
+  const tab = params.get("tab");
   params.delete("tab");
-  if (tab === "people") {
-    if (people) params.set("scene", "group_chat");
-    params.set("view", "people");
-  }
-  const pathname = tab === "people" || tab === "memory" ? "/ai/memory" : tab === "style" ? "/ai/learning" : "/ai/diagnostics";
+  if (tab === "people") params.delete("view");
+  const pathname = tab === "people" ? "/ai/people" : tab === "memory" ? "/ai/memory" : tab === "style" ? "/ai/learning" : "/ai/diagnostics";
   return <Navigate to={{ pathname, search: params.toString(), hash: location.hash }} state={location.state} replace />;
+}
+
+function AiMemoryEntry() {
+  const location = useLocation();
+  const params = new URLSearchParams(location.search);
+  if (params.get("view") === "people") {
+    params.delete("view");
+    return <Navigate to={{ pathname: "/ai/people", search: params.toString(), hash: location.hash }} state={location.state} replace />;
+  }
+  return <AiGrowthWorkspace kind="memory" />;
 }
 
 function AiLegacyLearningRedirect() {
@@ -134,8 +141,8 @@ export default function App() {
           <Route path="diagnostics" element={<AiGovernancePage />} />
           <Route path="sticker-labels" element={<AiStickerLabelsPage />} />
           <Route path="learning" element={<AiGrowthWorkspace kind="learning" />} />
-          <Route path="memory" element={<AiGrowthWorkspace kind="memory" />} />
-          <Route path="people" element={<AiLegacyGovernanceRedirect people />} />
+          <Route path="memory" element={<AiMemoryEntry />} />
+          <Route path="people" element={<AiGrowthWorkspace kind="people" />} />
           <Route path="persona" element={<AiLegacyLearningRedirect />} />
           <Route element={<AiObservationLayout />}>
             <Route index element={<Navigate to={AI_OBSERVATION_DEFAULT_PATH} replace />} />

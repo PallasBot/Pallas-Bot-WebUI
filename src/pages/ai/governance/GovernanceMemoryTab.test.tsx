@@ -178,11 +178,11 @@ describe("GovernanceMemoryTab", () => {
     vi.clearAllMocks();
   });
 
-  it("exposes all six memory sections in one route navigation and one selected page", async () => {
+  it("exposes the five memory sections with one selected page", async () => {
     const { router } = renderRoute(fullScope + "&view=maintenance&panel=trash");
     const nav = await screen.findByRole("navigation", { name: "记忆页面" }, { timeout: 15000 });
     expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
-      "记忆查询", "变更记录", "人物与关系", "对话约束与回顾", "知识图谱", "记忆检修",
+      "记忆查询", "变更记录", "对话约束与回顾", "知识图谱", "记忆检修",
     ]);
     expect(within(nav).getAllByRole("link", { current: "page" })).toHaveLength(1);
     expectMemoryPage("记忆检修");
@@ -206,7 +206,7 @@ describe("GovernanceMemoryTab", () => {
     fetchConversationKernelMemoryTimeline.mockResolvedValueOnce({ items: [snapshot, audit], count: 2, limit: 100 })
       .mockResolvedValueOnce({ items: [snapshot, audit], count: 2, limit: 100 });
     renderRoute(fullScope + "&view=timeline");
-    expect(await screen.findByText(audit.title)).not.toBeNull();
+    expect(await screen.findByText(audit.title, {}, { timeout: 15000 })).not.toBeNull();
     expect(screen.queryByText(snapshot.title)).toBeNull();
     expectMemoryPage("变更记录");
     expect(fetchConversationKernelMemoryTimeline).toHaveBeenCalledWith(expect.objectContaining({

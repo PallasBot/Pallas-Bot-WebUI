@@ -21,7 +21,9 @@ describe("AI workspace sections", () => {
     ["/ai/statistics", "", "用量统计"],
     ["/ai/tasks", "", "运行概览"],
     ["/ai/logs", "", "运行概览"],
-    ["/ai/governance", "?tab=people", "记忆"],
+    ["/ai/governance", "?tab=people", "人物"],
+    ["/ai/memory", "?view=people", "人物"],
+    ["/ai/people", "", "人物"],
   ])("selects a unique destination for %s%s", (path, query, label) => {
     expect(activeAiWorkspaceItem(path, query)?.label).toBe(label);
   });
@@ -42,7 +44,7 @@ it.each([
 });
 
 it.each([
-  "/ai/tasks", "/ai/learning", "/ai/memory", "/ai/diagnostics",
+  "/ai/tasks", "/ai/learning", "/ai/memory", "/ai/people", "/ai/diagnostics",
   "/ai/config/persona", "/ai/config/memory",
 ])("keeps scope when the destination needs it: %s", (target) => {
   expect(aiWorkspaceLink(target, "/ai/learning", `?${selected}&tab=private-to-learning`)).toBe(`${target}?${selected}`);

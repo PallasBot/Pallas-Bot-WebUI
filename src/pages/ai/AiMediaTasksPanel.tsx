@@ -404,20 +404,20 @@ export default function AiMediaTasksPanel() {
       const data = query.state.data;
       if (isPermanentMediaError(query.state.error)) return false;
       if (query.state.error || !data) return retryDelay(query.state.fetchFailureCount);
-      return (data.counts?.active ?? 0) > 0 || data.items.some(task => ACTIVE_MEDIA_STATES.has(task.state)) ? 3000 : 30000;
+      return (data.counts?.active ?? 0) > 0 || (Array.isArray(data.items) && data.items.some(task => ACTIVE_MEDIA_STATES.has(task.state))) ? 3000 : 30000;
     },
   });
 
   const result = scopeIsValid ? tasksQuery.data : undefined;
   const scopeMismatch = Boolean(
-    result && (result.scope.bot_id !== scopeBot || result.scope.group_id !== scopeGroup),
+    result && (!result.scope || result.scope.bot_id !== scopeBot || result.scope.group_id !== scopeGroup),
   );
   const filterMismatch = Boolean(result && (
     (selectedRange.submittedFrom != null && result.submitted_from !== selectedRange.submittedFrom)
     || (selectedRange.submittedTo != null && result.submitted_to !== selectedRange.submittedTo)
     || (debouncedSearch && result.q !== debouncedSearch)
   ));
-  const scopedItems = scopeMismatch || filterMismatch ? [] : (result?.items || []);
+  const scopedItems = !scopeMismatch && !filterMismatch && Array.isArray(result?.items) ? result.items : [];
   const tasks = scopedItems.filter(task => (scopeBot == null || task.bot_id === scopeBot) && (scopeGroup == null || task.group_id === scopeGroup));
   const rowScopeMismatch = scopedItems.length !== tasks.length;
   const listSelected = selectedId ? tasks.find((item) => item.request_id === selectedId) : undefined;

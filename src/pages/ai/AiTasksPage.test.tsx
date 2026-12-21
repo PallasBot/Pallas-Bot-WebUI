@@ -28,7 +28,7 @@ function ScopeChangeButton() {
 }
 
 function renderPage(
-  entry = "/ai/tasks?bot=10001&group=0&scene=group_chat",
+  entry = "/ai/tasks?tab=reminders&bot=10001&group=0&scene=group_chat",
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   showScopeChange = false,
 ) {
@@ -109,7 +109,7 @@ it("labels authorized proactive followups and allows revoking them", async () =>
     }],
     count: 1, total: 1, scope: { bot_id: 10001, group_id: 20002 }, open_tasks: 1, task_count: 1,
   });
-  renderPage("/ai/tasks?bot=10001&group=20002");
+  renderPage("/ai/tasks?tab=reminders&bot=10001&group=20002");
   expect(await screen.findByText("主动跟进")).toBeTruthy();
   expect(screen.getByText(/主动跟进需用户确认/)).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "取消" }));
@@ -134,7 +134,7 @@ it("shows real error and artifacts, distinguishes historical task types, and exp
     open_tasks: 5,
     task_count: 7,
   });
-  renderPage("/ai/tasks");
+  renderPage("/ai/tasks?tab=reminders");
 
   expect(await screen.findByText(/失败原因：执行超时/)).toBeTruthy();
   const failedRow = screen.getByText(/失败原因：执行超时/).closest("li");
@@ -162,7 +162,7 @@ it("switches task details and returns to the same list", async () => {
   api.fetchAgentTasks.mockResolvedValue({
     items, count: 2, total: 2, scope: { bot_id: null, group_id: null }, open_tasks: 2, task_count: 2,
   });
-  renderPage("/ai/tasks");
+  renderPage("/ai/tasks?tab=reminders");
   await userEvent.click(await screen.findByRole("button", { name: "查看详情：查公告" }));
   const panel = screen.getByRole("region", { name: "任务详情" });
   expect(within(panel).getByText("查公告")).toBeTruthy();
@@ -278,7 +278,7 @@ it("marks legacy unowned tasks and never offers cancellation", async () => {
     items: [{ task_id: "legacy", status: "running", name: "remind", payload: { text: "旧服务任务" } }],
     count: 1,
   });
-  renderPage("/ai/tasks");
+  renderPage("/ai/tasks?tab=reminders");
 
   const task = await screen.findByText("旧服务任务");
   const row = task.closest("li");
@@ -382,7 +382,7 @@ it("does not let invalid scope values enable or submit a cancel", async () => {
     open_tasks: 1,
     task_count: 1,
   });
-  renderPage("/ai/tasks?bot=1e4&group=-1", client);
+  renderPage("/ai/tasks?tab=reminders&bot=1e4&group=-1", client);
 
   expect((await screen.findByRole("alert")).textContent).toContain("Bot QQ 和群号必须是有效的非负整数");
   expect(screen.queryByRole("button", { name: "取消" })).toBeNull();
@@ -420,7 +420,7 @@ it("creates a locally scheduled reminder only for a verified explicit bot and gr
 });
 
 it("hides reminder creation when bot or group is not explicitly selected", async () => {
-  renderPage("/ai/tasks?bot=10001");
+  renderPage("/ai/tasks?tab=reminders&bot=10001");
 
   await waitFor(() => expect(api.fetchAgentTasks).toHaveBeenCalled());
   expect(screen.queryByRole("button", { name: "新建提醒" })).toBeNull();
@@ -501,7 +501,7 @@ it("clears reminder drafts and success feedback when the scope changes", async (
     open_tasks: 1,
     task_count: 1,
   }));
-  renderPage("/ai/tasks?bot=10001&group=0", undefined, true);
+  renderPage("/ai/tasks?tab=reminders&bot=10001&group=0", undefined, true);
 
   await user.click(await screen.findByRole("button", { name: "新建提醒" }));
   await user.type(screen.getByLabelText("用户 QQ"), "20001");

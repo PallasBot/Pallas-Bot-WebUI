@@ -59,18 +59,19 @@ it("retains only the account through the history redirect", async () => {
 });
 
 it.each([
-  "/ai/people?bot=10001&group=20002",
+  "/ai/memory?view=people&bot=10001&group=20002&scene=group_chat#profile",
   "/ai/governance?tab=people&bot=10001&group=20002&scene=group_chat",
-])("redirects %s to people within Memory", async (from) => {
+])("redirects %s to the independent People workspace", async (from) => {
   const router = renderApp(from);
-  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/memory"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/ai/people"));
+  expect(router.state.location.hash).toBe(from.includes("#") ? "#profile" : "");
   const params = new URLSearchParams(router.state.location.search);
   expect(Object.fromEntries(params)).toEqual({
-    bot: "10001", group: "20002", scene: "group_chat", view: "people",
+    bot: "10001", group: "20002", scene: "group_chat",
   });
 });
 
-it.each([["/ai/persona", "learning"], ["/ai/memory", "memory"]])("opens the separate growth workspace for %s", async (from, kind) => {
+it.each([["/ai/persona", "learning"], ["/ai/memory", "memory"], ["/ai/people", "people"]])("opens the separate growth workspace for %s", async (from, kind) => {
   renderApp(`${from}?bot=10001&group=20002&scene=group_chat`);
   expect(await screen.findByText(`${kind}:/ai/${kind}?bot=10001&group=20002&scene=group_chat`)).not.toBeNull();
 });

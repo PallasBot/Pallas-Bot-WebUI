@@ -64,10 +64,10 @@ function chunksForPath(path: string, to: string): { key: string; loaders: RouteL
     if (path === "/ai/sticker-labels") {
       return { key: path, loaders: [layout, () => import("@/pages/ai/AiStickerLabelsPage")] };
     }
-    if (path === "/ai/learning" || path === "/ai/memory") {
+    if (path === "/ai/learning" || path === "/ai/memory" || path === "/ai/people") {
       // Preload only the pane the destination will display, not every lazy memory pane.
       const search = to.split("#", 1)[0].split("?")[1] || "";
-      const view = path === "/ai/learning" ? "learning" : memoryViewFromSearch(search);
+      const view = path === "/ai/learning" ? "learning" : path === "/ai/people" ? "people" : memoryViewFromSearch(search);
       if (view === "settings") return chunksForPath("/ai/config/memory", "/ai/config/memory");
       const panel: RouteLoader = view === "learning"
         ? () => import("@/pages/ai/governance/GovernanceStyleTab")

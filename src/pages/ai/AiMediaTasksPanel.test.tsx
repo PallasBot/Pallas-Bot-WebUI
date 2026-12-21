@@ -237,7 +237,9 @@ it("shows failed media tasks with a readable reason and preserves scope validati
 
 it("switches between AI reminders and media tasks while keeping scope", async () => {
   const user = userEvent.setup();
-  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  renderPage("/ai/tasks?bot=10001&group=0");
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["媒体任务", "聊天回合", "AI 提醒"]);
+  expect(screen.getByRole("tab", { name: "媒体任务" }).getAttribute("aria-selected")).toBe("true");
   expect(await screen.findByText("歌曲 42")).toBeTruthy();
 
   await user.click(screen.getByRole("tab", { name: "AI 提醒" }));
@@ -246,7 +248,14 @@ it("switches between AI reminders and media tasks while keeping scope", async ()
     botId: 10001,
     groupId: 0,
   }));
-  expect(screen.getByTestId("location").textContent).toBe("/ai/tasks?bot=10001&group=0");
+  expect(screen.getByTestId("location").textContent).toBe("/ai/tasks?bot=10001&group=0&tab=reminders");
+});
+
+it("keeps Task navigation usable when an older media response does not confirm its scope", async () => {
+  mediaApi.fetchMediaTasks.mockResolvedValue({ items: [], total: 0, count: 0 });
+  renderPage("/ai/tasks");
+  expect((await screen.findByRole("alert")).textContent).toContain("服务返回的任务范围与所选范围不一致");
+  expect(screen.getByRole("tab", { name: "AI 提醒" })).toBeTruthy();
 });
 
 it("explains missing media-task routes without showing a false zero count", async () => {
