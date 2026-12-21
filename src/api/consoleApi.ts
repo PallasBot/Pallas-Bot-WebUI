@@ -80,7 +80,8 @@ import type {
   PluginVersionCatalog,
   PluginVersionLockResult,
   PluginBackupListResult,
-  WebuiReleaseVersion,
+  WebuiReleaseVersionCatalog,
+  WebuiUpdateChannel,
   SystemData,
   UserConfigPublic,
   AiExtensionConfig,
@@ -4450,23 +4451,25 @@ export async function fetchUpdateCheck(): Promise<UpdateCheckData> {
   return updateCheckInflight;
 }
 
-export async function postUpdateApply(tag?: string): Promise<UpdateApplyJobStartData> {
+export async function postUpdateApply(
+  tag?: string,
+  channel: WebuiUpdateChannel = "stable",
+): Promise<UpdateApplyJobStartData> {
   return (await consoleOpenapiPost(
     "/update/apply",
     {},
-    tag ? { params: { tag } } : undefined,
+    tag || channel === "dev" ? { params: { tag, ...(channel === "dev" && { channel }) } } : undefined,
   )) as UpdateApplyJobStartData;
 }
 
-export async function fetchWebuiVersions(limit = 20): Promise<{
-  repo: string;
-  current_tag?: string | null;
-  versions: WebuiReleaseVersion[];
-}> {
+export async function fetchWebuiVersions(
+  limit = 20,
+  channel: WebuiUpdateChannel = "stable",
+): Promise<WebuiReleaseVersionCatalog> {
   return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/webui/versions"]["get"]>(
     "/update/webui/versions",
-    { params: { limit }, timeout: 120_000 },
-  )) as { repo: string; current_tag?: string | null; versions: WebuiReleaseVersion[] };
+    { params: { limit, ...(channel === "dev" && { channel }) }, timeout: 120_000 },
+  )) as WebuiReleaseVersionCatalog;
 }
 
 let botUpdateCheckInflight: Promise<BotUpdateCheckData> | null = null;

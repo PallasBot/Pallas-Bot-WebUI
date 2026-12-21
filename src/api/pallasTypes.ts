@@ -627,6 +627,8 @@ export interface PluginBackupListResult {
   backups: PluginBackupInfo[];
 }
 
+export type WebuiUpdateChannel = "stable" | "dev";
+
 export interface WebuiReleaseVersion {
   tag: string;
   version: string;
@@ -637,6 +639,14 @@ export interface WebuiReleaseVersion {
   compatible?: boolean;
   min_bot_commit?: string | null;
   reason?: string | null;
+}
+
+export interface WebuiReleaseVersionCatalog {
+  repo: string;
+  current_tag?: string | null;
+  /** Older Bot versions omit this field. */
+  channel?: WebuiUpdateChannel;
+  versions: WebuiReleaseVersion[];
 }
 
 export interface CommunityPluginStoreData {

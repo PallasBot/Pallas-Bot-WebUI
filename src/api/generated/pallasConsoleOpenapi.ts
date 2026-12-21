@@ -26025,6 +26025,7 @@ export interface operations {
         parameters: {
             query?: {
                 limit?: number;
+                channel?: "stable" | "dev";
                 token?: string | null;
             };
             header?: {
@@ -26313,6 +26314,7 @@ export interface operations {
             query?: {
                 /** @description 目标 WebUI 发布版本；留空使用配置 */
                 tag?: string | null;
+                channel?: "stable" | "dev";
                 token?: string | null;
             };
             header?: {

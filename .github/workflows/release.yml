@@ -196,7 +196,7 @@ jobs:
           chmod +x tools/generate_release_changelog.sh
           PREVIOUS=""
           if git rev-parse "${VERSION}^{commit}" >/dev/null 2>&1; then
-            PREVIOUS=$(git describe --tags --abbrev=0 "${VERSION}^" 2>/dev/null || true)
+            PREVIOUS=$(git describe --tags --match 'v*' --abbrev=0 "${VERSION}^" 2>/dev/null || true)
           fi
           if [ -z "${PREVIOUS}" ]; then
             PREVIOUS=$(git tag -l 'v*' --sort=-version:refname | grep -Fxv "${VERSION}" | head -n1 || true)

@@ -6,8 +6,10 @@ import {
   openUpdateApplyJobEventSource,
   postUpdateApply,
 } from "@/api/consoleApi";
+import type { WebuiUpdateChannel } from "@/api/pallasTypes";
 import { axiosErrorDetail } from "@/api/http";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
+import SegTabs from "@/components/SegTabs";
 import VersionDialogFooter from "@/components/VersionDialogFooter";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { TabsContent } from "@/components/ui/tabs";
 import { readmeMarkdownToSafeHtml } from "@/utils/pluginReadme";
 import { waitForUpdateApplyJob } from "@/utils/updateApplyJobStream";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -29,7 +32,19 @@ type Props = {
   onApplied?: (message: string, tag: string) => void;
 };
 
+const CHANNELS = [
+  { value: "stable", label: "正式版" },
+  { value: "dev", label: "开发版" },
+] as const;
+const DEV_TAG = /^dev-([0-9a-f]{40})$/;
+
+function versionLabel(tag: string): string {
+  const commit = DEV_TAG.exec(tag)?.[1];
+  return commit ? `开发版 ${commit.slice(0, 8)}` : tag;
+}
+
 export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Props) {
+  const [channel, setChannel] = useState<WebuiUpdateChannel>("stable");
   const [selectedTag, setSelectedTag] = useState("");
   const [compatibleOnly, setCompatibleOnly] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -38,8 +53,8 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   const [error, setError] = useState("");
 
   const versionsQ = useQuery({
-    queryKey: ["webui-release-versions"],
-    queryFn: () => fetchWebuiVersions(20),
+    queryKey: channel === "dev" ? ["webui-release-versions", "dev"] : ["webui-release-versions"],
+    queryFn: () => channel === "dev" ? fetchWebuiVersions(20, "dev") : fetchWebuiVersions(20),
     enabled: open,
     staleTime: 60_000,
     retry: 1,
@@ -47,6 +62,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
 
   useEffect(() => {
     if (!open) {
+      setChannel("stable");
       setSelectedTag("");
       setBusy(false);
       setPercent(0);
@@ -55,27 +71,43 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
     }
   }, [open]);
 
-  const versions = versionsQ.data?.versions ?? [];
+  const catalog = versionsQ.data;
+  const wrongChannel = Boolean(catalog && (
+    channel === "dev" ? catalog.channel !== "dev" : catalog.channel === "dev"
+  ));
+  const versions = useMemo(
+    () => wrongChannel ? [] : (catalog?.versions ?? []).filter((entry) => (
+      channel === "dev" ? DEV_TAG.test(entry.tag) : !entry.tag.startsWith("dev-")
+    )),
+    [catalog, channel, wrongChannel],
+  );
   const visible = useMemo(
     () => versions.filter((entry) => !compatibleOnly || entry.compatible),
     [versions, compatibleOnly],
   );
-  const selected = versions.find((entry) => entry.tag === selectedTag) || null;
+  const recommended = versions.find((entry) => entry.compatible);
+  const selected = selectedTag
+    ? visible.find((entry) => entry.tag === selectedTag)
+    : visible.find((entry) => entry.current && entry.compatible) || recommended;
+  const canApply = Boolean(selected?.compatible && versionsQ.isSuccess && !versionsQ.isFetching && !busy);
 
-  useEffect(() => {
-    if (!open || selectedTag || !versions.length) return;
-    const preferred = versions.find((entry) => entry.current) || versions.find((entry) => entry.compatible);
-    if (preferred) setSelectedTag(preferred.tag);
-  }, [open, selectedTag, versions]);
+  function changeChannel(next: string) {
+    if (busy || (next !== "stable" && next !== "dev") || next === channel) return;
+    setSelectedTag("");
+    setError("");
+    setChannel(next);
+  }
 
   async function applySelected() {
-    if (!selected || !selected.compatible || busy) return;
+    if (!selected || !canApply) return;
     setBusy(true);
     setPercent(1);
     setHint("排队中…");
     setError("");
     try {
-      const started = await postUpdateApply(selected.tag);
+      const started = await (channel === "dev"
+        ? postUpdateApply(selected.tag, "dev")
+        : postUpdateApply(selected.tag));
       if (!started.job_id) throw new Error("未返回更新任务 ID");
       const done = await waitForUpdateApplyJob(
         started.job_id,
@@ -109,76 +141,96 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
         <DialogHeader className="shrink-0 border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
           <DialogTitle>WebUI · 版本选择</DialogTitle>
           <DialogDescription>
-            {versionsQ.data?.current_tag ? `当前安装 ${versionsQ.data.current_tag}` : "选择兼容当前 Bot 的控制台版本"}
+            {versionsQ.data?.current_tag ? `当前安装 ${versionLabel(versionsQ.data.current_tag)}` : "选择兼容当前 Bot 的控制台版本"}
           </DialogDescription>
         </DialogHeader>
         <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
-          {versionsQ.isLoading ? <p className="muted" role="status">正在读取发布版本…</p> : null}
-          {versionsQ.isError ? (
-            <p className="alert alert--err">{axiosErrorDetail(versionsQ.error) || "WebUI 版本列表加载失败"}</p>
-          ) : null}
-          <div className="flex items-center gap-2">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={compatibleOnly}
-                onCheckedChange={(value) => setCompatibleOnly(value === true)}
-              />
-              仅显示兼容版本
-            </label>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              icon={RefreshCw}
-              iconMotion="spin"
-              iconBusy={versionsQ.isFetching}
-              className="ml-auto"
-              disabled={versionsQ.isFetching}
-              onClick={() => void versionsQ.refetch()}
-            >
-              刷新
-            </Button>
-          </div>
-          <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="WebUI 版本">
-            {visible.map((entry) => {
-              const active = entry.tag === selectedTag;
-              return (
-                <button
-                  key={entry.tag}
+          <SegTabs
+            value={channel}
+            onValueChange={changeChannel}
+            options={CHANNELS}
+            ariaLabel="WebUI 更新频道"
+            size="toolbar"
+            tone="inset"
+            fullOnNarrow
+            disabled={busy}
+          >
+            <TabsContent key={channel} value={channel} className="mt-2 flex min-w-0 flex-col gap-3">
+              {channel === "dev" ? <p className="muted text-xs">开发版可能不稳定，仅手动安装</p> : null}
+              {versionsQ.isLoading ? <p className="muted" role="status">正在读取发布版本…</p> : null}
+              {wrongChannel ? (
+                <p className="alert alert--err" role="alert">
+                  {channel === "dev" ? "当前 Bot 不支持开发版频道，更新 Bot 后重试" : "返回的版本频道不匹配，刷新后重试"}
+                </p>
+              ) : null}
+              {versionsQ.isError ? (
+                <p className="alert alert--err">{axiosErrorDetail(versionsQ.error) || "WebUI 版本列表加载失败"}</p>
+              ) : null}
+              <div className="flex items-center gap-2">
+                <label className="flex items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={compatibleOnly}
+                    disabled={busy}
+                    onCheckedChange={(value) => setCompatibleOnly(value === true)}
+                  />
+                  仅显示兼容版本
+                </label>
+                <Button
                   type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={!entry.compatible}
-                  className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                    active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
-                  }`}
-                  onClick={() => setSelectedTag(entry.tag)}
+                  variant="outline"
+                  size="sm"
+                  icon={RefreshCw}
+                  iconMotion="spin"
+                  iconBusy={versionsQ.isFetching}
+                  className="ml-auto"
+                  disabled={busy || versionsQ.isFetching}
+                  onClick={() => void versionsQ.refetch()}
                 >
-                  <span className="flex flex-wrap items-center gap-1.5">
-                    <strong>{entry.tag}</strong>
-                    {entry.current ? <Badge variant="outline">当前</Badge> : null}
-                    {entry.tag === versions.find((v) => v.compatible)?.tag ? <Badge>推荐</Badge> : null}
-                    <span className="ml-auto text-xs text-muted-foreground">
-                      {entry.published_at ? entry.published_at.slice(0, 10) : ""}
-                    </span>
-                  </span>
-                  <span className={`text-xs ${entry.compatible ? "text-muted-foreground" : "text-destructive"}`}>
-                    {entry.compatible ? "兼容当前 Bot" : entry.reason || "与当前 Bot 不兼容"}
-                  </span>
-                </button>
-              );
-            })}
-            {!visible.length ? <p className="muted text-sm">没有符合筛选条件的版本</p> : null}
-          </div>
-          {selected?.notes ? (
-            <div className="rounded-md border p-3">
-              <div className="mb-2 text-sm font-medium">{selected.tag} 更新内容</div>
-              <ReadmeMarkdown
-                html={readmeMarkdownToSafeHtml(selected.notes)}
-                className="max-h-48 overflow-auto text-sm"
-              />
-            </div>
-          ) : null}
+                  刷新
+                </Button>
+              </div>
+              <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="WebUI 版本">
+                {visible.map((entry) => {
+                  const active = entry.tag === selected?.tag;
+                  return (
+                    <button
+                      key={entry.tag}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={!entry.compatible || busy}
+                      className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
+                        active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
+                      }`}
+                      onClick={() => setSelectedTag(entry.tag)}
+                    >
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <strong>{versionLabel(entry.tag)}</strong>
+                        {entry.current ? <Badge variant="outline">当前</Badge> : null}
+                        {entry.tag === recommended?.tag ? <Badge>推荐</Badge> : null}
+                        <span className="ml-auto text-xs text-muted-foreground">
+                          {entry.published_at ? entry.published_at.slice(0, 10) : ""}
+                        </span>
+                      </span>
+                      <span className={`text-xs ${entry.compatible ? "text-muted-foreground" : "text-destructive"}`}>
+                        {entry.compatible ? "兼容当前 Bot" : entry.reason || "与当前 Bot 不兼容"}
+                      </span>
+                    </button>
+                  );
+                })}
+                {!visible.length && versionsQ.isSuccess && !wrongChannel ? <p className="muted text-sm">没有符合筛选条件的版本</p> : null}
+              </div>
+              {selected?.notes ? (
+                <div className="rounded-md border p-3">
+                  <div className="mb-2 text-sm font-medium">{versionLabel(selected.tag)} 更新内容</div>
+                  <ReadmeMarkdown
+                    html={readmeMarkdownToSafeHtml(selected.notes)}
+                    className="max-h-48 overflow-auto text-sm"
+                  />
+                </div>
+              ) : null}
+            </TabsContent>
+          </SegTabs>
           {error ? <p className="alert alert--err">{error}</p> : null}
           {busy ? (
             <div className="text-sm" role="status">
@@ -196,8 +248,8 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
           <Button type="button" variant="outline" className="shrink-0" disabled={busy} onClick={() => onOpenChange(false)}>
             取消
           </Button>
-          <Button type="button" className="h-auto min-w-0 whitespace-normal break-all" disabled={!selected?.compatible || busy} onClick={() => void applySelected()}>
-            {busy ? "切换中…" : selected?.current ? "重新安装此版本" : selected ? `切换至 ${selected.tag}` : "选择版本"}
+          <Button type="button" className="h-auto min-w-0 whitespace-normal break-all" disabled={!canApply} onClick={() => void applySelected()}>
+            {busy ? "切换中…" : selected?.current ? "重新安装此版本" : selected ? `切换至 ${versionLabel(selected.tag)}` : "选择版本"}
           </Button>
         </VersionDialogFooter>
       </DialogContent>

@@ -33,6 +33,18 @@ export async function resolveConsoleVersionMetadata({
   const tag = tags.split("\n").find(t => /^v\d+\.\d+\.\d+$/.test(t) && (!explicitVersion || t === explicitVersion));
   const dirty = head && await git(["status", "--porcelain", "--", ".", ":(exclude).bot-compat"]);
   const known = /^[a-f0-9]{40}$/i.test(commit);
+  // Published development builds identify their exact source independently of package.json.
+  if (/^dev-[0-9a-f]{40}$/.test(explicitVersion)) {
+    if (dirty || explicitVersion !== `dev-${commit}`) {
+      throw new Error("Development WebUI builds require the matching clean source commit");
+    }
+    return {
+      version: explicitVersion,
+      commit,
+      channel: "development",
+      build_time: env.BUILD_TIME?.trim() || new Date().toISOString(),
+    };
+  }
   const channel = dirty ? "modified" : !known ? "unknown" : tag ? "release" : "development";
   const base = explicitVersion || tag || packageVersion || "0.0.0";
   const version = channel === "release" ? base : `${base}-dev${known ? `+${commit.slice(0, 7)}` : ""}`;

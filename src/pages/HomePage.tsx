@@ -34,6 +34,7 @@ import {
   withVersionVPrefix,
   displayVersionWithoutSha,
 } from "@/utils/versionDisplay";
+import { shortenWebuiDevTag } from "@/utils/webuiDevTag";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { Button } from "@/components/ui/button";
 import { dashboardVersionDisplay } from "@/utils/dashboardVersionDisplay";
@@ -94,8 +95,9 @@ function ConsoleVersion({ server }: { server?: { version?: string; commit?: stri
   const channel = build?.channel ?? "unknown";
   const status = { release: "正式", development: "开发", modified: "修改", unknown: "未知" }[channel];
   const commit = build && channel !== "unknown" ? build.commit : undefined;
-  const short = channel === "release" ? "" : commit?.slice(0, 7);
   const version = withVersionVPrefix(build?.version ?? __WEBUI_VERSION__);
+  const compact = shortenWebuiDevTag(version);
+  const short = channel === "release" || compact !== version ? "" : commit?.slice(0, 7);
   const different = build && !build.serving && (
     (server?.commit && /^[a-f0-9]{40}$/i.test(server.commit) && commit && server.commit !== commit) ||
     (server?.build_time && Date.parse(server.build_time) > Date.parse(build.build_time)) ||
@@ -104,7 +106,7 @@ function ConsoleVersion({ server }: { server?: { version?: string; commit?: stri
   const time = build ? `构建时间：${new Date(build.build_time).toLocaleString()}` : "";
   return (
     <DashboardVersionValue label="控制台资源" value={version}
-      display={version.replace(/-dev(?:\+[a-f0-9]{7})?$/i, "")}
+      display={compact.replace(/-dev(?:\+[a-f0-9]{7})?$/i, "")}
       suffix={[short, status].filter(Boolean).join(" · ")}
       detail={[time, different && "服务器资源已变化，请刷新页面。"].filter(Boolean).join("。")}
       commit={commit}

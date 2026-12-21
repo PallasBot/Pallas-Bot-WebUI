@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -50,6 +50,7 @@ it("groups releases without swallowing the intro, history link or code samples",
 
 const api = vi.hoisted(() => ({
   active: vi.fn(),
+  check: vi.fn(),
   open: vi.fn(),
   toast: vi.fn(),
 }));
@@ -58,7 +59,7 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
   fetchUpdateApplyJobActive: api.active,
   openUpdateApplyJobEventSource: api.open,
-  fetchUpdateCheckAll: vi.fn(async () => ({ webui: {}, bot: {}, plugins: [] })),
+  fetchUpdateCheckAll: api.check,
   fetchWebuiAutoUpdateStatus: vi.fn(async () => ({})),
   fetchInstances: vi.fn(async () => ({ nonebot_bots: [], db_bot_configs: [], bot_profiles: {} })),
 }));
@@ -89,6 +90,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   api.active.mockResolvedValue(null);
+  api.check.mockResolvedValue({ webui: {}, bot: {}, plugins: [] });
 });
 
 afterEach(cleanup);
@@ -152,4 +154,24 @@ it("cancels the completed web update's delayed reload when leaving the page", as
     setTimeoutSpy.mockRestore();
     clearTimeoutSpy.mockRestore();
   }
+});
+
+it("identifies an installed WebUI dev build without calling it the latest stable version", async () => {
+  const sha = "0123456789abcdef0123456789abcdef01234567";
+  api.check.mockResolvedValue({
+    webui: { current_tag: `dev-${sha}`, latest_tag: "v1.0.2", has_update: false },
+    bot: {},
+    plugins: [],
+  });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/update"]}><UpdatePage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("dev-0123456");
+  const webui = within(container.querySelector<HTMLElement>("#console-update-webui")!);
+  expect(webui.getByText("开发版本")).toBeTruthy();
+  expect(webui.getByText("最新正式版")).toBeTruthy();
+  expect(webui.queryByText("已是最新")).toBeNull();
 });
