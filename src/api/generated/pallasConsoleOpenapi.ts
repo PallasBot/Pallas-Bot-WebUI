@@ -6180,6 +6180,8 @@ export interface components {
             decision: string;
             /** Reason */
             reason?: string | null;
+            /** Merged Into */
+            merged_into?: string | null;
             /** Speak Trigger */
             speak_trigger?: string | null;
             /** Failure Class */

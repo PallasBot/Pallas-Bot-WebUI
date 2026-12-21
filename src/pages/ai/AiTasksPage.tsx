@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AiMediaTasksPanel from "./AiMediaTasksPanel";
+import AiChatTurnsPanel from "./AiChatTurnsPanel";
 import AiReminderEditor from "./AiReminderEditor";
 import TaskDetail from "./AiTaskDetail";
 import { copyTextToClipboard } from "@/utils/clipboard";
@@ -730,16 +731,17 @@ function AiRemindersPanel() {
 const TASK_TABS = [
   { value: "reminders", label: "AI 提醒" },
   { value: "media", label: "媒体任务" },
+  { value: "turns", label: "聊天回合" },
 ] as const;
 
 export default function AiTasksPage() {
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "media" ? "media" : "reminders";
+  const tab = TASK_TABS.find(item => item.value === params.get("tab"))?.value ?? "reminders";
   const setTab = (value: string) => {
     preserveShellMainScroll(() => {
       setParams((prev) => {
         const next = new URLSearchParams(prev);
-        if (value === "media") next.set("tab", "media");
+        if (value !== "reminders") next.set("tab", value);
         else next.delete("tab");
         return next;
       }, { replace: true });
@@ -756,7 +758,7 @@ export default function AiTasksPage() {
         options={TASK_TABS}
         onValueChange={setTab}
       />
-      {tab === "media" ? <AiMediaTasksPanel /> : <AiRemindersPanel />}
+      {tab === "turns" ? <AiChatTurnsPanel /> : tab === "media" ? <AiMediaTasksPanel /> : <AiRemindersPanel />}
     </div>
   );
 }

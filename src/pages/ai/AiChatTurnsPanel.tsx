@@ -1,0 +1,165 @@
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
+import { getTurn, getTurns, type TurnEvent, type TurnState } from "@/api/chatTurnsApi";
+import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
+import { parseScopeBotId, parseScopeGroupId, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import "@/styles/event-timeline.css";
+
+const states: Record<TurnState, string> = {
+  sent: "已送达", partial: "部分送达", silent: "未发送", failed: "失败",
+  skip: "已跳过", defer: "已延后", low_engagement: "简短回应", incomplete: "缺少结果",
+};
+const layers: Record<TurnEvent["layer"], string> = {
+  perception: "感知", cognition: "认知", motivation: "动机", decision: "决策",
+  expression: "表达", execution: "执行", feedback: "反馈",
+};
+const labels: Record<string, string> = {
+  ...states, ...layers, ingress: "消息进入", speak: "接话筛选", reply_gate: "回复检查", necessity: "参与意愿",
+  submit: "提交", provider: "模型调用", output: "输出检查", delivery: "投递",
+  accepted: "已接收", proceed: "继续", success: "完成", called: "已调用", skipped: "已跳过",
+  handler_entered: "收到消息", to_me: "直接对话", ambient: "主动接话", mention: "被提及", followup: "续聊",
+  queued: "排队等待", queue_merged: "已合并到其他回合", queue_overflow: "队列已满", queue_expired: "排队过期",
+  noise: "消息过短或无实质内容", bystander: "对他人说话", addressed_elsewhere: "消息指向他人",
+  ambient_no_topic: "缺少可接的话题", ambient_low_score: "参与分数不足", ambient_miss: "本轮未抽中",
+  ambient_coalesced: "其他话题优先", ambient_budget: "接话次数已达上限", ambient_cooldown: "主动接话冷却中",
+  ambient_recent_reply: "刚刚回复过", ambient_affinity: "关系未达接话条件", ambient_review: "旁听复核通过",
+  ambient_off: "未开启主动接话", bot_unanswered: "上次发言未获回应", back_and_forth: "群友正在交谈",
+  wait_for_more: "等待补充", cooldown: "回复冷却中", command: "命令消息", stop_request: "对方要求停止",
+  shared_topic: "共同话题", relationship: "有关系记录", last_engaged: "上次积极回应", topic_interest: "话题兴趣",
+  active_plan: "已有安排", new_plan: "新安排", checkin: "跟进近况", preference: "偏好", multi_party: "多人对话",
+  rule: "规则", model: "模型", preselected: "预选话题", reply: "回复", pass: "保持沉默", tool: "使用工具",
+  follow_up: "追问", answer: "回答", joke: "玩笑", ack: "接话", plain: "普通消息", quote: "引用回复",
+  casual: "轻松", serious: "认真", smalltalk: "闲聊", exchange_tone: "延续情绪", scene_tone: "场景语气",
+  behavior: "行为提示", tools_allowed: "允许使用工具", reply_only: "仅回复", delivery_complete: "投递完成",
+  engaged: "积极回应", neutral: "中性回应", ignored: "未接话", awkward: "回应不自然", derailed: "偏离话题",
+  insufficient_evidence: "证据不足", observed: "已观察", pattern_scored: "已调整策略分数", no_pattern_score: "未调整策略分数",
+  tool_call_count: "工具调用", failed_tool_call_count: "工具失败", candidate_tool_count: "候选工具",
+  latency_ms: "耗时", delivery_latency_ms: "投递耗时", first_reply_latency_ms: "首条回复耗时",
+  context_assembly_ms: "上下文组装", send_queue_wait_ms: "排队耗时", sent_bubble_count: "已发气泡",
+  total_bubble_count: "计划气泡", prompt_tokens: "输入 Token", completion_tokens: "输出 Token",
+  auto_person_facts_injected_count: "人物事实", personal_old_topics_injected_count: "旧话题",
+};
+const label = (code: string) => Object.hasOwn(labels, code) ? labels[code] : code;
+const time = (ts: string) => new Date(ts).toLocaleString("zh-CN", { hour12: false });
+const pageSize = 20;
+
+function Filter({ title, value, options, change }: {
+  title: string; value: string; options: Record<string, string>; change: (value: string) => void;
+}) {
+  return <Select value={value} onValueChange={change}>
+    <SelectTrigger aria-label={title} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+    <SelectContent>
+      <SelectItem value="all">全部{title}</SelectItem>
+      {Object.entries(options).map(([k, text]) => <SelectItem key={k} value={k}>{text}</SelectItem>)}
+    </SelectContent>
+  </Select>;
+}
+
+function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) => void }) {
+  return <ol className="event-timeline text-sm">
+    {events.map((event, index) => {
+      const { decision, reason, score, stage, layer } = event;
+      const tags = [...new Set([event.speak_trigger, event.failure_class, event.output_filter_action,
+        ...event.signals ?? [], ...event.factors ?? []])];
+      return <li key={index} data-tone={decision === "failed" ? "error" : decision === "sent" ? "success" : "info"}>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="event-tag">{layers[layer]}</span>
+          {stage !== layer && <strong>{label(stage)}</strong>}
+          <span>{label(decision)}</span>
+          <time className="ml-auto text-xs tabular-nums text-muted-foreground">{time(event.ts)}</time>
+        </div>
+        {reason && <p className="mt-1 break-all"><span>{label(reason)}</span>
+          {label(reason) !== reason && <code className="ml-2 text-xs text-muted-foreground">{reason}</code>}</p>}
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs text-muted-foreground">
+          {score != null && <span>分数 {score}</span>}
+          {tags.map(tag => tag && tag !== reason && <span key={tag}>{label(tag)}</span>)}
+          {Object.entries(event.metrics).map(([k, v]) => <span key={k}>{label(k)} {v}{k.endsWith("_ms") && " ms"}</span>)}
+        </div>
+        {event.merged_into && <Button variant="outline" size="sm" className="mt-2"
+          onClick={() => open(event.merged_into!)}>跟踪合并后的回合</Button>}
+      </li>;
+    })}
+  </ol>;
+}
+
+export default function AiChatTurnsPanel() {
+  useRegisterAiObservationChrome({ middle: null });
+  const { botId, groupId } = useAiObservationScope();
+  const bot = parseScopeBotId(botId);
+  const group = parseScopeGroupId(groupId);
+  if ((botId.trim() && !bot) || (groupId.trim() && !group)) {
+    return <p role="alert">聊天回合仅支持群聊，请检查 Bot 和群号</p>;
+  }
+  return <TurnBrowser key={`${bot}:${group}`} bot={bot} group={group} />;
+}
+
+function TurnBrowser({ bot, group }: { bot: number | null; group: number | null }) {
+  const [state, setState] = useState<TurnState | "all">("all");
+  const [layer, setLayer] = useState<TurnEvent["layer"] | "all">("all");
+  const [draft, setDraft] = useState("");
+  const [reason, setReason] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [id, open] = useState("");
+  const scope = { bot_id: bot, group_id: group };
+  const filters = { ...scope, state, layer: layer === "all" ? undefined : layer, reason: reason || undefined,
+    offset, limit: pageSize } as const;
+  const list = useQuery({ queryKey: ["chat-turns", filters], queryFn: () => getTurns(filters), enabled: !id, retry: false });
+  const detail = useQuery({ queryKey: ["chat-turn", scope, id], queryFn: () => getTurn(id, scope), enabled: !!id, retry: false });
+  const query = id ? detail : list;
+  const page = list.data;
+  const turn = detail.data;
+  const missing = isAxiosError(query.error) && query.error.response?.status === 404;
+  function reset() {
+    setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
+  }
+  return <Card className="min-w-0">
+    <CardHeader className="flex flex-row flex-wrap items-center gap-2">
+      <CardTitle className="mr-auto">{id ? "回合时间线" : `最近回合${page ? ` · ${page.total}` : ""}`}</CardTitle>
+      {id && <Button variant="outline" size="sm" onClick={() => open("")}>返回列表</Button>}
+      <Button variant="outline" size="sm" disabled={query.isFetching} onClick={() => void query.refetch()}>刷新</Button>
+    </CardHeader>
+    <CardContent className="min-w-0 space-y-4">
+      {!id && <form className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_1fr_2fr_auto_auto]"
+        onSubmit={e => { e.preventDefault(); setReason(draft.trim()); setOffset(0); }}>
+        <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
+        <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
+        <Input aria-label="原因代码" className="col-span-2 min-w-0 sm:col-span-1" value={draft} maxLength={64}
+          placeholder="原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onChange={e => setDraft(e.target.value)} />
+        <Button type="submit">筛选</Button><Button type="button" variant="outline" onClick={reset}>清除筛选</Button>
+      </form>}
+      {query.isLoading && <p role="status">加载回合中…</p>}
+      {query.isError && <p role="alert">{missing ? id ? "该回合已不在最近记录中" : "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
+      {query.data?.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
+      {id && turn?.turn_id === id && <>
+        <div className="flex flex-wrap items-center gap-2"><Badge>{states[turn.state]}</Badge>
+          <code className="break-all text-xs">{id}</code></div>
+        <Timeline events={turn.events} open={open} />
+      </>}
+      {!id && page && <>
+        {!page.items.length && <p role="status">当前范围没有匹配的回合</p>}
+        <div className="divide-y divide-[var(--surface-divider)]">
+          {page.items.map(row => <button key={row.turn_id} type="button" onClick={() => open(row.turn_id)}
+            className="flex w-full flex-wrap items-center gap-2 rounded-sm px-1 py-3 text-left text-sm hover:bg-muted focus-visible:ring-2">
+            <Badge variant={row.state === "failed" ? "danger" : row.state === "sent" ? "success" : "secondary"}>{states[row.state]}</Badge>
+            <span>{layers[row.last_event.layer]}</span>
+            <span className="break-all font-medium">{label(row.last_event.reason || row.last_event.decision)}</span>
+            <span className="ml-auto flex flex-wrap gap-2 text-xs tabular-nums text-muted-foreground">
+              <span>{row.event_count} 条事件</span><time>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
+            </span>
+          </button>)}
+        </div>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="outline" size="sm" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>上一页</Button>
+          <span className="text-sm">第 {offset / pageSize + 1} 页</span>
+          <Button variant="outline" size="sm" disabled={offset + pageSize >= page.total} onClick={() => setOffset(offset + pageSize)}>下一页</Button>
+        </div>
+      </>}
+    </CardContent>
+  </Card>;
+}

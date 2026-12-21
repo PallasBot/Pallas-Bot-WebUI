@@ -128,6 +128,29 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+const getTurns = vi.hoisted(() => vi.fn());
+vi.mock("@/api/chatTurnsApi", () => ({ getTurns, getTurn: getTurns }));
+
+it("从合并回合跟到投递与反馈，切换群后不沿用详情", async () => {
+  const user = userEvent.setup();
+  const ts = "2026-12-21T09:00:00+08:00";
+  const event = { ts, layer: "decision", stage: "reply_gate", decision: "skip", reason: "queue_merged", merged_into: "b", metrics: {} };
+  const row = { turn_id: "a", state: "skip", last_event: event, event_count: 1, updated_at: ts, started_at: ts };
+  getTurns.mockResolvedValueOnce({ items: [row], total: 1 })
+    .mockResolvedValueOnce({ ...row, events: [event] })
+    .mockResolvedValueOnce({ ...row, turn_id: "b", state: "sent", events: [
+      { ts, layer: "execution", stage: "delivery", decision: "sent", metrics: { tool_call_count: 0 } },
+      { ts, layer: "feedback", stage: "feedback", decision: "success", reason: "engaged", metrics: {} },
+    ] }).mockResolvedValue({ items: [], total: 0 });
+  renderPage("/ai/tasks?tab=turns&bot=10001&group=20002", true);
+  await user.click(await screen.findByText("已合并到其他回合"));
+  await user.click(await screen.findByText("跟踪合并后的回合"));
+  expect(await screen.findByText("积极回应")).toBeTruthy();
+  expect(getTurns).toHaveBeenCalledWith("b", { bot_id: 10001, group_id: 20002 });
+  await user.click(screen.getByText("切换测试群"));
+  await waitFor(() => expect(screen.queryByText("积极回应")).toBeNull());
+});
+
 it("lists media tasks with scope, capability filters, details, stages and copy ID", async () => {
   const user = userEvent.setup();
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");

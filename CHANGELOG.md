@@ -6,16 +6,18 @@
 
 ## [Unreleased]
 
-最低要求：Bot 开发版包含提交 [`7e66b721` · feat(repeater): 记录首段回复时间线与阶段延迟](https://github.com/PallasBot/Pallas-Bot/commit/7e66b72180d26c2e0b3c0bc798ba125a73ec54b7)。
+最低要求：Bot 开发版包含提交 [`6b16f114` · fix(llm): 补齐聊天队列退出与合并追踪](https://github.com/PallasBot/Pallas-Bot/commit/6b16f114d40c499846b4a9ac62a601c47eb498f0)。
 
 ### 更新公告
 
+- **AI 观测**：在「任务 → 聊天回合」查看接话原因、执行结果和后续反馈，追踪合并后的回合
 - **复读**：在单条消息时间线中查看回答次数、互通范围和跨群来源等筛选结果
 - **基础配置**：从侧栏按分区查找核心设置；核心和复读表单只保存修改过的字段
 - **复读**：从侧栏直接查看近期接话时间线、延迟排行和学习统计，按账号、群号与消息 ID 排查消息，或搜索并修改复读配置
 
 ### Added
 
+* feat(ai): 展示聊天回合与分层时间线
 * feat(settings): 按分区管理基础配置
 * feat(repeater): 集中展示复读概览、诊断与配置
 
