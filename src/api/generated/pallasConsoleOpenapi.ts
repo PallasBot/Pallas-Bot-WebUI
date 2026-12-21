@@ -4185,6 +4185,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/chat-turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat Turns List
+         * @description 最近聊天回合，按最后事件时间倒序。统计仅覆盖当前读取窗口。
+         */
+        get: operations["chat_turns_list_pallas_api_llm_chat_turns_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/llm/chat-turns/{turn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat Turn Detail
+         * @description 返回已观测到的阶段事件，不含消息正文或记忆内容。
+         */
+        get: operations["chat_turn_detail_pallas_api_llm_chat_turns__turn_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/logs": {
         parameters: {
             query?: never;
@@ -6103,6 +6143,97 @@ export interface components {
         ChangeConsoleLoginBody: {
             /** New Password */
             new_password: string;
+        };
+        /** ChatTurnDetail */
+        ChatTurnDetail: {
+            /** Turn Id */
+            turn_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sent" | "partial" | "silent" | "failed" | "skip" | "defer" | "low_engagement" | "incomplete";
+            /** Started At */
+            started_at: string;
+            /** Updated At */
+            updated_at: string;
+            last_event: components["schemas"]["ChatTurnEvent"];
+            /** Event Count */
+            event_count: number;
+            /** Events */
+            events: components["schemas"]["ChatTurnEvent"][];
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** ChatTurnEvent */
+        ChatTurnEvent: {
+            /** Ts */
+            ts: string;
+            /**
+             * Layer
+             * @enum {string}
+             */
+            layer: "perception" | "cognition" | "motivation" | "decision" | "expression" | "execution" | "feedback";
+            /** Stage */
+            stage: string;
+            /** Decision */
+            decision: string;
+            /** Reason */
+            reason?: string | null;
+            /** Merged Into */
+            merged_into?: string | null;
+            /** Speak Trigger */
+            speak_trigger?: string | null;
+            /** Failure Class */
+            failure_class?: string | null;
+            /** Output Filter Action */
+            output_filter_action?: string | null;
+            /** Delivery Status */
+            delivery_status?: string | null;
+            /** Score */
+            score?: number | null;
+            /** Factors */
+            factors?: string[];
+            /** Signals */
+            signals?: string[];
+            /** Metrics */
+            metrics: {
+                [key: string]: number;
+            };
+        };
+        /** ChatTurnPage */
+        ChatTurnPage: {
+            /** Items */
+            items: components["schemas"]["ChatTurnSummary"][];
+            /** Total */
+            total: number;
+            /** Count */
+            count: number;
+            /** Offset */
+            offset: number;
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Truncated */
+            truncated: boolean;
+        };
+        /** ChatTurnSummary */
+        ChatTurnSummary: {
+            /** Turn Id */
+            turn_id: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "sent" | "partial" | "silent" | "failed" | "skip" | "defer" | "low_engagement" | "incomplete";
+            /** Started At */
+            started_at: string;
+            /** Updated At */
+            updated_at: string;
+            last_event: components["schemas"]["ChatTurnEvent"];
+            /** Event Count */
+            event_count: number;
         };
         /** CommonConfigApplyData */
         CommonConfigApplyData: {
@@ -8792,6 +8923,30 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["AiExtensionLogData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[ChatTurnDetail] */
+        _ApiOkResponse_ChatTurnDetail_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["ChatTurnDetail"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[ChatTurnPage] */
+        _ApiOkResponse_ChatTurnPage_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["ChatTurnPage"];
             /** Error */
             error?: null;
         };
@@ -22500,6 +22655,85 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_MediaTaskRow_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_turns_list_pallas_api_llm_chat_turns_get: {
+        parameters: {
+            query?: {
+                bot_id?: number | null;
+                group_id?: number | null;
+                state?: ("sent" | "partial" | "silent" | "failed" | "skip" | "defer" | "low_engagement" | "incomplete") | "all";
+                layer?: ("perception" | "cognition" | "motivation" | "decision" | "expression" | "execution" | "feedback") | null;
+                reason?: string | null;
+                offset?: number;
+                limit?: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_ChatTurnPage_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    chat_turn_detail_pallas_api_llm_chat_turns__turn_id__get: {
+        parameters: {
+            query?: {
+                bot_id?: number | null;
+                group_id?: number | null;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                turn_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_ChatTurnDetail_"];
                 };
             };
             /** @description Validation Error */

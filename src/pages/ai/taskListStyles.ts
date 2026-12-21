@@ -7,6 +7,8 @@ export const taskListStyles = {
   list: "divide-y divide-[var(--surface-divider)]",
   row: "flex min-w-0 flex-col gap-1 px-1 py-3 text-sm sm:px-2",
   rowWide: "lg:flex-row lg:items-center lg:justify-between lg:gap-3",
+  adaptiveRow: "flex min-w-0 flex-wrap items-end gap-x-3 gap-y-1 px-1 py-3 text-sm sm:px-2",
+  rowSummary: "min-w-0 flex-1 basis-auto",
   actions: "flex shrink-0 flex-wrap justify-end gap-1",
   navigation: "hidden min-w-0 space-y-1 md:block",
   navigationItem: "block w-full min-w-0 rounded-pallas-md border border-transparent px-3 py-2.5 text-left text-sm hover:bg-pallas-muted/20 aria-current:border-[var(--foundation-panel-edge)] aria-current:bg-[var(--foundation-inset-fill)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",

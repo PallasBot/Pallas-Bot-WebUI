@@ -653,14 +653,14 @@ export default function AiMediaTasksPanel() {
                     const meta = stateMeta(task.state);
                     const duration = formatDuration(task.duration_ms);
                     return (
-                      <li key={task.request_id} className={`${taskListStyles.row} ${taskListStyles.rowWide}`}>
-                        <div className="min-w-0 flex-1">
+                      <li key={task.request_id} className={taskListStyles.adaptiveRow}>
+                        <div className={taskListStyles.rowSummary}>
                           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <span className="shrink-0 text-xs text-muted-foreground">{capabilityLabel(task.capability)}</span>
+                            <Badge variant="secondary" size="compact">{capabilityLabel(task.capability)}</Badge>
                             <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{taskSummary(task)}</span>
                             <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
                           </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
                             <span>Bot {task.bot_id}</span>
                             <span>{task.group_id === 0 ? "私聊" : `群 ${task.group_id}`}</span>
                             {task.user_id != null ? <span>用户 {task.user_id}</span> : null}
@@ -670,7 +670,7 @@ export default function AiMediaTasksPanel() {
                           {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
                           {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}
                         </div>
-                        <div className={taskListStyles.actions}>
+                        <div className={`ml-auto ${taskListStyles.actions}`}>
                           <Button
                             size="sm"
                             variant="ghost"
