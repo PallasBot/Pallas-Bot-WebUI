@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useDraftProtection } from "@/components/DraftProtection";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -256,7 +257,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
     setServers((prev) => prev.map((row, i) => (i === index ? { ...row, ...patch } : row)));
   }
 
-  if (cfgQ.isLoading && !cfgQ.data) return <p role="status" className="text-sm text-muted-foreground">正在读取 MCP 配置…</p>;
+  if (cfgQ.isLoading && !cfgQ.data) return <ConsoleBlockSkeleton lines={4} label="读取 MCP 配置" />;
   if (cfgQ.isError && !cfgQ.data) return <p role="alert" className="text-sm text-destructive">无法读取 MCP 配置：{axiosErrorDetail(cfgQ.error)}</p>;
   if (!cfgQ.data?.fields?.some((field) => field.name === "mcp_servers")
     || !cfgQ.data?.fields?.some((field) => field.name === "llm_mcp_http_allowlist")) {

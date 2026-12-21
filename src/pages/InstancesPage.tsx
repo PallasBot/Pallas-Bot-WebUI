@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteBotConfig, fetchInstances, fetchPlugins } from "@/api/fullConsole";
@@ -388,9 +389,7 @@ export default function InstancesPage() {
               </div>
             </CardHeader>
             <CardContent className={INST_PANEL_BD}>
-              <p className="muted" role="status" aria-busy="true">
-                实例列表加载中
-              </p>
+              <ConsoleBlockSkeleton lines={5} label="加载实例列表" />
             </CardContent>
           </Card>
           </div>

@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import "./llm-providers-desktop.css";
 import { ProviderConnectionSection } from "./ProviderModelPricing";
 import ProviderModelLibrary from "./ProviderModelLibrary";
@@ -1565,7 +1566,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     return (
       <>
         <Card>
-          <CardContent className="py-8 text-sm text-muted-foreground">正在加载配置...</CardContent>
+          <CardContent className="py-5"><ConsoleBlockSkeleton lines={5} label="加载模型配置" /></CardContent>
         </Card>
         {confirmDialog}
       </>

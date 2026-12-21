@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import {
   forwardRef,
   useEffect,
@@ -964,15 +965,13 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     </>
   );
 
-  const shellClass = isDialog
-    ? cn("plugin-config-workspace__body", loading && "plugin-config-workspace__body--loading")
-    : cn("plugin-config-page__card", loading && "plugin-config-page__card--loading");
+  const shellClass = isDialog ? "plugin-config-workspace__body" : "plugin-config-page__card";
 
   let body: ReactNode;
   if (loading) {
     body = (
-      <div className="plugin-config-page__loading" aria-busy="true" aria-live="polite">
-        <span className="plugin-config-page__loading-text">加载配置…</span>
+      <div className={cn("plugin-config-page__card-bd", standaloneConfig && "ui-surface-card rounded-lg border bg-card")}>
+        <ConsoleBlockSkeleton lines={5} label="加载配置" />
       </div>
     );
   } else if (cfgQ.error && !cfgQ.data) {

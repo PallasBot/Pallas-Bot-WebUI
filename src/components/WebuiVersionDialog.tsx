@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
@@ -157,7 +158,6 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
           >
             <TabsContent key={channel} value={channel} className="mt-2 flex min-w-0 flex-col gap-3">
               {channel === "dev" ? <p className="muted text-xs">开发版可能不稳定，仅手动安装</p> : null}
-              {versionsQ.isLoading ? <p className="muted" role="status">正在读取发布版本…</p> : null}
               {wrongChannel ? (
                 <p className="alert alert--err" role="alert">
                   {channel === "dev" ? "当前 Bot 不支持开发版频道，更新 Bot 后重试" : "返回的版本频道不匹配，刷新后重试"}
@@ -189,6 +189,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
                   刷新
                 </Button>
               </div>
+              {versionsQ.isLoading ? <ConsoleBlockSkeleton lines={4} label="读取 WebUI 版本列表" /> : null}
               <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="WebUI 版本">
                 {visible.map((entry) => {
                   const active = entry.tag === selected?.tag;

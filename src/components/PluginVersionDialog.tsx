@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Lock, RefreshCw, Unlock } from "lucide-react";
@@ -277,7 +278,7 @@ export default function PluginVersionDialog({
         </DialogHeader>
 
         <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
-          {catalogQ.isLoading ? <p className="muted" role="status">正在读取版本列表…</p> : null}
+          {catalogQ.isLoading ? <ConsoleBlockSkeleton lines={4} label="读取插件版本列表" /> : null}
           {catalogQ.isError ? (
             <p className="alert alert--err">{axiosErrorDetail(catalogQ.error) || "版本列表加载失败"}</p>
           ) : null}

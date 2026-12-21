@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -304,7 +305,7 @@ export default function PluginsPage() {
           </div>
 
           {pluginsQ.isLoading ? (
-            <p className="muted plugins-page__empty" role="status">正在加载插件…</p>
+            <ConsoleBlockSkeleton lines={5} label="加载插件列表" />
           ) : pluginsQ.isError && !pluginsQ.data ? null : filtered.length === 0 ? (
             <div className="plugins-page__empty flex flex-wrap items-center justify-center gap-2">
               <span role="status" className="muted">{pluginsQ.data?.length ? "没有符合当前筛选条件的插件" : "暂无插件"}</span>

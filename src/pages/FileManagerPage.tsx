@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LucideIcon } from "lucide-react";
@@ -365,7 +366,7 @@ export default function FileManagerPage() {
         </p>
       ) : null}
       {listQ.isLoading ? (
-        <p className="muted" role="status">正在读取目录…</p>
+        <ConsoleBlockSkeleton lines={5} label="读取目录" />
       ) : listQ.data ? (
         <div className="file-manager__list">
           {sortedEntries.length > 0 && <p className="text-xs tabular-nums text-muted-foreground">

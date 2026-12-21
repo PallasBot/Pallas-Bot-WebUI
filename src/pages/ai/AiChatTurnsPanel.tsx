@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, ListTree, MessagesSquare } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
@@ -214,7 +215,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     <CardContent className={taskListStyles.content}>
       <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
       {copyResult && !copyResult.ok && <p role="alert" className="text-xs text-destructive">复制失败，请重试</p>}
-      {!id && query.isLoading && <p role="status">加载回合中…</p>}
+      {!id && query.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合列表" />}
       {!id && query.isError && <p role="alert">{missing ? "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
       {!id && page?.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
       {id && <div className={taskListStyles.detailWorkspace}>
@@ -239,7 +240,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
               onClick={() => { restoreFocus.current = true; open(""); }}>返回列表</Button>
           </div>
           <div className="space-y-4 p-3 sm:p-4">
-            {detail.isLoading && <p role="status">加载回合中…</p>}
+            {detail.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合详情" />}
             {detail.isError && <p role="alert">{missing ? "该回合已不在最近记录中" : turn ? "详情刷新失败，仍显示上次记录" : "加载失败，刷新后重试"}</p>}
             {turn?.turn_id === id && <>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

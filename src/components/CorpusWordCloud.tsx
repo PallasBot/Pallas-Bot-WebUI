@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -70,7 +71,7 @@ export default function CorpusWordCloud({
         <SegTabs ariaLabel="热词统计范围" fullOnNarrow value={tab} onValueChange={selectTab} options={COMMUNITY_HOT_TAB_OPTIONS} />
       ) : null}
       <p className="text-xs text-muted-foreground">{scopeLabel}</p>
-      {!settled ? <p className="py-3 text-sm text-muted-foreground" role="status">正在读取热词…</p>
+      {!settled ? <ConsoleBlockSkeleton label="读取热词" />
         : settled.error ? <ConsoleHint>热词加载失败：{settled.error}</ConsoleHint>
         : !ranked.length ? (
           <p className="py-3 text-sm text-muted-foreground">

@@ -175,6 +175,27 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+it("shows the shared skeleton only on first load, not over an existing form during refresh", async () => {
+  let finish!: (data: unknown) => void;
+  api.fetchPluginConfig.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const user = userEvent.setup();
+  renderWorkspace();
+  const loading = await screen.findByRole("status", { name: "加载配置" });
+  expect(loading.querySelectorAll(".skel-pulse")).toHaveLength(5);
+  expect(screen.queryByLabelText("test_value")).toBeNull();
+  finish({ plugin: "draft-test", fields: [{ name: "test_value", kind: "string", current: serverValue }] });
+  const field = await screen.findByLabelText("test_value");
+  expect(screen.queryByRole("status", { name: "加载配置" })).toBeNull();
+
+  let finishRefresh!: (data: unknown) => void;
+  api.fetchPluginConfig.mockImplementationOnce(() => new Promise(resolve => { finishRefresh = resolve; }));
+  await user.click(screen.getByRole("button", { name: "refresh plugin" }));
+  await waitFor(() => expect(finishRefresh).toBeTypeOf("function"));
+  expect(screen.getByLabelText("test_value")).toBe(field);
+  expect(screen.queryByRole("status", { name: "加载配置" })).toBeNull();
+  finishRefresh({ plugin: "draft-test", fields: [{ name: "test_value", kind: "string", current: serverValue }] });
+});
+
 it("keeps independent form/raw drafts on refetch and exposes their combined dirty state", async () => {
   const user = userEvent.setup();
   renderWorkspace();

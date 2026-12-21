@@ -81,6 +81,12 @@
 - 刷新：`RefreshIconButton` → 内部 `Button`（outline/ghost），不要再叠 `.ui-btn` 太鼓胶囊
 - 面板标题：`CardTitle` 默认 `font-semibold`（600）；字号走 `--console-panel-title-size`。勿再在页面上写死 `text-[0.9375rem] font-semibold` / `font-medium` 覆盖字重
 
+### 加载占位
+
+- 首次读取用 `ConsolePageSkeleton` 或容器内的 `ConsoleBlockSkeleton`，保留标题、筛选和容器，不用大块留白配一行「加载中」。
+- 已有数据的刷新保留内容，只在刷新按钮或状态位提示。加载、空数据和失败是不同状态；等待或错误时不要先显示空列表。
+- 局部下拉和按钮可以保留紧凑转圈或文字；系统「减少动态效果」与控制台动效关闭时，骨架保持静态可见。
+
 ### 指标分组标题
 
 - 多张同主题卡片使用 `StatsSectionLabel`（左侧标题 + 弱分隔线），组内仍保留各卡片的标题。例：运行概览的请求分布、响应效率、缓存与服务商。

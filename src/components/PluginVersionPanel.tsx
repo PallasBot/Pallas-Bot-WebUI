@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
@@ -333,7 +334,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
             <span className="muted shrink-0 text-xs tabular-nums">{filtered.length} / {sourceRows.length} 项</span>
           </header>
           {loading && !rows.length ? (
-            <p className="muted px-4 py-6 text-center" role="status">正在读取已安装插件…</p>
+            <ConsoleBlockSkeleton lines={5} label="读取已安装插件" className="mx-4 my-3" />
           ) : !filtered.length ? (
             <div className="px-4 py-8 text-center text-sm text-muted-foreground">
               <Filter className="mx-auto mb-2 size-5 opacity-60" aria-hidden />

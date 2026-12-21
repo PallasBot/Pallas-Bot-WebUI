@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { axiosErrorDetail } from "@/api/http";
@@ -204,10 +205,7 @@ export default function DatabaseBackendPanel({ onMessage }: Props) {
   if (q.isLoading && !draft) {
     return (
       <>
-        <div className="flex items-center gap-2 py-2 text-sm text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" />
-          正在加载…
-        </div>
+        <ConsoleBlockSkeleton lines={4} label="加载数据库设置" />
         {confirmDialog}
       </>
     );

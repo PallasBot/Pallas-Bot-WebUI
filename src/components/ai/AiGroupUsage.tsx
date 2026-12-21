@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useMemo } from "react";
 import type { LlmTaskStatsHistoryRow } from "@/api/pallasTypes";
 import UsageShareBar from "@/components/ai/UsageShareBar";
@@ -22,7 +23,7 @@ export default function AiGroupUsage({
     () => aggregateGroupUsage(history, start, end, metric),
     [history, start, end, metric],
   );
-  if (loading) return <p className="text-sm text-muted-foreground" role="status">正在读取群用量…</p>;
+  if (loading) return <ConsoleBlockSkeleton label="读取群用量" />;
   if (error) return <p className="text-sm text-muted-foreground" role="status">未能读取最新群用量，请刷新后重试</p>;
 
   return (

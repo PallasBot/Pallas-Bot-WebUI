@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1021,9 +1022,7 @@ export default function ProtocolAccountsTab() {
         {expProtocolAccounts ? (
           <CardContent className={PROTO_PANEL_BD}>
             {showAccountsLoading ? (
-              <p className="muted text-sm" role="status" aria-busy="true">
-                账号列表加载中…
-              </p>
+              <ConsoleBlockSkeleton lines={4} label="加载协议账号列表" />
             ) : null}
             {!showAccountsLoading && accountsQ.error ? (
               <p role="alert" className="alert alert--err">{protocolApiErrorMessage(accountsQ.error, "无法加载协议账号")}</p>

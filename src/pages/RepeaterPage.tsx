@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
@@ -254,7 +255,7 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
   const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
   return <div className="min-w-0 space-y-2 text-sm">
     {timeline && <Timeline row={timeline} />}
-    {query.isLoading && <p role="status">正在查询处理记录…</p>}
+    {query.isLoading && <ConsoleBlockSkeleton label="查询处理记录" />}
     {query.error && <p role="alert">处理记录查询失败，检查 Bot 在线状态后重试</p>}
     {query.isSuccess && !timeline && !Object.keys(stages).length && <p role="status">未找到记录，检查 Bot、群聊和消息 ID，或换一条近期消息</p>}
     {!!Object.keys(stages).length && (

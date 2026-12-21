@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
 import { ArrowLeftRight, Database, Plug, RefreshCw } from "lucide-react";
@@ -143,7 +144,7 @@ export default function MediaRedisSettings({onRecheck,rechecking}: {onRecheck:()
           <CheckBadge label="消费者" value={data.consumers_ok} />
         </div>}
       </div>
-      {query.isLoading ? <p role="status" className="text-sm text-muted-foreground">正在读取设置…</p> : null}
+      {query.isLoading ? <ConsoleBlockSkeleton label="读取 Redis 设置" /> : null}
       {query.isError ? <ConsoleHint>{[404,405].includes(code(query.error) ?? 0) ? "当前 Bot 不支持此设置；请同步升级，或在部署端手工核对 AI 的 Redis 配置" : "暂时无法读取 Redis 设置"}</ConsoleHint> : null}
       {showData ? <>
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-[var(--surface-divider)] pt-3 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,0.65fr)_minmax(0,1fr)]">
