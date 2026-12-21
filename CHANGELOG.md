@@ -6,7 +6,7 @@
 
 ## [Unreleased]
 
-最低要求：Bot 开发版包含提交 [`6b16f114` · fix(llm): 补齐聊天队列退出与合并追踪](https://github.com/PallasBot/Pallas-Bot/commit/6b16f114d40c499846b4a9ac62a601c47eb498f0)。
+最低要求：Bot 开发版包含提交 [`299cbd4c` · feat(webui): 支持手动安装开发版控制台 (#415)](https://github.com/PallasBot/Pallas-Bot/commit/299cbd4caeb2ba0cfd2107c474018ecc3f4b121e)。
 
 ### 更新公告
 
