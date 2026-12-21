@@ -27,7 +27,7 @@ jobs:
       - run: npm ci
       - run: npm run test:smoke
 
-  build:
+  bundle:
     runs-on: ubuntu-latest
 
     steps:
@@ -46,6 +46,35 @@ jobs:
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
 
+      - name: Type check and build
+        env:
+          CONSOLE_VERSION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && format('dev-{0}', github.sha) || '' }}
+        run: npm run build:ci
+
+      - name: Include compatibility manifest
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        run: cp release-manifest.json dist/release-manifest.json
+
+      - name: Upload dev build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+        uses: actions/upload-artifact@v7
+        with:
+          name: webui-dev
+          path: dist/
+          if-no-files-found: error
+
+  openapi:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout WebUI
+        uses: actions/checkout@v6
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - name: Install generator dependencies
+        run: npm ci --ignore-scripts
       # Bot 可能在 main 或 `dev` 开发；生成类型与任一侧 openspec 对齐即通过。
       - name: Checkout Bot openspec (dev)
         uses: actions/checkout@v6
@@ -73,22 +102,21 @@ jobs:
           --input .bot-compat/dev/openspec/pallas-console-v1.json
           --input .bot-compat/main/openspec/pallas-console-v1.json
 
-      - name: Type check and build
+  # 保留原 build 检查名称；重跑失败项时，成功的打包无需重复。
+  build:
+    if: ${{ always() }}
+    needs: [bundle, openapi]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require bundle and OpenAPI checks
         env:
-          CONSOLE_VERSION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && format('dev-{0}', github.sha) || '' }}
-        run: npm run build:ci
-
-      - name: Include compatibility manifest
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        run: cp release-manifest.json dist/release-manifest.json
-
-      - name: Upload dev build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
-        uses: actions/upload-artifact@v7
-        with:
-          name: webui-dev
-          path: dist/
-          if-no-files-found: error
+          BUNDLE_RESULT: ${{ needs.bundle.result }}
+          OPENAPI_RESULT: ${{ needs.openapi.result }}
+        run: |
+          if [[ "$BUNDLE_RESULT" != success || "$OPENAPI_RESULT" != success ]]; then
+            echo "::error::bundle=$BUNDLE_RESULT, openapi=$OPENAPI_RESULT"
+            exit 1
+          fi
 
   publish-dev:
     if: github.event_name == 'push' && github.ref == 'refs/heads/dev' && github.repository == 'PallasBot/Pallas-Bot-WebUI'
