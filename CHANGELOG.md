@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [1.1.1] - 2026-12-21
 
 最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
 
@@ -13,6 +13,21 @@
 - 更新页区分版本公告和完整变更日志，发行公告独立维护。
 - 更新页优先展示缓存结果，支持按需刷新，检查失败时保留最近一次成功结果。
 - 优化 Docker 更新指引，以及当前启动版本、已安装版本和最新版本的展示。
+
+### 提交明细
+
+### Added
+
+* feat(update): 优化 Docker 更新页与 Bot 版本展示 ([2bd7888d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2bd7888d9295547586cc61c68151f6acc6ffb611))
+
+### Changed
+
+* perf(update): 优先展示缓存并按需刷新 ([6dbc00fe](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6dbc00fed2cb3f7a09ca1cb10b045fffda0087ef))
+* refactor(release): 分离版本公告与变更日志 ([e7a9f6ab](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e7a9f6ab4953c203780a8b3533583cd8c224b1c1))
+* test(dashboard): 同步 Docker 已安装版本标签 ([74528ea2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/74528ea259531141679383e14617e8c959d051d1))
+
+**完整变更**: [`v1.1.0...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.0...HEAD)
+
 
 ## [1.1.0] - 2026-12-21
 
@@ -123,7 +138,6 @@
 * test(memory): 同步变更记录默认筛选断言 ([4d7886a4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4d7886a485fd376a140011160d5fdfe4bdcd916d))
 
 **完整变更**: [`v1.0.2...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.0.2...HEAD)
-
 
 ## [1.0.2] - 2026-12-19
 
