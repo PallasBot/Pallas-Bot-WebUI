@@ -52,7 +52,7 @@ export default function PrefsFontStatus({ mode, family, enabled, upgradeRequired
             <span className="prefs-font-current">当前：{font.actual || "系统后备"}</span>
             {font.status !== "system" ? <Badge size="compact" variant={font.status === "web" || font.status === "local" ? "success" : font.status === "checking" ? "pending" : "secondary"}>{status}</Badge> : null}
           </div>
-          {font.status === "missing" || font.status === "unknown" ? <p className="muted prefs-appearance__hint">本机字体不可确认，已使用后备字体</p> : null}
+          {font.status === "missing" || font.status === "unknown" ? <p className="muted prefs-appearance__hint">{mode === "misans" ? "未能确认 MiSans，缺失时使用后备字体" : "本机字体不可确认，已使用后备字体"}</p> : null}
           {upgradeRequired ? <p className="muted prefs-appearance__hint">升级 Bot 后支持同步字体偏好</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">

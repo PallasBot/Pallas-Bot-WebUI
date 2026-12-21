@@ -1,7 +1,9 @@
 export type FontMode = "misans" | "system" | "custom";
 export const DEFAULT_FONT_MODE: FontMode = "misans";
 export const SYSTEM_FONT_STACK = 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
+const MISANS_FAMILIES = '"Pallas MiSans", "MiSans VF", "MiSansVF", "MiSans"';
 const MISANS_FALLBACK = `"Poppins", ${SYSTEM_FONT_STACK}`;
+const MISANS_STACK = `${MISANS_FAMILIES}, ${MISANS_FALLBACK}`;
 const LOCAL_ALIAS = "Pallas Local UI Font";
 const MISANS_ALIASES = ["MiSans VF", "MiSansVF", "MiSans", "MiSans Regular", "MiSans-Regular"];
 
@@ -51,8 +53,9 @@ export function applyFontPreference(mode: FontMode, family: string, force = fals
     publish({ mode, family: safeFamily, status: "system", actual: "系统默认" }, SYSTEM_FONT_STACK);
     return;
   }
-  const fallback = mode === "misans" ? MISANS_FALLBACK : SYSTEM_FONT_STACK;
-  publish({ mode, family: safeFamily, status: "checking", actual: "系统后备" }, fallback);
+  // Let CSS use an installed or cached MiSans immediately; the probe only confirms availability.
+  const preferred = mode === "misans" ? MISANS_STACK : SYSTEM_FONT_STACK;
+  publish({ mode, family: safeFamily, status: "checking", actual: mode === "misans" ? "MiSans 优先" : "系统后备" }, preferred);
   const finish = (status: FontState["status"], actual: string, stack: string) => {
     if (request === generation) publish({ mode, family: safeFamily, status, actual }, stack);
   };
@@ -62,13 +65,13 @@ export function applyFontPreference(mode: FontMode, family: string, force = fals
         const faces = await document.fonts?.load('500 14px "Pallas MiSans"', "界面字体 Aa");
         if (request !== generation) return;
         if (faces?.length) {
-          finish("web", "MiSans", `"Pallas MiSans", ${MISANS_FALLBACK}`);
+          finish("web", "MiSans", preferred);
           return;
         }
       } catch { /* a failed deployed font can fall back to a local face */ }
     }
     if (typeof FontFace === "undefined" || !document.fonts?.add) {
-      finish("unknown", "系统后备", fallback);
+      finish("unknown", mode === "misans" ? "未确认" : "系统后备", preferred);
       return;
     }
     const names = mode === "misans" ? MISANS_ALIASES : safeFamily ? [safeFamily] : [];
@@ -82,10 +85,12 @@ export function applyFontPreference(mode: FontMode, family: string, force = fals
         document.fonts.add(face);
         installedFace = face;
         finish("local", mode === "misans" ? "MiSans" : safeFamily,
-          `${cssFamily(name)}, "${LOCAL_ALIAS}", ${fallback}`);
+          mode === "misans"
+            ? `${MISANS_FAMILIES}, "${LOCAL_ALIAS}", ${MISANS_FALLBACK}`
+            : `${cssFamily(name)}, "${LOCAL_ALIAS}", ${SYSTEM_FONT_STACK}`);
         return;
       } catch { /* try another known alias */ }
     }
-    finish("missing", "系统后备", fallback);
+    finish("missing", mode === "misans" ? "未确认" : "系统后备", preferred);
   })();
 }
