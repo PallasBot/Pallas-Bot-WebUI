@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [1.1.0] - 2026-12-21
 
 最低要求：Bot v4.7.0。使用开发版时，请确认已包含提交 [`299cbd4c` · feat(webui): 支持手动安装开发版控制台 (#415)](https://github.com/PallasBot/Pallas-Bot/commit/299cbd4caeb2ba0cfd2107c474018ecc3f4b121e)。
 
@@ -45,6 +45,76 @@
 * fix(ui): 修复固定标签被滚动内容遮挡
 * fix(memory): 收窄记忆查询记录类型选择器
 
+### 提交明细
+
+### Added
+
+* feat(update): 在版本列表展开更新说明 ([a3a35a81](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/a3a35a81f3bfe5659fe43cb3caff52998e994d20))
+* feat(webui): 统一长列表分页并完善学习记忆界面 ([42799f62](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/42799f6248cb5d37448703a5ef61b29b718d226d))
+* feat(repeater): 优化复读概览与正文详情 ([a32805a7](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/a32805a797a8f65201f07d5deae17a659b769a84))
+* feat(ai): 独立人物入口并调整任务标签顺序 ([8fde333d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8fde333d4dc58835f2497da22d8dbdc65ca5567f))
+* feat(ai): 添加聊天回合分栏详情与阶段耗时 ([2f121954](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2f121954546cd61c59f8d612fc6191d1e435264b))
+* feat(repeater): 重整复读观测与调度展示 ([e266679e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e266679eaf39bd48748b681ef80fbaf4dd837190))
+* feat(update): 增加 WebUI 开发版频道 (#148) ([c58d7370](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c58d7370e582c9744c5416f2a7a649456d412cb3))
+* feat(ai): 展示聊天回合与分层时间线 (#147) ([93c74638](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/93c74638b2558c73e6b07ce88e1e14783ef07c9e))
+* feat(repeater): 将消息诊断整合到复读概览 ([48f360fb](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/48f360fb72fd028f6f00e45caa71d4d98e22c7fe))
+* feat(settings): 统一基础配置与服务商的分区导航 ([6147ca7e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6147ca7e6c11905dcce22fef40219aea0a19a70d))
+* feat(settings): 优化基础配置分区导航与窄屏布局 ([20f0fe69](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/20f0fe699c38fcfc7a2aa5d4f21e55caf166bf2f))
+* feat(repeater): 统一复读时间轴与诊断页面布局 ([dfe4599c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/dfe4599cbef6789392de3285dda23190d3839393))
+* feat(repeater): 展示回答筛选结果 ([104bc35a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/104bc35a2f5db046b403f492e87c34e92f51c37a))
+* feat(settings): 按分区管理基础配置 ([c55760d4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c55760d40b19df75011241032e3c79771e4b9653))
+* feat(repeater): 侧栏直达复读时间线与延迟排行 ([dd4cce8b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/dd4cce8becaa6f8853f0fa2db23fc841deda7fab))
+* feat(repeater): 集中展示复读概览、诊断与配置 ([6609af1e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6609af1e90d3fe3cc938d7354bb534fca9c285c5))
+* feat(ui): 优化管理页筛选与窄屏布局 ([535296d0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/535296d0640d4594453092c5a9d27ae8b90d7ac3))
+* feat(ui): 统一保存反馈与未保存修改提示 ([25f9c31c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/25f9c31cfd767b1d11e790acbc08b858fea296bd))
+* feat(ui): 统一管理页面的筛选与状态展示 ([21c7af3b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/21c7af3b8a987747a7089ac140d79144cdeff7b4))
+* feat(ui): 为截断文字提供全站悬停提示 ([15a4bb0d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/15a4bb0df54040650c5286a747cae3c538f20035))
+* feat(ai): 优化表情标注图库与选取统计 ([9d52a380](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/9d52a380bcbfbf2e37dcd372550bb64d27db40d1))
+* feat(ui): 统一事件时间轴与版本记录展示 ([d3070bb8](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d3070bb884170f24fa36d7004d0a86adaf1c554e))
+* feat(memory): 统一记忆查询布局并优化图谱浏览 ([f6403ee6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/f6403ee62515ffc4f6980de554cc74cc580b0995))
+* feat(dashboard): 展示控制台资源的构建类型与版本详情 ([db7853b6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/db7853b6bdcc241a194d8d25af9f97ea2a86be4b))
+* feat(memory): 区分变更记录并优化图谱 ([125a2455](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/125a2455eac864b2000dacb47a86677d58229817))
+* feat(ai): 展示内置提示词与字数 ([820a3907](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/820a3907fb89a47aae78f5afbfe7de735772043f))
+
+### Fixed
+
+* fix(ci): 修复发布流程复用检查的权限 ([9ed5f6a1](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/9ed5f6a1679ebc421324f745b1289487be7c267c))
+* fix(memory): 收窄记忆查询记录类型选择器 ([e8b33a2c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e8b33a2cb957bf81fa03a7dfcd571a96330640bd))
+* fix(ui): 修复固定标签被滚动内容遮挡 ([7ac2d497](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/7ac2d49712d8dc3dc621c8ca2965fc668090f09c))
+* fix(tasks): 提升任务标签并调整回合提示 ([3c5bcf2b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3c5bcf2bc4310ce0a07db1d33b739c6dde66ca40))
+* fix(webui): 修复固定页头并重排复读工具条 ([61469c5f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/61469c5fcca6c719f67dbff87403bc4f64d88340))
+* fix(media): 区分任务历史事件与实时状态 ([fd022d92](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/fd022d9249892093509af45eb65801956e4b2690))
+* fix(nav): 调整侧栏顺序并独立任务入口 ([ba4b265c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ba4b265c795a06e89e396cd0c656626997c1a59a))
+* fix(ai): 按回合状态说明缺失耗时 ([e336f972](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e336f9724b9f89706da09443f8b1c307d06742b6))
+* fix(ui): 统一主要页面的加载骨架 ([d7381ad5](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d7381ad57371d704bf1d2012c6c20d0444c32e0f))
+* fix(theme): 首屏优先使用 MiSans ([81873082](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/818730821aba361cd5112e6e9dfb4657cc95c630))
+* fix(ui): 统一响应式导航与工具栏间距 ([037842a2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/037842a229f679b4ce5ae688645700a84ecaa196))
+* fix(release): 修正 WebUI 开发版的 Bot 兼容基线 ([e83e5a89](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e83e5a89bbdea7b296ebadf627560d1493299e0e))
+* fix(restart): 允许在重启失败或超时后关闭进度弹窗 ([c4e05085](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c4e0508569f797d7b8e6baaaa15eb54cacaadab3))
+* fix(protocol): 恢复协议账号筛选与批量操作栏 ([8180fade](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8180fade8bf7a72f87ff83dbf78bd463119e0031))
+* fix(dashboard): 从仪表盘查看申请时选中对应 Bot ([0da31a7b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0da31a7b06db3b25430b1b5c7415ab8239da61c8))
+* fix(memory): 统一移除记忆页各标签的页头副标题 ([becf4afa](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/becf4afab538f64cf6b012862b9193cf9239c904))
+* fix(release-tool): 在公告中显示最低 Bot 提交标题 ([8edf3e2a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8edf3e2a18d2a6bddd69db255c9047fd5a26fd2d))
+* fix(ui): 固定管理页页头与版本弹窗操作区 ([e98e42d7](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e98e42d75290cf58948c7193e9eb608c238fdfcc))
+
+### Changed
+
+* docs(ui): 补充新页面控件与布局验收规范 ([8f105473](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8f1054738e8b1ac64b79fa704d8b7ce54f142cd3))
+* docs(ai): 统一主动接话统计与抽样说明 ([602b14da](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/602b14daae03da2e96af3f99ed09e3e63cac6421))
+* docs(ai): 说明主动接话抽样与模型选题规则 ([4e72acde](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4e72acde4ff582552a97a121675ad3a13df1eec7))
+* ci(webui): 优化开发版发布说明 ([4c54b5d2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4c54b5d2d33254e308feef2208fd4282eb20f78a))
+* style(repeater): 分开展示处理延迟与主动等待 ([18816b53](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/18816b53ce065d9556f0135353c08aeed2c2809b))
+* style(ai): 区分区间用量与今日实时统计 ([6432e46b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6432e46bd1e313dd399a80ff8e685c1bab9e0224))
+* ci: 独立运行 OpenAPI 校验 (#149) ([98fc10ea](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/98fc10ea98264ad2261a6addfc55a4ea04edafb8))
+* style(config): 统一配置表单工具栏与分组缩进 ([550f3ba6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/550f3ba6010a7459152621a6bbdb942876d8f49a))
+* style(dialog): 精简更新记录与二次确认弹窗 ([398eb71f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/398eb71f736ad85358a739a21fa095f39f598c73))
+* style(sidebar): 优化折叠导航的图标间距与滚动体验 ([3ce21a83](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3ce21a83f75dbaba85008741620520f763299200))
+* style(ui): 优化学习、会话、任务和插件商店的展示 ([1260773a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1260773a11911c9bdf06cb441e44cb6e15b08fb1))
+* test(memory): 同步变更记录默认筛选断言 ([4d7886a4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4d7886a485fd376a140011160d5fdfe4bdcd916d))
+
+**完整变更**: [`v1.0.2...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.0.2...HEAD)
+
+
 ## [1.0.2] - 2026-12-19
 
 最低要求：Bot v4.6.1。使用开发版时，请确认已包含提交 [`dfc356a4` · fix(webui): 独立采样并缓存仪表盘性能指标](https://github.com/PallasBot/Pallas-Bot/commit/dfc356a46947b065b04b2de40a7ae3ca01fe573e)。
@@ -81,7 +151,6 @@
 * chore(release-tool): 发版时快进主干并同步 dev ([555d19a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/555d19aae41eaccf845b0e340ad47f5129759d7d))
 
 **完整变更**: [`v1.0.1...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.0.1...HEAD)
-
 
 ## [1.0.1] - 2026-12-18
 
