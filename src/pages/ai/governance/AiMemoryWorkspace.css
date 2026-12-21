@@ -63,16 +63,23 @@
 
 .ai-memory-query__filters > * {
   min-width: 0;
-  width: clamp(7.5rem, 19cqi, 9rem);
 }
 
-.ai-memory-query__filters button[role="combobox"] {
+.ai-memory-query__filters > button {
+  flex: 0 0 6.5rem;
+}
+
+.ai-memory-query__filters > div {
+  width: 8rem;
+}
+
+.ai-memory-query__filters > div > button {
   width: 100%;
 }
 
 @container (max-width: 32rem) {
   .ai-memory-query { grid-template-columns: minmax(0, 1fr); }
-  .ai-memory-query__filters > * { flex: 1 1 0; }
+  .ai-memory-query__filters > div { flex: 1 1 0; }
 }
 
 .ai-memory-workbench__record {
