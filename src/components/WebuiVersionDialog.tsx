@@ -1,7 +1,7 @@
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
+import { ChevronDown, RefreshCw } from "lucide-react";
 import {
   fetchWebuiVersions,
   openUpdateApplyJobEventSource,
@@ -47,6 +47,8 @@ function versionLabel(tag: string): string {
 export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Props) {
   const [channel, setChannel] = useState<WebuiUpdateChannel>("stable");
   const [selectedTag, setSelectedTag] = useState("");
+  const [expandedTag, setExpandedTag] = useState("");
+  const notesId = useId();
   const [compatibleOnly, setCompatibleOnly] = useState(true);
   const [busy, setBusy] = useState(false);
   const [percent, setPercent] = useState(0);
@@ -65,6 +67,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
     if (!open) {
       setChannel("stable");
       setSelectedTag("");
+      setExpandedTag("");
       setBusy(false);
       setPercent(0);
       setHint("");
@@ -86,6 +89,9 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
     () => versions.filter((entry) => !compatibleOnly || entry.compatible),
     [versions, compatibleOnly],
   );
+  const expandedEntry = visible.find((entry) => entry.tag === expandedTag);
+  const expandedNotes = expandedEntry?.notes;
+  const notesHtml = useMemo(() => readmeMarkdownToSafeHtml(expandedNotes ?? ""), [expandedNotes]);
   const recommended = versions.find((entry) => entry.compatible);
   const selected = selectedTag
     ? visible.find((entry) => entry.tag === selectedTag)
@@ -95,8 +101,14 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   function changeChannel(next: string) {
     if (busy || (next !== "stable" && next !== "dev") || next === channel) return;
     setSelectedTag("");
+    setExpandedTag("");
     setError("");
     setChannel(next);
+  }
+
+  function toggleVersion(tag: string, compatible: boolean) {
+    if (compatible) setSelectedTag(tag);
+    setExpandedTag((expanded) => expanded === tag ? "" : tag);
   }
 
   async function applySelected() {
@@ -171,7 +183,10 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
                   <Checkbox
                     checked={compatibleOnly}
                     disabled={busy}
-                    onCheckedChange={(value) => setCompatibleOnly(value === true)}
+                    onCheckedChange={(value) => {
+                      setCompatibleOnly(value === true);
+                      if (value === true && !expandedEntry?.compatible) setExpandedTag("");
+                    }}
                   />
                   仅显示兼容版本
                 </label>
@@ -193,43 +208,62 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
               <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="WebUI 版本">
                 {visible.map((entry) => {
                   const active = entry.tag === selected?.tag;
+                  const expanded = entry.tag === expandedTag;
+                  const detailId = `${notesId}-${entry.tag}`;
                   return (
-                    <button
+                    <div
                       key={entry.tag}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      disabled={!entry.compatible || busy}
-                      className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-60 ${
-                        active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"
-                      }`}
-                      onClick={() => setSelectedTag(entry.tag)}
+                      className={`min-w-0 rounded-md border ${active ? "border-primary bg-primary/5" : "border-border hover:border-primary/50"}`}
                     >
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <strong>{versionLabel(entry.tag)}</strong>
-                        {entry.current ? <Badge variant="outline">当前</Badge> : null}
-                        {entry.tag === recommended?.tag ? <Badge>推荐</Badge> : null}
-                        <span className="ml-auto text-xs text-muted-foreground">
-                          {entry.published_at ? entry.published_at.slice(0, 10) : ""}
-                        </span>
-                      </span>
-                      <span className={`text-xs ${entry.compatible ? "text-muted-foreground" : "text-destructive"}`}>
-                        {entry.compatible ? "兼容当前 Bot" : entry.reason || "与当前 Bot 不兼容"}
-                      </span>
-                    </button>
+                      <div className="flex min-w-0 items-center gap-1 pr-2">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          disabled={!entry.compatible || busy}
+                          className="flex min-w-0 flex-1 flex-col gap-1 rounded-md px-3 py-2 text-left disabled:cursor-not-allowed disabled:opacity-60"
+                          onClick={() => toggleVersion(entry.tag, true)}
+                        >
+                          <span className="flex w-full flex-wrap items-center gap-1.5">
+                            <strong className="min-w-0 break-all">{versionLabel(entry.tag)}</strong>
+                            {entry.current ? <Badge variant="outline">当前</Badge> : null}
+                            {entry.tag === recommended?.tag ? <Badge>推荐</Badge> : null}
+                            <span className="ml-auto whitespace-nowrap text-xs text-muted-foreground">
+                              {entry.published_at ? entry.published_at.slice(0, 10) : ""}
+                            </span>
+                          </span>
+                          <span className={`break-words text-xs ${entry.compatible ? "text-muted-foreground" : "text-destructive"}`}>
+                            {entry.compatible ? "兼容当前 Bot" : entry.reason || "与当前 Bot 不兼容"}
+                          </span>
+                        </button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="shrink-0"
+                          aria-label={`${versionLabel(entry.tag)} 更新内容`}
+                          aria-expanded={expanded}
+                          aria-controls={detailId}
+                          disabled={busy}
+                          onClick={() => toggleVersion(entry.tag, entry.compatible === true)}
+                        >
+                          <ChevronDown aria-hidden="true" className={expanded ? "rotate-180" : undefined} />
+                        </Button>
+                      </div>
+                      <div id={detailId} hidden={!expanded} className="min-w-0 border-t border-[var(--surface-divider)] px-3 py-2.5">
+                        {expanded ? (
+                          notesHtml ? (
+                            <ReadmeMarkdown html={notesHtml} className="readme-markdown markdown-body min-w-0 overflow-x-auto" />
+                          ) : (
+                            <p className="m-0 text-sm text-muted-foreground">暂无更新说明</p>
+                          )
+                        ) : null}
+                      </div>
+                    </div>
                   );
                 })}
                 {!visible.length && versionsQ.isSuccess && !wrongChannel ? <p className="muted text-sm">没有符合筛选条件的版本</p> : null}
               </div>
-              {selected?.notes ? (
-                <div className="rounded-md border p-3">
-                  <div className="mb-2 text-sm font-medium">{versionLabel(selected.tag)} 更新内容</div>
-                  <ReadmeMarkdown
-                    html={readmeMarkdownToSafeHtml(selected.notes)}
-                    className="max-h-48 overflow-auto text-sm"
-                  />
-                </div>
-              ) : null}
             </TabsContent>
           </SegTabs>
           {error ? <p className="alert alert--err">{error}</p> : null}

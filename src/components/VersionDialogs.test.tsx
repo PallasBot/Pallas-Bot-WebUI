@@ -162,3 +162,70 @@ it("uses compact development labels, sends the full immutable tag and resets sel
   view.rerender(<WebuiVersionDialog open onOpenChange={close} />);
   expect(await screen.findByRole("tab", { name: "正式版", selected: true })).toBeTruthy();
 });
+
+it("expands only the clicked WebUI version inline without applying the update", async () => {
+  const user = userEvent.setup();
+  api.fetchWebuiVersions.mockResolvedValue({
+    ...stableCatalog,
+    versions: [
+      { tag: "v1.0.2", compatible: true, notes: "## 新版改进\n\n- 修正列表" },
+      { tag: "v1.0.1", compatible: true, notes: "> [!IMPORTANT]\n> 先更新 Bot" },
+      { tag: "v1.0.0", compatible: false, reason: "需要更新 Bot", notes: "旧版说明" },
+      { tag: "v0.9.9", compatible: true, notes: "  " },
+    ],
+  });
+  mount(<WebuiVersionDialog open onOpenChange={vi.fn()} />);
+  const latest = await screen.findByRole("radio", { name: /v1\.0\.2/ });
+  const expand = screen.getByRole("button", { name: "v1.0.2 更新内容" });
+  expect(expand.getAttribute("aria-expanded")).toBe("false");
+  expect(screen.queryByText("新版改进")).toBeNull();
+
+  await user.click(latest);
+  const heading = await screen.findByRole("heading", { name: "新版改进" });
+  const notes = document.getElementById(expand.getAttribute("aria-controls")!);
+  expect(notes?.contains(heading)).toBe(true);
+  expect(notes?.parentElement?.contains(latest)).toBe(true);
+  expect(expand.getAttribute("aria-expanded")).toBe("true");
+
+  await user.click(screen.getByRole("radio", { name: /v1\.0\.1/ }));
+  const alertText = await screen.findByText("先更新 Bot");
+  expect(alertText.closest(".readme-alert--important")).not.toBeNull();
+  expect(screen.queryByText("新版改进")).toBeNull();
+  const footer = checkFooter(screen.getByRole("dialog"), "切换至 v1.0.1");
+
+  const compatible = screen.getByRole("checkbox", { name: "仅显示兼容版本" });
+  await user.click(compatible);
+  expect((screen.getByRole("radio", { name: /v1\.0\.0/ }) as HTMLButtonElement).disabled).toBe(true);
+  const oldNotes = screen.getByRole("button", { name: "v1.0.0 更新内容" });
+  await user.click(oldNotes);
+  expect(await screen.findByText("旧版说明")).toBeTruthy();
+  expect(within(footer).getByRole("button", { name: "切换至 v1.0.1" })).toBeTruthy();
+  await user.click(compatible);
+  expect(screen.queryByText("旧版说明")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "v0.9.9 更新内容" }));
+  expect(screen.getByText("暂无更新说明")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "v0.9.9 更新内容" }));
+  expect(screen.queryByText("暂无更新说明")).toBeNull();
+  expect(api.fetchWebuiVersions).toHaveBeenCalledTimes(1);
+  expect(api.postUpdateApply).not.toHaveBeenCalled();
+});
+
+it("shows the correct development release notes and closes them when switching channels", async () => {
+  const user = userEvent.setup();
+  api.fetchWebuiVersions.mockImplementation((_limit, channel) => Promise.resolve(
+    channel === "dev" ? {
+      ...stableCatalog,
+      channel: "dev",
+      versions: [{ tag: devTag, compatible: true, notes: "本次开发版提交" }],
+    } : stableCatalog,
+  ));
+  mount(<WebuiVersionDialog open onOpenChange={vi.fn()} />);
+  await screen.findByRole("radio", { name: /v1\.0\.2/ });
+  await user.click(screen.getByRole("tab", { name: "开发版" }));
+  await user.click(await screen.findByRole("radio", { name: /01234567/ }));
+  expect(await screen.findByText("本次开发版提交")).toBeTruthy();
+  await user.click(screen.getByRole("tab", { name: "正式版" }));
+  await user.click(screen.getByRole("tab", { name: "开发版" }));
+  expect((await screen.findByRole("button", { name: "开发版 01234567 更新内容" })).getAttribute("aria-expanded")).toBe("false");
+  expect(api.postUpdateApply).not.toHaveBeenCalled();
+});
