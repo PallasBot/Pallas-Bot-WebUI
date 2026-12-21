@@ -677,9 +677,9 @@ it("HomePage displays container quota metrics instead of host values", async () 
   const versionCard = screen.getByRole("heading", { name: "版本" }).closest(".home-card--ver") as HTMLElement;
   const environmentCard = screen.getByRole("heading", { name: "容器环境" }).closest(".home-card--ver") as HTMLElement;
   expect(within(versionCard).getByText("镜像版本")).toBeTruthy();
-  expect(within(versionCard).getByText("运行版本")).toBeTruthy();
+  expect(within(versionCard).getByText("容器内已安装")).toBeTruthy();
   expect(within(environmentCard).queryByText("镜像版本")).toBeNull();
-  expect(within(environmentCard).queryByText("运行版本")).toBeNull();
+  expect(within(environmentCard).queryByText("容器内已安装")).toBeNull();
   expect(within(environmentCard).getByText("架构")).toBeTruthy();
   expect(screen.queryByText("97.3%")).toBeNull();
   expect(screen.queryByText("Host CPU")).toBeNull();
