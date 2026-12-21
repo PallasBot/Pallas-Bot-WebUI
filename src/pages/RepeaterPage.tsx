@@ -1,5 +1,5 @@
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
@@ -20,6 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Activity, ChevronDown, Clock, Search } from "lucide-react";
 import "@/styles/management-pages.css";
 import "@/styles/event-timeline.css";
+import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 
@@ -35,7 +36,7 @@ type RecordRow = Metrics["recent"][number];
 const stagesZh: Record<string, string> = {
   shared: "等待合并查询",
   total: "首段总延迟", ingress: "入站与去重", scheduler: "调度等待", dispatch: "派发至复读",
-  gate: "复读门控", scrub: "消息审查", eligibility: "冷却与联动", keywords: "关键词提取",
+  gate: "复读条件", scrub: "检查消息", eligibility: "冷却与联动", keywords: "关键词提取",
   cache: "候选缓存", repeat: "连续复读", db_find: "语料检索", policy: "偏好与禁用规则",
   select: "回答筛选", scene: "场景判断", candidate: "候选筛选", lookup: "语料查询", answer: "回答生成",
   deferred: "等待发送任务", stagger: "联动错峰", postprocess: "发送准备", typing: "模拟打字",
@@ -43,33 +44,59 @@ const stagesZh: Record<string, string> = {
   protocol: "协议调用", receipt: "回执返回", send_total: "发送与回执", repeater_delivery: "投递",
 };
 const outcomes: Record<string, string> = {
-  sent: "成功", pending: "处理中", skipped: "放弃", miss: "未命中", expired: "过期",
+  sent: "成功", pending: "处理中", skipped: "已跳过", miss: "未命中", expired: "过期",
   delegated: "转交联动", duplicate: "重复回复", filtered: "已过滤", offline: "账号离线",
   scope_changed: "互通范围变化", unavailable: "账号不可用",
 };
 const ms = (n: number) => `${n.toLocaleString("zh-CN", { maximumFractionDigits: 2 })} ms`;
 
+function elapsedLabel(outcome: string) {
+  if (outcome === "sent") return "首段耗时";
+  if (outcome === "pending") return "已记录耗时";
+  return "处理耗时";
+}
+
 function Timeline({ row }: { row: RecordRow }) {
-  const typing = row.steps.reduce((sum, s) => sum + (s.stage === "typing" ? s.ms : 0), 0);
-  return <div className="space-y-2 py-3 text-sm">
-    <p className="text-xs text-muted-foreground">
-      {row.complete_origin ? "从收到群消息起" : "从复读入口起"} · 不含打字 {ms(Math.max(0, row.total_ms - typing))}
-    </p>
-    <ol className="space-y-2 tabular-nums [overflow-wrap:anywhere]">
-      {row.steps.map((s, i) => <li key={i} className="grid grid-cols-[1fr_auto] items-center gap-x-2">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{stagesZh[s.stage] ?? s.stage}
-          {s.reason && <span className="text-muted-foreground"> · {reasons[s.reason] ?? s.reason}</span>}
-        </span>
-        <span className="text-right">{ms(s.ms)} <small className="text-muted-foreground">（+{ms(s.end_ms)}）</small></span>
-        <div className="col-span-2 mt-1 h-1 rounded bg-muted">
-          <div className="h-full rounded bg-primary" style={{ width: `${Math.min(100, 100 * s.ms / (row.total_ms || 1))}%` }} />
-        </div>
-      </li>)}
-    </ol>
-    {row.learn_ms != null && <p className="border-t pt-2 text-xs text-muted-foreground">
-      学习记录时间 +{ms(row.learn_ms)} · 不累加到总耗时
+  const waits = row.steps.filter(step => INTENTIONAL_WAIT.has(step.stage));
+  const wait = waits.reduce((sum, step) => sum + step.ms, 0);
+  const pct = (value: number) => Math.max(0, Math.min(100, 100 * value / (row.total_ms || 1)));
+  return <section className="repeater-record-detail space-y-3" aria-label="耗时明细">
+    <div className="flex flex-wrap items-center justify-between gap-1">
+      <h3 className="text-sm font-semibold">耗时明细</h3>
+      <p className="text-xs text-muted-foreground">{row.complete_origin ? "从收到群消息计时" : "从进入复读计时"}</p>
+    </div>
+    <dl className="repeater-record-detail__metrics">
+      <div><dt>{elapsedLabel(row.outcome)}</dt><dd>{chartTime(row.total_ms)}</dd></div>
+      {!!waits.length && <>
+        <div><dt>不含主动等待</dt><dd>{chartTime(Math.max(0, row.total_ms - wait))}</dd></div>
+        <div data-wait=""><dt>主动等待</dt><dd>{chartTime(wait)}</dd></div>
+      </>}
+    </dl>
+    {row.steps.length ? <>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h4 className="text-xs font-semibold">处理阶段 <span className="font-normal text-muted-foreground">{row.steps.length} 步</span></h4>
+        <p className="text-xs text-muted-foreground">横条标出各阶段的起止位置</p>
+      </div>
+      <ol className="divide-y divide-[var(--surface-divider)]">
+        {row.steps.map((step, i) => <li key={i} className="repeater-record-step" data-wait={INTENTIONAL_WAIT.has(step.stage) || undefined}>
+          <div className="min-w-0">
+            <span className="font-medium">{stagesZh[step.stage] ?? step.stage}</span>
+            {step.reason && <span className="repeater-record-step__reason">{reasons[step.reason] ?? step.reason}</span>}
+          </div>
+          <div className="repeater-record-step__track" aria-hidden>
+            <i style={{ insetInlineStart: `${pct(step.end_ms - step.ms)}%`, insetInlineEnd: `${100 - pct(step.end_ms)}%` }} />
+          </div>
+          <div className="repeater-record-step__time">
+            <span>{chartTime(step.ms)}</span>
+            <span className="text-xs text-muted-foreground">累计 {chartTime(step.end_ms)}</span>
+          </div>
+        </li>)}
+      </ol>
+    </> : <p className="text-xs text-muted-foreground">这条记录没有阶段耗时</p>}
+    {row.learn_ms != null && <p className="border-t border-[var(--surface-divider)] pt-2 text-xs text-muted-foreground">
+      学习记录：起点后 {chartTime(row.learn_ms)}，不计入上述耗时
     </p>}
-  </div>;
+  </section>;
 }
 
 function outcomeTone(outcome: string) {
@@ -78,50 +105,65 @@ function outcomeTone(outcome: string) {
   return outcomes[outcome] ? "neutral" : "error";
 }
 
-function RecentMessage({ row }: { row: RecordRow }) {
-  const [open, setOpen] = useState(false);
-  return <details className="group" data-tone={outcomeTone(row.outcome)} onToggle={event => setOpen(event.currentTarget.open)}>
-    <summary className="flex cursor-pointer list-none flex-wrap items-center gap-x-2 gap-y-1 pr-1 text-sm tabular-nums max-[380px]:gap-x-1 max-[380px]:text-xs">
-      <span>{new Date(row.at * 1000).toLocaleTimeString("zh-CN")}</span>
-      <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
-      <span className="ml-auto inline-flex items-center gap-1 font-medium">
-        {ms(row.total_ms)}
-        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground group-open:rotate-180" />
+function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean; onToggle: () => void }) {
+  const detailId = useId();
+  const at = new Date(row.at * 1000);
+  return <li className="repeater-record" data-tone={outcomeTone(row.outcome)}>
+    <button type="button" className="repeater-record__toggle console-control"
+      aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
+      <span className="repeater-record__heading">
+        <time dateTime={at.toISOString()}>{at.toLocaleTimeString("zh-CN")}</time>
+        <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
       </span>
-      <span className="w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">
-        Bot {row.bot_id} · 群 {row.group_id} <span className="inline-block">消息 {row.message_id}</span>
+      <span className="repeater-record__elapsed">
+        <span className="text-xs text-muted-foreground">{elapsedLabel(row.outcome)}</span>
+        <span className="font-semibold">{chartTime(row.total_ms)}</span>
+        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </span>
-    </summary>
-    {open && <MessageDetails row={row} fields={{
-      bot_id: String(row.bot_id), group_id: String(row.group_id), message_id: String(row.message_id),
-    }} />}
-  </details>;
+      <span className="repeater-record__ids">
+        <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 {row.message_id}</span>
+      </span>
+    </button>
+    <div id={detailId} hidden={!open} className="repeater-record__detail">
+      {open && <MessageDetails row={row} fields={{
+        bot_id: String(row.bot_id), group_id: String(row.group_id), message_id: String(row.message_id),
+      }} />}
+    </div>
+  </li>;
 }
+
+const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`;
 
 function Recent({ data }: { data: Metrics }) {
   const [filter, setFilter] = useState("all");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
   const recent = data.recent ?? [];
   const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
-  return <Card className="min-w-0 space-y-2 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
-      <h2 className="flex items-center gap-2 text-base font-semibold"><Activity className="hidden size-4 min-[400px]:block" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
-      <Select value={filter} onValueChange={setFilter}>
+  const visibleCount = Math.max(8, rows.findIndex(row => recentKey(row) === selected) + 1);
+  return <Card className="min-w-0 space-y-3 p-4">
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+      <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
+      <Select value={filter} onValueChange={value => { setFilter(value); setSelected(null); setShowAll(false); }}>
         <SelectTrigger aria-label="筛选复读结果" className="h-9 w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
         <SelectContent>
           {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
+      <p className="col-span-2 text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条</p>
     </div>
-    <div className="space-y-3">
-      <p className="border-b border-[var(--surface-divider)] pb-3 text-xs text-muted-foreground">近 2 分钟 · 最多 12 条成功、20 条其他</p>
-      {!rows.length && <div className="flex flex-wrap items-center gap-2 py-3 text-sm text-muted-foreground">
-        {filter === "all" ? "暂无复读记录" : <>暂无符合条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
-      </div>}
-      <div className="event-timeline max-h-[32rem] overflow-auto">
-        {rows.map(row => <RecentMessage key={`${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`} row={row} />)}
-      </div>
-    </div>
+    {!rows.length ? <div className="flex flex-wrap items-center gap-2 border-t border-[var(--surface-divider)] pt-3 text-sm text-muted-foreground">
+      {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
+    </div> : <ul className="event-timeline repeater-records" aria-label="最近复读记录">
+      {(showAll ? rows : rows.slice(0, visibleCount)).map(row => {
+        const key = recentKey(row);
+        return <RecentMessage key={key} row={row} open={selected === key} onToggle={() => setSelected(previous => previous === key ? null : key)} />;
+      })}
+    </ul>}
+    {(rows.length > visibleCount || (showAll && rows.length > 8)) && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+      {showAll ? "收起其余记录" : `展开其余 ${rows.length - visibleCount} 条`}
+    </Button>}
   </Card>;
 }
 
@@ -204,7 +246,7 @@ function LatencyRanking({ latency }: { latency: Metrics["latency"] }) {
     <Card role="region" aria-label="首段延迟排行" className="min-w-0 space-y-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <h2 className="flex items-center gap-2 text-base font-semibold"><Clock className="size-4" aria-hidden />首段延迟排行</h2>
-        <p className="text-xs text-muted-foreground">最近最多 512 条成功首段</p>
+        <p className="text-xs text-muted-foreground">基于最近成功发送的首段，最多 512 条</p>
       </div>
       {hasLatencySamples(total) && (
         <div className="repeater-latency__summary rounded-md bg-[var(--foundation-inset-fill)] p-3">
@@ -246,9 +288,9 @@ function Overview({ data }: { data: Metrics }) {
       <Card className="repeater-summary">
         {[
           ["今日群消息", total?.toLocaleString("zh-CN")],
-          ["学习入队", c.learn_enqueued?.toLocaleString("zh-CN")],
-          ["候选查询", c.bundle_lookup_calls?.toLocaleString("zh-CN")],
-          ["首段延迟 P95", data.latency?.total ? ms(data.latency.total.p95) : undefined],
+          ["进入学习队列", c.learn_enqueued?.toLocaleString("zh-CN")],
+          ["候选查询次数", c.bundle_lookup_calls?.toLocaleString("zh-CN")],
+          ["首段延迟 P95", hasLatencySamples(data.latency?.total) ? chartTime(data.latency.total.p95) : undefined],
         ].map(([label, value]) => <div className="min-w-0 px-4" key={label}>
           <div className="text-xs text-muted-foreground">{label}</div>
           <div className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg">{value ?? "—"}</div>
@@ -289,18 +331,77 @@ const reasons: Record<string, string> = {
 
 type TraceFields = { bot_id: string; group_id: string; message_id: string };
 
+type TraceData = OpenapiOkData<TraceRequest>;
+
+function MessagePreview({ data, outcome }: { data: NonNullable<TraceData["message_preview"]>; outcome?: string }) {
+  return <section aria-label="消息正文" className="space-y-2">
+    <h3 className="text-sm font-semibold">消息正文</h3>
+    <dl className="grid gap-2 min-[768px]:grid-cols-2">
+      <div className="min-w-0 rounded-pallas-md bg-muted/45 px-3 py-2">
+        <dt className="text-xs font-medium text-muted-foreground">触发消息</dt>
+        <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{data.source ?? "无可展示的文本"}</dd>
+      </div>
+      <div className="min-w-0 rounded-pallas-md bg-muted/45 px-3 py-2">
+        <dt className="text-xs font-medium text-muted-foreground">实际发出的回复</dt>
+        <dd className="mt-1">
+          {data.delivered.length > 0
+            ? <ol className="space-y-1.5 divide-y divide-[var(--surface-divider)]">
+                {data.delivered.map((text, i) => <li key={i} className="whitespace-pre-wrap pt-1.5 first:pt-0 [overflow-wrap:anywhere]">{text ?? "已投递非文本内容"}</li>)}
+              </ol>
+            : <span className="text-muted-foreground">{outcome === "pending" ? "尚未投递" : outcome === "sent" ? "暂无可展示的投递正文" : "未投递"}</span>}
+          {data.more && <p className="mt-1 text-xs text-muted-foreground">仅展示前 {data.delivered.length} 段</p>}
+        </dd>
+      </div>
+    </dl>
+    <p className="text-xs text-muted-foreground">仅保留 2 分钟，长文本会截断，不展示媒体内容</p>
+  </section>;
+}
+
+const traceKey = (fields: TraceFields) => ["repeater-trace", fields.bot_id, fields.group_id, fields.message_id] as const;
+
 function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow }) {
+  const queryClient = useQueryClient();
+  const { bot_id, group_id, message_id } = fields;
   const query = useQuery({
-    queryKey: ["repeater-trace", fields],
-    queryFn: () => consoleOpenapiGet<TraceRequest>("/repeater-metrics/trace", { params: fields }),
-    retry: false, gcTime: 0, refetchOnWindowFocus: false,
+    queryKey: traceKey(fields),
+    queryFn: async ({ signal }) => {
+      const start = performance.now();
+      const data = await consoleOpenapiGet<TraceRequest>("/repeater-metrics/trace", {
+        params: { bot_id, group_id, message_id, include_content: true },
+        signal,
+      });
+      if (!data.message_preview) return data;
+      const remaining_ms = Math.floor(data.message_preview.remaining_ms - (performance.now() - start));
+      return { ...data, message_preview: remaining_ms > 0 ? { ...data.message_preview, remaining_ms } : null };
+    },
+    retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
+  const outcome = row?.outcome;
+  const previousOutcome = useRef(outcome);
+  const refetch = query.refetch;
+  useEffect(() => {
+    if (previousOutcome.current === "pending" && outcome != null && outcome !== "pending") void refetch();
+    previousOutcome.current = outcome;
+  }, [outcome, refetch]);
+  const preview = query.data?.message_preview;
+  const updatedAt = query.dataUpdatedAt;
+  useEffect(() => {
+    if (!preview) return;
+    const timeout = window.setTimeout(() => {
+      queryClient.setQueryData<TraceData>(traceKey({ bot_id, group_id, message_id }), current =>
+        current?.message_preview === preview ? { ...current, message_preview: null } : current);
+    }, Math.max(0, updatedAt + preview.remaining_ms - Date.now()));
+    return () => window.clearTimeout(timeout);
+  }, [queryClient, bot_id, group_id, message_id, preview, updatedAt]);
+
   const timeline = row ?? query.data?.timeline;
   const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
-  return <div className="min-w-0 space-y-2 text-sm">
+  return <div className="min-w-0 space-y-3 text-sm">
+    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} /> : timeline && query.data?.preview_enabled === true &&
+      <p className="text-xs text-muted-foreground">这条记录没有可展示的正文，可能已过期或未通过消息审查</p>}
     {timeline && <Timeline row={timeline} />}
-    {query.isLoading && <ConsoleBlockSkeleton label="查询处理记录" />}
-    {query.error && <p role="alert">处理记录查询失败，检查 Bot 在线状态后重试</p>}
+    {query.isLoading && <ConsoleBlockSkeleton lines={timeline ? 1 : 3} label={timeline ? "补充环节结果" : "查询处理记录"} />}
+    {query.error && <p role="alert">处理记录查询失败，可重试或检查 Bot 是否在线</p>}
     {query.isSuccess && !timeline && !Object.keys(stages).length && <p role="status">未找到记录，检查 Bot、群聊和消息 ID，或换一条近期消息</p>}
     {!!Object.keys(stages).length && (
       <section aria-label="各环节结果" className="space-y-2 border-t border-[var(--surface-divider)] py-3">
@@ -364,8 +465,8 @@ function Trace() {
         <Button type="submit" disabled={!valid}>查询</Button>
       </form>
       <p className="text-xs leading-relaxed text-muted-foreground">
-        从<Link className="underline" to="/logs">运行日志</Link>复制消息 ID，Bot 须在线且近 45 秒内收到该群消息<br />
-        记录保留 2 分钟，不含消息正文
+        从<Link className="underline" to="/logs">运行日志</Link>复制消息 ID，Bot 需在线，并在近 45 秒内收到该群消息<br />
+        记录保留 2 分钟；正文默认关闭，可在<Link className="underline" to="/repeater?tab=config">复读配置</Link>中开启
       </p>
       {submitted && <MessageDetails key={attempt} fields={submitted} />}
       </Card>

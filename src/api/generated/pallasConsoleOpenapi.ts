@@ -8169,6 +8169,17 @@ export interface components {
             /** P99 */
             p99: number;
         };
+        /** RepeaterMessagePreview */
+        RepeaterMessagePreview: {
+            /** Source */
+            source: string | null;
+            /** Delivered */
+            delivered: (string | null)[];
+            /** More */
+            more: boolean;
+            /** Remaining Ms */
+            remaining_ms: number;
+        };
         /** RepeaterMetricsData */
         RepeaterMetricsData: {
             /** Recent */
@@ -8235,6 +8246,12 @@ export interface components {
                 [key: string]: string;
             };
             timeline?: components["schemas"]["RepeaterTimeline"] | null;
+            /**
+             * Preview Enabled
+             * @default false
+             */
+            preview_enabled: boolean;
+            message_preview?: components["schemas"]["RepeaterMessagePreview"] | null;
         };
         /**
          * SemanticExamplesSummary
@@ -16638,6 +16655,7 @@ export interface operations {
                 group_id: number;
                 bot_id: number;
                 message_id: number;
+                include_content?: boolean;
                 token?: string | null;
             };
             header?: {
