@@ -6,9 +6,13 @@
 
 ## [Unreleased]
 
+最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
+
 ### Changed
 
 - 更新页区分版本公告和完整变更日志，发行公告独立维护。
+- 更新页优先展示缓存结果，支持按需刷新，检查失败时保留最近一次成功结果。
+- 优化 Docker 更新指引，以及当前启动版本、已安装版本和最新版本的展示。
 
 ## [1.1.0] - 2026-12-21
 
