@@ -43,14 +43,16 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   const id = "2e22ea0da16647f88840136785328246";
   const event = { ts: "2026-12-21T01:58:31Z", layer: "decision", stage: "reply_gate",
     decision: "skipped", reason: "noise", metrics: {} };
-  api.getTurns.mockResolvedValue({ total: 1, items: [{ turn_id: id, state: "skip",
+  api.getTurns.mockResolvedValue({ total: 1, truncated: true, items: [{ turn_id: id, state: "skip",
     event_count: 1, updated_at: event.ts, last_event: event }] });
-  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", events: [event] });
+  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", truncated: true, events: [event] });
   api.copyTextToClipboard.mockResolvedValue(true);
 
   const user = userEvent.setup();
   renderTasks();
   const list = await screen.findByRole("list", { name: "最近回合列表" });
+  const hint = "仅展示最近记录，部分回合可能缺少早期事件";
+  expect(screen.getByRole("heading", { name: "最近回合" }).nextElementSibling?.textContent).toBe(hint);
   expect(within(list).getByText("已跳过")).toBeTruthy();
   expect(within(list).getByText(id.slice(0, 8))).toBeTruthy();
   await user.click(within(list).getByRole("button", { name: "复制 ID" }));
@@ -62,6 +64,8 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   const detailName = `查看回合详情：${id.slice(0, 8)}`;
   await user.click(within(list).getByRole("button", { name: detailName }));
   expect(await screen.findByText("回复检查")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "回合详情" }).nextElementSibling?.textContent).toBe(hint);
+  expect(screen.getAllByText(hint)).toHaveLength(1);
   expect(screen.getByText("在回复检查时跳过，未记录该阶段耗时")).toBeTruthy();
   expect(api.getTurn).toHaveBeenLastCalledWith(id, { bot_id: 10001, group_id: 20001 });
   api.copyTextToClipboard.mockClear();

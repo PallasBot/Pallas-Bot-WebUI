@@ -41,14 +41,14 @@ it("reads observation scope from the deep link without duplicating the shell nav
   expect(screen.queryByRole("navigation", { name: "AI 观测导航" })).toBeNull();
 });
 
-it("names the task page consistently in its outer heading, runtime navigation, and description", () => {
+it("puts task tabs and refresh in the pinned chrome without runtime navigation", () => {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={["/ai/tasks"]}>
+      <MemoryRouter initialEntries={["/ai/tasks?bot=10001&group=20002&tab=turns"]}>
         <Routes>
           <Route path="/ai" element={<AiObservationLayout />}>
-            <Route path="tasks" element={<div>任务内容</div>} />
+            <Route path="tasks" element={<ScopeLocationProbe />} />
           </Route>
         </Routes>
       </MemoryRouter>
@@ -56,10 +56,13 @@ it("names the task page consistently in its outer heading, runtime navigation, a
   );
 
   expect(screen.getByRole("heading", { name: "任务" })).not.toBeNull();
-  expect(screen.getByRole("navigation", { name: "运行分区" }).textContent).toContain("任务");
-  expect(screen.getByText("AI 提醒、媒体任务与聊天回合")).not.toBeNull();
-  const nav = screen.getByRole("navigation", { name: "运行分区" });
-  expect(nav.parentElement?.contains(screen.getByRole("button", { name: "刷新" }))).toBe(true);
+  expect(screen.queryByRole("navigation", { name: "运行分区" })).toBeNull();
+  expect(screen.getByText("媒体任务、聊天回合与 AI 提醒")).not.toBeNull();
+  const tabs = screen.getByRole("tablist", { name: "任务类型" });
+  expect(tabs.closest(".page-viewport__body")).toBeNull();
+  expect(screen.getByRole("button", { name: "刷新" }).closest(".page-viewport__body")).toBeNull();
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["媒体任务", "聊天回合", "AI 提醒"]);
+  expect(screen.getByRole("tab", { name: "聊天回合" }).getAttribute("aria-selected")).toBe("true");
   expect(screen.getByRole("banner").contains(screen.getByTestId("inline-tools"))).toBe(true);
   expect(screen.getByRole("banner").contains(screen.getByRole("button", { name: "刷新" }))).toBe(false);
   expect(screen.queryByTestId("separate-tools")).toBeNull();
@@ -75,6 +78,7 @@ it("places the log source beside the title and refresh beside runtime navigation
     </QueryClientProvider>,
   );
   const nav = screen.getByRole("navigation", { name: "运行分区" });
+  expect(nav.textContent).not.toContain("任务");
   expect(nav.parentElement?.contains(screen.getByRole("button", { name: "刷新" }))).toBe(true);
   expect(screen.getByRole("banner").contains(screen.getByTestId("inline-tools"))).toBe(true);
   expect(screen.getByRole("banner").contains(screen.getByRole("button", { name: "刷新" }))).toBe(false);
@@ -99,6 +103,10 @@ it.each(["overview", "statistics"])("keeps the date toolbar and page-specific ac
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  if (section === "overview") {
+    const nav = screen.getByRole("navigation", { name: "运行分区" });
+    expect(nav.textContent).toBe("运行概览运行日志");
+  }
   const header = screen.getByRole("banner");
   expect(header.contains(screen.getByRole("button", { name: "导出" }))).toBe(true);
   expect(screen.getByTestId("separate-tools")).not.toBeNull();

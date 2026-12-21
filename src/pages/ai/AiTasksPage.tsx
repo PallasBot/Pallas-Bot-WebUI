@@ -4,8 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ListTodo, Plus, X } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
-import SegTabs from "@/components/SegTabs";
-import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
+import { readAiTaskTab } from "@/config/aiObservationSections";
 import {
   cancelAgentTask,
   createAgentReminder,
@@ -728,36 +727,8 @@ function AiRemindersPanel() {
   );
 }
 
-const TASK_TABS = [
-  { value: "media", label: "媒体任务" },
-  { value: "turns", label: "聊天回合" },
-  { value: "reminders", label: "AI 提醒" },
-] as const;
-
 export default function AiTasksPage() {
-  const [params, setParams] = useSearchParams();
-  const tab = TASK_TABS.find(item => item.value === params.get("tab"))?.value ?? "media";
-  const setTab = (value: string) => {
-    preserveShellMainScroll(() => {
-      setParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.set("tab", value);
-        return next;
-      }, { replace: true });
-    });
-  };
-
-  return (
-    <div className="space-y-4">
-      <SegTabs
-        ariaLabel="任务类型"
-        fullOnNarrow
-        tone="inset"
-        value={tab}
-        options={TASK_TABS}
-        onValueChange={setTab}
-      />
-      {tab === "turns" ? <AiChatTurnsPanel /> : tab === "media" ? <AiMediaTasksPanel /> : <AiRemindersPanel />}
-    </div>
-  );
+  const [params] = useSearchParams();
+  const tab = readAiTaskTab(params);
+  return tab === "turns" ? <AiChatTurnsPanel /> : tab === "media" ? <AiMediaTasksPanel /> : <AiRemindersPanel />;
 }

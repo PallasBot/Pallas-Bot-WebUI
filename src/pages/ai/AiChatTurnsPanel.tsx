@@ -54,6 +54,10 @@ const label = (code: string) => Object.hasOwn(labels, code) ? labels[code] : cod
 const time = (ts: string) => new Date(ts).toLocaleString("zh-CN", { hour12: false });
 const pageSize = 20;
 
+function TurnTruncationHint() {
+  return <p className="min-w-0 text-xs leading-snug text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>;
+}
+
 const timingLabels = {
   context_assembly_ms: "上下文组装",
   send_queue_wait_ms: "发送排队",
@@ -203,10 +207,13 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   return <Card className="min-w-0">
     {!id && <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
-          <PanelTitleIcon icon={MessagesSquare} />最近回合
-        </CardTitle>
-        {page && <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+          <CardTitle className="flex shrink-0 items-center gap-1.5 text-base">
+            <PanelTitleIcon icon={MessagesSquare} />最近回合
+          </CardTitle>
+          {page?.truncated && <TurnTruncationHint />}
+        </div>
+        {page && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}
       </div>
       <form className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_2fr_auto_auto]"
         onSubmit={e => { e.preventDefault(); setReason(draft.trim()); setOffset(0); }}>
@@ -222,7 +229,6 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
       {copyResult && !copyResult.ok && <p role="alert" className="text-xs text-destructive">复制失败，请重试</p>}
       {!id && query.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合列表" />}
       {!id && query.isError && <p role="alert">{missing ? "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
-      {!id && page?.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
       {id && <div className={taskListStyles.detailWorkspace}>
         {page?.items.length ? <nav aria-label="切换聊天回合" className={taskListStyles.navigation}>
           {page.items.map(row => <button key={row.turn_id} type="button"
@@ -240,8 +246,11 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
         </nav> : null}
         <div className={taskListStyles.detail} role="region" aria-label="回合详情">
           <div className={taskListStyles.detailHeader}>
-            <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={ListTree} />回合详情</h3>
-            <Button ref={returnButton} variant="outline" size="sm" icon={ArrowLeft}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+              <h3 className="flex shrink-0 items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={ListTree} />回合详情</h3>
+              {turn?.turn_id === id && turn.truncated && <TurnTruncationHint />}
+            </div>
+            <Button ref={returnButton} className="shrink-0" variant="outline" size="sm" icon={ArrowLeft}
               onClick={() => { restoreFocus.current = true; open(""); }}>返回列表</Button>
           </div>
           <div className="space-y-4 p-3 sm:p-4">
@@ -260,7 +269,6 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
               <TurnTimings events={turn.events} state={turn.state} />
               <section aria-label="回合时间线" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                 <h4 className="text-xs font-medium text-muted-foreground">回合时间线</h4>
-                {turn.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
                 <Timeline events={turn.events} open={showDetail} />
               </section>
             </>}

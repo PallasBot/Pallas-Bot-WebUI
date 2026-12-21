@@ -41,7 +41,7 @@ export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
   {
     id: "tasks",
     label: "任务",
-    lead: "AI 提醒、媒体任务与聊天回合",
+    lead: "媒体任务、聊天回合与 AI 提醒",
     path: "/ai/tasks",
     scope: { bot: true, group: true },
   },
@@ -67,4 +67,14 @@ export function aiObservationSectionFromPath(pathname: string): AiObservationSec
 
 export function aiObservationMeta(id: AiObservationSectionId): AiObservationSectionMeta {
   return AI_OBSERVATION_SECTIONS.find((s) => s.id === id) ?? AI_OBSERVATION_SECTIONS[0];
+}
+
+export const AI_TASK_TABS = [
+  { value: "media", label: "媒体任务" },
+  { value: "turns", label: "聊天回合" },
+  { value: "reminders", label: "AI 提醒" },
+] as const;
+
+export function readAiTaskTab(params: URLSearchParams) {
+  return AI_TASK_TABS.find(item => item.value === params.get("tab"))?.value ?? "media";
 }

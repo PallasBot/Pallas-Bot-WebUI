@@ -6,6 +6,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AiObservationScopeProvider, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import AiTasksPage from "./AiTasksPage";
+import AiTaskTabs from "./AiTaskTabs";
 
 const mediaApi = vi.hoisted(() => ({
   fetchMediaTasks: vi.fn(),
@@ -46,6 +47,7 @@ function renderPage(entry: string, scopeProbe = false) {
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <AiObservationScopeProvider>
+          <AiTaskTabs />
           <AiTasksPage />
           {scopeProbe ? <ScopeProbe /> : null}
           <LocationProbe />
