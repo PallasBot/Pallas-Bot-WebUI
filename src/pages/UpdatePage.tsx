@@ -298,9 +298,9 @@ function releaseNotesFoldSummary(
 ): string {
   const latest = (latestTag || "").trim();
   const current = (currentTag || "").trim();
-  if (hasUpdate && current && latest) return `${current} → ${latest} 更新说明`;
-  if (latest) return `「${latest}」发行说明`;
-  return "发行说明";
+  if (hasUpdate && current && latest) return `${current} → ${latest} 版本公告`;
+  if (latest) return `「${latest}」版本公告`;
+  return "版本公告";
 }
 
 const RELEASE_STATES = {
@@ -1301,7 +1301,7 @@ export default function UpdatePage() {
               )}
             </details>
 
-            <UpdateReleaseNotesTrigger label="更新日志" onClick={openWebChangelog} />
+            <UpdateReleaseNotesTrigger label="完整变更日志" onClick={openWebChangelog} />
 
             <details className="update-page__release-fold update-page__doc-links">
               <UpdateFoldSummary>相关文档</UpdateFoldSummary>
@@ -1393,7 +1393,7 @@ export default function UpdatePage() {
               )}
             </details>
 
-            <UpdateReleaseNotesTrigger label="更新日志" onClick={openBotChangelog} />
+            <UpdateReleaseNotesTrigger label="完整变更日志" onClick={openBotChangelog} />
 
             <details className="update-page__release-fold update-page__doc-links">
               <UpdateFoldSummary>相关文档</UpdateFoldSummary>

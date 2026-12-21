@@ -4,6 +4,12 @@
 
 <!-- entries -->
 
+## [Unreleased]
+
+### Changed
+
+- 更新页区分版本公告和完整变更日志，发行公告独立维护。
+
 ## [1.1.0] - 2026-12-21
 
 最低要求：Bot v4.7.0。使用开发版时，请确认已包含提交 [`299cbd4c` · feat(webui): 支持手动安装开发版控制台 (#415)](https://github.com/PallasBot/Pallas-Bot/commit/299cbd4caeb2ba0cfd2107c474018ecc3f4b121e)。
