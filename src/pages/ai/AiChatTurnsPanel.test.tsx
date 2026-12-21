@@ -24,17 +24,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-it("opens the timeline, copies the full ID without navigating, refreshes the active view and restores focus", async () => {
-  const id = "2e22ea0da16647f88840136785328246";
-  const event = { ts: "2026-12-21T01:58:31Z", layer: "decision", stage: "reply_gate",
-    decision: "skipped", reason: "noise", metrics: {} };
-  api.getTurns.mockResolvedValue({ total: 1, items: [{ turn_id: id, state: "skip",
-    event_count: 1, updated_at: event.ts, last_event: event }] });
-  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", events: [event] });
-  api.copyTextToClipboard.mockResolvedValue(true);
-
+function renderTasks() {
   const client = new QueryClient();
-  const user = userEvent.setup();
   render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/ai/tasks?tab=turns&bot=10001&group=20001"]}>
@@ -46,6 +37,19 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
       </MemoryRouter>
     </QueryClientProvider>,
   );
+}
+
+it("opens the timeline, copies the full ID without navigating, refreshes the active view and restores focus", async () => {
+  const id = "2e22ea0da16647f88840136785328246";
+  const event = { ts: "2026-12-21T01:58:31Z", layer: "decision", stage: "reply_gate",
+    decision: "skipped", reason: "noise", metrics: {} };
+  api.getTurns.mockResolvedValue({ total: 1, items: [{ turn_id: id, state: "skip",
+    event_count: 1, updated_at: event.ts, last_event: event }] });
+  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", events: [event] });
+  api.copyTextToClipboard.mockResolvedValue(true);
+
+  const user = userEvent.setup();
+  renderTasks();
   const list = await screen.findByRole("list", { name: "最近回合列表" });
   expect(within(list).getByText("已跳过")).toBeTruthy();
   expect(within(list).getByText(id.slice(0, 8))).toBeTruthy();
@@ -68,4 +72,47 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   expect(api.getTurns).toHaveBeenCalledTimes(2);
   await user.click(screen.getByRole("button", { name: "返回列表" }));
   expect(document.activeElement).toBe(await screen.findByRole("button", { name: detailName }));
+});
+
+it("switches sibling details using the existing list and displays only reported stage timings", async () => {
+  const firstId = "aaaa1111111111111111111111111111";
+  const secondId = "bbbb2222222222222222222222222222";
+  const event = { ts: "2026-12-21T01:58:31.123Z", layer: "decision", stage: "reply_gate",
+    decision: "skipped", reason: "noise", metrics: {} };
+  const summary = (turn_id: string) => ({ turn_id, state: "skip", event_count: 1,
+    updated_at: event.ts, last_event: event });
+  api.getTurns.mockResolvedValue({ total: 2, items: [summary(firstId), summary(secondId)] });
+  api.getTurn.mockImplementation(async id => ({ ...summary(id), truncated: true,
+    events: id === firstId ? [
+      event,
+      { ...event, stage: "provider", metrics: { latency_ms: 2500 } },
+      { ...event, stage: "provider", metrics: { latency_ms: 620, context_assembly_ms: 42 } },
+      { ...event, stage: "delivery", metrics: { delivery_latency_ms: 1280, send_queue_wait_ms: 0, first_reply_latency_ms: -1 } },
+    ] : [event] }));
+
+  const user = userEvent.setup();
+  renderTasks();
+  const opening = await screen.findByRole("button", { name: "查看回合详情：aaaa1111" });
+  await user.click(opening);
+  const rail = screen.getByRole("navigation", { name: "切换聊天回合" });
+  const first = within(rail).getByRole("button", { name: /aaaa1111/ });
+  const second = within(rail).getByRole("button", { name: /bbbb2222/ });
+  expect(first.getAttribute("aria-current")).toBe("true");
+  const timings = await screen.findByRole("region", { name: "阶段耗时" });
+  expect(within(timings).getByText("最近一次模型调用")).toBeTruthy();
+  expect(within(timings).getByText("620 毫秒")).toBeTruthy();
+  expect(within(timings).getByText("42 毫秒")).toBeTruthy();
+  expect(within(timings).getByText("1.28 秒")).toBeTruthy();
+  expect(within(timings).getByText("0 毫秒")).toBeTruthy();
+  expect(within(timings).queryByText("首条回复")).toBeNull();
+  expect(within(timings).queryByText("2.5 秒")).toBeNull();
+
+  await user.click(second);
+  expect(second.getAttribute("aria-current")).toBe("true");
+  expect(document.activeElement).toBe(second);
+  expect(await screen.findByText("未记录阶段耗时")).toBeTruthy();
+  expect(api.getTurn).toHaveBeenLastCalledWith(secondId, { bot_id: 10001, group_id: 20001 });
+  expect(api.getTurns).toHaveBeenCalledTimes(1);
+  await user.click(screen.getByRole("button", { name: "返回列表" }));
+  expect(document.activeElement).toBe(await screen.findByRole("button", { name: "查看回合详情：aaaa1111" }));
 });

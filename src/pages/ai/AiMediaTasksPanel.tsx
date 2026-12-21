@@ -541,7 +541,7 @@ export default function AiMediaTasksPanel() {
               </div>
             ) : tasks.length || selected ? (
               selected ? (
-                <div className="grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <div className={taskListStyles.detailWorkspace}>
                   <nav aria-label="切换媒体任务" className={taskListStyles.navigation}>
                     {tasks.map((task) => (
                       <button

@@ -10,6 +10,7 @@ export const taskListStyles = {
   adaptiveRow: "flex min-w-0 flex-wrap items-end gap-x-3 gap-y-1 px-1 py-3 text-sm sm:px-2",
   rowSummary: "min-w-0 flex-1 basis-auto",
   actions: "flex shrink-0 flex-wrap justify-end gap-1",
+  detailWorkspace: "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]",
   navigation: "hidden min-w-0 space-y-1 md:block",
   navigationItem: "block w-full min-w-0 rounded-pallas-md border border-transparent px-3 py-2.5 text-left text-sm hover:bg-pallas-muted/20 aria-current:border-[var(--foundation-panel-edge)] aria-current:bg-[var(--foundation-inset-fill)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
   detail: "min-w-0 rounded-pallas-md border border-[var(--foundation-panel-edge)] [overflow-wrap:anywhere]",

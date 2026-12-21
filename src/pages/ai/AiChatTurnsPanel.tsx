@@ -53,6 +53,48 @@ const label = (code: string) => Object.hasOwn(labels, code) ? labels[code] : cod
 const time = (ts: string) => new Date(ts).toLocaleString("zh-CN", { hour12: false });
 const pageSize = 20;
 
+const timingLabels = {
+  context_assembly_ms: "上下文组装",
+  send_queue_wait_ms: "发送排队",
+  first_reply_latency_ms: "首条回复",
+  delivery_latency_ms: "投递",
+} as const;
+
+function TurnTimings({ events }: { events: TurnEvent[] }) {
+  const recorded = new Map<string, number>();
+  const save = (name: string, value: number | undefined) => {
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) recorded.set(name, value);
+  };
+  for (const event of events) {
+    for (const [key, name] of Object.entries(timingLabels)) save(name, event.metrics[key]);
+    if (event.stage === "provider") save("最近一次模型调用", event.metrics.latency_ms);
+  }
+  const timings = [
+    timingLabels.context_assembly_ms, "最近一次模型调用", timingLabels.send_queue_wait_ms,
+    timingLabels.first_reply_latency_ms, timingLabels.delivery_latency_ms,
+  ].flatMap(name => {
+    const ms = recorded.get(name);
+    if (ms == null) return [];
+    const seconds = new Intl.NumberFormat("zh-CN", { maximumFractionDigits: 2 });
+    return [{ name, value: ms < 1000 ? `${ms} 毫秒` : `${seconds.format(ms / 1000)} 秒` }];
+  });
+  return <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+    <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>
+    {timings.length ? <dl className="grid grid-cols-2 gap-3 rounded-pallas-md bg-[var(--foundation-inset-fill)] p-3 xl:grid-cols-3">
+      {timings.map(({ name, value }) => <div key={name} className="min-w-0 space-y-1">
+        <dt className="text-xs text-muted-foreground">{name}</dt>
+        <dd className="text-sm font-semibold tabular-nums">{value}</dd>
+      </div>)}
+    </dl> : <p className="text-xs text-muted-foreground">未记录阶段耗时</p>}
+  </section>;
+}
+
+function TurnBadge({ state }: { state: TurnState }) {
+  return <Badge variant={state === "failed" ? "danger" : state === "sent" ? "success" : "secondary"}>{states[state]}</Badge>;
+}
+
+const turnReason = (event: TurnEvent) => label(event.reason || event.decision);
+
 function Filter({ title, value, options, change }: {
   title: string; value: string; options: Record<string, string>; change: (value: string) => void;
 }) {
@@ -76,7 +118,7 @@ function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) =>
           <span className="event-tag">{layers[layer]}</span>
           {stage !== layer && <strong>{label(stage)}</strong>}
           <span>{label(decision)}</span>
-          <time className="ml-auto text-xs tabular-nums text-muted-foreground">{time(event.ts)}</time>
+          <time dateTime={event.ts} className="text-xs tabular-nums text-muted-foreground sm:ml-auto">{time(event.ts)}</time>
         </div>
         {reason && <p className="mt-1 break-all"><span>{label(reason)}</span>
           {label(reason) !== reason && <code className="ml-2 text-xs text-muted-foreground">{reason}</code>}</p>}
@@ -114,10 +156,13 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const returnButton = useRef<HTMLButtonElement>(null);
   const originId = useRef("");
   const restoreFocus = useRef(false);
+  const focusDetail = useRef(false);
   const detailButtons = useRef(new Map<string, HTMLButtonElement>());
   useLayoutEffect(() => {
-    if (id) returnButton.current?.focus();
-    else if (restoreFocus.current) {
+    if (id && focusDetail.current) {
+      returnButton.current?.focus();
+      focusDetail.current = false;
+    } else if (!id && restoreFocus.current) {
       detailButtons.current.get(originId.current)?.focus();
       restoreFocus.current = false;
     }
@@ -125,6 +170,12 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
 
   function openRow(value: string) {
     originId.current = value;
+    showDetail(value);
+  }
+
+  function showDetail(value: string) {
+    if (id === value) return;
+    focusDetail.current = true;
     open(value);
   }
 
@@ -144,45 +195,72 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
   }
   return <Card className="min-w-0">
-    <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
+    {!id && <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
-          <PanelTitleIcon icon={id ? ListTree : MessagesSquare} />
-          {id ? "回合时间线" : "最近回合"}
+          <PanelTitleIcon icon={MessagesSquare} />最近回合
         </CardTitle>
-        {id ? (
-          <Button ref={returnButton} variant="outline" size="sm" icon={ArrowLeft}
-            onClick={() => { restoreFocus.current = true; open(""); }}>返回列表</Button>
-        ) : page ? (
-          <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>
-        ) : null}
+        {page && <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}
       </div>
-      {!id && <form className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_2fr_auto_auto]"
+      <form className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_2fr_auto_auto]"
         onSubmit={e => { e.preventDefault(); setReason(draft.trim()); setOffset(0); }}>
         <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
         <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
         <Input aria-label="原因代码" className="col-span-2 min-w-0 lg:col-span-1" value={draft} maxLength={64}
           placeholder="原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onChange={e => setDraft(e.target.value)} />
         <Button type="submit">筛选</Button><Button type="button" variant="outline" onClick={reset}>清除筛选</Button>
-      </form>}
-    </CardHeader>
+      </form>
+    </CardHeader>}
     <CardContent className={taskListStyles.content}>
       <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
       {copyResult && !copyResult.ok && <p role="alert" className="text-xs text-destructive">复制失败，请重试</p>}
-      {query.isLoading && <p role="status">加载回合中…</p>}
-      {query.isError && <p role="alert">{missing ? id ? "该回合已不在最近记录中" : "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
-      {query.data?.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
-      {id && turn?.turn_id === id && <>
-        <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-[var(--surface-divider)] pb-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <Badge>{states[turn.state]}</Badge>
-            <code className="min-w-0 break-all text-xs">{id}</code>
+      {!id && query.isLoading && <p role="status">加载回合中…</p>}
+      {!id && query.isError && <p role="alert">{missing ? "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
+      {!id && page?.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
+      {id && <div className={taskListStyles.detailWorkspace}>
+        {page?.items.length ? <nav aria-label="切换聊天回合" className={taskListStyles.navigation}>
+          {page.items.map(row => <button key={row.turn_id} type="button"
+            aria-current={row.turn_id === id ? "true" : undefined}
+            className={taskListStyles.navigationItem} onClick={() => open(row.turn_id)}>
+            <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">
+              {layers[row.last_event.layer]} · {turnReason(row.last_event)}
+            </span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+              <TurnBadge state={row.state} />
+              <code className="text-xs text-muted-foreground">{row.turn_id.slice(0, 8)}</code>
+              <time dateTime={row.updated_at} className="text-xs tabular-nums text-muted-foreground">{time(row.updated_at)}</time>
+            </span>
+          </button>)}
+        </nav> : null}
+        <div className={taskListStyles.detail} role="region" aria-label="回合详情">
+          <div className={taskListStyles.detailHeader}>
+            <h3 className="flex min-w-0 items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={ListTree} />回合详情</h3>
+            <Button ref={returnButton} variant="outline" size="sm" icon={ArrowLeft}
+              onClick={() => { restoreFocus.current = true; open(""); }}>返回列表</Button>
           </div>
-          <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
-            onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
+          <div className="space-y-4 p-3 sm:p-4">
+            {detail.isLoading && <p role="status">加载回合中…</p>}
+            {detail.isError && <p role="alert">{missing ? "该回合已不在最近记录中" : turn ? "详情刷新失败，仍显示上次记录" : "加载失败，刷新后重试"}</p>}
+            {turn?.turn_id === id && <>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <TurnBadge state={turn.state} />
+                <span className="text-xs text-muted-foreground">{turn.events.length} 条事件</span>
+              </div>
+              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                <code className="min-w-0 [overflow-wrap:anywhere]">{id}</code>
+                <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
+                  onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
+              </div>
+              <TurnTimings events={turn.events} />
+              <section aria-label="回合时间线" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+                <h4 className="text-xs font-medium text-muted-foreground">回合时间线</h4>
+                {turn.truncated && <p className="text-xs text-muted-foreground">仅展示最近记录，部分回合可能缺少早期事件</p>}
+                <Timeline events={turn.events} open={showDetail} />
+              </section>
+            </>}
+          </div>
         </div>
-        <Timeline events={turn.events} open={open} />
-      </>}
+      </div>}
       {!id && page && <>
         {!page.items.length && <p role="status" className={taskListStyles.empty}>当前范围没有匹配的回合</p>}
         <ul aria-label="最近回合列表" className={`${taskListStyles.list} ${taskListStyles.plainListBody}`}>
@@ -190,12 +268,12 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
             className={`rounded-sm hover:bg-muted/50 ${taskListStyles.adaptiveRow}`}>
             <div className={`cursor-pointer space-y-1 ${taskListStyles.rowSummary}`} onClick={() => openRow(row.turn_id)}>
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant={row.state === "failed" ? "danger" : row.state === "sent" ? "success" : "secondary"}>{states[row.state]}</Badge>
+                <TurnBadge state={row.state} />
                 <span>{layers[row.last_event.layer]}</span>
-                <span className="[overflow-wrap:anywhere] font-medium">{label(row.last_event.reason || row.last_event.decision)}</span>
+                <span className="[overflow-wrap:anywhere] font-medium">{turnReason(row.last_event)}</span>
               </div>
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
-                <span>{row.event_count} 条事件</span><time>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
+                <span>{row.event_count} 条事件</span><time dateTime={row.updated_at}>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
               </div>
             </div>
             <div className={`ml-auto ${taskListStyles.actions}`}>
