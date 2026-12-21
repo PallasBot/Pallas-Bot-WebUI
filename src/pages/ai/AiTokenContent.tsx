@@ -91,28 +91,6 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
               </Card>
             ) : null}
 
-            {summary.tokenHourRows.length ? (
-              <Card>
-                <CardHeader className="p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
-                    <PanelTitleIcon icon={LineChart} />
-                    今日小时趋势
-                  </CardTitle>
-                  <CardDescription>
-                    今日实时的 {AI_TOKEN_METRIC_LABELS.ioPair}，不随历史区间切换
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
-                  <ChartsNamedSeriesTrend
-                    series={tokenHourIoSeries}
-                    emptyText="暂无按小时数据"
-                    showSummary={false}
-                    axisUnit=""
-                  />
-                </CardContent>
-              </Card>
-            ) : null}
-
             {hasDrawInRange ? (
               <div className="space-y-3">
                 <StatsSectionLabel>图片生成用量</StatsSectionLabel>
@@ -198,6 +176,31 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
                   />
                 </div>
               </div>
+            ) : null}
+
+            {summary.tokenHourRows.length ? (
+              <>
+                <StatsSectionLabel>今日实时</StatsSectionLabel>
+                <Card>
+                  <CardHeader className="p-3 sm:p-6">
+                    <CardTitle className="flex items-center gap-1.5 text-base">
+                      <PanelTitleIcon icon={LineChart} />
+                      小时趋势
+                    </CardTitle>
+                    <CardDescription>
+                      {AI_TOKEN_METRIC_LABELS.ioPair}，不随所选区间切换
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-3 pt-0 sm:p-6 sm:pt-0">
+                    <ChartsNamedSeriesTrend
+                      series={tokenHourIoSeries}
+                      emptyText="暂无按小时数据"
+                      showSummary={false}
+                      axisUnit=""
+                    />
+                  </CardContent>
+                </Card>
+              </>
             ) : null}
           </section>
   );

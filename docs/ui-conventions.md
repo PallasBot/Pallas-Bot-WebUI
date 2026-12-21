@@ -81,6 +81,12 @@
 - 刷新：`RefreshIconButton` → 内部 `Button`（outline/ghost），不要再叠 `.ui-btn` 太鼓胶囊
 - 面板标题：`CardTitle` 默认 `font-semibold`（600）；字号走 `--console-panel-title-size`。勿再在页面上写死 `text-[0.9375rem] font-semibold` / `font-medium` 覆盖字重
 
+### 指标分组标题
+
+- 多张同主题卡片使用 `StatsSectionLabel`（左侧标题 + 弱分隔线），组内仍保留各卡片的标题。例：运行概览的请求分布、响应效率、缓存与服务商。
+- 统计对象、时间窗或口径发生变化时另起组，如 Token 与图片生成、累计量与实时运行状态。只有单张卡或已经有明确总览标题时不再加组标题。
+- 分组标题不是 Tabs，也不是折叠开关。次要诊断细节优先沿用可折叠的 `ObservationDetailGroup`；需要标记独立语义区域时给 `StatsSectionLabel` 传 `id`，外层 `section` 用 `aria-labelledby` 引用。
+
 ## 表面类
 
 | 类名 | 用途 |

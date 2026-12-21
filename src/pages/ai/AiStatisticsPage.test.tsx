@@ -42,3 +42,25 @@ it("keeps runtime navigation above the scrollable overview filters", async () =>
   expect(range.closest(".page-viewport__body")).not.toBeNull();
   expect(screen.getByRole("navigation", { name: "运行分区" }).closest(".page-viewport__body")).toBeNull();
 });
+
+it("keeps selected-range image usage above today's independent hourly trend", async () => {
+  const today = todayIso();
+  api.stats.mockResolvedValue({
+    bot: {},
+    ai: { tokens: { by_hour: { "09": { prompt_tokens: 80, completion_tokens: 20 } } } },
+    ai_reachable: true,
+    history: { rows: [{ date: today, ai: { images: { ok_count: 1, image_count: 1 } } }] },
+  });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter initialEntries={["/ai/statistics"]}>
+      <Routes><Route path="/ai" element={<AiObservationLayout />}><Route path="statistics" element={<AiStatisticsPage view="usage" />} /></Route></Routes>
+    </MemoryRouter>
+  </QueryClientProvider>);
+
+  const imageUsage = await screen.findByText("图片生成用量", { exact: true });
+  const live = screen.getByText("今日实时", { exact: true });
+  const hourly = screen.getByRole("heading", { name: "小时趋势" });
+  expect(imageUsage.compareDocumentPosition(live) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(live.compareDocumentPosition(hourly) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText(/不随所选区间切换/)).toBeTruthy();
+});
