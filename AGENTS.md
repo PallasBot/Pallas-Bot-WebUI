@@ -5,7 +5,7 @@
 ## 项目概览
 
 - **项目名**：Pallas-Bot-WebUI
-- **技术栈**：React 18、TypeScript、Vite、react-router-dom、TanStack Query、shadcn/ui（Radix + Tailwind）
+- **技术栈**：React 19、TypeScript、Vite、react-router-dom、TanStack Query、shadcn/ui（Radix + Tailwind）
 - **主要代码目录**：`src/`（页面 `src/pages/`、样式 `src/styles/`）
 - **与主仓关系**：构建产物由 [Pallas-Bot](https://github.com/PallasBot/Pallas-Bot) 的 `pb_webui` 插件挂载，基址 **`/pallas/`**；默认静态目录 `data/pb_webui/public-react/`
 - **历史 Vue**：分支 `archive/vue`，勿再往 `main` 合入 Vue 栈
@@ -39,7 +39,7 @@ npm run sync:console-openapi-types   # 从 ../Pallas-Bot/openspec 生成
 
 ### 代码风格
 
-- 新增页面或分区前先读 [控件与页面约定](docs/ui-conventions.md)，按「新页面验收」逐项核对。
+- 修改 WebUI 外观、布局或交互时先读 [Pallas UI Skill](.agents/skills/pallas-ui/SKILL.md) 与 [控件与页面约定](docs/ui-conventions.md)，按「新页面验收」逐项核对。
 
 - 与周边 React/TS 文件保持一致：命名、导入顺序、组件结构。
 - 样式优先复用 `src/styles/console/` 与既有 utility class；页面特有样式放对应 css 或带页面根类名前缀。

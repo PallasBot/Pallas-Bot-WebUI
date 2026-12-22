@@ -11,9 +11,14 @@ class ResizeObserverMock {
   unobserve() {}
   disconnect() {}
 }
-beforeAll(() => {
+beforeAll(async () => {
   globalThis.ResizeObserver = ResizeObserverMock as unknown as typeof ResizeObserver;
-});
+  // Keep route and Suspense behavior under test, but do not charge lazy module
+  // transformation time to the semantic UI queries on a cold CI worker.
+  await import("@/App");
+  await import("@/pages/ai/AiGrowthWorkspace");
+  await import("./GovernancePeopleTab");
+}, 30_000);
 
 const apiMocks = vi.hoisted(() => ({
   fetchAgentPersonFacts: vi.fn(),
