@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import type { ConsoleDailyStatRow } from "@/api/pallasTypes";
 import {
   buildGsTrendChartPack,
@@ -43,13 +43,11 @@ export default function GsDualAxisTrendChart({
   const uid = chartUid || `gs-trend-${autoId}`;
   const plotRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const [animKey, setAnimKey] = useState(0);
   const pin = useChartTooltipPin({ belowThreshold: 96 });
 
   const pack = useMemo(() => buildGsTrendChartPack(rows), [rows]);
 
   useEffect(() => {
-    setAnimKey((k) => k + 1);
     pin.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- rows change resets tooltip
   }, [rows]);
@@ -195,7 +193,7 @@ export default function GsDualAxisTrendChart({
 
               {pack.series.map((s) => (
                 <path
-                  key={`${uid}-area-${s.def.id}-${animKey}`}
+                  key={`${uid}-area-${s.def.id}`}
                   className="gs-trend-chart__area"
                   d={s.areaD}
                   fill={`url(#${uid}-area-${s.def.id})`}
@@ -205,7 +203,7 @@ export default function GsDualAxisTrendChart({
 
               {pack.series.map((s) => (
                 <path
-                  key={`${uid}-line-${s.def.id}-${animKey}`}
+                  key={`${uid}-line-${s.def.id}`}
                   className="gs-trend-chart__line gs-trend-chart__line--animate"
                   d={s.pathD}
                   fill="none"

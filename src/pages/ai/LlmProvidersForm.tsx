@@ -1792,7 +1792,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 <button
                   type="button"
                   className={cn(
-                    "llm-provider-workspace__add-tile p-4 rounded-pallas-lg border-2 border-dashed transition-all text-left",
+                    "llm-provider-workspace__add-tile p-4 rounded-pallas-lg border-2 border-dashed transition-colors text-left",
                     editing && editIndex === null
                       ? "border-primary bg-primary/10"
                       : "border-pallas-border hover:border-primary/50",

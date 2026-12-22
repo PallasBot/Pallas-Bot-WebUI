@@ -71,8 +71,8 @@
 }
 
 .gs-trend-chart__area {
-  opacity: 0;
-  animation: gs-trend-area-in 0.65s ease forwards;
+  opacity: 1;
+  animation: gs-trend-area-in 180ms ease-out;
 }
 
 .gs-trend-chart__line {
@@ -83,9 +83,7 @@
 }
 
 .gs-trend-chart__line--animate {
-  stroke-dasharray: 2400;
-  stroke-dashoffset: 2400;
-  animation: gs-trend-line-draw 1.15s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  animation: gs-trend-line-in 240ms ease-out;
 }
 
 .gs-trend-chart__crosshair {
@@ -105,6 +103,12 @@
 .gs-trend-chart__dot--active {
   r: 6px;
   stroke: var(--bg-card, #fff);
+}
+
+/* The base state is visible even if animation is disabled. */
+html[data-motion="gentle"] :is(.gs-trend-chart__line--animate, .gs-trend-chart__area),
+html[data-motion="off"] :is(.gs-trend-chart__line--animate, .gs-trend-chart__area) {
+  animation: none;
 }
 
 /* Keep readings visible immediately when the OS requests reduced motion. */
@@ -226,10 +230,9 @@
   flex-shrink: 0;
 }
 
-@keyframes gs-trend-line-draw {
-  to {
-    stroke-dashoffset: 0;
-  }
+@keyframes gs-trend-line-in {
+  from { opacity: 0.68; }
+  to { opacity: 1; }
 }
 
 @keyframes gs-trend-area-in {
