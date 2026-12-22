@@ -118,6 +118,7 @@ jobs:
           name: webui-dev
           path: dist
       - run: npm run test:ui-layout
+      - run: npm run test:ui-motion
 
   # 保留原 build 检查名称；重跑失败项时，成功的打包无需重复。
   build:

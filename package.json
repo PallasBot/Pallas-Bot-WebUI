@@ -14,6 +14,7 @@
     "sync:console-openapi-types": "node ./scripts/sync-console-openapi-from-bot.mjs",
     "test:smoke": "vitest run",
     "test:ui-layout": "node scripts/check-ui-layout.mjs",
+    "test:ui-motion": "node scripts/check-ui-motion.mjs",
     "optimize:standee": "node ./scripts/compress-standee.mjs"
   },
   "dependencies": {
