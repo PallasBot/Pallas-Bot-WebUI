@@ -34,7 +34,7 @@ export default function AiCostContent({ start, end, setRequestedCurrency, costDi
             {start !== end && selectedCurrency ? (
               <Card>
                 <CardHeader className="p-3 sm:p-4">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={LineChart} />
                     每日费用
                   </CardTitle>

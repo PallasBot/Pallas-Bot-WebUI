@@ -40,7 +40,7 @@ export default function PromptTrialResult({ message, recalled, outdated, pending
     <Card aria-label="模型试答结果" className="min-w-0">
       <CardHeader className="border-b border-pallas-border/60 p-3 sm:px-5 sm:py-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={FlaskConical} />试答结果</CardTitle>
+          <CardTitle withIcon><PanelTitleIcon icon={FlaskConical} />试答结果</CardTitle>
           <span className="text-xs text-muted-foreground">未发送到群聊</span>
         </div>
       </CardHeader>

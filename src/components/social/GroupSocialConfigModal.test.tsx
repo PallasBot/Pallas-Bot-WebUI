@@ -36,6 +36,17 @@ beforeEach(() => {
 
 afterEach(cleanup);
 
+it("shows a busy skeleton until the group configuration is ready", async () => {
+  let resolveConfig!: (value: ReturnType<typeof group>) => void;
+  api.fetch.mockReturnValue(new Promise(resolve => { resolveConfig = resolve; }));
+  renderModal();
+  expect(screen.getByRole("status", { name: "群配置加载中" }).getAttribute("aria-busy")).toBe("true");
+  expect(screen.queryByRole("textbox", { name: "添加本群屏蔽词" })).toBeNull();
+  resolveConfig(group());
+  await screen.findByRole("textbox", { name: "添加本群屏蔽词" });
+  expect(screen.queryByRole("status", { name: "群配置加载中" })).toBeNull();
+});
+
 it("loads legacy configs without the field and saves added words with other group settings", async () => {
   const user = userEvent.setup();
   renderModal();

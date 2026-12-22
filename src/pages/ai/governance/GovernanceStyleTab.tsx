@@ -325,7 +325,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
             <CardHeader className="p-3 sm:p-4">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0 space-y-1">
-                  <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={MessageSquare} />表达样本</CardTitle>
+                  <CardTitle withIcon><PanelTitleIcon icon={MessageSquare} />表达样本</CardTitle>
                   <CardDescription className="text-xs">
                     接话样本供 AI 回复时参考。
                     {groupReady && "收录不代表已引用；搜索仅覆盖已载入的样本（最多 20 组）。"}
@@ -351,7 +351,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           <Card className="shadow-none">
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Gauge} />回复习惯</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={Gauge} />回复习惯</CardTitle>
                 {groupReady ? <Button type="button" size="sm" variant="outline" onClick={() => setView("settings")}>调整学习设置</Button> : null}
               </div>
             </CardHeader>
@@ -420,7 +420,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                 <CardHeader>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1.5">
-                      <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={FileDown} />人设导出</CardTitle>
+                      <CardTitle withIcon><PanelTitleIcon icon={FileDown} />人设导出</CardTitle>
                       <CardDescription>预览应用所选群设置后发给模型的人设文本</CardDescription>
                     </div>
                     <CollapseToggle open={exportOpen} onToggle={() => setExportOpen((v) => !v)} label="人设导出" />

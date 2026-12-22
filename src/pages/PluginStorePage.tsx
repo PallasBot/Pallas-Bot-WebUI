@@ -1780,7 +1780,7 @@ export default function PluginStorePage() {
                   if (next === "changelog" && detailTarget) void loadDetailChangelog(detailTarget);
                 }}
               >
-                <SelectTrigger className="h-9 w-auto min-w-[8.5rem]" aria-label="详情分栏">
+                <SelectTrigger className="w-auto min-w-[8.5rem]" aria-label="详情分栏">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent align="start">

@@ -46,7 +46,7 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
             <ObservationDetailGroup title="缓存详情" description={`${AI_TOKEN_METRIC_LABELS.cacheHitRate} ${rangeCacheHitRate.toFixed(1)}%`}>
               <Card>
                 <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Coins} />
                     {AI_TOKEN_METRIC_LABELS.cacheHitShare}
                   </CardTitle>
@@ -70,7 +70,7 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
             {start !== end ? (
               <Card>
                 <CardHeader className="p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Cloud} />
                     服务商用量趋势
                   </CardTitle>
@@ -183,7 +183,7 @@ export default function AiTokenContent({ start, end, usageMetric, setUsageMetric
                 <StatsSectionLabel>今日实时</StatsSectionLabel>
                 <Card>
                   <CardHeader className="p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={LineChart} />
                       小时趋势
                     </CardTitle>

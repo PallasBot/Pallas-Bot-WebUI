@@ -91,7 +91,7 @@ export default function MemoryTimelineTab() {
     <div className="space-y-3">
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
+          <CardTitle withIcon>
             <PanelTitleIcon icon={Clock3} /> 记忆变更
           </CardTitle>
           <CardDescription>

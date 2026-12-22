@@ -209,7 +209,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     {!id && <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <CardTitle className="flex shrink-0 items-center gap-1.5 text-base">
+          <CardTitle withIcon className="shrink-0">
             <PanelTitleIcon icon={MessagesSquare} />最近回合
           </CardTitle>
           {page?.truncated && <TurnTruncationHint />}

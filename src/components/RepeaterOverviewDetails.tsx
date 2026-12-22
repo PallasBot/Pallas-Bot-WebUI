@@ -18,7 +18,7 @@ function DetailCard({ title, icon, children }: { title: string; icon: LucideIcon
   return (
     <Card className="min-w-0">
       <CardHeader className="px-4 py-3">
-        <CardTitle className="flex items-center gap-2 text-base"><PanelTitleIcon icon={icon} />{title}</CardTitle>
+        <CardTitle withIcon><PanelTitleIcon icon={icon} />{title}</CardTitle>
       </CardHeader>
       <CardContent className="space-y-3 px-4 pb-4 pt-0">{children}</CardContent>
     </Card>

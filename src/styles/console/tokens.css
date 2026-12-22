@@ -118,6 +118,8 @@
   --console-page-title-size: 1.875rem;
   --console-page-title-weight: 700;
   --console-panel-title-size: 1.0625rem;
+  --console-panel-title-compact-size: 0.875rem;
+  --console-panel-title-icon-gap: 6px;
   /* 卡片标题：font-semibold */
   --console-panel-title-weight: 600;
   /* 勿再叠 1px ring：panel 已有 border，双描边会发「铁框」 */

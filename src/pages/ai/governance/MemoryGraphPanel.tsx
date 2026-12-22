@@ -49,7 +49,7 @@ export default function MemoryGraphPanel({ bot, group, scopeName, graphScopeName
   return (
     <Card ref={panel} className="memory-map">
       <CardHeader className="flex flex-row items-center justify-between gap-2 space-y-0 border-b px-3 py-2">
-        <CardTitle className="flex min-w-0 items-center gap-1.5 text-base"><PanelTitleIcon icon={GitBranch} />知识图谱</CardTitle>
+        <CardTitle withIcon className="min-w-0"><PanelTitleIcon icon={GitBranch} />知识图谱</CardTitle>
         <div className="memory-map__actions">
           <Button asChild variant="outline" size="sm">
             <Link to={settingsHref} aria-label="图谱设置"><Settings2 className="size-4" /><span>图谱设置</span></Link>

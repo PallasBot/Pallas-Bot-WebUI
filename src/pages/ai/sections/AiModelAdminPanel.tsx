@@ -168,7 +168,7 @@ export default function AiModelAdminPanel({ embedded = false }: Props) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-1.5">
+        <CardTitle withIcon>
           <PanelTitleIcon icon={Server} />
           本地模型管理
         </CardTitle>

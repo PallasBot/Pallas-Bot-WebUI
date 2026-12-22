@@ -42,7 +42,7 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
     <Card className="min-w-0" role="region" aria-label="群聊发现">
       <CardHeader className="gap-1 px-3 pb-2 pt-3 sm:px-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold">
+          <CardTitle density="compact" withIcon className="font-semibold">
             <PanelTitleIcon icon={ClipboardCheck} />
             群聊发现
           </CardTitle>

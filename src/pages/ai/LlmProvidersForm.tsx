@@ -1817,7 +1817,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 space-y-1">
-                      <CardTitle className="flex items-center gap-2">
+                      <CardTitle withIcon>
                         {editIndex === null ? <Plus className="size-5 shrink-0" /> : draft.kind === "local"
                           ? <HardDrive className="size-5 shrink-0" aria-hidden />
                           : <Cloud className="size-5 shrink-0" aria-hidden />}

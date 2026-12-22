@@ -50,7 +50,7 @@ function ResourceStatus() {
       <CardContent className="space-y-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <CardTitle className="flex items-center gap-2 text-sm"><Database className="size-4 text-muted-foreground" aria-hidden />资料状态</CardTitle>
+            <CardTitle density="compact" withIcon><Database className="size-4 text-muted-foreground" aria-hidden />资料状态</CardTitle>
             <Badge size="compact" variant={tone} role="status">{state}</Badge>
           </div>
           {data.enabled && <Button size="sm" variant="outline" icon={RefreshCw} iconMotion="spin" iconBusy={busy} disabled={busy} onClick={() => prepare.mutate()}>

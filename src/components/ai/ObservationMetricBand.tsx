@@ -15,7 +15,7 @@ export default function ObservationMetricBand({
   return (
     <Card>
       <CardHeader className="space-y-1 border-b border-pallas-border/60 p-3 sm:px-5 sm:py-3.5">
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
         {description && <CardDescription className="text-xs">{description}</CardDescription>}
       </CardHeader>
       <CardContent className="p-0">

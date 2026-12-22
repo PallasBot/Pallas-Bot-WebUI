@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useId, useState } from "react";
 import { axiosErrorDetail } from "@/api/http";
 import { deleteUserConfig, fetchUserConfigById, putUserConfig } from "@/api/fullConsole";
@@ -183,7 +184,7 @@ export default function UserSocialConfigModal({
           </DialogHeader>
 
           <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
-            {loadBusy ? <p className="muted">加载中…</p> : null}
+            {loadBusy ? <ConsoleBlockSkeleton lines={3} label="好友配置加载中" /> : null}
             {loadErr ? <p className="alert alert--err">{loadErr}</p> : null}
             {ready ? (
               <div className="bot-config-edit--modal bot-config-edit--modal-sections social-config-dialog__body">

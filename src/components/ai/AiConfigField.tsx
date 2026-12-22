@@ -221,7 +221,7 @@ export function AiModelSelect({
               value={draft}
               disabled={disabled}
               placeholder={inputPlaceholder}
-              className="h-9 flex-1"
+              className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] flex-1"
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -235,7 +235,7 @@ export function AiModelSelect({
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-9 shrink-0 gap-1 px-2 text-xs"
+                className="shrink-0 gap-1 px-2 text-xs"
                 icon={RefreshCw}
                 iconMotion="spin"
                 iconBusy={isFetching}

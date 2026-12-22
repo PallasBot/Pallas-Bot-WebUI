@@ -292,16 +292,16 @@ export default function MemoryForceGraph({
       </div>
       <div className="memory-map__canvas">
         <div className="memory-map__zoom">
-          <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="缩小"
+          <Button type="button" size="icon-sm" variant="outline" className="p-0" aria-label="缩小"
             disabled={zoom <= 0.5} onClick={() => setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))}>
             <Minus className="size-4" />
           </Button>
           <span className="w-10 text-center text-xs tabular-nums text-muted-foreground">{Math.round(zoom * 100)}%</span>
-          <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="放大"
+          <Button type="button" size="icon-sm" variant="outline" className="p-0" aria-label="放大"
             disabled={zoom >= 3} onClick={() => setZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))}>
             <Plus className="size-4" />
           </Button>
-          <Button type="button" size="sm" variant="outline" className="h-9 w-9 p-0" aria-label="重置缩放" title="适应视图"
+          <Button type="button" size="icon-sm" variant="outline" className="p-0" aria-label="重置缩放" title="适应视图"
             onClick={() => { setZoom(1); selectAndCenter(null); }}>
             <Maximize className="size-4" />
           </Button>

@@ -233,7 +233,7 @@ html[data-layout="hub"] .panel__bd {
 html[data-layout="hub"] .panel__title {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--console-panel-title-icon-gap, 6px);
   font-size: var(--console-panel-title-size);
   font-weight: var(--console-panel-title-weight);
   letter-spacing: -0.015em;
@@ -2372,6 +2372,7 @@ html[data-layout="hub"][data-radius="round"] code:not(pre code):not(.pre-block c
 }
 
 .prefs-setting-card__bd {
+  container-type: inline-size;
   padding: 14px 18px 18px;
 }
 
@@ -2688,14 +2689,15 @@ html[data-surface="glass"] .prefs-scheme-card {
   align-items: start;
 }
 
-@media (max-width: 960px) {
+/* Adapt to available card content instead of viewport width (sidebar consumes space). */
+@container (max-width: 550px) {
   .prefs-appearance {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;
   }
 }
 
-@media (max-width: 560px) {
+@container (max-width: 480px) {
   .prefs-appearance__sliders {
     grid-template-columns: minmax(0, 1fr);
   }

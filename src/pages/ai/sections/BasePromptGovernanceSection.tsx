@@ -99,7 +99,7 @@ export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?
     <Card className="ai-persona-card">
       <CardHeader className="ai-persona-card__header">
         <div className="min-w-0 space-y-1">
-          <CardTitle className="flex items-center gap-2"><Globe2 className="size-4" aria-hidden="true" />基础提示词</CardTitle>
+          <CardTitle withIcon><Globe2 className="size-4" aria-hidden="true" />基础提示词</CardTitle>
           <CardDescription>设置默认角色和语气；未另行替换人设的对话会沿用它</CardDescription>
         </div>
         {data && <Badge variant="outline" size="compact" className="ai-persona-status" role="status">{active ? "自定义已启用" : "使用内置"}</Badge>}
