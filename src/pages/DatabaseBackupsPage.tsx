@@ -749,7 +749,7 @@ export default function DatabaseBackupsPage() {
                       </li>
                     ))}
                   </ul>
-                  {runs.length > 20 && <ConsolePagerBar {...runsPager} unit="项" />}
+                  {runsPager.showPager && <ConsolePagerBar {...runsPager} unit="项" />}
                 </div>
               )}
             </div>

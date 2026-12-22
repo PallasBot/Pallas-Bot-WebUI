@@ -186,7 +186,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                   })}
                 </div>
                 </StateBlock>
-                {prefs.length > 20 && <ConsolePagerBar {...prefsPager} />}
+                {prefsPager.showPager && <ConsolePagerBar {...prefsPager} />}
           </CardContent>
             </Card>
             <Card>
@@ -236,7 +236,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                     ) : null}
                   </div>
                 </StateBlock>
-                {midItems.length > 20 && <ConsolePagerBar {...midPager} />}
+                {midPager.showPager && <ConsolePagerBar {...midPager} />}
           </CardContent>
             </Card>
           </div>

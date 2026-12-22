@@ -575,7 +575,7 @@ function PeopleForScope() {
                 );
               })}
             </ul>
-            {filteredProfiles.length > PROFILE_PAGE_SIZE && <ConsolePagerBar {...pager} unit="位" />}
+            {pager.showPager && <ConsolePagerBar {...pager} unit="位" />}
           </StateBlock>
         </CardContent>
       </Card>

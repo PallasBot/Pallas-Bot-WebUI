@@ -318,7 +318,7 @@ export default function SharingGroupsPanel() {
                 );
               })}
             </div>
-            {groups.length > 20 && <ConsolePagerBar {...pager} unit="组" />}
+            {pager.showPager && <ConsolePagerBar {...pager} unit="组" />}
           </StateBlock>
         </CardContent>
       </Card>

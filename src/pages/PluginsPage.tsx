@@ -354,7 +354,7 @@ export default function PluginsPage() {
               ))}
             </div>
           )}
-          {filtered.length > 20 && <ConsolePagerBar {...pager} unit="个" />}
+          {pager.showPager && <ConsolePagerBar {...pager} unit="个" />}
         </section>
       </div>
       </div>

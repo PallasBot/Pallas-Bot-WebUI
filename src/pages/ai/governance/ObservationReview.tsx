@@ -77,7 +77,7 @@ export function ObservationReview({ bot, group }: { bot: number; group: number }
               bot_id: bot, group_id: group, id: row.id, version: row.version, action, content, target,
             })} />
         ))}
-        {visible.length > 20 && <ConsolePagerBar {...pager} />}
+        {pager.showPager && <ConsolePagerBar {...pager} />}
       </CardContent>
     </Card>
   );

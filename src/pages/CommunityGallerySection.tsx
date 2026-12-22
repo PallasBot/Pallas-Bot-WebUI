@@ -417,7 +417,7 @@ export default function CommunityGallerySection() {
               })}
             </ul>
           )}
-          {posts.length > 20 && <ConsolePagerBar {...pager} unit="篇" />}
+          {pager.showPager && <ConsolePagerBar {...pager} unit="篇" />}
         </CardContent>
       </Card>
       {confirmDialog}

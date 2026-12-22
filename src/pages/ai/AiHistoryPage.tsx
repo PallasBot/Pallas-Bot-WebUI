@@ -501,7 +501,7 @@ export default function AiHistoryPage() {
                 </div>
               ) : null}
               <SessionListRows filteredSessions={slicePage(filteredSessions, sessionsPager.page, sessionsPager.pageSize)} selectedKey={selectedKey} onSelect={selectSession} />
-              {filteredSessions.length > 20 && <div className="border-t px-3 py-3"><ConsolePagerBar {...sessionsPager} embedded
+              {sessionsPager.showPager && <div className="border-t px-3 py-3"><ConsolePagerBar {...sessionsPager} embedded
                 onPageChange={page => { sessionsPager.onPageChange(page); if (listScroll.current) listScroll.current.scrollTop = 0; }} /></div>}
             </StateBlock>
           </div>

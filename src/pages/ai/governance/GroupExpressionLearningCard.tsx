@@ -272,7 +272,7 @@ export default function GroupExpressionLearningCard() {
                   );
                 })}
               </div>
-              {groups.length > 12 && <ConsolePagerBar {...groupPager} unit="组" />}
+              {groupPager.showPager && <ConsolePagerBar {...groupPager} unit="组" />}
             </div>
             <div className="min-w-0">
               {selected ? (

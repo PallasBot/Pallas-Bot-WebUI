@@ -404,7 +404,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
               })}
             </ul>
           )}
-          {filtered.length > 20 && <div className="border-t px-4 py-3"><ConsolePagerBar {...pager} unit="项" embedded /></div>}
+          {pager.showPager && <div className="border-t px-4 py-3"><ConsolePagerBar {...pager} unit="项" embedded /></div>}
         </section>
         {footer}
       </div>

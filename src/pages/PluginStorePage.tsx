@@ -1731,7 +1731,7 @@ export default function PluginStorePage() {
         </div>
       )}
 
-      {resultCount > 24 && <ConsolePagerBar {...pager} unit="个" />}
+      {pager.showPager && <ConsolePagerBar {...pager} unit="个" />}
 
       </div>
       <Dialog

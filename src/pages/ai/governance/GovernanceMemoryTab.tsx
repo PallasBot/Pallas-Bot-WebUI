@@ -1310,7 +1310,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="text-sm text-muted-foreground">{categoryKeyword ? "没有匹配的分类" : "暂无分类信息"}</p>
                   ) : null}
                 </div>
-                {filteredCategories.length > 20 && <ConsolePagerBar {...categoryPager} unit="个" />}
+                {categoryPager.showPager && <ConsolePagerBar {...categoryPager} unit="个" />}
               </StateBlock>
             </CardContent>
           </Card>
@@ -1389,7 +1389,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除记忆条目</p>
                       ) : null}
                     </div>
-                      {trashedEpisodes.length > 20 && <ConsolePagerBar {...episodeTrashPager} />}
+                      {episodeTrashPager.showPager && <ConsolePagerBar {...episodeTrashPager} />}
                     </>
                     )}
                   </div>
@@ -1448,7 +1448,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除实体</p>
                       ) : null}
                     </div>
-                      {trashedEntities.length > 20 && <ConsolePagerBar {...entityTrashPager} />}
+                      {entityTrashPager.showPager && <ConsolePagerBar {...entityTrashPager} />}
                   </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
@@ -1483,7 +1483,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无失效关系</p>
                       ) : null}
                     </div>
-                      {trashedEdges.length > 20 && <ConsolePagerBar {...edgeTrashPager} />}
+                      {edgeTrashPager.showPager && <ConsolePagerBar {...edgeTrashPager} />}
                   </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
@@ -1536,7 +1536,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除分类</p>
                       ) : null}
                     </div>
-                      {trashedCategories.length > 20 && <ConsolePagerBar {...categoryTrashPager} />}
+                      {categoryTrashPager.showPager && <ConsolePagerBar {...categoryTrashPager} />}
                   </div>
                   </>
                   )}
@@ -1644,7 +1644,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="text-sm text-muted-foreground">还没有记忆范围记录</p>
                   ) : null}
                 </div>
-                {scopes.length > 20 && <ConsolePagerBar {...scopePager} unit="项" />}
+                {scopePager.showPager && <ConsolePagerBar {...scopePager} unit="项" />}
               </StateBlock>
             </CardContent> : null}
             </div>

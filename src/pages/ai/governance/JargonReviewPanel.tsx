@@ -418,7 +418,7 @@ export default function JargonReviewPanel() {
                 </article>
               ))}
             </div>
-            {entries.length > 20 && <ConsolePagerBar {...pager} />}
+            {pager.showPager && <ConsolePagerBar {...pager} />}
           </StateBlock>
         </CardContent>
       </Card>
