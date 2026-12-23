@@ -30,7 +30,7 @@ const config = (enabled: boolean) => ({
 fetchConfig.mockResolvedValue({ fields: [] });
 
 function openPage(tab = "overview") {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10000 } } });
   render(<QueryClientProvider client={client}>
     <MemoryRouter initialEntries={[`/repeater?tab=${tab}`]}><RepeaterPage /></MemoryRouter>
   </QueryClientProvider>);
@@ -224,25 +224,45 @@ it("页头和主标签不进入正文滚动区，查询入口明确是按消息 
   expect(body?.contains(screen.getByText("repeater 表单"))).toBe(true);
 });
 
-it("概览直接保存同一个正文开关，不写其他配置，关闭后清掉已打开的正文", async () => {
-  fetchConfig.mockResolvedValue(config(false));
-  saveConfig.mockImplementation(async (_, values) => config(values.diagnostic_message_preview));
-  get.mockImplementation(async (path) => path === "/repeater-metrics" ? {
-    counters: {}, timings: {}, lanes: {},
-    recent: [{ bot_id: 111, group_id: 222, message_id: -33, at: 100, outcome: "sent", total_ms: 25, steps: [] }],
-  } : { stages: {}, message_preview: { source: "仅详情正文", delivered: [], more: false, remaining_ms: 10000 } });
+it("开启和关闭正文无需手动刷新，保留已展开记录并重新查询对应权限", async () => {
+  let enabled = false;
+  fetchConfig.mockImplementation(async () => config(enabled));
+  saveConfig.mockImplementation(async (_, values) => {
+    enabled = values.diagnostic_message_preview;
+    return config(enabled);
+  });
+  get.mockImplementation(async (path, request) => {
+    const include = enabled && request?.params?.include_content;
+    return path === "/repeater-metrics" ? {
+      counters: {}, timings: {}, lanes: {},
+      recent: [{ bot_id: 111, group_id: 222, message_id: -33, at: 100, outcome: "sent", total_ms: 25, steps: [],
+        trigger_preview: include ? { text: "触发消息标题", remaining_ms: 60000 } : null }],
+    } : { stages: {}, preview_enabled: enabled,
+      message_preview: include ? { source: "仅详情正文", delivered: ["实际回复"], more: false, remaining_ms: 60000 } : null };
+  });
   openPage();
   const toggle = await screen.findByRole("checkbox", { name: "显示消息正文" }) as HTMLInputElement;
   expect(toggle.checked).toBe(false);
+  await userEvent.click(await screen.findByRole("button", { name: /消息 ID -33/ }));
+  await waitFor(() => expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: expect.objectContaining({ include_content: false }) })));
+  expect(screen.queryByText("仅详情正文")).toBeNull();
   await userEvent.click(toggle);
   await waitFor(() => expect(toggle.checked).toBe(true));
-  expect(saveConfig).toHaveBeenNthCalledWith(1, "repeater", { diagnostic_message_preview: true });
-  await userEvent.click(await screen.findByRole("button", { name: /消息 ID -33/ }));
+  expect(await screen.findByText("触发消息标题")).toBeTruthy();
   expect(await screen.findByText("仅详情正文")).toBeTruthy();
+  expect(screen.getByText("实际回复")).toBeTruthy();
+  expect(screen.getByRole("button", { name: /消息 ID -33/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(get).toHaveBeenCalledWith("/repeater-metrics", expect.objectContaining({ params: { include_content: true } }));
+  expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: expect.objectContaining({ include_content: true }) }));
+  expect(saveConfig).toHaveBeenNthCalledWith(1, "repeater", { diagnostic_message_preview: true });
+  await waitFor(() => expect(toggle.disabled).toBe(false));
   await userEvent.click(toggle);
   await waitFor(() => expect(screen.queryByText("仅详情正文")).toBeNull());
-  expect(toggle.checked).toBe(false);
+  await waitFor(() => expect(toggle.checked).toBe(false));
+  expect(screen.queryByText("触发消息标题")).toBeNull();
+  expect(screen.queryByText("实际回复")).toBeNull();
   expect(saveConfig).toHaveBeenNthCalledWith(2, "repeater", { diagnostic_message_preview: false });
+  expect(screen.getByRole("button", { name: /消息 ID -33/ }).getAttribute("aria-expanded")).toBe("true");
 });
 
 it("旧 Bot 没有正文开关时不假装可用，保存失败时保留服务端状态", async () => {

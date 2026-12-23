@@ -173,7 +173,7 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
       </Select>
-      <p className="basis-full text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条</p>
+      <p className="basis-full text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条{previewEnabled && " · 正文仅记录开启后的新消息"}</p>
     </div>
     {!rows.length ? <div className="flex flex-wrap items-center gap-2 border-t border-[var(--surface-divider)] pt-3 text-sm text-muted-foreground">
       {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
@@ -380,25 +380,27 @@ function MessagePreview({ data, outcome }: { data: NonNullable<TraceData["messag
   </section>;
 }
 
-const traceKey = (fields: TraceFields) => [...REPEATER_TRACE_QUERY_KEY, fields.bot_id, fields.group_id, fields.message_id] as const;
+const traceKey = (fields: TraceFields, includeContent: boolean) => [...REPEATER_TRACE_QUERY_KEY, fields.bot_id, fields.group_id, fields.message_id, includeContent] as const;
 
 function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow }) {
   const queryClient = useQueryClient();
   const { bot_id, group_id, message_id } = fields;
   const { enabled: previewEnabled } = useRepeaterPreviewSetting();
+  const includeContent = previewEnabled !== false;
   const query = useQuery({
-    queryKey: traceKey(fields),
+    queryKey: traceKey(fields, includeContent),
     queryFn: async ({ signal }) => {
       const start = performance.now();
       const data = await consoleOpenapiGet<TraceRequest>("/repeater-metrics/trace", {
-        params: { bot_id, group_id, message_id, include_content: previewEnabled !== false },
+        params: { bot_id, group_id, message_id, include_content: includeContent },
         signal,
       });
       if (!data.message_preview) return data;
       const remaining_ms = Math.floor(data.message_preview.remaining_ms - (performance.now() - start));
       return { ...data, message_preview: remaining_ms > 0 ? { ...data.message_preview, remaining_ms } : null };
     },
-    retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    placeholderData: previous => previous ? { ...previous, message_preview: null } : undefined,
+    staleTime: 0, retry: false, gcTime: 0, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
   const outcome = row?.outcome;
   const previousOutcome = useRef(outcome);
@@ -412,16 +414,16 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
   useEffect(() => {
     if (!preview) return;
     const timeout = window.setTimeout(() => {
-      queryClient.setQueryData<TraceData>(traceKey({ bot_id, group_id, message_id }), current =>
+      queryClient.setQueryData<TraceData>(traceKey({ bot_id, group_id, message_id }, includeContent), current =>
         current?.message_preview === preview ? { ...current, message_preview: null } : current);
     }, Math.max(0, updatedAt + preview.remaining_ms - Date.now()));
     return () => window.clearTimeout(timeout);
-  }, [queryClient, bot_id, group_id, message_id, preview, updatedAt]);
+  }, [queryClient, bot_id, group_id, message_id, includeContent, preview, updatedAt]);
 
   const timeline = row ?? query.data?.timeline;
   const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
   return <div className="min-w-0 space-y-3 text-sm">
-    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} /> : timeline && query.data?.preview_enabled === true &&
+    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} /> : includeContent && timeline && !query.isPlaceholderData && query.data?.preview_enabled === true &&
       <p className="text-xs text-muted-foreground">这条记录没有可展示的正文，可能已过期或未通过消息审查</p>}
     {timeline && <Timeline row={timeline} />}
     {query.isLoading && <ConsoleBlockSkeleton lines={timeline ? 1 : 3} label={timeline ? "补充环节结果" : "查询处理记录"} />}
@@ -549,7 +551,9 @@ export default function RepeaterPage() {
           ? { ...preview, expiresAt: received + remaining - elapsed } : null };
       }) };
     },
-    enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
+    // Retain non-sensitive rows and expanded state while the new privacy-scoped query loads.
+    placeholderData: previous => previous ? { ...previous, recent: previous.recent.map(row => ({ ...row, trigger_preview: null })) } : undefined,
+    staleTime: 0, enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
   });
   const recent = query.data?.recent ?? [];
   const nextExpiry = Math.min(...recent.map(row => row.trigger_preview?.expiresAt ?? 0).filter(value => value > Date.now()));

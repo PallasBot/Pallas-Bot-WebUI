@@ -41,7 +41,12 @@ export default function RepeaterPreviewControl() {
     mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [fieldName]: enabled }),
     onMutate: async enabled => { if (!enabled) await clearPreviews(); },
     onSuccess: async (response, enabled) => {
-      await client.cancelQueries({ queryKey: configKey });
+      // Cancel stale in-flight reads before changing the privacy-scoped query keys.
+      await Promise.all([
+        client.cancelQueries({ queryKey: configKey }),
+        client.cancelQueries({ queryKey: REPEATER_METRICS_QUERY_KEY }),
+        client.cancelQueries({ queryKey: REPEATER_TRACE_QUERY_KEY }),
+      ]);
       client.setQueryData(configKey, response);
       if (!enabled) await clearPreviews();
       await client.invalidateQueries({ queryKey: ["plugin-config-raw", "repeater"] });
@@ -52,9 +57,11 @@ export default function RepeaterPreviewControl() {
       // A partial save can fail after persisting the field. Read the actual setting.
       await client.invalidateQueries({ queryKey: configKey });
     },
-    onSettled: async (_response, _error, enabled) => {
-      void client.invalidateQueries({ queryKey: REPEATER_METRICS_QUERY_KEY });
-      if (enabled) void client.invalidateQueries({ queryKey: REPEATER_TRACE_QUERY_KEY });
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: REPEATER_METRICS_QUERY_KEY }),
+        client.invalidateQueries({ queryKey: REPEATER_TRACE_QUERY_KEY }),
+      ]);
     },
   });
   const status = save.data && configApplicationMessage(save.data, "正文设置已保存");
