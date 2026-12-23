@@ -10,7 +10,7 @@ await stat(path.join(dist, "index.html"));
 const origin = "http://pallas-ui.test";
 const now = Math.floor(Date.now() / 1000);
 const today = new Date().toISOString().slice(0, 10);
-const health = { ok: true, nonebot2: "2.5.0", pallas_bot: "4.7.1", console: { version: "fixture" } };
+const health = { ok: true, nonebot2: "2.5.0", pallas_bot: "v4.7.1-2-ge1144a9", console: { version: "fixture" } };
 const bots = [{ connection_key: "mock:bot", self_id: "10001", adapter: "OneBot V11", nickname: "模拟测试账号", online: true }];
 const instances = {
   nonebot_bots: bots,
@@ -43,7 +43,12 @@ const fixtures = {
   "/log-errors": { log_error_log: [{ rpc: false, at: now, plugin: "task/media", exc_type: "TaskError", message: "媒体任务失败 [任务 fixture-failed-draw]", traceback: "任务 ID：[fixture-failed-draw]" }] },
   "/message-stats": { total_sent: 20, total_received: 100, bots: [] },
   "/plugin-run-stats": { bots: [] },
-  "/update/check-all": { checked_at: now, webui: {}, bot: {} },
+  "/update/check-all": {
+    checked_at: now,
+    webui: { current_tag: "dev-c1324ad", latest_tag: "v1.1.2", has_update: false },
+    bot: { deployment_mode: "dev_clone", update_track: "branch", current_branch: "dev", update_branch: "dev",
+      current_commit: "e1144a9", latest_commit: "e1144a9", has_update: false },
+  },
 };
 const fallback = { bots: [], items: [], tasks: [], rows: [], entries: [], groups: [], plugins: [], count: 0, total: 0, config: {}, fields: [], summary: {}, series: [], logs: [], enabled: false, initialized: true, accounts: [], requires_setup: false };
 const mime = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon" };
@@ -156,6 +161,36 @@ try {
           assert.ok(!await mobileBar.isVisible(), label + " tab bar should not cover tablet/short/desktop layouts");
         }
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
+      }
+      // Version cards must retain equal columns and centered labels/values,
+      // including the truncated version button on a narrow screen.
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(origin + "/pallas/update", { waitUntil: "domcontentloaded" });
+        const pair = page.locator("#console-update-webui .update-page__release-summary");
+        const triple = page.locator("#console-update-bot .update-page__release-summary--triple");
+        await pair.getByText("dev-c1324ad").waitFor();
+        const version = triple.getByRole("button", { name: "查看完整Bot 启动版本" });
+        await version.waitFor();
+        for (const [card, count] of [[pair, 2], [triple, 3]]) {
+          const cells = await card.evaluate(el => [...el.children].map(cell => {
+            const rect = cell.getBoundingClientRect();
+            return {
+              width: rect.width, top: rect.top,
+              alignments: [...cell.querySelectorAll("dt, dd, button")].map(node => getComputedStyle(node).textAlign),
+            };
+          }));
+          assert.equal(cells.length, count);
+          assert.ok(cells.every(cell => Math.abs(cell.width - cells[0].width) <= 1 &&
+            Math.abs(cell.top - cells[0].top) <= 1 && cell.alignments.every(align => align === "center")),
+          `version summary alignment at ${width}px: ${JSON.stringify(cells)}`);
+        }
+        await version.click();
+        const fullVersion = page.getByRole("dialog", { name: "Bot 启动版本" });
+        await fullVersion.getByText(health.pallas_bot).waitFor();
+        await page.keyboard.press("Escape");
+        await fullVersion.waitFor({ state: "hidden" });
+        console.log(`update ${theme}/${surfaceStyle} ${width}px: centered versions, equal columns, full version accessible`);
       }
       // Verify the actual list and detail entry points in both the compact and desktop workspaces.
       if (theme === "light") {
