@@ -1,5 +1,6 @@
 import { Children, isValidElement, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import SearchInput from "@/components/SearchInput";
 
 /** 全站工具条壳：共用紧凑内边距；所有同行控件共享外框高度。
  * 行距 / 簇距见 console-hub.css `--chrome-tools-row-gap` / `--chrome-tools-cluster-gap`。
@@ -41,7 +42,7 @@ function containsSearchInput(node: ReactNode): boolean {
   Children.forEach(node, (child) => {
     if (found || !isValidElement(child)) return;
     const props = child.props as { type?: unknown; children?: ReactNode };
-    if (props.type === "search") {
+    if (child.type === SearchInput || props.type === "search") {
       found = true;
       return;
     }

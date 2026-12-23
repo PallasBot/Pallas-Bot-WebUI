@@ -10,7 +10,6 @@ import {
   Eraser,
   MessageSquare,
   Save,
-  Search,
   Syringe,
   Trash2,
   Wrench,
@@ -58,6 +57,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -463,17 +463,13 @@ export default function AiHistoryPage() {
                   </button>
                 ))}
               </div>
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                type="search"
-                aria-label="筛选会话"
-                value={listQuery}
-                onChange={async (e) => { const value = e.target.value; if (selected && dirty) { if (!(await allowDiscard())) return; clearSelection(false); } setListQuery(value); }}
-                placeholder={botAccount === null ? "搜索 QQ、群号或内容" : "搜索 QQ、群名、群号或内容"}
-                className="pl-8 text-sm"
-              />
-            </div>
+            <SearchInput
+              aria-label="筛选会话"
+              value={listQuery}
+              onValueChange={async (value) => { if (selected && dirty) { if (!(await allowDiscard())) return; clearSelection(false); } setListQuery(value); }}
+              placeholder={botAccount === null ? "搜索 QQ、群号或内容" : "搜索 QQ、群名、群号或内容"}
+              inputClassName="pl-8 text-sm"
+            />
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 pb-1">
               <h2 className="text-xs font-medium text-muted-foreground">会话列表</h2>
               <span className="text-xs tabular-nums text-muted-foreground">

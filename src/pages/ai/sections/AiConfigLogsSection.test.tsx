@@ -106,7 +106,7 @@ it("filters by header and literal keyword, highlights safely and copies exactly 
   ] });
   const view = renderPage();
   await screen.findByText(expected, exactLogText);
-  const search = screen.getByRole("textbox", { name: "搜索日志" });
+  const search = screen.getByRole("searchbox", { name: "搜索日志" });
   fireEvent.change(search, { target: { value: "[id.a+1]" } });
   await select("日志级别", "仅错误");
   expect(within(screen.getByLabelText("日志正文")).queryAllByText(/error \[ID/i)).toHaveLength(0);

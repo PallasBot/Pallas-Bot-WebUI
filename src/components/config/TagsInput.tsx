@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Check, Copy, GripVertical, Plus, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import "@/styles/tags-input.css";
@@ -464,17 +465,17 @@ const TagsInput = forwardRef<TagsInputHandle, TagsInputProps>(function TagsInput
           onTouchMove={(e) => e.stopPropagation()}
         >
           <div className="tags-input__popover-search">
-            <Input
+            <SearchInput
               ref={popoverInputRef}
-              className="tags-input__popover-input"
+              inputClassName="tags-input__popover-input"
+              aria-label={canAddFromSearch ? "搜索或添加标签" : "搜索已添加标签"}
               name={name ? `${name}-search` : undefined}
-              type="text"
               inputMode={inputMode}
               autoComplete="off"
               value={searchQuery}
               placeholder={canAddFromSearch ? "回车添加" : "搜索已添加…"}
               disabled={disabled}
-              onChange={(e) => setSearchDraft(e.target.value)}
+              onValueChange={setSearchDraft}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && canAddFromSearch) {
                   e.preventDefault();

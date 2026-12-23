@@ -1,40 +1,54 @@
+import { Ellipsis } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
-import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
-import { aiWorkspaceLink, isAiWorkspace } from "@/config/aiWorkspaceNav";
-import { MAIN_NAV_ITEMS, isLogErrorsPath, isNavActive } from "@/config/mainNav";
-import type { MainNavItem } from "@/config/mainNav";
+import type { MouseEvent } from "react";
+import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
+import { activeAiWorkspaceItem, AI_WORKSPACE_ITEMS, isAiWorkspace } from "@/config/aiWorkspaceNav";
+import { MAIN_NAV_ITEMS, isNavActive } from "@/config/mainNav";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 
 type NavNotices = Partial<Record<string, string | null | undefined>>;
 
 interface MobileTabBarProps {
   navNotices?: NavNotices;
+  menuOpen: boolean;
+  onOpenMore: (event: MouseEvent<HTMLButtonElement>) => void;
 }
 
-const PRIMARY_TOS = ["/", "/logs", "/plugins", AI_OBSERVATION_DEFAULT_PATH] as const;
+const PRIMARY_SHORTCUTS = [
+  { to: "/", label: "仪表盘" },
+  { to: "/repeater", label: "复读" },
+  { to: "/ai/tasks", label: "任务" },
+  { to: "/logs", label: "日志" },
+] as const;
 
-function tabItem(to: string): MainNavItem {
-  return MAIN_NAV_ITEMS.find((item) => item.to === to) ?? MAIN_NAV_ITEMS[0];
-}
+const PRIMARY_TABS = PRIMARY_SHORTCUTS.flatMap(({ to, label }) => {
+  const item = [...MAIN_NAV_ITEMS, ...AI_WORKSPACE_ITEMS].find((entry) => entry.to === to);
+  return item ? [{ ...item, label }] : [];
+});
 
-const PRIMARY_TABS = PRIMARY_TOS.map((to) => tabItem(to));
-
-export default function MobileTabBar({ navNotices = {} }: MobileTabBarProps) {
+export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: MobileTabBarProps) {
   const { pathname, search } = useLocation();
+  const workspaceLink = useAiWorkspaceLink();
+  const currentAi = activeAiWorkspaceItem(pathname, search);
+  const isActive = (to: string) => isAiWorkspace(to) ? currentAi?.to === to : isNavActive(pathname, to);
+  const moreActive = !PRIMARY_TABS.some((item) => isActive(item.to));
+  const moreHasNotice = Object.entries(navNotices).some(
+    ([to, notice]) => Boolean(notice) && !PRIMARY_SHORTCUTS.some((item) => item.to === to),
+  );
 
   return (
     <nav className="shell-mobile-tabbar" aria-label="底部导航">
       {PRIMARY_TABS.map((item) => {
-        const ai = item.to === AI_OBSERVATION_DEFAULT_PATH;
-        const active = ai ? isAiWorkspace(pathname) : isNavActive(pathname, item.to);
+        const active = isActive(item.to);
         const notice = navNotices[item.to];
         const Icon = item.icon;
+        const to = isAiWorkspace(item.to) ? workspaceLink(item.to) : item.to;
         return (
           <Link
             key={item.to}
-            to={ai ? aiWorkspaceLink(item.to, pathname, search) : item.to}
+            to={to}
             className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
-            aria-current={active ? ((ai && pathname !== item.to) || isLogErrorsPath(pathname) ? "location" : "page") : undefined}
+            aria-current={active ? (pathname === item.to ? "page" : "location") : undefined}
             onMouseEnter={() => prefetchRouteChunk(item.to)}
             onFocus={() => prefetchRouteChunk(item.to)}
             onTouchStart={() => prefetchRouteChunk(item.to)}
@@ -48,6 +62,21 @@ export default function MobileTabBar({ navNotices = {} }: MobileTabBarProps) {
           </Link>
         );
       })}
+      <button
+        type="button"
+        className={`shell-mobile-tabbar__item${moreActive ? " is-active" : ""}`}
+        aria-current={moreActive ? "location" : undefined}
+        aria-haspopup="dialog"
+        aria-expanded={menuOpen}
+        onClick={onOpenMore}
+        title={moreHasNotice ? "更多（有未读提醒）" : "更多"}
+      >
+        <span className="shell-mobile-tabbar__ico">
+          <Ellipsis width={20} height={20} strokeWidth={1.9} aria-hidden />
+          {moreHasNotice ? <span className="shell-mobile-tabbar__dot" aria-hidden /> : null}
+        </span>
+        <span className="shell-mobile-tabbar__label">更多</span>
+      </button>
     </nav>
   );
 }

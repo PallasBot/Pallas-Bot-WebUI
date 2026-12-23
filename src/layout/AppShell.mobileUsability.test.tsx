@@ -78,6 +78,7 @@ function renderShell(path = "/plugins") {
         { path: "instances", element: <h1>Instances route</h1> },
         { path: "database", element: <h1>Database route</h1> },
         { path: "logs", element: <h1>Logs route</h1> },
+        { path: "repeater", element: <h1>Repeater route</h1> },
         { path: "log-errors", element: <h1>Log errors route</h1> },
         { index: true, element: <h1>Dashboard route</h1> },
         { path: "ai/:section", element: <h1>AI observation route</h1> },
@@ -388,15 +389,74 @@ it("offers a visible desktop quick-navigation entry", async () => {
   expect(await screen.findByRole("combobox", { name: "搜索页面" })).not.toBeNull();
 });
 
-it("shows the mobile bottom tab bar without duplicating the drawer entry", () => {
+it("offers four direct mobile shortcuts and More for other pages", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell();
+  const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
+  expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["仪表盘", "复读", "任务", "日志"]);
+  const more = nav.getByRole("button", { name: "更多" });
+  expect(more.getAttribute("aria-current")).toBe("location");
+  expect(nav.queryByRole("link", { name: "插件列表" })).toBeNull();
+  expect(nav.queryByRole("link", { name: "AI 观测" })).toBeNull();
+
+  for (const [label, path] of [["复读", "/repeater"], ["任务", "/ai/tasks"], ["日志", "/logs"], ["仪表盘", "/"]]) {
+    const link = nav.getByRole("link", { name: label });
+    await user.click(link);
+    await waitFor(() => expect(router.state.location.pathname).toBe(path));
+    expect(link.getAttribute("aria-current")).toBe("page");
+    expect(more.getAttribute("aria-current")).toBeNull();
+  }
+});
+
+it("opens the same navigation drawer from More and restores keyboard focus to More", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  renderShell("/ai/learning");
+  const more = within(screen.getByRole("navigation", { name: "底部导航" })).getByRole("button", { name: "更多" });
+  expect(more.getAttribute("aria-current")).toBe("location");
+  more.focus();
+  await user.keyboard("{Enter}");
+  const drawer = await screen.findByRole("dialog", { name: "主导航" });
+  expect(more.getAttribute("aria-expanded")).toBe("true");
+  expect(within(drawer).getByRole("link", { name: "插件列表" })).toBeTruthy();
+  expect(within(drawer).getByRole("link", { name: "AI 工作区" })).toBeTruthy();
+  expect(within(drawer).getByRole("link", { name: "回复诊断" })).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(more));
+  expect(more.getAttribute("aria-expanded")).toBe("false");
+
+  await user.click(more);
+  const reopened = await screen.findByRole("dialog", { name: "主导航" });
+  await user.click(within(reopened).getByRole("link", { name: "插件列表" }));
+  await screen.findByRole("heading", { name: "Plugins route" });
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
+  await user.click(more);
+  const regular = within(await screen.findByRole("dialog", { name: "主导航" }));
+  expect(regular.getAllByRole("link", { name: "插件列表" })).toHaveLength(1);
+  await user.click(regular.getByRole("link", { name: "AI 工作区" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
+  expect(more.getAttribute("aria-current")).toBe("location");
+});
+
+it("returns from quick navigation to More when the drawer was opened by More", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell();
-  const nav = screen.getByRole("navigation", { name: "底部导航" });
-  expect(within(nav).getByRole("link", { name: "仪表盘" })).toBeTruthy();
-  expect(within(nav).getByRole("link", { name: "运行日志" })).toBeTruthy();
-  expect(within(nav).getByRole("link", { name: "插件列表" })).toBeTruthy();
-  expect(within(nav).getByRole("link", { name: "AI 观测" })).toBeTruthy();
-  expect(within(nav).queryByRole("button", { name: "更多" })).toBeNull();
-  expect(within(nav).queryByRole("link", { name: "更多" })).toBeNull();
+  const more = within(screen.getByRole("navigation", { name: "底部导航" })).getByRole("button", { name: "更多" });
+  await user.click(more);
+  const menu = await screen.findByRole("dialog", { name: "主导航" });
+  await user.click(within(menu).getByRole("button", { name: "打开快速导航" }));
+  await screen.findByRole("combobox", { name: "搜索页面" });
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(document.activeElement).toBe(more));
+});
+
+it("keeps the current AI scope on the Tasks shortcut", async () => {
+  const user = userEvent.setup();
+  const { router } = renderShell("/ai/learning?bot=10001&group=20002&scene=group_chat");
+  const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
+  await user.click(nav.getByRole("link", { name: "任务" }));
+  expect(router.state.location.pathname).toBe("/ai/tasks");
+  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  expect(nav.getByRole("link", { name: "任务" }).getAttribute("aria-current")).toBe("page");
 });
 
 it("hides the mobile bottom tab bar on desktop width", async () => {
@@ -578,7 +638,7 @@ it("keeps the logs area selected on a direct error archive link without a duplic
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell("/log-errors");
   const bottom = screen.getByRole("navigation", { name: "底部导航" });
-  expect(within(bottom).getByRole("link", { name: "运行日志" }).getAttribute("aria-current")).toBe("location");
+  expect(within(bottom).getByRole("link", { name: "日志" }).getAttribute("aria-current")).toBe("location");
   expect(document.title).toBe("日志报错 · 控制台");
 
   await user.click(screen.getByRole("button", { name: "打开菜单" }));

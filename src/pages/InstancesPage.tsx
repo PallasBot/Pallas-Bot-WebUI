@@ -28,11 +28,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { ChevronDown, Search, Database, Cable, Settings2, RefreshCw } from "lucide-react";
+import { ChevronDown, Database, Cable, Settings2, RefreshCw } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
 
@@ -352,22 +352,15 @@ export default function InstancesPage() {
       {q.isLoading && !data ? (
         <>
           <ChromeTools wrapOnNarrow>
-            <div className="relative min-w-[8rem] flex-1">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <Input
-                type="search"
-                className={CHROME_SEARCH_INPUT}
-                placeholder="账号、昵称、管理员、插件"
-                aria-label="搜索账号"
-                autoComplete="off"
-                disabled
-                value=""
-              />
-            </div>
+            <SearchInput
+              className="min-w-[8rem] flex-1"
+              inputClassName={CHROME_SEARCH_INPUT}
+              placeholder="账号、昵称、管理员、插件"
+              aria-label="搜索账号"
+              disabled
+              value=""
+              onValueChange={() => {}}
+            />
             <ChromeStatusFilter
               value={dbBotStatusFilter}
               onValueChange={setDbBotStatusFilter}
@@ -397,25 +390,17 @@ export default function InstancesPage() {
       ) : data ? (
         <>
           <ChromeTools wrapOnNarrow>
-            <div className="relative min-w-[8rem] flex-1">
-              <Search
-                className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-                strokeWidth={1.75}
-                aria-hidden
-              />
-              <Input
-                type="search"
-                className={CHROME_SEARCH_INPUT}
-                placeholder="账号、昵称、管理员、插件"
-                aria-label="搜索账号"
-                autoComplete="off"
-                value={dbBotSearchQ}
-                onChange={(e) => {
-                  setDbBotSearchQ(e.target.value);
-                  setInstDbPage(1);
-                }}
-              />
-            </div>
+            <SearchInput
+              className="min-w-[8rem] flex-1"
+              inputClassName={CHROME_SEARCH_INPUT}
+              placeholder="账号、昵称、管理员、插件"
+              aria-label="搜索账号"
+              value={dbBotSearchQ}
+              onValueChange={(value) => {
+                setDbBotSearchQ(value);
+                setInstDbPage(1);
+              }}
+            />
             <ChromeStatusFilter
               value={dbBotStatusFilter}
               onValueChange={(v) => {

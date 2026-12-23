@@ -5,7 +5,7 @@ import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Cpu, FolderOpen, Globe, Puzzle, Search, Tags, Users } from "lucide-react";
+import { Boxes, Cpu, FolderOpen, Globe, Puzzle, Tags, Users } from "lucide-react";
 import {
   fetchCommunityPluginStore,
   fetchOfficialExtensions,
@@ -27,7 +27,7 @@ import PluginUninstallDialog from "@/components/PluginUninstallDialog";
 import PageMasthead from "@/components/PageMasthead";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import {
   Select,
   SelectContent,
@@ -245,22 +245,14 @@ export default function PluginsPage() {
         />
 
         <ChromeTools wrapOnNarrow>
-          <div className="relative min-w-[8rem] flex-1">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-            <Input
-              type="search"
-              className={CHROME_SEARCH_INPUT}
-              placeholder="搜索插件名、模块或说明"
-              aria-label="搜索插件"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => updateFilter("q", e.target.value)}
-            />
-          </div>
+          <SearchInput
+            className="min-w-[8rem] flex-1"
+            inputClassName={CHROME_SEARCH_INPUT}
+            placeholder="搜索插件名、模块或说明"
+            aria-label="搜索插件"
+            value={q}
+            onValueChange={(value) => updateFilter("q", value)}
+          />
           <ChromeField label="分类" icon={Tags}>
             <Select
               value={activeCategory}

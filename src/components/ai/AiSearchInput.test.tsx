@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
+import SearchInput from "@/components/SearchInput";
 import AiSearchInput from "./AiSearchInput";
 
 afterEach(cleanup);
@@ -28,4 +29,32 @@ it("clears the query with the shared clear button and returns focus to the searc
   expect(input.value).toBe("");
   expect(document.activeElement).toBe(input);
   expect(screen.queryByRole("button", { name: "清除搜索" })).toBeNull();
+});
+
+it("does not submit a surrounding form when clearing with keyboard or pointer", async () => {
+  const user = userEvent.setup();
+  const submit = vi.fn();
+  function SearchForm() {
+    const [value, setValue] = useState("task-123");
+    return (
+      <form onSubmit={(event) => { event.preventDefault(); submit(); }}>
+        <SearchInput value={value} onValueChange={setValue} aria-label="搜索任务" />
+        <button type="submit">查询</button>
+      </form>
+    );
+  }
+  render(<SearchForm />);
+  const input = screen.getByRole("searchbox", { name: "搜索任务" }) as HTMLInputElement;
+  await user.click(input);
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "清除搜索" }));
+  await user.keyboard("{Enter}");
+  expect(input.value).toBe("");
+  expect(document.activeElement).toBe(input);
+  expect(submit).not.toHaveBeenCalled();
+
+  await user.type(input, "again");
+  await user.click(screen.getByRole("button", { name: "清除搜索" }));
+  expect(input.value).toBe("");
+  expect(submit).not.toHaveBeenCalled();
 });

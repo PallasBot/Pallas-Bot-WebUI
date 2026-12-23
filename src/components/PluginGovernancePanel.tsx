@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Power, Search, Terminal, Users } from "lucide-react";
+import { Power, Terminal, Users } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginGovernance,
@@ -21,6 +21,7 @@ import {
 } from "@/components/config/pluginGovernancePatch";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -351,11 +352,8 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
             {commandIds.size > 0 ? (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="relative w-full min-[561px]:max-w-xs">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-                    <Input className="pl-9" type="search" aria-label="搜索命令" placeholder="搜索命令、触发方式或 ID"
-                      value={search} onChange={(event) => setSearch(event.target.value)} />
-                  </div>
+                  <SearchInput className="w-full min-[561px]:max-w-xs" aria-label="搜索命令" placeholder="搜索命令、触发方式或 ID"
+                    value={search} onValueChange={setSearch} />
                   <span className="text-xs text-muted-foreground">冷却留空恢复默认值</span>
                 </div>
                 {rows.length ? (

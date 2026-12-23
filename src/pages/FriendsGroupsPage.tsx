@@ -32,8 +32,8 @@ import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
 import UserSocialConfigModal from "@/components/social/UserSocialConfigModal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Bot, Check, ClipboardCheck, Search, UserPlus, Users, X } from "lucide-react";
+import SearchInput from "@/components/SearchInput";
+import { Bot, Check, ClipboardCheck, UserPlus, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
@@ -565,24 +565,16 @@ export default function FriendsGroupsPage() {
       />
 
       <ChromeTools wrapOnNarrow>
-        <div className="relative min-w-[8rem] flex-1 basis-[8rem]">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <Input
-            type="search"
-            className={CHROME_SEARCH_INPUT}
-            placeholder={section === "friends" ? "搜索 QQ、昵称或备注" : "搜索群号、群名或成员数"}
-            title={listSearch.title}
-            aria-label={listSearch.placeholder}
-            autoComplete="off"
-            value={listSearch.value}
-            disabled={Boolean(selfIdStr.trim()) && fgListsSkeleton}
-            onChange={(e) => listSearch.onChange(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          className="min-w-[8rem] flex-1 basis-[8rem]"
+          inputClassName={CHROME_SEARCH_INPUT}
+          placeholder={section === "friends" ? "搜索 QQ、昵称或备注" : "搜索群号、群名或成员数"}
+          title={listSearch.title}
+          aria-label={listSearch.placeholder}
+          value={listSearch.value}
+          disabled={Boolean(selfIdStr.trim()) && fgListsSkeleton}
+          onValueChange={listSearch.onChange}
+        />
 
         <ChromeField label="选择" className="shrink-0">
           <Select value={section} onValueChange={(v) => selectSection(v as FgSectionId)}>

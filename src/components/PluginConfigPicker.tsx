@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { Check, ChevronDown, Search } from "lucide-react";
+import { Check, ChevronDown } from "lucide-react";
 import PluginIcon from "@/components/PluginIcon";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 export type PluginConfigChoice = {
@@ -147,28 +147,24 @@ export default function PluginConfigPicker({ currentId, choices, disabled, onSel
           inputRef.current?.focus({ preventScroll: true });
         }}
       >
-        <div className="relative shrink-0">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={inputRef}
-            role="combobox"
-            aria-expanded={open}
-            aria-autocomplete="list"
-            aria-controls={listId}
-            aria-activedescendant={activeItem ? `${listId}-option-${activeIndex}` : undefined}
-            aria-label="搜索要切换的插件"
-            placeholder="搜索插件名称、模块…"
-            autoComplete="off"
-            value={query}
-            className="pl-8"
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActiveId("");
-              if (listRef.current) listRef.current.scrollTop = 0;
-            }}
-            onKeyDown={onSearchKey}
-          />
-        </div>
+        <SearchInput className="shrink-0"
+          ref={inputRef}
+          role="combobox"
+          aria-expanded={open}
+          aria-autocomplete="list"
+          aria-controls={listId}
+          aria-activedescendant={activeItem ? `${listId}-option-${activeIndex}` : undefined}
+          aria-label="搜索要切换的插件"
+          placeholder="搜索插件名称、模块…"
+          autoComplete="off"
+          value={query}
+          onValueChange={(value) => {
+            setQuery(value);
+            setActiveId("");
+            if (listRef.current) listRef.current.scrollTop = 0;
+          }}
+          onKeyDown={onSearchKey}
+        />
         {recentItems.length ? (
           <section className="plugin-config-picker__recent" aria-label="最近使用">
             <div className="plugin-config-picker__section-title">最近使用</div>

@@ -10,7 +10,7 @@ import ChromeTools, {
   CHROME_SELECT_TRIGGER,
 } from "@/components/ChromeTools";
 import RefreshIconButton from "@/components/RefreshIconButton";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import {
   Select,
   SelectContent,
@@ -78,9 +78,10 @@ export default function AiConfigChromeTools({
       {middle}
 
       {search ? (
-        <Input
+        <SearchInput
           value={search.value}
-          onChange={(e) => search.onChange(e.target.value)}
+          onValueChange={search.onChange}
+          aria-label={search.placeholder ?? "搜索配置"}
           placeholder={search.placeholder ?? "搜索…"}
           className="min-w-[8rem] w-[min(16rem,100%)] shrink-0"
         />

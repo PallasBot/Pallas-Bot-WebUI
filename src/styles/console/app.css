@@ -2361,6 +2361,11 @@ html[data-theme="light"] .panel-hd-collapse-btn.ui-btn:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.06);
 }
 
+.shell-mobile-nav__shortcut {
+  flex: 0 0 auto;
+  padding: 4px 12px 0;
+}
+
 .shell-mobile-nav__links {
   flex: 1;
   min-height: 0;
@@ -15231,7 +15236,7 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
 
   .shell-mobile-tabbar {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     position: fixed;
     left: 0;
     right: 0;

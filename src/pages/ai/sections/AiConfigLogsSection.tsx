@@ -1,6 +1,6 @@
 import { memo, useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AudioLines, Copy, Layers, ScrollText, Search, WrapText, X, Zap, type LucideIcon } from "lucide-react";
+import { AudioLines, Copy, Layers, ScrollText, WrapText, Zap, type LucideIcon } from "lucide-react";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { fetchAiExtensionLogs } from "@/api/console";
@@ -15,7 +15,7 @@ import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import {
   Select,
   SelectContent,
@@ -211,27 +211,15 @@ export default function AiConfigLogsSection({
       <AiSectionHeader icon={kindMeta.icon} title={kindMeta.label} lead={kindMeta.lead} />
       <div className="flex flex-wrap items-center gap-2">
         {chrome !== "config" ? (
-          <div className="relative min-w-0 flex-1 basis-full min-[561px]:basis-48">
-            <Search className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-            <Input
-              ref={searchInputRef}
-              value={localSearch}
-              onChange={(e) => setLocalSearch(e.target.value)}
-              aria-label="搜索日志"
-              placeholder="搜索任务 ID 或关键词"
-              className={`${COMPACT_CONTROL} pl-8 pr-9`}
-            />
-            {localSearch && (
-              <Button type="button" variant="ghost" size="icon-sm" aria-label="清空搜索"
-                className="absolute right-0 top-1/2 -translate-y-1/2"
-                onClick={() => {
-                  setLocalSearch("");
-                  searchInputRef.current?.focus();
-                }}>
-                <X className="size-3.5" aria-hidden="true" />
-              </Button>
-            )}
-          </div>
+          <SearchInput
+            className="flex-1 basis-full min-[561px]:basis-48"
+            inputClassName={COMPACT_CONTROL}
+            ref={searchInputRef}
+            value={localSearch}
+            onValueChange={setLocalSearch}
+            aria-label="搜索日志"
+            placeholder="搜索任务 ID 或关键词"
+          />
         ) : null}
         <Select value={level} onValueChange={setLevel}>
           <SelectTrigger aria-label="日志级别" className={`${COMPACT_CONTROL} w-auto min-w-[7rem]`}><SelectValue /></SelectTrigger>

@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { Search } from "lucide-react";
+import { SearchClearButton } from "@/components/SearchInput";
 
 import { cn } from "@/lib/utils";
 
@@ -22,19 +23,44 @@ Command.displayName = CommandPrimitive.displayName;
 const CommandInput = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive.Input>,
   React.ComponentPropsWithoutRef<typeof CommandPrimitive.Input>
->(({ className, ...props }, ref) => (
-  <div className="flex items-center border-b border-[var(--control-edge)] px-3" cmdk-input-wrapper="">
-    <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" />
-    <CommandPrimitive.Input
-      ref={ref}
-      className={cn(
-        "flex h-10 w-full bg-transparent py-3 text-[length:var(--console-control-font-size,14px)] outline-none placeholder:text-[length:var(--console-control-font-size,14px)] placeholder:text-[var(--console-placeholder-color)] disabled:cursor-not-allowed disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
-  </div>
-));
+>(({ className, value, onValueChange, ...props }, ref) => {
+  const [localValue, setLocalValue] = React.useState("");
+  const query = value ?? localValue;
+  const inputRef = React.useRef<HTMLInputElement>(null);
+  const setRef = React.useCallback((node: HTMLInputElement | null) => {
+    inputRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) ref.current = node;
+  }, [ref]);
+  const update = (next: string) => {
+    if (value === undefined) setLocalValue(next);
+    onValueChange?.(next);
+  };
+  return (
+    <div className="flex items-center border-b border-[var(--control-edge)] px-3" cmdk-input-wrapper="">
+      <Search className="mr-2 h-4 w-4 shrink-0 opacity-50" aria-hidden />
+      <CommandPrimitive.Input
+        {...props}
+        ref={setRef}
+        value={query}
+        onValueChange={update}
+        className={cn(
+          "flex h-10 min-w-0 flex-1 bg-transparent py-3 text-[length:var(--console-control-font-size,14px)] outline-none placeholder:text-[length:var(--console-control-font-size,14px)] placeholder:text-[var(--console-placeholder-color)] disabled:cursor-not-allowed disabled:opacity-50",
+          className,
+        )}
+      />
+      {/* 保留尾部空间，输入变化时布局不跳动。 */}
+      <div className="ml-1 size-7 shrink-0">
+        {query && !props.disabled && !props.readOnly ? (
+          <SearchClearButton onClear={() => {
+            update("");
+            inputRef.current?.focus({ preventScroll: true });
+          }} />
+        ) : null}
+      </div>
+    </div>
+  );
+});
 CommandInput.displayName = CommandPrimitive.Input.displayName;
 
 const CommandList = React.forwardRef<

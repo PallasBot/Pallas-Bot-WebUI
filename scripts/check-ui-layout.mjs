@@ -92,7 +92,7 @@ try {
         document.documentElement.dataset.theme === theme && document.documentElement.dataset.surface === surfaceStyle,
       { theme, surfaceStyle });
       const sizes = theme === "light"
-        ? [[1440, 900], [1024, 768], [1023, 768], [768, 800], [390, 844], [320, 700], [874, 402]]
+        ? [[1440, 900], [1024, 768], [1023, 768], [768, 800], [390, 844], [402, 681], [430, 932], [320, 700], [874, 402]]
         : [[1440, 900], [390, 844]];
       for (const [width, height] of sizes) {
         const label = `${theme}/${surfaceStyle} ${width}×${height}`;
@@ -132,6 +132,29 @@ try {
         }));
         assert.ok(scrolled.top > 0, label + " expected a nonempty scroll range");
         assert.ok(Math.abs(scrolled.title - snapshot.titleTop) <= 1 && Math.abs(scrolled.toolbar - snapshot.toolbarTop) <= 1, label + " title or toolbar moved");
+        const mobileBar = page.getByRole("navigation", { name: "底部导航" });
+        if (width < 768 && height >= 540) {
+          const tabs = await mobileBar.evaluate(el => [...el.querySelectorAll("a, button")].map(item => {
+            const rect = item.getBoundingClientRect();
+            const text = item.querySelector(".shell-mobile-tabbar__label");
+            return { label: text.textContent, width: rect.width, height: rect.height, left: rect.left, right: rect.right, overflow: text.scrollWidth - text.clientWidth };
+          }));
+          assert.deepEqual(tabs.map(tab => tab.label), ["仪表盘", "复读", "任务", "日志", "更多"]);
+          assert.ok(tabs.every(tab => tab.width >= 44 && tab.height >= 44 && tab.left >= 0 && tab.right <= width && tab.overflow <= 1), label + " mobile shortcuts too small or clipped " + JSON.stringify(tabs));
+          const more = mobileBar.getByRole("button", { name: "更多" });
+          await more.focus();
+          await page.keyboard.press("Enter");
+          const drawer = page.getByRole("dialog", { name: "主导航" });
+          await drawer.waitFor();
+          await drawer.getByRole("link", { name: "插件列表" }).waitFor();
+          assert.ok(await drawer.getByRole("link", { name: "AI 工作区" }).isVisible());
+          await page.keyboard.press("Escape");
+          await drawer.waitFor({ state: "hidden" });
+          await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "更多");
+          console.log(label + ": five usable shortcuts; More drawer and keyboard focus");
+        } else {
+          assert.ok(!await mobileBar.isVisible(), label + " tab bar should not cover tablet/short/desktop layouts");
+        }
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
       }
       // Verify the actual list and detail entry points in both the compact and desktop workspaces.

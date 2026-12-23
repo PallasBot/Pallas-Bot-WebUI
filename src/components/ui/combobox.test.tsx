@@ -60,6 +60,25 @@ describe("Combobox", () => {
     expect(onValueChange).toHaveBeenCalledWith("10002");
   });
 
+  it("clears a filtered query without selecting an option or closing the popover", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Combobox value="" onValueChange={onValueChange}
+      options={[{ value: "1", label: "一号群" }, { value: "2", label: "二号群" }]}
+      searchThreshold={1} />);
+    await user.click(screen.getByRole("combobox"));
+    const search = screen.getByPlaceholderText("搜索…") as HTMLInputElement;
+    await user.type(search, "二号");
+    expect(screen.queryByRole("option", { name: "一号群" })).toBeNull();
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "清除搜索" }));
+    await user.keyboard("{Enter}");
+    expect(search.value).toBe("");
+    expect(document.activeElement).toBe(search);
+    expect(screen.getByRole("option", { name: "一号群" })).toBeTruthy();
+    expect(onValueChange).not.toHaveBeenCalled();
+  });
+
   it("moves one shared highlight with the same cmdk pointer and keyboard selection", async () => {
     const user = userEvent.setup();
     const rect = (top: number, width: number, height: number) => ({

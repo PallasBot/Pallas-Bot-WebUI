@@ -63,6 +63,7 @@ const brandMarkUrl = String(brandMarkAsset);
 const SIDEBAR_GROUPS_KEY = "pallas.react.sidebar.groups.collapsed";
 const SHELL_NOTICE_DEFER_MS = 1200;
 const SHELL_MAIN_NAV = MAIN_NAV_ITEMS.filter((item) => !isAiWorkspace(item.to));
+const PLUGINS_NAV_ITEM = SHELL_MAIN_NAV.find((item) => item.to === "/plugins");
 const QUICK_NAV_ITEMS = [...SHELL_MAIN_NAV, ...AI_WORKSPACE_ITEMS];
 const AI_WORKSPACE_ENTRY = "/ai/config/provider";
 const QUICK_NAV_ALIASES: Record<string, readonly string[]> = {
@@ -262,15 +263,20 @@ function NavTree({
   mobile,
   railCollapsed,
   navNotices,
+  hidePinnedPlugins = false,
 }: {
   onNavigate?: () => void;
   mobile?: boolean;
   /** 桌面侧栏收起：扁平图标轨，隐藏分组折叠头 */
   railCollapsed?: boolean;
   navNotices?: Partial<Record<string, string | null | undefined>>;
+  hidePinnedPlugins?: boolean;
 }) {
   const location = useLocation();
-  const entries = useMemo(() => buildNavEntries(SHELL_MAIN_NAV), []);
+  const entries = useMemo(
+    () => buildNavEntries(hidePinnedPlugins ? SHELL_MAIN_NAV.filter((item) => item.to !== "/plugins") : SHELL_MAIN_NAV),
+    [hidePinnedPlugins],
+  );
   const [collapsedMap, setCollapsedMap] = useState<Record<string, boolean>>(() => readCollapsedGroups());
   const linkClass = mobile ? "shell-mobile-nav__link" : "shell__nav-link";
 
@@ -382,8 +388,10 @@ export default function AppShell() {
   useEffect(() => subscribeSidebarCollapsed(() => setSidebarPrefs(readPrefs())), []);
   useEffect(() => startUiPreferencesSync(), []);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [mobileMenuFromMore, setMobileMenuFromMore] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
+  const mobileMenuReturnFocusRef = useRef<HTMLButtonElement | null>(null);
   const desktopQuickNavTriggerRef = useRef<HTMLButtonElement>(null);
   const quickNavReturnFocusRef = useRef<HTMLElement | null>(null);
   const mobileMenuPath = useRef(location.pathname);
@@ -622,6 +630,13 @@ export default function AppShell() {
     writeSidebarCollapsed(next);
   }
 
+  function openMobileMore(event: MouseEvent<HTMLButtonElement>) {
+    mobileMenuReturnFocusRef.current = event.currentTarget;
+    mobileMenuPath.current = currentPath.current;
+    setMobileMenuFromMore(true);
+    setMobileOpen(true);
+  }
+
   function openQuickNav(trigger: HTMLButtonElement) {
     quickNavReturnFocusRef.current = trigger;
     setQuickNavOpen(true);
@@ -652,8 +667,11 @@ export default function AppShell() {
     <DialogPrimitive.Root
       open={mobileOpen}
       onOpenChange={(open) => {
-        if (open) mobileMenuPath.current = location.pathname;
-        else {
+        if (open) {
+          mobileMenuPath.current = location.pathname;
+          mobileMenuReturnFocusRef.current = mobileMenuTriggerRef.current;
+          setMobileMenuFromMore(false);
+        } else if (!mobileMenuFromMore) {
           requestAnimationFrame(() => {
             const trigger = mobileMenuTriggerRef.current;
             if (mobileMenuPath.current === currentPath.current && trigger?.isConnected) {
@@ -866,6 +884,17 @@ export default function AppShell() {
           <DialogPrimitive.Content
             className="shell-mobile-nav"
             style={{ pointerEvents: "none" }}
+            onCloseAutoFocus={(event) => {
+              // Keep Radix's normal trigger behavior for the top bar, restore More explicitly.
+              if (!mobileMenuFromMore) return;
+              event.preventDefault();
+              if (mobileMenuPath.current !== currentPath.current) return;
+              const trigger = mobileMenuReturnFocusRef.current;
+              if (trigger?.isConnected) trigger.focus({ preventScroll: true });
+              if (document.activeElement !== trigger) {
+                mobileMenuTriggerRef.current?.focus({ preventScroll: true });
+              }
+            }}
           >
             <DialogPrimitive.Title className="sr-only">主导航</DialogPrimitive.Title>
             <aside className="shell-mobile-nav__panel">
@@ -899,13 +928,18 @@ export default function AppShell() {
               </DialogPrimitive.Close>
             </div>
             <div className="shell__workspace-switch-slot shell__workspace-switch-slot--mobile">{workspaceSwitch}</div>
+            {mobileMenuFromMore && PLUGINS_NAV_ITEM ? (
+              <div className="shell-mobile-nav__shortcut">
+                <NavItemLink item={PLUGINS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} />
+              </div>
+            ) : null}
             <nav className="shell-mobile-nav__links" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
-              <NavTree mobile navNotices={navNotices} />
+              <NavTree mobile navNotices={navNotices} hidePinnedPlugins={mobileMenuFromMore} />
             </nav>
             <div className="shell-mobile-nav__tools">
               <button type="button" className="shell__quick-nav-trigger" aria-label="打开快速导航"
                 onClick={() => {
-                  quickNavReturnFocusRef.current = mobileMenuTriggerRef.current;
+                  quickNavReturnFocusRef.current = mobileMenuReturnFocusRef.current ?? mobileMenuTriggerRef.current;
                   setMobileOpen(false);
                   window.requestAnimationFrame(() => setQuickNavOpen(true));
                 }}>
@@ -976,7 +1010,9 @@ export default function AppShell() {
           </DraftProtectionProvider>
         </div>
       </div>
-      {isNarrow ? <MobileTabBar navNotices={navNotices} /> : null}
+      {isNarrow ? (
+        <MobileTabBar navNotices={navNotices} menuOpen={mobileOpen} onOpenMore={openMobileMore} />
+      ) : null}
       <ConsoleToastHost />
       <BotRestartProgressDialog />
     </div>

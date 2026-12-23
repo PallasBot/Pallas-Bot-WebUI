@@ -44,7 +44,7 @@ import ChromeStatusFilter, {
 import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import {
   Cable,
   ChevronDown,
@@ -52,7 +52,6 @@ import {
   Play,
   QrCode,
   RefreshCw,
-  Search,
   Square,
   Unplug,
 } from "lucide-react";
@@ -818,22 +817,14 @@ export default function ProtocolAccountsTab() {
   const chromeMiddle = useMemo(
     () => (
       <ChromeTools wrapOnNarrow>
-        <div className="protocol-accounts-search relative min-w-[calc(13ch+2.75rem)] flex-1 basis-[calc(13ch+2.75rem)]">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <Input
-            type="search"
-            className={CHROME_SEARCH_INPUT}
-            placeholder="搜索账号、昵称或协议"
-            aria-label="搜索账号"
-            autoComplete="off"
-            value={protoSearchQ}
-            onChange={(e) => setProtoSearchQ(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          className="protocol-accounts-search min-w-[calc(13ch+2.75rem)] flex-1 basis-[calc(13ch+2.75rem)]"
+          inputClassName={CHROME_SEARCH_INPUT}
+          placeholder="搜索账号、昵称或协议"
+          aria-label="搜索账号"
+          value={protoSearchQ}
+          onValueChange={setProtoSearchQ}
+        />
         <ChromeStatusFilter
           value={protoStatusFilter}
           onValueChange={setProtoStatusFilter}

@@ -12,7 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Layers, Search, Shield, SlidersHorizontal, X, type LucideIcon } from "lucide-react";
+import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginConfig,
@@ -27,7 +27,7 @@ import {
   postPluginConfigCheck,
 } from "@/api/fullConsole";
 import type { PluginRow } from "@/api/pallasTypes";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import HelpImagePreview from "@/components/HelpImagePreview";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import ChromeTools, { CHROME_SELECT_TRIGGER, CHROME_TOOLS_TRAILING } from "@/components/ChromeTools";
@@ -789,18 +789,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       {(inConfigDialog || standaloneConfig) && (showSearch || modeToggle) && (
         <div className={standaloneConfig ? "config-editor-tools" : "mb-3 flex flex-wrap items-center gap-2"}>
           {showSearch && (
-            <div className="relative min-w-0 flex-[1_1_14rem]">
-              <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input ref={searchInput} type="search" aria-label="搜索配置项" placeholder={standaloneConfig ? "搜索配置项" : "搜索配置项、键名或说明"}
-                className="px-9 [&::-webkit-search-cancel-button]:hidden" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
-              {fieldSearch && (
-                <button type="button" aria-label="清除配置搜索"
-                  className="absolute right-0 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"
-                  onClick={() => { setFieldSearch(""); searchInput.current?.focus(); }}>
-                  <X className="size-4" aria-hidden />
-                </button>
-              )}
-            </div>
+            <SearchInput ref={searchInput} aria-label="搜索配置项" clearLabel="清除配置搜索"
+              className="flex-[1_1_14rem]" placeholder={standaloneConfig ? "搜索配置项" : "搜索配置项、键名或说明"}
+              value={fieldSearch} onValueChange={setFieldSearch} />
           )}
           {inConfigDialog && modeToggle}
           {standaloneConfig && showSearch && (

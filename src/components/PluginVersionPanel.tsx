@@ -5,7 +5,7 @@ import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
-import { ArrowUpToLine, BadgeCheck, Filter, Package, RefreshCw, Search, Tags, Users } from "lucide-react";
+import { ArrowUpToLine, BadgeCheck, Filter, Package, RefreshCw, Tags, Users } from "lucide-react";
 import {
   fetchCommunityPluginStore,
   fetchOfficialExtensions,
@@ -24,7 +24,7 @@ import { pluginThumbnailUrl } from "@/utils/pluginIconUrl";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { waitForPluginStoreJob } from "@/utils/pluginStoreJobStream";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -269,16 +269,14 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
       <ChromeTools className="plugin-version-panel__toolbar border-[var(--foundation-panel-edge)]" wrapOnNarrow>
         <div className="plugin-version-panel__search">
           <form role="search" autoComplete="off" name="plugin-version-filter" onSubmit={(event) => event.preventDefault()} className="relative min-w-0 flex-1">
-            <Search aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              type="search"
+            <SearchInput
               name="installed-plugin-search"
               autoComplete="off"
               aria-label="搜索已安装插件"
-              className={CHROME_SEARCH_INPUT}
+              inputClassName={CHROME_SEARCH_INPUT}
               placeholder="搜索插件"
               value={search}
-              onChange={(event) => setSearch(event.target.value)}
+              onValueChange={setSearch}
             />
           </form>
           <Select value={source} onValueChange={(value) => setSource(value as "all" | VersionSource)}>

@@ -1,6 +1,6 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { PenLine, Search, ArrowLeft } from "lucide-react";
+import { PenLine, ArrowLeft } from "lucide-react";
 import { fetchCommonConfigSections } from "@/api/fullConsole";
 import CommonConfigForm from "@/components/CommonConfigForm";
 import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
@@ -9,7 +9,7 @@ import PanelTitleIcon from "@/components/PanelTitleIcon";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { useMemo, useState } from "react";
 
 export default function CommonConfigPage() {
@@ -35,22 +35,14 @@ export default function CommonConfigPage() {
       <div className="common-config-page console-hub-page page-viewport">
         <PageMasthead title="通用配置" />
         <ChromeTools>
-          <div className="relative min-w-[8rem] flex-1">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-            <Input
-              type="search"
-              className={CHROME_SEARCH_INPUT}
-              placeholder="搜索配置…"
-              aria-label="搜索配置"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            className="min-w-[8rem] flex-1"
+            inputClassName={CHROME_SEARCH_INPUT}
+            placeholder="搜索配置…"
+            aria-label="搜索配置"
+            value={q}
+            onValueChange={setQ}
+          />
         </ChromeTools>
         <div className="page-viewport__body">
         <StateBlock loading={sectionsQ.isLoading} error={sectionsQ.error} empty={!filtered.length}>

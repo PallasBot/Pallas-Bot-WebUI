@@ -70,7 +70,6 @@ import {
   Package,
   RefreshCw,
   RotateCw,
-  Search,
   Server,
   Settings2,
   Users,
@@ -85,6 +84,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -1399,22 +1399,14 @@ export default function PluginStorePage() {
 
       <ChromeTools className="plugin-store-page__filters">
         {/* 窄屏搜索单独一行，类型和筛选并排。 */}
-        <div className="plugin-store-page__search relative min-w-[8rem] flex-1">
-          <Search
-            className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-            strokeWidth={1.75}
-            aria-hidden
-          />
-          <Input
-            type="search"
-            className={CHROME_SEARCH_INPUT}
-            placeholder={storeSection === "official" ? "搜索扩展名、包名或插件 ID" : "搜索插件"}
-            aria-label={storeSection === "official" ? "搜索扩展" : "搜索插件"}
-            autoComplete="off"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-          />
-        </div>
+        <SearchInput
+          className="plugin-store-page__search min-w-[8rem] flex-1"
+          inputClassName={CHROME_SEARCH_INPUT}
+          placeholder={storeSection === "official" ? "搜索扩展名、包名或插件 ID" : "搜索插件"}
+          aria-label={storeSection === "official" ? "搜索扩展" : "搜索插件"}
+          value={searchQuery}
+          onValueChange={setSearchQuery}
+        />
         <ChromeField label="类型" icon={Package}>
           <Select value={storeSection} onValueChange={(v) => setStoreSection(v as StoreSection)}>
             <SelectTrigger

@@ -20,6 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -35,7 +36,6 @@ import {
   ArrowLeftRight,
   Globe,
   Link,
-  Search,
   ShieldCheck,
   Package,
   Monitor,
@@ -584,10 +584,8 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                     ))}</ul>
                   </details>
                 )}
-                <div className="git-mirror-dialog__list-search">
-                  <Search size={17} aria-hidden="true" />
-                  <Input aria-label="搜索插件或镜像源" placeholder="搜索仓库、插件或镜像源…" value={targetSearch} onChange={(event) => setTargetSearch(event.target.value)} />
-                </div>
+                <SearchInput className="git-mirror-dialog__list-search" aria-label="搜索插件或镜像源"
+                  placeholder="搜索仓库、插件或镜像源…" value={targetSearch} onValueChange={setTargetSearch} />
                 <div className="git-mirror-dialog__list">
                   <div className="git-mirror-dialog__list-head" aria-hidden="true"><span>目标</span><span>Remote / 说明</span><span>当前源</span><span>操作</span></div>
                 {renderTargetBlock({

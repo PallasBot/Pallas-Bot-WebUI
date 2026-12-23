@@ -1,8 +1,7 @@
-import { Search } from "lucide-react";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { cn } from "@/lib/utils";
 
-/** 全站 hub 搜索：图标在输入框外（避免叠字），描边跟 control 面。 */
+/** 兼容旧 hub 搜索：保留外层布局，输入/清除采用统一控件。 */
 export default function ConsoleHubSearch({
   value,
   onValueChange,
@@ -19,22 +18,14 @@ export default function ConsoleHubSearch({
   disabled?: boolean;
 }) {
   return (
-    <div className={cn("console-hub-page__search-wrap", className)}>
-      <label className="console-hub-page__search">
-        <span className="console-hub-page__search-ico" aria-hidden="true">
-          <Search className="console-hub-page__search-svg text-[var(--text-muted)]" strokeWidth={1.75} />
-        </span>
-        <Input
-          className="console-hub-page__search-input h-8 min-h-8 focus-visible:ring-0 focus-visible:ring-offset-0"
-          type="search"
-          placeholder={placeholder}
-          aria-label={ariaLabel || placeholder}
-          autoComplete="off"
-          disabled={disabled}
-          value={value}
-          onChange={(e) => onValueChange(e.target.value)}
-        />
-      </label>
-    </div>
+    <SearchInput
+      className={cn("console-hub-page__search-wrap", className)}
+      inputClassName="h-8 min-h-8 focus-visible:ring-0 focus-visible:ring-offset-0"
+      placeholder={placeholder}
+      aria-label={ariaLabel || placeholder}
+      disabled={disabled}
+      value={value}
+      onValueChange={onValueChange}
+    />
   );
 }

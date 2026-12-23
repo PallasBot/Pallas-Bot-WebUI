@@ -49,10 +49,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Combobox } from "@/components/ui/combobox";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
-import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, Plus, Search, Table2, Users } from "lucide-react";
+import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, Plus, Table2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
@@ -793,24 +794,16 @@ export default function DatabasePage() {
         ) : null}
 
         {listSearch ? (
-          <div className="relative min-w-[8rem] flex-1 basis-[8rem]">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-            <Input
-              type="search"
-              className={CHROME_SEARCH_INPUT}
-              placeholder={listSearch.placeholder}
-              title={listSearch.title}
-              aria-label={listSearch.placeholder}
-              autoComplete="off"
-              value={listSearch.value}
-              disabled={socialConfigsBusy}
-              onChange={(e) => listSearch.onChange(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            className="min-w-[8rem] flex-1 basis-[8rem]"
+            inputClassName={CHROME_SEARCH_INPUT}
+            placeholder={listSearch.placeholder}
+            title={listSearch.title}
+            aria-label={listSearch.placeholder}
+            value={listSearch.value}
+            disabled={socialConfigsBusy}
+            onValueChange={listSearch.onChange}
+          />
         ) : null}
 
         {activeSection === "group" || activeSection === "user" ? (
