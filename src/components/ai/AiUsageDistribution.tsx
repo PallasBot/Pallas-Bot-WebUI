@@ -110,7 +110,7 @@ export default function AiUsageDistribution({
             formatFullValue={(value) => `${formatNumber.format(value)} 次`}
             emptyText="当前区间没有可按此维度拆分的账本请求数"
           />
-          <p className="text-xs leading-relaxed text-muted-foreground">只计请求账本中的记录；不含未记账的失败尝试、旧版无请求数的记录，也不计检索、门控和工具执行事件</p>
+          <p className="text-xs leading-relaxed text-muted-foreground">只计请求账本中的记录；不含生图、未记账的失败尝试、旧版无请求数的记录，也不计检索、门控和工具执行事件</p>
         </div>
       );
     }
@@ -139,7 +139,7 @@ export default function AiUsageDistribution({
     <Card>
       <CardHeader className="space-y-1 border-b border-pallas-border/60 p-3 sm:p-5">
         <CardTitle>用量分布</CardTitle>
-        <CardDescription>工具执行不计入模型请求</CardDescription>
+        <CardDescription>模型请求账本 · 不含图片生成与工具执行</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-5">
         <SegTabs

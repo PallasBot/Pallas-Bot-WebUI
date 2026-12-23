@@ -11,15 +11,15 @@ import PageMasthead from "@/components/PageMasthead";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import RepeaterIngressMetrics from "@/components/RepeaterIngressMetrics";
-import RepeaterPreviewControl, { REPEATER_TRACE_QUERY_KEY } from "@/components/RepeaterPreviewControl";
+import RepeaterPreviewControl, { REPEATER_METRICS_QUERY_KEY, REPEATER_TRACE_QUERY_KEY, useRepeaterPreviewSetting } from "@/components/RepeaterPreviewControl";
 import RepeaterOverviewDetails from "@/components/RepeaterOverviewDetails";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, Bot, ChevronDown, Clock, Search, Users } from "lucide-react";
+import { Activity, Bot, ChevronDown, Clock, Users } from "lucide-react";
 import "@/styles/management-pages.css";
 import { formatLogDisplayTime } from "@/utils/logDisplay";
 import "@/styles/event-timeline.css";
@@ -30,13 +30,15 @@ import { shellMainScrollRoot } from "@/utils/preserveShellScroll";
 
 type MetricsRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics"]["get"];
 type TraceRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/trace"]["get"];
-type Metrics = OpenapiOkData<MetricsRequest>;
+type MetricsBase = OpenapiOkData<MetricsRequest>;
+type TriggerPreview = { text: string; remaining_ms: number; expiresAt?: number };
+type RecordRow = MetricsBase["recent"][number] & { trigger_preview?: TriggerPreview | null };
+type Metrics = Omit<MetricsBase, "recent"> & { recent: RecordRow[] };
 const tabs = [
   { value: "overview", label: "概览" },
   { value: "config", label: "复读配置" },
 ];
 
-type RecordRow = Metrics["recent"][number];
 const stagesZh: Record<string, string> = {
   shared: "等待合并查询",
   total: "首段总延迟", ingress: "入站与去重", scheduler: "调度等待", dispatch: "派发至复读",
@@ -109,14 +111,29 @@ function outcomeTone(outcome: string) {
   return outcomes[outcome] ? "neutral" : "error";
 }
 
-function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean; onToggle: () => void }) {
+function recordHeading(row: RecordRow, previewEnabled: boolean) {
+  const last = row.steps.at(-1);
+  const stage = last ? stagesZh[last.stage] ?? last.stage : "";
+  const reason = last?.reason ? reasons[last.reason] ?? last.reason : "";
+  const fallback = row.outcome === "sent" ? "复读投递完成"
+    : row.outcome === "pending" ? reason || "等待处理结果"
+    : reason || (row.outcome === "miss" ? "未匹配到回答" : row.outcome === "skipped" ? "未进入复读" : "复读处理结果");
+  const preview = row.trigger_preview;
+  const source = previewEnabled && preview && typeof preview.text === "string" && (preview.expiresAt ?? 0) > Date.now()
+    ? preview.text : "";
+  return { title: source || fallback, stage, reason: source && reason !== source ? reason : "" };
+}
+
+function RecentMessage({ row, previewEnabled, open, onToggle }: { row: RecordRow; previewEnabled: boolean; open: boolean; onToggle: () => void }) {
   const detailId = useId();
   const at = new Date(row.at * 1000);
+  const heading = recordHeading(row, previewEnabled);
   return <li className="repeater-record" data-tone={outcomeTone(row.outcome)}>
     <button type="button" className="repeater-record__toggle console-control"
       aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
       <span className="repeater-record__heading">
-        <time dateTime={at.toISOString()}>{formatLogDisplayTime(row.at)}</time>
+        <span className="max-w-full min-w-0 line-clamp-2 font-semibold [overflow-wrap:anywhere]">{heading.title}</span>
+        {heading.stage && <span className="event-tag" data-tone="neutral">{heading.stage}</span>}
         <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
       </span>
       <span className="repeater-record__elapsed">
@@ -125,6 +142,8 @@ function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean;
         <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       </span>
       <span className="repeater-record__ids">
+        {heading.reason && <span className="basis-full line-clamp-1 [overflow-wrap:anywhere]">{heading.reason}</span>}
+        <time dateTime={at.toISOString()}>{formatLogDisplayTime(row.at)}</time>
         <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 ID {row.message_id}</span>
       </span>
     </button>
@@ -138,7 +157,7 @@ function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean;
 
 const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`;
 
-function Recent({ recent }: { recent: RecordRow[] }) {
+function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnabled: boolean }) {
   const [filter, setFilter] = useState("all");
   const [selected, setSelected] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
@@ -161,7 +180,7 @@ function Recent({ recent }: { recent: RecordRow[] }) {
     </div> : <ul className="event-timeline repeater-records" aria-label="最近复读记录">
       {(showAll ? rows : rows.slice(0, visibleCount)).map(row => {
         const key = recentKey(row);
-        return <RecentMessage key={key} row={row} open={selected === key} onToggle={() => setSelected(previous => previous === key ? null : key)} />;
+        return <RecentMessage key={key} row={row} previewEnabled={previewEnabled} open={selected === key} onToggle={() => setSelected(previous => previous === key ? null : key)} />;
       })}
     </ul>}
     {(rows.length > visibleCount || (showAll && rows.length > 8)) && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
@@ -284,7 +303,7 @@ function LatencyRanking({ latency }: { latency: Metrics["latency"] }) {
   );
 }
 
-function Overview({ data, recent, scoped }: { data: Metrics; recent: RecordRow[]; scoped: boolean }) {
+function Overview({ data, recent, scoped, previewEnabled }: { data: Metrics; recent: RecordRow[]; scoped: boolean; previewEnabled: boolean }) {
   const { counters: c, group_messages: total } = data;
   return (
     <div className="space-y-4">
@@ -300,7 +319,7 @@ function Overview({ data, recent, scoped }: { data: Metrics; recent: RecordRow[]
           <div className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg">{value ?? "—"}</div>
         </div>)}
       </Card>
-      <Recent recent={recent} />
+      <Recent recent={recent} previewEnabled={previewEnabled} />
       <LatencyRanking latency={data.latency} />
       <RepeaterIngressMetrics />
       <RepeaterOverviewDetails data={data} />
@@ -366,12 +385,13 @@ const traceKey = (fields: TraceFields) => [...REPEATER_TRACE_QUERY_KEY, fields.b
 function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow }) {
   const queryClient = useQueryClient();
   const { bot_id, group_id, message_id } = fields;
+  const { enabled: previewEnabled } = useRepeaterPreviewSetting();
   const query = useQuery({
     queryKey: traceKey(fields),
     queryFn: async ({ signal }) => {
       const start = performance.now();
       const data = await consoleOpenapiGet<TraceRequest>("/repeater-metrics/trace", {
-        params: { bot_id, group_id, message_id, include_content: true },
+        params: { bot_id, group_id, message_id, include_content: previewEnabled !== false },
         signal,
       });
       if (!data.message_preview) return data;
@@ -387,7 +407,7 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
     if (previousOutcome.current === "pending" && outcome != null && outcome !== "pending") void refetch();
     previousOutcome.current = outcome;
   }, [outcome, refetch]);
-  const preview = query.data?.message_preview;
+  const preview = previewEnabled !== false ? query.data?.message_preview : null;
   const updatedAt = query.dataUpdatedAt;
   useEffect(() => {
     if (!preview) return;
@@ -512,12 +532,43 @@ export default function RepeaterPage() {
   useEffect(() => {
     shellMainScrollRoot().scrollTop = 0;
   }, [active]);
+  const { enabled: previewEnabled } = useRepeaterPreviewSetting();
+  const includeContent = previewEnabled === true;
+  const metricsKey = [...REPEATER_METRICS_QUERY_KEY, includeContent] as const;
   const query = useQuery({
-    queryKey: ["repeater-metrics"],
-    queryFn: () => consoleOpenapiGet<MetricsRequest>("/repeater-metrics"),
+    queryKey: metricsKey,
+    queryFn: async ({ signal }): Promise<Metrics> => {
+      const start = performance.now();
+      const data = await consoleOpenapiGet<MetricsRequest>("/repeater-metrics", { params: { include_content: includeContent }, signal }) as Metrics;
+      const elapsed = performance.now() - start;
+      const received = Date.now();
+      return { ...data, recent: (data.recent ?? []).map(row => {
+        const preview = row.trigger_preview;
+        const remaining = preview?.remaining_ms ?? 0;
+        return { ...row, trigger_preview: includeContent && preview && Number.isFinite(remaining) && remaining > elapsed
+          ? { ...preview, expiresAt: received + remaining - elapsed } : null };
+      }) };
+    },
     enabled: active === "overview", retry: false, gcTime: 0, refetchInterval: active === "overview" ? 15000 : false,
   });
   const recent = query.data?.recent ?? [];
+  const nextExpiry = Math.min(...recent.map(row => row.trigger_preview?.expiresAt ?? 0).filter(value => value > Date.now()));
+  useEffect(() => {
+    if (!includeContent) return;
+    function expire() {
+      queryClient.setQueryData<Metrics>([...REPEATER_METRICS_QUERY_KEY, true], previous => {
+        if (!previous?.recent.some(row => row.trigger_preview && (row.trigger_preview.expiresAt ?? 0) <= Date.now())) return previous;
+        return { ...previous, recent: previous.recent.map(row => row.trigger_preview && (row.trigger_preview.expiresAt ?? 0) <= Date.now()
+          ? { ...row, trigger_preview: null } : row) };
+      });
+    }
+    const timeout = Number.isFinite(nextExpiry) ? window.setTimeout(expire, Math.max(0, nextExpiry - Date.now()) + 10) : undefined;
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  }, [queryClient, includeContent, nextExpiry]);
   const scoped = Boolean(botId || groupId);
   const visibleRecent = scoped ? recent.filter(row =>
     (!botId || String(row.bot_id) === botId) && (!groupId || String(row.group_id) === groupId)) : recent;
@@ -552,12 +603,9 @@ export default function RepeaterPage() {
             <Card className="repeater-tools">
               <form className="repeater-tools__search" role="search" aria-label="按消息 ID 查询"
                 onSubmit={event => { event.preventDefault(); search(); }}>
-                <div className="relative min-w-0 flex-1">
-                  <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 z-[1] size-4 -translate-y-1/2 text-muted-foreground" />
-                  <Input type="search" className="pl-9" aria-label="消息 ID" aria-describedby={searchId}
-                    placeholder="输入消息 ID" autoComplete="off" maxLength={20} required pattern="-?[1-9][0-9]*"
-                    value={messageId} onChange={event => { setMessageId(event.target.value.trim()); setSelection(null); }} />
-                </div>
+                <SearchInput className="min-w-0 flex-1" aria-label="消息 ID" aria-describedby={searchId}
+                  placeholder="输入消息 ID" maxLength={20} required pattern="-?[1-9][0-9]*"
+                  value={messageId} onValueChange={value => { setMessageId(value.trim()); setSelection(null); }} />
                 <Button type="submit" disabled={!canSearch}>查询</Button>
               </form>
               <div className="repeater-tools__actions">
@@ -573,7 +621,7 @@ export default function RepeaterPage() {
             {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }}
               onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
             <StateBlock loading={query.isLoading} error={query.error}>
-              {query.data && <Overview key={`${botId}:${groupId}`} data={query.data} recent={visibleRecent} scoped={scoped} />}
+              {query.data && <Overview key={`${botId}:${groupId}`} data={query.data} recent={visibleRecent} scoped={scoped} previewEnabled={includeContent} />}
             </StateBlock>
             {!query.data && query.isError && <RepeaterIngressMetrics />}
           </TabsContent>

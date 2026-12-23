@@ -1,21 +1,22 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, ListTree, MessagesSquare } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getTurn, getTurns, type TurnEvent, type TurnState } from "@/api/chatTurnsApi";
+import { getTurn, getTurns, type TurnEvent, type TurnPage, type TurnState, type TurnTriggerPreview } from "@/api/chatTurnsApi";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import { parseScopeBotId, parseScopeGroupId, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import TaskBodySection from "@/components/TaskBodySection";
+import { isTaskBodyVisible, useTaskBodySetting } from "@/api/taskBodyApi";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 import { taskListStyles } from "./taskListStyles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import "@/styles/event-timeline.css";
 
@@ -139,10 +140,31 @@ function TurnModelRouting({ events }: { events: TurnEvent[] }) {
 
 
 function TurnBadge({ state }: { state: TurnState }) {
-  return <Badge variant={state === "failed" ? "danger" : state === "sent" ? "success" : "secondary"}>{states[state]}</Badge>;
+  return <Badge size="compact" variant={state === "failed" ? "danger" : state === "sent" ? "success" : "secondary"}>{states[state]}</Badge>;
 }
 
-const turnReason = (event: TurnEvent) => label(event.reason || event.decision);
+function turnReason(event: TurnEvent | undefined, state: TurnState) {
+  if (!event) return states[state];
+  const decision = label(event.decision);
+  return event.reason ? label(event.reason) : decision === states[state] ? label(event.stage) : decision;
+}
+
+function triggerText(preview: TurnTriggerPreview | null | undefined, enabled: boolean): string {
+  if (!preview || !enabled || typeof preview.text !== "string" || !Number.isFinite(preview.expires_at) || preview.expires_at <= Date.now() / 1000) return "";
+  return preview.text;
+}
+
+function TurnHeading({ state, event, trigger }: { state: TurnState; event?: TurnEvent; trigger?: string }) {
+  const reason = turnReason(event, state);
+  return <div className="min-w-0 space-y-1">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="max-w-full min-w-0 line-clamp-2 font-semibold [overflow-wrap:anywhere]">{trigger || reason}</span>
+      {event && <Badge size="compact" variant="outline">{layers[event.layer]}</Badge>}
+      <TurnBadge state={state} />
+    </div>
+    {trigger && reason !== states[state] && reason !== trigger && <p className="line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{reason}</p>}
+  </div>;
+}
 
 function Filter({ title, value, options, change }: {
   title: string; value: string; options: Record<string, string>; change: (value: string) => void;
@@ -240,14 +262,42 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   async function copyId(value: string) {
     setCopyResult({ id: value, ok: await copyTextToClipboard(value) });
   }
+  const bodySetting = useTaskBodySetting();
+  const bodyEnabled = bodySetting.data?.enabled === true && !bodySetting.isError;
+  const client = useQueryClient();
+  const [, refreshClock] = useState(0);
   const scope = { bot_id: bot, group_id: group };
   const filters = { ...scope, state, layer: layer === "all" ? undefined : layer, reason: reason || undefined,
-    offset, limit: pageSize } as const;
-  const list = useQuery({ queryKey: ["chat-turns", filters], queryFn: () => getTurns(filters), enabled: !id, retry: false });
+    offset, limit: pageSize, ...(bodyEnabled ? { include_content: true } : {}) } as const;
+  const list = useQuery({ queryKey: ["chat-turns", filters], queryFn: () => getTurns(filters), enabled: !id, retry: false, gcTime: 0 });
   const detail = useQuery({ queryKey: ["chat-turn", scope, id], queryFn: () => getTurn(id, scope), enabled: !!id, retry: false, gcTime: 0 });
   const query = id ? detail : list;
   const page = list.data;
   const turn = detail.data;
+  // One timer for the visible page and selected detail. Expired titles fall back to the diagnostic reason.
+  const expiries = [...(page?.items.map(row => row.trigger_preview?.expires_at) ?? []), turn?.body?.expires_at]
+    .filter((value): value is number => typeof value === "number" && Number.isFinite(value));
+  const nextExpiry = Math.min(...expiries.filter(value => value > Date.now() / 1000));
+  useEffect(() => {
+    if (!bodyEnabled) return;
+    function expire() {
+      client.setQueryData<TurnPage>(["chat-turns", filters], previous => {
+        if (!previous?.items.some(row => row.trigger_preview && !triggerText(row.trigger_preview, true))) return previous;
+        return { ...previous, items: previous.items.map(row => row.trigger_preview && !triggerText(row.trigger_preview, true)
+          ? { ...row, trigger_preview: null } : row) };
+      });
+      refreshClock(value => value + 1);
+    }
+    const timeout = Number.isFinite(nextExpiry) ? window.setTimeout(expire, Math.max(0, nextExpiry * 1000 - Date.now()) + 10) : undefined;
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      if (timeout !== undefined) window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  // Query filters are represented by the stable primitive values and body setting below.
+  }, [client, bot, group, state, layer, reason, offset, bodyEnabled, nextExpiry]);
+  const detailTrigger = isTaskBodyVisible(turn?.body, bodyEnabled) ? turn?.body?.input_text ?? "" : "";
+  const detailTitle = detailTrigger.length <= 120 ? detailTrigger : detailTrigger.slice(0, 119) + "…";
   const missing = isAxiosError(query.error) && query.error.response?.status === 404;
   function reset() {
     setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
@@ -267,8 +317,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
         onSubmit={e => { e.preventDefault(); setReason(draft.trim()); setOffset(0); }}>
         <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
         <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
-        <Input aria-label="原因代码" className="col-span-2 min-w-0 lg:col-span-1" value={draft} maxLength={64}
-          placeholder="原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onChange={e => setDraft(e.target.value)} />
+        <SearchInput aria-label="原因代码" className="col-span-2 min-w-0 lg:col-span-1" value={draft} maxLength={64}
+          placeholder="原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={value => { setDraft(value); if (!value) { setReason(""); setOffset(0); } }} />
         <Button type="submit">筛选</Button><Button type="button" variant="outline" onClick={reset}>清除筛选</Button>
       </form>
     </CardHeader>}
@@ -282,11 +332,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
           {page.items.map(row => <button key={row.turn_id} type="button"
             aria-current={row.turn_id === id ? "true" : undefined}
             className={taskListStyles.navigationItem} onClick={() => open(row.turn_id)}>
-            <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">
-              {layers[row.last_event.layer]} · {turnReason(row.last_event)}
-            </span>
+            <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <TurnBadge state={row.state} />
               <code className="text-xs text-muted-foreground">{row.turn_id.slice(0, 8)}</code>
               <time dateTime={row.updated_at} className="text-xs tabular-nums text-muted-foreground">{time(row.updated_at)}</time>
             </span>
@@ -305,9 +352,10 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
             {detail.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合详情" />}
             {detail.isError && <p role="alert">{missing ? "该回合已不在最近记录中" : turn ? "详情刷新失败，仍显示上次记录" : "加载失败，刷新后重试"}</p>}
             {turn?.turn_id === id && <>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <TurnBadge state={turn.state} />
-                <span className="text-xs text-muted-foreground">{turn.events.length} 条事件</span>
+              <TurnHeading state={turn.state} event={turn.last_event ?? turn.events.at(-1)} trigger={detailTitle} />
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                <span>{turn.events.length} 条事件</span>
+                {turn.updated_at && <time dateTime={turn.updated_at}>{time(turn.updated_at)}</time>}
               </div>
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <code className="min-w-0 [overflow-wrap:anywhere]">{id}</code>
@@ -330,12 +378,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
         <ul aria-label="最近回合列表" className={`${taskListStyles.list} ${taskListStyles.plainListBody}`}>
           {page.items.map(row => <li key={row.turn_id}
             className={`rounded-sm hover:bg-muted/50 ${taskListStyles.adaptiveRow}`}>
-            <div className={`cursor-pointer space-y-1 ${taskListStyles.rowSummary}`} onClick={() => openRow(row.turn_id)}>
-              <div className="flex flex-wrap items-center gap-2">
-                <TurnBadge state={row.state} />
-                <span>{layers[row.last_event.layer]}</span>
-                <span className="[overflow-wrap:anywhere] font-medium">{turnReason(row.last_event)}</span>
-              </div>
+            <div className={`cursor-pointer space-y-1 ${taskListStyles.rowSummary} lg:basis-0`} onClick={() => openRow(row.turn_id)}>
+              <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
                 <span>{row.event_count} 条事件</span><time dateTime={row.updated_at}>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
               </div>

@@ -6,8 +6,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link, useLocation } from "react-router-dom";
-import { Activity, ArrowDown, ScrollText, Search, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { readTaskLogReturn } from "@/utils/taskLogNavigation";
+import { Activity, ArrowDown, ArrowLeft, ScrollText, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
 import { fetchLogs, openLogsEventSource } from "@/api/fullConsole";
 import { fetchCommonConfig, putCommonConfig } from "@/api/consoleApi";
 import { axiosErrorDetail } from "@/api/http";
@@ -31,6 +32,7 @@ import PagePinned from "@/components/layout/PagePinned";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -127,6 +129,21 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
   const [payload, setPayload] = useState<LogsData | null>(null);
   const [view, setView] = useState<"feed" | "raw">("feed");
   const [q, setQ] = useState(initialQuery);
+  const location = useLocation();
+  const [urlParams, setUrlParams] = useSearchParams();
+  const returnToTask = readTaskLogReturn(location.state);
+  const searchField = useRef<HTMLInputElement>(null);
+  function updateLogSearch(value: string) {
+    setQ(value);
+    if (!value && urlParams.has("q")) {
+      const next = new URLSearchParams(urlParams);
+      next.delete("q");
+      setUrlParams(next, { replace: true, state: { ...location.state, focusLogSearch: true } });
+    }
+  }
+  useEffect(() => {
+    if (pageReady && location.state?.focusLogSearch === true) searchField.current?.focus({ preventScroll: true });
+  }, [pageReady, location.state]);
   const [enabledLevels, setEnabledLevels] = useState<Set<LogEntryLevel>>(() => initialQuery ? new Set(LOG_ENTRY_LEVELS) : loadLogsEnabledLevels());
   const [liveEntries, setLiveEntries] = useState<LogEntry[]>([]);
   const [streamReconnectCount, setStreamReconnectCount] = useState(0);
@@ -703,6 +720,11 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
       <PagePinned>
         <PageMasthead
           title="运行日志"
+          actions={returnToTask ? (
+            <Button asChild size="sm" variant="outline">
+              <Link to={returnToTask} replace><BtnIco icon={ArrowLeft} motion="back" />返回任务</Link>
+            </Button>
+          ) : undefined}
         />
 
         {diagnostic ? (
@@ -795,22 +817,15 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
             ) : undefined
           }
         >
-          <div className="relative min-w-[8rem] flex-1">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-            <Input
-              type="search"
-              className={CHROME_SEARCH_INPUT}
-              placeholder={view === "feed" ? "搜索内容、来源、级别或时间" : "搜索原始日志"}
-              aria-label="搜索日志"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            ref={searchField}
+            className="min-w-[8rem] flex-1"
+            inputClassName={CHROME_SEARCH_INPUT}
+            placeholder={view === "feed" ? "搜索内容、来源、级别或时间" : "搜索原始日志"}
+            aria-label="搜索日志"
+            value={q}
+            onValueChange={updateLogSearch}
+          />
           <ChromeField label="视图" icon={Eye}>
             <Select value={view} disabled={Boolean(diagnostic)} onValueChange={(v) => setView(v === "raw" ? "raw" : "feed")}>
               <SelectTrigger
@@ -864,7 +879,7 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
               导出
             </Button>
             <Button asChild size="sm" variant="outline" className="group min-w-0 max-[560px]:px-1">
-              <Link to="/log-errors">
+              <Link to={returnToTask && q.trim() ? `/log-errors?q=${encodeURIComponent(q.trim())}` : "/log-errors"} state={returnToTask ? location.state : undefined}>
                 <BtnIco icon={Activity} />
                 日志报错
               </Link>

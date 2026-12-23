@@ -2,9 +2,9 @@
 export function parseLogErrorPlugin(plugin: string): { source: string; module: string } {
   const raw = (plugin || "").trim();
   const slash = raw.indexOf("/");
-  if (slash > 0 && raw.startsWith("worker-")) {
+  if (slash > 0 && /^(?:worker-\d+|work|embed)\//.test(raw)) {
     return {
-      source: raw.slice(0, slash),
+      source: raw.startsWith("work/") ? "工作辅进程" : raw.startsWith("embed/") ? "Embedding 辅进程" : raw.slice(0, slash),
       module: raw.slice(slash + 1) || "log",
     };
   }

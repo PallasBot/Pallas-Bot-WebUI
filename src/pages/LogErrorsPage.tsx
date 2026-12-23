@@ -1,8 +1,9 @@
 import "@/styles/console/log-errors-route.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Link, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ChevronRight, ClipboardCopy, Copy, FileText, Files, Radio, Search, Trash2 } from "lucide-react";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { readTaskLogReturn } from "@/utils/taskLogNavigation";
+import { ArrowLeft, ChevronRight, ClipboardCopy, Copy, FileText, Files, Radio, Trash2 } from "lucide-react";
 import { fetchLogErrors, postLogErrorsCleanup } from "@/api/fullConsole";
 import type { MatcherErrorLogEntry } from "@/api/pallasTypes";
 import { axiosErrorDetail } from "@/api/http";
@@ -27,7 +28,7 @@ import PagePinned from "@/components/layout/PagePinned";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import "@/styles/event-timeline.css";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import {
   Select,
   SelectContent,
@@ -37,7 +38,9 @@ import {
 } from "@/components/ui/select";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 
-let logErrorsCache: Awaited<ReturnType<typeof fetchLogErrors>> | null = null;
+const SOURCE_LABELS: Record<string, string> = {
+  all: "全部来源", hub: "Bot 主进程", work: "工作辅进程", embed: "Embedding 辅进程", task: "任务失败",
+};
 
 type ErrorRow = MatcherErrorLogEntry & {
   meta: ReturnType<typeof parseLogErrorPlugin>;
@@ -50,9 +53,13 @@ function cardKey(it: MatcherErrorLogEntry, idx: number): string {
 
 export default function LogErrorsPage() {
   const { confirm, confirmDialog } = useConsoleConfirm();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const returnToTask = readTaskLogReturn(location.state);
+  const queryClient = useQueryClient();
   const initialQuery = (searchParams.get("q") || "").slice(0, 200);
   const [q, setQ] = useState(initialQuery);
+  const [queryText, setQueryText] = useState(initialQuery);
   const [clearing, setClearing] = useState(false);
   const [err, setErr] = useState("");
   const [logSource, setLogSource] = useState("all");
@@ -60,17 +67,33 @@ export default function LogErrorsPage() {
   const autoExpanded = useRef("");
   useEffect(() => {
     setQ(initialQuery);
+    setQueryText(initialQuery);
     autoExpanded.current = "";
   }, [initialQuery]);
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQueryText(q.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [q]);
+
+  function updateSearch(value: string) {
+    setQ(value);
+    setExpandedKeys(new Set());
+    if (!value) {
+      setQueryText("");
+      if (searchParams.has("q")) {
+        const next = new URLSearchParams(searchParams);
+        next.delete("q");
+        setSearchParams(next, { replace: true, state: location.state });
+      }
+    }
+  }
+
   const query = useQuery({
-    queryKey: ["log-errors", logSource, initialQuery],
-    queryFn: async () => {
-      const stats = await fetchLogErrors(logSource, { tbLimit: 0, bypassCache: Boolean(initialQuery) });
-      logErrorsCache = stats;
-      return stats;
-    },
-    initialData: logErrorsCache ?? undefined,
+    queryKey: ["log-errors", logSource, queryText],
+    queryFn: () => fetchLogErrors(logSource, { tbLimit: 0, bypassCache: true, q: queryText }),
+    placeholderData: keepPreviousData,
+    gcTime: 60_000,
   });
 
   const entries = query.data?.log_error_log ?? [];
@@ -100,10 +123,10 @@ export default function LogErrorsPage() {
 
   useEffect(() => {
     const needle = initialQuery.trim();
-    if (!needle || autoExpanded.current === needle || q.trim() !== needle || !displayEntries.length) return;
+    if (query.isPlaceholderData || !needle || autoExpanded.current === needle || q.trim() !== needle || !displayEntries.length) return;
     autoExpanded.current = needle;
     setExpandedKeys((prev) => new Set(prev).add(cardKey(displayEntries[0], 0)));
-  }, [initialQuery, q, displayEntries]);
+  }, [initialQuery, q, displayEntries, query.isPlaceholderData]);
 
   async function runCopy(label: string, text: string) {
     if (!(await copyTextToClipboard(text))) {
@@ -144,10 +167,10 @@ export default function LogErrorsPage() {
   async function clearLogErrors() {
     if (clearing || query.isFetching || !entries.length) return;
     if (!(await confirm({
-      title: "清空报错记录",
+      title: "删除全部报错",
       subtitle: "将清空全部报错记录，而不只是当前筛选结果",
-      warnings: ["本机和各分片的报错归档都将删除，无法恢复"],
-      confirmLabel: "清空记录",
+      warnings: ["Bot、辅进程及任务报错归档都将删除，无法恢复"],
+      confirmLabel: "删除全部报错",
     }))) {
       return;
     }
@@ -156,7 +179,8 @@ export default function LogErrorsPage() {
     try {
       await postLogErrorsCleanup();
       pushConsoleToast("已清理日志报错记录", "ok");
-      await query.refetch();
+      queryClient.removeQueries({ queryKey: ["log-errors"], type: "inactive" });
+      await queryClient.invalidateQueries({ queryKey: ["log-errors"] });
     } catch (e) {
       setErr(axiosErrorDetail(e));
       pushConsoleToast("清理失败", "err");
@@ -176,9 +200,9 @@ export default function LogErrorsPage() {
           actions={
             <>
               <Button asChild size="sm" variant="outline" className="group">
-                <Link to="/logs">
+                <Link to={returnToTask ?? "/logs"} replace={Boolean(returnToTask)}>
                   <BtnIco icon={ArrowLeft} motion="back" />
-                  运行日志
+                  {returnToTask ? "返回任务" : "运行日志"}
                 </Link>
               </Button>
               <RefreshIconButton
@@ -192,7 +216,7 @@ export default function LogErrorsPage() {
         />
 
         <ChromeTools wrapOnNarrow>
-          {shardedLogErrors ? (
+          {shardedLogErrors || sourceOptions.length > 2 ? (
             <ChromeField label="来源" icon={Radio} className="shrink-0">
               <Select value={logSource} onValueChange={setLogSource}>
                 <SelectTrigger
@@ -205,7 +229,7 @@ export default function LogErrorsPage() {
                   {sourceOptions.map((s) => (
                     <SelectItem key={`err-src-${s}`} value={s}>
                       <ChromeOptionLabel icon={s === "all" ? Radio : FileText}>
-                        {s === "all" ? "全部来源" : s}
+                        {SOURCE_LABELS[s] ?? s}
                       </ChromeOptionLabel>
                     </SelectItem>
                   ))}
@@ -213,22 +237,15 @@ export default function LogErrorsPage() {
               </Select>
             </ChromeField>
           ) : null}
-          <div className="relative min-w-[10rem] flex-1">
-            <Search
-              className="pointer-events-none absolute left-2.5 top-1/2 z-[1] size-3.5 -translate-y-1/2 text-[var(--text-muted)]"
-              strokeWidth={1.75}
-              aria-hidden
-            />
-            <Input
-              type="search"
-              className={CHROME_SEARCH_INPUT}
-              placeholder="搜索异常类型、模块、摘要或堆栈"
-              aria-label="搜索报错"
-              autoComplete="off"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-            />
-          </div>
+          <SearchInput
+            className="min-w-[10rem] flex-1"
+            inputClassName={CHROME_SEARCH_INPUT}
+            placeholder="搜索异常类型、模块、摘要或堆栈"
+            aria-label="搜索报错"
+            maxLength={200}
+            value={q}
+            onValueChange={updateSearch}
+          />
           <div className={CHROME_TOOLS_TRAILING}>
             <Button
               type="button"
@@ -237,16 +254,16 @@ export default function LogErrorsPage() {
               className="shrink-0"
               icon={Trash2}
               disabled={clearing || query.isFetching || !entries.length}
-              title={entries.length ? "清空本机和各分片的报错归档" : "暂无记录可清理"}
+              title={entries.length ? "删除全部报错归档，而非清除搜索" : "暂无记录可删除"}
               onClick={() => void clearLogErrors()}
             >
-              {clearing ? "清空中…" : "清空全部"}
+              {clearing ? "删除中…" : "删除全部报错"}
             </Button>
           </div>
         </ChromeTools>
         {entries.length > 0 && (
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
-            <span>{q.trim() ? `匹配 ${displayEntries.length} 条 · ` : ""}共 {entries.length} 条</span>
+            <span>{q.trim() ? `匹配 ${displayEntries.length} 条 · ` : ""}本次显示 {entries.length} 条（最多 120 条）</span>
             {displayEntries.length > 0 && (
               <span>{q.trim() ? "最近匹配" : "最近报错"} {formatLogDisplayDateTime(displayEntries[0].at)}</span>
             )}
@@ -255,13 +272,13 @@ export default function LogErrorsPage() {
       </PagePinned>
 
       <div className="log-errors-page__list-wrap">
-        {query.isLoading && !entries.length ? (
+        {(query.isLoading || (query.isFetching && queryText === q.trim())) && !displayEntries.length ? (
           <ConsoleBlockSkeleton lines={5} label="报错记录加载中" className="log-errors-page__empty" />
         ) : !displayEntries.length ? (
           <p className="muted log-errors-page__empty">
             {query.isError && !entries.length
               ? `无法加载报错记录：${axiosErrorDetail(query.error)}`
-              : entries.length && q ? "没有符合搜索条件的报错" : "暂无报错记录"}
+              : q ? "没有符合搜索条件的报错" : "暂无报错记录"}
           </p>
         ) : (
           <div className="log-errors-page__list event-timeline">

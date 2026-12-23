@@ -4,6 +4,9 @@ import { http } from "./http";
 type Schema = components["schemas"];
 export type TurnEvent = Schema["ChatTurnEvent"];
 export type TurnState = Schema["ChatTurnSummary"]["state"];
+export type TurnTriggerPreview = { text: string; expires_at: number };
+export type TurnSummary = Schema["ChatTurnSummary"] & { trigger_preview?: TurnTriggerPreview | null };
+export type TurnPage = Omit<Schema["ChatTurnPage"], "items"> & { items: TurnSummary[] };
 type Scope = { bot_id: number | null; group_id: number | null };
 
 async function read<T>(path: string, params: Scope): Promise<T> {
@@ -13,9 +16,9 @@ async function read<T>(path: string, params: Scope): Promise<T> {
 }
 
 export function getTurns(params: Scope & {
-  state: TurnState | "all"; layer?: TurnEvent["layer"]; reason?: string; offset: number; limit: number;
+  state: TurnState | "all"; layer?: TurnEvent["layer"]; reason?: string; offset: number; limit: number; include_content?: boolean;
 }) {
-  return read<Schema["ChatTurnPage"]>("/llm/chat-turns", params);
+  return read<TurnPage>("/llm/chat-turns", params);
 }
 
 export function getTurn(id: string, scope: Scope) {

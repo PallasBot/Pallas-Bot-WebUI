@@ -10,16 +10,17 @@ import {
   normalizeMediaPanel,
   type MediaPanelId,
 } from "@/config/mediaPanels";
+import DrawArchivePanel from "./DrawArchivePanel";
 import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 
 export default function MediaPage() {
   const [params, setParams] = useSearchParams();
   const activePanel = normalizeMediaPanel(params.get("panel") || "");
-  const logsTo = activePanel === "draw" ? "/logs"
+  const logsTo = (activePanel === "draw" || activePanel === "draw-archive") ? "/logs"
     : activePanel === "sing" || activePanel === "tts" ? "/ai/logs?kind=celery-media"
       : activePanel === "ncm" ? "/ai/logs?kind=celery-fast" : "/ai/logs";
-  const capability = ({ sing: "sing", tts: "tts", draw: "draw", ncm: "request" } as Record<string, string>)[activePanel];
+  const capability = ({ sing: "sing", tts: "tts", draw: "draw", "draw-archive": "draw", ncm: "request" } as Record<string, string>)[activePanel];
   const navItems = MEDIA_PANEL_ITEMS.map(({ id, label, icon }) => {
     const next = new URLSearchParams(params);
     next.set("panel", id);
@@ -73,7 +74,7 @@ export default function MediaPage() {
         <div className="page-viewport__body">
           <section aria-label={MEDIA_PANEL_ITEMS.find((item) => item.id === activePanel)?.label}
             className="min-h-[30rem] min-w-0 rounded-pallas-lg border bg-card p-3 sm:p-5">
-            <AiConfigMediaSection />
+            {activePanel === "draw-archive" ? <DrawArchivePanel /> : <AiConfigMediaSection />}
           </section>
         </div>
       </div>

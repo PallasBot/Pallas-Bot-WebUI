@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { useState } from "react";
+import type { TurnPage } from "@/api/chatTurnsApi";
 import { taskBodySettingKey, updateTaskBodySetting, useTaskBodySetting } from "@/api/taskBodyApi";
 import { Switch } from "@/components/ui/switch";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -33,6 +34,9 @@ export default function TaskBodySettings() {
       await client.cancelQueries({ queryKey: taskBodySettingKey });
       if (!value) {
         client.setQueryData(taskBodySettingKey, { ...setting.data, enabled: false });
+        await client.cancelQueries({ queryKey: ["chat-turns"] });
+        client.setQueriesData<TurnPage>({ queryKey: ["chat-turns"] }, old => old
+          ? { ...old, items: old.items.map(item => ({ ...item, trigger_preview: null })) } : old);
         for (const key of details) {
           await client.cancelQueries({ queryKey: key });
           client.setQueriesData<{ body?: unknown }>({ queryKey: key }, old => old ? { ...old, body: null } : old);
@@ -47,6 +51,7 @@ export default function TaskBodySettings() {
         await client.invalidateQueries({ queryKey: taskBodySettingKey });
       } finally {
         for (const key of details) void client.invalidateQueries({ queryKey: key });
+        void client.invalidateQueries({ queryKey: ["chat-turns"] });
       }
     } finally {
       setAwaitingConfirmation(false);

@@ -336,6 +336,7 @@ it("opens the error archive from the log actions toolbar and provides a return a
 });
 
 it("opens a task error archive entry from a task id query and expands the match", async () => {
+  const user = userEvent.setup();
   api.fetchLogErrors.mockResolvedValue({
     log_error_log: [{
       at: 1797403430, plugin: "log", exc_type: "Error", message: "其他错误", traceback: "",
@@ -359,9 +360,18 @@ it("opens a task error archive entry from a task id query and expands the match"
   expect(await screen.findByRole("heading", { name: "日志报错" })).toBeTruthy();
   const search = screen.getByRole("searchbox", { name: "搜索报错" }) as HTMLInputElement;
   expect(search.value).toBe("req-task-1");
-  expect(await screen.findByText("匹配 1 条 · 共 2 条")).toBeTruthy();
+  expect(await screen.findByText("匹配 1 条 · 本次显示 2 条（最多 120 条）")).toBeTruthy();
   expect(await screen.findByText(/任务 ID：\[req-task-1\]/)).toBeTruthy();
   expect(screen.getByText("媒体任务")).toBeTruthy();
+  expect(api.fetchLogErrors).toHaveBeenCalledWith("all", expect.objectContaining({ q: "req-task-1" }));
+  expect(screen.queryByText("其他错误")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "清除搜索" }));
+  expect(search.value).toBe("");
+  expect(document.activeElement).toBe(search);
+  expect(await screen.findByText("其他错误")).toBeTruthy();
+  expect(api.fetchLogErrors).toHaveBeenCalledWith("all", expect.objectContaining({ q: "" }));
+  expect(api.postLogErrorsCleanup).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "删除全部报错" })).toBeTruthy();
 });
 
 it("opens a task-linked search in all log sources instead of showing unrelated rows", async () => {
@@ -377,4 +387,26 @@ it("opens a task-linked search in all log sources instead of showing unrelated r
   expect(screen.getByText(/显示 1 条/)).toBeTruthy();
   expect(screen.queryByText("another task finished")).toBeNull();
   expect(api.fetchLogs.mock.calls.some(([, , source]) => source === undefined)).toBe(true);
+});
+
+it("returns from a task-linked error archive to the exact selected task after clearing search", async () => {
+  const user = userEvent.setup();
+  api.fetchLogErrors.mockResolvedValue({ log_error_log: [{ at: 1797403440, plugin: "task/media", exc_type: "TaskError", message: "task req-42", traceback: "" }] });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[{ pathname: "/log-errors", search: "?q=req-42", state: { returnToTask: "/ai/tasks?tab=media&bot=42&request=req-42" } }]}>
+        <Routes>
+          <Route path="/log-errors" element={<LogErrorsPage />} />
+          <Route path="/ai/tasks" element={<h1>任务已返回</h1>} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("task req-42")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "清除搜索" }));
+  const back = screen.getByRole("link", { name: "返回任务" });
+  expect(back.getAttribute("href")).toBe("/ai/tasks?tab=media&bot=42&request=req-42");
+  expect(screen.queryByRole("link", { name: "运行日志" })).toBeNull();
+  await user.click(back);
+  expect(await screen.findByText("任务已返回")).toBeTruthy();
 });

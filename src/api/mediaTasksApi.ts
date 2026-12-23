@@ -38,7 +38,7 @@ export type MediaTaskRow = {
   delivery_ms?: number | null;
 };
 
-export type MediaTaskDetail = MediaTaskRow & { body?: TaskBody | null };
+export type MediaTaskDetail = MediaTaskRow & { body?: TaskBody | null; generated_image?: boolean };
 
 export type MediaTaskListResult = {
   scope: { bot_id: number | null; group_id: number | null };

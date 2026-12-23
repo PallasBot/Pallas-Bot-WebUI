@@ -4185,6 +4185,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/media-tasks/{request_id}/draw-image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Media Task Draw Image */
+        get: operations["media_task_draw_image_pallas_api_llm_media_tasks__request_id__draw_image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/draw-archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Draw Archive */
+        get: operations["list_draw_archive_pallas_api_draw_archive_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/draw-archive/{identifier}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Draw Archive Image */
+        get: operations["draw_archive_image_pallas_api_draw_archive__identifier__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/draw-archive/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete Draw Archive */
+        post: operations["delete_draw_archive_pallas_api_draw_archive_delete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/chat-turns": {
         parameters: {
             query?: never;
@@ -6187,6 +6255,7 @@ export interface components {
             last_event: components["schemas"]["ChatTurnEvent"];
             /** Event Count */
             event_count: number;
+            trigger_preview?: components["schemas"]["ChatTurnTriggerPreview"] | null;
             /** Events */
             events: components["schemas"]["ChatTurnEvent"][];
             /** Truncated */
@@ -6272,6 +6341,14 @@ export interface components {
             last_event: components["schemas"]["ChatTurnEvent"];
             /** Event Count */
             event_count: number;
+            trigger_preview?: components["schemas"]["ChatTurnTriggerPreview"] | null;
+        };
+        /** ChatTurnTriggerPreview */
+        ChatTurnTriggerPreview: {
+            /** Text */
+            text: string;
+            /** Expires At */
+            expires_at: number;
         };
         /** CommonConfigApplyData */
         CommonConfigApplyData: {
@@ -6350,6 +6427,40 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "failed" | "unknown";
+        };
+        /** DrawArchiveDelete */
+        DrawArchiveDelete: {
+            /** Ids */
+            ids: string[];
+        };
+        /** DrawArchiveDeleteResult */
+        DrawArchiveDeleteResult: {
+            /** Removed */
+            removed: number;
+        };
+        /** DrawArchiveItem */
+        DrawArchiveItem: {
+            /** Id */
+            id: string;
+            /** Created At */
+            created_at: number;
+            /** Bot Id */
+            bot_id: string | null;
+            /** Group Id */
+            group_id: string;
+            /** User Id */
+            user_id: string;
+            /** Size */
+            size: number;
+        };
+        /** DrawArchivePage */
+        DrawArchivePage: {
+            /** Total */
+            total: number;
+            /** Total Bytes */
+            total_bytes: number;
+            /** Items */
+            items: components["schemas"]["DrawArchiveItem"][];
         };
         /** GitMirrorApplyPluginBody */
         GitMirrorApplyPluginBody: {
@@ -7489,6 +7600,11 @@ export interface components {
             /** Delivery Ms */
             delivery_ms?: number | null;
             body?: components["schemas"]["MediaTaskBody"] | null;
+            /**
+             * Generated Image
+             * @default false
+             */
+            generated_image: boolean;
         } & {
             [key: string]: unknown;
         };
@@ -8337,6 +8453,7 @@ export interface components {
             learn: string | null;
             /** Learn Ms */
             learn_ms: number | null;
+            trigger_preview?: components["schemas"]["RepeaterTriggerPreview"] | null;
         };
         /** RepeaterTraceData */
         RepeaterTraceData: {
@@ -8351,6 +8468,13 @@ export interface components {
              */
             preview_enabled: boolean;
             message_preview?: components["schemas"]["RepeaterMessagePreview"] | null;
+        };
+        /** RepeaterTriggerPreview */
+        RepeaterTriggerPreview: {
+            /** Text */
+            text: string;
+            /** Remaining Ms */
+            remaining_ms: number;
         };
         /**
          * SemanticExamplesSummary
@@ -9102,6 +9226,30 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["CommunityConnectivityCheckData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[DrawArchiveDeleteResult] */
+        _ApiOkResponse_DrawArchiveDeleteResult_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["DrawArchiveDeleteResult"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[DrawArchivePage] */
+        _ApiOkResponse_DrawArchivePage_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["DrawArchivePage"];
             /** Error */
             error?: null;
         };
@@ -16744,6 +16892,7 @@ export interface operations {
     repeater_metrics_pallas_api_repeater_metrics_get: {
         parameters: {
             query?: {
+                include_content?: boolean;
                 token?: string | null;
             };
             header?: {
@@ -17388,12 +17537,14 @@ export interface operations {
     _log_errors_pallas_api_log_errors_get: {
         parameters: {
             query?: {
-                /** @description 报错来源筛选：all|hub|worker-N */
+                /** @description 报错来源筛选：all|hub|work|embed|task|worker-N */
                 log_source?: string | null;
                 /** @description 单条 traceback 最大字符数，0 表示不截断 */
                 tb_limit?: number;
                 /** @description 最多返回条数 */
                 limit?: number;
+                /** @description 在全部保留归档中搜索异常、模块、摘要或堆栈 */
+                q?: string;
                 token?: string | null;
             };
             header?: {
@@ -22812,6 +22963,169 @@ export interface operations {
             };
         };
     };
+    media_task_draw_image_pallas_api_llm_media_tasks__request_id__draw_image_get: {
+        parameters: {
+            query?: {
+                bot_id?: number | null;
+                group_id?: number | null;
+                download?: boolean;
+                thumbnail?: boolean;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                    "image/jpeg": unknown;
+                    "image/webp": unknown;
+                    "image/gif": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_draw_archive_pallas_api_draw_archive_get: {
+        parameters: {
+            query?: {
+                bot_id?: string | null;
+                group_id?: string | null;
+                user_id?: string | null;
+                created_from?: number | null;
+                created_to?: number | null;
+                offset?: number;
+                limit?: number;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_DrawArchivePage_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    draw_archive_image_pallas_api_draw_archive__identifier__image_get: {
+        parameters: {
+            query?: {
+                thumbnail?: boolean;
+                download?: boolean;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                identifier: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/png": unknown;
+                    "image/jpeg": unknown;
+                    "image/webp": unknown;
+                    "image/gif": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_draw_archive_pallas_api_draw_archive_delete_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawArchiveDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_DrawArchiveDeleteResult_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     chat_turns_list_pallas_api_llm_chat_turns_get: {
         parameters: {
             query?: {
@@ -22822,6 +23136,7 @@ export interface operations {
                 reason?: string | null;
                 offset?: number;
                 limit?: number;
+                include_content?: boolean;
                 token?: string | null;
             };
             header?: {

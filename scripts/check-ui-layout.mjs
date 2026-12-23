@@ -170,8 +170,9 @@ try {
           await listLink.click();
           await page.getByRole("heading", { name: "日志报错" }).waitFor();
           assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), failedDraw.request_id);
-          await page.getByText("匹配 1 条 · 共 1 条").waitFor();
-          await page.goto(tasksUrl, { waitUntil: "domcontentloaded" });
+          await page.getByText("匹配 1 条 · 本次显示 1 条（最多 120 条）").waitFor();
+          await page.getByRole("link", { name: "返回任务" }).click();
+          await list.waitFor();
           await page.getByRole("button", { name: "查看详情：画画 生成图片" }).click();
           const detail = page.getByRole("region", { name: "任务详情" });
           await detail.getByText("测试绘图需求：白色山茶花").waitFor();
@@ -180,7 +181,11 @@ try {
           await detail.getByRole("link", { name: "查看报错日志" }).click();
           await page.getByRole("heading", { name: "日志报错" }).waitFor();
           assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), failedDraw.request_id);
-          console.log(`media task ${width}px: list/detail link -> error archive; body visible, no overflow`);
+          await page.getByRole("button", { name: "清除搜索" }).click();
+          assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), "");
+          await page.getByRole("link", { name: "返回任务" }).click();
+          await page.getByRole("region", { name: "任务详情" }).getByText("测试绘图需求：白色山茶花").waitFor();
+          console.log(`media task ${width}px: list/detail -> error archive -> same task, clear search, no overflow`);
         }
       }
       assert.deepEqual(errors, [], "unexpected browser errors");

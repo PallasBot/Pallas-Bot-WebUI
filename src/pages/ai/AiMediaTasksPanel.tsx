@@ -5,8 +5,9 @@ import "@/styles/status-pending.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, Copy, ListFilter, ListTodo, Layers, Search, ScrollText } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Calendar, Copy, ListFilter, ListTodo, Layers, ScrollText } from "lucide-react";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { taskLogReturnState } from "@/utils/taskLogNavigation";
 import {
   fetchMediaTasks,
   fetchMediaTaskDetail,
@@ -23,12 +24,13 @@ import {
 } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import StateBlock from "@/components/StateBlock";
+import TaskDrawImageSection from "@/components/TaskDrawImageSection";
 import TaskBodySection from "@/components/TaskBodySection";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ChromeField from "@/components/ChromeField";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
@@ -129,6 +131,9 @@ const FAILURE_DIAGNOSES: Record<string, { label: string; hint?: string }> = {
   runtime_overloaded: { label: "执行服务过载", hint: "检查执行负载" },
   rate_limited: { label: "媒体服务限流", hint: "检查服务限额" },
   internal_error: { label: "媒体服务内部错误" },
+  upstream_timeout: { label: "网关请求超时", hint: "检查绘图服务网络及响应时间" },
+  upstream_rejected: { label: "绘图网关拒绝请求", hint: "检查模型及请求参数" },
+  content_rejected: { label: "内容审核未通过" },
 };
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -221,8 +226,13 @@ function failureDiagnosis(task: MediaTaskRow): { label: string; hint?: string } 
   const failureClass = typeof task.failure_class === "string" ? task.failure_class.trim() : "";
   const errorCode = typeof task.error === "string" ? task.error.trim() : "";
   // 中断/超时只说明观测终止，旧记录的矛盾错误码不能据此断言送达失败。
-  if (task.state === "interrupted") return FAILURE_DIAGNOSES.delivery_unknown;
+  if (task.state === "interrupted") {
+    return (failureClass || errorCode) === "worker_lost" ? FAILURE_DIAGNOSES.worker_lost : FAILURE_DIAGNOSES.delivery_unknown;
+  }
   if (task.state === "timeout" || task.state === "cancelled") return FAILURE_DIAGNOSES[task.state];
+  if (task.capability === "draw" && (failureClass || errorCode) === "download_failed") {
+    return { label: "生成图片下载失败", hint: "检查图片来源及网络" };
+  }
   return lookup(FAILURE_DIAGNOSES, failureClass || errorCode)
     || { label: "任务失败" };
 }
@@ -230,18 +240,23 @@ function failureDiagnosis(task: MediaTaskRow): { label: string; hint?: string } 
 const DIAGNOSIS_STATES = new Set(["failed", "cancelled", "timeout", "interrupted"]);
 const ERROR_LOG_STATES = new Set(["failed", "timeout", "interrupted"]);
 
+function hasTaskErrorLog(task: MediaTaskRow) {
+  return ERROR_LOG_STATES.has(task.state) && (task.failure_class || task.error) !== "content_rejected";
+}
+
 function mediaTaskLogPath(task: MediaTaskRow, errors: boolean) {
   return `${errors ? "/log-errors" : "/logs"}?q=${encodeURIComponent(task.request_id)}`;
 }
 
 function FailureDiagnosis({ task, detail = false }: { task: MediaTaskRow; detail?: boolean }) {
+  const location = useLocation();
   const { label, hint } = failureDiagnosis(task);
-  const errors = ERROR_LOG_STATES.has(task.state);
+  const errors = hasTaskErrorLog(task);
   return (
     <div className={detail ? "rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs [overflow-wrap:anywhere]" : "mt-1 text-xs [overflow-wrap:anywhere]"}>
       <p className="text-destructive">{label}</p>
       {hint ? <p className="mt-0.5 text-muted-foreground">{hint}</p> : null}
-      <Link to={mediaTaskLogPath(task, errors)}
+      <Link to={mediaTaskLogPath(task, errors)} state={taskLogReturnState(location)}
         className="inline-flex min-h-[var(--console-compact-row-height)] max-w-full items-center gap-1 rounded-sm font-medium text-[var(--accent)] underline underline-offset-4">
         <ScrollText className="size-3.5 shrink-0" aria-hidden />
         {errors ? "查看报错日志" : "查看运行日志"}
@@ -266,6 +281,8 @@ function DrawRoutingDetails({ task }: { task: MediaTaskRow }) {
   const delivered = drawGatewayLabel(details.delivered_gateway);
   const requestedModel = nonEmptyText(details.requested_model);
   const responseModel = nonEmptyText(details.response_model);
+  const httpStatus = typeof details.last_http_status === "number" && Number.isInteger(details.last_http_status)
+    && details.last_http_status >= 100 && details.last_http_status <= 599 ? String(details.last_http_status) : null;
   const routeRows: [string, string | null][] = [
     ["首次请求模型", requestedModel],
     ["首次请求服务商", nonEmptyText(details.requested_provider)],
@@ -275,6 +292,7 @@ function DrawRoutingDetails({ task }: { task: MediaTaskRow }) {
       ["末次尝试服务商", nonEmptyText(details.last_provider)],
       ["末次尝试网关", last],
     ] as [string, string | null][] : []),
+    ["绘图网关 HTTP 状态", httpStatus],
     ["处理线路请求模型", nonEmptyText(details.processed_model)],
     ["处理网关服务商", nonEmptyText(details.processed_provider)],
     ["处理网关", processed],
@@ -284,7 +302,7 @@ function DrawRoutingDetails({ task }: { task: MediaTaskRow }) {
   ];
   return <section aria-label="模型与路由" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
     <h4 className="text-xs font-medium text-muted-foreground">模型与路由</h4>
-    {!first && !requestedModel && !responseModel && !processed && !delivered ? <p className="text-xs text-muted-foreground">{ACTIVE_MEDIA_STATES.has(task.state) ? "任务结束后展示已记录的模型与线路" : "未记录请求与实际模型"}</p> :
+    {!first && !requestedModel && !responseModel && !processed && !delivered && !httpStatus ? <p className="text-xs text-muted-foreground">{ACTIVE_MEDIA_STATES.has(task.state) ? "任务结束后展示已记录的模型与线路" : "未记录请求与实际模型"}</p> :
       <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
         {routeRows.filter(([, value]) => value != null).map(([label, value]) => <div key={label} className="contents">
           <dt className="text-muted-foreground">{label}</dt>
@@ -380,6 +398,7 @@ function detailEntries(task: MediaTaskRow): Array<{ key: string; label: string; 
 
 export default function AiMediaTasksPanel() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
   const { botId, groupId } = useAiObservationScope();
   const scopeBot = parseScopeBotId(botId);
   const scopeGroup = parseScopeGroupId(groupId);
@@ -567,11 +586,9 @@ export default function AiMediaTasksPanel() {
                 </SelectContent>
               </Select>
             </ChromeField>
-            <div className="relative min-w-0 sm:w-48">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-              <Input ref={searchInput} className="pl-8" value={search} maxLength={128} placeholder="搜索歌名、歌曲 ID 或任务 ID" aria-label="搜索任务"
-                onChange={event => updateParams({ q: event.target.value, request: "" })} />
-            </div>
+            <SearchInput ref={searchInput} className="min-w-0 sm:w-48" value={search} maxLength={128}
+              placeholder="搜索歌名、歌曲 ID 或任务 ID" aria-label="搜索任务"
+              onValueChange={value => updateParams({ q: value, request: "" })} />
           </div>
         </CardHeader>
         <CardContent className={taskListStyles.content}>
@@ -653,15 +670,18 @@ export default function AiMediaTasksPanel() {
                           >
                             {copiedId === selected.request_id ? "已复制" : "复制 ID"}
                           </Button>
-                          {ERROR_LOG_STATES.has(selected.state) ? (
-                            <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, true)}><ScrollText className="size-4" aria-hidden />报错日志</Link></Button>
+                          {hasTaskErrorLog(selected) ? (
+                            <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, true)} state={taskLogReturnState(location)}><ScrollText className="size-4" aria-hidden />报错日志</Link></Button>
                           ) : null}
-                          <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, false)}><ScrollText className="size-4" aria-hidden />运行日志</Link></Button>
+                          <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, false)} state={taskLogReturnState(location)}><ScrollText className="size-4" aria-hidden />运行日志</Link></Button>
                         </div>
                       </div>
                       {selected.capability === "draw" && <TaskBodySection
                         body={detailMatchesScope && !detailQuery.isPlaceholderData ? detail.body : null}
                         inputLabel="用户需求" outputLabel="实际投递" />}
+                      {selected.capability === "draw" && detailMatchesScope && !detailQuery.isPlaceholderData && <TaskDrawImageSection
+                        requestId={selected.request_id} botId={selected.bot_id} groupId={selected.group_id}
+                        body={detail.body} available={detail.generated_image} />}
                       {selected.capability === "draw" && <DrawRoutingDetails task={selected} />}
                       {timings.length ? <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                         <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>

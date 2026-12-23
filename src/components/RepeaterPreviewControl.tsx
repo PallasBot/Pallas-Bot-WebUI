@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchPluginConfig, putPluginConfig } from "@/api/fullConsole";
 import { configApplicationMessage } from "@/components/configApplicationFeedback";
 import { Switch } from "@/components/ui/switch";
@@ -9,25 +9,41 @@ import { fieldModel } from "@/utils/pluginConfigFieldModel";
 const fieldName = "diagnostic_message_preview";
 const configKey = ["plugin-config", "repeater"] as const;
 export const REPEATER_TRACE_QUERY_KEY = ["repeater-trace"] as const;
+export const REPEATER_METRICS_QUERY_KEY = ["repeater-metrics"] as const;
+const previewMutationKey = ["repeater-preview-setting"] as const;
+
+export function useRepeaterPreviewSetting() {
+  const config = useQuery({
+    queryKey: configKey,
+    queryFn: () => fetchPluginConfig("repeater"),
+    retry: false, staleTime: 5000, refetchInterval: 30000,
+  });
+  const field = config.data?.fields.find(item => item.name === fieldName && item.kind === "bool" && !item.readonly);
+  const disabling = useIsMutating({ mutationKey: previewMutationKey, predicate: mutation => mutation.state.variables === false }) > 0;
+  const enabled = disabling || config.isError ? false : field ? fieldModel(field) === "true" : undefined;
+  return { config, field, enabled };
+}
 
 export default function RepeaterPreviewControl() {
   const id = useId();
   const client = useQueryClient();
-  const config = useQuery({
-    queryKey: configKey,
-    queryFn: () => fetchPluginConfig("repeater"),
-    retry: false,
-  });
+  const { config, field } = useRepeaterPreviewSetting();
+  async function clearPreviews() {
+    await client.cancelQueries({ queryKey: REPEATER_TRACE_QUERY_KEY });
+    await client.cancelQueries({ queryKey: REPEATER_METRICS_QUERY_KEY });
+    client.setQueriesData<{ message_preview?: unknown }>({ queryKey: REPEATER_TRACE_QUERY_KEY },
+      data => data?.message_preview ? { ...data, message_preview: null } : data);
+    client.setQueriesData<{ recent?: { trigger_preview?: unknown }[] }>({ queryKey: REPEATER_METRICS_QUERY_KEY },
+      data => data?.recent ? { ...data, recent: data.recent.map(row => ({ ...row, trigger_preview: null })) } : data);
+  }
   const save = useMutation({
+    mutationKey: previewMutationKey,
     mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [fieldName]: enabled }),
+    onMutate: async enabled => { if (!enabled) await clearPreviews(); },
     onSuccess: async (response, enabled) => {
       await client.cancelQueries({ queryKey: configKey });
       client.setQueryData(configKey, response);
-      if (!enabled) {
-        await client.cancelQueries({ queryKey: REPEATER_TRACE_QUERY_KEY });
-        client.setQueriesData<{ message_preview?: unknown }>({ queryKey: REPEATER_TRACE_QUERY_KEY },
-          data => data?.message_preview ? { ...data, message_preview: null } : data);
-      }
+      if (!enabled) await clearPreviews();
       await client.invalidateQueries({ queryKey: ["plugin-config-raw", "repeater"] });
       const feedback = configApplicationMessage(response, "正文设置已保存");
       pushConsoleToast(feedback.message, feedback.failed ? "err" : "ok");
@@ -36,8 +52,11 @@ export default function RepeaterPreviewControl() {
       // A partial save can fail after persisting the field. Read the actual setting.
       await client.invalidateQueries({ queryKey: configKey });
     },
+    onSettled: async (_response, _error, enabled) => {
+      void client.invalidateQueries({ queryKey: REPEATER_METRICS_QUERY_KEY });
+      if (enabled) void client.invalidateQueries({ queryKey: REPEATER_TRACE_QUERY_KEY });
+    },
   });
-  const field = config.data?.fields.find(item => item.name === fieldName && item.kind === "bool" && !item.readonly);
   const status = save.data && configApplicationMessage(save.data, "正文设置已保存");
   if (!field) return null;
 
@@ -51,7 +70,7 @@ export default function RepeaterPreviewControl() {
         disabled={config.isError || save.isPending}
         onCheckedChange={enabled => save.mutate(enabled)}
       />
-      <span id={`${id}-hint`} className="sr-only">开启后仅在新记录的详情中显示正文，保留 2 分钟</span>
+      <span id={`${id}-hint`} className="sr-only">开启后新记录展示触发消息和投递正文，保留 2 分钟</span>
       {save.isError || config.isError
         ? <span role="alert" className="text-destructive">{save.isError ? "未能确认保存结果，请重试" : "无法读取正文设置"}</span>
         : status?.persistent && <span role={status.failed ? "alert" : "status"} className="text-muted-foreground">{status.message}</span>}

@@ -51,7 +51,8 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   const event = { ts: "2026-12-21T01:58:31Z", layer: "decision", stage: "reply_gate",
     decision: "skipped", reason: "noise", metrics: {} };
   api.getTurns.mockResolvedValue({ total: 1, truncated: true, items: [{ turn_id: id, state: "skip",
-    event_count: 1, updated_at: event.ts, last_event: event }] });
+    event_count: 1, updated_at: event.ts, last_event: event,
+    trigger_preview: { text: "不得展示的旧列表正文", expires_at: Date.now() / 1000 + 60 } }] });
   api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", truncated: true, events: [event],
     body: { input_text: "不得展示的旧缓存", expires_at: Date.now() / 1000 + 60 } });
   api.copyTextToClipboard.mockResolvedValue(true);
@@ -62,6 +63,9 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   const hint = "仅展示最近记录，部分回合可能缺少早期事件";
   expect(screen.getByRole("heading", { name: "最近回合" }).nextElementSibling?.textContent).toBe(hint);
   expect(within(list).getByText("已跳过")).toBeTruthy();
+  expect(within(list).getByText("决策")).toBeTruthy();
+  expect(within(list).getByText("消息过短或无实质内容")).toBeTruthy();
+  expect(within(list).queryByText("不得展示的旧列表正文")).toBeNull();
   expect(within(list).getByText(id.slice(0, 8))).toBeTruthy();
   await user.click(within(list).getByRole("button", { name: "复制 ID" }));
   expect(api.copyTextToClipboard).toHaveBeenLastCalledWith(id);
@@ -96,7 +100,10 @@ it("switches sibling details using the existing list and displays only reported 
     decision: "skipped", reason: "noise", metrics: {} };
   const summary = (turn_id: string) => ({ turn_id, state: "skip", event_count: 1,
     updated_at: event.ts, last_event: event });
-  api.getTurns.mockResolvedValue({ total: 2, items: [summary(firstId), summary(secondId)] });
+  api.getTurns.mockResolvedValue({ total: 2, items: [
+    { ...summary(firstId), trigger_preview: { text: "触发语句", expires_at: Date.now() / 1000 + 60 } },
+    { ...summary(secondId), trigger_preview: { text: "不得展示的过期列表语句", expires_at: Date.now() / 1000 - 1 } },
+  ] });
   api.bodyEnabled = true;
   api.getTurn.mockImplementation(async id => ({ ...summary(id), truncated: true,
     body: id === firstId ? { input_text: "触发语句", output_text: "实际发出的第一泡", expires_at: Date.now() / 1000 + 60 }
@@ -114,6 +121,12 @@ it("switches sibling details using the existing list and displays only reported 
   const user = userEvent.setup();
   renderTasks();
   const opening = await screen.findByRole("button", { name: "查看回合详情：aaaa1111" });
+  const row = opening.closest("li")!;
+  expect(within(row).getByText("触发语句")).toBeTruthy();
+  expect(within(row).getByText("已跳过")).toBeTruthy();
+  expect(within(row).getByText("决策")).toBeTruthy();
+  expect(screen.queryByText("不得展示的过期列表语句")).toBeNull();
+  expect(api.getTurns).toHaveBeenCalledWith(expect.objectContaining({ include_content: true }));
   await user.click(opening);
   const rail = screen.getByRole("navigation", { name: "切换聊天回合" });
   const first = within(rail).getByRole("button", { name: /aaaa1111/ });
@@ -141,7 +154,7 @@ it("switches sibling details using the existing list and displays only reported 
   expect(second.getAttribute("aria-current")).toBe("true");
   expect(document.activeElement).toBe(second);
   expect(await screen.findByText("在接话筛选时跳过，未记录该阶段耗时")).toBeTruthy();
-  expect(screen.queryByText("触发语句")).toBeNull();
+  expect(within(screen.getByRole("region", { name: "回合详情" })).queryByText("触发语句")).toBeNull();
   expect(screen.queryByText("实际发出的第一泡")).toBeNull();
   expect(screen.queryByText("不得展示的过期语句")).toBeNull();
   expect(screen.getByText("未记录正文或记录已过期")).toBeTruthy();
@@ -163,4 +176,18 @@ it("hides expired body automatically while the same detail remains open", () => 
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("replaces the trigger title with a diagnostic reason when a visible list preview expires", async () => {
+  api.bodyEnabled = true;
+  const event = { ts: "2026-12-21T01:58:31Z", layer: "perception", stage: "speak", decision: "skip", reason: "back_and_forth", metrics: {} };
+  api.getTurns.mockImplementation(async () => ({ total: 1, items: [{
+    turn_id: "abab1111111111111111111111111111", state: "skip", event_count: 1,
+    updated_at: event.ts, last_event: event, trigger_preview: { text: "限时触发标题", expires_at: Date.now() / 1000 + 0.8 },
+  }] }));
+  renderTasks();
+  const list = await screen.findByRole("list", { name: "最近回合列表" });
+  expect(await within(list).findByText("限时触发标题")).toBeTruthy();
+  await waitFor(() => expect(within(list).queryByText("限时触发标题")).toBeNull(), { timeout: 3000 });
+  expect(within(list).getByText("群友正在交谈")).toBeTruthy();
 });

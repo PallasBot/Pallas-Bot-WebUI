@@ -18,6 +18,8 @@ it("requires explicit opt-in and clears cached task bodies when disabled", async
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const keys = [["media-tasks", "detail", "sample"], ["chat-turn", {}, "sample"]];
   for (const key of keys) client.setQueryData(key, { body: { input_text: "sample body" }, state: "sent" });
+  const listKey = ["chat-turns", { include_content: true }];
+  client.setQueryData(listKey, { items: [{ turn_id: "example", trigger_preview: { text: "sample list body" } }] });
   render(<QueryClientProvider client={client}><TaskBodySettings /></QueryClientProvider>);
   const input = screen.getByRole("checkbox", { name: "记录任务正文" }) as HTMLInputElement;
   await waitFor(() => expect(input.disabled).toBe(false));
@@ -36,4 +38,5 @@ it("requires explicit opt-in and clears cached task bodies when disabled", async
   await waitFor(() => expect(!input.checked && !input.disabled).toBe(true));
   expect(api.put).toHaveBeenCalledWith("/llm/task-body-setting", { enabled: false });
   for (const key of keys) expect(client.getQueryData(key)).toEqual({ body: null, state: "sent" });
+  expect(client.getQueryData(listKey)).toEqual({ items: [{ turn_id: "example", trigger_preview: null }] });
 });

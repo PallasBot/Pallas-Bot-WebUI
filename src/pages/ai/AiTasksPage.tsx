@@ -3,7 +3,8 @@ import { taskListStyles } from "./taskListStyles";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ListTodo, Plus, X } from "lucide-react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { taskLogReturnState } from "@/utils/taskLogNavigation";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { readAiTaskTab } from "@/config/aiObservationSections";
 import {
@@ -224,6 +225,7 @@ function AiRemindersPanel() {
   const scopeIsValid = (!botId.trim() || scopeBot != null) && (!groupId.trim() || scopeGroup != null);
   const [taskFilter, setTaskFilter] = useState<AgentTaskState>("open");
   const [offset, setOffset] = useState(0);
+  const location = useLocation();
   const [selectedId, setSelectedId] = useState("");
   const backButton = useRef<HTMLButtonElement>(null);
   const [cancelTarget, setCancelTarget] = useState<AgentTaskTarget | null>(null);
@@ -611,7 +613,7 @@ function AiRemindersPanel() {
                         ) : null}
                         {status === "failed" && taskId ? (
                           <Button size="sm" variant="outline" asChild>
-                            <Link to={`/log-errors?q=${encodeURIComponent(taskId)}`}>报错日志</Link>
+                            <Link to={`/log-errors?q=${encodeURIComponent(taskId)}`} state={taskLogReturnState(location)}>报错日志</Link>
                           </Button>
                         ) : null}
                         {canCancel && owner && result?.pausable_names?.includes(taskName)

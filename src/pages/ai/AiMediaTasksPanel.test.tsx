@@ -360,7 +360,7 @@ it.each([
   ["task_failed", "媒体服务执行失败", "查看报错日志"],
 ])("uses the same safe diagnosis for %s in the list and detail", async (failure, label, hint) => {
   const user = userEvent.setup();
-  const state = failure === "delivery_unknown" ? "interrupted" : failure === "timeout" ? "timeout" : "failed";
+  const state = failure === "delivery_unknown" || failure === "worker_lost" ? "interrupted" : failure === "timeout" ? "timeout" : "failed";
   mockMediaRows([{ ...baseTask, request_id: "diagnostic-1", capability: "tts", state, failure_class: failure, error: "raw upstream exception SECRET", details: { text_chars: 7 } }]);
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   expect(await screen.findByText(label)).toBeTruthy();
@@ -506,7 +506,7 @@ it("returns keyboard focus to the row opening detail, and to search when the row
   });
   back = screen.getByRole("button", { name: "返回列表" });
   await user.click(back);
-  expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "搜索任务" }));
+  expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "搜索任务" }));
 });
 
 it("keeps the selected detail across pagination even when the current page no longer contains it", async () => {
@@ -730,4 +730,14 @@ it("uses the shared divider-only task list and separates detail timing and stage
   expect(within(detail).getByRole("region", { name: "任务阶段" })).toBeTruthy();
   const nav = screen.getByRole("navigation", { name: "切换媒体任务" });
   expect(nav.querySelector('[aria-current="true"]')).toBeTruthy();
+});
+
+
+it("keeps expected draw content rejection in runtime logs rather than error archive", async () => {
+  mockMediaRows([{ ...baseTask, request_id: "draw-policy", capability: "draw", state: "failed", failure_class: "content_rejected", details: {} }]);
+  await act(async () => { renderPage("/ai/tasks?tab=media&bot=10001&group=0"); });
+  expect(await screen.findByText("内容审核未通过", {}, {timeout: 10000})).toBeTruthy();
+  const link = screen.getByRole("link", { name: "查看运行日志" });
+  expect(link.getAttribute("href")).toBe("/logs?q=draw-policy");
+  expect(screen.queryByRole("link", { name: "查看报错日志" })).toBeNull();
 });

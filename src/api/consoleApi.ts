@@ -3012,14 +3012,15 @@ export type LogErrorsData = Pick<
 /** 日志报错页：专用轻量接口，旧后端回退 plugin-run-stats?view=log_errors */
 export async function fetchLogErrors(
   logSource?: string,
-  options?: { tbLimit?: number; bypassCache?: boolean },
+  options?: { tbLimit?: number; bypassCache?: boolean; q?: string },
 ): Promise<LogErrorsData> {
   const src = logSource && logSource !== "all" ? logSource : "all";
   const tbLimit = options?.tbLimit ?? 0;
   const cacheKey = `log-errors:${src}:${tbLimit}`;
-  return readLogErrorsCached(cacheKey, options?.bypassCache === true, async () => {
+  const q = options?.q?.trim().slice(0, 200) ?? "";
+  const load = async () => {
     try {
-      return await fetchLogErrorsFromNetwork(src, tbLimit);
+      return await fetchLogErrorsFromNetwork(src, tbLimit, q);
     } catch (err) {
       if (!isLogErrorsDedicatedEndpointMissing(err)) throw err;
       return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/plugin-run-stats"]["get"]>(
@@ -3033,7 +3034,9 @@ export async function fetchLogErrors(
         },
       )) as LogErrorsData;
     }
-  });
+  };
+  // 搜索词不进入全局快照缓存，避免每次键入累积一份错误日志。
+  return q ? load() : readLogErrorsCached(cacheKey, options?.bypassCache === true, load);
 }
 
 const LOG_ERRORS_FRESH_MS = 3_000;
@@ -3041,8 +3044,9 @@ const LOG_ERRORS_STALE_MS = 20_000;
 const logErrorsCache = new Map<string, { data: LogErrorsData; ts: number }>();
 const logErrorsInflight = new Map<string, Promise<LogErrorsData>>();
 
-async function fetchLogErrorsFromNetwork(source: string, tbLimit: number): Promise<LogErrorsData> {
-  const params: { log_source?: string; tb_limit: number; limit: number } = { tb_limit: tbLimit, limit: 120 };
+async function fetchLogErrorsFromNetwork(source: string, tbLimit: number, q: string): Promise<LogErrorsData> {
+  const params: { log_source?: string; tb_limit: number; limit: number; q?: string } = { tb_limit: tbLimit, limit: 120 };
+  if (q) params.q = q;
   if (source !== "all") params.log_source = source;
   const { data } = await http.get<{ ok: boolean; data: LogErrorsData }>("/log-errors", { params });
   if (!data?.ok || !data.data) throw new Error("/log-errors: 响应异常");
