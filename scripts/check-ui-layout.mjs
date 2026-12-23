@@ -170,16 +170,19 @@ try {
       const tasks = nav.getByRole("link", { name: "任务" });
       await observation.click();
       await page.waitForURL(origin + "/pallas/ai/overview");
+      await nav.locator('[aria-current="page"]').filter({ hasText: "AI 观测" }).waitFor();
       assert.equal(await observation.getAttribute("aria-current"), "page");
       assert.equal(await tasks.getAttribute("aria-current"), null);
       await tasks.click();
       await page.waitForURL(origin + "/pallas/ai/tasks");
+      await nav.locator('[aria-current="page"]').filter({ hasText: "任务" }).waitFor();
       assert.equal(await tasks.getAttribute("aria-current"), "page");
       assert.equal(await observation.getAttribute("aria-current"), null);
       await nav.getByRole("button", { name: "更多" }).click();
       const aiDrawer = page.getByRole("dialog", { name: "主导航" });
       await aiDrawer.getByRole("link", { name: "运行日志" }).click();
       await page.waitForURL(origin + "/pallas/logs");
+      await nav.locator('[aria-current="location"]').filter({ hasText: "更多" }).waitFor();
       assert.equal(await nav.getByRole("button", { name: "更多" }).getAttribute("aria-current"), "location");
       console.log(theme + ": observation, tasks and logs navigation");
       // Version cards must retain equal columns and centered labels/values,
