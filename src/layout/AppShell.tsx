@@ -64,6 +64,7 @@ const SIDEBAR_GROUPS_KEY = "pallas.react.sidebar.groups.collapsed";
 const SHELL_NOTICE_DEFER_MS = 1200;
 const SHELL_MAIN_NAV = MAIN_NAV_ITEMS.filter((item) => !isAiWorkspace(item.to));
 const PLUGINS_NAV_ITEM = SHELL_MAIN_NAV.find((item) => item.to === "/plugins");
+const LOGS_NAV_ITEM = SHELL_MAIN_NAV.find((item) => item.to === "/logs");
 const QUICK_NAV_ITEMS = [...SHELL_MAIN_NAV, ...AI_WORKSPACE_ITEMS];
 const AI_WORKSPACE_ENTRY = "/ai/config/provider";
 const QUICK_NAV_ALIASES: Record<string, readonly string[]> = {
@@ -931,6 +932,11 @@ export default function AppShell() {
             {mobileMenuFromMore && PLUGINS_NAV_ITEM ? (
               <div className="shell-mobile-nav__shortcut">
                 <NavItemLink item={PLUGINS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} />
+              </div>
+            ) : null}
+            {mobileMenuFromMore && aiActive && LOGS_NAV_ITEM ? (
+              <div className="shell-mobile-nav__shortcut">
+                <NavItemLink item={LOGS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} />
               </div>
             ) : null}
             <nav className="shell-mobile-nav__links" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>

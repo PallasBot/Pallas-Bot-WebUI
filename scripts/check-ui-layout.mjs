@@ -145,7 +145,7 @@ try {
             const text = item.querySelector(".shell-mobile-tabbar__label");
             return { label: text.textContent, width: rect.width, height: rect.height, left: rect.left, right: rect.right, overflow: text.scrollWidth - text.clientWidth };
           }));
-          assert.deepEqual(tabs.map(tab => tab.label), ["仪表盘", "复读", "任务", "日志", "更多"]);
+          assert.deepEqual(tabs.map(tab => tab.label), ["仪表盘", "复读", "任务", "AI 观测", "更多"]);
           assert.ok(tabs.every(tab => tab.width >= 44 && tab.height >= 44 && tab.left >= 0 && tab.right <= width && tab.overflow <= 1), label + " mobile shortcuts too small or clipped " + JSON.stringify(tabs));
           const more = mobileBar.getByRole("button", { name: "更多" });
           await more.focus();
@@ -163,6 +163,25 @@ try {
         }
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
       }
+      // The mobile observation shortcut and Tasks must stay distinct.
+      await page.setViewportSize({ width: 390, height: 844 });
+      const nav = page.getByRole("navigation", { name: "底部导航" });
+      const observation = nav.getByRole("link", { name: "AI 观测" });
+      const tasks = nav.getByRole("link", { name: "任务" });
+      await observation.click();
+      await page.waitForURL(origin + "/pallas/ai/overview");
+      assert.equal(await observation.getAttribute("aria-current"), "page");
+      assert.equal(await tasks.getAttribute("aria-current"), null);
+      await tasks.click();
+      await page.waitForURL(origin + "/pallas/ai/tasks");
+      assert.equal(await tasks.getAttribute("aria-current"), "page");
+      assert.equal(await observation.getAttribute("aria-current"), null);
+      await nav.getByRole("button", { name: "更多" }).click();
+      const aiDrawer = page.getByRole("dialog", { name: "主导航" });
+      await aiDrawer.getByRole("link", { name: "运行日志" }).click();
+      await page.waitForURL(origin + "/pallas/logs");
+      assert.equal(await nav.getByRole("button", { name: "更多" }).getAttribute("aria-current"), "location");
+      console.log(theme + ": observation, tasks and logs navigation");
       // Version cards must retain equal columns and centered labels/values,
       // including the truncated version button on a narrow screen.
       for (const width of [320, 390, 1440]) {

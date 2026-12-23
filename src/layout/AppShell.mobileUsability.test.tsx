@@ -393,19 +393,47 @@ it("offers four direct mobile shortcuts and More for other pages", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell();
   const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
-  expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["仪表盘", "复读", "任务", "日志"]);
+  expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["仪表盘", "复读", "任务", "AI 观测"]);
   const more = nav.getByRole("button", { name: "更多" });
   expect(more.getAttribute("aria-current")).toBe("location");
   expect(nav.queryByRole("link", { name: "插件列表" })).toBeNull();
-  expect(nav.queryByRole("link", { name: "AI 观测" })).toBeNull();
+  expect(nav.queryByRole("link", { name: "日志" })).toBeNull();
 
-  for (const [label, path] of [["复读", "/repeater"], ["任务", "/ai/tasks"], ["日志", "/logs"], ["仪表盘", "/"]]) {
+  for (const [label, path] of [["复读", "/repeater"], ["任务", "/ai/tasks"], ["AI 观测", "/ai/overview"], ["仪表盘", "/"]]) {
     const link = nav.getByRole("link", { name: label });
     await user.click(link);
     await waitFor(() => expect(router.state.location.pathname).toBe(path));
     expect(link.getAttribute("aria-current")).toBe("page");
     expect(more.getAttribute("aria-current")).toBeNull();
   }
+});
+
+it("selects AI observation without also selecting the independent Tasks shortcut", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell("/ai/tasks?bot=10001&group=20002&scene=group_chat");
+  const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
+  const task = nav.getByRole("link", { name: "任务" });
+  const observation = nav.getByRole("link", { name: "AI 观测" });
+  const more = nav.getByRole("button", { name: "更多" });
+  expect(task.getAttribute("aria-current")).toBe("page");
+  expect(observation.getAttribute("aria-current")).toBeNull();
+  await user.click(observation);
+  expect(router.state.location.pathname + router.state.location.search).toBe("/ai/overview");
+  expect(task.getAttribute("aria-current")).toBeNull();
+  expect(observation.getAttribute("aria-current")).toBe("page");
+
+  for (const path of ["/ai/logs", "/ai/statistics", "/ai/session", "/ai/diagnostics"]) {
+    await act(async () => { await router.navigate(path); });
+    expect(observation.getAttribute("aria-current")).toBe("location");
+    expect(task.getAttribute("aria-current")).toBeNull();
+    expect(more.getAttribute("aria-current")).toBeNull();
+  }
+  await user.click(more);
+  const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+  await user.click(drawer.getByRole("link", { name: "运行日志" }));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/logs"));
+  expect(observation.getAttribute("aria-current")).toBeNull();
+  expect(more.getAttribute("aria-current")).toBe("location");
 });
 
 it("opens the same navigation drawer from More and restores keyboard focus to More", async () => {
@@ -420,6 +448,7 @@ it("opens the same navigation drawer from More and restores keyboard focus to Mo
   expect(within(drawer).getByRole("link", { name: "插件列表" })).toBeTruthy();
   expect(within(drawer).getByRole("link", { name: "AI 工作区" })).toBeTruthy();
   expect(within(drawer).getByRole("link", { name: "回复诊断" })).toBeTruthy();
+  expect(within(drawer).getByRole("link", { name: "运行日志" })).toBeTruthy();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(more));
   expect(more.getAttribute("aria-expanded")).toBe("false");
@@ -432,6 +461,7 @@ it("opens the same navigation drawer from More and restores keyboard focus to Mo
   await user.click(more);
   const regular = within(await screen.findByRole("dialog", { name: "主导航" }));
   expect(regular.getAllByRole("link", { name: "插件列表" })).toHaveLength(1);
+  expect(regular.getAllByRole("link", { name: "运行日志" })).toHaveLength(1);
   await user.click(regular.getByRole("link", { name: "AI 工作区" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
   expect(more.getAttribute("aria-current")).toBe("location");
@@ -638,7 +668,7 @@ it("keeps the logs area selected on a direct error archive link without a duplic
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell("/log-errors");
   const bottom = screen.getByRole("navigation", { name: "底部导航" });
-  expect(within(bottom).getByRole("link", { name: "日志" }).getAttribute("aria-current")).toBe("location");
+  expect(within(bottom).getByRole("button", { name: "更多" }).getAttribute("aria-current")).toBe("location");
   expect(document.title).toBe("日志报错 · 控制台");
 
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
