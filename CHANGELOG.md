@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [1.1.2] - 2026-12-23
 
 最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
 
@@ -18,6 +18,24 @@
 
 - 统一功能卡片标题、图标间距与工具栏控件密度，优化偏好页自适应和部分加载状态。
 - 补充项目级 UI Skill、设计规范与实际浏览器布局验收，沿用现有主题与交互。
+
+### 提交明细
+
+### Fixed
+
+* fix(deps): 升级 axios 修复高危漏洞 ([7ef6fc17](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/7ef6fc17d520806795decfc6bbe663918662465d))
+* fix(ui): 修复趋势图动效与控件过渡 ([f273e589](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/f273e5890ca0e8b7a39a99cdc95c795f366c4e81))
+* fix(ui): 修复管理列表分页栏显隐 ([2996a69b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2996a69baeda68877c72ebec755a644f8b814f9c))
+
+### Changed
+
+* docs(release): 补充 v1.1.2 发布说明 ([c40fae54](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c40fae54aefb0e6ebad285964a44753826bb389d))
+* refactor(ui): 统一控件密度与页面样式 ([e945be24](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e945be243c01848fa6043155671b491419983d73))
+* test(ui): 完善动效规范与浏览器验收 ([ed63216e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ed63216e4cda6d5d7081a32bda73e61eef6e6c42))
+* test(ui): 落地设计规范与布局验收 ([596e412b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/596e412b68de2854d413e4af517dbe9d399ac1c6))
+
+**完整变更**: [`v1.1.1...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.1...HEAD)
+
 
 ## [1.1.1] - 2026-12-21
 
@@ -42,7 +60,6 @@
 * test(dashboard): 同步 Docker 已安装版本标签 ([74528ea2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/74528ea259531141679383e14617e8c959d051d1))
 
 **完整变更**: [`v1.1.0...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.0...HEAD)
-
 
 ## [1.1.0] - 2026-12-21
 
