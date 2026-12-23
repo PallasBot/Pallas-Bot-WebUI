@@ -4214,10 +4214,28 @@ export interface paths {
         };
         /**
          * Chat Turn Detail
-         * @description 返回已观测到的阶段事件，不含消息正文或记忆内容。
+         * @description 返回已观测到的阶段事件及显式开启时记录的短期群聊正文；不含记忆或模型提示词。
          */
         get: operations["chat_turn_detail_pallas_api_llm_chat_turns__turn_id__get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/llm/task-body-setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Task Body Get */
+        get: operations["task_body_get_pallas_api_llm_task_body_setting_get"];
+        /** Task Body Put */
+        put: operations["task_body_put_pallas_api_llm_task_body_setting_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6144,6 +6162,15 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /** ChatTurnBody */
+        ChatTurnBody: {
+            /** Input Text */
+            input_text?: string | null;
+            /** Output Text */
+            output_text?: string | null;
+            /** Expires At */
+            expires_at: number;
+        };
         /** ChatTurnDetail */
         ChatTurnDetail: {
             /** Turn Id */
@@ -6164,6 +6191,7 @@ export interface components {
             events: components["schemas"]["ChatTurnEvent"][];
             /** Truncated */
             truncated: boolean;
+            body?: components["schemas"]["ChatTurnBody"] | null;
         };
         /** ChatTurnEvent */
         ChatTurnEvent: {
@@ -6190,6 +6218,16 @@ export interface components {
             output_filter_action?: string | null;
             /** Delivery Status */
             delivery_status?: string | null;
+            /** Provider */
+            provider?: string | null;
+            /** Model */
+            model?: string | null;
+            /** Requested Provider */
+            requested_provider?: string | null;
+            /** Requested Model */
+            requested_model?: string | null;
+            /** Reported Model */
+            reported_model?: string | null;
             /** Score */
             score?: number | null;
             /** Factors */
@@ -7393,6 +7431,67 @@ export interface components {
              */
             conflict_sources: ("ai_file" | "environment" | "managed")[];
         };
+        /** MediaTaskBody */
+        MediaTaskBody: {
+            /** Input Text */
+            input_text?: string | null;
+            /** Output Text */
+            output_text?: string | null;
+            /** Expires At */
+            expires_at: number;
+        };
+        /** MediaTaskDetail */
+        MediaTaskDetail: {
+            /** Request Id */
+            request_id: string;
+            /** Capability */
+            capability: string;
+            /** State */
+            state: string;
+            /** Bot Id */
+            bot_id: number;
+            /** Group Id */
+            group_id: number;
+            /** User Id */
+            user_id?: number | null;
+            /** Submitted At */
+            submitted_at: number;
+            /** Callback Received At */
+            callback_received_at?: number | null;
+            /** Callback Binding Expired */
+            callback_binding_expired?: boolean | null;
+            /** Delivery Started At */
+            delivery_started_at?: number | null;
+            /** Delivery Finished At */
+            delivery_finished_at?: number | null;
+            /** Finished At */
+            finished_at?: number | null;
+            /** Updated At */
+            updated_at: number;
+            /** Failure Class */
+            failure_class?: string | null;
+            /** Error */
+            error?: string | null;
+            /** Details */
+            details?: {
+                [key: string]: unknown;
+            };
+            /** Stages */
+            stages?: components["schemas"]["MediaTaskStage"][];
+            /** Queue Wait Ms */
+            queue_wait_ms?: number | null;
+            /** Task Runtime Ms */
+            task_runtime_ms?: number | null;
+            /** Duration Ms */
+            duration_ms?: number | null;
+            /** Callback Wait Ms */
+            callback_wait_ms?: number | null;
+            /** Delivery Ms */
+            delivery_ms?: number | null;
+            body?: components["schemas"]["MediaTaskBody"] | null;
+        } & {
+            [key: string]: unknown;
+        };
         /** MediaTaskListData */
         MediaTaskListData: {
             /** Scope */
@@ -8406,6 +8505,21 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** TaskBodySetting */
+        TaskBodySetting: {
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Retention Hours
+             * @default 24
+             */
+            retention_hours: number;
+        };
+        /** TaskBodySettingUpdate */
+        TaskBodySettingUpdate: {
+            /** Enabled */
+            enabled: boolean;
+        };
         /** UiPatch */
         UiPatch: {
             /** Revision */
@@ -9111,6 +9225,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[MediaTaskDetail] */
+        _ApiOkResponse_MediaTaskDetail_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["MediaTaskDetail"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[MediaTaskListData] */
         _ApiOkResponse_MediaTaskListData_: {
             /**
@@ -9120,18 +9246,6 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["MediaTaskListData"];
-            /** Error */
-            error?: null;
-        };
-        /** _ApiOkResponse[MediaTaskRow] */
-        _ApiOkResponse_MediaTaskRow_: {
-            /**
-             * Ok
-             * @default true
-             * @constant
-             */
-            ok: true;
-            data: components["schemas"]["MediaTaskRow"];
             /** Error */
             error?: null;
         };
@@ -9276,6 +9390,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["SystemRestartAvailabilityData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[TaskBodySetting] */
+        _ApiOkResponse_TaskBodySetting_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["TaskBodySetting"];
             /** Error */
             error?: null;
         };
@@ -22672,7 +22798,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_MediaTaskRow_"];
+                    "application/json": components["schemas"]["_ApiOkResponse_MediaTaskDetail_"];
                 };
             };
             /** @description Validation Error */
@@ -22752,6 +22878,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_ChatTurnDetail_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_body_get_pallas_api_llm_task_body_setting_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_TaskBodySetting_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    task_body_put_pallas_api_llm_task_body_setting_put: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaskBodySettingUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_TaskBodySetting_"];
                 };
             };
             /** @description Validation Error */

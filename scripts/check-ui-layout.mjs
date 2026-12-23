@@ -17,6 +17,11 @@ const instances = {
   db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [] }],
   bot_profiles: { 10001: { nickname: "模拟测试账号" } },
 };
+const failedDraw = {
+  request_id: "fixture-failed-draw", capability: "draw", state: "failed", bot_id: 10001, group_id: 20002,
+  user_id: 30003, submitted_at: now - 24, finished_at: now, updated_at: now, duration_ms: 24000,
+  failure_class: "task_failed", details: {}, stages: [{ event: "submitted", at: now - 24 }, { event: "failed", at: now }],
+};
 const fixtures = {
   "/health": health,
   "/instances": instances,
@@ -32,6 +37,10 @@ const fixtures = {
     server_date: today,
     group_metrics: { dag: 2, mag: 4, dag_mag_ratio: 0.5, mag_days: 30 },
   },
+  "/llm/task-body-setting": { enabled: true, retention_hours: 24 },
+  "/llm/media-tasks": { scope: { bot_id: null, group_id: null }, state: "all", counts: { all: 1, failed: 1, active: 0 }, items: [failedDraw], total: 1, count: 1, offset: 0, limit: 20 },
+  "/llm/media-tasks/fixture-failed-draw": { ...failedDraw, body: { input_text: "测试绘图需求：白色山茶花", expires_at: now + 3600 } },
+  "/log-errors": { log_error_log: [{ rpc: false, at: now, plugin: "task/media", exc_type: "TaskError", message: "媒体任务失败 [任务 fixture-failed-draw]", traceback: "任务 ID：[fixture-failed-draw]" }] },
   "/message-stats": { total_sent: 20, total_received: 100, bots: [] },
   "/plugin-run-stats": { bots: [] },
   "/update/check-all": { checked_at: now, webui: {}, bot: {} },
@@ -124,6 +133,32 @@ try {
         assert.ok(scrolled.top > 0, label + " expected a nonempty scroll range");
         assert.ok(Math.abs(scrolled.title - snapshot.titleTop) <= 1 && Math.abs(scrolled.toolbar - snapshot.toolbarTop) <= 1, label + " title or toolbar moved");
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
+      }
+      // Verify the actual list and detail entry points in both the compact and desktop workspaces.
+      if (theme === "light") {
+        for (const width of [390, 1440]) {
+          await page.setViewportSize({ width, height: 844 });
+          const tasksUrl = origin + "/pallas/ai/tasks?tab=media";
+          await page.goto(tasksUrl, { waitUntil: "domcontentloaded" });
+          const list = page.getByRole("list", { name: "媒体任务列表" });
+          const listLink = list.getByRole("link", { name: "查看报错日志" });
+          await listLink.waitFor();
+          assert.ok((await listLink.boundingBox()).height >= 36, "failure link touch height");
+          await listLink.click();
+          await page.getByRole("heading", { name: "日志报错" }).waitFor();
+          assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), failedDraw.request_id);
+          await page.getByText("匹配 1 条 · 共 1 条").waitFor();
+          await page.goto(tasksUrl, { waitUntil: "domcontentloaded" });
+          await page.getByRole("button", { name: "查看详情：画画 生成图片" }).click();
+          const detail = page.getByRole("region", { name: "任务详情" });
+          await detail.getByText("测试绘图需求：白色山茶花").waitFor();
+          const overflow = await detail.evaluate(el => el.scrollWidth - el.clientWidth);
+          assert.ok(overflow <= 1, `media task detail overflow at ${width}`);
+          await detail.getByRole("link", { name: "查看报错日志" }).click();
+          await page.getByRole("heading", { name: "日志报错" }).waitFor();
+          assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), failedDraw.request_id);
+          console.log(`media task ${width}px: list/detail link -> error archive; body visible, no overflow`);
+        }
       }
       assert.deepEqual(errors, [], "unexpected browser errors");
     } finally {

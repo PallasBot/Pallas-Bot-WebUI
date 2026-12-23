@@ -8,7 +8,9 @@ import { getTurn, getTurns, type TurnEvent, type TurnState } from "@/api/chatTur
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import { parseScopeBotId, parseScopeGroupId, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import TaskBodySection from "@/components/TaskBodySection";
 import { copyTextToClipboard } from "@/utils/clipboard";
+import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 import { taskListStyles } from "./taskListStyles";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,6 +45,10 @@ const labels: Record<string, string> = {
   follow_up: "追问", answer: "回答", joke: "玩笑", ack: "接话", plain: "普通消息", quote: "引用回复",
   casual: "轻松", serious: "认真", smalltalk: "闲聊", exchange_tone: "延续情绪", scene_tone: "场景语气",
   behavior: "行为提示", tools_allowed: "允许使用工具", reply_only: "仅回复", delivery_complete: "投递完成",
+  delivery_failed: "投递失败", delivery_partial: "部分送达", delivery_target_missing: "缺少投递目标",
+  no_delivery_segments: "没有可发送的文本", empty_after_filter: "过滤后无可发送内容",
+  empty_output: "模型未返回文本", model_pass: "模型选择不回复", processed: "已处理",
+  callback_failed: "回调失败",
   engaged: "积极回应", neutral: "中性回应", ignored: "未接话", awkward: "回应不自然", derailed: "偏离话题",
   insufficient_evidence: "证据不足", observed: "已观察", pattern_scored: "已调整策略分数", no_pattern_score: "未调整策略分数",
   tool_call_count: "工具调用", failed_tool_call_count: "工具失败", candidate_tool_count: "候选工具",
@@ -52,7 +58,7 @@ const labels: Record<string, string> = {
   auto_person_facts_injected_count: "人物事实", personal_old_topics_injected_count: "旧话题",
 };
 const label = (code: string) => Object.hasOwn(labels, code) ? labels[code] : code;
-const time = (ts: string) => new Date(ts).toLocaleString("zh-CN", { hour12: false });
+const time = formatLogDisplayDateTime;
 const pageSize = 20;
 
 function TurnTruncationHint() {
@@ -100,6 +106,38 @@ function TurnTimings({ events, state }: { events: TurnEvent[]; state: TurnState 
   </section>;
 }
 
+const routeLabel = (provider: string | null | undefined, model: string | null | undefined) =>
+  provider || model ? `${provider || "服务商未知"} · ${model || "模型未知"}` : "未知";
+
+function TurnModelRouting({ events }: { events: TurnEvent[] }) {
+  const calls = events.filter(event => event.stage === "provider");
+  if (!calls.length) return null;
+  const requested = calls.find(event => event.requested_provider || event.requested_model);
+  const firstAttempt = calls.find(event => event.provider || event.model);
+  const success = calls.filter(event => event.decision === "success").at(-1);
+  return <section aria-label="模型调用" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+    <h4 className="text-xs font-medium text-muted-foreground">模型调用</h4>
+    <dl className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,10rem),1fr))] gap-3 rounded-pallas-md bg-[var(--foundation-inset-fill)] p-3">
+      <div className="min-w-0 space-y-1">
+        <dt className="text-xs text-muted-foreground">{requested ? "请求主路由" : "首个已记录调用"}</dt>
+        <dd className="text-sm font-semibold [overflow-wrap:anywhere]">{requested
+          ? routeLabel(requested.requested_provider, requested.requested_model)
+          : routeLabel(firstAttempt?.provider, firstAttempt?.model)}</dd>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <dt className="text-xs text-muted-foreground">最近成功调用</dt>
+        <dd className="text-sm font-semibold [overflow-wrap:anywhere]">{success
+          ? routeLabel(success.provider, success.model) : "未记录成功调用"}</dd>
+      </div>
+      <div className="min-w-0 space-y-1">
+        <dt className="text-xs text-muted-foreground">服务端报告模型</dt>
+        <dd className="text-sm font-semibold [overflow-wrap:anywhere]">{success?.reported_model || "未知"}</dd>
+      </div>
+    </dl>
+  </section>;
+}
+
+
 function TurnBadge({ state }: { state: TurnState }) {
   return <Badge variant={state === "failed" ? "danger" : state === "sent" ? "success" : "secondary"}>{states[state]}</Badge>;
 }
@@ -124,15 +162,24 @@ function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) =>
       const { decision, reason, score, stage, layer } = event;
       const tags = [...new Set([event.speak_trigger, event.failure_class, event.output_filter_action,
         ...event.signals ?? [], ...event.factors ?? []])];
-      return <li key={index} data-tone={decision === "failed" ? "error" : decision === "sent" ? "success" : "info"}>
+      const deliveryStatus = event.delivery_status;
+      const effectiveStatus = deliveryStatus || decision;
+      return <li key={index} data-tone={effectiveStatus === "failed" ? "error" : effectiveStatus === "sent" ? "success" : "info"}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="event-tag">{layers[layer]}</span>
           {stage !== layer && <strong>{label(stage)}</strong>}
           <span>{label(decision)}</span>
+          {deliveryStatus && deliveryStatus !== decision && <span className="event-tag" data-tone={deliveryStatus === "failed" ? "error" : deliveryStatus === "sent" ? "success" : "neutral"}>{label(deliveryStatus)}</span>}
           <time dateTime={event.ts} className="text-xs tabular-nums text-muted-foreground sm:ml-auto">{time(event.ts)}</time>
         </div>
         {reason && <p className="mt-1 break-all"><span>{label(reason)}</span>
           {label(reason) !== reason && <code className="ml-2 text-xs text-muted-foreground">{reason}</code>}</p>}
+        {stage === "provider" && (event.provider || event.model || event.reported_model || event.requested_model || event.requested_provider) &&
+          <div className="mt-1 space-y-1 text-xs [overflow-wrap:anywhere]">
+            {(event.requested_model || event.requested_provider) && <p className="text-muted-foreground">请求主路由 · {routeLabel(event.requested_provider, event.requested_model)}</p>}
+            <p>实际尝试 · {routeLabel(event.provider, event.model)}</p>
+            {decision === "success" && <p className="text-muted-foreground">服务端报告模型 · {event.reported_model || "未知"}</p>}
+          </div>}
         <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs text-muted-foreground">
           {score != null && <span>分数 {score}</span>}
           {tags.map(tag => tag && tag !== reason && <span key={tag}>{label(tag)}</span>)}
@@ -197,7 +244,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const filters = { ...scope, state, layer: layer === "all" ? undefined : layer, reason: reason || undefined,
     offset, limit: pageSize } as const;
   const list = useQuery({ queryKey: ["chat-turns", filters], queryFn: () => getTurns(filters), enabled: !id, retry: false });
-  const detail = useQuery({ queryKey: ["chat-turn", scope, id], queryFn: () => getTurn(id, scope), enabled: !!id, retry: false });
+  const detail = useQuery({ queryKey: ["chat-turn", scope, id], queryFn: () => getTurn(id, scope), enabled: !!id, retry: false, gcTime: 0 });
   const query = id ? detail : list;
   const page = list.data;
   const turn = detail.data;
@@ -267,6 +314,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                 <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
                   onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
               </div>
+              <TaskBodySection body={turn.body} />
+              <TurnModelRouting events={turn.events} />
               <TurnTimings events={turn.events} state={turn.state} />
               <section aria-label="回合时间线" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                 <h4 className="text-xs font-medium text-muted-foreground">回合时间线</h4>

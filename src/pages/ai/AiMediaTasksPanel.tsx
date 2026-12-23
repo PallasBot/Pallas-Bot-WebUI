@@ -23,6 +23,7 @@ import {
 } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import StateBlock from "@/components/StateBlock";
+import TaskBodySection from "@/components/TaskBodySection";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -30,6 +31,7 @@ import ChromeField from "@/components/ChromeField";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { copyTextToClipboard } from "@/utils/clipboard";
+import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 
 const TASKS_PER_PAGE = 20;
 
@@ -104,7 +106,7 @@ const PROGRESS_STATUS_LABELS: Record<string, string> = {
   failed: "失败",
 };
 
-const FAILURE_DIAGNOSES: Record<string, { label: string; hint: string }> = {
+const FAILURE_DIAGNOSES: Record<string, { label: string; hint?: string }> = {
   submit_failed: { label: "提交失败", hint: "检查连接及服务日志" },
   connect_failed: { label: "未建立媒体服务连接", hint: "检查媒体服务地址及网络" },
   submit_rejected: { label: "媒体服务拒绝提交", hint: "检查请求参数及服务日志" },
@@ -118,15 +120,15 @@ const FAILURE_DIAGNOSES: Record<string, { label: string; hint: string }> = {
   delivery_failed: { label: "媒体未能送达", hint: "检查账号及发送日志" },
   delivery_unknown: { label: "无法确认是否送达", hint: "先查看聊天记录，避免重复发送" },
   timeout: { label: "等待结果超时", hint: "检查任务阶段及服务日志，避免重复提交" },
-  task_failed: { label: "媒体服务执行失败", hint: "查看相关日志" },
-  cancelled: { label: "任务已取消", hint: "查看相关日志" },
+  task_failed: { label: "媒体服务执行失败" },
+  cancelled: { label: "任务已取消" },
   connect_error: { label: "媒体服务连接失败", hint: "检查媒体服务地址及网络" },
   provider_unavailable: { label: "服务不可用", hint: "检查服务就绪情况" },
   unsupported_operation: { label: "服务不支持该操作", hint: "检查服务能力及版本" },
-  invalid_upstream_response: { label: "媒体服务响应异常", hint: "查看相关日志" },
+  invalid_upstream_response: { label: "媒体服务响应异常" },
   runtime_overloaded: { label: "执行服务过载", hint: "检查执行负载" },
   rate_limited: { label: "媒体服务限流", hint: "检查服务限额" },
-  internal_error: { label: "媒体服务内部错误", hint: "查看相关日志" },
+  internal_error: { label: "媒体服务内部错误" },
 };
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -166,15 +168,7 @@ function stateMeta(value: unknown) {
 
 function formatTime(timestamp: number | null | undefined): string {
   if (timestamp == null || !Number.isFinite(timestamp)) return "—";
-  const date = new Date(timestamp * 1000);
-  if (!Number.isFinite(date.getTime())) return "—";
-  return new Intl.DateTimeFormat(undefined, {
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(date);
+  return formatLogDisplayDateTime(timestamp);
 }
 
 function formatDuration(ms: number | null | undefined): string | null {
@@ -222,7 +216,7 @@ function taskSummary(task: MediaTaskRow): string {
   return task.request_id;
 }
 
-function failureDiagnosis(task: MediaTaskRow) {
+function failureDiagnosis(task: MediaTaskRow): { label: string; hint?: string } {
   // 旧记录可能只带 error；仅允许完整匹配受控错误码，禁止渲染原始异常。
   const failureClass = typeof task.failure_class === "string" ? task.failure_class.trim() : "";
   const errorCode = typeof task.error === "string" ? task.error.trim() : "";
@@ -230,20 +224,75 @@ function failureDiagnosis(task: MediaTaskRow) {
   if (task.state === "interrupted") return FAILURE_DIAGNOSES.delivery_unknown;
   if (task.state === "timeout" || task.state === "cancelled") return FAILURE_DIAGNOSES[task.state];
   return lookup(FAILURE_DIAGNOSES, failureClass || errorCode)
-    || { label: "任务失败", hint: "查看相关日志" };
+    || { label: "任务失败" };
 }
 
 const DIAGNOSIS_STATES = new Set(["failed", "cancelled", "timeout", "interrupted"]);
+const ERROR_LOG_STATES = new Set(["failed", "timeout", "interrupted"]);
+
+function mediaTaskLogPath(task: MediaTaskRow, errors: boolean) {
+  return `${errors ? "/log-errors" : "/logs"}?q=${encodeURIComponent(task.request_id)}`;
+}
 
 function FailureDiagnosis({ task, detail = false }: { task: MediaTaskRow; detail?: boolean }) {
   const { label, hint } = failureDiagnosis(task);
+  const errors = ERROR_LOG_STATES.has(task.state);
   return (
     <div className={detail ? "rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs [overflow-wrap:anywhere]" : "mt-1 text-xs [overflow-wrap:anywhere]"}>
       <p className="text-destructive">{label}</p>
-      <p className="mt-0.5 text-muted-foreground">{hint}</p>
+      {hint ? <p className="mt-0.5 text-muted-foreground">{hint}</p> : null}
+      <Link to={mediaTaskLogPath(task, errors)}
+        className="inline-flex min-h-[var(--console-compact-row-height)] max-w-full items-center gap-1 rounded-sm font-medium text-[var(--accent)] underline underline-offset-4">
+        <ScrollText className="size-3.5 shrink-0" aria-hidden />
+        {errors ? "查看报错日志" : "查看运行日志"}
+      </Link>
       {task.callback_binding_expired === true ? <p className="mt-0.5 text-muted-foreground">Bot 回调登记已过期，不可再投递</p> : null}
     </div>
   );
+}
+
+function drawGatewayLabel(value: unknown): string | null {
+  if (value === "primary") return "主线路";
+  if (value === "fallback") return "备用线路";
+  if (typeof value === "string" && /^fallback-\d{1,3}$/.test(value)) return `备用线路 ${Number(value.slice(9)) + 1}`;
+  return null;
+}
+
+function DrawRoutingDetails({ task }: { task: MediaTaskRow }) {
+  const details = task.details || {};
+  const first = drawGatewayLabel(details.requested_gateway);
+  const last = drawGatewayLabel(details.last_gateway);
+  const processed = drawGatewayLabel(details.processed_gateway);
+  const delivered = drawGatewayLabel(details.delivered_gateway);
+  const requestedModel = nonEmptyText(details.requested_model);
+  const responseModel = nonEmptyText(details.response_model);
+  const routeRows: [string, string | null][] = [
+    ["首次请求模型", requestedModel],
+    ["首次请求服务商", nonEmptyText(details.requested_provider)],
+    ["首次请求网关", first],
+    ...(details.route_fallback === true || nonEmptyText(details.last_model) !== requestedModel ? [
+      ["末次尝试模型", nonEmptyText(details.last_model)],
+      ["末次尝试服务商", nonEmptyText(details.last_provider)],
+      ["末次尝试网关", last],
+    ] as [string, string | null][] : []),
+    ["处理线路请求模型", nonEmptyText(details.processed_model)],
+    ["处理网关服务商", nonEmptyText(details.processed_provider)],
+    ["处理网关", processed],
+    ["已投递网关", delivered],
+    ["实际处理模型（上游回传）", responseModel ?? "无法确认"],
+    ["线路切换", typeof details.route_fallback === "boolean" ? (details.route_fallback ? "已切换" : "未切换") : null],
+  ];
+  return <section aria-label="模型与路由" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+    <h4 className="text-xs font-medium text-muted-foreground">模型与路由</h4>
+    {!first && !requestedModel && !responseModel && !processed && !delivered ? <p className="text-xs text-muted-foreground">{ACTIVE_MEDIA_STATES.has(task.state) ? "任务结束后展示已记录的模型与线路" : "未记录请求与实际模型"}</p> :
+      <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
+        {routeRows.filter(([, value]) => value != null).map(([label, value]) => <div key={label} className="contents">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
+        </div>)}
+      </dl>}
+    {!responseModel && !ACTIVE_MEDIA_STATES.has(task.state) && <p className="text-xs text-muted-foreground">上游未回传实际处理模型，不以请求模型代替</p>}
+  </section>;
 }
 
 type TimingMetric = { label: string; value: string };
@@ -604,12 +653,16 @@ export default function AiMediaTasksPanel() {
                           >
                             {copiedId === selected.request_id ? "已复制" : "复制 ID"}
                           </Button>
-                          {["failed", "timeout", "interrupted"].includes(selected.state) ? (
-                            <Button size="sm" variant="outline" asChild><Link to={`/log-errors?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />报错日志</Link></Button>
+                          {ERROR_LOG_STATES.has(selected.state) ? (
+                            <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, true)}><ScrollText className="size-4" aria-hidden />报错日志</Link></Button>
                           ) : null}
-                          <Button size="sm" variant="outline" asChild><Link to={`/logs?q=${encodeURIComponent(selected.request_id)}`}><ScrollText className="size-4" aria-hidden />相关日志</Link></Button>
+                          <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, false)}><ScrollText className="size-4" aria-hidden />运行日志</Link></Button>
                         </div>
                       </div>
+                      {selected.capability === "draw" && <TaskBodySection
+                        body={detailMatchesScope && !detailQuery.isPlaceholderData ? detail.body : null}
+                        inputLabel="用户需求" outputLabel="实际投递" />}
+                      {selected.capability === "draw" && <DrawRoutingDetails task={selected} />}
                       {timings.length ? <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                         <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>
                         <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-pallas-md bg-[var(--foundation-inset-fill)] p-3 xl:grid-cols-4">
@@ -637,7 +690,8 @@ export default function AiMediaTasksPanel() {
                                 className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className={statusLabel ? "font-medium text-sm" : "event-tag"}>{label}</span>
                                 {statusLabel && <span className="event-tag">{statusLabel}</span>}
-                                <span className="ml-auto tabular-nums text-muted-foreground">{formatTime(stage.at)}</span>
+                                <time dateTime={Number.isFinite(new Date(stage.at * 1000).getTime()) ? new Date(stage.at * 1000).toISOString() : undefined}
+                                  className="tabular-nums text-muted-foreground sm:ml-auto">{formatTime(stage.at)}</time>
                               </li>
                             );
                           })}

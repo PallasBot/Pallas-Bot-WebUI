@@ -21,6 +21,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Activity, Bot, ChevronDown, Clock, Search, Users } from "lucide-react";
 import "@/styles/management-pages.css";
+import { formatLogDisplayTime } from "@/utils/logDisplay";
 import "@/styles/event-timeline.css";
 import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
@@ -115,7 +116,7 @@ function RecentMessage({ row, open, onToggle }: { row: RecordRow; open: boolean;
     <button type="button" className="repeater-record__toggle console-control"
       aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
       <span className="repeater-record__heading">
-        <time dateTime={at.toISOString()}>{at.toLocaleTimeString("zh-CN")}</time>
+        <time dateTime={at.toISOString()}>{formatLogDisplayTime(row.at)}</time>
         <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
       </span>
       <span className="repeater-record__elapsed">

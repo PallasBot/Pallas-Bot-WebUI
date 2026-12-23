@@ -1,19 +1,25 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import AiObservationLayout from "./AiObservationLayout";
 import AiTasksPage from "./AiTasksPage";
+import TaskBodySection from "@/components/TaskBodySection";
 
 const api = vi.hoisted(() => ({
   getTurns: vi.fn(),
   getTurn: vi.fn(),
   copyTextToClipboard: vi.fn(),
+  bodyEnabled: false,
 }));
 vi.mock("@/api/chatTurnsApi", () => api);
 vi.mock("@/utils/clipboard", () => ({ copyTextToClipboard: api.copyTextToClipboard }));
+vi.mock("@/api/taskBodyApi", async load => ({
+  ...await load<typeof import("@/api/taskBodyApi")>(),
+  useTaskBodySetting: () => ({ data: { enabled: api.bodyEnabled, retention_hours: 24 } }),
+}));
 vi.mock("@/components/ai/AiObservationChromeTools", async (load) => ({
   ...await load<typeof import("@/components/ai/AiObservationChromeTools")>(),
   default: () => null,
@@ -22,6 +28,7 @@ vi.mock("@/components/ai/AiObservationChromeTools", async (load) => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  api.bodyEnabled = false;
 });
 
 function renderTasks() {
@@ -45,7 +52,8 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
     decision: "skipped", reason: "noise", metrics: {} };
   api.getTurns.mockResolvedValue({ total: 1, truncated: true, items: [{ turn_id: id, state: "skip",
     event_count: 1, updated_at: event.ts, last_event: event }] });
-  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", truncated: true, events: [event] });
+  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", truncated: true, events: [event],
+    body: { input_text: "不得展示的旧缓存", expires_at: Date.now() / 1000 + 60 } });
   api.copyTextToClipboard.mockResolvedValue(true);
 
   const user = userEvent.setup();
@@ -67,6 +75,8 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   expect(screen.getByRole("heading", { name: "回合详情" }).nextElementSibling?.textContent).toBe(hint);
   expect(screen.getAllByText(hint)).toHaveLength(1);
   expect(screen.getByText("在回复检查时跳过，未记录该阶段耗时")).toBeTruthy();
+  expect(screen.queryByText("不得展示的旧缓存")).toBeNull();
+  expect(screen.getByText("正文记录已关闭，开启后仅记录新任务")).toBeTruthy();
   expect(api.getTurn).toHaveBeenLastCalledWith(id, { bot_id: 10001, group_id: 20001 });
   api.copyTextToClipboard.mockClear();
   await user.click(screen.getByRole("button", { name: "已复制" }));
@@ -87,12 +97,18 @@ it("switches sibling details using the existing list and displays only reported 
   const summary = (turn_id: string) => ({ turn_id, state: "skip", event_count: 1,
     updated_at: event.ts, last_event: event });
   api.getTurns.mockResolvedValue({ total: 2, items: [summary(firstId), summary(secondId)] });
+  api.bodyEnabled = true;
   api.getTurn.mockImplementation(async id => ({ ...summary(id), truncated: true,
+    body: id === firstId ? { input_text: "触发语句", output_text: "实际发出的第一泡", expires_at: Date.now() / 1000 + 60 }
+      : { input_text: "不得展示的过期语句", expires_at: Date.now() / 1000 - 1 },
     events: id === firstId ? [
       event,
-      { ...event, stage: "provider", metrics: { latency_ms: 2500 } },
-      { ...event, stage: "provider", metrics: { latency_ms: 620, context_assembly_ms: 42 } },
-      { ...event, stage: "delivery", metrics: { delivery_latency_ms: 1280, send_queue_wait_ms: 0, first_reply_latency_ms: -1 } },
+      { ...event, stage: "provider", decision: "failed", provider: "primary", model: "model-a",
+        requested_provider: "primary", requested_model: "model-a", metrics: { latency_ms: 2500 } },
+      { ...event, stage: "provider", decision: "success", provider: "backup", model: "model-b",
+        requested_provider: "primary", requested_model: "model-a", reported_model: "provider/model-b-actual",
+        metrics: { latency_ms: 620, context_assembly_ms: 42 } },
+      { ...event, stage: "delivery", decision: "skipped", delivery_status: "failed", metrics: { delivery_latency_ms: 1280, send_queue_wait_ms: 0, first_reply_latency_ms: -1 } },
     ] : [{ ...event, stage: "speak", layer: "perception", reason: "back_and_forth" }] }));
 
   const user = userEvent.setup();
@@ -104,6 +120,15 @@ it("switches sibling details using the existing list and displays only reported 
   const second = within(rail).getByRole("button", { name: /bbbb2222/ });
   expect(first.getAttribute("aria-current")).toBe("true");
   const timings = await screen.findByRole("region", { name: "阶段耗时" });
+  const body = screen.getByRole("region", { name: "消息正文" });
+  expect(within(body).getByText("触发语句")).toBeTruthy();
+  expect(within(body).getByText("实际发出的第一泡")).toBeTruthy();
+  const delivery = within(screen.getByRole("region", { name: "回合时间线" })).getByText("投递").closest("li");
+  expect(delivery?.getAttribute("data-tone")).toBe("error");
+  const routing = screen.getByRole("region", { name: "模型调用" });
+  expect(within(routing).getByText("primary · model-a")).toBeTruthy();
+  expect(within(routing).getByText("backup · model-b")).toBeTruthy();
+  expect(within(routing).getByText("provider/model-b-actual")).toBeTruthy();
   expect(within(timings).getByText("最近一次模型调用")).toBeTruthy();
   expect(within(timings).getByText("620 毫秒")).toBeTruthy();
   expect(within(timings).getByText("42 毫秒")).toBeTruthy();
@@ -116,8 +141,26 @@ it("switches sibling details using the existing list and displays only reported 
   expect(second.getAttribute("aria-current")).toBe("true");
   expect(document.activeElement).toBe(second);
   expect(await screen.findByText("在接话筛选时跳过，未记录该阶段耗时")).toBeTruthy();
+  expect(screen.queryByText("触发语句")).toBeNull();
+  expect(screen.queryByText("实际发出的第一泡")).toBeNull();
+  expect(screen.queryByText("不得展示的过期语句")).toBeNull();
+  expect(screen.getByText("未记录正文或记录已过期")).toBeTruthy();
   expect(api.getTurn).toHaveBeenLastCalledWith(secondId, { bot_id: 10001, group_id: 20001 });
   expect(api.getTurns).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "返回列表" }));
   expect(document.activeElement).toBe(await screen.findByRole("button", { name: "查看回合详情：aaaa1111" }));
+});
+
+it("hides expired body automatically while the same detail remains open", () => {
+  vi.useFakeTimers();
+  try {
+    api.bodyEnabled = true;
+    render(<TaskBodySection body={{ input_text: "限时文本", expires_at: Date.now() / 1000 + 1 }} />);
+    expect(screen.getByText("限时文本")).toBeTruthy();
+    act(() => { vi.advanceTimersByTime(1100); });
+    expect(screen.queryByText("限时文本")).toBeNull();
+    expect(screen.getByText("未记录正文或记录已过期")).toBeTruthy();
+  } finally {
+    vi.useRealTimers();
+  }
 });

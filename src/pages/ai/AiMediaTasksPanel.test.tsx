@@ -21,6 +21,12 @@ const agentApi = vi.hoisted(() => ({
   createAgentReminder: vi.fn(),
 }));
 
+const taskBodySetting = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/api/taskBodyApi", async importOriginal => ({
+  ...await importOriginal<typeof import("@/api/taskBodyApi")>(),
+  useTaskBodySetting: () => ({ data: { enabled: taskBodySetting.enabled, retention_hours: 24 } }),
+}));
+
 vi.mock("@/api/mediaTasksApi", () => ({
   fetchMediaTasks: mediaApi.fetchMediaTasks,
   fetchMediaTaskDetail: mediaApi.fetchMediaTaskDetail,
@@ -73,6 +79,7 @@ const baseTask = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  taskBodySetting.enabled = false;
   mediaApi.copyTextToClipboard.mockResolvedValue(true);
   mediaApi.fetchMediaTasks.mockResolvedValue({
     scope: { bot_id: 10001, group_id: 0 },
@@ -288,7 +295,7 @@ it("restores scope, search, date, state and deep-linked task from URL", async ()
   })));
   expect(await screen.findByRole("region", { name: "任务详情" })).toBeTruthy();
   expect(mediaApi.fetchMediaTaskDetail).toHaveBeenCalledWith("older-task", { botId: 10001, groupId: 0 });
-  expect(screen.getByRole("link", { name: "相关日志" }).getAttribute("href")).toBe("/logs?q=older-task");
+  expect(screen.getByRole("link", { name: "运行日志" }).getAttribute("href")).toBe("/logs?q=older-task");
 });
 
 it("keeps terminal detail when the active list no longer contains the task", async () => {
@@ -350,7 +357,7 @@ it.each([
   ["delivery_failed", "媒体未能送达", "检查账号及发送日志"],
   ["delivery_unknown", "无法确认是否送达", "先查看聊天记录，避免重复发送"],
   ["timeout", "等待结果超时", "检查任务阶段及服务日志，避免重复提交"],
-  ["task_failed", "媒体服务执行失败", "查看相关日志"],
+  ["task_failed", "媒体服务执行失败", "查看报错日志"],
 ])("uses the same safe diagnosis for %s in the list and detail", async (failure, label, hint) => {
   const user = userEvent.setup();
   const state = failure === "delivery_unknown" ? "interrupted" : failure === "timeout" ? "timeout" : "failed";
@@ -365,6 +372,62 @@ it.each([
   expect(within(detail).getByText(hint)).toBeTruthy();
   expect(within(detail).getByRole("link", { name: "报错日志" }).getAttribute("href")).toBe("/log-errors?q=diagnostic-1");
   expect(within(detail).queryByText(/SECRET/)).toBeNull();
+});
+
+it.each([true, false])("shows draw request only in scoped detail with confirmed body recording enabled: %s", async enabled => {
+  taskBodySetting.enabled = enabled;
+  const user = userEvent.setup();
+  const row = { ...baseTask, request_id: "draw-body", capability: "draw", state: "succeeded", details: {
+    requested_model: "model-request", requested_gateway: "primary", requested_provider: "provider-a",
+    last_model: "model-backup", last_gateway: "fallback-1", last_provider: "provider-b",
+    processed_model: "model-backup", processed_gateway: "fallback-1", processed_provider: "provider-b",
+    delivered_model: "model-backup", delivered_gateway: "fallback-1", delivered_provider: "provider-b",
+    response_model: enabled ? "model-reported" : undefined, route_fallback: true,
+  } };
+  mockMediaRows([row]);
+  mediaApi.fetchMediaTaskDetail.mockResolvedValue({
+    ...row, body: { input_text: "画一只小羊", output_text: "已投递图片", expires_at: Date.now() / 1000 + 60 },
+  });
+  await act(async () => { renderPage("/ai/tasks?tab=media&bot=10001&group=0"); });
+  await screen.findByRole("button", { name: "查看详情：画画 生成图片" }, { timeout: 10000 });
+  expect(screen.queryByText("画一只小羊")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "查看详情：画画 生成图片" }));
+  const detail = await screen.findByRole("region", { name: "任务详情" }, { timeout: 10000 });
+  const routing = within(detail).getByRole("region", { name: "模型与路由" });
+  expect(within(routing).getByText("model-request")).toBeTruthy();
+  expect(within(routing).getAllByText("备用线路 2").length).toBeGreaterThanOrEqual(1);
+  expect(within(routing).getByText("已切换")).toBeTruthy();
+  expect(within(routing).getByText(enabled ? "model-reported" : "无法确认")).toBeTruthy();
+  if (enabled) {
+    expect(await screen.findByText("画一只小羊", {}, { timeout: 10000 })).toBeTruthy();
+    expect(screen.getByText("已投递图片")).toBeTruthy();
+  } else {
+    expect(screen.queryByText("画一只小羊")).toBeNull();
+    expect(screen.getByText("正文记录已关闭，开启后仅记录新任务")).toBeTruthy();
+  }
+}, 20000);
+
+it.each([false, true])("navigates from the media failure hint to archived errors (detail=%s)", async detail => {
+  const user = userEvent.setup();
+  mockMediaRows([{ ...baseTask, request_id: "failed-draw-123", capability: "draw", state: "failed", failure_class: "task_failed", details: {} }]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  await screen.findByText("媒体服务执行失败");
+  if (detail) await user.click(screen.getByRole("button", { name: "查看详情：画画 生成图片" }));
+  const scope = detail ? await screen.findByRole("region", { name: "任务详情" }) : screen.getByRole("list", { name: "媒体任务列表" });
+  const link = within(scope).getByRole("link", { name: "查看报错日志" });
+  expect(link.getAttribute("href")).toBe("/log-errors?q=failed-draw-123");
+  await user.click(link);
+  expect(screen.getByTestId("location").textContent).toBe("/log-errors?q=failed-draw-123");
+});
+
+it("treats cancellation as a normal log search rather than a reported failure", async () => {
+  const user = userEvent.setup();
+  mockMediaRows([{ ...baseTask, request_id: "cancelled-draw", capability: "draw", state: "cancelled", details: {} }]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  const link = await screen.findByRole("link", { name: "查看运行日志" });
+  expect(screen.queryByRole("link", { name: "查看报错日志" })).toBeNull();
+  await user.click(link);
+  expect(screen.getByTestId("location").textContent).toBe("/logs?q=cancelled-draw");
 });
 
 it("never renders unknown error/stage/status or raw terminal details", async () => {
@@ -618,7 +681,7 @@ it.each([
   else expect(within(detail).queryByText("歌名", { exact: true })).toBeNull();
   if (artist) expect(within(detail).getByText("歌手", { exact: true }).nextElementSibling?.textContent).toBe(artist);
   else expect(within(detail).queryByText("歌手", { exact: true })).toBeNull();
-  expect(within(detail).getByRole("link", { name: "相关日志" }).getAttribute("href")).toBe("/logs?q=req-song");
+  expect(within(detail).getByRole("link", { name: "运行日志" }).getAttribute("href")).toBe("/logs?q=req-song");
   await user.click(within(detail).getByRole("button", { name: "复制 ID" }));
   expect(mediaApi.copyTextToClipboard).toHaveBeenCalledWith("req-song");
   await user.click(within(screen.getByRole("navigation", { name: "切换媒体任务" })).getByText(`唱歌 · ${singSummary}`, { exact: true }));

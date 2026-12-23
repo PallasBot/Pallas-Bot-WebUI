@@ -1,4 +1,5 @@
 import { http } from "./http";
+import type { TaskBody } from "./taskBodyApi";
 
 export type MediaTaskCapability = "sing" | "tts" | "play" | "request" | "draw";
 export type MediaTaskStateFilter = "all" | "active" | "succeeded" | "failed" | "cancelled" | "timeout" | "interrupted";
@@ -36,6 +37,8 @@ export type MediaTaskRow = {
   callback_wait_ms?: number | null;
   delivery_ms?: number | null;
 };
+
+export type MediaTaskDetail = MediaTaskRow & { body?: TaskBody | null };
 
 export type MediaTaskListResult = {
   scope: { bot_id: number | null; group_id: number | null };
@@ -99,5 +102,5 @@ export async function fetchMediaTaskDetail(
         group_id: params?.groupId ?? undefined,
       },
     }),
-  ) as Promise<MediaTaskRow>;
+  ) as Promise<MediaTaskDetail>;
 }

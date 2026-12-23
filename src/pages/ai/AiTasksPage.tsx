@@ -37,6 +37,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AiMediaTasksPanel from "./AiMediaTasksPanel";
 import AiChatTurnsPanel from "./AiChatTurnsPanel";
+import TaskBodySettings from "./TaskBodySettings";
 import AiReminderEditor from "./AiReminderEditor";
 import TaskDetail from "./AiTaskDetail";
 import { copyTextToClipboard } from "@/utils/clipboard";
@@ -711,5 +712,8 @@ function AiRemindersPanel() {
 export default function AiTasksPage() {
   const [params] = useSearchParams();
   const tab = readAiTaskTab(params);
-  return tab === "turns" ? <AiChatTurnsPanel /> : tab === "media" ? <AiMediaTasksPanel /> : <AiRemindersPanel />;
+  if (tab === "reminders") return <AiRemindersPanel />;
+  return <div className="space-y-4"><TaskBodySettings />
+    {tab === "turns" ? <AiChatTurnsPanel /> : <AiMediaTasksPanel />}
+  </div>;
 }
