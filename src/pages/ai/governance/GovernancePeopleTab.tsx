@@ -294,7 +294,7 @@ function PeopleForScope() {
       <Card>
         <CardHeader className="pb-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-1.5">
+            <CardTitle withIcon>
               <Heart className="size-4 text-muted-foreground" /> 人物档案
             </CardTitle>
             <Button asChild variant="outline" size="sm">
@@ -393,7 +393,7 @@ function PeopleForScope() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             icon={PenLine}
                             disabled={deleteNoteMut.isPending}
                             onClick={() => {
@@ -418,7 +418,7 @@ function PeopleForScope() {
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs text-destructive"
+                            className="px-2 text-xs text-destructive"
                             icon={Trash2}
                             disabled={deleteNoteMut.isPending}
                             onClick={async () => {
@@ -439,7 +439,7 @@ function PeopleForScope() {
                         {editing ? (
                           <div className="flex flex-wrap items-center gap-2">
                             <Input
-                              className="h-7 min-w-0 flex-1 text-sm"
+                              className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] min-w-0 flex-1 text-sm"
                               placeholder="关系备注（不会修改好感度）"
                               aria-label={`QQ ${profile.userId} 的关系备注`}
                               value={contentDrafts[String(profile.userId)] ?? ""}
@@ -452,7 +452,7 @@ function PeopleForScope() {
                             />
                             <Button
                               size="sm"
-                              className="h-7 px-2 text-xs"
+                              className="px-2 text-xs"
                               disabled={
                                 setContentMut.isPending || !(contentDrafts[String(profile.userId)] ?? "").trim()
                               }
@@ -480,7 +480,7 @@ function PeopleForScope() {
                             好感度 {affinity > 0 ? `+${affinity.toFixed(2)}` : affinity.toFixed(2)}
                           </span>
                           <Input
-                            className="h-7 w-24"
+                            className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] w-24"
                             type="number"
                             aria-label={`QQ ${profile.userId} 的好感度`}
                             min={-1}
@@ -500,7 +500,7 @@ function PeopleForScope() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             disabled={setAffinityMut.isPending || draft == null}
                             onClick={() =>
                               setAffinityDrafts((prev) => {
@@ -515,7 +515,7 @@ function PeopleForScope() {
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             disabled={
                               setAffinityMut.isPending ||
                               !draft?.trim() ||
@@ -552,7 +552,7 @@ function PeopleForScope() {
                                 <Button
                                   size="sm"
                                   variant="ghost"
-                                  className="h-7 shrink-0 px-2 text-xs text-destructive"
+                                  className="shrink-0 px-2 text-xs text-destructive"
                                   aria-label={`遗忘偏好 ${String(fact.content || "")}`}
                                   disabled={forgetFactMut.isPending}
                                   onClick={async () => {
@@ -575,7 +575,7 @@ function PeopleForScope() {
                 );
               })}
             </ul>
-            {filteredProfiles.length > PROFILE_PAGE_SIZE && <ConsolePagerBar {...pager} unit="位" />}
+            {pager.showPager && <ConsolePagerBar {...pager} unit="位" />}
           </StateBlock>
         </CardContent>
       </Card>

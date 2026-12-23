@@ -31,7 +31,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
             <StatsSectionLabel>成功率趋势</StatsSectionLabel>
             <Card>
               <CardHeader className="p-3 sm:p-6">
-                <CardTitle className="flex items-center gap-1.5 text-base">
+                <CardTitle withIcon>
                   <PanelTitleIcon icon={LineChart} />
                   每日 AI 任务成功率
                 </CardTitle>
@@ -64,7 +64,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
                 <Card>
                   <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={Wrench} />
                       工具调用
                     </CardTitle>
@@ -86,7 +86,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                 </Card>
                 <Card>
                   <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={Wrench} />
                       工具会话
                     </CardTitle>
@@ -235,7 +235,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                   {stickerLabel.recent_errors?.length ? (
                     <Card>
                       <CardHeader className="p-3 pb-0 sm:p-4 sm:pb-0">
-                        <CardTitle className="text-sm">最近错误</CardTitle>
+                        <CardTitle density="compact">最近错误</CardTitle>
                       </CardHeader>
                       <CardContent className="p-3 sm:p-4">
                         <div className="overflow-x-auto">
@@ -330,7 +330,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                   {stickerVisionData.recent.length || stickerVisionData.recent_error ? (
                     <Card>
                       <CardHeader className="p-3 pb-0 sm:p-4 sm:pb-0">
-                        <CardTitle className="text-sm">最近任务</CardTitle>
+                        <CardTitle density="compact">最近任务</CardTitle>
                       </CardHeader>
                       <CardContent className="p-3 sm:p-4">
                         {stickerVisionData.recent_error ? (

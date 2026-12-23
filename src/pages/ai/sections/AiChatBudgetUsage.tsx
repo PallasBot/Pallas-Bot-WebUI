@@ -52,7 +52,7 @@ export default function AiChatBudgetUsage() {
     <Card role="region" aria-label="智能对话今日用量">
       <CardContent className="space-y-3 p-3 sm:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle className="flex items-center gap-2"><Gauge className="size-4 text-muted-foreground" aria-hidden />今日已用 / 当前上限</CardTitle>
+          <CardTitle withIcon><Gauge className="size-4 text-muted-foreground" aria-hidden />今日已用 / 当前上限</CardTitle>
           {exhausted ? <Badge variant="danger" size="compact">今日额度已用完</Badge> : null}
         </div>
         <dl className="grid gap-3 border-t border-[var(--surface-divider)] pt-3 min-[375px]:grid-cols-2 sm:gap-5">

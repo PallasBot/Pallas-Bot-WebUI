@@ -315,7 +315,7 @@ export default function JargonReviewPanel() {
       <Card className="shadow-none">
         <CardHeader className="p-3 sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={BookOpen} />群黑话词条</CardTitle>
+            <CardTitle withIcon><PanelTitleIcon icon={BookOpen} />群黑话词条</CardTitle>
             <Button size="sm" icon={Plus} onClick={openCreate}>
               新增词条
             </Button>
@@ -418,7 +418,7 @@ export default function JargonReviewPanel() {
                 </article>
               ))}
             </div>
-            {entries.length > 20 && <ConsolePagerBar {...pager} />}
+            {pager.showPager && <ConsolePagerBar {...pager} />}
           </StateBlock>
         </CardContent>
       </Card>

@@ -82,7 +82,7 @@ export default function AiConfigChromeTools({
           value={search.value}
           onChange={(e) => search.onChange(e.target.value)}
           placeholder={search.placeholder ?? "搜索…"}
-          className="h-9 min-w-[8rem] w-[min(16rem,100%)] shrink-0"
+          className="min-w-[8rem] w-[min(16rem,100%)] shrink-0"
         />
       ) : null}
     </ChromeTools>

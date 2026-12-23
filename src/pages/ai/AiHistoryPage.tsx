@@ -471,7 +471,7 @@ export default function AiHistoryPage() {
                 value={listQuery}
                 onChange={async (e) => { const value = e.target.value; if (selected && dirty) { if (!(await allowDiscard())) return; clearSelection(false); } setListQuery(value); }}
                 placeholder={botAccount === null ? "搜索 QQ、群号或内容" : "搜索 QQ、群名、群号或内容"}
-                className="h-9 pl-8 text-sm"
+                className="pl-8 text-sm"
               />
             </div>
             <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1 pb-1">
@@ -501,7 +501,7 @@ export default function AiHistoryPage() {
                 </div>
               ) : null}
               <SessionListRows filteredSessions={slicePage(filteredSessions, sessionsPager.page, sessionsPager.pageSize)} selectedKey={selectedKey} onSelect={selectSession} />
-              {filteredSessions.length > 20 && <div className="border-t px-3 py-3"><ConsolePagerBar {...sessionsPager} embedded
+              {sessionsPager.showPager && <div className="border-t px-3 py-3"><ConsolePagerBar {...sessionsPager} embedded
                 onPageChange={page => { sessionsPager.onPageChange(page); if (listScroll.current) listScroll.current.scrollTop = 0; }} /></div>}
             </StateBlock>
           </div>
@@ -609,13 +609,13 @@ export default function AiHistoryPage() {
                         }}
                         aria-label="追加上下文"
                         placeholder="输入上下文，不会发到聊天里"
-                        className="h-9 min-w-0 flex-1 text-sm"
+                        className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] min-w-0 flex-1 text-sm"
                         disabled={injectMut.isPending || clearMut.isPending}
                       />
                       <div className="flex shrink-0 gap-2">
                         <Button
                           size="sm"
-                          className="h-9 flex-1 sm:flex-none"
+                          className="flex-1 sm:flex-none"
                           icon={Syringe}
                           disabled={!injectDraft.trim() || injectMut.isPending || clearMut.isPending}
                           onClick={submitInject}
@@ -625,7 +625,7 @@ export default function AiHistoryPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          className="h-9 flex-1 text-destructive hover:text-destructive sm:flex-none"
+                          className="flex-1 text-destructive hover:text-destructive sm:flex-none"
                           icon={Trash2}
                           disabled={injectMut.isPending || clearMut.isPending}
                           onClick={() => void confirmClearSession()}

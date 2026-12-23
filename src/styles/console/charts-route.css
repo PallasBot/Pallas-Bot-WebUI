@@ -491,13 +491,13 @@
 }
 
 .charts-daily-bar__ytick {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   fill: var(--text-muted);
 }
 
 .charts-daily-bar__xtick {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   fill: var(--text-dim);
 }
@@ -608,7 +608,7 @@
 
 .charts-page .home-plugin-daily__axis {
   fill: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
   font-family: var(--font-sans, system-ui);
 }
@@ -681,13 +681,13 @@ html[data-theme="light"] .charts-page .home-plugin-daily__dot--mat {
 
 .charts-page .home-plugin-daily__bar-val {
   fill: var(--text);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
 }
 
 .charts-page .home-plugin-daily__bar-lbl {
   fill: var(--text-muted);
-  font-size: 9px;
+  font-size: 10px;
 }
 
 html[data-theme="light"] .charts-page .home-plugin-daily__bar--msg {

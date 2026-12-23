@@ -13,6 +13,8 @@
     "check:console-openapi-types": "node ./scripts/check-console-openapi-types.mjs",
     "sync:console-openapi-types": "node ./scripts/sync-console-openapi-from-bot.mjs",
     "test:smoke": "vitest run",
+    "test:ui-layout": "node scripts/check-ui-layout.mjs",
+    "test:ui-motion": "node scripts/check-ui-motion.mjs",
     "optimize:standee": "node ./scripts/compress-standee.mjs"
   },
   "dependencies": {
@@ -35,7 +37,7 @@
     "@tanstack/react-query": "^5.101.4",
     "@tanstack/react-virtual": "^3.14.8",
     "@types/dompurify": "^3.0.5",
-    "axios": "^1.20.0",
+    "axios": "^1.21.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",

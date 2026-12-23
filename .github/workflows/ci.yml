@@ -56,8 +56,7 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
         run: cp release-manifest.json dist/release-manifest.json
 
-      - name: Upload dev build
-        if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+      - name: Upload verified build
         uses: actions/upload-artifact@v7
         with:
           name: webui-dev
@@ -103,19 +102,38 @@ jobs:
           --input .bot-compat/dev/openspec/pallas-console-v1.json
           --input .bot-compat/main/openspec/pallas-console-v1.json
 
+  ui-layout:
+    needs: bundle
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - uses: actions/download-artifact@v7
+        with:
+          name: webui-dev
+          path: dist
+      - run: npm run test:ui-layout
+      - run: npm run test:ui-motion
+
   # 保留原 build 检查名称；重跑失败项时，成功的打包无需重复。
   build:
     if: ${{ always() }}
-    needs: [bundle, openapi]
+    needs: [bundle, openapi, ui-layout]
     runs-on: ubuntu-latest
     steps:
       - name: Require bundle and OpenAPI checks
         env:
           BUNDLE_RESULT: ${{ needs.bundle.result }}
           OPENAPI_RESULT: ${{ needs.openapi.result }}
+          UI_LAYOUT_RESULT: ${{ needs.ui-layout.result }}
         run: |
-          if [[ "$BUNDLE_RESULT" != success || "$OPENAPI_RESULT" != success ]]; then
-            echo "::error::bundle=$BUNDLE_RESULT, openapi=$OPENAPI_RESULT"
+          if [[ "$BUNDLE_RESULT" != success || "$OPENAPI_RESULT" != success || "$UI_LAYOUT_RESULT" != success ]]; then
+            echo "::error::bundle=$BUNDLE_RESULT, openapi=$OPENAPI_RESULT, ui-layout=$UI_LAYOUT_RESULT"
             exit 1
           fi
 

@@ -108,7 +108,7 @@ export default function GroupPersonaSection({ visible, onSaveState }: { visible:
     <Card className="ai-persona-card">
       <CardHeader className="ai-persona-card__header">
         <div className="min-w-0 space-y-1">
-          <CardTitle className="flex items-center gap-2"><Users className="size-4" aria-hidden="true" />群内人设</CardTitle>
+          <CardTitle withIcon><Users className="size-4" aria-hidden="true" />群内人设</CardTitle>
           <CardDescription>同一个 Bot 可以在不同群使用不同的设定，只影响选中的群聊</CardDescription>
         </div>
         {ready && (

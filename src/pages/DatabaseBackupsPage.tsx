@@ -535,7 +535,7 @@ export default function DatabaseBackupsPage() {
                     disabled={backup.busy}
                     onValueChange={(v) => backup.setTargetMode(v as "all" | "selected")}
                   >
-                    <SelectTrigger className="h-9 w-full" aria-label="备份范围">
+                    <SelectTrigger className="w-full" aria-label="备份范围">
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent align="start">
@@ -556,7 +556,7 @@ export default function DatabaseBackupsPage() {
                       disabled={backup.busy}
                       onValueChange={(v) => backup.setScope(v as "full" | "important")}
                     >
-                      <SelectTrigger className="h-9 w-full" aria-label="MongoDB 预设">
+                      <SelectTrigger className="w-full" aria-label="MongoDB 预设">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent align="start">
@@ -577,7 +577,7 @@ export default function DatabaseBackupsPage() {
                       disabled={backup.busy}
                       onValueChange={(v) => backup.setPgFormat(v as "custom" | "plain" | "directory")}
                     >
-                      <SelectTrigger className="h-9 w-full" aria-label="PostgreSQL 格式">
+                      <SelectTrigger className="w-full" aria-label="PostgreSQL 格式">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent align="start">
@@ -749,7 +749,7 @@ export default function DatabaseBackupsPage() {
                       </li>
                     ))}
                   </ul>
-                  {runs.length > 20 && <ConsolePagerBar {...runsPager} unit="项" />}
+                  {runsPager.showPager && <ConsolePagerBar {...runsPager} unit="项" />}
                 </div>
               )}
             </div>

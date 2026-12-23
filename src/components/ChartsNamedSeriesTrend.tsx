@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useChartTooltipPin } from "@/hooks/useChartTooltipPin";
 import { cn } from "@/lib/utils";
@@ -53,7 +53,6 @@ export default function ChartsNamedSeriesTrend({
   const uid = chartUid || `named-trend-${autoId}`;
   const plotRef = useRef<HTMLDivElement | null>(null);
   const svgRef = useRef<SVGSVGElement | null>(null);
-  const [animKey, setAnimKey] = useState(0);
   const pin = useChartTooltipPin({ belowThreshold: 96 });
 
   const pack = useMemo(
@@ -72,7 +71,6 @@ export default function ChartsNamedSeriesTrend({
   );
 
   useEffect(() => {
-    setAnimKey((k) => k + 1);
     pin.reset();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- series change resets tooltip
   }, [series]);
@@ -219,7 +217,7 @@ export default function ChartsNamedSeriesTrend({
 
               {pack.series.map((s) => (
                 <path
-                  key={`${uid}-area-${s.def.id}-${animKey}`}
+                  key={`${uid}-area-${s.def.id}`}
                   className="gs-trend-chart__area"
                   d={s.areaD}
                   fill={`url(#${uid}-area-${s.def.id})`}
@@ -228,7 +226,7 @@ export default function ChartsNamedSeriesTrend({
 
               {pack.series.map((s) => (
                 <path
-                  key={`${uid}-line-${s.def.id}-${animKey}`}
+                  key={`${uid}-line-${s.def.id}`}
                   className="gs-trend-chart__line gs-trend-chart__line--animate"
                   d={s.pathD}
                   fill="none"

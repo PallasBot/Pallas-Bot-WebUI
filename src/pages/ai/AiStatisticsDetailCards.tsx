@@ -93,7 +93,7 @@ export function CostDetailTable({
   return (
     <Card className={className}>
       <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-        <CardTitle className="text-base">{title}</CardTitle>
+        <CardTitle>{title}</CardTitle>
         <CardDescription>只显示金额大于 0 的记录{currency ? ` · ${currency}` : ""}</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-6">
@@ -206,7 +206,7 @@ export function DrawBreakdownTable({
   return (
     <Card className={className}>
       <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-        <CardTitle className="flex items-center gap-1.5 text-base">
+        <CardTitle withIcon>
           <PanelTitleIcon icon={Boxes} />
           {title}
         </CardTitle>
@@ -327,7 +327,7 @@ export function CallBreakdownTable({
   return (
     <Card>
       <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-        <CardTitle className="flex items-center gap-1.5 text-base">
+        <CardTitle withIcon>
           <PanelTitleIcon icon={Icon} />
           {title}
         </CardTitle>

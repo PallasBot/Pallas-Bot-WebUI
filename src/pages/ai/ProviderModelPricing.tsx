@@ -65,7 +65,7 @@ export function ModelPriceField({
         <DecimalPriceInput
           id={inputId}
           aria-describedby={currency ? `${currencyId} ${basisId}` : basisId}
-          className="h-8 font-mono text-xs"
+          className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] font-mono text-xs"
           value={value}
           placeholder="0"
           onValueChange={onValueChange}

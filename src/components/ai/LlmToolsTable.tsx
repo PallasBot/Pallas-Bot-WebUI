@@ -119,7 +119,7 @@ export function IntentPreviewBox() {
           onChange={(e) => setText(e.target.value)}
           aria-label="输入要检查的消息"
           placeholder="例如：怎么查活动时间？"
-          className="h-8 text-xs min-[561px]:flex-1"
+          className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] text-xs min-[561px]:flex-1"
           onKeyDown={(e) => {
             if (e.key === "Enter" && text.trim()) mutation.mutate(text.trim());
           }}
@@ -127,7 +127,7 @@ export function IntentPreviewBox() {
         <Button
           type="button"
           size="sm"
-          className="h-8 shrink-0"
+          className="shrink-0"
           icon={Eye}
           disabled={!text.trim() || mutation.isPending}
           onClick={() => mutation.mutate(text.trim())}

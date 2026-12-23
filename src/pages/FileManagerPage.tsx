@@ -419,7 +419,7 @@ export default function FileManagerPage() {
               </div>
             );
           })}
-          {sortedEntries.length > 20 && <ConsolePagerBar {...pager} unit="项" />}
+          {pager.showPager && <ConsolePagerBar {...pager} unit="项" />}
           {sortedEntries.length === 0 ? <p role="status" className="muted file-manager__empty">目录为空，可新建文件或上传</p> : null}
         </div>
       ) : null}

@@ -1,6 +1,6 @@
 # React UI 约定
 
-> 控件内核为 React + shadcn；色板保持 Pallas（天蓝 accent）。  
+> 控件内核为 React + shadcn；色板保持 Pallas（主题与 accent 受用户偏好控制）。
 > **标准：新功能与模块重构默认 shadcn + Tailwind。** hub 页级壳（`PageChrome` / `.console-hub-page__*` / `.panel` 等）为存量，按模块迁出，禁止扩大。
 
 ## 新页面验收
@@ -22,7 +22,7 @@
 
 `/ai/*` 是已落地的参考实现，不是试点；其它模块按同样标准迁移。
 
-共享工具条：`components/ChromeTools.tsx` + `ChromeField.tsx`（可选 Lucide 图标、`ChromeOptionLabel`）；样式走 token + Tailwind。页标题 → 下一块间距统一为 `--console-page-masthead-gap`（默认 18px，与 `--hub-page-gap` 同步）；工具条 → 面板为 `--console-chrome-tools-gap`（默认 10px）。父级已有 `gap` / `space-y` 时页头与工具条不再叠底边距。
+共享工具条：`components/ChromeTools.tsx` + `ChromeField.tsx`（可选 Lucide 图标、`ChromeOptionLabel`）；样式走 token + Tailwind。页标题 → 下一块间距统一为 `--console-page-masthead-gap`（默认 18px，与 `--hub-page-gap` 同步）；工具条 → 面板为 `--console-chrome-tools-gap`（默认 18px，与页面间距同步）。父级已有 `gap` / `space-y` 时页头与工具条不再叠底边距。
 
 ## 控件真相
 
@@ -79,7 +79,7 @@
 - Badge：比普通控件更小的圆角，不叠常驻阴影；只读标签不应像按钮。
 - 工具条内 `SelectTrigger` / 原生 select：显式 `w-auto` / 定宽 + `shrink-0`，避免基类 `w-full` 盖住旁路按钮
 - 刷新：`RefreshIconButton` → 内部 `Button`（outline/ghost），不要再叠 `.ui-btn` 太鼓胶囊
-- 面板标题：`CardTitle` 默认 `font-semibold`（600）；字号走 `--console-panel-title-size`。勿再在页面上写死 `text-[0.9375rem] font-semibold` / `font-medium` 覆盖字重
+- 面板标题：`CardTitle` 默认 `font-semibold`（600）；字号走 `--console-panel-title-size`（默认 17px），明确的次级/紧凑标题使用 `density="compact"`（14px）；有图标用 `withIcon` 统一 6px 间距。勿再在页面上写死 `text-[0.9375rem] font-semibold` / `font-medium` 覆盖字重
 
 - 独立功能卡片已有标题、且图标能帮助区分用途时，使用 `PanelTitleIcon`；纯数字卡、行项和卡片内小分组不重复加图标。外层标签已明确功能、卡片内只有工具条加列表时，不为加图标再重复造一行标题。
 
@@ -89,10 +89,16 @@
 - 已有数据的刷新保留内容，只在刷新按钮或状态位提示。加载、空数据和失败是不同状态；等待或错误时不要先显示空列表。
 - 局部下拉和按钮可以保留紧凑转圈或文字；系统「减少动态效果」与控制台动效关闭时，骨架保持静态可见。
 
+### 动效
+
+- 标准层进入 180ms、退出 110ms、展开 140ms；普通控件反馈约 100–150ms，优先共用动效 token 与明确的颜色、透明度或 transform 属性。禁止全属性过渡。
+- 不动画化长列表布局、滚动位置或普通轮询；同一趋势序列保持稳定 DOM，刷新保留可见数据。确有语义的进度宽度可短暂过渡。
+- 动效可中断；不要用动画延迟操作、遮住数据或代替文字状态。温和、关闭与系统减少动态效果均保留最终可见状态及键盘、焦点反馈。
+
 ### 管理列表与分页
 
 - 搜索、筛选、审阅或编辑的管理列表会持续增长时，在列表底部统一用 `ConsolePagerBar`。一页默认约 20 条；内容较长的样本卡可用 12 条。短概览、刻意限量的排行、连续日志和时间线不强制分页。
-- 优先使用服务端分页。仅提供已加载结果的接口使用 `useConsoleLocalPager` 与 `slicePage`，先筛选再分片，不在翻页时重新读接口。筛选、范围和每页条数改变后回到第一页；删除后把页码限制在有效范围。
+- 优先使用服务端分页。仅提供已加载结果的接口使用 `useConsoleLocalPager` 与 `slicePage`，先筛选再分片，不在翻页时重新读接口；使用 `showPager` 控制显隐，禁止以默认固定条数判断分页栏是否可用。筛选、范围和每页条数改变后回到第一页；删除后把页码限制在有效范围。
 - 用接口真实总数或明确写「已载入」。只有 `has_more` 时不显示猜测的总数和跳页，仍复用同一个分页条。
 
 ### 指标分组标题
@@ -150,9 +156,9 @@
 
 全控制台共用 shadcn 原语；页内布局见上文。
 
-## 侧栏钉住
+## 页面滚动
 
-不做。
+管理、配置、观测、列表页在可用视口下固定主标题与主要 Tabs，正文通过共享 page-viewport 独立滚动。首页与长文档保留原有滚动；日志/会话采用自身工作区布局。视口高度小于 340px 时允许退回外壳滚动，保障操作可达。
 
 ## 样式与业务 TS
 
@@ -169,3 +175,10 @@
 - `md` 至 `lg`（768–1023px）：顶栏和抽屉，不显示底栏。
 - `lg`（1024px）起：桌面侧栏；JS 与 CSS 使用同一 `64rem` 边界。
 - `≤560px` 是密集控件的局部紧凑阈值，不是导航断点。固定页头的最低高度仍为 340px。
+
+### 设计变量与验收
+
+- 间距优先引用共享语义 token，常规基础值可按 4px/8px 节奏组合，保留已经确定的 18px 页面间距和用于紧凑图标对齐的 2/6/10px 等值，不进行全站机械取整。父容器统一管理子项间距。
+- 全局外壳断点与局部内容断点分开；正文优先按容器真实宽度自适应，而不是仅以屏幕宽度推断。例外需有实际布局理由。
+- 普通正文、辅助标签与面板标题区分语义层级；数据图表的标注需在窄屏可读，紧凑文字仍应提供可访问性与完整信息入口。
+- 构建后运行 `npm run test:ui-layout`（Playwright Chromium，模拟 API，不访问真实 Bot）；用实际 DOM 尺寸验证 40px 工具栏、视口断点、页头固定与横向溢出；36px 紧凑控件由共享尺寸回归测试约束。测试只覆盖代表性入口，修改其他页面仍应按具体功能在窄屏、不同主题和键盘交互中验证。

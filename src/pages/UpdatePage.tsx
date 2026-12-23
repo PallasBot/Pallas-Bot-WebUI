@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1906,9 +1907,7 @@ export default function UpdatePage() {
           </DialogHeader>
           <div className="update-page__changelog-body min-h-0 flex-1 overflow-auto px-4 py-3">
             {changelog?.loading ? (
-              <p className="muted" role="status">
-                正在加载更新日志…
-              </p>
+              <ConsoleBlockSkeleton lines={5} label="正在加载更新日志…" />
             ) : changelog?.error ? (
               <p role="alert" className="alert alert--err">{changelog.error}</p>
             ) : (changelog?.markdown || "").trim() ? (

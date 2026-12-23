@@ -138,7 +138,7 @@ export default function AiUsageDistribution({
   return (
     <Card>
       <CardHeader className="space-y-1 border-b border-pallas-border/60 p-3 sm:p-5">
-        <CardTitle className="text-base">用量分布</CardTitle>
+        <CardTitle>用量分布</CardTitle>
         <CardDescription>工具执行不计入模型请求</CardDescription>
       </CardHeader>
       <CardContent className="p-3 sm:p-5">

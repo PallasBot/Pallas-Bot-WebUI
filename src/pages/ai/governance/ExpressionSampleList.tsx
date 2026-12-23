@@ -70,7 +70,7 @@ export default function ExpressionSampleList({ label, items, scope, actions, que
           );
         })}
       </div>
-      {items.length > 12 && <div className="px-3 py-2 sm:px-4"><ConsolePagerBar {...pager} embedded unit="组" /></div>}
+      {pager.showPager && <div className="px-3 py-2 sm:px-4"><ConsolePagerBar {...pager} embedded unit="组" /></div>}
     </div>
   );
 }

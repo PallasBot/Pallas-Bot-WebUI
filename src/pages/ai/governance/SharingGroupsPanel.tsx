@@ -241,7 +241,7 @@ export default function SharingGroupsPanel() {
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0 space-y-1.5">
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Link2} />互通组管理</CardTitle>
+              <CardTitle withIcon><PanelTitleIcon icon={Link2} />互通组管理</CardTitle>
               <CardDescription>
                 选择组内可共享的内容；共享仅在组内生效
               </CardDescription>
@@ -318,7 +318,7 @@ export default function SharingGroupsPanel() {
                 );
               })}
             </div>
-            {groups.length > 20 && <ConsolePagerBar {...pager} unit="组" />}
+            {pager.showPager && <ConsolePagerBar {...pager} unit="组" />}
           </StateBlock>
         </CardContent>
       </Card>

@@ -698,7 +698,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <MemoryPanelContent active={activePanel} value="overview" aria-label="索引与抽取" className="space-y-3">
           <Card className="shadow-none">
             <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Crosshair} />当前范围</CardTitle>
+              <CardTitle withIcon><PanelTitleIcon icon={Crosshair} />当前范围</CardTitle>
               <CardDescription>
                 {group == null
                   ? "条目按全部群聊及全局记忆统计，图谱仅统计全局；条目最多统计最近 200 条"
@@ -725,7 +725,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 space-y-0">
               <div>
-                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Layers} />分层分类</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={Layers} />分层分类</CardTitle>
                 <CardDescription>从当前记忆抽取图谱并分层归类</CardDescription>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -788,7 +788,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <MemoryPanelContent active={activePanel} value="tuning" aria-label="检索调优" className="space-y-3">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Search} />检索调优</CardTitle>
+              <CardTitle withIcon><PanelTitleIcon icon={Search} />检索调优</CardTitle>
               <CardDescription>
                 预览当前范围召回的记忆与注入文本，不会写入
               </CardDescription>
@@ -1246,7 +1246,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader>
               <div className="flex min-w-0 items-center justify-between gap-2">
-                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Layers} />分类</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={Layers} />分类</CardTitle>
                 <Button asChild variant="outline" size="sm" className="shrink-0"><Link to={graphSettingsHref}>图谱设置</Link></Button>
               </div>
               <CardDescription>按名称或摘要筛选已加载的分类，最多 200 条</CardDescription>
@@ -1310,7 +1310,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="text-sm text-muted-foreground">{categoryKeyword ? "没有匹配的分类" : "暂无分类信息"}</p>
                   ) : null}
                 </div>
-                {filteredCategories.length > 20 && <ConsolePagerBar {...categoryPager} unit="个" />}
+                {categoryPager.showPager && <ConsolePagerBar {...categoryPager} unit="个" />}
               </StateBlock>
             </CardContent>
           </Card>
@@ -1319,7 +1319,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         <MemoryPanelContent active={activePanel} value="trash" aria-label="回收与清理" className="space-y-3">
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Trash2} />回收站</CardTitle>
+              <CardTitle withIcon><PanelTitleIcon icon={Trash2} />回收站</CardTitle>
               <CardDescription>
                 已删除的记忆、实体、分类与失效关系
               </CardDescription>
@@ -1389,7 +1389,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除记忆条目</p>
                       ) : null}
                     </div>
-                      {trashedEpisodes.length > 20 && <ConsolePagerBar {...episodeTrashPager} />}
+                      {episodeTrashPager.showPager && <ConsolePagerBar {...episodeTrashPager} />}
                     </>
                     )}
                   </div>
@@ -1448,7 +1448,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除实体</p>
                       ) : null}
                     </div>
-                      {trashedEntities.length > 20 && <ConsolePagerBar {...entityTrashPager} />}
+                      {entityTrashPager.showPager && <ConsolePagerBar {...entityTrashPager} />}
                   </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
@@ -1483,7 +1483,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无失效关系</p>
                       ) : null}
                     </div>
-                      {trashedEdges.length > 20 && <ConsolePagerBar {...edgeTrashPager} />}
+                      {edgeTrashPager.showPager && <ConsolePagerBar {...edgeTrashPager} />}
                   </div>
                   <div>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
@@ -1536,7 +1536,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                         <p className="p-3 text-muted-foreground">暂无已删除分类</p>
                       ) : null}
                     </div>
-                      {trashedCategories.length > 20 && <ConsolePagerBar {...categoryTrashPager} />}
+                      {categoryTrashPager.showPager && <ConsolePagerBar {...categoryTrashPager} />}
                   </div>
                   </>
                   )}
@@ -1546,7 +1546,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card className="ai-memory-danger" role="region" aria-label="批量清理">
             <h3 className="flex items-center gap-1.5 px-5 pt-4 text-sm font-semibold text-destructive"><PanelTitleIcon icon={Trash2} />批量清理</h3>
             <CardHeader>
-              <CardTitle className="text-base">清理当前图谱</CardTitle>
+              <CardTitle>清理当前图谱</CardTitle>
               <CardDescription>仅清理图谱，保留记忆条目</CardDescription>
             </CardHeader>
             <CardContent>
@@ -1567,7 +1567,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </Button>
             </CardContent>
             <CardHeader className="border-t">
-              <CardTitle className="text-base">清空记忆条目</CardTitle>
+              <CardTitle>清空记忆条目</CardTitle>
               <CardDescription>
                 {group == null ? "删除当前机器人的全部记忆条目，包括每个群和全局；此操作不会清空图谱" : `仅删除群 ${group} 的记忆条目，不会清空图谱`}
               </CardDescription>
@@ -1598,7 +1598,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 space-y-0">
               <div>
-                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Crosshair} />记忆范围</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={Crosshair} />记忆范围</CardTitle>
                 <CardDescription>查看已有记忆的全局或群聊范围</CardDescription>
               </div>
               <Button size="sm" variant="outline" icon={ChevronDown} aria-expanded={scopesOpen}
@@ -1644,14 +1644,14 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     <p className="text-sm text-muted-foreground">还没有记忆范围记录</p>
                   ) : null}
                 </div>
-                {scopes.length > 20 && <ConsolePagerBar {...scopePager} unit="项" />}
+                {scopePager.showPager && <ConsolePagerBar {...scopePager} unit="项" />}
               </StateBlock>
             </CardContent> : null}
             </div>
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Upload} />导入 JSON</CardTitle>
+              <CardTitle withIcon><PanelTitleIcon icon={Upload} />导入 JSON</CardTitle>
               <CardDescription>导入实体、关系与分类到所选范围，不含记忆条目</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -1694,7 +1694,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
           </Card>
           <Card>
             <CardHeader>
-              <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Download} />导出</CardTitle>
+              <CardTitle withIcon><PanelTitleIcon icon={Download} />导出</CardTitle>
               <CardDescription>{group == null ? "全部范围的最近记忆，图谱仅取全局" : "当前群的记忆和图谱"} 上限：记忆/实体各 200，关系/分类各 500；不是完整备份</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">

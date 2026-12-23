@@ -425,7 +425,7 @@ export default function PluginVersionDialog({
                 <span>{percent}%</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded bg-muted">
-                <div className="h-full bg-primary transition-all" style={{ width: `${percent}%` }} />
+                <div className="h-full bg-primary transition-[width] duration-200 ease-out" style={{ width: `${percent}%` }} />
               </div>
             </div>
           ) : null}

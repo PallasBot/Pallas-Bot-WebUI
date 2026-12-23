@@ -425,7 +425,7 @@ function AiRemindersPanel() {
       <Card>
         <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
+            <CardTitle withIcon className="min-w-0">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
             </CardTitle>
               {canCreateReminder ? (

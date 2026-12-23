@@ -9,7 +9,8 @@ describe("模型发现浮层", () => {
   it("将刷新列表与模型输入框放在同一行", () => {
     const inputRow = aiConfigField.match(/<div className="ai-model-select__input-row[^>]*>[\s\S]*?<\/div>\n\s*<\/div>/)?.[0];
 
-    expect(inputRow).toContain('className="h-9 flex-1"');
+    expect(inputRow).toContain('className="h-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] flex-1"');
+    expect(inputRow).toContain('size="sm"');
     expect(inputRow).toContain("刷新列表");
     expect(inputRow).toContain("onDiscover ? (");
   });

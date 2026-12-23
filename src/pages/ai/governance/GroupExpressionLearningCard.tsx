@@ -203,7 +203,7 @@ export default function GroupExpressionLearningCard() {
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-center gap-2">
-          <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={Globe2} />群表达学习</CardTitle>
+          <CardTitle withIcon><PanelTitleIcon icon={Globe2} />群表达学习</CardTitle>
           {groupsQuery.data ? <span className="text-xs text-muted-foreground">{num(groupsQuery.data.total)} 条群记录</span> : null}
         </div>
         <CardDescription>
@@ -272,7 +272,7 @@ export default function GroupExpressionLearningCard() {
                   );
                 })}
               </div>
-              {groups.length > 12 && <ConsolePagerBar {...groupPager} unit="组" />}
+              {groupPager.showPager && <ConsolePagerBar {...groupPager} unit="组" />}
             </div>
             <div className="min-w-0">
               {selected ? (

@@ -147,7 +147,7 @@ function Recent({ recent }: { recent: RecordRow[] }) {
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
       <Select value={filter} onValueChange={value => { setFilter(value); setSelected(null); setShowAll(false); }}>
-        <SelectTrigger aria-label="筛选复读结果" className="h-9 w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
+        <SelectTrigger aria-label="筛选复读结果" className="w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
         <SelectContent>
           {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
             <SelectItem key={key} value={key}>{label}</SelectItem>)}

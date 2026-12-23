@@ -19,13 +19,22 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
 );
 CardHeader.displayName = "CardHeader";
 
-const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
-  ({ className, ...props }, ref) => (
+type CardTitleProps = React.HTMLAttributes<HTMLHeadingElement> & {
+  density?: "default" | "compact";
+  /** Align a leading PanelTitleIcon (or an existing equivalent) with the title. */
+  withIcon?: boolean;
+};
+
+const CardTitle = React.forwardRef<HTMLHeadingElement, CardTitleProps>(
+  ({ className, density = "default", withIcon = false, ...props }, ref) => (
     <h3
       ref={ref}
       className={cn(
         /* 字重 font-semibold；字号走控制台 token */
-        "text-[length:var(--console-panel-title-size,1.0625rem)] font-semibold leading-snug tracking-tight",
+        "font-semibold leading-snug tracking-tight",
+        density === "compact" ? "text-[length:var(--console-panel-title-compact-size,0.875rem)]"
+          : "text-[length:var(--console-panel-title-size,1.0625rem)]",
+        withIcon && "flex items-center gap-[var(--console-panel-title-icon-gap,6px)]",
         className,
       )}
       {...props}

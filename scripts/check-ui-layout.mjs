@@ -1,0 +1,135 @@
+// Browser smoke test on the built UI, with deterministic fixtures and no live Bot.
+import assert from "node:assert/strict";
+import { readFile, stat } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { chromium } from "playwright";
+
+const dist = fileURLToPath(new URL("../dist/", import.meta.url));
+await stat(path.join(dist, "index.html"));
+const origin = "http://pallas-ui.test";
+const now = Math.floor(Date.now() / 1000);
+const today = new Date().toISOString().slice(0, 10);
+const health = { ok: true, nonebot2: "2.5.0", pallas_bot: "4.7.1", console: { version: "fixture" } };
+const bots = [{ connection_key: "mock:bot", self_id: "10001", adapter: "OneBot V11", nickname: "模拟测试账号", online: true }];
+const instances = {
+  nonebot_bots: bots,
+  db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [] }],
+  bot_profiles: { 10001: { nickname: "模拟测试账号" } },
+};
+const fixtures = {
+  "/health": health,
+  "/instances": instances,
+  "/bots": bots,
+  "/auth/setup-status": { requires_setup: false, default_password_active: false },
+  "/plugins": [],
+  "/plugins/official-extensions": [],
+  "/plugins/community-store": { plugins: [] },
+  "/preferences/bot-favorites": { initialized: true, accounts: [] },
+  "/console-daily-stats": {
+    rows: [{ date: today, self_id: "10001", received: 100, sent: 20, matcher_runs: 60, api_calls: 8, active_groups: 2 }],
+    live_today: { 10001: { received: 100, sent: 20, matcher_runs: 60 } },
+    server_date: today,
+    group_metrics: { dag: 2, mag: 4, dag_mag_ratio: 0.5, mag_days: 30 },
+  },
+  "/message-stats": { total_sent: 20, total_received: 100, bots: [] },
+  "/plugin-run-stats": { bots: [] },
+  "/update/check-all": { checked_at: now, webui: {}, bot: {} },
+};
+const fallback = { bots: [], items: [], tasks: [], rows: [], entries: [], groups: [], plugins: [], count: 0, total: 0, config: {}, fields: [], summary: {}, series: [], logs: [], enabled: false, initialized: true, accounts: [], requires_setup: false };
+const mime = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon" };
+
+const browser = await chromium.launch({
+  ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
+  headless: true,
+});
+try {
+  for (const [theme, surfaceStyle] of [["light", "solid"], ["dark", "glass"]]) {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
+    try {
+      await context.addInitScript(prefs => {
+        localStorage.setItem("pallas_console_prefs_v1", JSON.stringify(prefs));
+        window.EventSource = class { close() {} };
+      }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      await context.route("**/*", async route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== origin) return route.abort();
+        if (url.pathname.startsWith("/pallas/api/")) {
+          const key = url.pathname.slice("/pallas/api".length);
+          // Keep theme preferences local to this test; never send writes.
+          if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
+          if (route.request().method() !== "GET") return route.abort();
+          const data = fixtures[key] ?? fallback;
+          return route.fulfill({ json: key === "/health" ? data : { ok: true, data } });
+        }
+        const relative = decodeURIComponent(url.pathname.replace(/^\/pallas\//, ""));
+        const file = route.request().resourceType() === "document" ? path.join(dist, "index.html") : path.resolve(dist, relative);
+        if (!file.startsWith(dist)) return route.abort();
+        try {
+          return await route.fulfill({ body: await readFile(file), contentType: mime[path.extname(file)] ?? "application/octet-stream" });
+        } catch {
+          return route.fulfill({ status: 404, body: "" });
+        }
+      });
+
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", error => errors.push(error.message));
+      await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
+      const body = page.locator(".page-viewport__body");
+      await body.waitFor();
+      await page.getByRole("heading", { name: "数据看板" }).waitFor();
+      await page.waitForFunction(({ theme, surfaceStyle }) =>
+        document.documentElement.dataset.theme === theme && document.documentElement.dataset.surface === surfaceStyle,
+      { theme, surfaceStyle });
+      const sizes = theme === "light"
+        ? [[1440, 900], [1024, 768], [1023, 768], [768, 800], [390, 844], [320, 700], [874, 402]]
+        : [[1440, 900], [390, 844]];
+      for (const [width, height] of sizes) {
+        const label = `${theme}/${surfaceStyle} ${width}×${height}`;
+        await page.setViewportSize({ width, height });
+        await page.waitForFunction(narrow => !!document.querySelector(".shell__mobile-topbar") === narrow, width < 1024);
+        // Wait for layout after viewport resize and reset the independent scroller.
+        await body.evaluate(el => { el.scrollTop = 0; });
+        const snapshot = await page.evaluate(() => {
+          const content = document.querySelector(".page-viewport__body");
+          const header = document.querySelector(".page-masthead");
+          const toolbar = document.querySelector(".charts-page > .chrome-tools");
+          const controls = [...document.querySelectorAll(".page-masthead__actions button, .charts-page > .chrome-tools button, .charts-page > .chrome-tools input")]
+            .filter(el => el.getBoundingClientRect().width > 0)
+            .map(el => ({ height: Math.round(el.getBoundingClientRect().height), label: el.getAttribute("aria-label") ?? el.textContent }));
+          return {
+            titleTop: header.getBoundingClientRect().top,
+            toolbarTop: toolbar.getBoundingClientRect().top,
+            toolbarBottom: toolbar.getBoundingClientRect().bottom,
+            bodyTop: content.getBoundingClientRect().top,
+            bodyHeight: content.clientHeight,
+            bodyOverflow: content.scrollWidth - content.clientWidth,
+            docOverflow: document.documentElement.scrollWidth - innerWidth,
+            overflow: getComputedStyle(content).overflowY,
+            controls,
+          };
+        });
+        assert.equal(snapshot.overflow, "auto", label + " body must scroll");
+        assert.ok(snapshot.bodyHeight > 0, label + " scroll area must remain visible");
+        assert.ok(snapshot.bodyTop + 1 >= snapshot.toolbarBottom, label + " fixed tools must not overlap scrolling body");
+        assert.ok(snapshot.docOverflow <= 1 && snapshot.bodyOverflow <= 1, label + " horizontal overflow " + JSON.stringify(snapshot));
+        assert.ok(snapshot.controls.length > 0 && snapshot.controls.every(c => c.height === 40), label + " toolbar height " + JSON.stringify(snapshot.controls));
+        await body.evaluate(el => { el.scrollTop = 250; });
+        const scrolled = await page.evaluate(() => ({
+          top: document.querySelector(".page-viewport__body").scrollTop,
+          title: document.querySelector(".page-masthead").getBoundingClientRect().top,
+          toolbar: document.querySelector(".charts-page > .chrome-tools").getBoundingClientRect().top,
+        }));
+        assert.ok(scrolled.top > 0, label + " expected a nonempty scroll range");
+        assert.ok(Math.abs(scrolled.title - snapshot.titleTop) <= 1 && Math.abs(scrolled.toolbar - snapshot.toolbarTop) <= 1, label + " title or toolbar moved");
+        console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
+      }
+      assert.deepEqual(errors, [], "unexpected browser errors");
+    } finally {
+      await context.close();
+    }
+  }
+} finally {
+  await browser.close();
+}

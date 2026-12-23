@@ -792,7 +792,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             <div className="relative min-w-0 flex-[1_1_14rem]">
               <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input ref={searchInput} type="search" aria-label="搜索配置项" placeholder={standaloneConfig ? "搜索配置项" : "搜索配置项、键名或说明"}
-                className="h-9 px-9 [&::-webkit-search-cancel-button]:hidden" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
+                className="px-9 [&::-webkit-search-cancel-button]:hidden" value={fieldSearch} onChange={(event) => setFieldSearch(event.target.value)} />
               {fieldSearch && (
                 <button type="button" aria-label="清除配置搜索"
                   className="absolute right-0 top-1/2 grid size-9 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:text-foreground"

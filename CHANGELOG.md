@@ -4,6 +4,21 @@
 
 <!-- entries -->
 
+## [Unreleased]
+
+最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
+
+### Fixed
+
+- 修复管理列表缩小每页条数后筛选、删除时分页栏提前消失的问题。
+- 修复关闭动效时趋势图不可见、数据更新重复播放的问题，收敛控件过渡范围。
+- 升级 axios 至 1.21.0，修复 [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc) 高危漏洞。
+
+### Changed
+
+- 统一功能卡片标题、图标间距与工具栏控件密度，优化偏好页自适应和部分加载状态。
+- 补充项目级 UI Skill、设计规范与实际浏览器布局验收，沿用现有主题与交互。
+
 ## [1.1.1] - 2026-12-21
 
 最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。

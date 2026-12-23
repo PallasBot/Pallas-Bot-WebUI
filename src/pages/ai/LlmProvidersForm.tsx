@@ -1792,7 +1792,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 <button
                   type="button"
                   className={cn(
-                    "llm-provider-workspace__add-tile p-4 rounded-pallas-lg border-2 border-dashed transition-all text-left",
+                    "llm-provider-workspace__add-tile p-4 rounded-pallas-lg border-2 border-dashed transition-colors text-left",
                     editing && editIndex === null
                       ? "border-primary bg-primary/10"
                       : "border-pallas-border hover:border-primary/50",
@@ -1817,7 +1817,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 <CardHeader>
                   <div className="flex items-center justify-between gap-2">
                     <div className="min-w-0 space-y-1">
-                      <CardTitle className="flex items-center gap-2">
+                      <CardTitle withIcon>
                         {editIndex === null ? <Plus className="size-5 shrink-0" /> : draft.kind === "local"
                           ? <HardDrive className="size-5 shrink-0" aria-hidden />
                           : <Cloud className="size-5 shrink-0" aria-hidden />}

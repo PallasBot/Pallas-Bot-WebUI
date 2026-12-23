@@ -483,7 +483,7 @@ export default function AiMediaTasksPanel() {
       <Card>
         <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
           <div className="flex flex-wrap items-start justify-between gap-2.5">
-            <CardTitle className="flex min-w-0 items-center gap-1.5 text-base">
+            <CardTitle withIcon className="min-w-0">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
             </CardTitle>
             {result && !scopeMismatch && !filterMismatch ? <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span> : null}

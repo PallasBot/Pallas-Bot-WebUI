@@ -26,7 +26,7 @@ export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInvento
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
               <Card>
                 <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Library} />
                     知识库检索
                   </CardTitle>
@@ -44,7 +44,7 @@ export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInvento
               </Card>
               <Card>
                 <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Library} />
                     记忆检索
                   </CardTitle>
@@ -66,7 +66,7 @@ export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInvento
             <div className="space-y-3">
               <Card>
                 <CardHeader className="p-3 sm:p-4">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Library} />
                     命中最多的文档
                   </CardTitle>
@@ -111,7 +111,7 @@ export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInvento
               </Card>
               <Card>
                 <CardHeader className="p-3 sm:p-4">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={LineChart} />
                     每日检索次数
                   </CardTitle>

@@ -58,7 +58,7 @@ export default function ToolReliability(props: Props) {
   return (
     <Card>
       <CardHeader className="p-3 sm:p-5">
-        <CardTitle className="text-base">工具可靠性</CardTitle>
+        <CardTitle>工具可靠性</CardTitle>
         <CardDescription>按最终失败次数排序；重试计入原调用，挽回指重试成功</CardDescription>
       </CardHeader>
       <CardContent className="divide-y divide-[var(--surface-divider)] p-3 pt-0 sm:p-5 sm:pt-0">

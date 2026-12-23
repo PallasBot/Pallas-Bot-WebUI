@@ -87,7 +87,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
           <div className="console-panel-grid lg:grid-cols-2">
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={ListChecks} />对话约束</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={ListChecks} />对话约束</CardTitle>
                 <CardDescription>仅约束当前范围的回复方式</CardDescription>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -148,7 +148,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                           <Button
                             size="sm"
                             variant="outline"
-                            className="h-7 px-2 text-xs"
+                            className="px-2 text-xs"
                             disabled={prefM.isPending || !id}
                             onClick={() =>
                               prefM.mutate({
@@ -167,7 +167,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 px-2 text-xs text-destructive"
+                            className="px-2 text-xs text-destructive"
                             aria-label={`删除约束 ${String(item.rule || "")}`}
                             disabled={prefDeleteM.isPending || !id}
                             onClick={async () => {
@@ -186,12 +186,12 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                   })}
                 </div>
                 </StateBlock>
-                {prefs.length > 20 && <ConsolePagerBar {...prefsPager} />}
+                {prefsPager.showPager && <ConsolePagerBar {...prefsPager} />}
           </CardContent>
             </Card>
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center gap-1.5 text-base"><PanelTitleIcon icon={History} />个人会话回顾</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={History} />个人会话回顾</CardTitle>
                 <CardDescription>按用户压缩长会话；删除后下次对话会重建；群摘要见「记忆条目」</CardDescription>
               </CardHeader>
               <CardContent>
@@ -212,7 +212,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-2 text-xs text-destructive"
+                              className="px-2 text-xs text-destructive"
                               aria-label={`删除用户 ${userId} 的会话回顾`}
                               disabled={midDeleteM.isPending || !messageId}
                               onClick={async () => {
@@ -236,7 +236,7 @@ export default function MemoryConversationReview({ bot, group }: { bot: number; 
                     ) : null}
                   </div>
                 </StateBlock>
-                {midItems.length > 20 && <ConsolePagerBar {...midPager} />}
+                {midPager.showPager && <ConsolePagerBar {...midPager} />}
           </CardContent>
             </Card>
           </div>

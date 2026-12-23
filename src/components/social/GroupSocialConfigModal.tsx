@@ -1,3 +1,4 @@
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { axiosErrorDetail } from "@/api/http";
 import { deleteGroupConfig, fetchGroupConfigById, fetchPlugins, putGroupConfig } from "@/api/fullConsole";
@@ -270,7 +271,7 @@ export default function GroupSocialConfigModal({
           </DialogHeader>
 
           <div className="min-h-0 flex-1 overflow-auto px-4 py-3">
-            {loadBusy ? <p className="muted">加载中…</p> : null}
+            {loadBusy ? <ConsoleBlockSkeleton lines={5} label="群配置加载中" /> : null}
             {loadErr ? <p className="alert alert--err">{loadErr}</p> : null}
             {ready ? (
               <div className="bot-config-edit--modal bot-config-edit--modal-sections social-config-dialog__body">
@@ -298,7 +299,7 @@ export default function GroupSocialConfigModal({
                           })
                         }
                       >
-                        <SelectTrigger className="h-9 w-full" aria-label="轮盘模式">
+                        <SelectTrigger className="w-full" aria-label="轮盘模式">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>

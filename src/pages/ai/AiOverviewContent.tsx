@@ -37,7 +37,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
             <div className="console-panel-grid grid-cols-1 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
               <Card>
                 <CardHeader className="p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={LineChart} />
                     {tokenTrendIsHourly
                       ? `小时趋势（${AI_TOKEN_METRIC_LABELS.ioPair}）`
@@ -65,7 +65,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
               </Card>
               <Card>
                 <CardHeader className="p-3 sm:p-6">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Boxes} />
                     模型请求按任务
                   </CardTitle>
@@ -96,7 +96,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
               <Card className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
                 <CardHeader className="p-3 sm:p-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={ChartColumn} />
                       模型请求结果
                     </CardTitle>
@@ -115,7 +115,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
               <Card className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
                 <CardHeader className="p-3 sm:p-5">
                   <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={Gauge} />
                       平均请求耗时
                     </CardTitle>
@@ -133,7 +133,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
             <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
               <Card>
                 <CardHeader className="p-3 sm:p-5">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Activity} />
                     输入缓存
                   </CardTitle>
@@ -151,7 +151,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
               </Card>
               <Card>
                 <CardHeader className="p-3 sm:p-5">
-                  <CardTitle className="flex items-center gap-1.5 text-base">
+                  <CardTitle withIcon>
                     <PanelTitleIcon icon={Cloud} />
                     服务商用量
                   </CardTitle>
@@ -168,7 +168,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
               <div className="console-panel-grid grid-cols-1 lg:grid-cols-2">
                 <Card>
                   <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={CheckCircle2} />
                       AI 结果
                     </CardTitle>
@@ -190,7 +190,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                 </Card>
                 <Card>
                   <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={Filter} />
                       门控结果
                     </CardTitle>
@@ -208,7 +208,7 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                 </Card>
                 <Card>
                   <CardHeader className="space-y-1.5 border-b border-pallas-border/60 p-3 sm:p-6">
-                    <CardTitle className="flex items-center gap-1.5 text-base">
+                    <CardTitle withIcon>
                       <PanelTitleIcon icon={MessageCircle} />
                       发言感知
                     </CardTitle>

@@ -336,6 +336,18 @@ describe("Tabs", () => {
 });
 
 describe("Card", () => {
+  it("uses semantic title density and shared icon spacing without passing options to the DOM", () => {
+    render(<><CardTitle>Default heading</CardTitle><CardTitle density="compact" withIcon className="min-w-0">Compact heading</CardTitle></>);
+    const normal = screen.getByRole("heading", { name: "Default heading" });
+    const compact = screen.getByRole("heading", { name: "Compact heading" });
+    expect(normal.classList).toContain("text-[length:var(--console-panel-title-size,1.0625rem)]");
+    expect(compact.classList).toContain("text-[length:var(--console-panel-title-compact-size,0.875rem)]");
+    expect(compact.classList).toContain("gap-[var(--console-panel-title-icon-gap,6px)]");
+    expect(compact.classList).toContain("min-w-0");
+    expect(compact.hasAttribute("density")).toBe(false);
+    expect(compact.hasAttribute("withIcon")).toBe(false);
+  });
+
   it("composes header, title, description, content, and footer", () => {
     const { container } = render(
       <Card>

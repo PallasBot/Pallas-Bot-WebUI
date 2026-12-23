@@ -18,6 +18,8 @@ export function useConsoleLocalPager(total: number, resetKey: string, initialPag
     page,
     pageSize,
     total,
+    // Hide short lists initially; preserve navigation and the chosen size after filtering.
+    showPager: lastPage > 1 || (total > 0 && pageSize !== initialPageSize),
     onPageChange: (next: number) => setState({ key: resetKey, page: next }),
     onPageSizeChange: (size: number) => {
       setPageSize(size);
