@@ -241,7 +241,7 @@ const DIAGNOSIS_STATES = new Set(["failed", "cancelled", "timeout", "interrupted
 const ERROR_LOG_STATES = new Set(["failed", "timeout", "interrupted"]);
 
 function hasTaskErrorLog(task: MediaTaskRow) {
-  return ERROR_LOG_STATES.has(task.state) && (task.failure_class || task.error) !== "content_rejected";
+  return ERROR_LOG_STATES.has(task.state);
 }
 
 function mediaTaskLogPath(task: MediaTaskRow, errors: boolean) {
@@ -673,7 +673,7 @@ export default function AiMediaTasksPanel() {
                           {hasTaskErrorLog(selected) ? (
                             <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, true)} state={taskLogReturnState(location)}><ScrollText className="size-4" aria-hidden />报错日志</Link></Button>
                           ) : null}
-                          <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, false)} state={taskLogReturnState(location)}><ScrollText className="size-4" aria-hidden />运行日志</Link></Button>
+                          <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, false)} state={taskLogReturnState(location)}><ScrollText className="size-4" aria-hidden />{hasTaskErrorLog(selected) ? "最近运行日志" : "运行日志"}</Link></Button>
                         </div>
                       </div>
                       {selected.capability === "draw" && <TaskBodySection

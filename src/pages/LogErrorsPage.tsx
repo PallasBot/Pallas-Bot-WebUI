@@ -278,7 +278,7 @@ export default function LogErrorsPage() {
           <p className="muted log-errors-page__empty">
             {query.isError && !entries.length
               ? `无法加载报错记录：${axiosErrorDetail(query.error)}`
-              : q ? "没有符合搜索条件的报错" : "暂无报错记录"}
+              : q ? (returnToTask ? "未找到保留的任务报错；可能未归档或已清理，可返回任务查看失败原因" : "没有符合搜索条件的报错") : "暂无报错记录"}
           </p>
         ) : (
           <div className="log-errors-page__list event-timeline">

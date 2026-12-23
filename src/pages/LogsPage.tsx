@@ -132,6 +132,11 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
   const location = useLocation();
   const [urlParams, setUrlParams] = useSearchParams();
   const returnToTask = readTaskLogReturn(location.state);
+  const taskErrorArchivePath = returnToTask && q.trim() ? `/log-errors?q=${encodeURIComponent(q.trim())}` : null;
+  const taskLogEmptyHelp = taskErrorArchivePath ? <>
+    <p className="max-w-sm">运行日志仅搜索最近记录；重启或高频日志可能使历史记录不可见</p>
+    <Button asChild size="sm" variant="outline"><Link to={taskErrorArchivePath} state={location.state}>查找报错归档</Link></Button>
+  </> : null;
   const searchField = useRef<HTMLInputElement>(null);
   function updateLogSearch(value: string) {
     setQ(value);
@@ -879,7 +884,7 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
               导出
             </Button>
             <Button asChild size="sm" variant="outline" className="group min-w-0 max-[560px]:px-1">
-              <Link to={returnToTask && q.trim() ? `/log-errors?q=${encodeURIComponent(q.trim())}` : "/log-errors"} state={returnToTask ? location.state : undefined}>
+              <Link to={taskErrorArchivePath ?? "/log-errors"} state={returnToTask ? location.state : undefined}>
                 <BtnIco icon={Activity} />
                 日志报错
               </Link>
@@ -929,7 +934,7 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
           <div className="logs-page__scroll">
             {view === "feed" ? (
               !filtered.length && !loading ? (
-                <div className="logs-page__empty"><ScrollText aria-hidden="true" />{diagnostic ? "最近日志里未找到匹配记录；可退出诊断筛选查看完整列表" : entries.length ? "没有符合当前筛选条件的日志" : "暂无运行日志"}</div>
+                <div className="logs-page__empty"><ScrollText aria-hidden="true" />{diagnostic ? "最近日志里未找到匹配记录；可退出诊断筛选查看完整列表" : entries.length ? "没有符合当前筛选条件的日志" : "暂无运行日志"}{taskLogEmptyHelp}</div>
               ) : (
                 <LogVirtualFeed
                   ref={logFeedRef}
@@ -939,9 +944,9 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
                 />
               )
             ) : !lines.length && !loading ? (
-              <div className="logs-page__empty"><ScrollText aria-hidden="true" />未收到原始日志，可切换到结构化视图查看</div>
+              <div className="logs-page__empty"><ScrollText aria-hidden="true" />未收到原始日志，可切换到结构化视图查看{taskLogEmptyHelp}</div>
             ) : !filteredRawLines.length && !loading ? (
-              <div className="logs-page__empty"><ScrollText aria-hidden="true" />没有符合当前筛选条件的原始日志</div>
+              <div className="logs-page__empty"><ScrollText aria-hidden="true" />没有符合当前筛选条件的原始日志{taskLogEmptyHelp}</div>
             ) : (
               <pre
                 ref={rawScrollElRef}

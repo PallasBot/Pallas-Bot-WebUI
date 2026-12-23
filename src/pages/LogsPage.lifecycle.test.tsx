@@ -389,6 +389,32 @@ it("opens a task-linked search in all log sources instead of showing unrelated r
   expect(api.fetchLogs.mock.calls.some(([, , source]) => source === undefined)).toBe(true);
 });
 
+it("offers a task error archive lookup when the recent runtime log search is empty", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue({ ...logs("all"), entries: [{ id: 1, time: "2026-12-23 12:00:00", level: "info", scope: "hub", message: "unrelated" }] });
+  api.fetchLogErrors.mockResolvedValue({ log_error_log: [{ at: 1797403440, plugin: "task/media", exc_type: "TaskError", message: "task req-old content_rejected", traceback: "" }] });
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter initialEntries={[{ pathname: "/logs", search: "?q=req-old", state: { returnToTask: "/ai/tasks?tab=media&request=req-old" } }]}>
+        <Routes>
+          <Route path="/logs" element={<LogsPage />} />
+          <Route path="/log-errors" element={<LogErrorsPage />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  const archive = await screen.findByRole("link", { name: "查找报错归档" });
+  expect(archive.getAttribute("href")).toBe("/log-errors?q=req-old");
+  await user.click(archive);
+  expect(await screen.findByText("task req-old content_rejected")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "返回任务" }).getAttribute("href")).toBe("/ai/tasks?tab=media&request=req-old");
+
+  // An archive may have expired or predate task failure collection.
+  api.fetchLogErrors.mockResolvedValue({ log_error_log: [] });
+  await user.click(screen.getByRole("button", { name: "刷新" }));
+  expect(await screen.findByText(/未找到保留的任务报错/)).toBeTruthy();
+});
+
 it("returns from a task-linked error archive to the exact selected task after clearing search", async () => {
   const user = userEvent.setup();
   api.fetchLogErrors.mockResolvedValue({ log_error_log: [{ at: 1797403440, plugin: "task/media", exc_type: "TaskError", message: "task req-42", traceback: "" }] });

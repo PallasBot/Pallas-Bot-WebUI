@@ -20,7 +20,7 @@ const instances = {
 const failedDraw = {
   request_id: "fixture-failed-draw", capability: "draw", state: "failed", bot_id: 10001, group_id: 20002,
   user_id: 30003, submitted_at: now - 24, finished_at: now, updated_at: now, duration_ms: 24000,
-  failure_class: "task_failed", details: {}, stages: [{ event: "submitted", at: now - 24 }, { event: "failed", at: now }],
+  failure_class: "content_rejected", details: {}, stages: [{ event: "submitted", at: now - 24 }, { event: "failed", at: now }],
 };
 const fixtures = {
   "/health": health,
@@ -40,6 +40,7 @@ const fixtures = {
   "/llm/task-body-setting": { enabled: true, retention_hours: 24 },
   "/llm/media-tasks": { scope: { bot_id: null, group_id: null }, state: "all", counts: { all: 1, failed: 1, active: 0 }, items: [failedDraw], total: 1, count: 1, offset: 0, limit: 20 },
   "/llm/media-tasks/fixture-failed-draw": { ...failedDraw, body: { input_text: "测试绘图需求：白色山茶花", expires_at: now + 3600 } },
+  "/logs": { entries: [{ id: 1, time: "2026-12-23 12:00:00", level: "info", scope: "hub", message: "unrelated current log" }], lines: [], max: 200, log_sources: ["hub", "work"], sharded_logs: false },
   "/log-errors": { log_error_log: [{ rpc: false, at: now, plugin: "task/media", exc_type: "TaskError", message: "媒体任务失败 [任务 fixture-failed-draw]", traceback: "任务 ID：[fixture-failed-draw]" }] },
   "/message-stats": { total_sent: 20, total_received: 100, bots: [] },
   "/plugin-run-stats": { bots: [] },
@@ -220,7 +221,16 @@ try {
           assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), "");
           await page.getByRole("link", { name: "返回任务" }).click();
           await page.getByRole("region", { name: "任务详情" }).getByText("测试绘图需求：白色山茶花").waitFor();
-          console.log(`media task ${width}px: list/detail -> error archive -> same task, clear search, no overflow`);
+          await page.getByRole("region", { name: "任务详情" }).getByRole("link", { name: "最近运行日志" }).click();
+          await page.getByRole("heading", { name: "运行日志" }).waitFor();
+          const archiveLookup = page.getByRole("link", { name: "查找报错归档" });
+          await archiveLookup.waitFor();
+          await archiveLookup.click();
+          await page.getByRole("heading", { name: "日志报错" }).waitFor();
+          assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), failedDraw.request_id);
+          await page.getByRole("link", { name: "返回任务" }).click();
+          await page.getByRole("region", { name: "任务详情" }).getByText("测试绘图需求：白色山茶花").waitFor();
+          console.log(`media task ${width}px: content rejection -> persistent errors, runtime empty recovery, same task return`);
         }
       }
       assert.deepEqual(errors, [], "unexpected browser errors");
