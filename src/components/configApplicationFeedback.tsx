@@ -10,33 +10,39 @@ function isConfigRuntimeStatus(value: unknown): value is ConfigRuntimeStatus {
 export function configApplicationMessage(response: unknown, savedMessage: string): {
   message: string;
   failed: boolean;
+  persistent: boolean;
 } {
-  if (!response || typeof response !== "object") {
-    return { message: `${savedMessage}，运行状态未知`, failed: false };
+  const saved = { message: savedMessage, failed: false, persistent: false };
+  if (!response || typeof response !== "object" || !("application" in response)) {
+    // Older APIs acknowledge the write without reporting a runtime application result.
+    return saved;
   }
 
   const application = (response as { application?: unknown }).application;
   if (!application || typeof application !== "object") {
-    return { message: `${savedMessage}，运行状态未知`, failed: false };
+    return { message: `${savedMessage}，运行状态未知`, failed: false, persistent: true };
   }
 
-  const { saved, runtime_status } = application as {
+  const { saved: confirmed, runtime_status } = application as {
     saved?: unknown;
     runtime_status?: unknown;
   };
-  if (saved !== true || !isConfigRuntimeStatus(runtime_status)) {
-    return { message: `${savedMessage}，运行状态未知`, failed: false };
+  if (confirmed === false) {
+    return { message: "配置保存结果未能确认，请刷新核对", failed: true, persistent: true };
+  }
+  if (confirmed !== true || !isConfigRuntimeStatus(runtime_status)) {
+    return { message: `${savedMessage}，运行状态未知`, failed: false, persistent: true };
   }
 
   switch (runtime_status) {
     case "applied":
-      return { message: `${savedMessage}，已生效`, failed: false };
+      return { message: `${savedMessage}，已生效`, failed: false, persistent: false };
     case "restart_required":
-      return { message: `${savedMessage}，重启后生效`, failed: false };
+      return { message: `${savedMessage}，重启后生效`, failed: false, persistent: true };
     case "reload_failed":
-      return { message: `${savedMessage}，但未能更新当前运行的配置`, failed: true };
+      return { message: `${savedMessage}，但未能更新当前运行的配置`, failed: true, persistent: true };
     default:
-      return { message: `${savedMessage}，运行状态未知`, failed: false };
+      return saved;
   }
 }
 

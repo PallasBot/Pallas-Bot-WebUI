@@ -165,7 +165,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
       baselineRef.current = text;
       setValues(snapshot);
       setBaseline(text);
-      setFeedback(result);
+      setFeedback(result.persistent ? result : null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
       await queryClient.invalidateQueries({ queryKey: ["common-config", "llm"] });
       await queryClient.invalidateQueries({ queryKey: ["common-config-raw", "llm"] });

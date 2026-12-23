@@ -286,15 +286,15 @@ export default function AiLlmFieldPanel({
     onSuccess: async (response, snapshot) => {
       const feedback = showApplicationFeedback
         ? configApplicationMessage(response, savedMessage)
-        : { message: savedMessage, failed: false };
-      if (gatewayGroupId === "vector" && !feedback.failed && retrievalMode(snapshot) === "local"
+        : { message: savedMessage, failed: false, persistent: false };
+      if (gatewayGroupId === "vector" && !feedback.persistent && retrievalMode(snapshot) === "local"
         && changedFields.some((field) => ["llm_embedding_provider", "llm_embedding_model"].includes(field.name))) {
         feedback.message = "已保存本地检索配置，可在上方查看准备进度";
       }
       const snapshotText = JSON.stringify(snapshot);
       const currentDraftSaved = JSON.stringify(fieldValuesRef.current) === snapshotText;
       setSaveFeedback(
-        showApplicationFeedback && currentDraftSaved
+        showApplicationFeedback && currentDraftSaved && feedback.persistent
           ? { ...feedback, snapshot: snapshotText, sourceData: cfgQ.data }
           : null,
       );

@@ -14,7 +14,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/console", () => api);
 vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
 it("shows the application result returned by the llm common-config API", async () => {
   const user = userEvent.setup();
@@ -41,12 +41,13 @@ it("shows the application result returned by the llm common-config API", async (
   await user.click(await screen.findByRole("button", { name: "添加服务器" }));
   await user.click(screen.getByRole("button", { name: "保存 MCP" }));
 
-  expect(await screen.findByText("MCP 配置已保存，运行状态未知")).toBeTruthy();
+  await waitFor(() => expect(api.toast).toHaveBeenCalledWith("MCP 配置已保存", "ok"));
+  expect(screen.queryByText("MCP 配置已保存")).toBeNull();
   expect(screen.queryByText(/fixture-secret/)).toBeNull();
-  expect(api.toast).toHaveBeenCalledWith("MCP 配置已保存，运行状态未知", "ok");
+  expect(api.toast).toHaveBeenCalledTimes(1);
 
   await user.type(screen.getByLabelText("HTTP / SSE 允许地址前缀"), "http://example.invalid");
-  expect(screen.queryByText("MCP 配置已保存，运行状态未知")).toBeNull();
+  expect(screen.queryByText(/运行状态未知/)).toBeNull();
 });
 
 it("clears MCP feedback when a refresh returns a newer saved config", async () => {
@@ -58,7 +59,7 @@ it("clears MCP feedback when a refresh returns a newer saved config", async () =
     ],
   });
   api.putCommonConfig.mockResolvedValue({
-    application: { saved: true, runtime_status: "unknown" },
+    application: { saved: true, runtime_status: "restart_required" },
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -68,7 +69,7 @@ it("clears MCP feedback when a refresh returns a newer saved config", async () =
   );
   await user.click(await screen.findByRole("button", { name: "添加服务器" }));
   await user.click(screen.getByRole("button", { name: "保存 MCP" }));
-  expect(await screen.findByText("MCP 配置已保存，运行状态未知")).toBeTruthy();
+  expect(await screen.findByText("MCP 配置已保存，重启后生效")).toBeTruthy();
 
   api.fetchCommonConfig.mockResolvedValue({
     fields: [
@@ -77,7 +78,7 @@ it("clears MCP feedback when a refresh returns a newer saved config", async () =
     ],
   });
   await queryClient.invalidateQueries({ queryKey: ["common-config", "llm"] });
-  await waitFor(() => expect(screen.queryByText("MCP 配置已保存，运行状态未知")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("MCP 配置已保存，重启后生效")).toBeNull());
 });
 
 

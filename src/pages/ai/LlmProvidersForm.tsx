@@ -288,16 +288,11 @@ function llmRuntimeStatus(result: unknown): LlmRuntimeStatus | undefined {
 function llmSaveNotice(
   label: string,
   status: LlmRuntimeStatus | undefined,
-  scope: "providers" | "local" = "providers",
 ): SaveNotice {
   // Provider and routing saves only confirm persistence. Normal requests read
   // the saved provider document; connection testing is a separate operation.
   // Do not turn an absent live test into a warning on every successful save.
-  const suffix = status === "reload_failed"
-    ? "；运行时重载失败"
-    : scope === "local"
-      ? "；模型加载未验证"
-      : "";
+  const suffix = status === "reload_failed" ? "；运行时重载失败" : "";
   return { message: label + suffix, failed: false };
 }
 
@@ -504,7 +499,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           setBaseline(JSON.stringify(next));
         }
         const notice = llmSaveNotice(label, llmRuntimeStatus(result));
-        setSaveNotice(notice);
+        setSaveNotice(llmRuntimeStatus(result) === "reload_failed" ? notice : null);
         pushConsoleToast(notice.message, llmRuntimeStatus(result) === "reload_failed" ? "warn" : "ok");
       } catch {
         setSaveNotice({
@@ -551,8 +546,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         localDocRef.current = savedConfig;
         setLocalDoc(savedConfig);
       }
-      const notice = llmSaveNotice("Ollama 分档已保存", runtimeStatus, "local");
-      setSaveNotice(notice);
+      const notice = llmSaveNotice("Ollama 分档已保存", runtimeStatus);
+      setSaveNotice(runtimeStatus === "reload_failed" ? notice : { message: "模型加载未验证", failed: false });
       pushConsoleToast(notice.message, runtimeStatus === "reload_failed" ? "warn" : "ok");
     } catch (e) {
       const notice = llmSaveFailureNotice(e);
@@ -980,7 +975,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         ? "服务商已添加并保存"
         : "服务商已保存";
       const notice = llmSaveNotice(message, runtimeStatus);
-      setSaveNotice(notice);
+      setSaveNotice(runtimeStatus === "reload_failed" ? notice : null);
       pushConsoleToast(notice.message, runtimeStatus === "reload_failed" ? "warn" : "ok");
     } catch (e) {
       const failure = llmSaveFailure(e);

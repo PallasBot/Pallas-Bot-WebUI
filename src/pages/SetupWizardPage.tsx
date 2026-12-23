@@ -15,7 +15,6 @@ export default function SetupWizardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [pwdErr, setPwdErr] = useState("");
-  const [pwdOk, setPwdOk] = useState("");
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
   const [pwdBusy, setPwdBusy] = useState(false);
@@ -45,7 +44,6 @@ export default function SetupWizardPage() {
   async function submitPassword() {
     if (!canSave || pending.current) return;
     setPwdErr("");
-    setPwdOk("");
     if (p1.trim().length < 6) {
       setPwdErr("新密钥至少 6 个字符，首尾空格不计");
       return;
@@ -57,8 +55,7 @@ export default function SetupWizardPage() {
     pending.current = true;
     setPwdBusy(true);
     try {
-      const result = await changeConsoleLogin(p1);
-      setPwdOk(result.message || "已更新");
+      await changeConsoleLogin(p1);
       pushConsoleToast("控制台密钥已更新");
       setP1("");
       setP2("");
@@ -118,10 +115,9 @@ export default function SetupWizardPage() {
                 {!known ? "未确认" : setupCompleted ? "已完成" : "待处理"}
               </span>
             </div>
-            <form className="setup-wizard-page__form" onChange={() => { setPwdErr(""); setPwdOk(""); }}
+            <form className="setup-wizard-page__form" onChange={() => { setPwdErr(""); }}
               onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
               {pwdErr ? <div className="alert alert--err" role="alert">{pwdErr}</div> : null}
-              {pwdOk ? <div className="alert alert--ok" role="status">{pwdOk}</div> : null}
               <div className="setup-wizard-page__field">
                 <label htmlFor="setup-new-key" className="setup-wizard-page__label">新密钥</label>
                 <PasswordInput id="setup-new-key" name="new-password" fieldLabel="新密钥" maxLength={256} autoComplete="new-password" disabled={!canSave} value={p1} onChange={(e) => setP1(e.target.value)} />

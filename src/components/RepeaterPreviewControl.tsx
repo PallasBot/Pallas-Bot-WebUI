@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchPluginConfig, putPluginConfig } from "@/api/fullConsole";
 import { configApplicationMessage } from "@/components/configApplicationFeedback";
 import { Switch } from "@/components/ui/switch";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { fieldModel } from "@/utils/pluginConfigFieldModel";
 
 const fieldName = "diagnostic_message_preview";
@@ -28,6 +29,8 @@ export default function RepeaterPreviewControl() {
           data => data?.message_preview ? { ...data, message_preview: null } : data);
       }
       await client.invalidateQueries({ queryKey: ["plugin-config-raw", "repeater"] });
+      const feedback = configApplicationMessage(response, "正文设置已保存");
+      pushConsoleToast(feedback.message, feedback.failed ? "err" : "ok");
     },
     onError: async () => {
       // A partial save can fail after persisting the field. Read the actual setting.
@@ -51,7 +54,7 @@ export default function RepeaterPreviewControl() {
       <span id={`${id}-hint`} className="sr-only">开启后仅在新记录的详情中显示正文，保留 2 分钟</span>
       {save.isError || config.isError
         ? <span role="alert" className="text-destructive">{save.isError ? "未能确认保存结果，请重试" : "无法读取正文设置"}</span>
-        : status && <span role={status.failed ? "alert" : "status"} className="text-muted-foreground">{status.message}</span>}
+        : status?.persistent && <span role={status.failed ? "alert" : "status"} className="text-muted-foreground">{status.message}</span>}
     </div>
   );
 }

@@ -525,8 +525,8 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
       setRunLevelError("");
       try {
         const response = await putCommonConfig("log_level", { log_level: next });
-        const feedback = configApplicationMessage(response, `运行级别已切换为 ${next}`);
-        setRunLevelFeedback(feedback);
+        const feedback = configApplicationMessage(response, `运行级别设置已保存为 ${next}`);
+        setRunLevelFeedback(feedback.persistent ? feedback : null);
         pushConsoleToast(feedback.message, feedback.failed ? "err" : "ok");
       } catch (err) {
         setRunLevel(prev);

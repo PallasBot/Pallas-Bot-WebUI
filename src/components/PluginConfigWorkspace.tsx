@@ -528,7 +528,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       ]);
       formSaveRefreshAtRef.current = qc.getQueryState(["plugin-config", name])?.dataUpdatedAt ?? 0;
       formSaveRefreshPendingRef.current = false;
-      if (JSON.stringify(fieldValuesRef.current) === nextBaseline) {
+      if (result.persistent && JSON.stringify(fieldValuesRef.current) === nextBaseline) {
         setSaveFeedback({ ...result, occurredAt: result.failed ? Date.now() : undefined, pluginName: name, source: "form", snapshot: nextBaseline });
       }
     },
@@ -586,7 +586,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         qc.invalidateQueries({ queryKey: ["plugin-config-raw", name] }),
         invalidatePluginCatalogQueries(qc),
       ]);
-      if (rawRef.current === snapshot) {
+      if (result.persistent && rawRef.current === snapshot) {
         setSaveFeedback({ ...result, occurredAt: result.failed ? Date.now() : undefined, pluginName: name, source: "raw", snapshot });
       }
     },

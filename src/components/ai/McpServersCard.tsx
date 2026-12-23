@@ -217,7 +217,7 @@ export default function McpServersCard({ policy }: { policy?: LlmToolCatalogPoli
         // A later, incomplete edit is a separate draft, not a failed save.
       }
       setSaveFeedback(
-        currentSnapshot === nextSnapshot
+        currentSnapshot === nextSnapshot && feedback.persistent
           ? { ...feedback, snapshot: nextSnapshot, sourceData: cfgQ.data }
           : null,
       );

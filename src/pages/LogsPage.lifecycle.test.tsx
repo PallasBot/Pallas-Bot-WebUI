@@ -10,6 +10,8 @@ import LogVirtualFeed from "@/components/LogVirtualFeed";
 import type { LogEntry } from "@/api/pallasTypes";
 
 const api = vi.hoisted(() => ({ fetchLogs: vi.fn(), openLogsEventSource: vi.fn(), putCommonConfig: vi.fn(), fetchLogErrors: vi.fn(), postLogErrorsCleanup: vi.fn() }));
+const toast = vi.hoisted(() => vi.fn());
+vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: toast }));
 const streamAuth = vi.hoisted(() => ({ probe: vi.fn() }));
 const clipboard = vi.hoisted(() => ({ copy: vi.fn(async (_text: string) => true) }));
 
@@ -147,10 +149,11 @@ it("shows the common-config application result after changing the runtime log le
   });
   render(<MemoryRouter><LogsPage /></MemoryRouter>);
 
-  await user.click(screen.getByRole("combobox", { name: "运行级别" }));
+  await user.click(await screen.findByRole("combobox", { name: "运行级别" }, { timeout: 10000 }));
   await user.click(screen.getByRole("option", { name: "DEBUG" }));
 
-  expect(await screen.findByText("运行级别已切换为 DEBUG，已生效")).toBeTruthy();
+  await waitFor(() => expect(toast).toHaveBeenCalledWith("运行级别设置已保存为 DEBUG，已生效", "ok"));
+  expect(screen.queryByText("运行级别设置已保存为 DEBUG，已生效")).toBeNull();
 });
 
 it("ignores ready, malformed, and already-consumed SSE event IDs", async () => {

@@ -177,7 +177,7 @@ export default function CommonConfigForm({
       const feedback = configApplicationMessage(response, savedMessage);
       const snapshotText = JSON.stringify(snapshot);
       const currentDraftSaved = JSON.stringify(fieldValuesRef.current) === snapshotText;
-      if (currentDraftSaved) {
+      if (currentDraftSaved && feedback.persistent) {
         setSaveFeedback({
           ...feedback,
           sectionId,
@@ -220,7 +220,7 @@ export default function CommonConfigForm({
     onSuccess: async (response, snapshot) => {
       const feedback = configApplicationMessage(response, savedMessage);
       const currentDraftSaved = rawRef.current === snapshot;
-      if (currentDraftSaved) {
+      if (currentDraftSaved && feedback.persistent) {
         setSaveFeedback({
           ...feedback,
           sectionId,

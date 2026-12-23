@@ -8,7 +8,7 @@
 - 页头用 `PageMasthead`，正文用 `Card`；筛选用 `Select`，显示结果数，筛选无匹配时提供清除入口。
 - 事件列表复用 `event-timeline.css` 的 `event-timeline`、`data-tone` 和 `event-tag`；普通状态用紧凑 `Badge`，同时保留文字。示例：`RepeaterPage.tsx`。
 - 分区较多时可在桌面使用侧栏。基础配置和服务商复用 `config-directory.css` 的 1180px 断点。窄屏分区切换只用独立的全宽 `Select`，不加卡片、工具条或重复标签；服务商等对象列表有添加操作时才并排放按钮。示例：`SettingsPage.tsx`、`ProviderWorkspaceDirectory.tsx`。
-- 保存结果复用 `pushConsoleToast`，未保存、重启要求和可操作错误留在页面；确认框只说明一次目标和风险。
+- 常规保存与操作成功只用全局 `pushConsoleToast`，不在卡片或弹窗内重复保留成功提示；未保存、重启要求、可操作错误及独立诊断结果留在页面。正常保存不等于已热载，不将缺少运行验证提示为失败；确认框只说明一次目标和风险。
 - 截断内容沿用 `installOverflowHints`，不为敏感字段添加提示。桌面和 ≤560px 检查长文本、空状态、筛选、展开与草稿保护。
 
 ## 迁移：hub → shadcn

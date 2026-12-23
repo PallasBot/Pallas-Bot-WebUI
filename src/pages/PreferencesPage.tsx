@@ -123,7 +123,6 @@ export default function PreferencesPage() {
   const [pwd, setPwd] = useState("");
   const [pwd2, setPwd2] = useState("");
   const [pwdErr, setPwdErr] = useState("");
-  const [pwdOk, setPwdOk] = useState("");
   const [pwdBusy, setPwdBusy] = useState(false);
 
   const pendingPassword = useRef(false);
@@ -168,7 +167,6 @@ export default function PreferencesPage() {
   async function submitPassword() {
     if (!canSavePassword || pendingPassword.current) return;
     setPwdErr("");
-    setPwdOk("");
     if (pwd.trim().length < 6) {
       setPwdErr("新密钥至少 6 个字符，首尾空格不计");
       return;
@@ -180,10 +178,9 @@ export default function PreferencesPage() {
     pendingPassword.current = true;
     setPwdBusy(true);
     try {
-      const response = await changeConsoleLogin(pwd);
+      await changeConsoleLogin(pwd);
       setPwd("");
       setPwd2("");
-      setPwdOk(response.message || "控制台密钥已更新");
       pushConsoleToast("控制台密钥已更新");
       await setupQ.refetch();
     } catch (error) {
@@ -377,7 +374,7 @@ export default function PreferencesPage() {
                 <Button type="button" size="sm" variant="outline" onClick={() => void setupQ.refetch()}>重新检查</Button>
               </div>
             ) : null}
-            <form className="prefs-password-form" onChange={() => { setPwdErr(""); setPwdOk(""); }}
+            <form className="prefs-password-form" onChange={() => { setPwdErr(""); }}
               onSubmit={(event) => { event.preventDefault(); void submitPassword(); }}>
               <div className="prefs-form-field">
                 <label htmlFor="prefs-password" className="prefs-form-field__label">新密钥</label>
@@ -390,7 +387,6 @@ export default function PreferencesPage() {
                   disabled={!canSavePassword} value={pwd2} onChange={(event) => setPwd2(event.target.value)} />
               </div>
               {pwdErr ? <p className="alert alert--err" role="alert">{pwdErr}</p> : null}
-              {pwdOk ? <p className="alert alert--ok" role="status">{pwdOk}</p> : null}
               {(pwd || pwd2) && !pwdBusy && <span className="muted text-sm">密钥尚未保存</span>}
               <Button type="submit" disabled={!canSavePassword}>{pwdBusy ? "正在保存…" : "保存密钥"}</Button>
             </form>

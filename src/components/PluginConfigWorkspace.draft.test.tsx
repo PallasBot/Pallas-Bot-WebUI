@@ -9,6 +9,7 @@ import type { PluginRow } from "@/api/pallasTypes";
 import { DraftProtectionProvider } from "@/components/DraftProtection";
 import PluginConfigDialog from "@/components/PluginConfigDialog";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
+import { dismissConsoleToast, getConsoleToastItems } from "@/utils/consoleToast";
 
 const api = vi.hoisted(() => ({
   fetchPluginConfig: vi.fn(),
@@ -153,7 +154,17 @@ function renderWorkspace(initialEntry = "/edit") {
   return router;
 }
 
+function clearToasts() {
+  for (const item of getConsoleToastItems()) dismissConsoleToast(item.id);
+}
+
+function expectSingleToast(message: string) {
+  expect(getConsoleToastItems().map(item => ({ message: item.message, level: item.level })))
+    .toEqual([{ message, level: "ok" }]);
+}
+
 beforeEach(() => {
+  clearToasts();
   vi.clearAllMocks();
   serverValue = "server value";
   serverRaw = "original = true\n";
@@ -173,7 +184,7 @@ beforeEach(() => {
   });
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); clearToasts(); });
 
 it("shows the shared skeleton only on first load, not over an existing form during refresh", async () => {
   let finish!: (data: unknown) => void;
@@ -226,7 +237,7 @@ it("keeps independent form/raw drafts on refetch and exposes their combined dirt
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
 });
 
-it("announces saved application status for JSON and Raw TOML, including legacy responses", async () => {
+it("announces normal save only globally and preserves the Raw TOML restart requirement", async () => {
   const user = userEvent.setup();
   renderWorkspace();
 
@@ -234,9 +245,8 @@ it("announces saved application status for JSON and Raw TOML, including legacy r
   await user.clear(field);
   await user.type(field, "saved form");
   await user.click(screen.getByRole("button", { name: "保存配置" }));
-  await screen.findByText("配置已保存，已生效");
-  expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")?.textContent)
-    .toBe("配置已保存，已生效");
+  await waitFor(() => expectSingleToast("配置已保存，已生效"));
+  expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")).toBeNull();
 
   serverValue = "server changed";
   await user.click(screen.getByRole("button", { name: "refresh plugin" }));
@@ -301,7 +311,11 @@ it("keeps the saved result out of a newer concurrent form draft", async () => {
   expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")).toBeNull();
 });
 
-it("keeps success feedback through its own stale config refresh but clears it on a later external refresh", async () => {
+it("keeps restart feedback through its own stale config refresh but clears it on a later external refresh", async () => {
+  api.putPluginConfig.mockImplementationOnce(async (_name: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "restart_required" } };
+  });
   const user = userEvent.setup();
   renderWorkspace();
 
@@ -316,7 +330,7 @@ it("keeps success feedback through its own stale config refresh but clears it on
 
   await waitFor(() => {
     expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")?.textContent)
-      .toBe("配置已保存，已生效");
+      .toBe("配置已保存，重启后生效");
   });
 
   serverValue = "external update";
@@ -324,22 +338,28 @@ it("keeps success feedback through its own stale config refresh but clears it on
   await waitFor(() => expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")).toBeNull());
 });
 
-it("treats a legacy success response without application data as unknown", async () => {
+it.each([{}, { application: { saved: true, runtime_status: "unknown" } }])(
+  "shows a single global save toast for a legacy or unconfirmed plugin runtime response (%j)", async (response) => {
   const user = userEvent.setup();
   api.putPluginConfig.mockImplementationOnce(async (_name: string, values: Record<string, string>) => {
     serverValue = values.test_value;
-    return {};
+    return response;
   });
-  renderWorkspace();
+  renderWorkspace("/dialog");
 
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
   await user.type(field, "legacy response");
-  await user.click(screen.getByRole("button", { name: "保存配置" }));
-  await screen.findByText("配置已保存，运行状态未知");
+  const save = screen.getByRole("button", { name: "保存" }) as HTMLButtonElement;
+  await user.click(save);
+  await waitFor(() => expectSingleToast("配置已保存"));
+  await screen.findByText("没有未保存的修改");
+  expect(save.disabled).toBe(true);
+  expect(document.querySelector(".plugin-config-dialog__save-feedback")).toBeNull();
+  expect(screen.queryByText(/运行状态未知/)).toBeNull();
 });
 
-it("treats a legacy Raw TOML success response as unknown", async () => {
+it("shows a single global toast for a legacy Raw TOML success response", async () => {
   const user = userEvent.setup();
   api.putPluginConfigRaw.mockImplementationOnce(async (_name: string, value: string) => {
     serverRaw = value;
@@ -352,7 +372,8 @@ it("treats a legacy Raw TOML success response as unknown", async () => {
   await user.clear(raw);
   await user.type(raw, "legacy = true");
   await user.click(screen.getByRole("button", { name: "保存 TOML" }));
-  await screen.findByText("原始配置已保存，运行状态未知");
+  await waitFor(() => expectSingleToast("原始配置已保存"));
+  expect(document.querySelector(".plugin-config-page__card-bd p[role=status]")).toBeNull();
 });
 
 it("keeps the draft and presents an accessible save error", async () => {
@@ -541,14 +562,18 @@ it("shows the conservative partial-save message for an unknown Raw TOML save sta
   expect(raw.value).toBe("preserved = true");
 });
 
-it("clears save feedback when switching plugins", async () => {
+it("clears actionable save feedback when switching plugins", async () => {
+  api.putPluginConfig.mockImplementationOnce(async (_name: string, values: Record<string, string>) => {
+    serverValue = values.test_value;
+    return { application: { saved: true, runtime_status: "restart_required" } };
+  });
   const user = userEvent.setup();
   const router = renderWorkspace("/plugins/draft-test");
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
   await user.type(field, "saved");
   await user.click(screen.getByRole("button", { name: "保存" }));
-  await screen.findByText("配置已保存，已生效");
+  await screen.findByText("配置已保存，重启后生效");
 
   await router.navigate("/plugins/other-plugin");
   await waitFor(() => expect(document.querySelector("p[role=status]")).toBeNull());
@@ -702,7 +727,8 @@ it("keeps the failed draft and reports the outcome beside Save, then retries wit
   expect(logsLink.getAttribute("target")).toBe("_blank");
   expect(logsLink.getAttribute("href")).toMatch(/^\/logs\?diagnostic=plugin&at=\d+&plugin=draft-test$/);
   await user.keyboard("{Meta>}s{/Meta}");
-  await screen.findByText("配置已保存，已生效");
+  await waitFor(() => expect(getConsoleToastItems().filter(item => item.message === "配置已保存，已生效")).toHaveLength(1));
+  await waitFor(() => expect(document.querySelector(".plugin-config-dialog__save-feedback")).toBeNull());
   expect(api.putPluginConfig).toHaveBeenCalledTimes(2);
   expect(api.putPluginConfig).toHaveBeenLastCalledWith("draft-test", { test_value: "keep this" });
   expect(save.disabled).toBe(true);

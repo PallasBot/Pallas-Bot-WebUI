@@ -10,6 +10,7 @@ import type { LlmProviderRow, LlmProvidersConfig } from "@/api/console";
 import LlmProvidersForm from "@/pages/ai/LlmProvidersForm";
 
 const api = vi.hoisted(() => ({
+  toast: vi.fn(),
   fetchLlmLocalRoutingConfig: vi.fn(),
   fetchLlmProviderModels: vi.fn(),
   fetchLlmProvidersConfig: vi.fn(),
@@ -21,6 +22,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/console", () => api);
+vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
 vi.mock("@/pages/ai/sections/AiModelAdminPanel", () => ({ default: () => null }));
 
 function initialConfig(): LlmProvidersConfig {
@@ -341,7 +343,8 @@ it.each(["unknown", undefined] as const)("reports a successful provider save wit
   await user.clear(baseUrl);
   await user.type(baseUrl, "https://saved.example/v1");
   await user.click(screen.getByRole("button", { name: "保存服务商" }));
-  expect(await screen.findByText("服务商已保存")).toBeTruthy();
+  await waitFor(() => expect(api.toast).toHaveBeenCalledWith("服务商已保存", "ok"));
+  expect(screen.queryByText("服务商已保存")).toBeNull();
   expect(screen.queryByText(/运行状态未知/)).toBeNull();
   expect(api.postLlmProviderTest).not.toHaveBeenCalled();
   await waitFor(() => expect((screen.getByRole("button", { name: "保存服务商" }) as HTMLButtonElement).disabled).toBe(true));

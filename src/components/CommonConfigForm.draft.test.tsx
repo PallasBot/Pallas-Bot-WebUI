@@ -19,9 +19,11 @@ const api = vi.hoisted(() => ({
   fetchCommonConfigRaw: vi.fn(),
   putCommonConfig: vi.fn(),
   putCommonConfigRaw: vi.fn(),
+  toast: vi.fn(),
 }));
 
 vi.mock("@/api/console", () => api);
+vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: api.toast }));
 vi.mock("@/hooks/useBotFavorites", () => ({
   useBotFavorites: () => ({ favorites: new Set(), toggleFavorite: vi.fn() }),
 }));
@@ -164,12 +166,13 @@ it("preserves form/raw drafts across mode switches and refetches; failed saves s
 });
 
 it.each([
-  [{ saved: true, runtime_status: "applied" }, "已保存，已生效", "status"],
-  [{ saved: true, runtime_status: "restart_required" }, "已保存，重启后生效", "status"],
-  [{ saved: true, runtime_status: "reload_failed" }, "已保存，但未能更新当前运行的配置", "alert"],
-  [{ saved: true, runtime_status: "unknown" }, "已保存，运行状态未知", "status"],
-  [undefined, "已保存，运行状态未知", "status"],
-])("announces config application response %# without overstating unknown", async (application, message, role) => {
+  [{ saved: true, runtime_status: "applied" }, "配置已保存，已生效", null],
+  [{ saved: true, runtime_status: "restart_required" }, "配置已保存，重启后生效", "status"],
+  [{ saved: true, runtime_status: "reload_failed" }, "配置已保存，但未能更新当前运行的配置", "alert"],
+  [{ saved: true, runtime_status: "unknown" }, "配置已保存", null],
+  [undefined, "配置已保存", null],
+  [{ saved: false, runtime_status: "unknown" }, "配置保存结果未能确认，请刷新核对", "alert"],
+])("announces config application %# once unless action or verification is needed", async (application, message, role) => {
   const user = userEvent.setup();
   api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
     serverValue = values.test_value;
@@ -180,7 +183,10 @@ it.each([
   await user.clear(field);
   await user.type(field, "new value");
   await user.click(screen.getByRole("button", { name: "保存" }));
-  expect((await screen.findByRole(role)).textContent).toContain(message);
+  await waitFor(() => expect(api.toast).toHaveBeenCalledWith(message, role === "alert" ? "err" : "ok"));
+  expect(api.toast).toHaveBeenCalledTimes(1);
+  if (role) expect((await screen.findByRole(role)).textContent).toContain(message);
+  else expect(screen.queryByText(message)).toBeNull();
 });
 
 it("shows raw TOML save status from the application response", async () => {
@@ -195,43 +201,44 @@ it("shows raw TOML save status from the application response", async () => {
   await user.clear(raw);
   await user.type(raw, "changed = true");
   await user.click(screen.getByRole("button", { name: "保存 TOML" }));
-  expect((await screen.findByRole("status")).textContent).toContain("已保存，已生效");
+  await waitFor(() => expect(api.toast).toHaveBeenCalledWith("配置已保存，已生效", "ok"));
+  expect(screen.queryByText("配置已保存，已生效")).toBeNull();
   await user.type(raw, "\nextra = true");
-  expect(screen.queryByText("原始配置已保存，已生效")).toBeNull();
+  expect(screen.queryByText("配置已保存，已生效")).toBeNull();
 });
 
 it("clears application feedback after an edit or a refresh that returns different saved values", async () => {
   const user = userEvent.setup();
   api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
     serverValue = values.test_value;
-    return { application: { saved: true, runtime_status: "applied" } };
+    return { application: { saved: true, runtime_status: "restart_required" } };
   });
   renderEditor();
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
   await user.type(field, "saved");
   await user.click(screen.getByRole("button", { name: "保存" }));
-  expect(await screen.findByText("配置已保存，已生效")).toBeTruthy();
+  expect(await screen.findByText("配置已保存，重启后生效")).toBeTruthy();
 
   await user.type(field, " changed");
-  expect(screen.queryByText("配置已保存，已生效")).toBeNull();
+  expect(screen.queryByText("配置已保存，重启后生效")).toBeNull();
   api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
     serverValue = values.test_value;
-    return { application: { saved: true, runtime_status: "applied" } };
+    return { application: { saved: true, runtime_status: "restart_required" } };
   });
   await user.click(screen.getByRole("button", { name: "保存" }));
-  expect(await screen.findByText("配置已保存，已生效")).toBeTruthy();
+  expect(await screen.findByText("配置已保存，重启后生效")).toBeTruthy();
 
   serverValue = "external update";
   await user.click(screen.getByRole("button", { name: "refresh config" }));
-  await waitFor(() => expect(screen.queryByText("配置已保存，已生效")).toBeNull());
+  await waitFor(() => expect(screen.queryByText("配置已保存，重启后生效")).toBeNull());
 });
 
 it("hides feedback immediately when switching to another config section", async () => {
   const user = userEvent.setup();
   api.putCommonConfig.mockImplementationOnce(async (_section: string, values: Record<string, string>) => {
     serverValue = values.test_value;
-    return { application: { saved: true, runtime_status: "applied" } };
+    return { application: { saved: true, runtime_status: "restart_required" } };
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const router = createMemoryRouter([{ path: "*", element: (
@@ -246,10 +253,10 @@ it("hides feedback immediately when switching to another config section", async 
   await user.clear(field);
   await user.type(field, "saved");
   await user.click(screen.getByRole("button", { name: "保存" }));
-  expect(await screen.findByText("配置已保存，已生效")).toBeTruthy();
+  expect(await screen.findByText("配置已保存，重启后生效")).toBeTruthy();
 
   await user.click(screen.getByRole("button", { name: "switch section" }));
-  expect(screen.queryByText("配置已保存，已生效")).toBeNull();
+  expect(screen.queryByText("配置已保存，重启后生效")).toBeNull();
 });
 
 it("does not let an older save response clear edits made while saving", async () => {

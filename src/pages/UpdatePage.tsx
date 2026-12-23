@@ -669,8 +669,8 @@ export default function UpdatePage() {
             return;
           }
         } else {
+          // Bot update results can include a required restart; keep the operation result in place.
           setMsg(resultMsg);
-          pushConsoleToast(resultMsg, "ok");
         }
         setApplyKind(null);
         setApplyPercent(0);
@@ -1889,7 +1889,7 @@ export default function UpdatePage() {
       <WebuiVersionDialog
         open={webuiVersionOpen}
         onOpenChange={setWebuiVersionOpen}
-        onApplied={(text) => setWebActionResult({ tone: "ok", text: `${text} · 正在刷新页面以载入新版本…` })}
+        onApplied={() => setWebActionResult({ tone: "ok", text: "正在刷新页面以载入新版本…" })}
       />
       <Dialog
         open={changelog != null}
