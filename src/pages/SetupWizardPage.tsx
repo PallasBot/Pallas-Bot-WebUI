@@ -15,6 +15,7 @@ export default function SetupWizardPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [pwdErr, setPwdErr] = useState("");
+  const [savedNeedsCheck, setSavedNeedsCheck] = useState(false);
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
   const [pwdBusy, setPwdBusy] = useState(false);
@@ -41,6 +42,11 @@ export default function SetupWizardPage() {
   const canEnter = setupCompleted && !checking && !pwdBusy;
   const canSave = known && !checking && !pwdBusy;
 
+  async function recheckSetup() {
+    const result = await setupQ.refetch();
+    if (result.isSuccess && isKnownSetupStatus(result.data)) setSavedNeedsCheck(false);
+  }
+
   async function submitPassword() {
     if (!canSave || pending.current) return;
     setPwdErr("");
@@ -53,13 +59,15 @@ export default function SetupWizardPage() {
       return;
     }
     pending.current = true;
+    setSavedNeedsCheck(false);
     setPwdBusy(true);
     try {
       await changeConsoleLogin(p1);
+      setSavedNeedsCheck(true);
       pushConsoleToast("控制台密钥已更新");
       setP1("");
       setP2("");
-      await setupQ.refetch();
+      await recheckSetup();
     } catch (e) {
       setPwdErr(axiosErrorDetail(e) || "无法更新密钥，请重试");
       pushConsoleToast("密钥保存失败，请检查首次设置", "err");
@@ -83,7 +91,7 @@ export default function SetupWizardPage() {
             iconMotion="spin"
             iconBusy={setupQ.isFetching}
             disabled={setupQ.isFetching}
-            onClick={() => void setupQ.refetch()}
+            onClick={() => void recheckSetup()}
           >
             {setupQ.isFetching ? "检查中…" : "重新检查"}
           </Button>
@@ -94,7 +102,7 @@ export default function SetupWizardPage() {
         {checking && !known ? (
           <div className="alert alert--info" role="status">正在检查首次设置状态…</div>
         ) : !known ? (
-          <div className="alert alert--err" role="alert">{setupCheckError(setupQ.error)}</div>
+          <div className="alert alert--err" role="alert">{savedNeedsCheck ? "密钥已保存；" : ""}{setupCheckError(setupQ.error)}</div>
         ) : requiresSetup ? (
           <div className="alert alert--warn">
             完成首次设置后才能访问其他页面

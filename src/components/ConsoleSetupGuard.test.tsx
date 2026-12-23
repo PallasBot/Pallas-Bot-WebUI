@@ -6,10 +6,16 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { fetchConsoleSetupStatus, changeConsoleLogin } from "@/api/fullConsole";
 import ConsoleSetupGuard from "./ConsoleSetupGuard";
 import SetupWizardPage from "@/pages/SetupWizardPage";
+import { pushConsoleToast } from "@/utils/consoleToast";
 
 vi.mock("@/api/fullConsole", () => ({
   fetchConsoleSetupStatus: vi.fn(),
   changeConsoleLogin: vi.fn(),
+}));
+
+vi.mock("@/utils/consoleToast", async (load) => ({
+  ...await load<typeof import("@/utils/consoleToast")>(),
+  pushConsoleToast: vi.fn(),
 }));
 
 const fetchStatus = vi.mocked(fetchConsoleSetupStatus);
@@ -100,6 +106,9 @@ it("shares the confirmed setup query when opening the wizard and permits form su
   await waitFor(() => expect( (screen.getByRole("button", { name: "继续到 仪表盘" }) as HTMLButtonElement).disabled).toBe(false));
   expect(changeLogin).toHaveBeenCalledTimes(1);
   expect(fetchStatus).toHaveBeenCalledTimes(2);
+  expect(screen.queryByText(/密钥已保存；无法确认首次设置状态/)).toBeNull();
+  expect(pushConsoleToast).toHaveBeenCalledTimes(1);
+  expect(pushConsoleToast).toHaveBeenCalledWith("控制台密钥已更新");
 });
 
 it("disables setup password and continuation on a failed status check, and recovers on retry", async () => {
@@ -128,8 +137,7 @@ it("keeps the wizard retryable after a password save succeeds but its status ref
   fireEvent.change(first, { target: { value: "newkey123" } });
   fireEvent.change(screen.getByLabelText("确认密钥", { exact: true }), { target: { value: "newkey123" } });
   fireEvent.submit(first.closest("form")!);
-  expect(await screen.findByRole("alert")).not.toBeNull();
-  expect(screen.getByText("已保存")).not.toBeNull();
+  expect((await screen.findByRole("alert")).textContent).toContain("密钥已保存；无法确认首次设置状态");
   expect(first.disabled).toBe(true);
   expect(first.value).toBe("");
   fireEvent.submit(first.closest("form")!);
@@ -138,6 +146,7 @@ it("keeps the wizard retryable after a password save succeeds but its status ref
   await waitFor(() => expect((screen.getByRole("button", { name: "继续到 仪表盘" }) as HTMLButtonElement).disabled).toBe(false));
   expect(changeLogin).toHaveBeenCalledTimes(1);
   expect(fetchStatus).toHaveBeenCalledTimes(3);
+  expect(screen.queryByText(/密钥已保存；无法确认首次设置状态/)).toBeNull();
 });
 
 function EditingBusinessPage() {
