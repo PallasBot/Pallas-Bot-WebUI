@@ -16,7 +16,11 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  smoke:
+  smoke-shard:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -25,8 +29,26 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: npm run test:smoke
-      - run: node --test scripts/dev-release-notes.test.mjs
+      # Vitest discovers the full suite in each job and uses the same tracked
+      # timing snapshot to assign disjoint shards. No path/filter can omit tests.
+      - run: bash scripts/ci-timed.sh "Smoke shard ${{ matrix.shard }}/2" 75 npm run test:smoke -- --shard=${{ matrix.shard }}/2
+      - if: matrix.shard == 1
+        run: node --test scripts/dev-release-notes.test.mjs scripts/ci-test-shards.test.mjs
+
+  # Preserve the existing required check name, including failure/cancellation.
+  smoke:
+    if: ${{ always() }}
+    needs: smoke-shard
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both smoke shards
+        env:
+          SHARD_RESULT: ${{ needs.smoke-shard.result }}
+        run: |
+          if [[ "$SHARD_RESULT" != success ]]; then
+            echo "::error::Smoke shards: $SHARD_RESULT"
+            exit 1
+          fi
 
   bundle:
     runs-on: ubuntu-latest
@@ -50,7 +72,7 @@ jobs:
       - name: Type check and build
         env:
           CONSOLE_VERSION: ${{ github.event_name == 'push' && github.ref == 'refs/heads/dev' && format('dev-{0}', github.sha) || '' }}
-        run: npm run build:ci
+        run: bash scripts/ci-timed.sh "Type check and build" 60 npm run build:ci
 
       - name: Include compatibility manifest
         if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
@@ -112,13 +134,50 @@ jobs:
           node-version: "24"
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - name: Chromium cache identity
+        id: chromium
+        run: |
+          version=$(node -p "require('playwright/package.json').version")
+          . /etc/os-release
+          echo "key=${ImageOS:-$ID-$VERSION_ID}-$version" >> "$GITHUB_OUTPUT"
+      - name: Restore exact Chromium binaries
+        id: browser-cache
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ runner.arch }}-${{ steps.chromium.outputs.key }}-${{ hashFiles('package-lock.json') }}
+      # OS libraries are not cached. Always install/verify them and the exact
+      # browser selected by the npm lock before running the real tests.
+      - name: Install Chromium and dependencies
+        env:
+          BROWSER_CACHE_HIT: ${{ steps.browser-cache.outputs.cache-hit }}
+          BROWSER_CACHE_OUTCOME: ${{ steps.browser-cache.outcome }}
+        run: |
+          if [[ "$BROWSER_CACHE_OUTCOME" == failure ]]; then
+            rm -rf "$HOME/.cache/ms-playwright"
+          fi
+          echo "- Chromium cache hit: ${BROWSER_CACHE_HIT:-false}" >> "$GITHUB_STEP_SUMMARY"
+          bash scripts/ci-timed.sh "Chromium and OS dependencies" 40 npx playwright install --with-deps chromium
       - uses: actions/download-artifact@v7
         with:
           name: webui-dev
           path: dist
-      - run: npm run test:ui-layout
-      - run: npm run test:ui-motion
+      - run: bash scripts/ci-timed.sh "Browser layout" 60 npm run test:ui-layout
+      - run: bash scripts/ci-timed.sh "Browser motion" 15 npm run test:ui-motion
+      # PRs only restore caches; save verified binaries on trusted branches.
+      - name: Save verified Chromium binaries
+        if: >-
+          github.repository == 'PallasBot/Pallas-Bot-WebUI' &&
+          github.event_name == 'push' &&
+          (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main') &&
+          steps.browser-cache.outputs.cache-hit != 'true' &&
+          steps.browser-cache.outputs.cache-primary-key != ''
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ steps.browser-cache.outputs.cache-primary-key }}
 
   # 保留原 build 检查名称；重跑失败项时，成功的打包无需重复。
   build:
