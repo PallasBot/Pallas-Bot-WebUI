@@ -63,9 +63,22 @@ try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
     try {
       await context.addInitScript(prefs => {
-        localStorage.setItem("pallas_console_prefs_v1", JSON.stringify(prefs));
+        if (!localStorage.getItem("pallas_console_prefs_v1")) {
+          localStorage.setItem("pallas_console_prefs_v1", JSON.stringify(prefs));
+        }
+        // Observe the first mounted shell before effects or preferences requests.
+        new MutationObserver((_, observer) => {
+          const shell = document.querySelector(".shell");
+          if (shell) {
+            window.__firstSidebarCollapsed = shell.classList.contains("shell--sidebar-collapsed");
+            observer.disconnect();
+          }
+        }).observe(document, { childList: true, subtree: true });
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      let holdMediaRefresh = false;
+      let mediaRefreshStarted = false;
+      let releaseMediaRefresh;
       await context.route("**/*", async route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) return route.abort();
@@ -74,6 +87,10 @@ try {
           // Keep theme preferences local to this test; never send writes.
           if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
           if (route.request().method() !== "GET") return route.abort();
+          if (key === "/llm/media-tasks" && holdMediaRefresh) {
+            mediaRefreshStarted = true;
+            await new Promise(resolve => { releaseMediaRefresh = resolve; });
+          }
           const data = fixtures[key] ?? fallback;
           return route.fulfill({ json: key === "/health" ? data : { ok: true, data } });
         }
@@ -98,7 +115,7 @@ try {
         document.documentElement.dataset.theme === theme && document.documentElement.dataset.surface === surfaceStyle,
       { theme, surfaceStyle });
       const sizes = theme === "light"
-        ? [[1440, 900], [1024, 768], [1023, 768], [768, 800], [390, 844], [402, 681], [430, 932], [320, 700], [874, 402]]
+        ? [[1440, 900], [1280, 720], [1024, 768], [1023, 768], [768, 800], [390, 844], [402, 681], [430, 932], [320, 700], [874, 402]]
         : [[1440, 900], [390, 844]];
       for (const [width, height] of sizes) {
         const label = `${theme}/${surfaceStyle} ${width}×${height}`;
@@ -163,6 +180,95 @@ try {
         }
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
       }
+      // Real keyboard toggles: one persistent button; no width animation or wrapped labels.
+      for (const layout of ["docked", "floating", "line"]) {
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.emulateMedia({ reducedMotion: "no-preference" });
+        await page.evaluate(layout => {
+          const key = "pallas_console_prefs_v1";
+          const prefs = JSON.parse(localStorage.getItem(key));
+          localStorage.setItem(key, JSON.stringify({ ...prefs, sidebarLayout: layout, sidebarCollapsed: false, motionPreference: "standard" }));
+        }, layout);
+        await page.reload({ waitUntil: "domcontentloaded" });
+        const toggle = page.getByRole("button", { name: "收起侧边栏" });
+        await toggle.waitFor();
+        await page.getByRole("heading", { name: "数据看板" }).waitFor();
+        await toggle.focus();
+        await toggle.evaluate(el => { window.__toggle = el; });
+        const snapshot = () => page.evaluate(() => {
+          const shell = document.querySelector(".shell");
+          const toggle = document.querySelector(".shell__brand-collapse");
+          const view = document.querySelector(".shell__main-inner");
+          const sidebar = document.querySelector(".shell__sidebar");
+          const labels = [...sidebar.querySelectorAll(".shell__nav-label-text")].filter(el => el.getBoundingClientRect().width > 0);
+          return {
+            expanded: toggle.getAttribute("aria-expanded"),
+            focused: document.activeElement === toggle && window.__toggle === toggle,
+            toggleHeight: toggle.getBoundingClientRect().height,
+            mainWidth: view.getBoundingClientRect().width,
+            mainLeft: view.getBoundingClientRect().left,
+            sidebarRight: sidebar.getBoundingClientRect().right,
+            widthTransition: getComputedStyle(shell).transitionProperty.includes("grid-template-columns"),
+            wrappedLabels: labels.filter(el => getComputedStyle(el).whiteSpace !== "nowrap").length,
+            overflow: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+        const initial = await snapshot();
+        const activeLink = page.locator("#desktop-sidebar-navigation").getByRole("link", { name: "数据看板" });
+        const box = await activeLink.boundingBox();
+        await activeLink.hover();
+        const hovered = await activeLink.boundingBox();
+        assert.ok(Math.abs(box.x - hovered.x) <= 1 && Math.abs(box.y - hovered.y) <= 1 &&
+          Math.abs(box.width - hovered.width) <= 1 && Math.abs(box.height - hovered.height) <= 1, layout + " hover changed nav geometry");
+        await toggle.focus();
+        for (let i = 0; i < 10; i++) {
+          await page.keyboard.press("Enter");
+          const frame = await snapshot();
+          assert.ok(frame.focused && frame.expanded === String(i % 2 === 1), layout + " lost keyboard focus " + JSON.stringify(frame));
+          assert.equal(frame.toggleHeight, initial.toggleHeight, layout + " toggle height shifted");
+          assert.ok(!frame.widthTransition && !frame.wrappedLabels && frame.overflow <= 1 && frame.mainLeft + 1 >= frame.sidebarRight, layout + " shell layout " + JSON.stringify(frame));
+        }
+        await page.keyboard.press("Enter");
+        const railNav = page.locator("#desktop-sidebar-navigation");
+        const charts = railNav.getByRole("link", { name: "数据看板" });
+        const notice = railNav.getByRole("link", { name: /^数据库（/ });
+        assert.ok(await notice.locator(".shell__nav-notice-dot").isVisible(), layout + " unread notice disappeared");
+        await charts.focus();
+        await page.getByRole("tooltip").filter({ hasText: "数据看板" }).waitFor({ state: "attached" });
+        await page.keyboard.press("Escape");
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByRole("button", { name: "展开侧边栏" }).waitFor();
+        assert.equal(await page.evaluate(() => window.__firstSidebarCollapsed), true, layout + " first frame restored wrong sidebar state");
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.getByRole("navigation", { name: "底部导航" }).waitFor();
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.getByRole("button", { name: "展开侧边栏" }).waitFor();
+        await page.getByRole("button", { name: "展开侧边栏" }).click();
+        console.log(theme + " " + layout + ": ten keyboard folds, stable focus, tooltip, initial state, mobile/desktop restore");
+      }
+      // Representative dense log workspace and configuration form at the short desktop size.
+      for (const [route, heading] of [["logs", "运行日志"], ["preferences", "偏好与密钥"]]) {
+        for (const width of [1440, 1280, 1024, 390]) {
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
+          await page.goto(origin + "/pallas/" + route, { waitUntil: "domcontentloaded" });
+          await page.getByRole("heading", { name: heading, exact: true }).waitFor();
+          const dimensions = await page.evaluate(() => {
+            const main = document.querySelector(".shell__main-inner");
+            return { doc: document.documentElement.scrollWidth - innerWidth, width: main.clientWidth, height: main.clientHeight };
+          });
+          assert.ok(dimensions.doc <= 1 && dimensions.width > 0 && dimensions.height > 0, route + " shell clipped: " + JSON.stringify(dimensions));
+          console.log(theme + " " + route + " " + width + "px: usable main viewport");
+        }
+      }
+      // Restore the original test settings.
+      await page.evaluate(() => {
+        const key = "pallas_console_prefs_v1";
+        const prefs = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify({ ...prefs, sidebarLayout: "docked", sidebarCollapsed: false, motionPreference: "off" }));
+      });
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
+      await page.getByRole("heading", { name: "数据看板" }).waitFor();
       // The mobile observation shortcut and Tasks must stay distinct.
       await page.setViewportSize({ width: 390, height: 844 });
       const nav = page.getByRole("navigation", { name: "底部导航" });
@@ -217,13 +323,34 @@ try {
       }
       // Verify the actual list and detail entry points in both the compact and desktop workspaces.
       if (theme === "light") {
-        for (const width of [390, 1440]) {
-          await page.setViewportSize({ width, height: 844 });
+        for (const width of [390, 1024, 1280, 1440]) {
+          await page.setViewportSize({ width, height: width === 390 ? 844 : 720 });
           const tasksUrl = origin + "/pallas/ai/tasks?tab=media";
           await page.goto(tasksUrl, { waitUntil: "domcontentloaded" });
           const list = page.getByRole("list", { name: "媒体任务列表" });
           const listLink = list.getByRole("link", { name: "查看报错日志" });
           await listLink.waitFor();
+          // Hold a real refresh request and verify that existing rows remain stationary.
+          if (width === 1280) {
+            const y = (await list.boundingBox()).y;
+            const refresh = page.getByRole("button", { name: "刷新", exact: true });
+            const idleButton = await refresh.boundingBox();
+            holdMediaRefresh = true;
+            mediaRefreshStarted = false;
+            try {
+              await refresh.click();
+              for (let i = 0; !mediaRefreshStarted && i < 50; i++) await new Promise(resolve => setTimeout(resolve, 50));
+              assert.ok(mediaRefreshStarted, "media refresh request did not start");
+              assert.ok(await list.isVisible(), "refresh hid existing list");
+              const busyButton = await refresh.boundingBox();
+              assert.ok(Math.abs(idleButton.width - busyButton.width) <= 1 && Math.abs(idleButton.height - busyButton.height) <= 1, "refresh button resized");
+              assert.ok(Math.abs((await list.boundingBox()).y - y) <= 1, "refresh shifted existing rows");
+            } finally {
+              holdMediaRefresh = false;
+              releaseMediaRefresh?.();
+            }
+            console.log("media task 1280px: pending refresh retains existing rows and position");
+          }
           assert.ok((await listLink.boundingBox()).height >= 36, "failure link touch height");
           await listLink.click();
           await page.getByRole("heading", { name: "日志报错" }).waitFor();
@@ -236,6 +363,18 @@ try {
           await detail.getByText("测试绘图需求：白色山茶花").waitFor();
           const overflow = await detail.evaluate(el => el.scrollWidth - el.clientWidth);
           assert.ok(overflow <= 1, `media task detail overflow at ${width}`);
+          const split = await detail.evaluate(el => {
+            const workspace = el.parentElement;
+            const nav = workspace.querySelector(".ai-task-detail-navigation");
+            return { available: workspace.clientWidth, width: el.getBoundingClientRect().width,
+              navVisible: !!nav && getComputedStyle(nav).display !== "none", border: parseFloat(getComputedStyle(el).borderLeftWidth) };
+          });
+          if (split.available >= 900) {
+            assert.ok(split.navVisible && split.width >= 559, "split detail squeezed: " + JSON.stringify(split));
+          } else {
+            assert.ok(!split.navVisible && split.width >= split.available - 1 && split.border === 0, "compact detail must use available width: " + JSON.stringify(split));
+          }
+          console.log("detail " + width + "px: " + JSON.stringify(split));
           await detail.getByRole("link", { name: "查看报错日志" }).click();
           await page.getByRole("heading", { name: "日志报错" }).waitFor();
           assert.equal(await page.getByRole("searchbox", { name: "搜索报错" }).inputValue(), failedDraw.request_id);
