@@ -591,11 +591,20 @@ it("keeps desktop sidebar fold and expand actions available with the paired pane
   try {
     const collapse = await screen.findByRole("button", { name: "收起侧边栏" });
     expect(collapse.querySelector("svg")).not.toBeNull();
-    await user.click(collapse);
-    const expand = await screen.findByRole("button", { name: "展开侧边栏" });
-    expect(expand.querySelector("svg")).not.toBeNull();
-    await user.click(expand);
-    expect(await screen.findByRole("button", { name: "收起侧边栏" })).not.toBeNull();
+    expect(collapse.getAttribute("aria-expanded")).toBe("true");
+    collapse.focus();
+    for (let i = 0; i < 10; i++) {
+      await user.keyboard("{Enter}");
+      expect(screen.getByRole("button", { name: i % 2 === 0 ? "展开侧边栏" : "收起侧边栏" })).toBe(collapse);
+      expect(collapse.getAttribute("aria-expanded")).toBe(i % 2 === 0 ? "false" : "true");
+      expect(document.activeElement).toBe(collapse);
+    }
+    expect(collapse.querySelector("svg")).not.toBeNull();
+    await user.keyboard(" ");
+    expect(screen.getByRole("button", { name: "展开侧边栏" })).toBe(collapse);
+    act(() => setShellNarrow(true));
+    act(() => setShellNarrow(false));
+    expect(await screen.findByRole("button", { name: "展开侧边栏" })).not.toBeNull();
   } finally {
     writeSidebarCollapsed(false);
   }
@@ -723,4 +732,14 @@ it("supports keyboard selection in the workspace dropdown", async () => {
   } finally {
     act(() => writePrefs({ sidebarLayout: "docked", workspaceSwitchMode: "tabs" }));
   }
+});
+
+
+it("closes the mobile menu when the current page is selected again", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  renderShell("/plugins");
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
+  await user.click(drawer.getByRole("link", { name: "插件列表" }));
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
 });

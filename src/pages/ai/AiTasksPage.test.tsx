@@ -528,7 +528,9 @@ it("shares the divider-only list and selected task detail styles", async () => {
   expect(list.parentElement?.className.split(" ")).not.toContain("border");
   await user.click(within(list).getByRole("button", { name: "查看详情：私聊提醒" }));
   const detail = await screen.findByRole("region", { name: "任务详情" });
-  expect(detail.className).toContain("border-[var(--foundation-panel-edge)]");
+  // Geometry and conditional desktop edge are checked in the real-browser layout suite.
+  expect(detail.classList.contains("ai-task-detail")).toBe(true);
+  expect(detail.closest(".ai-task-detail-workspace")).not.toBeNull();
   const records = within(detail).getByRole("list", { name: "任务记录" });
   expect(records.closest(".ai-task-list-plain")).toBeNull();
   expect(within(records).getByRole("listitem").className).toContain("py-3");

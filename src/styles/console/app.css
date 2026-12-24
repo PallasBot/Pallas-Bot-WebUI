@@ -79,7 +79,6 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   -webkit-backdrop-filter: none;
   box-shadow: var(--shell-chrome-shadow-x), var(--shell-chrome-inset);
   z-index: 2;
-  transition: padding 0.22s var(--ease);
 }
 
 .shell__brand {
@@ -125,6 +124,11 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   cursor: pointer;
   flex-shrink: 0;
   transition: background 0.15s var(--ease), color 0.15s var(--ease);
+}
+
+.shell__brand-collapse:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
 }
 
 .shell__brand-collapse--edge {
@@ -207,10 +211,6 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   flex-direction: column;
   gap: 4px;
   padding: 6px 0 2px;
-}
-
-.shell__brand-slot--expand {
-  padding: 2px 0 6px;
 }
 
 .shell__brand-expand {
@@ -635,7 +635,7 @@ nav.shell__nav .shell__nav-link {
 nav.shell__nav .shell__nav-link:focus-visible,
 .console-route-link:focus-visible {
   outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .console-route-link {
@@ -2775,10 +2775,7 @@ html[data-theme="light"] .shell-toolbar__seg button.is-on {
 }
 
 @media (min-width: 64rem) {
-  .shell {
-    transition: grid-template-columns 0.22s var(--ease);
-  }
-
+  /* Change content width once: avoid reflowing every chart/table during folding. */
   /* 图标轨约 3rem */
   .shell--sidebar-collapsed {
     grid-template-columns: 3.5rem minmax(0, 1fr);
@@ -2835,13 +2832,9 @@ html[data-theme="light"] .shell-toolbar__seg button.is-on {
     height: 28px;
   }
 
-  .shell--sidebar-collapsed .shell__brand-slot--expand {
-    padding: 0 0 2px;
-  }
-
   .shell--sidebar-collapsed .shell__brand-expand {
-    width: 28px;
-    height: 28px;
+    width: 32px;
+    height: 32px;
     border-radius: 8px;
     background: color-mix(in srgb, var(--foreground) 5%, transparent);
   }

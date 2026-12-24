@@ -725,7 +725,9 @@ it("uses the shared divider-only task list and separates detail timing and stage
   expect(list.className.split(" ")).not.toContain("border");
   await user.click(within(list).getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
   const detail = await screen.findByRole("region", { name: "任务详情" });
-  expect(detail.className).toContain("border-[var(--foundation-panel-edge)]");
+  // Geometry and conditional desktop edge are checked in the real-browser layout suite.
+  expect(detail.classList.contains("ai-task-detail")).toBe(true);
+  expect(detail.closest(".ai-task-detail-workspace")).not.toBeNull();
   expect(within(detail).getByRole("region", { name: "阶段耗时" })).toBeTruthy();
   expect(within(detail).getByRole("region", { name: "任务阶段" })).toBeTruthy();
   const nav = screen.getByRole("navigation", { name: "切换媒体任务" });

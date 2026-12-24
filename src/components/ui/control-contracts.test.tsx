@@ -12,6 +12,7 @@ import {
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "./tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./tooltip";
+import RefreshIconButton from "@/components/RefreshIconButton";
 
 class ResizeObserverMock {
   observe() {}
@@ -174,4 +175,17 @@ describe("DropdownMenu", () => {
     await user.click(await screen.findByRole("menuitem", { name: "Archive" }));
     expect(sequence).toEqual(["click", "select", "close"]);
   });
+});
+
+
+it("keeps a labeled refresh control stable and conveys pending state separately", () => {
+  const { rerender } = render(<RefreshIconButton showLabel label="刷新列表" />);
+  const trigger = screen.getByRole("button", { name: "刷新列表" });
+  expect(trigger.textContent).toBe("刷新列表");
+  rerender(<RefreshIconButton showLabel label="刷新列表" busy />);
+  expect(screen.getByRole("button", { name: "刷新列表" })).toBe(trigger);
+  expect(trigger.textContent).toBe("刷新列表");
+  expect(trigger.getAttribute("aria-busy")).toBe("true");
+  expect(trigger.getAttribute("aria-description")).toBe("刷新中…");
+  expect(trigger.hasAttribute("disabled")).toBe(true);
 });

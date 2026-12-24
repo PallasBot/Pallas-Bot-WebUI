@@ -35,6 +35,7 @@ import StatusTone from "@/components/StatusTone";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import MobileTabBar from "@/layout/MobileTabBar";
 import ConsoleWallpaper from "@/layout/ConsoleWallpaper";
 import { useBotSystemRestart } from "@/hooks/useBotSystemRestart";
@@ -203,6 +204,7 @@ function NavItemLink({
   onNavigate,
   notices,
   workspace = false,
+  railCollapsed = false,
 }: {
   item: MainNavItem;
   linkClass: string;
@@ -210,6 +212,7 @@ function NavItemLink({
   onNavigate?: () => void;
   notices?: Partial<Record<string, string | null | undefined>>;
   workspace?: boolean;
+  railCollapsed?: boolean;
 }) {
   const location = useLocation();
   const Icon = item.icon;
@@ -229,14 +232,21 @@ function NavItemLink({
   }, [active, exact, location.pathname]);
   return (
     <div className={cn("shell__nav-item", child && "shell__nav-item--child")}>
+      <Tooltip>
+      <TooltipTrigger asChild>
       <Link
         ref={linkRef}
         to={to}
-        onClick={() => { if (!exact) prefetchRouteChunk(to); onNavigate?.(); }}
+        onClick={(event) => {
+          if (!exact) prefetchRouteChunk(to);
+          // New routes close after navigation succeeds (including dirty-route protection).
+          if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
+              to === location.pathname + location.search + location.hash) onNavigate?.();
+        }}
         onMouseEnter={() => { if (!exact) prefetchRouteChunk(to); }}
         onFocus={() => { if (!exact) prefetchRouteChunk(to); }}
         onTouchStart={() => { if (!exact) prefetchRouteChunk(to); }}
-        title={notice ? `${item.label} · ${notice}` : item.label}
+        title={railCollapsed ? undefined : notice ? `${item.label} · ${notice}` : item.label}
         className={cn(
           linkClass,
           child && "shell__nav-link--child",
@@ -255,6 +265,9 @@ function NavItemLink({
           </span>
         </span>
       </Link>
+      </TooltipTrigger>
+      {railCollapsed ? <TooltipContent side="right">{notice ? `${item.label} · ${notice}` : item.label}</TooltipContent> : null}
+      </Tooltip>
     </div>
   );
 }
@@ -287,7 +300,7 @@ function NavTree({
         {buildNavEntries(AI_WORKSPACE_ITEMS).map((entry) => entry.kind === "group" ? (
           <div key={entry.section} className="shell__ai-nav-group" role="group" aria-label={entry.section}>
             {!railCollapsed ? <div className="shell__ai-nav-label" aria-hidden>{entry.section}</div> : null}
-            {entry.items.map((item) => <NavItemLink key={item.to} item={item} workspace linkClass={linkClass} />)}
+            {entry.items.map((item) => <NavItemLink key={item.to} item={item} workspace linkClass={linkClass} railCollapsed={railCollapsed} onNavigate={onNavigate} />)}
           </div>
         ) : null)}
       </div>
@@ -327,6 +340,7 @@ function NavTree({
               key={entry.item.to}
               item={entry.item}
               linkClass={linkClass}
+              railCollapsed={railCollapsed}
               onNavigate={onNavigate}
               notices={navNotices}
             />
@@ -366,6 +380,7 @@ function NavTree({
                     item={item}
                     linkClass={linkClass}
                     child={!mobile}
+                    railCollapsed={railCollapsed}
                     onNavigate={onNavigate}
                     notices={navNotices}
                   />
@@ -665,6 +680,7 @@ export default function AppShell() {
 
   return (
     <AiRememberedScope.Provider value={rememberedAiScope}>
+    <TooltipProvider delayDuration={250}>
     <DialogPrimitive.Root
       open={mobileOpen}
       onOpenChange={(open) => {
@@ -711,65 +727,61 @@ export default function AppShell() {
 
       <aside className="shell__sidebar" aria-hidden={isNarrow || undefined}>
         <div className={cn("shell__sidebar-top", collapsed && !isNarrow && "shell__sidebar-top--collapsed")}>
-          {collapsed && !isNarrow ? (
-            <>
+          <div className="shell__brand">
+            {collapsed && !isNarrow ? (
               <div className="shell__brand-slot shell__brand-slot--avatar">
                 <div className="shell__brand-mark-wrap" title={connText}>
                   <img className="shell__brand-mark" src={brandMarkUrl} alt="" width={28} height={28} decoding="async" />
                   <span
-                    className={cn(
-                      "shell__sidebar-conn shell__sidebar-conn--brand shell__sidebar-conn--collapsed-dot",
-                      connCls,
-                    )}
+                    className={cn("shell__sidebar-conn shell__sidebar-conn--brand shell__sidebar-conn--collapsed-dot", connCls)}
                     aria-label={connText}
                   />
                 </div>
               </div>
-              <div className="shell__brand-slot shell__brand-slot--expand">
-                <button
-                  type="button"
-                  className="shell__brand-collapse shell__brand-expand"
-                  aria-label="展开侧边栏"
-                  onClick={toggleCollapsed}
-                >
-                  <PanelLeftOpen className="shell__brand-collapse-ico" size={16} aria-hidden />
-                </button>
-              </div>
-            </>
-          ) : (
-            <div className="shell__brand">
-              <div className="shell__brand-mark-wrap">
-                <img className="shell__brand-mark" src={brandMarkUrl} alt="" width={44} height={44} decoding="async" />
-              </div>
-              <div className="shell__brand-main">
-                <div className="shell__brand-title-row">
-                  <div className="shell__title">PBWebUI</div>
+            ) : (
+              <>
+                <div className="shell__brand-mark-wrap">
+                  <img className="shell__brand-mark" src={brandMarkUrl} alt="" width={44} height={44} decoding="async" />
                 </div>
-                <div className="shell__brand-meta">
-                  <StatusTone
-                    className="shell__sidebar-conn shell__sidebar-conn--brand"
-                    presentation="outline"
-                    pending={connPending}
-                    ok={connOk}
-                    offLabel={connText}
-                  />
-                  <Badge variant="version" size="compact" className="shell__brand-badge" title="控制台前端版本">
-                    {brandVersionDisplay}
-                  </Badge>
+                <div className="shell__brand-main">
+                  <div className="shell__brand-title-row">
+                    <div className="shell__title">PBWebUI</div>
+                  </div>
+                  <div className="shell__brand-meta">
+                    <StatusTone
+                      className="shell__sidebar-conn shell__sidebar-conn--brand"
+                      presentation="outline"
+                      pending={connPending}
+                      ok={connOk}
+                      offLabel={connText}
+                    />
+                    <Badge variant="version" size="compact" className="shell__brand-badge" title="控制台前端版本">
+                      {brandVersionDisplay}
+                    </Badge>
+                  </div>
                 </div>
-              </div>
-              {!isNarrow ? (
-                <button type="button" className="shell__brand-collapse shell__brand-collapse--edge" aria-label="收起侧边栏" onClick={toggleCollapsed}>
-                  <PanelLeftClose className="shell__brand-collapse-ico" size={16} aria-hidden />
-                </button>
-              ) : null}
-            </div>
-          )}
+              </>
+            )}
+            {!isNarrow ? (
+              <button
+                key="sidebar-toggle"
+                type="button"
+                className={cn("shell__brand-collapse", collapsed ? "shell__brand-expand" : "shell__brand-collapse--edge")}
+                aria-label={collapsed ? "展开侧边栏" : "收起侧边栏"}
+                aria-expanded={!collapsed}
+                aria-controls="desktop-sidebar-navigation"
+                title={collapsed ? "展开侧边栏" : "收起侧边栏"}
+                onClick={toggleCollapsed}
+              >
+                {collapsed ? <PanelLeftOpen className="shell__brand-collapse-ico" size={16} aria-hidden /> : <PanelLeftClose className="shell__brand-collapse-ico" size={16} aria-hidden />}
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {sidebarPrefs.workspaceSwitchMode !== "bottom" ? <div className="shell__workspace-switch-slot">{workspaceSwitch}</div> : null}
         <div className="shell__nav-clip">
-          <nav className="shell__nav" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
+          <nav id="desktop-sidebar-navigation" className="shell__nav" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
             <NavTree railCollapsed={collapsed && !isNarrow} navNotices={navNotices} />
           </nav>
         </div>
@@ -931,16 +943,16 @@ export default function AppShell() {
             <div className="shell__workspace-switch-slot shell__workspace-switch-slot--mobile">{workspaceSwitch}</div>
             {mobileMenuFromMore && PLUGINS_NAV_ITEM ? (
               <div className="shell-mobile-nav__shortcut">
-                <NavItemLink item={PLUGINS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} />
+                <NavItemLink item={PLUGINS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} onNavigate={() => setMobileOpen(false)} />
               </div>
             ) : null}
             {mobileMenuFromMore && aiActive && LOGS_NAV_ITEM ? (
               <div className="shell-mobile-nav__shortcut">
-                <NavItemLink item={LOGS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} />
+                <NavItemLink item={LOGS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} onNavigate={() => setMobileOpen(false)} />
               </div>
             ) : null}
             <nav className="shell-mobile-nav__links" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
-              <NavTree mobile navNotices={navNotices} hidePinnedPlugins={mobileMenuFromMore} />
+              <NavTree mobile navNotices={navNotices} hidePinnedPlugins={mobileMenuFromMore} onNavigate={() => setMobileOpen(false)} />
             </nav>
             <div className="shell-mobile-nav__tools">
               <button type="button" className="shell__quick-nav-trigger" aria-label="打开快速导航"
@@ -1069,6 +1081,7 @@ export default function AppShell() {
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
     </DialogPrimitive.Root>
+    </TooltipProvider>
     </AiRememberedScope.Provider>
   );
 }

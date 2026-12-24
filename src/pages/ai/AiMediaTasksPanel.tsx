@@ -554,7 +554,7 @@ export default function AiMediaTasksPanel() {
             <CardTitle withIcon className="min-w-0">
               <PanelTitleIcon icon={ListTodo} />{scopeLabel}
             </CardTitle>
-            {result && !scopeMismatch && !filterMismatch ? <span className="text-xs text-muted-foreground tabular-nums">共 {total} 条</span> : null}
+            {result && !scopeMismatch && !filterMismatch ? <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite" title={tasksQuery.isFetching ? "正在刷新…" : undefined}>共 {total} 条</span> : null}
           </div>
           <div className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <ChromeField label="媒体能力" icon={Layers} className="min-w-0">
@@ -592,7 +592,6 @@ export default function AiMediaTasksPanel() {
           </div>
         </CardHeader>
         <CardContent className={taskListStyles.content}>
-          {result && !scopeMismatch && tasksQuery.isFetching ? <p className="text-xs text-muted-foreground">正在刷新…</p> : null}
           {filterMismatch ? <p className="alert alert--err" role="alert">当前 Bot 未确认时间或关键词筛选；同步更新后重试</p> : null}
           {scopeMismatch ? (
             <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误判，未展示媒体任务</p>

@@ -65,10 +65,11 @@ export default function RefreshIconButton({
       disabled={disabled || refreshing}
       aria-busy={refreshing}
       aria-label={label}
-      title={label}
+      aria-description={refreshing ? busyLabel : undefined}
+      title={refreshing ? busyLabel : label}
       onClick={handleClick}
     >
-      {showLabel ? <span className="btn-refresh-action__text">{refreshing ? busyLabel : label}</span> : null}
+      {showLabel ? <span className="btn-refresh-action__text">{label}</span> : null}
     </Button>
   );
 }

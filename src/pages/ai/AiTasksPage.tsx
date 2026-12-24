@@ -507,7 +507,7 @@ function AiRemindersPanel() {
           <StateBlock loading={scopeIsValid && tasksQuery.isLoading} error={result ? undefined : tasksQuery.error}>
             {research.length ? <ResearchProgress items={research} /> : null}
             {filteredTasks.length ? (
-              <div className={selected ? "grid min-w-0 items-start gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]" : taskListStyles.plainListBody}>
+              <div className={selected ? taskListStyles.detailWorkspace : taskListStyles.plainListBody}>
                 {selected ? (
                   <nav aria-label="切换任务" className={taskListStyles.navigation}>
                     {filteredTasks.map((task, index) => (
