@@ -122,11 +122,11 @@
   }
 }
 
-/* Five sections share one evenly distributed, single-line route rail on narrow screens. */
+/* Four sections share one evenly distributed, single-line route rail on narrow screens. */
 @media (max-width: 560px) {
   .community-workspace__nav {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     flex-wrap: nowrap;
   }
   .community-workspace__nav-link {

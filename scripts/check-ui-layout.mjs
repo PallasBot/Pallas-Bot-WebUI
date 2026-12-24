@@ -25,6 +25,8 @@ const failedDraw = {
 const fixtures = {
   "/health": health,
   "/instances": instances,
+  "/community-stats": { deployments_total: 25, deployments_online: 5, bots_online_sum: 12 },
+  "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
   "/auth/setup-status": { requires_setup: false, default_password_active: false },
   "/plugins": [],
@@ -76,6 +78,7 @@ try {
         }).observe(document, { childList: true, subtree: true });
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      let galleryRequests = 0;
       let holdMediaRefresh = false;
       let mediaRefreshStarted = false;
       let releaseMediaRefresh;
@@ -84,6 +87,7 @@ try {
         if (url.origin !== origin) return route.abort();
         if (url.pathname.startsWith("/pallas/api/")) {
           const key = url.pathname.slice("/pallas/api".length);
+          if (key === "/community-gallery" || key.startsWith("/community-gallery/")) galleryRequests += 1;
           // Keep theme preferences local to this test; never send writes.
           if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
           if (route.request().method() !== "GET") return route.abort();
@@ -394,6 +398,34 @@ try {
           console.log(`media task ${width}px: content rejection -> persistent errors, runtime empty recovery, same task return`);
         }
       }
+      // Removed community submissions: old bookmarks still open the four-way workspace.
+      for (const width of theme === "light" ? [1440, 390, 320] : [390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const legacy of ["/community-gallery?from=legacy", "/community?from=legacy#community-gallery"]) {
+          await page.goto(origin + "/pallas" + legacy, { waitUntil: "domcontentloaded" });
+          await page.waitForURL(origin + "/pallas/community?from=legacy#community-deploy");
+          const communityNav = page.getByRole("navigation", { name: "统计与语料分区" });
+          await communityNav.waitFor();
+          const navLinks = communityNav.getByRole("link");
+          assert.deepEqual((await navLinks.allTextContents()).map(text => text.trim()), ["全网部署", "多机协同", "语料", "热词"]);
+          assert.equal(await communityNav.getByRole("link", { name: "全网部署" }).getAttribute("aria-current"), "page");
+          const geometry = await communityNav.evaluate(el => ({
+            overflow: el.scrollWidth - el.clientWidth,
+            docOverflow: document.documentElement.scrollWidth - window.innerWidth,
+            cells: [...el.querySelectorAll("a")].map(link => {
+              const box = link.getBoundingClientRect();
+              return { top: box.y, width: box.width };
+            }),
+          }));
+          assert.ok(geometry.overflow <= 1 && geometry.docOverflow <= 1, "community navigation overflow: " + JSON.stringify(geometry));
+          assert.ok(geometry.cells.every(cell => Math.abs(cell.top - geometry.cells[0].top) <= 1), "community navigation wraps");
+          if (width <= 560) {
+            assert.ok(geometry.cells.every(cell => Math.abs(cell.width - geometry.cells[0].width) <= 1), "community navigation widths differ");
+          }
+        }
+        console.log(`community workspace ${width}px: old links redirect, four tabs fit, gallery closed`);
+      }
+      assert.equal(galleryRequests, 0, "closed gallery must not request submissions");
       assert.deepEqual(errors, [], "unexpected browser errors");
     } finally {
       await context.close();

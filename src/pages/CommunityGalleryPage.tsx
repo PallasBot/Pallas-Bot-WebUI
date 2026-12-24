@@ -1,8 +1,8 @@
 import { Navigate, useLocation } from "react-router-dom";
 
-/** Keep previously shared standalone links working in the consolidated workspace. */
+/** Keep previously shared standalone links working after community submissions close. */
 export default function CommunityGalleryLegacyRedirect() {
   const location = useLocation();
-  return <Navigate to={{ pathname: "/community", search: location.search, hash: "#community-gallery" }}
+  return <Navigate to={{ pathname: "/community", search: location.search, hash: "#community-deploy" }}
     state={location.state} replace />;
 }
