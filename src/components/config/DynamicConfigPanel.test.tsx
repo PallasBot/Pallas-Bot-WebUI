@@ -14,6 +14,14 @@ const field = (name: string, label: string): PluginConfigField => ({
 const fields = [field("endpoint", "地址"), field("token", "访问令牌")];
 afterEach(cleanup);
 
+it("matches informal multi-word searches and explains community uploads from the draft", () => {
+  renderPanel(<DynamicConfigPanel guided search="隐私 上传聊天" fields={[
+    field("community_contribute", "把新学到的回复上传到社区"), field("community_enabled", "社区接入"),
+  ]} fieldValues={{ community_enabled: "true", community_contribute: "auto" }} onFieldChange={vi.fn()} />);
+  expect(screen.getByText(/可能上传关键词和回复原文/)).toBeTruthy();
+  expect(screen.queryByLabelText("社区接入")).toBeNull();
+});
+
 it("explains an inactive probability even when search hides its parent and preserves the value", () => {
   renderPanel(<DynamicConfigPanel guided search="随机概率" fields={[
     { ...field("master", "表情回应"), kind: "bool" },

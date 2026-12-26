@@ -187,6 +187,30 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); clearToasts(); });
 
+it("opens the field's section and clears only the field link before editing the speech preset", async () => {
+  api.fetchPluginConfig.mockResolvedValue({
+    plugin: "repeater",
+    fields: [
+      { name: "repeater_speak_enabled", kind: "bool", current: true, ui_tier: "common" },
+      { name: "speak_threshold", kind: "int", current: 7, ui_tier: "common",
+        ui_widget: { kind: "speak_frequency", presets: [{ label: "偶尔", threshold: 10 }] } },
+      { name: "repeat_threshold", kind: "int", current: 3 },
+    ],
+    field_groups: [
+      { id: "speech", area: "主动发言", title: "主动发言", field_names: ["repeater_speak_enabled", "speak_threshold"] },
+      { id: "repeat", area: "接话与复读", title: "复读", field_names: ["repeat_threshold"] },
+    ],
+  });
+  const router = renderWorkspace("/repeater?tab=config&field=speak_threshold");
+  await screen.findByLabelText("speak_threshold");
+  expect(screen.queryByLabelText("repeat_threshold")).toBeNull();
+  await userEvent.click(screen.getByRole("button", { name: "清除配置搜索" }));
+  expect(router.state.location.search).toBe("?tab=config");
+  await userEvent.click(screen.getByRole("button", { name: "关闭" }));
+  await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
+  await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledWith("repeater", { repeater_speak_enabled: false }));
+});
+
 it("keeps the preset and percentage drafts across sections and submits only edited fields", async () => {
   api.fetchPluginConfig.mockResolvedValue({
     plugin: "repeater",

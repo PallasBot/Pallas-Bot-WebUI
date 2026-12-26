@@ -12,7 +12,7 @@ import {
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
 import GlobalConfigSearchResults from "@/components/GlobalConfigSearchResults";
-import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections } from "@/components/config/SettingsDirectory";
+import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections, SpeechPicker, speechPresets } from "@/components/config/SettingsDirectory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -325,14 +325,22 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     message: string;
     occurredAt: number;
   } | null>(null);
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const requestedField = params.get("field") || "";
-  const [fieldSearch, setFieldSearch] = useState(requestedField);
+  const [manualSearch, setManualSearch] = useState("");
+  const fieldSearch = requestedField || manualSearch;
+  function changeSearch(value: string) {
+    setManualSearch(value);
+    if (!requestedField) return;
+    const next = new URLSearchParams(params);
+    next.delete("field");
+    setParams(next, { replace: true });
+  }
   const searchInput = useRef<HTMLInputElement>(null);
   const [detailTab, setDetailTab] = useState<ConfigTab>("config");
   useEffect(() => {
     if (!requestedField) return;
-    setFieldSearch(requestedField);
+    setManualSearch("");
     setDetailTab("config");
     setMode("form");
   }, [name, requestedField]);
@@ -780,15 +788,43 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const inConfigDialog = workspaceSlot !== undefined && !compact;
   const standaloneConfig = compact && (name === "repeater" || name === "pb_core") && !isDialog;
   const showSearch = (inConfigDialog || standaloneConfig) && activeEditor && editorMode === "form" && formFields.length > 0;
-  const query = showSearch && !gatewayHiddenFieldSet.has(fieldSearch) ? fieldSearch.trim().toLowerCase() : "";
+  const target = showSearch && requestedField && formFields.some(f => f.name === requestedField) ? requestedField : undefined;
+  const query = showSearch && !target && !gatewayHiddenFieldSet.has(fieldSearch) ? fieldSearch.trim().toLowerCase() : "";
   const core = name === "pb_core";
   const sections = settingsSections(standaloneConfig ? formFields : [], standaloneConfig ? cfgQ.data?.field_groups ?? [] : [], core);
-  const requested = params.get("section") || (sections.has("common") ? "common" : "all");
+  const targetSection = target && Array.from(sections.values()).find(s => s.id !== "common" && s.names.has(target));
+  const requested = targetSection ? targetSection.id : params.get("section") || (sections.has("common") ? "common" : "all");
   const section = sections.get(requested) ?? sections.get("all")!;
   const sectionFields = standaloneConfig && !query ? formFields.filter(field => section.names.has(field.name)) : formFields;
-  const presets = !core && section.id === "common" && !query ? frequencyPresets(sectionFields) : [];
-  const displayedFields = presets.length
-    ? sectionFields.filter(f => !["answer_threshold", "answer_threshold_weights"].includes(f.name)) : sectionFields;
+  const showPresets = !core && section.id === "common" && !query;
+  const presets = showPresets ? frequencyPresets(sectionFields) : [];
+  const speech = showPresets ? speechPresets(sectionFields) : [];
+  const presetFields = new Set<string>();
+  if (presets.length) {
+    presetFields.add("answer_threshold");
+    presetFields.add("answer_threshold_weights");
+  }
+  if (speech.length) {
+    presetFields.add("repeater_speak_enabled");
+    presetFields.add("speak_threshold");
+  }
+  const displayedFields = sectionFields.filter(f => !presetFields.has(f.name));
+  function applyPreset(patch: Record<string, string>) {
+    setFieldValues(prev => ({ ...prev, ...patch }));
+  }
+  useEffect(() => {
+    if (!target || loading) return;
+    const root = searchInput.current?.closest(".plugin-config-workspace");
+    const node = Array.from(root?.querySelectorAll<HTMLElement>("[data-config-field]") ?? [])
+      .find(item => item.dataset.configField === target);
+    if (!node) return;
+    const item = node.closest<HTMLElement>(".plugin-config-form-item") ?? node;
+    item.scrollIntoView?.({ block: "center", inline: "nearest" });
+    item.classList.add("ring-2", "ring-primary", "ring-offset-2");
+    const clear = () => item.classList.remove("ring-2", "ring-primary", "ring-offset-2");
+    const timer = window.setTimeout(clear, 2200);
+    return () => { window.clearTimeout(timer); clear(); };
+  }, [target, loading, name]);
   const baseline = standaloneConfig && formDirty ? JSON.parse(formBaseline) : null;
   const modified = baseline ? Object.keys(fieldValues).filter(key => fieldValues[key] !== baseline[key]) : [];
 
@@ -812,8 +848,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         <ChromeTools wrapOnNarrow className="config-editor-tools">
           <SearchInput ref={searchInput} aria-label="搜索配置项" clearLabel="清除配置搜索"
             className="min-w-[6rem] flex-1" placeholder={core ? "搜索全局配置与页面" : "搜索所有分区"}
-            value={fieldSearch} onValueChange={setFieldSearch} />
-          {sections.size > 1 && <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setFieldSearch("")} />}
+            value={fieldSearch} onValueChange={changeSearch} />
+          {sections.size > 1 && <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setManualSearch("")} />}
           <Button className="shrink-0" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
             {saving ? "保存中…" : "保存配置"}
           </Button>
@@ -823,7 +859,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           {showSearch && (
             <SearchInput ref={searchInput} aria-label="搜索配置项" clearLabel="清除配置搜索"
               className="flex-[1_1_14rem]" placeholder="搜索配置项、键名或说明"
-              value={fieldSearch} onValueChange={setFieldSearch} />
+              value={fieldSearch} onValueChange={changeSearch} />
           )}
           {modeToggle}
         </div>
@@ -840,8 +876,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           <p className="mb-3 text-sm text-muted-foreground">{core ? "本页配置" : "正在搜索所有分区"}</p>
         </> : <>
           {requested !== section.id && <p role="status">该分区当前不可用，已显示全部配置</p>}
-          {presets.length > 0 && <FrequencyPicker presets={presets} values={fieldValues}
-            onChange={patch => setFieldValues(prev => ({ ...prev, ...patch }))} />}
+          {presets.length > 0 && <FrequencyPicker presets={presets} values={fieldValues} onChange={applyPreset} />}
+          {speech.length > 0 && <SpeechPicker presets={speech} values={fieldValues} onChange={applyPreset} />}
           <SettingsGuide core={core} section={section.id} />
         </>}
       </>}
@@ -947,7 +983,10 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   {displayedFields.length ? (
                     <DynamicConfigPanel
                       search={query}
+                      targetField={target}
+                      searchSource={({ pb_core: "pb_core 基础配置", repeater: "repeater 牛牛复读" })[name] ?? name}
                       fields={displayedFields}
+                      dependencyFields={formFields}
                       guided={standaloneConfig}
                       fieldGroups={cfgQ.data?.field_groups}
                       fieldValues={fieldValues}

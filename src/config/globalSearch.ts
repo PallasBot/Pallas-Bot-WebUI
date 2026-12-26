@@ -22,6 +22,18 @@ const PAGE_ALIASES: Record<string, string[]> = {
   "/ai/config/tools?panel=search": ["联网搜索", "网络搜索", "web search", "搜索服务"],
 };
 const KEY_ALIASES: Record<string, string[]> = {
+  repeater_answer_enabled: ["不接话", "不说话", "只学习", "太吵了"],
+  answer_threshold: ["接话频率", "太吵了", "话太多", "不接话", "不说话"],
+  repeater_repeat_enabled: ["跟读", "刷屏", "只复读"],
+  repeater_speak_enabled: ["主动发言频率", "太吵了", "话太多", "不说话"],
+  repeater_learn_enabled: ["不要学习", "停止学习", "只学习", "隐私"],
+  speak_poke_probability: ["戳人", "拍一拍"],
+  speak_continuously_probability: ["连发", "刷屏"],
+  split_probability: ["连发", "刷屏"],
+  sticker_followup_rate: ["乱发表情包"],
+  corpus_share_mode: ["串群", "跨群", "隐私", "仅本群"],
+  community_contribute: ["隐私", "上传聊天", "社区贡献", "只读"],
+  corpus_backfill_enabled: ["隐私", "上传历史", "历史同步"],
   enable_kick_ban: ["被踢", "踢群", "踢出群", "移出群", "拉黑", "封禁", "自动拉黑", "黑名单"],
   web_search_provider: ["联网搜索", "网络搜索", "搜索服务", "web search"],
   web_search_strategy: ["联网搜索", "网络搜索", "搜索策略", "搜索服务"],
@@ -48,6 +60,10 @@ function score(q: string, name: string, ...keywords: string[]): number {
   return title === needle ? 100 : title.startsWith(needle) ? 85 : title.includes(needle) ? 70 :
     all.slice(1).some(text => text === needle) ? 65 : all.slice(1).some(text => text.includes(needle)) ? 40 : 20;
 }
+export function configFieldScore(query: string, name: string, label: string, ...metadata: string[]) {
+  return score(query, label, name, ...(KEY_ALIASES[name] ?? []), ...metadata);
+}
+
 export function searchPages(query: string) {
   if (!query.trim()) return QUICK_NAV_ITEMS;
   return QUICK_NAV_ITEMS.map(item => ({ item, rank: score(query, item.label, item.to, item.section, ...(PAGE_ALIASES[item.to] ?? [])) }))
@@ -99,8 +115,8 @@ export function searchConfigFields(index: ConfigSearchIndex | undefined, query: 
     if (item.source === excludeSource) return [];
     const to = configDestination(item);
     if (!to) return [];
-    const rank = score(query, item.label, item.name, item.env_key, item.group, item.source_label, item.source,
-      ...(KEY_ALIASES[item.name] ?? []), item.surface === "search" ? "联网搜索 网络搜索 搜索服务" : "", item.description);
+    const rank = configFieldScore(query, item.name, item.label, item.env_key, item.group, item.source_label, item.source,
+      item.surface === "search" ? "联网搜索 网络搜索 搜索服务" : "", item.description);
     return rank < 0 ? [] : [{ ...item, to, location: locationLabel(item), rank }];
   }).sort((a, b) => b.rank - a.rank || a.label.localeCompare(b.label, "zh-CN")).map(({ rank: _, ...item }) => item);
 }

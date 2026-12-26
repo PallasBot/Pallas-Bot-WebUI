@@ -78,6 +78,7 @@ export default function PluginConfigFieldShell({
   onValueChange,
   disabled = false,
   disabledReason,
+  notice,
   className,
 }: {
   field: PluginConfigField;
@@ -85,6 +86,7 @@ export default function PluginConfigFieldShell({
   onValueChange: (value: string) => void;
   disabled?: boolean;
   disabledReason?: string;
+  notice?: string;
   className?: string;
 }) {
   const layout = resolveConfigFieldLayout(field);
@@ -94,6 +96,7 @@ export default function PluginConfigFieldShell({
   const labelId = `${fieldId}-label`;
   const descriptionId = hasDesc ? `${fieldId}-description` : undefined;
   const reasonId = disabledReason ? `${fieldId}-reason` : undefined;
+  const noticeId = notice ? `${fieldId}-notice` : undefined;
   const usesCompositeControl =
     field.name === "llm_persona_output_firewall" ||
     isChoiceChipEnum(field) ||
@@ -130,7 +133,7 @@ export default function PluginConfigFieldShell({
           onValueChange={disabled ? () => undefined : onValueChange}
           id={usesCompositeControl ? undefined : fieldId}
           labelId={usesCompositeControl ? labelId : undefined}
-          ariaDescribedBy={[descriptionId, reasonId].filter(Boolean).join(" ") || undefined}
+          ariaDescribedBy={[descriptionId, reasonId, noticeId].filter(Boolean).join(" ") || undefined}
           showLabel={false}
           showMeta={false}
           showDescription={false}
@@ -138,6 +141,7 @@ export default function PluginConfigFieldShell({
         />
       </fieldset>
       {disabledReason ? <p id={reasonId} className="text-xs text-muted-foreground">{disabledReason}</p> : null}
+      {notice ? <p id={noticeId} className="text-xs leading-relaxed text-muted-foreground">{notice}</p> : null}
       {hasDesc ? <span id={descriptionId} className="sr-only">{field.description}</span> : null}
     </UiField>
   );
