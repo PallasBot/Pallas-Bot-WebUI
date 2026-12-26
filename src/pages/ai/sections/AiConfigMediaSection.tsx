@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useCallback, useEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -178,7 +179,7 @@ function InstallTaskStatus({
         {redisSummary(job?.result?.redis) ? <p>{redisSummary(job?.result?.redis)}</p> : null}
         {verified ? <p>{RECHECK_LABELS.verified}</p> : null}
         {job?.requested_options?.prepare_capabilities?.length ? <p>所选能力：{job.requested_options.prepare_capabilities.map(value => INSTALL_CAPABILITY_LABELS[value] || value).join("、")}</p> : null}
-        {job?.updated_at != null ? <p>最后更新：{new Date(job.updated_at * 1000).toLocaleString("zh-CN", { hour12: false })}</p> : null}
+        {job?.updated_at != null ? <p>最后更新：{formatLocalDateTime(new Date(job.updated_at * 1000))}</p> : null}
         {job?.steps?.length ? <ul className="space-y-1">{job.steps.map((step, index) => <li key={index}>{INSTALL_STEP_LABELS[step.step] || step.step}：{step.status === "complete" ? "已核验" : step.status === "failed" ? "未完成" : "待核验"}{step.failure_code ? ` · ${step.failure_code}` : ""}</li>)}</ul> : null}
         {logText ? <pre className="ai-install-progress__log whitespace-pre-wrap [overflow-wrap:anywhere]">{logText}</pre> : null}
         <div className="flex flex-wrap gap-2">

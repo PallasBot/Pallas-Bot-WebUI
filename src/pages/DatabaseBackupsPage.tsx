@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -65,7 +66,7 @@ function backupBackendLabel(value: string): string {
 function formatModifiedAt(raw: string): string {
   const d = new Date(raw);
   if (Number.isNaN(d.getTime())) return raw || "—";
-  return d.toLocaleString("zh-CN", { hour12: false });
+  return formatLocalDateTime(d);
 }
 
 export default function DatabaseBackupsPage() {

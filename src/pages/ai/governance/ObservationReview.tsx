@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -16,7 +17,7 @@ import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 
 const kinds = { ip: "IP 知识", person: "人物偏好", group: "群内说法" };
 const states = { pending: "待确认", conflict: "有冲突", accepted: "已采纳", publishing: "写入中" };
-const date = (seconds: number) => new Date(seconds * 1000).toLocaleString();
+const date = (seconds: number) => formatLocalDateTime(new Date(seconds * 1000));
 const ALL_FILTER = "all";
 
 export function ObservationReview({ bot, group }: { bot: number; group: number }) {

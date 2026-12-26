@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -276,12 +277,7 @@ function UpdateApplyProgress({
 function formatCheckedAt(ts?: number | null): string {
   if (ts == null || !Number.isFinite(ts) || ts <= 0) return "—";
   try {
-    return new Date(ts * 1000).toLocaleString(undefined, {
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    return formatLocalDateTime(new Date(ts * 1000), "compact");
   } catch {
     return "—";
   }

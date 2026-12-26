@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import type { ReactNode } from "react";
 
 export function num(value: unknown, fallback = 0): number {
@@ -9,7 +10,7 @@ export function num(value: unknown, fallback = 0): number {
 export function fmtTime(unix: unknown): string {
   const n = Number(unix);
   if (!Number.isFinite(n) || n <= 0) return "—";
-  return new Date(n * 1000).toLocaleString();
+  return formatLocalDateTime(new Date(n * 1000));
 }
 
 export function asRecord(value: unknown): Record<string, unknown> | null {

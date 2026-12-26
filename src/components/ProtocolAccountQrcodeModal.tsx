@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   protocolApiErrorMessage,
@@ -41,7 +42,7 @@ export default function ProtocolAccountQrcodeModal({
   const updatedLabel = useMemo(() => {
     if (!updatedAt) return "";
     try {
-      return `更新于 ${new Date(updatedAt * 1000).toLocaleString()} · 可直接扫码`;
+      return `更新于 ${formatLocalDateTime(new Date(updatedAt * 1000))} · 可直接扫码`;
     } catch {
       return "";
     }

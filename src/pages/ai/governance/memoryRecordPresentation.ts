@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import type { MemoryEpisode } from "@/api/memoryGraphApi";
 
 export type ReadableRecord = {
@@ -46,7 +47,7 @@ export function relativeTimeAgo(raw: string | number | null | undefined): string
 export function formatTs(ts?: number | null): string {
   if (!ts) return "—";
   try {
-    return new Date(ts * 1000).toLocaleString();
+    return formatLocalDateTime(new Date(ts * 1000));
   } catch {
     return String(ts);
   }

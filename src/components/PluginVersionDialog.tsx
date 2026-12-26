@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -399,7 +400,7 @@ export default function PluginVersionDialog({
                     {backupQ.data?.backups.map((backup) => (
                       <div key={backup.backup_id} className="flex items-center gap-2">
                         <span className="min-w-0 flex-1 truncate">
-                          {backup.version || "未知版本"} · {new Date(backup.created_at * 1000).toLocaleString()}
+                          {backup.version || "未知版本"} · {formatLocalDateTime(new Date(backup.created_at * 1000))}
                         </span>
                         <Button
                           type="button"

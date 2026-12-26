@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/home-route.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -105,7 +106,7 @@ function ConsoleVersion({ server }: { server?: { version?: string; commit?: stri
     (server?.build_time && Date.parse(server.build_time) > Date.parse(build.build_time)) ||
     (server?.version && withVersionVPrefix(server.version) !== version)
   );
-  const time = build ? `构建时间：${new Date(build.build_time).toLocaleString()}` : "";
+  const time = build ? `构建时间：${formatLocalDateTime(new Date(build.build_time))}` : "";
   return (
     <DashboardVersionValue label="控制台资源" value={version}
       display={compact.replace(/-dev(?:\+[a-f0-9]{7})?$/i, "")}
@@ -291,7 +292,7 @@ function ConnSessionLine({
 function formatMatcherErrorAt(sec: number): string {
   if (!Number.isFinite(sec) || sec <= 0) return "—";
   try {
-    return new Date(sec * 1000).toLocaleString();
+    return formatLocalDateTime(new Date(sec * 1000));
   } catch {
     return String(sec);
   }
@@ -543,7 +544,7 @@ export default function HomePage() {
   const selectedConnDateDisplay = (() => {
     if (!selectedConnected || selectedConnAnchorUnix == null) return "—";
     try {
-      return new Date(selectedConnAnchorUnix * 1000).toLocaleString();
+      return formatLocalDateTime(new Date(selectedConnAnchorUnix * 1000));
     } catch {
       return "—";
     }
@@ -1477,7 +1478,7 @@ export default function HomePage() {
                       <dd>
                         <span className="home-ver-dl__val home-ver-dl__val--mono">
                           {system?.server_time != null ? (
-                            new Date(system.server_time * 1000).toLocaleString()
+                            formatLocalDateTime(new Date(system.server_time * 1000))
                           ) : systemQ.isFetching && !system ? (
                             <PendingValue pending narrow={false} />
                           ) : (

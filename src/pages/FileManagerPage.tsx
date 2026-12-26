@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -391,7 +392,7 @@ export default function FileManagerPage() {
                 <button type="button" className="file-manager__item-name text-left">{entry.name}</button>
                 <span className="file-manager__item-size">{entry.is_dir ? "" : formatBytes(entry.size)}</span>
                 <span className="file-manager__item-mtime">
-                  {new Date(entry.mtime * 1000).toLocaleString("zh-CN", { hour12: false })}
+                  {formatLocalDateTime(new Date(entry.mtime * 1000))}
                 </span>
                 <span className="file-manager__item-actions" onClick={(event) => event.stopPropagation()}>
                   {entry.is_image ? (

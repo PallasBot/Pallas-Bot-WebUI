@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
@@ -138,7 +139,7 @@ function taskRunAtLabel(raw: unknown): string | null {
   const date = new Date(timestamp * 1000);
   return Number.isNaN(date.getTime())
     ? null
-    : `计划时间 ${new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date)}`;
+    : `计划时间 ${formatLocalDateTime(date, "minutes")}`;
 }
 
 function taskPayloadSummary(item: TaskRow): string {

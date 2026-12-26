@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -30,7 +31,7 @@ function num(value: unknown): number {
 function fmtTime(unix: unknown): string {
   const n = Number(unix);
   if (!Number.isFinite(n) || n <= 0) return "—";
-  return new Date(n * 1000).toLocaleString();
+  return formatLocalDateTime(new Date(n * 1000));
 }
 
 function groupScopeKey(item: SemanticStyleGroupLearningData): string {

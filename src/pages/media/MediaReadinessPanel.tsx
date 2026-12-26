@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { ChevronRight, Download, RotateCw, ShieldCheck, type LucideIcon, Music2, AudioLines, Play, Cloud } from "lucide-react";
 import type { MediaReadiness, ReadinessCheck } from "@/api/mediaReadinessApi";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -118,7 +119,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
                 <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
               </summary>
               <CheckRows checks={[...cap.checks].sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok"))} onChoose={onChoose} onRecheck={onRecheck} />
-              {cap.probe_checked_at != null ? <p className="py-1 text-xs text-muted-foreground">最近探测：{new Date(cap.probe_checked_at * 1000).toLocaleString("zh-CN", { hour12: false })}{probeExpired ? " · 已过期" : ""}</p> : null}
+              {cap.probe_checked_at != null ? <p className="py-1 text-xs text-muted-foreground">最近探测：{formatLocalDateTime(new Date(cap.probe_checked_at * 1000))}{probeExpired ? " · 已过期" : ""}</p> : null}
               <Button size="sm" variant="ghost" asChild><Link to={`/ai/tasks?tab=media&capability=${cap.id}&state=failed${cap.latest_failure_task_id ? `&request=${encodeURIComponent(cap.latest_failure_task_id)}` : ""}`}>最近失败任务</Link></Button>
             </details>;
           })}

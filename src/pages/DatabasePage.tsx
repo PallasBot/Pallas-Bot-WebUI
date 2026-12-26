@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -167,7 +168,7 @@ function formatBanOperator(operator?: string): string {
 function formatBanTime(timestamp?: number): string {
   if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp <= 0) return "—";
   const date = new Date(timestamp * 1000);
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString("zh-CN", { hour12: false });
+  return Number.isNaN(date.getTime()) ? "—" : formatLocalDateTime(date);
 }
 
 function formatBrowseRowJson(row: Record<string, unknown>): string {

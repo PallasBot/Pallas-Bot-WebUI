@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import useAiConfigSaveRegistration from "@/components/ai/useAiConfigSaveRegistration";
 import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import { useDraftProtection } from "@/components/DraftProtection";
@@ -32,7 +33,7 @@ const contentKey = ["base-prompt-content"];
 
 function formatUpdatedAt(value: string): string {
   const time = Date.parse(value);
-  return Number.isFinite(time) ? new Date(time).toLocaleString() : value || "未保存";
+  return Number.isFinite(time) ? formatLocalDateTime(new Date(time)) : value || "未保存";
 }
 
 export default function BasePromptGovernanceSection({onSaveState}: {onSaveState?: AiConfigSaveStateHandler} = {}) {

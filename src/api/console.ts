@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { isAxiosError } from "axios";
 import type { AiExtensionLogKind } from "@/config/aiConstants";
 import type {
@@ -1890,7 +1891,7 @@ export function formatTs(ts?: number | null): string {
   if (ts == null || !Number.isFinite(ts)) return "—";
   const ms = ts > 1e12 ? ts : ts * 1000;
   try {
-    return new Date(ms).toLocaleString();
+    return formatLocalDateTime(new Date(ms));
   } catch {
     return String(ts);
   }

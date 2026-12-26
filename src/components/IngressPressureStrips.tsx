@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useRef, useState, type PointerEvent } from "react";
 import type { IngressPressurePoint } from "@/utils/ingressDispatchHistory";
 
@@ -89,7 +90,7 @@ export default function IngressPressureStrips({ points }: { points: IngressPress
           style={{ left: `${hovered.x}px`, top: `${hovered.y}px` }}
           role="status"
         >
-          <span>{new Date(hovered.point.at * 1000).toLocaleString("zh-CN")}</span>
+          <span>{formatLocalDateTime(new Date(hovered.point.at * 1000))}</span>
           <strong>{hovered.row.label} {formatPressureValue(hovered.value)}{hovered.row.suffix ?? ""}</strong>
         </div>
       ) : null}

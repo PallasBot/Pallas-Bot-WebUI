@@ -213,7 +213,8 @@ it("keeps the preset and percentage drafts across sections and submits only edit
   await userEvent.click(screen.getByRole("button", { name: "撤销修改" }));
   expect(screen.getByRole("button", { name: "安静" }).getAttribute("aria-pressed")).toBe("false");
   await userEvent.click(screen.getByRole("button", { name: "安静" }));
-  await userEvent.click(screen.getByRole("link", { name: /表情与互动/ }));
+  await userEvent.click(screen.getByRole("combobox", { name: "切换配置分区" }));
+  await userEvent.click(screen.getByRole("option", { name: "表情与互动" }));
   const probability = screen.getByLabelText("reaction_probability") as HTMLInputElement;
   expect(probability.value).toBe("10");
   fireEvent.change(probability, { target: { value: "25" } });

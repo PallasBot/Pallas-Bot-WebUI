@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/community-route.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
@@ -126,7 +127,7 @@ function hubCorpusEnabled(stats: CommunityStatsData): boolean | null {
 function formatUnixSec(ts: number | null | undefined): string {
   if (ts == null || !Number.isFinite(ts) || ts <= 0) return "—";
   try {
-    return new Date(ts * 1000).toLocaleString();
+    return formatLocalDateTime(new Date(ts * 1000));
   } catch {
     return "—";
   }

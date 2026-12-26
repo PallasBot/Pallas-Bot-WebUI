@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { pickTickIndices } from "@/utils/gsTrendChart";
 import { readChartPalette } from "@/utils/chartTheme";
 
@@ -52,7 +53,7 @@ function fmtBucketAxisTime(sec: number): string {
   const mm = d.getMinutes().toString().padStart(2, "0");
   const day0 = localDayStartSec();
   if (sec >= day0 && sec < day0 + 86400) return `${hh}:${mm}`;
-  return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+  return formatLocalDateTime(d, "compact");
 }
 
 function localDayStartSec(): number {

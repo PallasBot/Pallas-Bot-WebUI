@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import {
   catmullStrokePath,
   fmtAxisCount,
@@ -55,14 +56,14 @@ export type NamedSeriesTrendPack = {
 
 function fmtBucketTime(sec: number, dayOnly = false): string {
   const d = new Date(sec * 1000);
-  if (dayOnly) return `${d.getMonth() + 1}/${d.getDate()}`;
+  if (dayOnly) return formatLocalDateTime(d, "month-day");
   const hh = d.getHours().toString().padStart(2, "0");
   const mm = d.getMinutes().toString().padStart(2, "0");
   const day0 = new Date();
   day0.setHours(0, 0, 0, 0);
   const t0 = Math.floor(day0.getTime() / 1000);
   if (sec >= t0 && sec < t0 + 86400) return `${hh}:${mm}`;
-  return `${d.getMonth() + 1}/${d.getDate()} ${hh}:${mm}`;
+  return formatLocalDateTime(d, "compact");
 }
 
 function downsample(

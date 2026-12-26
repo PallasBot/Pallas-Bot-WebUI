@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import {
   forwardRef,
   useEffect,
@@ -432,7 +433,7 @@ const ProtocolAccountWorkspace = forwardRef<ProtocolAccountWorkspaceHandle, Prop
         } else {
           setQrHint(
             nowExists
-              ? `更新于 ${new Date((ts || Date.now() / 1000) * 1000).toLocaleString()} · 可直接扫码`
+              ? `更新于 ${formatLocalDateTime(new Date((ts || Date.now() / 1000) * 1000))} · 可直接扫码`
               : meta.message || "暂无二维码；可点「恢复登录」尝试一键登录或刷新二维码",
           );
         }

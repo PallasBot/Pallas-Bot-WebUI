@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
@@ -70,7 +71,7 @@ export default function CorpusWordCloud({
     : `公共中心离线榜单，统计快照前 ${recentDays} 天`;
   const asOf = settled?.data?.as_of;
   const asOfDate = asOf ? new Date(asOf) : null;
-  const asOfText = asOfDate && Number.isFinite(asOfDate.getTime()) ? asOfDate.toLocaleString() : "";
+  const asOfText = asOfDate && Number.isFinite(asOfDate.getTime()) ? formatLocalDateTime(asOfDate) : "";
   const selectTab = (value: string) => {
     const next = COMMUNITY_HOT_TAB_OPTIONS.find(({ value: option }) => option === value)?.value;
     if (!next || next === tab) return;

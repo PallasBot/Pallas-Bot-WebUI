@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useIsFetching, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, ChevronDown, RefreshCw, Smile } from "lucide-react";
 import { fetchLlmStickerLabelOverview, postLlmStickerLabelManage } from "@/api/console";
@@ -25,7 +26,7 @@ function fmtInt(value: unknown): string {
 
 function fmtTime(unix: unknown): string {
   const value = num(unix);
-  return value > 0 ? new Date(value * 1000).toLocaleString() : "—";
+  return value > 0 ? formatLocalDateTime(new Date(value * 1000)) : "—";
 }
 
 function Kv({ label, title, children }: { label: string; title?: string; children: React.ReactNode }) {

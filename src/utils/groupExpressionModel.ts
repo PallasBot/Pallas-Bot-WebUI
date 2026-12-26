@@ -1,3 +1,4 @@
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import type {
   GroupExpressionProfile,
   LegacyGroupStyleProfile,
@@ -44,7 +45,7 @@ function fmtIsoTime(value: unknown): string {
     typeof value === "number"
       ? new Date(value < 1e12 ? value * 1000 : value)
       : new Date(String(value));
-  return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
+  return Number.isNaN(date.getTime()) ? "—" : formatLocalDateTime(date);
 }
 
 const RHYTHM_LABELS: Record<string, string> = { single: "单条", multi: "多条" };
