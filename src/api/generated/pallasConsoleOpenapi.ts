@@ -3913,6 +3913,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/tools/search/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Search Probe */
+        post: operations["search_probe_pallas_api_llm_tools_search_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/tools/mcp/probe": {
         parameters: {
             query?: never;
@@ -8542,6 +8559,23 @@ export interface components {
             /** Remaining Ms */
             remaining_ms: number;
         };
+        /** SearchProbeRequest */
+        SearchProbeRequest: {
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "keenable" | "deepseek" | "tavily" | "tinyfish" | "anysearch" | "firecrawl" | "exa" | "bocha";
+        };
+        /** SearchProbeResult */
+        SearchProbeResult: {
+            /** Status */
+            status: string;
+            /** Count */
+            count: number;
+            /** Elapsed Ms */
+            elapsed_ms: number;
+        };
         /**
          * SemanticExamplesSummary
          * @description Stable snapshot metadata; mutable admission and delivery quotas stay in their owner.
@@ -9580,6 +9614,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["RepeaterTraceData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[SearchProbeResult] */
+        _ApiOkResponse_SearchProbeResult_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["SearchProbeResult"];
             /** Error */
             error?: null;
         };
@@ -22382,6 +22428,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_LlmToolsCatalogData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_probe_pallas_api_llm_tools_search_probe_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchProbeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_SearchProbeResult_"];
                 };
             };
             /** @description Validation Error */

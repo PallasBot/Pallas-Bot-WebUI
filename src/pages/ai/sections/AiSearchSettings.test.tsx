@@ -5,7 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AiSearchSettings from "./AiSearchSettings";
 
-const api = vi.hoisted(() => ({ fetchCommonConfig: vi.fn(), putCommonConfig: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchCommonConfig: vi.fn(), putCommonConfig: vi.fn(), post: vi.fn() }));
+vi.mock("@/api/http", () => ({ http: { post: api.post }, axiosErrorDetail: vi.fn() }));
 vi.mock("@/api/console", () => api);
 vi.mock("@/hooks/useBotFavorites", () => ({
   useBotFavorites: () => ({ favorites: new Set(), toggleFavorite: vi.fn() }),
@@ -100,28 +101,57 @@ function renderSettings() {
 }
 
 beforeEach(() => {
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+  Element.prototype.scrollIntoView ??= () => {};
   vi.clearAllMocks();
   api.fetchCommonConfig.mockResolvedValue({ fields });
   api.putCommonConfig.mockResolvedValue({ application: { saved: true, runtime_status: "applied" } });
 });
 
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-it("selects primary provider with ordered fallback tabs and saves only changed search fields", async () => {
+it("discovers a new provider, probes saved settings only and saves anonymous fallback policy", async () => {
+  const user = userEvent.setup();
+  api.fetchCommonConfig.mockResolvedValue({ fields: [
+    ...fields.map((field) => {
+      if (field.name === "web_search_provider") return {
+        ...field, choices: ["keenable", "demo"], choice_labels: { keenable: "Keenable", demo: "Demo" },
+      };
+      if (field.name === "web_search_strategy") return { ...field, choices: ["error_switch", "empty_switch", "primary_only"] };
+      if (field.name === "web_search_fallback_order") return { ...field, current: [] };
+      if (field.name === "keenable_api_key") return { ...field, current: "stored", ui_group: "search-keenable" };
+      return field;
+    }),
+    { name: "demo_key", label: "Demo 密钥", kind: "string", secret: true, current: "", ui_group: "search-demo" },
+    { name: "demo_anonymous", label: "允许匿名", kind: "bool", current: false, ui_group: "search-demo" },
+  ] });
+  api.post.mockResolvedValue({ data: { ok: true, data: { status: "ok", count: 2, elapsed_ms: 46 } } });
+  renderSettings();
+  await user.click(await screen.findByRole("button", { name: "测试 Keenable" }));
+  expect(await screen.findByText(/46 ms/)).toBeTruthy();
+  expect(api.post).toHaveBeenCalledWith("/llm/tools/search/probe", { provider: "keenable" }, { timeout: 12000 });
+  await user.click(screen.getByRole("button", { name: "配置 Demo" }));
+  await user.click(screen.getByRole("checkbox", { name: "允许匿名" }));
+  expect(screen.getByText("匿名访问")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "测试 Demo" }) as HTMLButtonElement).disabled).toBe(true);
+  await user.click(screen.getByRole("button", { name: "失败或无结果时切换" }));
+  await user.click(within(screen.getByRole("group", { name: "备用搜索顺序" })).getByRole("button", { name: "Demo" }));
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", {
+    demo_anonymous: true, web_search_fallback_order: ["demo"], web_search_strategy: "empty_switch",
+  }));
+});
+
+it("selects primary provider on older Bots and saves only changed search fields", async () => {
   const user = userEvent.setup();
   renderSettings();
 
-  expect(await screen.findByRole("tab", { name: /Keenable/ })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "TinyFish" })).toBeNull();
-  expect(screen.getByRole("tab", { name: /DeepSeek 搜索/ })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: /Tavily/ })).toBeTruthy();
-
-  const primaryGroup = screen.getByRole("group", { name: "主用搜索服务" });
-  await user.click(within(primaryGroup).getByRole("button", { name: "DeepSeek 搜索" }));
-
-  expect(screen.queryByRole("tab", { name: /Keenable/ })).toBeNull();
-  expect(screen.getByRole("tab", { name: /DeepSeek 搜索.*主用/ })).toBeTruthy();
-  expect(screen.getByRole("tab", { name: /Tavily/ })).toBeTruthy();
+  const primary = await screen.findByRole("combobox", { name: "主用搜索服务" });
+  expect(screen.queryByRole("button", { name: /TinyFish|测试/ })).toBeNull();
+  await user.click(primary);
+  await user.click(screen.getByRole("option", { name: "DeepSeek 搜索" }));
+  expect(primary.textContent).toContain("DeepSeek 搜索");
+  expect(screen.queryByText("备用 2")).toBeNull();
 
   const secret = screen.getByLabelText("DeepSeek Search API 密钥（可选）");
   await user.type(secret, "ds-key");
@@ -146,13 +176,13 @@ it("loads TinyFish as a fallback and saves its own key when promoted to primary"
     { name: "tinyfish_api_key", label: "TinyFish 搜索密钥", kind: "string", secret: true, current: "" },
   ] });
   renderSettings();
-  await user.click(await screen.findByRole("tab", { name: /TinyFish.*1/ }));
-  expect(screen.getByText(/尚未配置：.*TinyFish/)).toBeTruthy();
+  await user.click(await screen.findByRole("button", { name: "配置 TinyFish" }));
   await user.type(screen.getByLabelText("TinyFish 搜索密钥"), "tf-key");
   expect(screen.getByText("已配置 2 个服务")).toBeTruthy();
-  const primary = screen.getByRole("group", { name: "主用搜索服务" });
-  await user.click(within(primary).getByRole("button", { name: "TinyFish" }));
-  expect(screen.getByRole("tab", { name: /TinyFish.*主用/ })).toBeTruthy();
+  const primary = screen.getByRole("combobox", { name: "主用搜索服务" });
+  await user.click(primary);
+  await user.click(screen.getByRole("option", { name: "TinyFish" }));
+  expect(primary.textContent).toContain("TinyFish");
   await user.click(screen.getByRole("button", { name: "保存" }));
   await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", {
     web_search_provider: "tinyfish",
@@ -161,15 +191,15 @@ it("loads TinyFish as a fallback and saves its own key when promoted to primary"
   }));
 });
 
-it("hides fallback settings and tabs when strategy is primary only", async () => {
+it("hides fallback order while keeping inactive services editable in primary only mode", async () => {
   const user = userEvent.setup();
   renderSettings();
-  await screen.findByRole("tab", { name: /Keenable/ });
+  await screen.findByRole("button", { name: "配置 Keenable" });
 
   const strategyGroup = screen.getByRole("group", { name: "多源搜索策略" });
   await user.click(within(strategyGroup).getByRole("button", { name: "仅使用主用" }));
 
   expect(screen.queryByRole("group", { name: "备用搜索顺序" })).toBeNull();
-  expect(screen.queryByRole("tab", { name: /DeepSeek 搜索/ })).toBeNull();
-  expect(screen.getByRole("tab", { name: /Keenable/ })).toBeTruthy();
+  expect(screen.queryByText("备用 1")).toBeNull();
+  expect(screen.getByRole("button", { name: "配置 DeepSeek 搜索" })).toBeTruthy();
 });

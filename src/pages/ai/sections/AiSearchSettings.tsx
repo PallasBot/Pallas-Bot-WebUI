@@ -4,14 +4,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
-  Fish,
   GitBranch,
-  Globe2,
   Layers,
   ListOrdered,
   Save,
   Search,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -27,54 +24,50 @@ import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ChipSelectGroup, type ChipSelectOption } from "@/components/ui/chip-select-group";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Combobox } from "@/components/ui/combobox";
+import SearchServiceRow, { serviceStatus } from "./SearchServiceRow";
 import { fieldDisplayTitle } from "@/utils/configFieldDisplay";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { cn } from "@/lib/utils";
 
-const PROVIDER_META: Record<string, { label: string; icon: LucideIcon; configuredHint: string }> = {
-  keenable: { label: "Keenable", icon: Search, configuredHint: "填写 Keenable 搜索密钥后生效" },
-  deepseek: { label: "DeepSeek 搜索", icon: Sparkles, configuredHint: "填写 DeepSeek Search API 密钥后生效" },
-  tavily: { label: "Tavily / 兼容接口", icon: Globe2, configuredHint: "接口地址与密钥都填写后生效" },
-  tinyfish: { label: "TinyFish", icon: Fish, configuredHint: "填写 TinyFish 搜索密钥后生效" },
-};
-
-const PROVIDER_FIELDS: Record<string, readonly string[]> = {
+// 旧版 Bot 尚未标注 search-<服务名> 分组。
+const LEGACY_FIELDS: Record<string, readonly string[]> = {
   keenable: ["keenable_api_key"],
   deepseek: ["deepseek_search_api_key"],
   tavily: ["web_search_api_url", "tavily_api_key"],
   tinyfish: ["tinyfish_api_key"],
 };
 
-const SEARCH_FIELD_NAMES = new Set([
+const LEGACY_SEARCH_FIELDS = new Set([
   "web_search_provider",
   "web_search_strategy",
   "web_search_fallback_order",
-  ...Object.values(PROVIDER_FIELDS).flat(),
+  ...Object.values(LEGACY_FIELDS).flat(),
 ]);
 
+function searchServices(fields: PluginConfigField[]) {
+  const primary = fields.find((field) => field.name === "web_search_provider");
+  const choices = primary?.choices ?? Object.keys(LEGACY_FIELDS);
+  return choices.flatMap((value) => {
+    const grouped = fields.filter((field) => field.ui_group === `search-${value}`);
+    const inputs = grouped.length ? grouped : fields.filter((field) => LEGACY_FIELDS[value]?.includes(field.name));
+    if (!inputs.length) return [];
+    const label = primary?.choice_labels?.[value] ?? (value === "tinyfish" ? "TinyFish" : value);
+    return [{ value, label, inputs, canProbe: grouped.length > 0 }];
+  });
+}
+
 function parseFallbackOrder(raw: string | undefined, providers: string[]): string[] {
-  const defaults = providers.filter((name) => name !== "keenable");
-  if (!raw) return defaults;
+  if (!raw) return [];
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (Array.isArray(parsed)) {
-      return parsed.map(String).filter((name) => providers.includes(name));
+      return [...new Set(parsed.map(String).filter((name) => providers.includes(name)))];
     }
   } catch {
-    // ignore invalid draft and fall back to defaults
+    // 无效草稿不自动启用额外服务。
   }
-  return defaults;
-}
-
-function pickSearchValues(fields: PluginConfigField[]): Record<string, string> {
-  const all = fieldValuesFromConfig(fields.filter((field) => SEARCH_FIELD_NAMES.has(field.name)));
-  const out: Record<string, string> = {};
-  for (const field of fields) {
-    if (SEARCH_FIELD_NAMES.has(field.name)) out[field.name] = all[field.name] ?? "";
-  }
-  return out;
+  return [];
 }
 
 function PolicyRow({
@@ -108,22 +101,24 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     queryKey: ["common-config", "llm"],
     queryFn: () => fetchCommonConfig("llm"),
   });
-  const fields = useMemo(() => cfgQ.data?.fields ?? [], [cfgQ.data?.fields]);
+  const fields = useMemo(() => (cfgQ.data?.fields ?? []).filter((field) =>
+    field.ui_surface === "search" || String(field.ui_group).startsWith("search-") || LEGACY_SEARCH_FIELDS.has(field.name),
+  ), [cfgQ.data?.fields]);
   const fieldsByName = useMemo(() => new Map(fields.map((field) => [field.name, field])), [fields]);
   const [values, setValues] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState("");
   const [ready, setReady] = useState(false);
   const [feedback, setFeedback] = useState<{ message: string; failed: boolean } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState("keenable");
+  const [expanded, setExpanded] = useState("");
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const baselineRef = useRef(baseline);
   baselineRef.current = baseline;
 
   useEffect(() => {
-    if (!cfgQ.data?.fields || !cfgQ.data.fields.length) return;
-    const next = pickSearchValues(cfgQ.data.fields);
+    if (!fields.length) return;
+    const next = fieldValuesFromConfig(fields);
     const nextBaseline = JSON.stringify(next);
     if (!ready || JSON.stringify(valuesRef.current) === baselineRef.current) {
       valuesRef.current = next;
@@ -132,14 +127,14 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
       setBaseline(nextBaseline);
       setReady(true);
     }
-  }, [cfgQ.data, ready]);
+  }, [fields, ready]);
 
   const dirty = ready && JSON.stringify(values) !== baseline;
   const changedFields = useMemo(() => {
     if (!ready || !dirty) return [];
     const before = JSON.parse(baseline || "{}") as Record<string, string>;
     return fields.filter(
-      (field) => SEARCH_FIELD_NAMES.has(field.name) && (values[field.name] ?? "") !== (before[field.name] ?? ""),
+      (field) => (values[field.name] ?? "") !== (before[field.name] ?? ""),
     );
   }, [ready, dirty, fields, values, baseline]);
 
@@ -149,7 +144,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     mutationFn: (snapshot: Record<string, string>) => {
       const previous = JSON.parse(baselineRef.current || "{}") as Record<string, string>;
       const changed = fields.filter(
-        (field) => SEARCH_FIELD_NAMES.has(field.name) && snapshot[field.name] !== previous[field.name],
+        (field) => snapshot[field.name] !== previous[field.name],
       );
       return putCommonConfig("llm", collectFieldValues(changed, snapshot));
     },
@@ -188,33 +183,19 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     setValues((previous) => ({ ...previous, [name]: value }));
   }
 
-  const providers = Object.keys(PROVIDER_META).filter((name) =>
-    PROVIDER_FIELDS[name].every((key) => fieldsByName.has(key)),
-  );
+  const services = searchServices(fields);
+  const providers = services.map((service) => service.value);
   const provider = providers.includes(values.web_search_provider)
     ? values.web_search_provider
-    : "keenable";
-  const strategy = values.web_search_strategy === "primary_only" ? "primary_only" : "error_switch";
+    : providers[0];
+  const strategy = values.web_search_strategy || "error_switch";
   const fallbackOrder = parseFallbackOrder(values.web_search_fallback_order, providers);
   const effectiveFallback = fallbackOrder.filter((name) => name !== provider);
-  const providerOrder = strategy === "primary_only" ? [provider] : [provider, ...effectiveFallback];
-
-  useEffect(() => {
-    if (!providerOrder.includes(activeTab)) setActiveTab(provider);
-  }, [providerOrder.join(","), activeTab, provider]);
-
-  const providerConfigured = (name: string) =>
-    PROVIDER_FIELDS[name].every((key) => values[key]?.trim());
-
-  const configuredCount = providers.filter(providerConfigured).length;
-  const providerOptions: ChipSelectOption[] = providers.map((value) => {
-    const { label, icon: Icon } = PROVIDER_META[value];
-    return { value, label, icon: <Icon className="size-3.5" /> };
-  });
-  const fallbackOptions: ChipSelectOption[] = providerOptions.map((option) => ({
-    ...option,
-    label: option.value === provider ? `${PROVIDER_META[option.value].label}（主用）` : option.label,
-    disabled: option.value === provider,
+  const configuredCount = services.filter(({ inputs }) => serviceStatus(inputs, values) !== "未配置").length;
+  const fallbackOptions: ChipSelectOption[] = services.map(({ value, label }) => ({
+    value,
+    label: value === provider ? `${label}（主用）` : label,
+    disabled: value === provider,
   }));
   const strategyOptions: ChipSelectOption[] = [
     {
@@ -224,22 +205,24 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     },
     { value: "primary_only", label: "仅使用主用", icon: <Ban className="size-3.5" /> },
   ];
+  if (fieldsByName.get("web_search_strategy")?.choices?.includes("empty_switch")) {
+    strategyOptions.push({ value: "empty_switch", label: "失败或无结果时切换" });
+  }
 
   function changeProvider(next: string) {
     if (next === provider) return;
     setValue("web_search_provider", next);
-    setValue(
-      "web_search_fallback_order",
-      JSON.stringify(fallbackOrder.filter((name) => name !== next)),
-    );
-    setActiveTab(next);
+    if (fallbackOrder.includes(next)) {
+      setValue("web_search_fallback_order", JSON.stringify(fallbackOrder.filter((name) => name !== next)));
+    }
+    setExpanded(next);
   }
 
   return (
     <StateBlock
       loading={cfgQ.isLoading}
       error={cfgQ.error}
-      empty={!fields.length}
+      empty={!services.length}
       emptyText="暂无可编辑的搜索设置"
     >
       <div className="space-y-5">
@@ -273,12 +256,11 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
             title="主用搜索服务"
             description="每次搜索优先尝试这个服务"
           >
-            <ChipSelectGroup
+            <Combobox
               ariaLabel="主用搜索服务"
-              options={providerOptions}
-              value={[provider]}
-              onValueChange={(next) => changeProvider(next[0] || provider)}
-              mode="single"
+              options={services}
+              value={provider}
+              onValueChange={changeProvider}
             />
           </PolicyRow>
           <PolicyRow
@@ -290,14 +272,11 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
               ariaLabel="多源搜索策略"
               options={strategyOptions}
               value={[strategy]}
-              onValueChange={(next) => {
-                const nextStrategy = next[0] === "primary_only" ? "primary_only" : "error_switch";
-                setValue("web_search_strategy", nextStrategy);
-              }}
+              onValueChange={(next) => setValue("web_search_strategy", next[0] || strategy)}
               mode="single"
             />
           </PolicyRow>
-          {strategy === "error_switch" ? (
+          {strategy !== "primary_only" ? (
             <PolicyRow
               icon={ListOrdered}
               title="备用搜索顺序"
@@ -317,6 +296,9 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
                 allowEmpty
                 showOrderIndex
               />
+              {strategy === "empty_switch" && (
+                <p className="mt-2 text-xs text-muted-foreground">无结果时也会向备用服务发送相同搜索词，可能额外计费</p>
+              )}
             </PolicyRow>
           ) : (
             <div className="px-3 py-3 text-xs text-muted-foreground sm:px-4">
@@ -329,69 +311,36 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
           <div>
             <h3 className="text-sm font-semibold">服务配置</h3>
           </div>
-          <Tabs value={activeTab} onValueChange={setActiveTab} className="min-w-0 gap-3">
-            <TabsList aria-label="搜索服务配置" className="h-auto flex-wrap justify-start gap-1">
-              {providerOrder.map((name, index) => {
-                const meta = PROVIDER_META[name];
-                const Icon = meta.icon;
-                const configured = providerConfigured(name);
-                return (
-                  <TabsTrigger key={name} value={name} className="gap-1.5">
-                    <Icon className="size-3.5" aria-hidden />
-                    <span>{meta.label}</span>
-                    {index === 0 ? (
-                      <Badge variant="outline" size="compact" className="h-4 px-1 text-[10px]">
-                        主用
-                      </Badge>
-                    ) : (
-                      <Badge variant="outline" size="compact" className="h-4 px-1 text-[10px]">
-                        {index}
-                      </Badge>
-                    )}
-                    <span
-                      className={cn(
-                        "size-1.5 shrink-0 rounded-full",
-                        configured ? "bg-emerald-500" : "bg-muted-foreground/35",
-                      )}
-                      title={configured ? "已配置" : "未配置"}
-                      aria-hidden
-                    />
-                  </TabsTrigger>
-                );
-              })}
-            </TabsList>
-            {providerOrder.map((name) => {
-              const meta = PROVIDER_META[name];
-              const providerFieldNames = PROVIDER_FIELDS[name] ?? [];
-              const configured = providerConfigured(name);
-              return (
-                <TabsContent key={name} value={name} className="space-y-3 focus-visible:outline-none">
-                  {!configured ? (
-                    <p className="text-xs text-muted-foreground">尚未配置：{meta.configuredHint}</p>
-                  ) : null}
-                  <div
-                    className={cn(
-                      "grid gap-4",
-                      providerFieldNames.length > 1 && "sm:grid-cols-2",
-                    )}
-                  >
-                    {providerFieldNames.map((fieldName) => {
-                      const field = fieldsByName.get(fieldName);
-                      if (!field) return null;
-                      return (
-                        <PluginConfigFieldShell
-                          key={fieldName}
-                          field={field}
-                          modelValue={values[fieldName] ?? ""}
-                          onValueChange={(value) => setValue(fieldName, value)}
-                        />
-                      );
-                    })}
-                  </div>
-                </TabsContent>
-              );
-            })}
-          </Tabs>
+          {services.some((service) => service.canProbe) && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              测试使用已保存的配置，向所选服务搜索「Python」，可能消耗额度
+            </p>
+          )}
+          <div className="divide-y divide-[var(--surface-divider)]">
+            {services.map(({ value, label, inputs, canProbe }) => (
+              <SearchServiceRow
+                key={value}
+                name={value}
+                label={label}
+                status={serviceStatus(inputs, values)}
+                primary={value === provider}
+                position={strategy === "primary_only" ? 0 : effectiveFallback.indexOf(value) + 1}
+                expanded={expanded === value}
+                onToggle={() => setExpanded(expanded === value ? "" : value)}
+                canProbe={canProbe}
+                dirty={inputs.some((field) => changedFields.includes(field))}
+              >
+                {inputs.map((field) => (
+                  <PluginConfigFieldShell
+                    key={field.name}
+                    field={field}
+                    modelValue={values[field.name] ?? ""}
+                    onValueChange={(next) => setValue(field.name, next)}
+                  />
+                ))}
+              </SearchServiceRow>
+            ))}
+          </div>
         </section>
 
         {!onSaveState && <div className="flex justify-end pt-1">
