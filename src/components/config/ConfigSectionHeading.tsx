@@ -13,7 +13,7 @@ type ConfigSectionHeadingProps = {
   onHeaderClick?: () => void;
 };
 
-/** 给同一张平铺表单分节。主题色标题只是地标，不表示可点击或已选中。 */
+/** 给同一张平铺表单分节。标题只是地标，不表示可点击或已选中。 */
 export default function ConfigSectionHeading({
   title,
   description,

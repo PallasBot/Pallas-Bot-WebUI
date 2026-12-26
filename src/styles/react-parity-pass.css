@@ -246,14 +246,6 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   padding-top: .25rem;
 }
 
-/* Configuration chapters are flat; only the label carries a theme-derived tint. */
-.config-section-heading__label {
-  padding: .25rem .5rem;
-  border-radius: var(--radius-control, 8px);
-  background-color: color-mix(in srgb, var(--accent) 13%, transparent);
-  color: var(--text);
-}
-
 :is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading :is(h3, h4) {
   font-size: 1rem;
   line-height: 1.5;

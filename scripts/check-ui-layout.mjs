@@ -595,19 +595,10 @@ try {
           assert.equal(await editor.locator(".plugin-config-group-card").count(), 0, route + " flat form sections");
           const heading = editor.locator(".config-section-heading__label").first();
           await heading.waitFor();
-          const themeColor = await heading.evaluate(el => {
-            const before = getComputedStyle(el).backgroundColor;
-            const root = document.documentElement;
-            const previous = root.style.getPropertyValue("--accent");
-            root.style.setProperty("--accent", "#f15896");
-            const after = getComputedStyle(el).backgroundColor;
-            if (previous) root.style.setProperty("--accent", previous);
-            else root.style.removeProperty("--accent");
-            return { before, after };
-          });
-          assert.notEqual(themeColor.before, themeColor.after, "section tint follows the active accent");
+          const background = await heading.evaluate(el => getComputedStyle(el).backgroundColor);
+          assert.equal(background, "rgba(0, 0, 0, 0)", "section heading has no background block");
         }
-        console.log(theme + " " + route + ": configuration toolbar, flat chapter headers and accent tint fit all tested widths");
+        console.log(theme + " " + route + ": configuration toolbar, flat chapter headers fit all tested widths");
       }
       // Exercise the actual plugin-list dialog with mixed scalar and complex fields.
       await page.setViewportSize({ width: 390, height: 844 });
