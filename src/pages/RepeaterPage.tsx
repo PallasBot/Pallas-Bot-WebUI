@@ -1,5 +1,5 @@
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
@@ -20,14 +20,15 @@ import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, Bot, ChevronDown, Clock, Users } from "lucide-react";
+import { Activity, Bot, Clock, Users } from "lucide-react";
 import "@/styles/management-pages.css";
 import { formatLogDisplayTime, formatLogDisplayDateTime } from "@/utils/logDisplay";
-import "@/styles/event-timeline.css";
 import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
-import { shellMainScrollRoot } from "@/utils/preserveShellScroll";
+import { taskListStyles } from "@/pages/ai/taskListStyles";
+import { Badge } from "@/components/ui/badge";
+import { shellMainScrollRoot, scrollShellMainToElement, readShellMainScrollTop, writeShellMainScrollTop } from "@/utils/preserveShellScroll";
 
 type MetricsRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics"]["get"];
 type ArchiveRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/search"]["post"];
@@ -111,10 +112,10 @@ function Timeline({ row }: { row: RecordRow }) {
   </section>;
 }
 
-function outcomeTone(outcome: string) {
+function outcomeVariant(outcome: string) {
   if (outcome === "sent") return "success";
-  if (outcome === "pending") return "info";
-  return outcomes[outcome] ? "neutral" : "error";
+  if (outcome === "pending") return "pending";
+  return outcomes[outcome] ? "neutral" : "destructive";
 }
 
 function recordHeading(row: RecordRow, previewEnabled: boolean) {
@@ -130,49 +131,132 @@ function recordHeading(row: RecordRow, previewEnabled: boolean) {
   return { title: source || fallback, stage, reason: source && reason !== source ? reason : "" };
 }
 
-function RecentMessage({ row, previewEnabled, open, onToggle, archived = false }: { row: RecordRow; previewEnabled: boolean; open: boolean; onToggle: () => void; archived?: boolean }) {
-  const detailId = useId();
-  const at = new Date(row.at * 1000);
+const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`;
+
+function RecordHeading({ row, previewEnabled }: { row: RecordRow; previewEnabled: boolean }) {
   const heading = recordHeading(row, previewEnabled);
-  return <li className="repeater-record" data-tone={outcomeTone(row.outcome)}>
-    <button type="button" className="repeater-record__toggle console-control"
-      aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
-      <span className="repeater-record__heading">
-        <span className="max-w-full min-w-0 line-clamp-2 font-semibold [overflow-wrap:anywhere]">{heading.title}</span>
-        {heading.stage && <span className="event-tag" data-tone="neutral">{heading.stage}</span>}
-        <span className="event-tag">{outcomes[row.outcome] ?? "发送失败"}</span>
-      </span>
-      <span className="repeater-record__elapsed">
-        <span className="text-xs text-muted-foreground">{elapsedLabel(row.outcome)}</span>
-        <span className="font-semibold">{chartTime(row.total_ms)}</span>
-        <ChevronDown aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-      </span>
-      <span className="repeater-record__ids">
-        {heading.reason && <span className="basis-full line-clamp-1 [overflow-wrap:anywhere]">{heading.reason}</span>}
-        <time dateTime={at.toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time>
-        <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 ID {row.message_id}</span>
-      </span>
-    </button>
-    <div id={detailId} hidden={!open} className="repeater-record__detail">
-      {open && <MessageDetails row={row} fields={{
-        bot_id: String(row.bot_id), group_id: String(row.group_id), message_id: String(row.message_id),
-      }} />}
+  return <>
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{heading.title}</span>
+      {heading.stage && <Badge variant="secondary" size="compact">{heading.stage}</Badge>}
+      <Badge variant={outcomeVariant(row.outcome)} size="compact">
+        {outcomes[row.outcome] ?? "发送失败"}
+      </Badge>
     </div>
-  </li>;
+    {heading.reason && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{heading.reason}</p>}
+  </>;
 }
 
-const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`;
+function RecordMetadata({ row, archived }: { row: RecordRow; archived: boolean }) {
+  return <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
+    <time dateTime={new Date(row.at * 1000).toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time>
+    <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 ID {row.message_id}</span>
+    <span>{elapsedLabel(row.outcome)} {chartTime(row.total_ms)}</span>
+  </div>;
+}
+
+/** Same list/detail workspace as media tasks and chat turns. Retain only the selected identity, never a snapshot of message text. */
+function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }: {
+  rows: RecordRow[]; previewEnabled: boolean; archived?: boolean; footer?: ReactNode; empty?: ReactNode;
+}) {
+  const [selected, setSelected] = useState<{ key: string; fields: TraceFields } | null>(null);
+  const returnButton = useRef<HTMLButtonElement>(null);
+  const detailButtons = useRef(new Map<string, HTMLButtonElement>());
+  const origin = useRef<{ key: string; scrollTop: number } | null>(null);
+  const restore = useRef(false);
+  const focusDetail = useRef(false);
+  const selectedRow = rows.find(row => recentKey(row) === selected?.key);
+  function openRow(row: RecordRow) {
+    const key = recentKey(row);
+    if (!selected) {
+      origin.current = { key, scrollTop: readShellMainScrollTop() };
+      focusDetail.current = true;
+    }
+    setSelected({ key, fields: fieldsFor(row) });
+  }
+  function returnToList() {
+    restore.current = true;
+    setSelected(null);
+  }
+  useLayoutEffect(() => {
+    if (selected && focusDetail.current) {
+      focusDetail.current = false;
+      if (returnButton.current) {
+        returnButton.current.focus({ preventScroll: true });
+        scrollShellMainToElement(returnButton.current.closest<HTMLElement>(".ai-task-detail"));
+      }
+    } else if (!selected && restore.current) {
+      restore.current = false;
+      const previous = origin.current;
+      if (previous) {
+        if (Math.abs(readShellMainScrollTop() - previous.scrollTop) > 0.5) writeShellMainScrollTop(previous.scrollTop);
+        detailButtons.current.get(previous.key)?.focus({ preventScroll: true });
+      }
+    }
+  }, [selected]);
+
+  return <div className={taskListStyles.content}>
+    {selected ? <div className={taskListStyles.detailWorkspace}>
+      {rows.length > 0 && <nav className={taskListStyles.navigation} aria-label="切换复读记录">
+        {rows.map(row => {
+          const key = recentKey(row);
+          return <button key={key} type="button" className={taskListStyles.navigationItem}
+            aria-current={key === selected.key ? "true" : undefined}
+            aria-label={`切换复读记录：消息 ID ${row.message_id} · Bot ${row.bot_id} · 群 ${row.group_id}`}
+            onClick={() => { if (key !== selected.key) openRow(row); }}>
+            <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{recordHeading(row, previewEnabled).title}</span>
+            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span>{outcomes[row.outcome] ?? "发送失败"}</span>
+              <span>消息 ID {row.message_id}</span>
+            </span>
+          </button>;
+        })}
+      </nav>}
+      <div className={taskListStyles.detail} role="region" aria-label="复读详情">
+        <div className={taskListStyles.detailHeader}>
+          <h3 className="text-sm font-medium">复读详情</h3>
+          <Button ref={returnButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
+        </div>
+        <div className="space-y-4 p-3 sm:p-4">
+          {selectedRow ? <div>
+            <RecordHeading row={selectedRow} previewEnabled={previewEnabled} />
+            <RecordMetadata row={selectedRow} archived={archived} />
+          </div> : <div className="text-xs text-muted-foreground">Bot {selected.fields.bot_id} · 群 {selected.fields.group_id} · 消息 ID {selected.fields.message_id}</div>}
+          <MessageDetails key={selected.key} row={selectedRow} fields={selected.fields} />
+        </div>
+      </div>
+    </div> : <>
+      {rows.length ? <ul className={`${taskListStyles.list} ${taskListStyles.plainListBody}`} aria-label={archived ? "归档记录" : "最近复读记录"}>
+        {rows.map(row => {
+          const key = recentKey(row);
+          return <li key={key} className={taskListStyles.adaptiveRow}>
+            <div className={taskListStyles.rowSummary}>
+              <RecordHeading row={row} previewEnabled={previewEnabled} />
+              <RecordMetadata row={row} archived={archived} />
+            </div>
+            <div className={`ml-auto ${taskListStyles.actions}`}>
+              <Button ref={node => { if (node) detailButtons.current.set(key, node); else detailButtons.current.delete(key); }}
+                variant="ghost" size="sm" className="px-2 text-xs"
+                aria-label={`查看详情：消息 ID ${row.message_id} · Bot ${row.bot_id} · 群 ${row.group_id}`}
+                onClick={() => openRow(row)}>详情</Button>
+            </div>
+          </li>;
+        })}
+      </ul> : empty}
+      {footer}
+    </>}
+  </div>;
+}
 
 function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnabled: boolean }) {
   const [filter, setFilter] = useState("all");
-  const [selected, setSelected] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
   const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
-  const visibleCount = Math.max(8, rows.findIndex(row => recentKey(row) === selected) + 1);
-  return <Card className="min-w-0 space-y-3 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+  const visibleCount = 8;
+  return <Card className="min-w-0">
+    <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-3 sm:px-5 ${taskListStyles.header}`}>
       <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
-      <Select value={filter} onValueChange={value => { setFilter(value); setSelected(null); setShowAll(false); }}>
+      <Select value={filter} onValueChange={value => { setFilter(value); setShowAll(false); }}>
         <SelectTrigger aria-label="筛选复读结果" className="w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
         <SelectContent>
           {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
@@ -181,22 +265,17 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
       </Select>
       <p className="basis-full text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条{previewEnabled && " · 正文仅记录开启后的新消息"}</p>
     </div>
-    {!rows.length ? <div className="flex flex-wrap items-center gap-2 border-t border-[var(--surface-divider)] pt-3 text-sm text-muted-foreground">
-      {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
-    </div> : <ul className="event-timeline repeater-records" aria-label="最近复读记录">
-      {(showAll ? rows : rows.slice(0, visibleCount)).map(row => {
-        const key = recentKey(row);
-        return <RecentMessage key={key} row={row} previewEnabled={previewEnabled} open={selected === key} onToggle={() => setSelected(previous => previous === key ? null : key)} />;
-      })}
-    </ul>}
-    {(rows.length > visibleCount || (showAll && rows.length > 8)) && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-      {showAll ? "收起其余记录" : `展开其余 ${rows.length - visibleCount} 条`}
-    </Button>}
+    <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
+      empty={<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
+      </div>}
+      footer={(rows.length > visibleCount || (showAll && rows.length > 8)) && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+        {showAll ? "收起其余记录" : `展开其余 ${rows.length - visibleCount} 条`}
+      </Button>} />
   </Card>;
 }
 
 function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSearch; onPageChange: (offset: number) => void; onClear: () => void }) {
-  const [selected, setSelected] = useState<string | null>(null);
   const client = useQueryClient();
   const key = [...REPEATER_ARCHIVE_QUERY_KEY, request] as const;
   const query = useQuery({
@@ -219,20 +298,18 @@ function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSe
     const timer = window.setTimeout(() => void client.invalidateQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY }), Math.max(0, nextExpiry - Date.now()) + 10);
     return () => window.clearTimeout(timer);
   }, [nextExpiry, client]);
-  return <Card className="min-w-0 space-y-3 p-4">
-    <div className="flex flex-wrap items-center justify-between gap-2">
+  return <Card className="min-w-0">
+    <div className={`flex flex-wrap items-center justify-between gap-2 p-3 sm:px-5 ${taskListStyles.header}`}>
       <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">本地归档 · 近 24 小时</span></h2>
       <Button variant="ghost" size="sm" onClick={onClear}>返回实时</Button>
     </div>
     <StateBlock loading={query.isLoading} error={query.error}>
       {query.data && (query.data.archive_enabled
-        ? rows.length ? <ul className="event-timeline repeater-records" aria-label="归档记录">
-          {rows.map(row => <RecentMessage key={recentKey(row)} row={row} previewEnabled archived open={selected === recentKey(row)}
-            onToggle={() => setSelected(old => old === recentKey(row) ? null : recentKey(row))} />)}
-        </ul> : <p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>
-        : <p className="text-sm text-muted-foreground">归档尚未启用或暂不可用</p>)}
-      {query.data?.archive_enabled && <ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
-        hasNext={query.data.has_more} busy={query.isFetching} onPageChange={page => { setSelected(null); onPageChange((page - 1) * request.limit); }} />}
+        ? <RecordBrowser key={JSON.stringify(request)} rows={rows} previewEnabled archived
+          empty={<p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>}
+          footer={<ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
+            hasNext={query.data.has_more} busy={query.isFetching} onPageChange={page => onPageChange((page - 1) * request.limit)} />} />
+        : <p className="p-4 text-sm text-muted-foreground">归档尚未启用或暂不可用</p>)}
     </StateBlock>
   </Card>;
 }

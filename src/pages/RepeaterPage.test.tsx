@@ -56,10 +56,11 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
   expect(screen.queryByText("0%")).toBeNull();
   expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics")).toHaveLength(1);
   expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
-  await userEvent.click(screen.getByText(/消息 ID -33/));
+  await userEvent.click(screen.getByRole("button", { name: /查看详情：消息 ID -33/ }));
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "111", group_id: "222", message_id: "-33", include_content: true } }));
   expect(within(screen.getByRole("region", { name: "耗时明细" })).getByText("模拟打字")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
   const filter = screen.getByRole("combobox", { name: "筛选复读结果" });
   await userEvent.click(filter);
   await userEvent.click(await screen.findByRole("option", { name: "未命中" }));
@@ -136,7 +137,7 @@ it("用排序条展示未接话原因，以占用率展示派发通道，同时�
   expect(within(lanes).getByText("1.2 s")).toBeTruthy();
 });
 
-it("首屏精简记录，键盘只展开一条，并按累计耗时绘制阶段", async () => {
+it("首屏精简记录，键盘进入独立详情、切换和返回列表，按累计耗时绘制阶段", async () => {
   const recent = Array.from({ length: 10 }, (_, i) => ({
     group_id: 222, bot_id: 111, message_id: 100 + i, at: 100 + i,
     outcome: i === 0 ? "sent" : "pending", total_ms: 1200, complete_origin: true,
@@ -157,8 +158,11 @@ it("首屏精简记录，键盘只展开一条，并按累计耗时绘制阶段"
   const first = within(list).getByRole("button", { name: /消息 ID 100/ });
   first.focus();
   await userEvent.keyboard("{Enter}");
-  expect(first.getAttribute("aria-expanded")).toBe("true");
-  const detail = within(list).getByRole("region", { name: "耗时明细" });
+  expect(screen.queryByRole("list", { name: "最近复读记录" })).toBeNull();
+  const workspace = screen.getByRole("region", { name: "复读详情" });
+  expect(workspace.closest(".ai-task-detail-workspace")).not.toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "返回列表" }));
+  const detail = within(workspace).getByRole("region", { name: "耗时明细" });
   expect(within(detail).getByText("500 ms")).toBeTruthy();
   expect(within(detail).getByText("700 ms")).toBeTruthy();
   expect([...detail.querySelectorAll(".repeater-record-step__cumulative")].some(el => el.textContent === "600 ms")).toBe(true);
@@ -166,13 +170,16 @@ it("首屏精简记录，键盘只展开一条，并按累计耗时绘制阶段"
   expect(parseFloat(bar?.style.insetInlineStart ?? "")).toBeCloseTo(41.67);
   expect(bar?.style.insetInlineEnd).toBe("50%");
 
-  const second = within(list).getByRole("button", { name: /消息 ID 101/ });
-  await userEvent.click(second);
-  expect(first.getAttribute("aria-expanded")).toBe("false");
-  expect(second.getAttribute("aria-expanded")).toBe("true");
-  expect(within(list).getAllByRole("region", { name: "耗时明细" })).toHaveLength(1);
+  const navigation = workspace.parentElement!.querySelector("nav")!;
+  const second = within(navigation).getByRole("button", { name: /消息 ID 101/, hidden: true });
+  fireEvent.click(second);
+  expect(second.getAttribute("aria-current")).toBe("true");
+  expect(within(workspace).getAllByRole("region", { name: "耗时明细" })).toHaveLength(1);
+  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
+  const returned = screen.getByRole("list", { name: "最近复读记录" });
+  expect(document.activeElement).toBe(within(returned).getByRole("button", { name: /消息 ID 100/ }));
   await userEvent.click(screen.getByRole("button", { name: "展开其余 2 条" }));
-  expect(within(list).getByRole("button", { name: /消息 ID 109/ })).toBeTruthy();
+  expect(within(returned).getByRole("button", { name: /消息 ID 109/ })).toBeTruthy();
 });
 
 it("完整正文区分实际投递、未投递和非文本内容，并在过期后清除", async () => {
@@ -202,7 +209,8 @@ it("完整正文区分实际投递、未投递和非文本内容，并在过期�
   expect(within(preview).getByText("未投递")).toBeTruthy();
   expect(within(preview).getByText("群友原话 <em>按文本展示</em>")).toBeTruthy();
   expect(preview.querySelector("em")).toBeNull();
-  await userEvent.click(screen.getByRole("button", { name: /消息 ID 151/ }));
+  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
+  await userEvent.click(screen.getByRole("button", { name: /查看详情：消息 ID 151/ }));
   preview = await screen.findByRole("region", { name: "消息正文" });
   expect(within(preview).getByText("真正发出的句子")).toBeTruthy();
   expect(within(preview).getByText("已投递非文本内容")).toBeTruthy();
@@ -252,10 +260,10 @@ it("开启和关闭正文无需手动刷新，保留已展开记录并重新查�
   expect(screen.queryByText("仅详情正文")).toBeNull();
   await userEvent.click(toggle);
   await waitFor(() => expect(toggle.checked).toBe(true));
-  expect(await screen.findByText("触发消息标题")).toBeTruthy();
+  expect(await within(screen.getByRole("region", { name: "复读详情" })).findByText("触发消息标题")).toBeTruthy();
   expect(await screen.findByText("仅详情正文")).toBeTruthy();
   expect(screen.getByText("实际回复")).toBeTruthy();
-  expect(screen.getByRole("button", { name: /消息 ID -33/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("region", { name: "复读详情" })).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics", expect.objectContaining({ params: { include_content: true } }));
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: expect.objectContaining({ include_content: true }) }));
   expect(saveConfig).toHaveBeenNthCalledWith(1, "repeater", { diagnostic_message_preview: true });
@@ -266,7 +274,7 @@ it("开启和关闭正文无需手动刷新，保留已展开记录并重新查�
   expect(screen.queryByText("触发消息标题")).toBeNull();
   expect(screen.queryByText("实际回复")).toBeNull();
   expect(saveConfig).toHaveBeenNthCalledWith(2, "repeater", { diagnostic_message_preview: false });
-  expect(screen.getByRole("button", { name: /消息 ID -33/ }).getAttribute("aria-expanded")).toBe("true");
+  expect(screen.getByRole("region", { name: "复读详情" })).toBeTruthy();
 });
 
 it("旧 Bot 没有正文开关时不假装可用，保存失败时保留服务端状态", async () => {
@@ -322,7 +330,7 @@ it("仅在明确开启时请求有时限的触发标题，过期或关闭后退�
   openPage();
   const title = await screen.findByText("限时触发标题");
   const list = await screen.findByRole("list", { name: "最近复读记录" });
-  const row = within(list).getByRole("button", { name: /消息 ID 150/ });
+  const row = within(list).getByRole("button", { name: /消息 ID 150/ }).closest("li")!;
   expect(row.contains(title)).toBeTruthy();
   expect(within(row).getByText("未命中")).toBeTruthy();
   expect(within(row).getByText("候选筛选")).toBeTruthy();
@@ -353,6 +361,10 @@ it("本地归档可按关键词和消息 ID 跨页查询，关闭立即移除正
   fireEvent.click(screen.getByRole("button", { name: "查询" }));
   expect(await screen.findByText("归档关键词正文")).toBeTruthy();
   expect(screen.getByRole("heading", { name: /最近复读.*本地归档/ })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: /查看详情：消息 ID -33/ }));
+  expect(screen.getByRole("region", { name: "复读详情" })).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
+  expect(screen.getByRole("list", { name: "归档记录" })).toBeTruthy();
   expect(post).toHaveBeenCalledWith("/repeater-metrics/search", { keyword: "关键词", offset: 0, limit: 24 }, expect.anything());
   fireEvent.change(input, { target: { value: "-33" } });
   fireEvent.click(screen.getByRole("button", { name: "查询" }));

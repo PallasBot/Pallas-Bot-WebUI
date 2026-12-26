@@ -98,6 +98,13 @@ const repeaterArchiveRow = {
   ],
   trigger_preview: { text: "归档关键词：模拟复读消息", remaining_ms: 82800000 },
 };
+const repeaterArchiveRows = [repeaterArchiveRow, {
+  ...repeaterArchiveRow, message_id: -457, at: now - 3700, outcome: "sent",
+  trigger_preview: { text: "归档关键词：另一条模拟消息", remaining_ms: 82700000 },
+}, {
+  ...repeaterArchiveRow, message_id: -458, at: now - 3800, outcome: "miss",
+  trigger_preview: { text: "归档关键词：第三条模拟消息", remaining_ms: 82600000 },
+}];
 const fixtures = {
   "/repeater-metrics": { day_key: today, group_messages: 200, counters: { learn_enqueued: 100 }, recent: [], timings: {}, latency: {}, lanes: {} },
   "/repeater-metrics/trace": { archived: true, preview_enabled: true, timeline: repeaterArchiveRow,
@@ -213,9 +220,15 @@ try {
           if (key === "/repeater-metrics/search" && route.request().method() === "POST") {
             const request = route.request().postDataJSON();
             return route.fulfill({ json: { ok: true, data: { archive_enabled: true,
-              recent: request.keyword === "归档关键词" ? [repeaterArchiveRow] : [], has_more: false } } });
+              recent: request.keyword === "归档关键词" ? repeaterArchiveRows : [], has_more: false } } });
           }
           if (route.request().method() !== "GET") return route.abort();
+          if (key === "/repeater-metrics/trace") {
+            const row = repeaterArchiveRows.find(item => String(item.message_id) === url.searchParams.get("message_id"));
+            const data = fixtures[key];
+            if (row) return route.fulfill({ json: { ok: true, data: { ...data, timeline: row,
+              message_preview: { ...data.message_preview, source: row.trigger_preview.text } } } });
+          }
           if (key === "/llm/media-tasks" && holdMediaRefresh) {
             mediaRefreshStarted = true;
             await new Promise(resolve => { releaseMediaRefresh = resolve; });
@@ -249,7 +262,7 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
-      // Repeater archive: use the actual production shell, including the expanded stage layout.
+      // Repeater archive: use the actual production shell, including the shared task detail workspace.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
         await page.goto(origin + "/pallas/repeater", { waitUntil: "domcontentloaded" });
@@ -257,17 +270,36 @@ try {
         await search.fill("归档关键词");
         await page.getByRole("button", { name: "查询", exact: true }).click();
         await page.getByRole("button", { name: /消息 ID -456/ }).click();
-        await page.getByRole("region", { name: "耗时明细" }).waitFor();
+        const detail = page.getByRole("region", { name: "复读详情" });
+        await detail.waitFor();
+        await detail.getByRole("region", { name: "耗时明细" }).waitFor();
+        assert.equal(await page.getByRole("list", { name: "归档记录" }).count(), 0);
         await page.getByText("没有合适话题").waitFor();
         const layout = await page.evaluate(() => {
           const body = document.querySelector(".page-viewport__body");
           const steps = [...document.querySelectorAll(".repeater-record-step:not(.repeater-record-step--header)")];
           const scopes = [...document.querySelectorAll(".repeater-scope__trigger")].map(el => el.getBoundingClientRect());
+          const panel = document.querySelector(".ai-task-detail");
+          const nav = document.querySelector(".ai-task-detail-navigation");
+          const navVisible = getComputedStyle(nav).display !== "none";
           return { doc: document.documentElement.scrollWidth - innerWidth, body: body.scrollWidth - body.clientWidth,
-            steps: steps.map(el => el.scrollWidth - el.clientWidth), scopeOverlap: scopes[0].right - scopes[1].left };
+            steps: steps.map(el => el.scrollWidth - el.clientWidth), scopeOverlap: scopes[0].right - scopes[1].left,
+            navVisible, sideBySide: nav.getBoundingClientRect().right <= panel.getBoundingClientRect().left + 1 };
         });
         assert.ok(layout.doc <= 1 && layout.body <= 1 && layout.steps.every(n => n <= 1) && layout.scopeOverlap <= 1, `repeater archive ${width}px ${JSON.stringify(layout)}`);
-        console.log(`repeater archive ${theme} ${width}px: keyword query and expanded detail fit`);
+        assert.equal(layout.navVisible, width === 1440, `repeater archive ${width}px navigation visibility`);
+        if (layout.navVisible) {
+          assert.ok(layout.sideBySide, "desktop navigation must be left of detail");
+          const nav = page.getByRole("navigation", { name: "切换复读记录" });
+          await nav.getByRole("button", { name: /消息 ID -457/ }).click();
+          await detail.getByRole("region", { name: "消息正文" }).getByText("归档关键词：另一条模拟消息", { exact: true }).waitFor();
+          await nav.getByRole("button", { name: /消息 ID -456/ }).click();
+          await detail.getByRole("region", { name: "消息正文" }).getByText("归档关键词：模拟复读消息", { exact: true }).waitFor();
+        }
+        await detail.getByRole("button", { name: "返回列表" }).click();
+        await page.getByRole("list", { name: "归档记录" }).waitFor();
+        assert.equal(await page.getByRole("region", { name: "复读详情" }).count(), 0);
+        console.log(`repeater archive ${theme} ${width}px: separate detail, navigation and return fit`);
       }
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
