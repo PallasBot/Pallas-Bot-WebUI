@@ -1927,6 +1927,8 @@ export interface DbTablesData {
 
 export interface DbTableRowsData {
   table: string;
+  /** Normalized server-side filter; absent on older Bot. */
+  query?: string;
   offset: number;
   limit: number;
   total: number;

@@ -19,7 +19,6 @@ import {
 import type {
   DbHealthData,
   DbHealthStatus,
-  DbTableRowsData,
   GroupConfigPublic,
   UserConfigPublic,
 } from "@/api/pallasTypes";
@@ -41,7 +40,6 @@ import NoticeDot from "@/components/NoticeDot";
 import PageMasthead from "@/components/PageMasthead";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
-import UserSocialConfigModal from "@/components/social/UserSocialConfigModal";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -57,7 +55,7 @@ import { Input } from "@/components/ui/input";
 import { NativeTextarea } from "@/components/ui/textarea";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
-import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, Plus, Table2, Users } from "lucide-react";
+import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, ShieldBan, Table2, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
@@ -122,7 +120,9 @@ function browseSummaryColumns(rows: Record<string, unknown>[], table = ""): stri
 }
 
 function storageTableLabel(table: string): string {
-  return table === "blacklist_audit" ? "黑名单审计" : table;
+  if (table === "blacklist_audit") return "黑名单审计";
+  if (table === "blacklist") return "复读屏蔽回复";
+  return table;
 }
 
 function browseColumnLabel(table: string, column: string): string {
@@ -196,7 +196,7 @@ const SECTION_META: Record<
   group: { label: "群配置", icon: Users, panelId: "db-group-configs" },
   user: { label: "好友配置", icon: Users, panelId: "db-user-configs" },
   lifecycle: { label: "保留与清理", icon: DatabaseZap, panelId: "db-lifecycle" },
-  tables: { label: "浏览表", icon: Table2, panelId: "db-tables" },
+  tables: { label: "存储与浏览", icon: Table2, panelId: "db-tables" },
   aggregate: { label: "聚合查询", icon: Code2, panelId: "db-aggregate" },
 };
 
@@ -251,15 +251,12 @@ export default function DatabasePage() {
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
   const [dbRefreshBusy, setDbRefreshBusy] = useState(false);
-  const [section, setSection] = useState<DbSectionId>(
-    () => sectionFromHash(typeof window !== "undefined" ? window.location.hash : "") ?? "group",
-  );
+  const [section, setSection] = useState<DbSectionId>(() => sectionFromHash(location.hash) ?? "tables");
   const [groupListQ, setGroupListQ] = useState("");
   const [userListQ, setUserListQ] = useState("");
   const [pageGroups, setPageGroups] = useState(1);
   const [pageUsers, setPageUsers] = useState(1);
   const [groupModalId, setGroupModalId] = useState<number | null>(null);
-  const [userModal, setUserModal] = useState<{ id: number; defaultBanned?: boolean } | null>(null);
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<number>>(() => new Set());
   const [selectedUserIds, setSelectedUserIds] = useState<Set<number>>(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState<
@@ -267,16 +264,16 @@ export default function DatabasePage() {
   >(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
-  const [addUserInput, setAddUserInput] = useState("");
-  const [addUserHint, setAddUserHint] = useState("");
   const [collection, setCollection] = useState("");
   const [pipelineText, setPipelineText] = useState('[\n  { "$limit": 20 }\n]');
   const [aggResult, setAggResult] = useState("");
   const [aggLoading, setAggLoading] = useState(false);
   const [browseTable, setBrowseTable] = useState("");
   const [browsePage, setBrowsePage] = useState(1);
-  const [browseRows, setBrowseRows] = useState<DbTableRowsData | null>(null);
-  const [browseBusy, setBrowseBusy] = useState(false);
+  const [storageSearch, setStorageSearch] = useState("");
+  const [browseDraft, setBrowseDraft] = useState("");
+  const [browseQuery, setBrowseQuery] = useState("");
+  const [detailSearch, setDetailSearch] = useState("");
   const [browseDetail, setBrowseDetail] = useState<Record<string, unknown> | null>(null);
 
   const overviewQ = useQuery({ queryKey: ["db-overview"], queryFn: fetchDbOverview });
@@ -286,20 +283,22 @@ export default function DatabasePage() {
     refetchInterval: 15_000,
   });
   const tablesQ = useQuery({ queryKey: ["db-tables"], queryFn: fetchDbTables });
-  const pluginsQ = useQuery({ queryKey: ["plugins-catalog"], queryFn: () => fetchPlugins() });
+  const pluginsQ = useQuery({ queryKey: ["plugins-catalog"], queryFn: () => fetchPlugins(), enabled: section === "group" });
   const groupQ = useQuery({
     queryKey: ["group-configs"],
     queryFn: () => fetchGroupConfigs(CONFIG_LIST_LIMIT),
+    enabled: section === "group",
   });
   const userQ = useQuery({
     queryKey: ["user-configs"],
     queryFn: () => fetchUserConfigs(CONFIG_LIST_LIMIT),
+    enabled: section === "user",
   });
 
   const overview = overviewQ.data ?? null;
   const health = healthQ.data ?? null;
   const tableMeta = tablesQ.data?.tables ?? [];
-  const socialConfigsBusy = groupQ.isFetching || userQ.isFetching;
+  const socialConfigsBusy = section === "group" ? groupQ.isFetching : section === "user" ? userQ.isFetching : false;
   const groupConfigs = groupQ.data ?? [];
   const userConfigs = userQ.data ?? [];
   const plugins = pluginsQ.data ?? [];
@@ -348,6 +347,45 @@ export default function DatabasePage() {
   const storage = storageQ.data?.backend === storageBackend ? storageQ.data ?? null : null;
   const storageUnsupported = isAxiosError(storageQ.error) && storageQ.error.response?.status === 404;
   const storageRows = buildStorageRows(overview, tableMeta, storage);
+  const filteredStorageRows = storageRows.filter((row) => rowMatchesNeedle(listNeedle(storageSearch), [
+    row.name, storageTableLabel(row.name), row.document,
+  ]));
+
+  // Each request is keyed by the actual filter and page. Late responses cannot
+  // overwrite a different table or query after users switch views.
+  const browseQ = useQuery({
+    queryKey: ["db-table-rows", browseTable, browseQuery, browsePage, prefs.tablePageSize],
+    queryFn: () => fetchDbTableRows({
+      table: browseTable,
+      offset: (browsePage - 1) * prefs.tablePageSize,
+      limit: prefs.tablePageSize,
+      ...(browseQuery && { q: browseQuery }),
+    }),
+    enabled: activeSection === "tables" && Boolean(browseTable),
+    retry: false,
+  });
+  const browsePending = browseDraft.trim() !== browseQuery;
+  const browseBusy = browseQ.isFetching || browsePending;
+  const browseUnsupported = Boolean(browseQuery && browseQ.data && browseQ.data.query !== browseQuery);
+  // Older Bot versions ignore unknown parameters; never treat their unfiltered
+  // page as a server-side search result.
+  const browseRows = browseUnsupported || browsePending ? null : browseQ.data ?? null;
+
+  useEffect(() => {
+    if (!browseTable || !browsePending) return;
+    const timer = setTimeout(() => {
+      setBrowsePage(1);
+      setBrowseQuery(browseDraft.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [browseTable, browseDraft, browsePending]);
+
+  useEffect(() => {
+    if (browseRows && !browseBusy) {
+      const last = Math.max(1, Math.ceil(browseRows.total / prefs.tablePageSize));
+      if (browsePage > last) setBrowsePage(last);
+    }
+  }, [browseRows, browseBusy, browsePage, prefs.tablePageSize]);
 
   const sortedGroupConfigs = useMemo(
     () => [...groupConfigs].sort((a, b) => a.group_id - b.group_id),
@@ -365,10 +403,7 @@ export default function DatabasePage() {
       rowMatchesNeedle(needle, [
         g.group_id,
         rouletteModeLabel(g.roulette_mode),
-        g.banned ? "封禁" : "正常",
         formatDisabledPluginIds(g.disabled_plugins, plugins),
-        (g.blocked_user_ids ?? []).length,
-        ...(g.blocked_user_ids ?? []),
       ]),
     );
   }, [groupListQ, plugins, sortedGroupConfigs]);
@@ -379,9 +414,6 @@ export default function DatabasePage() {
     return sortedUserConfigs.filter((u) =>
       rowMatchesNeedle(needle, [
         u.user_id,
-        u.banned ? "封禁" : "正常",
-        u.banned_by,
-        formatBanOperator(u.banned_by),
       ]),
     );
   }, [sortedUserConfigs, userListQ]);
@@ -427,8 +459,8 @@ export default function DatabasePage() {
 
   useEffect(() => {
     const fromHash = sectionFromHash(location.hash);
-    if (fromHash && fromHash !== section) {
-      setSection(fromHash);
+    if ((fromHash ?? "tables") !== section) {
+      setSection(fromHash ?? "tables");
       setSelectedGroupIds(new Set());
       setSelectedUserIds(new Set());
     }
@@ -494,38 +526,12 @@ export default function DatabasePage() {
     });
   }
 
-  async function loadBrowseRows(table: string, page: number, pageSize = prefs.tablePageSize) {
-    if (!table) {
-      setBrowseRows(null);
-      return;
-    }
-    setBrowseBusy(true);
-    setErr("");
-    try {
-      const limit = pageSize;
-      const data = await fetchDbTableRows({
-        table,
-        offset: Math.max(0, (page - 1) * limit),
-        limit,
-      });
-      setBrowseRows(data);
-    } catch (e) {
-      setBrowseRows(null);
-      setErr(axiosErrorDetail(e));
-    } finally {
-      setBrowseBusy(false);
-    }
-  }
-
   async function loadAll() {
     setErr("");
     setDbRefreshBusy(true);
     try {
       await Promise.all([overviewQ.refetch(), healthQ.refetch(), tablesQ.refetch()]);
-      await Promise.all([groupQ.refetch(), userQ.refetch()]);
-      if (browseTable) {
-        await loadBrowseRows(browseTable, browsePage);
-      }
+      if (browseTable && activeSection === "tables") await browseQ.refetch();
     } catch (e) {
       setErr(axiosErrorDetail(e));
     } finally {
@@ -536,7 +542,8 @@ export default function DatabasePage() {
   async function loadSocialConfigs() {
     setErr("");
     try {
-      await Promise.all([groupQ.refetch(), userQ.refetch()]);
+      if (section === "group") await groupQ.refetch();
+      if (section === "user") await userQ.refetch();
     } catch (e) {
       setErr(axiosErrorDetail(e));
     }
@@ -555,22 +562,6 @@ export default function DatabasePage() {
     } finally {
       setAggLoading(false);
     }
-  }
-
-  function openAddUserConfig() {
-    setAddUserHint("");
-    const raw = addUserInput.trim();
-    if (!raw) {
-      setAddUserHint("请先填写 QQ 号");
-      return;
-    }
-    const uid = parseInt(raw, 10);
-    if (!Number.isFinite(uid) || uid < 1) {
-      setAddUserHint("QQ 号格式不正确");
-      return;
-    }
-    setUserModal({ id: uid, defaultBanned: true });
-    setAddUserInput("");
   }
 
   function onSocialConfigSaved(kind: "group" | "user") {
@@ -633,7 +624,6 @@ export default function DatabasePage() {
         for (const id of ids) {
           await deleteUserConfig(id);
         }
-        if (userModal?.id != null && ids.includes(userModal.id)) setUserModal(null);
         setSelectedUserIds((prev) => {
           const next = new Set(prev);
           for (const id of ids) next.delete(id);
@@ -693,8 +683,8 @@ export default function DatabasePage() {
             setGroupListQ(v);
             setPageGroups(1);
           },
-          placeholder: "搜索群号、轮盘、封禁…",
-          title: "可按群号、轮盘模式、封禁、禁用插件、拉黑 QQ 筛选",
+          placeholder: "搜索群号、轮盘、插件…",
+          title: "按已加载的群号、轮盘模式和禁用插件筛选",
         }
       : activeSection === "user"
         ? {
@@ -703,8 +693,8 @@ export default function DatabasePage() {
               setUserListQ(v);
               setPageUsers(1);
             },
-            placeholder: "搜索 QQ、封禁状态、操作人…",
-            title: "可按 QQ、封禁状态、操作人筛选",
+            placeholder: "搜索 QQ…",
+            title: "按已加载的 QQ 号筛选",
           }
         : null;
 
@@ -728,12 +718,14 @@ export default function DatabasePage() {
       if (next === "__overview__" || !next) {
         setBrowseTable("");
         setBrowsePage(1);
-        setBrowseRows(null);
       } else {
         setBrowseTable(next);
         setBrowsePage(1);
-        void loadBrowseRows(next, 1);
       }
+      setBrowseDraft("");
+      setBrowseQuery("");
+      setBrowseDetail(null);
+      setDetailSearch("");
     });
   }
 
@@ -752,7 +744,8 @@ export default function DatabasePage() {
 
       <nav aria-label="数据库分区" className="flex flex-wrap items-start gap-2.5">
         {([
-          { title: "查看与配置", ids: ["tables", "group", "user", ...(showAggregate ? ["aggregate" as const] : [])] },
+          { title: "存储与查询", ids: ["tables", ...(showAggregate ? ["aggregate" as const] : [])] },
+          { title: "配置记录", ids: ["group", "user"] },
           { title: "存储维护", ids: ["lifecycle", "backend"] },
         ] as { title: string; ids: DbSectionId[] }[]).map(({ title, ids }) => (
           <div key={title} role="group" aria-label={title}
@@ -785,6 +778,7 @@ export default function DatabasePage() {
               searchPlaceholder="搜索表名…"
               emptyText="无匹配表"
               searchCount={browseableTables.length}
+              searchThreshold={1}
               triggerClassName={cn(CHROME_SELECT_TRIGGER, "max-w-[16rem]")}
               options={[
                 {
@@ -800,6 +794,24 @@ export default function DatabasePage() {
               ]}
             />
           </ChromeField>
+        ) : null}
+
+        {activeSection === "tables" ? (
+          <SearchInput
+            className="min-w-0 flex-1 basis-[11rem]"
+            inputClassName={CHROME_SEARCH_INPUT}
+            placeholder={browseTable ? "搜索记录内容…" : "搜索表名、集合…"}
+            aria-label={browseTable ? "搜索表记录" : "搜索存储对象"}
+            value={browseTable ? browseDraft : storageSearch}
+            onValueChange={(next) => {
+              if (!browseTable) { setStorageSearch(next); return; }
+              setBrowseDraft(next);
+              if (!next.trim()) {
+                setBrowseQuery("");
+                setBrowsePage(1);
+              }
+            }}
+          />
         ) : null}
 
         {listSearch ? (
@@ -896,7 +908,7 @@ export default function DatabasePage() {
       ) : null}
 
       <div className="page-viewport__body">
-      <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
+      {activeSection === "tables" || activeSection === "backend" ? <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
         <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 md:grid-cols-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] xl:items-center">
           <div className="min-w-0 space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
@@ -937,13 +949,21 @@ export default function DatabasePage() {
         {health?.reason && !healthQ.isError ? (
           <p className="border-t border-pallas-border px-3.5 py-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4">{health.reason}</p>
         ) : null}
-      </section>
+      </section> : null}
 
       <Card id={activeMeta.panelId} className={DB_PANEL}>
         <CardHeader className={DB_PANEL_HD}>
           <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
             <PanelTitleIcon icon={activeSection === "tables" && browseTable ? Table2 : activeMeta.icon} />
             {panelTitle}
+            {activeSection === "tables" && !browseTable && storageSearch.trim() ? (
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">
+                匹配 {nf.format(filteredStorageRows.length)} / {nf.format(storageRows.length)} 项
+              </span>
+            ) : null}
+            {activeSection === "tables" && browseTable && browseRows && browseQuery ? (
+              <span className="text-xs font-normal text-muted-foreground tabular-nums">匹配 {nf.format(browseRows.total)} 条</span>
+            ) : null}
             {activeSection === "group" && groupQ.data && !groupQ.error && (
               <span className="muted text-xs font-normal tabular-nums">
                 {groupListQ.trim() && `匹配 ${nf.format(filteredGroupConfigs.length)} 条 · `}已加载 {nf.format(groupConfigs.length)} 条
@@ -1011,6 +1031,10 @@ export default function DatabasePage() {
 
           {activeSection === "group" ? (
             <>
+              <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">轮盘、禁用插件及群配置记录</p>
+                <Button asChild variant="outline" size="sm"><Link to="/blacklist"><ShieldBan size={16} aria-hidden /> 黑名单管理</Link></Button>
+              </div>
               {pluginsQ.error ? (
                 <p className="muted" style={{ margin: "0 0 10px" }}>
                   插件列表加载失败，禁用插件列可能显示不全：{axiosErrorDetail(pluginsQ.error)}
@@ -1041,10 +1065,8 @@ export default function DatabasePage() {
                           />
                         </th>
                         <th>群号</th>
-                        <th>封禁</th>
                         <th>轮盘</th>
                         <th>禁用插件</th>
-                        <th>拉黑</th>
                         <th style={{ minWidth: 112, width: "1%" }}>操作</th>
                       </tr>
                     </thead>
@@ -1061,16 +1083,8 @@ export default function DatabasePage() {
                             />
                           </td>
                           <td>{g.group_id}</td>
-                          <td>
-                            {g.banned === true
-                              ? <Badge variant="warn" size="compact">已封禁</Badge>
-                              : <span className="text-muted-foreground">{g.banned === false ? "否" : "—"}</span>}
-                          </td>
                           <td>{rouletteModeLabel(g.roulette_mode)}</td>
                           <td className="muted">{formatDisabledPluginIds(g.disabled_plugins, plugins) || "—"}</td>
-                          <td className="muted">
-                            {(g.blocked_user_ids ?? []).length ? `${(g.blocked_user_ids ?? []).length} 人` : "—"}
-                          </td>
                           <td>
                             <div className="console-table-actions">
                               <ConsoleTableEdit onClick={() => setGroupModalId(g.group_id)} />
@@ -1102,43 +1116,9 @@ export default function DatabasePage() {
 
           {activeSection === "user" ? (
             <>
-              <div className="database-user-config-add" style={{ marginBottom: 12 }}>
-                <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                  添加后可设置全局封禁（与私聊「牛牛拉黑」相同）；仅本群拉黑请到「群配置」里设置；「最近操作」显示最后一次拉黑或解禁的操作者与时间
-                </p>
-                <div className="row-actions database-user-config-add__row">
-                  <Input
-                    className="database-user-config-add__inp"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    placeholder="QQ 号"
-                    value={addUserInput}
-                    disabled={socialConfigsBusy}
-                    onChange={(e) => setAddUserInput(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        openAddUserConfig();
-                      }
-                    }}
-                  />
-                  <Button
-                    type="button"
-                    size="sm"
-                    className="database-user-config-add__btn"
-                    icon={Plus}
-                    disabled={socialConfigsBusy}
-                    onClick={openAddUserConfig}
-                  >
-                    添加
-                  </Button>
-                </div>
-                {addUserHint ? (
-                  <p className="alert alert--err" style={{ margin: "8px 0 0", padding: "8px 10px", fontSize: 12 }}>
-                    {addUserHint}
-                  </p>
-                ) : null}
+              <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">已持久化的好友配置记录；封禁、解禁与操作历史已移至黑名单</p>
+                <Button asChild variant="outline" size="sm"><Link to="/blacklist"><ShieldBan size={16} aria-hidden /> 黑名单管理</Link></Button>
               </div>
               {userQ.error ? (
                 <p className="alert alert--err database-user-config-error" role="alert">
@@ -1150,7 +1130,7 @@ export default function DatabasePage() {
                 <p className="muted">
                   {userListQ.trim() && userConfigs.length > 0
                     ? "没有匹配的好友配置"
-                    : "暂无好友配置，可用上方输入框添加"}
+                    : "暂无好友配置"}
                 </p>
               ) : (
                 <div className="table-wrap">
@@ -1167,8 +1147,6 @@ export default function DatabasePage() {
                           />
                         </th>
                         <th>QQ</th>
-                        <th>封禁</th>
-                        <th>最近操作</th>
                         <th style={{ minWidth: 112, width: "1%" }}>操作</th>
                       </tr>
                     </thead>
@@ -1186,23 +1164,7 @@ export default function DatabasePage() {
                           </td>
                           <td>{u.user_id}</td>
                           <td>
-                            {u.banned === true
-                              ? <Badge variant="warn" size="compact">已封禁</Badge>
-                              : <span className="text-muted-foreground">{u.banned === false ? "否" : "—"}</span>}
-                          </td>
-                          <td>
-                            {u.banned_by || u.banned_at ? (
-                              <div className="flex min-w-[7rem] flex-col items-center gap-0.5">
-                                <span>{formatBanOperator(u.banned_by)}</span>
-                                <time className="muted text-xs">{formatBanTime(u.banned_at)}</time>
-                              </div>
-                            ) : (
-                              <span className="muted">—</span>
-                            )}
-                          </td>
-                          <td>
                             <div className="console-table-actions">
-                              <ConsoleTableEdit onClick={() => setUserModal({ id: u.user_id })} />
                               <ConsoleTableEdit
                                 label="删除"
                                 variant="danger"
@@ -1231,15 +1193,22 @@ export default function DatabasePage() {
 
           {activeSection === "tables" ? (
             browseTable ? (
-              browseBusy && !browseRows ? (
+              browseUnsupported && !browsePending ? (
+                <p role="status" className="text-sm text-muted-foreground">当前 Bot 不支持跨页搜索，请更新 Bot，或清空搜索查看记录</p>
+              ) : browseQ.isError && !browseRows && !browsePending ? (
+                <p role="alert" className="text-sm text-destructive">记录读取失败：{axiosErrorDetail(browseQ.error)}</p>
+              ) : browseBusy && !browseRows ? (
                 <ConsoleBlockSkeleton lines={4} label="正在加载行" />
               ) : browseRows ? (
                 <>
                   <p className="muted" style={{ margin: "0 0 8px", fontSize: 12 }}>
-                    列表仅显示短字段；完整内容请点「查看」
+                    {browseQuery ? "按记录内容跨页搜索；" : ""}列表仅显示短字段；完整内容请点「查看」
+                    {browseQuery && ["group_config", "user_config"].includes(browseTable) ? "；配置记录最多检索 10,000 条" : ""}
                     {browseBusy ? " 刷新中…" : ""}
                   </p>
-                  <div className="table-wrap">
+                  {browseQ.isError ? <p role="alert" className="mb-2 text-sm text-destructive">刷新失败，显示上次读取的记录</p> : null}
+                  {browseTable === "blacklist_audit" ? <Button asChild variant="outline" size="sm" className="mb-3"><Link to="/blacklist"><ShieldBan size={16} aria-hidden /> 黑名单管理</Link></Button> : null}
+                  <div className="hidden md:block table-wrap">
                     <table className="data console-data-table">
                       <thead>
                         <tr>
@@ -1269,7 +1238,7 @@ export default function DatabasePage() {
                                 </td>
                               ))}
                               <td>
-                                <ConsoleTableEdit label="查看" onClick={() => setBrowseDetail(r)} />
+                                <ConsoleTableEdit label="查看" onClick={() => { setDetailSearch(""); setBrowseDetail(r); }} />
                               </td>
                             </tr>
                           ))
@@ -1279,25 +1248,38 @@ export default function DatabasePage() {
                               className="muted"
                               colSpan={Math.max(1, browseColumns.length) + 1}
                             >
-                              暂无数据
+                              {browseQuery ? "没有匹配的记录" : "暂无数据"}
                             </td>
                           </tr>
                         )}
                       </tbody>
                     </table>
                   </div>
+                  <ul className="md:hidden divide-y divide-[var(--surface-divider)]" aria-label="表记录">
+                    {browseRows.rows.map((row, idx) => (
+                      <li key={`${browseTable}-${idx}`} className="min-w-0 space-y-2 py-3 first:pt-0">
+                        <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2">
+                          {browseColumns.map((col) => <div key={col} className="min-w-0">
+                            <dt className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{browseColumnLabel(browseTable, col)}</dt>
+                            <dd className="text-sm [overflow-wrap:anywhere]">{formatBrowseCell(row[col], browseTable, col)}</dd>
+                          </div>)}
+                        </dl>
+                        <Button size="sm" variant="outline" icon={Eye}
+                          onClick={() => { setDetailSearch(""); setBrowseDetail(row); }}>查看记录</Button>
+                      </li>
+                    ))}
+                  </ul>
+                  {!browseRows.rows.length && <p className="md:hidden text-sm text-muted-foreground">{browseQuery ? "没有匹配的记录" : "暂无数据"}</p>}
                   <ConsolePagerBar
                     page={browsePage}
                     pageSize={prefs.tablePageSize}
                     total={browseRows.total}
-                    onPageChange={(p) => {
-                      setBrowsePage(p);
-                      void loadBrowseRows(browseTable, p);
-                    }}
+                    shownCount={browseRows.rows.length}
+                    busy={browseBusy}
+                    onPageChange={setBrowsePage}
                     onPageSizeChange={(size) => {
                       prefs.setTablePageSize(size);
                       setBrowsePage(1);
-                      void loadBrowseRows(browseTable, 1, size);
                     }}
                   />
                 </>
@@ -1308,8 +1290,8 @@ export default function DatabasePage() {
               )
             ) : !overview && !tableMeta.length && !storageRows.length && (overviewQ.isFetching || tablesQ.isFetching || storageQ.isFetching) ? (
               <ConsoleBlockSkeleton lines={4} label="正在加载存储明细" />
-            ) : storageRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{overviewQ.isError || tablesQ.isError ? "存储明细暂不可用" : "暂无存储对象"}</p>
+            ) : filteredStorageRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{overviewQ.isError || tablesQ.isError ? "存储明细暂不可用" : storageSearch.trim() && storageRows.length > 0 ? "没有匹配的存储对象" : "暂无存储对象"}</p>
             ) : (
               <>
                 {storage ? (
@@ -1330,9 +1312,12 @@ export default function DatabasePage() {
                       </tr>
                     </thead>
                     <tbody>
-                      {storageRows.map((row) => (
+                      {filteredStorageRows.map((row) => (
                         <tr key={row.name}>
-                          <td className="[overflow-wrap:anywhere] font-semibold">{storageTableLabel(row.name)}</td>
+                          <td className="[overflow-wrap:anywhere] font-semibold">
+                            {storageTableLabel(row.name)}
+                            {storageTableLabel(row.name) !== row.name ? <small className="block text-xs font-normal text-muted-foreground">{row.name}</small> : null}
+                          </td>
                           {overview?.backend === "mongodb" ? <td className="muted [overflow-wrap:anywhere]">{row.document ?? "—"}</td> : null}
                           <td className="tabular-nums" title={row.countEstimated ? "估算值" : undefined}>
                             {row.count == null ? "—" : `${row.countEstimated ? "≈" : ""}${nf.format(row.count)}`}
@@ -1349,10 +1334,11 @@ export default function DatabasePage() {
                   </table>
                 </div>
                 <ul className="md:hidden divide-y divide-[var(--surface-divider)]" aria-label="存储占用明细">
-                  {storageRows.map(row => (
+                  {filteredStorageRows.map(row => (
                     <li key={row.name} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(5rem,0.72fr)] items-start gap-x-3 gap-y-1.5 py-3 first:pt-0">
                       <div className="min-w-0">
                         <p className="font-semibold [overflow-wrap:anywhere]">{storageTableLabel(row.name)}</p>
+                        {storageTableLabel(row.name) !== row.name ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.name}</p> : null}
                         {row.document ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.document}</p> : null}
                         <p className="text-xs tabular-nums text-muted-foreground">{row.count == null ? "数量 —" : `${row.countEstimated ? "≈" : ""}${nf.format(row.count)} 条`}</p>
                       </div>
@@ -1433,19 +1419,6 @@ export default function DatabasePage() {
           if (groupModalId != null) onSocialConfigDeleted("group", groupModalId);
         }}
       />
-      <UserSocialConfigModal
-        open={userModal != null}
-        userId={userModal?.id ?? null}
-        defaultBanned={userModal?.defaultBanned}
-        onOpenChange={(o) => {
-          if (!o) setUserModal(null);
-        }}
-        onSaved={() => onSocialConfigSaved("user")}
-        onDeleted={() => {
-          if (userModal?.id != null) onSocialConfigDeleted("user", userModal.id);
-        }}
-      />
-
       <ConsoleDeleteConfirmModal
         open={deleteTarget != null}
         title={deleteTarget?.kind === "user" ? "删除好友配置" : "删除群配置"}
@@ -1485,9 +1458,16 @@ export default function DatabasePage() {
               {browseDetail ? browseRowIdLabel(browseDetail) : "行详情"}
             </DialogTitle>
           </DialogHeader>
-          <div className="max-h-[min(70vh,36rem)] overflow-auto px-4 py-3">
+          <div className="px-4 pt-3">
+            <SearchInput aria-label="搜索记录字段" placeholder="搜索字段名、值…" value={detailSearch} onValueChange={setDetailSearch} />
+          </div>
+          <div className="max-h-[min(65vh,34rem)] overflow-auto px-4 py-3">
             <pre className="pre-block" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
-              {browseDetail ? formatBrowseRowJson(browseDetail) : ""}
+              {browseDetail ? formatBrowseRowJson(detailSearch.trim() ? Object.fromEntries(
+                Object.entries(browseDetail).filter(([key, value]) => rowMatchesNeedle(listNeedle(detailSearch), [
+                  key, browseColumnLabel(browseTable, key), typeof value === "string" ? value : JSON.stringify(value),
+                ])),
+              ) : browseDetail) : ""}
             </pre>
           </div>
         </DialogContent>

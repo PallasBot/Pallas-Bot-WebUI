@@ -3458,6 +3458,7 @@ export async function fetchDbTableRows(params: {
   table: string;
   offset?: number;
   limit?: number;
+  q?: string;
 }): Promise<DbTableRowsData> {
   return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/db/table-rows"]["get"]>(
     "/db/table-rows",
@@ -3467,9 +3468,16 @@ export async function fetchDbTableRows(params: {
         table: params.table,
         offset: params.offset ?? 0,
         limit: params.limit ?? 50,
+        ...(params.q !== undefined ? { q: params.q } : {}),
       },
     },
   )) as DbTableRowsData;
+}
+
+export async function fetchBlacklistAuditLatest(targets: string[]): Promise<Record<string, unknown>[]> {
+  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/db/blacklist-audit/latest"]["get"]>(
+    "/db/blacklist-audit/latest", { params: { targets: targets.join(",") }, timeout: DB_HEAVY_READ_TIMEOUT_MS },
+  )) as Record<string, unknown>[];
 }
 
 export async function fetchDbMigrateMongoPgInfo(): Promise<DbMigrateMongoPgInfo> {
@@ -3862,6 +3870,7 @@ export async function putGroupConfig(
     banned: boolean;
     blocked_user_ids: number[];
     message_scrub_extra: string[];
+    audit_reason: string;
   }>,
 ): Promise<GroupConfigPublic> {
   return consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/group-configs/{group_id}"]["put"]>(
@@ -3891,6 +3900,7 @@ export async function putUserConfig(
   userId: number,
   body: Partial<{
     banned: boolean;
+    audit_reason: string;
   }>,
 ): Promise<UserConfigPublic> {
   return consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/user-configs/{user_id}"]["put"]>(

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { putPluginGovernance } from "@/api/fullConsole";
@@ -27,7 +28,7 @@ function showPanel(disabled = false) {
       { ...both, ...cooldown }, { command_id: "play", label: "播放", ...cooldown },
     ] }] },
   });
-  render(<QueryClientProvider client={client}><PluginGovernancePanel pluginName="demo" presentation="dialog" /></QueryClientProvider>);
+  render(<MemoryRouter><QueryClientProvider client={client}><PluginGovernancePanel pluginName="demo" presentation="dialog" /></QueryClientProvider></MemoryRouter>);
 }
 
 it("merges commands and preserves filtered cooldown overrides when resetting to default", async () => {

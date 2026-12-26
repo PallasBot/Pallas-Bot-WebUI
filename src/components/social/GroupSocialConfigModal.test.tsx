@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
@@ -23,7 +24,7 @@ const group = (extra: Record<string, unknown> = {}) => ({
 });
 
 function renderModal(onOpenChange = vi.fn()) {
-  const view = render(<GroupSocialConfigModal open groupId={733000001} onOpenChange={onOpenChange} />);
+  const view = render(<GroupSocialConfigModal open groupId={733000001} onOpenChange={onOpenChange} />, { wrapper: MemoryRouter });
   return { ...view, onOpenChange };
 }
 
@@ -58,6 +59,9 @@ it("loads legacy configs without the field and saves added words with other grou
     message_scrub_extra: ["Spoiler"],
     roulette_mode: 0,
   })));
+  expect(api.put.mock.calls[0][1]).not.toHaveProperty("banned");
+  expect(api.put.mock.calls[0][1]).not.toHaveProperty("blocked_user_ids");
+  expect(screen.getByRole("link", { name: "管理本群黑名单" }).getAttribute("href")).toBe("/blacklist?q=733000001&group=733000001");
 });
 
 it("saves an empty list after removing the last word", async () => {
@@ -120,7 +124,7 @@ it("clears an unconfirmed term when switching groups", async () => {
     group_id: id,
     message_scrub_extra: id === 733000001 ? [] : ["beta"],
   })));
-  const view = render(<GroupSocialConfigModal open groupId={733000001} onOpenChange={vi.fn()} />);
+  const view = render(<GroupSocialConfigModal open groupId={733000001} onOpenChange={vi.fn()} />, { wrapper: MemoryRouter });
   await waitFor(() => expect(api.fetch).toHaveBeenCalledWith(733000001));
   await user.type(await screen.findByRole("textbox", { name: "添加本群屏蔽词" }), "alpha");
   view.rerender(<GroupSocialConfigModal open groupId={733000002} onOpenChange={vi.fn()} />);

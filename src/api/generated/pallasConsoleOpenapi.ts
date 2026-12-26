@@ -4570,6 +4570,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/db/blacklist-audit/latest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blacklist Audit Latest */
+        get: operations["_blacklist_audit_latest_pallas_api_db_blacklist_audit_latest_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/db/migrate/mongo-to-pg/info": {
         parameters: {
             query?: never;
@@ -10548,6 +10565,8 @@ export interface components {
             blocked_user_ids?: number[] | null;
             /** Message Scrub Extra */
             message_scrub_extra?: string[] | null;
+            /** Audit Reason */
+            audit_reason?: string | null;
         };
         /** _GroupFleetWhitelistBody */
         _GroupFleetWhitelistBody: {
@@ -12369,6 +12388,8 @@ export interface components {
         _UserConfigPatch: {
             /** Banned */
             banned?: boolean | null;
+            /** Audit Reason */
+            audit_reason?: string | null;
         };
     };
     responses: never;
@@ -23991,6 +24012,44 @@ export interface operations {
                 table: string;
                 offset?: number;
                 limit?: number;
+                /** @description 字面搜索词；过滤后分页，配置表受现有读取上限约束 */
+                q?: string;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _blacklist_audit_latest_pallas_api_db_blacklist_audit_latest_get: {
+        parameters: {
+            query: {
+                /** @description 逗号分隔 scope:group:target，最多100个 */
+                targets: string;
                 token?: string | null;
             };
             header?: {

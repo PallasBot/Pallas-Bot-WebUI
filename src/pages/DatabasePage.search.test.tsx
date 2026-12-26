@@ -1,0 +1,93 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import DatabasePage from "./DatabasePage";
+import type { DbTableRowsData } from "@/api/pallasTypes";
+
+const mocks = vi.hoisted(() => ({
+  rows: vi.fn<(params: { table: string; offset?: number; limit?: number; q?: string }) => Promise<DbTableRowsData>>(),
+}));
+vi.mock("@/api/fullConsole", async (original) => ({
+  ...await original<typeof import("@/api/fullConsole")>(),
+  fetchDbOverview: async () => ({ backend: "sqlite", tables: [
+    { table: "group_config", count: 24 },
+    { table: "blacklist_audit", count: 30 },
+    { table: "message", count: 200 },
+  ] }),
+  fetchDbTables: async () => ({ backend: "sqlite", tables: [
+    { name: "group_config", count: 24, browseable: true },
+    { name: "blacklist_audit", count: 30, browseable: true },
+    { name: "message", count: 200, browseable: false },
+  ] }),
+  fetchDbStorage: async () => null,
+  fetchDbHealth: async () => ({ backend: "sqlite", status: "healthy" }),
+  fetchPlugins: async () => [],
+  fetchGroupConfigs: async () => [],
+  fetchUserConfigs: async () => [],
+  fetchDbTableRows: mocks.rows,
+}));
+vi.mock("@/components/DatabaseBackendPanel", () => ({ default: () => null }));
+vi.mock("@/components/DatabaseMigratePanel", () => ({ default: () => null }));
+vi.mock("@/features/databaseLifecycle/DatabaseLifecyclePanel", () => ({ default: () => null }));
+vi.mock("@/components/social/GroupSocialConfigModal", () => ({ default: () => null }));
+
+function show(path = "/database") {
+  const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={query}>
+    <MemoryRouter initialEntries={[path]}><DatabasePage /></MemoryRouter>
+  </QueryClientProvider>);
+}
+
+function response(params: { table: string; offset?: number; limit?: number; q?: string }, query = params.q ?? "") {
+  return { table: params.table, offset: params.offset ?? 0, limit: params.limit ?? 50, total: query ? 1 : 30,
+    rows: [{ target_id: query ? 67890 : 12345, reason: query ? "广告" : "手动" }], query };
+}
+
+beforeEach(() => {
+  mocks.rows.mockReset();
+  mocks.rows.mockImplementation(async params => response(params));
+});
+afterEach(cleanup);
+
+it("defaults to storage overview, filters even overview-only objects, and clears the filter", async () => {
+  show();
+  await screen.findByRole("searchbox", { name: "搜索存储对象" });
+  await waitFor(() => expect(screen.getAllByText("message").length).toBeGreaterThan(0));
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索存储对象" }), { target: { value: "message" } });
+  expect(screen.queryByText("group_config")).toBeNull();
+  expect(screen.getAllByText("message").length).toBeGreaterThan(0);
+  fireEvent.click(screen.getByRole("button", { name: "清除搜索" }));
+  expect(screen.getAllByText("group_config").length).toBeGreaterThan(0);
+});
+
+it("uses a server-wide query before pagination, rejects unsupported legacy responses, and clears back to the table", async () => {
+  show();
+  await waitFor(() => expect(screen.getAllByText("blacklist_audit").length).toBeGreaterThan(0));
+  const row = screen.getAllByText("blacklist_audit")[0].closest("tr")!;
+  fireEvent.click(row.querySelector("button")!);
+  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "blacklist_audit", offset: 0 })));
+  const search = await screen.findByRole("searchbox", { name: "搜索表记录" });
+  fireEvent.change(search, { target: { value: "广告" } });
+  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "blacklist_audit", offset: 0, q: "广告" })));
+  await waitFor(() => expect(screen.getAllByText("67890").length).toBeGreaterThan(0));
+  expect(screen.queryByText("12345")).toBeNull();
+  expect(screen.getByText("匹配 1 条")).toBeTruthy();
+
+  mocks.rows.mockImplementation(async params => {
+    const data = response(params, "");
+    return { ...data, query: undefined };
+  });
+  fireEvent.change(search, { target: { value: "旧版" } });
+  expect(await screen.findByText("当前 Bot 不支持跨页搜索，请更新 Bot，或清空搜索查看记录")).toBeTruthy();
+  expect(screen.queryByText("12345")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "清除搜索" }));
+  await waitFor(() => expect(screen.getAllByText("12345").length).toBeGreaterThan(0));
+});
+
+it("keeps old friend config bookmarks but sends ban editing to the dedicated page", async () => {
+  show("/database#db-user-configs");
+  expect((await screen.findByRole("link", { name: "黑名单管理" })).getAttribute("href")).toBe("/blacklist");
+  expect(screen.queryByPlaceholderText("QQ 号")).toBeNull();
+});

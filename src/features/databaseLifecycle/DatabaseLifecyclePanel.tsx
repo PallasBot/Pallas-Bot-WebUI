@@ -15,13 +15,15 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { formatLifecycleBytes, lifecycleRiskMeta } from "./model";
 import "./databaseLifecycle.css";
 
-type Dataset = NonNullable<ReturnType<typeof useLifecycleCatalog>>["datasets"][number];
+type Dataset = NonNullable<ReturnType<typeof useLifecycleCatalog>["data"]>["datasets"][number];
 
 function useLifecycleCatalog() {
   const query = useQuery({
@@ -29,7 +31,7 @@ function useLifecycleCatalog() {
     queryFn: fetchDbLifecycleCatalog,
     refetchInterval: 30_000,
   });
-  return query.data;
+  return query;
 }
 
 function policyDraft(policy: DbLifecyclePolicy): DbLifecyclePolicy {
@@ -71,7 +73,17 @@ function policySummary(dataset: Dataset): string {
 
 export default function DatabaseLifecyclePanel() {
   const queryClient = useQueryClient();
-  const catalog = useLifecycleCatalog();
+  const catalogQ = useLifecycleCatalog();
+  const catalog = catalogQ.data;
+  const [search, setSearch] = useState("");
+  const needle = search.trim().toLowerCase();
+  const matches = (values: string[]) => !needle || values.some((value) => value.toLowerCase().includes(needle));
+  const datasets = catalog?.datasets.filter((dataset) => matches([
+    dataset.dataset_id, dataset.label, ...dataset.present_objects,
+    lifecycleRiskMeta(dataset.risk).label,
+    dataset.errors.length ? "统计异常" : dataset.policy.enabled ? "自动维护已启用" : "未启用自动维护",
+  ])) ?? [];
+  const protectedObjects = catalog?.unmanaged_objects.filter((object) => matches([object.name, "受保护"])) ?? [];
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [draft, setDraft] = useState<DbLifecyclePolicy | null>(null);
   const [saving, setSaving] = useState(false);
@@ -166,6 +178,7 @@ export default function DatabaseLifecyclePanel() {
           <p>已登记的数据集可设置自动维护；未知、配置与安全对象始终受保护</p>
         </div>
       </div>
+      <SearchInput className="w-full sm:max-w-xs" aria-label="搜索数据集" placeholder="搜索数据集、物理对象…" value={search} onValueChange={setSearch} />
 
       {activeJob ? (
         <div className={cn("database-lifecycle__job", activeJob.status === "failed" && "database-lifecycle__job--failed")}>
@@ -182,7 +195,12 @@ export default function DatabaseLifecyclePanel() {
 
       {catalog ? (
         <>
-          <div className="database-lifecycle__table-wrap">
+          {catalogQ.isError ? <p role="alert" className="text-sm text-destructive">刷新失败，当前为上次读取的目录</p> : null}
+          {needle && <p className="text-xs text-muted-foreground">匹配 {datasets.length} 个数据集、{protectedObjects.length} 个受保护对象</p>}
+          {needle && datasets.length === 0 && protectedObjects.length === 0 && (
+            <p className="text-sm text-muted-foreground">没有匹配的数据集或受保护对象</p>
+          )}
+          {datasets.length > 0 ? <div className="database-lifecycle__table-wrap">
             <table className="data console-data-table database-lifecycle__table">
               <thead>
                 <tr>
@@ -196,7 +214,7 @@ export default function DatabaseLifecyclePanel() {
                 </tr>
               </thead>
               <tbody>
-                {catalog.datasets.map((dataset) => {
+                {datasets.map((dataset) => {
                   return (
                     <tr key={dataset.dataset_id}>
                       <td>
@@ -222,10 +240,10 @@ export default function DatabaseLifecyclePanel() {
                 })}
               </tbody>
             </table>
-          </div>
+          </div> : null}
 
           <div className="database-lifecycle__cards">
-            {catalog.datasets.map((dataset) => {
+            {datasets.map((dataset) => {
               return (
                 <article key={dataset.dataset_id} className="database-lifecycle__card">
                   <div className="database-lifecycle__card-title">
@@ -246,16 +264,16 @@ export default function DatabaseLifecyclePanel() {
             })}
           </div>
 
-          {catalog.unmanaged_objects.length ? (
+          {protectedObjects.length ? (
             <div className="database-lifecycle__protected">
               <div><ShieldCheck aria-hidden="true" /><span>受保护对象</span></div>
-              <p>{catalog.unmanaged_objects.map((object) => object.name).join("、")}</p>
+              <p>{protectedObjects.map((object) => object.name).join("、")}</p>
             </div>
           ) : null}
         </>
-      ) : (
-        <p className="muted">正在读取生命周期目录…</p>
-      )}
+      ) : catalogQ.isError ? (
+        <p role="alert" className="text-sm text-destructive">生命周期目录读取失败：{axiosErrorDetail(catalogQ.error)}</p>
+      ) : <ConsoleBlockSkeleton lines={4} label="正在读取生命周期目录" /> }
 
       <Dialog open={Boolean(selected)} onOpenChange={(open) => !open && closeDialog()}>
         <DialogContent className="database-lifecycle__dialog gap-0 overflow-hidden bg-card p-0">

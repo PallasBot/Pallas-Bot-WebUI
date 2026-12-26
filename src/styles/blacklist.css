@@ -1,0 +1,41 @@
+.blacklist-page { gap: var(--hub-page-gap, 18px); }
+.blacklist-page .blacklist-list {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.blacklist-page .blacklist-entry {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--console-layout-gap, 12px);
+  padding: 10px 0;
+}
+.blacklist-page .blacklist-entry + .blacklist-entry {
+  border-top: 1px solid var(--surface-divider, var(--border));
+}
+.blacklist-page .blacklist-entry--plugin {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.blacklist-page .blacklist-entry--audit {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, .8fr);
+}
+.blacklist-page .blacklist-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+@media (max-width: 560px) {
+  .blacklist-page .blacklist-entry {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .blacklist-page .blacklist-entry--plugin {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+}

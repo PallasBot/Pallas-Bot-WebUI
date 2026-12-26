@@ -498,7 +498,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
 
   const saveForm = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
-      const fields = cfgQ.data?.fields || [];
+      const fields = (cfgQ.data?.fields || []).filter(field => name !== "greeting" || field.name !== "enable_kick_ban");
       if (name === "pb_core" || name === "repeater") {
         const original: Record<string, string> = JSON.parse(formBaselineRef.current);
         const changed = fields.filter(({ name: key }) =>
@@ -632,6 +632,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       list = list.filter((f) => !gatewayHiddenFieldSet.has(f.name));
     }
     if (usesHelpTagOverridesPanel) list = list.filter((f) => !HELP_TAG_OVERRIDE_FIELD_SET.has(f.name));
+    if (name === "greeting") list = list.filter(field => field.name !== "enable_kick_ban");
     if (fieldAllowSet) list = list.filter((f) => fieldAllowSet.has(f.name));
     return list;
   })();
@@ -921,6 +922,11 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                         setFieldValues((prev) => ({ ...prev, [fieldName]: value }))
                       }
                     />
+                  ) : null}
+                  {name === "greeting" && !query && fields.some(field => field.name === "enable_kick_ban") ? (
+                    <Button asChild variant="outline" size="sm" className="mb-3">
+                      <Link to="/blacklist?tab=rules">被踢时自动拉黑规则</Link>
+                    </Button>
                   ) : null}
                   {displayedFields.length ? (
                     <DynamicConfigPanel

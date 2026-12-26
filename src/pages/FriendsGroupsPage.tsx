@@ -29,7 +29,6 @@ import PageMasthead from "@/components/PageMasthead";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
-import UserSocialConfigModal from "@/components/social/UserSocialConfigModal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import SearchInput from "@/components/SearchInput";
@@ -131,7 +130,6 @@ export default function FriendsGroupsPage() {
   const [pickedGroupKeys, setPickedGroupKeys] = useState<Set<string>>(() => new Set());
   const [approveSelectKey, setApproveSelectKey] = useState(0);
   const [groupModal, setGroupModal] = useState<{ id: number; name: string } | null>(null);
-  const [userModal, setUserModal] = useState<{ id: number; nickname: string } | null>(null);
 
   const { favorites } = useBotFavorites();
   const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
@@ -706,15 +704,8 @@ export default function FriendsGroupsPage() {
                           <td>{f.nickname}</td>
                           <td className="muted">{f.remark}</td>
                           <td>
-                            <ConsoleTableEdit
-                              onClick={() => {
-                                setOk("");
-                                setUserModal({
-                                  id: f.user_id,
-                                  nickname: f.nickname || f.remark || "",
-                                });
-                              }}
-                            />
+                            <ConsoleTableEdit label="黑名单"
+                              onClick={() => navigate(`/blacklist?scope=user&q=${f.user_id}`)} />
                           </td>
                         </tr>
                       ))}
@@ -1091,21 +1082,6 @@ export default function FriendsGroupsPage() {
             groupModal?.id != null ? `已删除群配置 ${groupModal.id}` : "已删除群配置",
           );
           setGroupModal(null);
-        }}
-      />
-      <UserSocialConfigModal
-        open={userModal != null}
-        userId={userModal?.id ?? null}
-        userNickname={userModal?.nickname}
-        onOpenChange={(o) => {
-          if (!o) setUserModal(null);
-        }}
-        onSaved={() => setOk("用户颗粒配置已保存")}
-        onDeleted={() => {
-          setOk(
-            userModal?.id != null ? `已删除好友配置 ${userModal.id}` : "已删除好友配置",
-          );
-          setUserModal(null);
         }}
       />
     </div>

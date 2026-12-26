@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Power, Terminal, Users } from "lucide-react";
@@ -21,6 +22,7 @@ import {
 } from "@/components/config/pluginGovernancePatch";
 import StateBlock from "@/components/StateBlock";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import {
@@ -64,7 +66,6 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
   const [search, setSearch] = useState("");
   const [permSelections, setPermSelections] = useState<Record<string, string>>({});
   const [limitSelections, setLimitSelections] = useState<Record<string, string>>({});
-  const [blockedUserIds, setBlockedUserIds] = useState<number[]>([]);
 
   const govQ = useQuery({
     queryKey: ["plugin-governance", pluginName],
@@ -89,7 +90,6 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
       for (const c of pg.commands) limitNext[c.command_id] = String(c.effective_cd_sec);
     }
     setLimitSelections(limitNext);
-    setBlockedUserIds([...(g.blocked_user_ids ?? [])]);
   }, [govQ.data]);
 
   const whitelistedGroupIds = useMemo(() => {
@@ -146,7 +146,6 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
     onError: (e) => {
       setPermSelections({});
       setLimitSelections({});
-      setBlockedUserIds(govQ.data?.blocked_user_ids ?? []);
       notifyErr(axiosErrorDetail(e));
     },
   });
@@ -190,11 +189,6 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
         ...(kind === "global_disable" ? { revision: g.runtime.global_disable_revision } : {}),
       },
     });
-  }
-
-  function persistBlocked(next: number[]) {
-    setBlockedUserIds(next);
-    saveGov.mutate({ action: { kind: "blocked_user_ids", value: next } });
   }
 
   function cloneFleetEntries(): GroupFleetWhitelistEntry[] {
@@ -340,10 +334,11 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
                   errorText={fleetQ.isError ? "群白名单加载失败" : undefined} />
               </div>
               <div className="min-w-0 space-y-2">
-                <h5 className="text-sm font-medium">用户黑名单</h5>
+                <h5 className="text-sm font-medium">插件用户限制</h5>
                 <p className="text-xs text-muted-foreground">这些用户无法使用插件，号主除外</p>
-                <IdChipsInput value={blockedUserIds} onChange={persistBlocked}
-                  placeholder="输入 QQ 号" disabled={saveGov.isPending} />
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/blacklist?tab=plugins&plugin=${encodeURIComponent(pluginName)}`}>管理限制（{g.blocked_user_ids?.length ?? 0}）</Link>
+                </Button>
               </div>
             </div>
           </PluginGovernanceGroup>

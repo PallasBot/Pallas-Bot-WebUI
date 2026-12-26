@@ -1,10 +1,9 @@
+import { Link } from "react-router-dom";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { axiosErrorDetail } from "@/api/http";
 import { deleteGroupConfig, fetchGroupConfigById, fetchPlugins, putGroupConfig } from "@/api/fullConsole";
-import ConfigFieldHelp from "@/components/config/ConfigFieldHelp";
 import FormSectionDivider from "@/components/config/FormSectionDivider";
-import IdChipsInput from "@/components/config/IdChipsInput";
 import SettingsFormField from "@/components/config/SettingsFormField";
 import ConsoleDeleteConfirmModal from "@/components/ConsoleDeleteConfirmModal";
 import { Button } from "@/components/ui/button";
@@ -23,7 +22,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
 import { Save, Trash2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -45,51 +43,9 @@ type Props = {
 
 type Draft = {
   roulette_mode: number;
-  banned: boolean;
   disabled_plugins: string[];
-  blocked_user_ids: number[];
   message_scrub_extra: string[];
 };
-
-function normalizeBlocked(ids: number[]): number[] {
-  const next = [...new Set(ids.map((n) => Math.floor(Number(n))))].filter((n) => Number.isFinite(n) && n > 0);
-  next.sort((a, b) => a - b);
-  return next;
-}
-
-function BoolSwitchField({
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  label: string;
-  hint?: string;
-  checked: boolean;
-  onChange: (next: boolean) => void;
-}) {
-  const labelId = useId();
-  return (
-    <div className="form-bool-switch-field">
-      <div className="form-bool-switch-field__row">
-        <span className="form-bool-switch-field__label" id={labelId}>
-          <span className="form-bool-switch-field__label-text">{label}</span>
-          {hint ? <ConfigFieldHelp title={label} description={hint} /> : null}
-        </span>
-        <div className="prefs-switch-row__control">
-          <Switch
-            checked={checked}
-            onCheckedChange={onChange}
-            aria-labelledby={labelId}
-          />
-          <span className="prefs-switch-row__state" aria-hidden="true">
-            {checked ? "开" : "关"}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /** 群颗粒配置：对齐 Bot 配置弹窗的 divider / 字段「?」/ 开关。 */
 export default function GroupSocialConfigModal({
@@ -157,9 +113,7 @@ export default function GroupSocialConfigModal({
         setLoadedId(g.group_id);
         setDraft({
           roulette_mode: g.roulette_mode,
-          banned: Boolean(g.banned),
           disabled_plugins: [...(g.disabled_plugins ?? [])].sort((a, b) => a.localeCompare(b)),
-          blocked_user_ids: normalizeBlocked(g.blocked_user_ids ?? []),
           message_scrub_extra: [...(g.message_scrub_extra ?? [])],
         });
       } catch (e) {
@@ -212,9 +166,7 @@ export default function GroupSocialConfigModal({
     try {
       await putGroupConfig(loadedId, {
         roulette_mode: draft.roulette_mode,
-        banned: draft.banned,
         disabled_plugins: draft.disabled_plugins,
-        blocked_user_ids: normalizeBlocked(draft.blocked_user_ids),
         message_scrub_extra: terms,
       });
       onSaved?.();
@@ -280,12 +232,6 @@ export default function GroupSocialConfigModal({
                 <div className="bot-config-dialog__block">
                   <FormSectionDivider title="策略" />
                   <div className="bot-config-dialog__section-body social-config-dialog__strategy">
-                    <BoolSwitchField
-                      label="封禁本群"
-                      hint="开启后本群不响应命令与常规回复"
-                      checked={draft.banned}
-                      onChange={(v) => setDraft({ ...draft, banned: v })}
-                    />
                     <SettingsFormField
                       label="轮盘模式"
                       hint="本群轮盘玩法规则"
@@ -415,22 +361,9 @@ export default function GroupSocialConfigModal({
                   </div>
                 </div>
 
-                <div className="bot-config-dialog__block">
-                  <FormSectionDivider title="屏蔽用户" />
-                  <div className="bot-config-dialog__section-body">
-                    <SettingsFormField
-                      label="屏蔽用户 QQ"
-                      hint="被屏蔽用户无法在本群触发牛牛"
-                    >
-                      <IdChipsInput
-                        value={draft.blocked_user_ids}
-                        onChange={(ids) => setDraft({ ...draft, blocked_user_ids: normalizeBlocked(ids) })}
-                        placeholder="QQ 号"
-                        emptyText="尚未屏蔽用户"
-                      />
-                    </SettingsFormField>
-                  </div>
-                </div>
+                <Button asChild variant="outline" size="sm">
+                  <Link to={`/blacklist?q=${gidLabel}&group=${gidLabel}`}>管理本群黑名单</Link>
+                </Button>
               </div>
             ) : null}
           </div>
