@@ -13,6 +13,7 @@ import RefreshIconButton from "@/components/RefreshIconButton";
 import RepeaterIngressMetrics from "@/components/RepeaterIngressMetrics";
 import RepeaterPreviewControl, { REPEATER_METRICS_QUERY_KEY, REPEATER_TRACE_QUERY_KEY, REPEATER_ARCHIVE_QUERY_KEY, useRepeaterPreviewSetting } from "@/components/RepeaterPreviewControl";
 import RepeaterOverviewDetails from "@/components/RepeaterOverviewDetails";
+import GroupDiagnostics from "@/components/GroupDiagnostics";
 import SegTabs from "@/components/SegTabs";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import StateBlock from "@/components/StateBlock";
@@ -674,7 +675,7 @@ export default function RepeaterPage() {
   useEffect(() => {
     shellMainScrollRoot().scrollTop = 0;
   }, [active]);
-  const { enabled: previewEnabled, archiveEnabled } = useRepeaterPreviewSetting();
+  const { enabled: previewEnabled, archiveEnabled, config } = useRepeaterPreviewSetting();
   useEffect(() => { if (!archiveEnabled) setArchiveSearch(null); }, [archiveEnabled]);
   const includeContent = previewEnabled === true;
   const metricsKey = [...REPEATER_METRICS_QUERY_KEY, includeContent] as const;
@@ -771,12 +772,14 @@ export default function RepeaterPage() {
                 <RefreshIconButton showLabel busy={query.isFetching || Boolean(ingressFetching)} onClick={() => Promise.all([
                   query.refetch(), queryClient.refetchQueries({ queryKey: INGRESS_DISPATCH_QUERY_KEY, type: "active" }),
                   queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" }),
+                  queryClient.refetchQueries({ queryKey: ["group-diagnostics"], type: "active" }),
                 ])} />
               </div>
               <p id={searchId} className="text-xs text-muted-foreground">
                 {archiveEnabled ? "近 24 小时 · 最多 5 万条或 128 MiB · 留空可浏览归档，纯数字按消息 ID 查询" : <>开启本地归档可按关键词查询。未开启时仅支持<Link className="underline" to="/logs">消息 ID</Link>查询（保留负号）。</>}
               </p>
             </Card>
+            {groupId && <GroupDiagnostics key={`${groupId}:${archiveEnabled}`} group={groupId} fields={config.data?.fields ?? []} />}
             {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }}
               onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
             {archiveEnabled && archiveSearch ? <ArchiveResults request={archiveSearch}

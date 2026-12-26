@@ -1,10 +1,12 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
 import type { PluginConfigField } from "@/api/console";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { frequencyPresets, speechPresets } from "./SettingsDirectory";
+
+export const TargetGroup = createContext("");
 
 const switches = {
   repeater_answer_enabled: "语料接话", repeater_repeat_enabled: "连续复读",
@@ -73,7 +75,9 @@ export default function RepeaterGroups({ fields, values, raw, onChange }: {
   fields: PluginConfigField[]; values: Record<string, string>; raw: string; onChange: (raw: string) => void;
 }) {
   const groups: Groups = JSON.parse(raw || "{}");
-  const [id, select] = useState(Object.keys(groups)[0] ?? "");
+  const target = useContext(TargetGroup);
+  const [id, select] = useState(validGroup(target) ? target : Object.keys(groups)[0] ?? "");
+  useEffect(() => { if (validGroup(target)) select(target); }, [target]);
   const [bot, setBot] = useState("");
   const { bots, groupOptions, groupsQ, favorites } = useBotGroupOptions(bot, id);
   useEffect(() => {

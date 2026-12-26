@@ -71,20 +71,24 @@ export function FrequencyPicker({ presets, values, onChange }: {
   presets: Preset[]; values: Record<string, string>; onChange: (patch: Record<string, string>) => void;
 }) {
   const weights = values.answer_threshold_weights?.replace(/\s/g, "");
+  const enabled = values.repeater_answer_enabled !== "false";
+  const hasSwitch = "repeater_answer_enabled" in values;
   const active = presets.find(p => String(p.threshold) === values.answer_threshold && JSON.stringify(p.weights) === weights);
   return <section className="mb-4 space-y-2">
     <ConfigSectionHeading title="接话频率" description="安静时优先选常见回复，活跃时也会尝试较少出现的回复；切换会替换接话门槛和权重，保存后生效" />
     <div role="group" aria-label="接话频率" className="flex flex-wrap items-center gap-2">
-      {presets.map(p => <Button type="button" key={p.label} size="sm" variant={active === p ? "default" : "outline"}
-        disabled={values.repeater_answer_enabled === "false"}
-        aria-pressed={active === p} onClick={() => onChange({
+      {hasSwitch && <Button type="button" size="sm" variant={enabled ? "outline" : "default"}
+        aria-pressed={!enabled} onClick={() => onChange({ repeater_answer_enabled: "false" })}>关闭</Button>}
+      {presets.map(p => <Button type="button" key={p.label} size="sm" variant={enabled && active === p ? "default" : "outline"}
+        aria-pressed={enabled && active === p} onClick={() => onChange({
+          ...(hasSwitch ? { repeater_answer_enabled: "true" } : {}),
           answer_threshold: String(p.threshold), answer_threshold_weights: JSON.stringify(p.weights, null, 2),
         })}>{p.label}</Button>)}
       <Link className="px-2 text-sm underline" to="/repeater?tab=config&section=接话与复读">
         {active ? "自定义" : "当前为自定义"}
       </Link>
     </div>
-    {values.repeater_answer_enabled === "false" && <p className="text-xs text-muted-foreground">开启「日常接话」后生效</p>}
+    {!enabled && <p className="text-xs text-muted-foreground">选择档位会开启日常接话；关闭不影响连续复读、学习或主动发言</p>}
   </section>;
 }
 

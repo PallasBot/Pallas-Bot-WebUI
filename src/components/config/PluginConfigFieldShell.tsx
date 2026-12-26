@@ -19,7 +19,7 @@ function fieldKindIcon(kind: string): LucideIcon {
   return TextCursorInput;
 }
 
-const VALUE_SOURCE_LABELS: Record<string, string> = {
+export const VALUE_SOURCE_LABELS: Record<string, string> = {
   webui: "WebUI 已保存（webui.json）",
   pallas_toml: "config/pallas.toml",
   legacy_env: "遗留 .env",

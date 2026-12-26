@@ -1754,6 +1754,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/repeater-metrics/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Repeater Group */
+        get: operations["repeater_group_pallas_api_repeater_metrics_group_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/repeater-metrics/search": {
         parameters: {
             query?: never;
@@ -2965,6 +2982,23 @@ export interface paths {
         get: operations["_plugins_group_fleet_whitelist_get_pallas_api_plugins_group_fleet_whitelist_get"];
         /** Plugins Group Fleet Whitelist Put */
         put: operations["_plugins_group_fleet_whitelist_put_pallas_api_plugins_group_fleet_whitelist_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/plugins/{plugin_name}/config/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Plugin Config History */
+        get: operations["_plugin_config_history_pallas_api_plugins__plugin_name__config_history_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -10271,6 +10305,21 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[list[dict[str, Any]]] */
+        _ApiOkResponse_list_dict_str__Any___: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            }[];
+            /** Error */
+            error?: null;
+        };
         /** _BasePromptEnabledBody */
         _BasePromptEnabledBody: {
             /** Enabled */
@@ -17289,6 +17338,42 @@ export interface operations {
             };
         };
     };
+    repeater_group_pallas_api_repeater_metrics_group_get: {
+        parameters: {
+            query: {
+                group_id: number;
+                replay?: boolean;
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_dict_str__Any__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     repeater_archive_search_pallas_api_repeater_metrics_search_post: {
         parameters: {
             query?: {
@@ -20083,6 +20168,42 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _plugin_config_history_pallas_api_plugins__plugin_name__config_history_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path: {
+                plugin_name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_list_dict_str__Any___"];
                 };
             };
             /** @description Validation Error */

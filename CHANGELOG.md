@@ -10,6 +10,8 @@
 
 ### Added
 
+- 复读概览选群后可对比档位、定位群配置；插件配置支持筛选历史与恢复覆盖，需 [Bot #437](https://github.com/PallasBot/Pallas-Bot/pull/437)。
+
 - 复读按群设置可搜索群名、批量合并或完整复制配置；基础配置和复读设置可预览取消覆盖后的值及来源，预览需 [Bot #436](https://github.com/PallasBot/Pallas-Bot/pull/436)。
 
 - 更新页增加独立出站代理配置和 GitHub 连通检测，可跟随运行环境、直连或使用自定义代理；需要新版 Bot，镜像源设置保持独立。
