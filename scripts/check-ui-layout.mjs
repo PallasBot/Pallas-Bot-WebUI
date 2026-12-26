@@ -86,7 +86,23 @@ const blacklistFixture = [
   { id: 2, target_type: "user", target_id: 1234567890, action: "ban", reason: "Bot 被踢出群聊", operator: "system:kick_me", created_at: now - 600 },
   { id: 3, target_type: "group_user", target_id: 123456789, group_id: 876543210, action: "ban", reason: "持续辱骂", operator: "system:rage", created_at: now - 900 },
 ];
+const repeaterArchiveRow = {
+  group_id: 20002, bot_id: 10001, message_id: -456, at: now - 3600, total_ms: 504.46, complete_origin: true,
+  outcome: "miss", learn: "enqueued", learn_ms: 505.88,
+  steps: [
+    { stage: "ingress", ms: 80.79, end_ms: 80.79, reason: "" },
+    { stage: "dispatch", ms: 180.3, end_ms: 261.09, reason: "" },
+    { stage: "gate", ms: 0.47, end_ms: 261.56, reason: "accepted" },
+    { stage: "db_find", ms: 152.39, end_ms: 413.95, reason: "" },
+    { stage: "candidate", ms: 90.51, end_ms: 504.46, reason: "none" },
+  ],
+  trigger_preview: { text: "归档关键词：模拟复读消息", remaining_ms: 82800000 },
+};
 const fixtures = {
+  "/repeater-metrics": { day_key: today, group_messages: 200, counters: { learn_enqueued: 100 }, recent: [], timings: {}, latency: {}, lanes: {} },
+  "/repeater-metrics/trace": { archived: true, preview_enabled: true, timeline: repeaterArchiveRow,
+    stages: { learn: "enqueued", gate: "accepted", candidate: "none", agent_speak: "skip:ambient_no_topic" },
+    message_preview: { source: "归档关键词：模拟复读消息", delivered: [], more: false, remaining_ms: 82800000 } },
   "/health": health,
   "/instances": instances,
   "/community-stats": { deployments_total: 25, deployments_online: 5, bots_online_sum: 12 },
@@ -125,6 +141,8 @@ const fixtures = {
         ui_widget: { kind: "answer_frequency", presets: [{ label: "适中", threshold: 3, weights: [7, 23, 70] }] } }),
       configField("answer_threshold_weights", "接话权重", "json", [7, 23, 70], { ui_tier: "common" }),
       configField("sticker_followup_rate", "追加表情包概率", "float", 0.12, { ui_tier: "common", ui_widget: "percent" }),
+      configField("diagnostic_message_preview", "实时正文", "bool", false),
+      configField("diagnostic_message_archive", "本地归档", "bool", true),
     ],
     field_groups: [
       { id: "answer", area: "接话与复读", title: "接话", field_names: ["answer_threshold", "answer_threshold_weights"] },
@@ -192,6 +210,11 @@ try {
           if (key === "/community-gallery" || key.startsWith("/community-gallery/")) galleryRequests += 1;
           // Keep theme preferences local to this test; never send writes.
           if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
+          if (key === "/repeater-metrics/search" && route.request().method() === "POST") {
+            const request = route.request().postDataJSON();
+            return route.fulfill({ json: { ok: true, data: { archive_enabled: true,
+              recent: request.keyword === "归档关键词" ? [repeaterArchiveRow] : [], has_more: false } } });
+          }
           if (route.request().method() !== "GET") return route.abort();
           if (key === "/llm/media-tasks" && holdMediaRefresh) {
             mediaRefreshStarted = true;
@@ -226,6 +249,27 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      // Repeater archive: use the actual production shell, including the expanded stage layout.
+      for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
+        await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
+        await page.goto(origin + "/pallas/repeater", { waitUntil: "domcontentloaded" });
+        const search = page.getByRole("searchbox", { name: "消息 ID 或关键词" });
+        await search.fill("归档关键词");
+        await page.getByRole("button", { name: "查询", exact: true }).click();
+        await page.getByRole("button", { name: /消息 ID -456/ }).click();
+        await page.getByRole("region", { name: "耗时明细" }).waitFor();
+        await page.getByText("没有合适话题").waitFor();
+        const layout = await page.evaluate(() => {
+          const body = document.querySelector(".page-viewport__body");
+          const steps = [...document.querySelectorAll(".repeater-record-step:not(.repeater-record-step--header)")];
+          const scopes = [...document.querySelectorAll(".repeater-scope__trigger")].map(el => el.getBoundingClientRect());
+          return { doc: document.documentElement.scrollWidth - innerWidth, body: body.scrollWidth - body.clientWidth,
+            steps: steps.map(el => el.scrollWidth - el.clientWidth), scopeOverlap: scopes[0].right - scopes[1].left };
+        });
+        assert.ok(layout.doc <= 1 && layout.body <= 1 && layout.steps.every(n => n <= 1) && layout.scopeOverlap <= 1, `repeater archive ${width}px ${JSON.stringify(layout)}`);
+        console.log(`repeater archive ${theme} ${width}px: keyword query and expanded detail fit`);
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
       const body = page.locator(".page-viewport__body");
       await body.waitFor();

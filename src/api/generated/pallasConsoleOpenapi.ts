@@ -1754,6 +1754,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/repeater-metrics/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Repeater Archive Search */
+        post: operations["repeater_archive_search_pallas_api_repeater_metrics_search_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/repeater-metrics/trace": {
         parameters: {
             query?: never;
@@ -8525,6 +8542,39 @@ export interface components {
              */
             restart_required: boolean;
         };
+        /** RepeaterArchiveSearch */
+        RepeaterArchiveSearch: {
+            /**
+             * Keyword
+             * @default
+             */
+            keyword: string;
+            /** Message Id */
+            message_id?: number | null;
+            /** Bot Id */
+            bot_id?: number | null;
+            /** Group Id */
+            group_id?: number | null;
+            /**
+             * Offset
+             * @default 0
+             */
+            offset: number;
+            /**
+             * Limit
+             * @default 50
+             */
+            limit: number;
+        };
+        /** RepeaterArchiveSearchData */
+        RepeaterArchiveSearchData: {
+            /** Archive Enabled */
+            archive_enabled: boolean;
+            /** Recent */
+            recent: components["schemas"]["RepeaterTimeline"][];
+            /** Has More */
+            has_more: boolean;
+        };
         /** RepeaterLaneActivity */
         RepeaterLaneActivity: {
             /** Attempts */
@@ -8640,6 +8690,11 @@ export interface components {
              * @default false
              */
             preview_enabled: boolean;
+            /**
+             * Archived
+             * @default false
+             */
+            archived: boolean;
             message_preview?: components["schemas"]["RepeaterMessagePreview"] | null;
         };
         /** RepeaterTriggerPreview */
@@ -9709,6 +9764,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["RedisSettingsSnapshot"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[RepeaterArchiveSearchData] */
+        _ApiOkResponse_RepeaterArchiveSearchData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["RepeaterArchiveSearchData"];
             /** Error */
             error?: null;
         };
@@ -17161,6 +17228,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_RepeaterMetricsData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    repeater_archive_search_pallas_api_repeater_metrics_search_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RepeaterArchiveSearch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_RepeaterArchiveSearchData_"];
                 };
             };
             /** @description Validation Error */

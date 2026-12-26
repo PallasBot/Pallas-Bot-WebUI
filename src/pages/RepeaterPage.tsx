@@ -6,14 +6,15 @@ import BotAccountCombobox from "@/components/BotAccountCombobox";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import ChromeField from "@/components/ChromeField";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
-import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
+import { consoleOpenapiGet, consoleOpenapiPost, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
 import PageMasthead from "@/components/PageMasthead";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import RepeaterIngressMetrics from "@/components/RepeaterIngressMetrics";
-import RepeaterPreviewControl, { REPEATER_METRICS_QUERY_KEY, REPEATER_TRACE_QUERY_KEY, useRepeaterPreviewSetting } from "@/components/RepeaterPreviewControl";
+import RepeaterPreviewControl, { REPEATER_METRICS_QUERY_KEY, REPEATER_TRACE_QUERY_KEY, REPEATER_ARCHIVE_QUERY_KEY, useRepeaterPreviewSetting } from "@/components/RepeaterPreviewControl";
 import RepeaterOverviewDetails from "@/components/RepeaterOverviewDetails";
 import SegTabs from "@/components/SegTabs";
+import ConsolePagerBar from "@/components/ConsolePagerBar";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
@@ -21,7 +22,7 @@ import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Activity, Bot, ChevronDown, Clock, Users } from "lucide-react";
 import "@/styles/management-pages.css";
-import { formatLogDisplayTime } from "@/utils/logDisplay";
+import { formatLogDisplayTime, formatLogDisplayDateTime } from "@/utils/logDisplay";
 import "@/styles/event-timeline.css";
 import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
@@ -29,9 +30,11 @@ import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 import { shellMainScrollRoot } from "@/utils/preserveShellScroll";
 
 type MetricsRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics"]["get"];
+type ArchiveRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/search"]["post"];
 type TraceRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/trace"]["get"];
 type MetricsBase = OpenapiOkData<MetricsRequest>;
 type TriggerPreview = { text: string; remaining_ms: number; expiresAt?: number };
+type ArchiveSearch = { keyword?: string; message_id?: string; bot_id?: string; group_id?: string; offset: number; limit: number };
 type RecordRow = MetricsBase["recent"][number] & { trigger_preview?: TriggerPreview | null };
 type Metrics = Omit<MetricsBase, "recent"> & { recent: RecordRow[] };
 const tabs = [
@@ -64,6 +67,7 @@ function elapsedLabel(outcome: string) {
 
 function Timeline({ row }: { row: RecordRow }) {
   const waits = row.steps.filter(step => INTENTIONAL_WAIT.has(step.stage));
+  const slowest = row.steps.reduce<NonNullable<RecordRow["steps"]>[number] | undefined>((max, step) => !max || step.ms > max.ms ? step : max, undefined);
   const wait = waits.reduce((sum, step) => sum + step.ms, 0);
   const pct = (value: number) => Math.max(0, Math.min(100, 100 * value / (row.total_ms || 1)));
   return <section className="repeater-record-detail space-y-3" aria-label="耗时明细">
@@ -73,6 +77,7 @@ function Timeline({ row }: { row: RecordRow }) {
     </div>
     <dl className="repeater-record-detail__metrics">
       <div><dt>{elapsedLabel(row.outcome)}</dt><dd>{chartTime(row.total_ms)}</dd></div>
+      {slowest && <div><dt>最慢阶段</dt><dd>{stagesZh[slowest.stage] ?? slowest.stage} · {chartTime(slowest.ms)}</dd></div>}
       {!!waits.length && <>
         <div><dt>不含主动等待</dt><dd>{chartTime(Math.max(0, row.total_ms - wait))}</dd></div>
         <div data-wait=""><dt>主动等待</dt><dd>{chartTime(wait)}</dd></div>
@@ -81,7 +86,10 @@ function Timeline({ row }: { row: RecordRow }) {
     {row.steps.length ? <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h4 className="text-xs font-semibold">处理阶段 <span className="font-normal text-muted-foreground">{row.steps.length} 步</span></h4>
-        <p className="text-xs text-muted-foreground">横条标出各阶段的起止位置</p>
+        <p className="text-xs text-muted-foreground">从接收至处理结束</p>
+      </div>
+      <div className="repeater-record-step repeater-record-step--header text-xs text-muted-foreground" aria-hidden>
+        <span>阶段</span><span>时间分布</span><span className="text-right">耗时</span><span className="text-right">累计</span>
       </div>
       <ol className="divide-y divide-[var(--surface-divider)]">
         {row.steps.map((step, i) => <li key={i} className="repeater-record-step" data-wait={INTENTIONAL_WAIT.has(step.stage) || undefined}>
@@ -92,10 +100,8 @@ function Timeline({ row }: { row: RecordRow }) {
           <div className="repeater-record-step__track" aria-hidden>
             <i style={{ insetInlineStart: `${pct(step.end_ms - step.ms)}%`, insetInlineEnd: `${100 - pct(step.end_ms)}%` }} />
           </div>
-          <div className="repeater-record-step__time">
-            <span>{chartTime(step.ms)}</span>
-            <span className="text-xs text-muted-foreground">累计 {chartTime(step.end_ms)}</span>
-          </div>
+          <span className="repeater-record-step__duration">{chartTime(step.ms)}</span>
+          <span className="repeater-record-step__cumulative text-xs text-muted-foreground" aria-label={`累计 ${chartTime(step.end_ms)}`}>{chartTime(step.end_ms)}</span>
         </li>)}
       </ol>
     </> : <p className="text-xs text-muted-foreground">这条记录没有阶段耗时</p>}
@@ -124,7 +130,7 @@ function recordHeading(row: RecordRow, previewEnabled: boolean) {
   return { title: source || fallback, stage, reason: source && reason !== source ? reason : "" };
 }
 
-function RecentMessage({ row, previewEnabled, open, onToggle }: { row: RecordRow; previewEnabled: boolean; open: boolean; onToggle: () => void }) {
+function RecentMessage({ row, previewEnabled, open, onToggle, archived = false }: { row: RecordRow; previewEnabled: boolean; open: boolean; onToggle: () => void; archived?: boolean }) {
   const detailId = useId();
   const at = new Date(row.at * 1000);
   const heading = recordHeading(row, previewEnabled);
@@ -143,7 +149,7 @@ function RecentMessage({ row, previewEnabled, open, onToggle }: { row: RecordRow
       </span>
       <span className="repeater-record__ids">
         {heading.reason && <span className="basis-full line-clamp-1 [overflow-wrap:anywhere]">{heading.reason}</span>}
-        <time dateTime={at.toISOString()}>{formatLogDisplayTime(row.at)}</time>
+        <time dateTime={at.toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time>
         <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 ID {row.message_id}</span>
       </span>
     </button>
@@ -186,6 +192,48 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
     {(rows.length > visibleCount || (showAll && rows.length > 8)) && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
       {showAll ? "收起其余记录" : `展开其余 ${rows.length - visibleCount} 条`}
     </Button>}
+  </Card>;
+}
+
+function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSearch; onPageChange: (offset: number) => void; onClear: () => void }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const client = useQueryClient();
+  const key = [...REPEATER_ARCHIVE_QUERY_KEY, request] as const;
+  const query = useQuery({
+    queryKey: key,
+    queryFn: async ({ signal }) => {
+      const start = performance.now();
+      const data = await consoleOpenapiPost<ArchiveRequest>("/repeater-metrics/search", request, { signal });
+      const elapsed = performance.now() - start;
+      return { ...data, recent: data.recent.map(row => ({
+        ...row, trigger_preview: row.trigger_preview && row.trigger_preview.remaining_ms > elapsed
+          ? { ...row.trigger_preview, expiresAt: Date.now() + row.trigger_preview.remaining_ms - elapsed } : null,
+      })) };
+    },
+    gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const rows: RecordRow[] = query.data?.recent ?? [];
+  const nextExpiry = Math.min(...rows.map(row => row.trigger_preview?.expiresAt ?? Infinity));
+  useEffect(() => {
+    if (!Number.isFinite(nextExpiry)) return;
+    const timer = window.setTimeout(() => void client.invalidateQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY }), Math.max(0, nextExpiry - Date.now()) + 10);
+    return () => window.clearTimeout(timer);
+  }, [nextExpiry, client]);
+  return <Card className="min-w-0 space-y-3 p-4">
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">本地归档 · 近 24 小时</span></h2>
+      <Button variant="ghost" size="sm" onClick={onClear}>返回实时</Button>
+    </div>
+    <StateBlock loading={query.isLoading} error={query.error}>
+      {query.data && (query.data.archive_enabled
+        ? rows.length ? <ul className="event-timeline repeater-records" aria-label="归档记录">
+          {rows.map(row => <RecentMessage key={recentKey(row)} row={row} previewEnabled archived open={selected === recentKey(row)}
+            onToggle={() => setSelected(old => old === recentKey(row) ? null : recentKey(row))} />)}
+        </ul> : <p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>
+        : <p className="text-sm text-muted-foreground">归档尚未启用或暂不可用</p>)}
+      {query.data?.archive_enabled && <ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
+        hasNext={query.data.has_more} busy={query.isFetching} onPageChange={page => { setSelected(null); onPageChange((page - 1) * request.limit); }} />}
+    </StateBlock>
   </Card>;
 }
 
@@ -350,13 +398,18 @@ const reasons: Record<string, string> = {
   yield_fanout: "联动让出", claim_duplicate: "重复认领", reply_already_claimed: "已有其他回复",
   sent: "发送成功", expired: "已过期", partial: "部分发送", delivery_complete: "发送完成", delivery_failed: "发送失败",
   scope_changed: "互通范围已变化", no_delivery_segments: "无可发送内容",
+  "skip:ambient_no_topic": "没有合适话题", "skip:ambient_low_score": "参与分数不足",
+  "skip:ambient_miss": "本轮未抽中", "skip:ambient_cooldown": "接话冷却中",
+  "skip:ambient_off": "未开启主动接话", "skip:ambient_budget": "接话次数已达上限",
+  "skip:addressed_elsewhere": "消息指向他人", "skip:noise": "无有效对话内容",
+  "skip:back_and_forth": "群友正在交谈",
 };
 
 type TraceFields = { bot_id: string; group_id: string; message_id: string };
 
 type TraceData = OpenapiOkData<TraceRequest>;
 
-function MessagePreview({ data, outcome }: { data: NonNullable<TraceData["message_preview"]>; outcome?: string }) {
+function MessagePreview({ data, outcome, archived }: { data: NonNullable<TraceData["message_preview"]>; outcome?: string; archived?: boolean }) {
   return <section aria-label="消息正文" className="space-y-2">
     <h3 className="text-sm font-semibold">消息正文</h3>
     <dl className="grid gap-2 min-[768px]:grid-cols-2">
@@ -376,7 +429,7 @@ function MessagePreview({ data, outcome }: { data: NonNullable<TraceData["messag
         </dd>
       </div>
     </dl>
-    <p className="text-xs text-muted-foreground">仅保留 2 分钟，长文本会截断，不展示媒体内容</p>
+    <p className="text-xs text-muted-foreground">{archived ? "本地归档最多 24 小时" : "实时正文仅保留 2 分钟"}，长文本会截断，不展示媒体内容</p>
   </section>;
 }
 
@@ -423,20 +476,20 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
   const timeline = row ?? query.data?.timeline;
   const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
   return <div className="min-w-0 space-y-3 text-sm">
-    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} /> : includeContent && timeline && !query.isPlaceholderData && query.data?.preview_enabled === true &&
+    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} archived={query.data?.archived} /> : includeContent && timeline && !query.isPlaceholderData && query.data?.preview_enabled === true &&
       <p className="text-xs text-muted-foreground">这条记录没有可展示的正文，可能已过期或未通过消息审查</p>}
     {timeline && <Timeline row={timeline} />}
     {query.isLoading && <ConsoleBlockSkeleton lines={timeline ? 1 : 3} label={timeline ? "补充环节结果" : "查询处理记录"} />}
     {query.error && <p role="alert">处理记录查询失败，可重试或检查 Bot 是否在线</p>}
     {query.isSuccess && !timeline && !Object.keys(stages).length && <p role="status">未找到记录，检查 Bot、群聊和消息 ID，或换一条近期消息</p>}
     {!!Object.keys(stages).length && (
-      <section aria-label="各环节结果" className="space-y-2 border-t border-[var(--surface-divider)] py-3">
+      <section aria-label="各环节结果" className="space-y-2 border-t border-[var(--surface-divider)] pt-2">
         <h3 className="text-xs font-medium text-muted-foreground">各环节结果</h3>
-        <dl className="grid min-w-0 grid-cols-2 gap-2 min-[768px]:grid-cols-3">
+        <dl className="flex min-w-0 flex-wrap gap-x-4 gap-y-2">
           {Object.entries(stages).map(([key, value]) => (
-            <div key={key} className="min-w-0 rounded-pallas-md bg-muted/45 px-2.5 py-2 text-xs [overflow-wrap:anywhere]">
+            <div key={key} className="flex min-w-0 items-baseline gap-2 text-xs [overflow-wrap:anywhere]">
               <dt className="text-muted-foreground">{stageNames[key] ?? key}</dt>
-              <dd className="mt-1 font-medium">{reasons[value] ?? value}</dd>
+              <dd className="font-medium">{reasons[value] ?? value}</dd>
             </div>
           ))}
         </dl>
@@ -531,10 +584,12 @@ export default function RepeaterPage() {
   const searchId = useId();
   const [selection, setSelection] = useState<TraceSelection | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [archiveSearch, setArchiveSearch] = useState<ArchiveSearch | null>(null);
   useEffect(() => {
     shellMainScrollRoot().scrollTop = 0;
   }, [active]);
-  const { enabled: previewEnabled } = useRepeaterPreviewSetting();
+  const { enabled: previewEnabled, archiveEnabled } = useRepeaterPreviewSetting();
+  useEffect(() => { if (!archiveEnabled) setArchiveSearch(null); }, [archiveEnabled]);
   const includeContent = previewEnabled === true;
   const metricsKey = [...REPEATER_METRICS_QUERY_KEY, includeContent] as const;
   const query = useQuery({
@@ -576,21 +631,34 @@ export default function RepeaterPage() {
   const scoped = Boolean(botId || groupId);
   const visibleRecent = scoped ? recent.filter(row =>
     (!botId || String(row.bot_id) === botId) && (!groupId || String(row.group_id) === groupId)) : recent;
-  const canSearch = /^-?[1-9]\d*$/.test(messageId) && ((botId && groupId) || query.isSuccess);
+  const trimmedSearch = messageId.trim();
+  const isMessageId = /^-?[1-9]\d*$/.test(trimmedSearch);
+  const canSearch = archiveEnabled || (isMessageId && ((botId && groupId) || query.isSuccess));
   function changeScope(value: typeof scope) {
     setScope(value);
     setSelection(null);
+    setArchiveSearch(null);
     shellMainScrollRoot().scrollTop = 0;
   }
   function search() {
     if (!canSearch) return;
+    if (archiveEnabled && !(isMessageId && botId && groupId)) {
+      setSelection(null);
+      setArchiveSearch({
+        ...(isMessageId ? { message_id: trimmedSearch } : { keyword: trimmedSearch }),
+        ...(botId ? { bot_id: botId } : {}), ...(groupId ? { group_id: groupId } : {}),
+        offset: 0, limit: 24,
+      });
+      return;
+    }
+    setArchiveSearch(null);
     const matches = botId && groupId
-      ? [{ bot_id: botId, group_id: groupId, message_id: messageId }]
-      : [...new Map(visibleRecent.filter(row => String(row.message_id) === messageId).map(row => {
+      ? [{ bot_id: botId, group_id: groupId, message_id: trimmedSearch }]
+      : [...new Map(visibleRecent.filter(row => String(row.message_id) === trimmedSearch).map(row => {
         const fields = fieldsFor(row);
         return [`${fields.bot_id}:${fields.group_id}`, fields] as const;
       })).values()];
-    setSelection({ messageId, matches, selected: matches.length === 1 ? matches[0] : null });
+    setSelection({ messageId: trimmedSearch, matches, selected: matches.length === 1 ? matches[0] : null });
     setAttempt(n => n + 1);
   }
   return (
@@ -605,28 +673,31 @@ export default function RepeaterPage() {
         <div className="page-viewport__body">
           <TabsContent value="overview" className="space-y-3">
             <Card className="repeater-tools">
-              <form className="repeater-tools__search" role="search" aria-label="按消息 ID 查询"
+              <form className="repeater-tools__search" role="search" aria-label={archiveEnabled ? "搜索本地归档" : "按消息 ID 查询"}
                 onSubmit={event => { event.preventDefault(); search(); }}>
-                <SearchInput className="min-w-0 flex-1" aria-label="消息 ID" aria-describedby={searchId}
-                  placeholder="输入消息 ID" maxLength={20} required pattern="-?[1-9][0-9]*"
-                  value={messageId} onValueChange={value => { setMessageId(value.trim()); setSelection(null); }} />
+                <SearchInput className="min-w-0 flex-1" aria-label={archiveEnabled ? "消息 ID 或关键词" : "消息 ID"} aria-describedby={searchId}
+                  placeholder={archiveEnabled ? "消息 ID 或关键词" : "输入消息 ID"} maxLength={archiveEnabled ? 128 : 20} required={!archiveEnabled} pattern={archiveEnabled ? undefined : "-?[1-9][0-9]*"}
+                  value={messageId} onValueChange={value => { setMessageId(value); setSelection(null); setArchiveSearch(null); }} />
                 <Button type="submit" disabled={!canSearch}>查询</Button>
               </form>
               <div className="repeater-tools__actions">
                 <RepeaterPreviewControl />
                 <RefreshIconButton showLabel busy={query.isFetching || Boolean(ingressFetching)} onClick={() => Promise.all([
                   query.refetch(), queryClient.refetchQueries({ queryKey: INGRESS_DISPATCH_QUERY_KEY, type: "active" }),
+                  queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" }),
                 ])} />
               </div>
               <p id={searchId} className="text-xs text-muted-foreground">
-                从<Link className="underline" to="/logs">运行日志</Link>复制消息 ID，保留负号。汇总仅查最近复读；指定 Bot 和群聊可直接查询。
+                {archiveEnabled ? "近 24 小时 · 最多 5 万条或 128 MiB · 留空可浏览归档，纯数字按消息 ID 查询" : <>开启本地归档可按关键词查询。未开启时仅支持<Link className="underline" to="/logs">消息 ID</Link>查询（保留负号）。</>}
               </p>
             </Card>
             {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }}
               onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
-            <StateBlock loading={query.isLoading} error={query.error}>
+            {archiveEnabled && archiveSearch ? <ArchiveResults request={archiveSearch}
+              onPageChange={offset => setArchiveSearch(previous => previous ? { ...previous, offset } : null)}
+              onClear={() => { setArchiveSearch(null); setMessageId(""); }} /> : <StateBlock loading={query.isLoading} error={query.error}>
               {query.data && <Overview key={`${botId}:${groupId}`} data={query.data} recent={visibleRecent} scoped={scoped} previewEnabled={includeContent} />}
-            </StateBlock>
+            </StateBlock>}
             {!query.data && query.isError && <RepeaterIngressMetrics />}
           </TabsContent>
           <TabsContent value="config" className="repeater-config">

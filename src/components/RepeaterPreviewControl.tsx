@@ -7,9 +7,12 @@ import { pushConsoleToast } from "@/utils/consoleToast";
 import { fieldModel } from "@/utils/pluginConfigFieldModel";
 
 const fieldName = "diagnostic_message_preview";
+const archiveFieldName = "diagnostic_message_archive";
 const configKey = ["plugin-config", "repeater"] as const;
 export const REPEATER_TRACE_QUERY_KEY = ["repeater-trace"] as const;
 export const REPEATER_METRICS_QUERY_KEY = ["repeater-metrics"] as const;
+export const REPEATER_ARCHIVE_QUERY_KEY = ["repeater-archive"] as const;
+const archiveMutationKey = ["repeater-archive-setting"] as const;
 const previewMutationKey = ["repeater-preview-setting"] as const;
 
 export function useRepeaterPreviewSetting() {
@@ -20,14 +23,17 @@ export function useRepeaterPreviewSetting() {
   });
   const field = config.data?.fields.find(item => item.name === fieldName && item.kind === "bool" && !item.readonly);
   const disabling = useIsMutating({ mutationKey: previewMutationKey, predicate: mutation => mutation.state.variables === false }) > 0;
-  const enabled = disabling || config.isError ? false : field ? fieldModel(field) === "true" : undefined;
-  return { config, field, enabled };
+  const archiveField = config.data?.fields.find(item => item.name === archiveFieldName && item.kind === "bool" && !item.readonly);
+  const archiveDisabling = useIsMutating({ mutationKey: archiveMutationKey, predicate: mutation => mutation.state.variables === false }) > 0;
+  const archiveEnabled = Boolean(archiveField && !config.isError && !archiveDisabling && fieldModel(archiveField) === "true");
+  const enabled = archiveEnabled || (disabling || config.isError ? false : field ? fieldModel(field) === "true" : undefined);
+  return { config, field, enabled, archiveField, archiveEnabled };
 }
 
 export default function RepeaterPreviewControl() {
   const id = useId();
   const client = useQueryClient();
-  const { config, field } = useRepeaterPreviewSetting();
+  const { config, field, archiveField, archiveEnabled } = useRepeaterPreviewSetting();
   async function clearPreviews() {
     await client.cancelQueries({ queryKey: REPEATER_TRACE_QUERY_KEY });
     await client.cancelQueries({ queryKey: REPEATER_METRICS_QUERY_KEY });
@@ -64,20 +70,53 @@ export default function RepeaterPreviewControl() {
       ]);
     },
   });
+  const archiveSave = useMutation({
+    mutationKey: archiveMutationKey,
+    mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [archiveFieldName]: enabled }),
+    onMutate: async enabled => {
+      if (!enabled) {
+        await client.cancelQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY });
+        client.removeQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY });
+        await clearPreviews();
+      }
+    },
+    onSuccess: async response => {
+      await client.cancelQueries({ queryKey: configKey });
+      client.setQueryData(configKey, response);
+      await client.invalidateQueries({ queryKey: ["plugin-config-raw", "repeater"] });
+      const feedback = configApplicationMessage(response, "归档设置已保存");
+      pushConsoleToast(feedback.message, feedback.failed ? "err" : "ok");
+    },
+    onError: async () => { await client.invalidateQueries({ queryKey: configKey }); },
+    onSettled: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: REPEATER_METRICS_QUERY_KEY }),
+        client.invalidateQueries({ queryKey: REPEATER_TRACE_QUERY_KEY }),
+      ]);
+    },
+  });
   const status = save.data && configApplicationMessage(save.data, "正文设置已保存");
   if (!field) return null;
 
   return (
     <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-      <label htmlFor={id} className="font-medium">显示消息正文</label>
+      <label htmlFor={id} className="font-medium">{archiveField ? "实时正文" : "显示消息正文"}</label>
       <Switch
         id={id}
         aria-describedby={`${id}-hint`}
-        checked={fieldModel(field) === "true"}
-        disabled={config.isError || save.isPending}
+        checked={archiveEnabled || fieldModel(field) === "true"}
+        disabled={config.isError || save.isPending || archiveSave.isPending || archiveEnabled}
         onCheckedChange={enabled => save.mutate(enabled)}
       />
       <span id={`${id}-hint`} className="sr-only">开启后新记录展示触发消息和投递正文，保留 2 分钟</span>
+      {archiveField && <>
+        <label htmlFor={`${id}-archive`} className="font-medium">本地归档</label>
+        <Switch id={`${id}-archive`} checked={archiveEnabled}
+          aria-describedby={`${id}-archive-hint`} disabled={config.isError || save.isPending || archiveSave.isPending}
+          onCheckedChange={enabled => archiveSave.mutate(enabled)} />
+        <span id={`${id}-archive-hint`} className="sr-only">保留开启后的新记录，最多 24 小时、5 万条或 128 MiB 内容；关闭清除归档</span>
+      </>}
+      {archiveSave.isError && <span role="alert" className="text-destructive">未能确认归档设置，请重试</span>}
       {save.isError || config.isError
         ? <span role="alert" className="text-destructive">{save.isError ? "未能确认保存结果，请重试" : "无法读取正文设置"}</span>
         : status?.persistent && <span role={status.failed ? "alert" : "status"} className="text-muted-foreground">{status.message}</span>}

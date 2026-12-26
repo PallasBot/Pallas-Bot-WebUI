@@ -7,6 +7,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import RepeaterPage from "./RepeaterPage";
 
 const get = vi.hoisted(() => vi.fn());
+const post = vi.hoisted(() => vi.fn());
 const instances = vi.hoisted(() => vi.fn());
 const fetchConfig = vi.hoisted(() => vi.fn());
 const saveConfig = vi.hoisted(() => vi.fn());
@@ -17,7 +18,7 @@ vi.mock("@/api/fullConsole", () => ({
   fetchGroupList: async () => ({ groups: [{ group_id: 222, group_name: "测试群" }] }),
 }));
 vi.mock("@/hooks/useBotFavorites", () => ({ useBotFavorites: () => ({ favorites: new Set() }) }));
-vi.mock("@/api/consoleOpenapiClient", () => ({ consoleOpenapiGet: get }));
+vi.mock("@/api/consoleOpenapiClient", () => ({ consoleOpenapiGet: get, consoleOpenapiPost: post }));
 vi.mock("@/components/PluginConfigWorkspace", () => ({
   default: ({ pluginName }: { pluginName: string }) => <div>{pluginName} 表单</div>,
 }));
@@ -39,17 +40,17 @@ function openPage(tab = "overview") {
 afterEach(() => {
   cleanup();
   get.mockReset();
+  post.mockReset();
   fetchConfig.mockReset().mockResolvedValue({ fields: [] });
   saveConfig.mockReset();
 });
 
 it("按群消息计算入队比例，缺失值不当零", async () => {
-  get.mockResolvedValueOnce({ group_messages: 80, day_key: "2026-12-20", counters: { learn_enqueued: 42 }, timings: {}, lanes: {},
+  get.mockImplementation(async path => path === "/repeater-metrics" ? { group_messages: 80, day_key: "2026-12-20", counters: { learn_enqueued: 42 }, timings: {}, lanes: {},
     latency: { total: { count: 1, p50: 123, p95: 123, p99: 123 } },
     recent: [{ group_id: 222, bot_id: 111, message_id: -33, at: 100, total_ms: 123, outcome: "sent",
       steps: [{ stage: "typing", ms: 100, end_ms: 123 }] }],
-  });
-  get.mockResolvedValue({ stages: { learn: "enqueued" } });
+  } : { stages: { learn: "enqueued" } });
   openPage();
   expect(await screen.findByText("52.5%")).toBeTruthy();
   expect(screen.queryByText("0%")).toBeNull();
@@ -58,7 +59,7 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
   await userEvent.click(screen.getByText(/消息 ID -33/));
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "111", group_id: "222", message_id: "-33", include_content: true } }));
-  expect(within(screen.getByRole("region", { name: "耗时明细" })).getByText(/模拟打字/)).toBeTruthy();
+  expect(within(screen.getByRole("region", { name: "耗时明细" })).getByText("模拟打字")).toBeTruthy();
   const filter = screen.getByRole("combobox", { name: "筛选复读结果" });
   await userEvent.click(filter);
   await userEvent.click(await screen.findByRole("option", { name: "未命中" }));
@@ -157,7 +158,7 @@ it("首屏精简记录，键盘只展开一条，并按累计耗时绘制阶段"
   const detail = within(list).getByRole("region", { name: "耗时明细" });
   expect(within(detail).getByText("500 ms")).toBeTruthy();
   expect(within(detail).getByText("700 ms")).toBeTruthy();
-  expect(within(detail).getByText("累计 600 ms")).toBeTruthy();
+  expect([...detail.querySelectorAll(".repeater-record-step__cumulative")].some(el => el.textContent === "600 ms")).toBe(true);
   const bar = within(detail).getByText("联动错峰").closest("li")?.querySelector("i");
   expect(parseFloat(bar?.style.insetInlineStart ?? "")).toBeCloseTo(41.67);
   expect(bar?.style.insetInlineEnd).toBe("50%");
@@ -329,4 +330,32 @@ it("仅在明确开启时请求有时限的触发标题，过期或关闭后退�
   await waitFor(() => expect(screen.queryByText("关闭即隐藏")).toBeNull());
   expect(await screen.findAllByText("无候选")).toHaveLength(2);
   expect(get).toHaveBeenCalledWith("/repeater-metrics", expect.objectContaining({ params: { include_content: false } }));
+});
+
+
+it("本地归档可按关键词和消息 ID 跨页查询，关闭立即移除正文", async () => {
+  const archiveConfig = (enabled: boolean) => ({
+    ...config(false), fields: [...config(false).fields, { name: "diagnostic_message_archive", kind: "bool", current: enabled }],
+  });
+  fetchConfig.mockResolvedValue(archiveConfig(true));
+  saveConfig.mockResolvedValue(archiveConfig(false));
+  get.mockResolvedValue({ counters: {}, timings: {}, lanes: {}, recent: [] });
+  post.mockResolvedValue({ archive_enabled: true, has_more: true, recent: [{
+    bot_id: 111, group_id: 222, message_id: -33, at: 100, total_ms: 25, outcome: "miss", steps: [],
+    trigger_preview: { text: "归档关键词正文", remaining_ms: 60000 },
+  }] });
+  openPage();
+  const input = await screen.findByRole("searchbox", { name: "消息 ID 或关键词" });
+  fireEvent.change(input, { target: { value: "关键词" } });
+  fireEvent.click(screen.getByRole("button", { name: "查询" }));
+  expect(await screen.findByText("归档关键词正文")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: /最近复读.*本地归档/ })).toBeTruthy();
+  expect(post).toHaveBeenCalledWith("/repeater-metrics/search", { keyword: "关键词", offset: 0, limit: 24 }, expect.anything());
+  fireEvent.change(input, { target: { value: "-33" } });
+  fireEvent.click(screen.getByRole("button", { name: "查询" }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith("/repeater-metrics/search", { message_id: "-33", offset: 0, limit: 24 }, expect.anything()));
+  await screen.findByText("归档关键词正文");
+  await userEvent.click(screen.getByRole("checkbox", { name: "本地归档" }));
+  await waitFor(() => expect(screen.queryByText("归档关键词正文")).toBeNull());
+  expect(saveConfig).toHaveBeenCalledWith("repeater", { diagnostic_message_archive: false });
 });

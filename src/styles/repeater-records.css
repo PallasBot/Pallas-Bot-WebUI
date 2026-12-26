@@ -84,8 +84,8 @@
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 7rem), 1fr));
   gap: .35rem .75rem;
   border-radius: var(--radius-sm, 5px);
-  background: color-mix(in srgb, var(--text) 4%, transparent);
-  padding: .55rem .7rem;
+  border: 1px solid var(--surface-divider);
+  padding: .35rem .6rem;
 }
 
 .repeater-record-detail__metrics dt {
@@ -94,17 +94,17 @@
 }
 
 .repeater-record-detail__metrics dd {
-  margin: .15rem 0 0;
+  margin: .05rem 0 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
 .repeater-record-step {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) minmax(4rem, 1.5fr) minmax(9rem, auto);
+  grid-template-columns: minmax(9rem, 1fr) minmax(4rem, 1.5fr) 6.25rem 6.25rem;
   align-items: center;
   gap: .35rem .85rem;
-  padding-block: .45rem;
+  padding-block: .28rem;
 }
 
 .repeater-record-step__reason {
@@ -132,20 +132,19 @@
   background: var(--chart-4, var(--accent));
 }
 
-.repeater-record-step__time {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: .15rem .5rem;
+.repeater-record-step__duration,
+.repeater-record-step__cumulative {
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
 
 @media (width < 768px) {
   .repeater-record-step {
-    grid-template-columns: minmax(0, 1fr) minmax(0, .82fr);
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: .25rem .5rem;
   }
+  .repeater-record-step--header { display: none; }
+  .repeater-record-step__cumulative::before { content: "累计 "; }
 
   .repeater-record-step__track {
     grid-row: 2;
@@ -191,6 +190,7 @@
 }
 
 .repeater-tools__actions {
+  flex-wrap: wrap;
   justify-content: space-between;
 }
 
@@ -232,9 +232,43 @@
     flex: 0 1 8rem;
   }
 
-  .repeater-scope__field .repeater-scope__trigger {
+  .page-masthead.repeater-masthead .repeater-scope__field button.repeater-scope__trigger {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    flex: 1 1 0;
     padding-inline: .4rem;
     gap: .25rem;
+  }
+
+  .repeater-record__elapsed {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+  }
+
+  .repeater-record__elapsed > :first-child {
+    flex-basis: auto;
+    text-align: start;
+  }
+
+  .repeater-record__ids {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+@media (max-width: 360px) {
+  .repeater-masthead {
+    flex-wrap: wrap;
+  }
+
+  .repeater-masthead > .page-masthead__actions {
+    flex: 1 1 100%;
+    justify-content: stretch;
+  }
+
+  .repeater-scope__field {
+    flex: 1 1 0;
   }
 }
