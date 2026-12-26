@@ -9,26 +9,28 @@ import { Combobox } from "@/components/ui/combobox";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
-type Change = { field: string; label: string; hidden?: boolean; before?: string | null; after?: string | null; groups?: string[] };
-type Batch = { id: string; at: number; actor: string; changes: Change[] };
 type Request = ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/history"]["get"];
 type Target = { id: string; field?: string; group?: string };
 
-export default function ConfigHistory({ plugin, blocked, revision }: { plugin: string; blocked: boolean; revision: number }) {
+export default function ConfigHistory({ plugin, blocked, revision, version }: {
+  plugin: string; blocked: boolean; revision: number; version?: string | null;
+}) {
   const [open, setOpen] = useState(false);
   const [group, setGroup] = useState("");
-  const [confirm, setConfirm] = useState<Target>();
+  const [confirm, setConfirm] = useState<Target & { version?: string | null }>();
   const client = useQueryClient();
   const history = useQuery({
     queryKey: ["config-history", plugin, revision], enabled: open, retry: false, gcTime: 0,
     queryFn: async ({ signal }) => {
       const rows = await consoleOpenapiGet<Request>(`/plugins/${encodeURIComponent(plugin)}/config/history`, { signal });
       if (!Array.isArray(rows)) throw new Error("配置历史响应异常");
-      return rows as Batch[];
+      return rows;
     },
   });
   const restore = useMutation({
-    mutationFn: (target: Target) => putPluginConfig(plugin, { __rollback__: target }),
+    mutationFn: (target: Target) => confirm?.version
+      ? putPluginConfig(plugin, { __rollback__: target }, confirm.version)
+      : putPluginConfig(plugin, { __rollback__: target }),
     onSuccess: response => {
       const result = configApplicationMessage(response, "配置已恢复");
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
@@ -49,7 +51,7 @@ export default function ConfigHistory({ plugin, blocked, revision }: { plugin: s
   function action(target: Target, label: string) {
     const disabled = blocked || restore.isPending || history.isFetching || history.isError;
     if (target.id !== confirm?.id || target.field !== confirm.field || target.group !== confirm.group) {
-      return <Button size="sm" variant="outline" disabled={disabled} onClick={() => setConfirm(target)}>{label}</Button>;
+      return <Button size="sm" variant="outline" disabled={disabled} onClick={() => setConfirm({ ...target, version })}>{label}</Button>;
     }
     return <div className="flex flex-wrap items-center gap-2">
       <span>将立即写入{target.group ? `群 ${group}` : target.field ? "此项" : "整批"}的旧覆盖，继承项将读取当前下层配置</span>

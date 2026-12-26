@@ -2,19 +2,14 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import type { PluginConfigField } from "@/api/console";
-import { consoleOpenapiGet, type ConsoleOpenapiPaths } from "@/api/consoleOpenapiClient";
+import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { frequencyPresets } from "./config/SettingsDirectory";
 import { VALUE_SOURCE_LABELS } from "./config/PluginConfigFieldShell";
 
-type Report = {
-  messages: number; branches: number; answers: number; repeat: number; cross: number; unclassified: number;
-  proactive: number; learned: number; archived: number; lookups: number; hits: number; reasons: Record<string, number>;
-  replay: number[]; sample_count: number; retained: number[]; duplicates: number[]; references: number[]; selected_count: number;
-  offline?: { messages: number; hits: number; repeats: number; replay: number[]; limited: boolean };
-};
 type Request = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/group"]["get"];
+type Report = OpenapiOkData<Request>;
 const labels: Record<string, string> = {
   answer_disabled: "接话关闭", db_miss: "语料未命中", reject_count: "候选次数不足", reject_scope: "超出共享范围",
   reject_sources: "来源群不足", reject_recent: "近期已回复", reject_echo: "与原句相同", reject_samples: "无可用样本",
@@ -72,7 +67,7 @@ export default function GroupDiagnostics({ group, fields }: { group: string; fie
     queryFn: async ({ signal }) => {
       const report = await consoleOpenapiGet<Request>("/repeater-metrics/group", { params: { group_id: group, replay }, signal });
       if (!report?.reasons || typeof report.messages !== "number") throw new Error("群诊断响应异常");
-      return report as Report;
+      return report;
     },
     retry: false, gcTime: 0,
   });
