@@ -66,9 +66,6 @@
 - 复读正文开关切换后自动更新最近记录与已展开详情，无需手动刷新。
 - 报错日志按完整保留记录搜索，支持清除搜索、返回来源任务，明确删除全部报错操作。
 - 修复画画失败原因显示过于笼统的问题。
-- 修复管理列表缩小每页条数后筛选、删除时分页栏提前消失的问题。
-- 修复关闭动效时趋势图不可见、数据更新重复播放的问题，收敛控件过渡范围。
-- 升级 axios 至 1.21.0，修复 [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc) 高危漏洞。
 
 ### Changed
 
@@ -85,8 +82,39 @@
 - 更新页版本信息统一居中，窄屏保留完整版本号查看入口。
 - 全站搜索采用统一清除控件，移动端底栏新增复读与任务入口并集中其他导航。
 - 明确模型请求账本不含图片生成的统计口径。
+
+## [1.1.2] - 2026-12-23
+
+最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
+
+### Fixed
+
+- 修复管理列表缩小每页条数后筛选、删除时分页栏提前消失的问题。
+- 修复关闭动效时趋势图不可见、数据更新重复播放的问题，收敛控件过渡范围。
+- 升级 axios 至 1.21.0，修复 [GHSA-6746-99mh-37fc](https://github.com/advisories/GHSA-6746-99mh-37fc) 高危漏洞。
+
+### Changed
+
 - 统一功能卡片标题、图标间距与工具栏控件密度，优化偏好页自适应和部分加载状态。
 - 补充项目级 UI Skill、设计规范与实际浏览器布局验收，沿用现有主题与交互。
+
+### 提交明细
+
+### Fixed
+
+* fix(deps): 升级 axios 修复高危漏洞 ([7ef6fc17](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/7ef6fc17d520806795decfc6bbe663918662465d))
+* fix(ui): 修复趋势图动效与控件过渡 ([f273e589](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/f273e5890ca0e8b7a39a99cdc95c795f366c4e81))
+* fix(ui): 修复管理列表分页栏显隐 ([2996a69b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2996a69baeda68877c72ebec755a644f8b814f9c))
+
+### Changed
+
+* docs(release): 补充 v1.1.2 发布说明 ([c40fae54](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c40fae54aefb0e6ebad285964a44753826bb389d))
+* refactor(ui): 统一控件密度与页面样式 ([e945be24](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e945be243c01848fa6043155671b491419983d73))
+* test(ui): 完善动效规范与浏览器验收 ([ed63216e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ed63216e4cda6d5d7081a32bda73e61eef6e6c42))
+* test(ui): 落地设计规范与布局验收 ([596e412b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/596e412b68de2854d413e4af517dbe9d399ac1c6))
+
+**完整变更**: [`v1.1.1...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.1...HEAD)
+
 
 ## [1.1.1] - 2026-12-21
 
@@ -111,7 +139,6 @@
 * test(dashboard): 同步 Docker 已安装版本标签 ([74528ea2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/74528ea259531141679383e14617e8c959d051d1))
 
 **完整变更**: [`v1.1.0...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.0...HEAD)
-
 
 ## [1.1.0] - 2026-12-21
 
