@@ -20,13 +20,16 @@ import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, Bot, Clock, Users } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users } from "lucide-react";
 import "@/styles/management-pages.css";
 import { formatLogDisplayTime, formatLogDisplayDateTime } from "@/utils/logDisplay";
 import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 import { taskListStyles } from "@/pages/ai/taskListStyles";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
+import { copyTextToClipboard } from "@/utils/clipboard";
 import { Badge } from "@/components/ui/badge";
 import { shellMainScrollRoot, scrollShellMainToElement, readShellMainScrollTop, writeShellMainScrollTop } from "@/utils/preserveShellScroll";
 
@@ -136,30 +139,36 @@ const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.messa
 function RecordHeading({ row, previewEnabled }: { row: RecordRow; previewEnabled: boolean }) {
   const heading = recordHeading(row, previewEnabled);
   return <>
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{heading.title}</span>
+    <TaskRecordHeading>
+      <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{heading.title}</span>
       {heading.stage && <Badge variant="secondary" size="compact">{heading.stage}</Badge>}
       <Badge variant={outcomeVariant(row.outcome)} size="compact">
         {outcomes[row.outcome] ?? "发送失败"}
       </Badge>
-    </div>
+    </TaskRecordHeading>
     {heading.reason && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{heading.reason}</p>}
   </>;
 }
 
 function RecordMetadata({ row, archived }: { row: RecordRow; archived: boolean }) {
-  return <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
+  return <TaskRecordMeta>
     <time dateTime={new Date(row.at * 1000).toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time>
-    <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><span>消息 ID {row.message_id}</span>
+    <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><TaskRecordId id={row.message_id} label="消息 ID" />
     <span>{elapsedLabel(row.outcome)} {chartTime(row.total_ms)}</span>
-  </div>;
+  </TaskRecordMeta>;
 }
 
 /** Same list/detail workspace as media tasks and chat turns. Retain only the selected identity, never a snapshot of message text. */
-function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }: {
-  rows: RecordRow[]; previewEnabled: boolean; archived?: boolean; footer?: ReactNode; empty?: ReactNode;
+function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, header }: {
+  rows: RecordRow[]; previewEnabled: boolean; archived?: boolean; footer?: ReactNode; empty?: ReactNode; header?: ReactNode;
 }) {
   const [selected, setSelected] = useState<{ key: string; fields: TraceFields } | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  function copyButton(row: RecordRow) {
+    const key = recentKey(row);
+    return <Button variant="ghost" size="sm" className="px-2 text-xs" icon={Copy}
+      onClick={async () => { if (await copyTextToClipboard(String(row.message_id))) setCopied(key); }}>{copied === key ? "已复制" : "复制 ID"}</Button>;
+  }
   const returnButton = useRef<HTMLButtonElement>(null);
   const detailButtons = useRef(new Map<string, HTMLButtonElement>());
   const origin = useRef<{ key: string; scrollTop: number } | null>(null);
@@ -195,7 +204,9 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }
     }
   }, [selected]);
 
-  return <div className={taskListStyles.content}>
+  return <>
+    {!selected && header}
+    <div className={taskListStyles.content}>
     {selected ? <div className={taskListStyles.detailWorkspace}>
       {rows.length > 0 && <nav className={taskListStyles.navigation} aria-label="切换复读记录">
         {rows.map(row => {
@@ -207,20 +218,21 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }
             <span className="line-clamp-2 font-medium [overflow-wrap:anywhere]">{recordHeading(row, previewEnabled).title}</span>
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
               <span>{outcomes[row.outcome] ?? "发送失败"}</span>
-              <span>消息 ID {row.message_id}</span>
+              <TaskRecordId id={row.message_id} label="消息 ID" />
             </span>
           </button>;
         })}
       </nav>}
       <div className={taskListStyles.detail} role="region" aria-label="复读详情">
         <div className={taskListStyles.detailHeader}>
-          <h3 className="text-sm font-medium">复读详情</h3>
-          <Button ref={returnButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
+          <h3 className="flex items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={ListTree} />复读详情</h3>
+          <Button ref={returnButton} size="sm" variant="outline" icon={ArrowLeft} onClick={returnToList}>返回列表</Button>
         </div>
         <div className="space-y-4 p-3 sm:p-4">
           {selectedRow ? <div>
             <RecordHeading row={selectedRow} previewEnabled={previewEnabled} />
             <RecordMetadata row={selectedRow} archived={archived} />
+            <div className="flex justify-end">{copyButton(selectedRow)}</div>
           </div> : <div className="text-xs text-muted-foreground">Bot {selected.fields.bot_id} · 群 {selected.fields.group_id} · 消息 ID {selected.fields.message_id}</div>}
           <MessageDetails key={selected.key} row={selectedRow} fields={selected.fields} />
         </div>
@@ -229,23 +241,21 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }
       {rows.length ? <ul className={`${taskListStyles.list} ${taskListStyles.plainListBody}`} aria-label={archived ? "归档记录" : "最近复读记录"}>
         {rows.map(row => {
           const key = recentKey(row);
-          return <li key={key} className={taskListStyles.adaptiveRow}>
-            <div className={taskListStyles.rowSummary}>
-              <RecordHeading row={row} previewEnabled={previewEnabled} />
-              <RecordMetadata row={row} archived={archived} />
-            </div>
-            <div className={`ml-auto ${taskListStyles.actions}`}>
+          return <TaskRecordRow key={key} onOpen={() => openRow(row)} actions={<>
               <Button ref={node => { if (node) detailButtons.current.set(key, node); else detailButtons.current.delete(key); }}
                 variant="ghost" size="sm" className="px-2 text-xs"
                 aria-label={`查看详情：消息 ID ${row.message_id} · Bot ${row.bot_id} · 群 ${row.group_id}`}
                 onClick={() => openRow(row)}>详情</Button>
-            </div>
-          </li>;
+            {copyButton(row)}
+            </>}>
+              <RecordHeading row={row} previewEnabled={previewEnabled} />
+              <RecordMetadata row={row} archived={archived} />
+          </TaskRecordRow>;
         })}
       </ul> : empty}
       {footer}
     </>}
-  </div>;
+  </div></>;
 }
 
 function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnabled: boolean }) {
@@ -254,18 +264,17 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
   const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
   const visibleCount = 8;
   return <Card className="min-w-0">
-    <div className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 p-3 sm:px-5 ${taskListStyles.header}`}>
-      <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">{rows.length} 条</span></h2>
+    <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
+      header={<TaskBrowserHeader icon={Activity} title="最近复读" hint={rows.length + " 条"} action={
       <Select value={filter} onValueChange={value => { setFilter(value); setShowAll(false); }}>
         <SelectTrigger aria-label="筛选复读结果" className="w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
         <SelectContent>
           {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
-      </Select>
-      <p className="basis-full text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条{previewEnabled && " · 正文仅记录开启后的新消息"}</p>
-    </div>
-    <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
+      </Select>}>
+      <p className="text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条{previewEnabled && " · 正文仅记录开启后的新消息"}</p>
+      </TaskBrowserHeader>}
       empty={<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
       </div>}
@@ -299,13 +308,13 @@ function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSe
     return () => window.clearTimeout(timer);
   }, [nextExpiry, client]);
   return <Card className="min-w-0">
-    <div className={`flex flex-wrap items-center justify-between gap-2 p-3 sm:px-5 ${taskListStyles.header}`}>
-      <h2 className="flex flex-wrap items-center gap-x-2 gap-y-1 text-base font-semibold"><Activity className="size-4 shrink-0" aria-hidden />最近复读 <span className="text-xs font-normal text-muted-foreground">本地归档 · 近 24 小时</span></h2>
-      <Button variant="ghost" size="sm" onClick={onClear}>返回实时</Button>
-    </div>
+    {(!query.data?.archive_enabled) && <TaskBrowserHeader icon={Activity} title="最近复读" hint="本地归档 · 近 24 小时"
+      action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />}
     <StateBlock loading={query.isLoading} error={query.error}>
       {query.data && (query.data.archive_enabled
         ? <RecordBrowser key={JSON.stringify(request)} rows={rows} previewEnabled archived
+          header={<TaskBrowserHeader icon={Activity} title="最近复读" hint="本地归档 · 近 24 小时"
+            action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />}
           empty={<p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>}
           footer={<ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
             hasNext={query.data.has_more} busy={query.isFetching} onPageChange={page => onPageChange((page - 1) * request.limit)} />} />

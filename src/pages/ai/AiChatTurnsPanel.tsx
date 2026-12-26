@@ -13,9 +13,10 @@ import { isTaskBodyVisible, useTaskBodySetting } from "@/api/taskBodyApi";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 import { taskListStyles } from "./taskListStyles";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import SearchInput from "@/components/SearchInput";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import "@/styles/event-timeline.css";
@@ -98,7 +99,7 @@ function TurnTimings({ events, state }: { events: TurnEvent[]; state: TurnState 
   });
   return <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
     <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>
-    {timings.length ? <dl className="grid grid-cols-2 gap-3 rounded-pallas-md bg-[var(--foundation-inset-fill)] p-3 xl:grid-cols-3">
+    {timings.length ? <dl className={taskMetricGrid}>
       {timings.map(({ name, value }) => <div key={name} className="min-w-0 space-y-1">
         <dt className="text-xs text-muted-foreground">{name}</dt>
         <dd className="text-sm font-semibold tabular-nums">{value}</dd>
@@ -157,11 +158,11 @@ function triggerText(preview: TurnTriggerPreview | null | undefined, enabled: bo
 function TurnHeading({ state, event, trigger }: { state: TurnState; event?: TurnEvent; trigger?: string }) {
   const reason = turnReason(event, state);
   return <div className="min-w-0 space-y-1">
-    <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+    <TaskRecordHeading>
       <span className="max-w-full min-w-0 line-clamp-2 font-semibold [overflow-wrap:anywhere]">{trigger || reason}</span>
       {event && <Badge size="compact" variant="outline">{layers[event.layer]}</Badge>}
       <TurnBadge state={state} />
-    </div>
+    </TaskRecordHeading>
     {trigger && reason !== states[state] && reason !== trigger && <p className="line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{reason}</p>}
   </div>;
 }
@@ -170,7 +171,7 @@ function Filter({ title, value, options, change }: {
   title: string; value: string; options: Record<string, string>; change: (value: string) => void;
 }) {
   return <Select value={value} onValueChange={change}>
-    <SelectTrigger aria-label={title} className="w-full min-w-0"><SelectValue /></SelectTrigger>
+    <SelectTrigger aria-label={title} className="w-full min-w-0 lg:w-36"><SelectValue /></SelectTrigger>
     <SelectContent>
       <SelectItem value="all">全部{title}</SelectItem>
       {Object.entries(options).map(([k, text]) => <SelectItem key={k} value={k}>{text}</SelectItem>)}
@@ -231,6 +232,12 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const [draft, setDraft] = useState("");
   const [reason, setReason] = useState("");
   const [offset, setOffset] = useState(0);
+  useEffect(() => {
+    const value = draft.trim();
+    if (!/^[a-z0-9_-]*$/.test(value)) return;
+    const timeout = window.setTimeout(() => { setReason(value); setOffset(0); }, 250);
+    return () => window.clearTimeout(timeout);
+  }, [draft]);
   const [id, open] = useState("");
   const [copyResult, setCopyResult] = useState<{ id: string; ok: boolean } | null>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
@@ -303,27 +310,20 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
   }
   return <Card className="min-w-0">
-    {!id && <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <CardTitle withIcon className="shrink-0">
-            <PanelTitleIcon icon={MessagesSquare} />最近回合
-          </CardTitle>
-          {page?.truncated && <TurnTruncationHint />}
-        </div>
-        {page && <span className="shrink-0 text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}
-      </div>
-      <form className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 lg:grid-cols-[1fr_1fr_2fr_auto_auto]"
-        onSubmit={e => { e.preventDefault(); setReason(draft.trim()); setOffset(0); }}>
+    <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
+    {!id && <TaskBrowserHeader icon={MessagesSquare} title="最近回合"
+      hint={page?.truncated ? <TurnTruncationHint /> : undefined}
+      action={page && <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}>
+      <form className={taskBrowserToolbar}
+        onSubmit={e => { e.preventDefault(); if (/^[a-z0-9_-]*$/.test(draft.trim())) { setReason(draft.trim()); setOffset(0); } }}>
+        <SearchInput aria-label="原因代码" className="col-span-2 min-w-0 lg:order-last lg:flex-1" value={draft} maxLength={64}
+          placeholder="筛选原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={setDraft} />
         <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
         <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
-        <SearchInput aria-label="原因代码" className="col-span-2 min-w-0 lg:col-span-1" value={draft} maxLength={64}
-          placeholder="原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={value => { setDraft(value); if (!value) { setReason(""); setOffset(0); } }} />
-        <Button type="submit">筛选</Button><Button type="button" variant="outline" onClick={reset}>清除筛选</Button>
+        {(state !== "all" || layer !== "all" || draft) && <Button type="button" variant="outline" onClick={reset}>清除筛选</Button>}
       </form>
-    </CardHeader>}
+    </TaskBrowserHeader>}
     <CardContent className={taskListStyles.content}>
-      <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
       {copyResult && !copyResult.ok && <p role="alert" className="text-xs text-destructive">复制失败，请重试</p>}
       {!id && query.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合列表" />}
       {!id && query.isError && <p role="alert">{missing ? "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
@@ -334,7 +334,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
             className={taskListStyles.navigationItem} onClick={() => open(row.turn_id)}>
             <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-              <code className="text-xs text-muted-foreground">{row.turn_id.slice(0, 8)}</code>
+              <TaskRecordId id={row.turn_id} />
               <time dateTime={row.updated_at} className="text-xs tabular-nums text-muted-foreground">{time(row.updated_at)}</time>
             </span>
           </button>)}
@@ -358,7 +358,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                 {turn.updated_at && <time dateTime={turn.updated_at}>{time(turn.updated_at)}</time>}
               </div>
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                <code className="min-w-0 [overflow-wrap:anywhere]">{id}</code>
+                <TaskRecordId id={id} full />
                 <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
                   onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
               </div>
@@ -376,15 +376,7 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
       {!id && page && <>
         {!page.items.length && <p role="status" className={taskListStyles.empty}>当前范围没有匹配的回合</p>}
         <ul aria-label="最近回合列表" className={`${taskListStyles.list} ${taskListStyles.plainListBody}`}>
-          {page.items.map(row => <li key={row.turn_id}
-            className={`rounded-sm hover:bg-muted/50 ${taskListStyles.adaptiveRow}`}>
-            <div className={`cursor-pointer space-y-1 ${taskListStyles.rowSummary} lg:basis-0`} onClick={() => openRow(row.turn_id)}>
-              <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
-                <span>{row.event_count} 条事件</span><time dateTime={row.updated_at}>{time(row.updated_at)}</time><code>{row.turn_id.slice(0, 8)}</code>
-              </div>
-            </div>
-            <div className={`ml-auto ${taskListStyles.actions}`}>
+          {page.items.map(row => <TaskRecordRow key={row.turn_id} onOpen={() => openRow(row.turn_id)} actions={<>
               <Button variant="ghost" size="sm" className="px-2 text-xs"
                 aria-label={`查看回合详情：${row.turn_id.slice(0, 8)}`}
                 ref={node => {
@@ -394,8 +386,10 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                 onClick={() => openRow(row.turn_id)}>详情</Button>
               <Button variant="ghost" size="sm" className="px-2 text-xs" icon={Copy}
                 onClick={() => void copyId(row.turn_id)}>{copyResult?.id === row.turn_id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
-            </div>
-          </li>)}
+            </>}>
+              <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
+              <TaskRecordMeta><span>{row.event_count} 条事件</span><time dateTime={row.updated_at}>{time(row.updated_at)}</time><TaskRecordId id={row.turn_id} /></TaskRecordMeta>
+          </TaskRecordRow>)}
         </ul>
         <ConsolePagerBar embedded total={page.total} page={offset / pageSize + 1} pageSize={pageSize}
           busy={query.isFetching} onPageChange={next => setOffset((next - 1) * pageSize)} />

@@ -11,6 +11,8 @@ const post = vi.hoisted(() => vi.fn());
 const instances = vi.hoisted(() => vi.fn());
 const fetchConfig = vi.hoisted(() => vi.fn());
 const saveConfig = vi.hoisted(() => vi.fn());
+const copy = vi.hoisted(() => vi.fn().mockResolvedValue(true));
+vi.mock("@/utils/clipboard", () => ({ copyTextToClipboard: copy }));
 vi.mock("@/api/fullConsole", () => ({
   fetchInstances: instances,
   fetchPluginConfig: fetchConfig,
@@ -152,7 +154,7 @@ it("首屏精简记录，键盘进入独立详情、切换和返回列表，按�
     : { stages: {} });
   openPage();
   const list = await screen.findByRole("list", { name: "最近复读记录" });
-  expect(within(list).getAllByRole("button")).toHaveLength(8);
+  expect(within(list).getAllByRole("button", { name: /查看详情/ })).toHaveLength(8);
   expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
 
   const first = within(list).getByRole("button", { name: /消息 ID 100/ });
@@ -360,7 +362,12 @@ it("本地归档可按关键词和消息 ID 跨页查询，关闭立即移除正
   fireEvent.change(input, { target: { value: "关键词" } });
   fireEvent.click(screen.getByRole("button", { name: "查询" }));
   expect(await screen.findByText("归档关键词正文")).toBeTruthy();
-  expect(screen.getByRole("heading", { name: /最近复读.*本地归档/ })).toBeTruthy();
+  const archiveHeading = screen.getByRole("heading", { name: /最近复读.*本地归档/ });
+  const returnLive = screen.getByRole("button", { name: "返回实时" });
+  expect(archiveHeading.parentElement?.parentElement).toBe(returnLive.parentElement?.parentElement);
+  await userEvent.click(within(screen.getByRole("list", { name: "归档记录" })).getByRole("button", { name: "复制 ID" }));
+  expect(copy).toHaveBeenCalledWith("-33");
+  expect(screen.queryByRole("region", { name: "复读详情" })).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: /查看详情：消息 ID -33/ }));
   expect(screen.getByRole("region", { name: "复读详情" })).toBeTruthy();
   await userEvent.click(screen.getByRole("button", { name: "返回列表" }));

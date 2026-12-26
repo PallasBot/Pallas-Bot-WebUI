@@ -191,6 +191,7 @@ it("lists media tasks with scope, capability filters, details, stages and copy I
   expect(mediaApi.copyTextToClipboard).toHaveBeenCalledWith("sing-1");
   expect(within(detail).getByRole("button", { name: "已复制" })).toBeTruthy();
 
+  await user.click(screen.getByRole("button", { name: "返回列表" }));
   const capability = screen.getByRole("combobox", { name: "媒体能力筛选" });
   capability.focus();
   await user.keyboard("{ArrowDown}");
@@ -509,7 +510,7 @@ it("returns keyboard focus to the row opening detail, and to search when the row
   expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "搜索任务" }));
 });
 
-it("keeps the selected detail across pagination even when the current page no longer contains it", async () => {
+it("hides list pagination in detail and restores it on return", async () => {
   const user = userEvent.setup();
   const first = { ...baseTask, request_id: "first-page", capability: "sing", state: "succeeded", details: { song_id: 42 } };
   mediaApi.fetchMediaTasks.mockImplementation(async params => ({
@@ -520,10 +521,12 @@ it("keeps the selected detail across pagination even when the current page no lo
   mediaApi.fetchMediaTaskDetail.mockResolvedValue(first);
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   await user.click(await screen.findByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
+  expect(screen.queryByRole("button", { name: "下一页" })).toBeNull();
+  expect(within(screen.getByRole("region", { name: "任务详情" })).getByText("first-page")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "返回列表" }));
   await user.click(screen.getByRole("button", { name: "下一页" }));
   await screen.findByText("第 21–21 条，共 21 条");
-  expect(within(screen.getByRole("region", { name: "任务详情" })).getByText("first-page")).toBeTruthy();
-  expect(screen.getByTestId("location").textContent).toContain("request=first-page");
+  expect(screen.queryByRole("region", { name: "任务详情" })).toBeNull();
 });
 
 it("uses persisted local send evidence when a terminal legacy timeline lacks the delivery stage", async () => {

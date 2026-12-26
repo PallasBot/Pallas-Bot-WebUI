@@ -61,7 +61,7 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   renderTasks();
   const list = await screen.findByRole("list", { name: "最近回合列表" });
   const hint = "仅展示最近记录，部分回合可能缺少早期事件";
-  expect(screen.getByRole("heading", { name: "最近回合" }).nextElementSibling?.textContent).toBe(hint);
+  expect(screen.getByRole("heading", { name: /最近回合/ }).textContent).toContain(hint);
   expect(within(list).getByText("已跳过")).toBeTruthy();
   expect(within(list).getByText("决策")).toBeTruthy();
   expect(within(list).getByText("消息过短或无实质内容")).toBeTruthy();
@@ -190,4 +190,15 @@ it("replaces the trigger title with a diagnostic reason when a visible list prev
   expect(await within(list).findByText("限时触发标题")).toBeTruthy();
   await waitFor(() => expect(within(list).queryByText("限时触发标题")).toBeNull(), { timeout: 3000 });
   expect(within(list).getByText("群友正在交谈")).toBeTruthy();
+});
+
+it("applies reason-code filtering as typed and clears the filter", async () => {
+  api.getTurns.mockResolvedValue({ total: 0, items: [] });
+  const user = userEvent.setup();
+  renderTasks();
+  const input = await screen.findByRole("searchbox", { name: "原因代码" });
+  await user.type(input, "queue_merged");
+  await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "queue_merged" })));
+  await user.click(screen.getByRole("button", { name: "清除筛选" }));
+  await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: undefined })));
 });

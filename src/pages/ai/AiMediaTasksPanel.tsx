@@ -1,11 +1,12 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import "@/styles/event-timeline.css";
 import "@/styles/status-pending.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { Calendar, Copy, ListFilter, ListTodo, Layers, ScrollText } from "lucide-react";
+import { ArrowLeft, Calendar, Copy, ListFilter, ListTodo, ListTree, Layers, ScrollText } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { taskLogReturnState } from "@/utils/taskLogNavigation";
 import {
@@ -31,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import ChromeField from "@/components/ChromeField";
 import SearchInput from "@/components/SearchInput";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 
@@ -521,12 +522,6 @@ export default function AiMediaTasksPanel() {
   const total = scopeMismatch || filterMismatch ? 0 : result?.total ?? 0;
   const pageCount = result?.count ?? 0;
   const canGoNext = result != null && offset + pageCount < total;
-  const scopeLabel = scopeIsValid
-    ? `${scopeBot == null ? "全部账号" : `Bot ${scopeBot}`} · ${
-        scopeGroup == null ? "全部会话" : scopeGroup === 0 ? "私聊" : `群 ${scopeGroup}`
-      }`
-    : "筛选范围无效";
-
   function changeState(next: MediaTaskStateFilter) {
     setOffset(0);
     updateParams({ state: next, request: "" });
@@ -549,14 +544,12 @@ export default function AiMediaTasksPanel() {
         <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看媒体任务</p>
       ) : null}
       <Card>
-        <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
-          <div className="flex flex-wrap items-start justify-between gap-2.5">
-            <CardTitle withIcon className="min-w-0">
-              <PanelTitleIcon icon={ListTodo} />{scopeLabel}
-            </CardTitle>
-            {result && !scopeMismatch && !filterMismatch ? <span className="text-xs text-muted-foreground tabular-nums" aria-live="polite" title={tasksQuery.isFetching ? "正在刷新…" : undefined}>共 {total} 条</span> : null}
-          </div>
-          <div className="console-control-row console-control-row--compact grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+        {!selectedId && <TaskBrowserHeader icon={ListTodo} title="最近媒体任务"
+          action={result && !scopeMismatch && !filterMismatch ? <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">共 {total} 条</span> : null}>
+          <div className={taskBrowserToolbar}>
+            <SearchInput ref={searchInput} className="col-span-2 min-w-0 lg:order-last lg:flex-1" value={search} maxLength={128}
+              placeholder="搜索歌名、歌曲 ID 或任务 ID" aria-label="搜索任务"
+              onValueChange={value => updateParams({ q: value, request: "" })} />
             <ChromeField label="媒体能力" icon={Layers} className="min-w-0">
               <Select value={capabilityFilter} onValueChange={(value) => changeCapability(value as MediaTaskCapability | "all")}>
                 <SelectTrigger className="w-full sm:w-40" aria-label="媒体能力筛选"><SelectValue /></SelectTrigger>
@@ -577,7 +570,7 @@ export default function AiMediaTasksPanel() {
                 </SelectContent>
               </Select>
             </ChromeField>
-            <ChromeField label="提交时间" icon={Calendar} className="min-w-0">
+            <ChromeField label="提交时间" icon={Calendar} className="col-span-2 min-w-0">
               <Select value={period} onValueChange={value => { setOffset(0); updateParams({ period: value, request: "" }); }}>
                 <SelectTrigger className="w-full sm:w-36" aria-label="提交时间"><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -586,11 +579,8 @@ export default function AiMediaTasksPanel() {
                 </SelectContent>
               </Select>
             </ChromeField>
-            <SearchInput ref={searchInput} className="min-w-0 sm:w-48" value={search} maxLength={128}
-              placeholder="搜索歌名、歌曲 ID 或任务 ID" aria-label="搜索任务"
-              onValueChange={value => updateParams({ q: value, request: "" })} />
           </div>
-        </CardHeader>
+        </TaskBrowserHeader>}
         <CardContent className={taskListStyles.content}>
           {filterMismatch ? <p className="alert alert--err" role="alert">当前 Bot 未确认时间或关键词筛选；同步更新后重试</p> : null}
           {scopeMismatch ? (
@@ -606,7 +596,7 @@ export default function AiMediaTasksPanel() {
               : new Error("媒体任务暂不可用，检查连接及服务日志")}>
             {selectedId && !selected ? (
               <div className="space-y-2">
-                <Button ref={backButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
+                <Button ref={backButton} size="sm" variant="outline" icon={ArrowLeft} onClick={returnToList}>返回列表</Button>
                 <StateBlock loading={detailQuery.isFetching} error={detailQuery.error ? new Error("任务不存在或暂不可查看") : undefined} empty emptyText="当前范围没有该任务">{null}</StateBlock>
               </div>
             ) : tasks.length || selected ? (
@@ -626,15 +616,15 @@ export default function AiMediaTasksPanel() {
                         </span>
                         <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                           <Badge size="compact" variant={stateMeta(task.state).variant}>{stateMeta(task.state).label}</Badge>
-                          <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" title={task.request_id}>{task.request_id}</span>
+                          <TaskRecordId id={task.request_id} />
                         </span>
                       </button>
                     ))}
                   </nav>
                   <div className={taskListStyles.detail} role="region" aria-label="任务详情">
                     <div className={taskListStyles.detailHeader}>
-                      <h3 className="text-sm font-medium">任务详情</h3>
-                      <Button ref={backButton} size="sm" variant="outline" onClick={returnToList}>返回列表</Button>
+                      <h3 className="flex items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={ListTree} />任务详情</h3>
+                      <Button ref={backButton} size="sm" variant="outline" icon={ArrowLeft} onClick={returnToList}>返回列表</Button>
                     </div>
                     <div className="space-y-4 p-3 sm:p-4">
                       {detailQuery.isError ? <p role="status" className="text-xs text-muted-foreground">详情刷新失败，仍显示上次记录</p> : null}
@@ -656,7 +646,7 @@ export default function AiMediaTasksPanel() {
                         {formatDuration(selected.duration_ms) ? <span>耗时 {formatDuration(selected.duration_ms)}</span> : null}
                       </div>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-                        <span className="min-w-0 font-mono [overflow-wrap:anywhere]">{selected.request_id}</span>
+                        <TaskRecordId id={selected.request_id} full />
                         <div className="flex flex-wrap items-center gap-1">
                           <Button
                             size="sm"
@@ -684,7 +674,7 @@ export default function AiMediaTasksPanel() {
                       {selected.capability === "draw" && <DrawRoutingDetails task={selected} />}
                       {timings.length ? <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                         <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>
-                        <dl className="grid grid-cols-2 gap-x-3 gap-y-2 rounded-pallas-md bg-[var(--foundation-inset-fill)] p-3 xl:grid-cols-4">
+                        <dl className={taskMetricGrid}>
                           {timings.map(({ label, value }) => <div key={label} className="min-w-0 space-y-1" role="group" aria-label={label}>
                             <dt className="text-xs text-muted-foreground">{label}</dt>
                             <dd className="text-sm font-semibold tabular-nums">{value}</dd>
@@ -738,24 +728,7 @@ export default function AiMediaTasksPanel() {
                     const meta = stateMeta(task.state);
                     const duration = formatDuration(task.duration_ms);
                     return (
-                      <li key={task.request_id} className={taskListStyles.adaptiveRow}>
-                        <div className={taskListStyles.rowSummary}>
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                            <Badge variant="secondary" size="compact">{capabilityLabel(task.capability)}</Badge>
-                            <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{taskSummary(task)}</span>
-                            <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
-                          </div>
-                          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">
-                            <span>Bot {task.bot_id}</span>
-                            <span>{task.group_id === 0 ? "私聊" : `群 ${task.group_id}`}</span>
-                            {task.user_id != null ? <span>用户 {task.user_id}</span> : null}
-                            <span className="tabular-nums">{formatTime(task.submitted_at)}</span>
-                            {duration ? <span>耗时 {duration}</span> : null}
-                          </div>
-                          {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
-                          {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}
-                        </div>
-                        <div className={`ml-auto ${taskListStyles.actions}`}>
+                      <TaskRecordRow key={task.request_id} onOpen={() => setSelectedId(task.request_id)} actions={<>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -780,8 +753,23 @@ export default function AiMediaTasksPanel() {
                           >
                             {copiedId === task.request_id ? "已复制" : "复制 ID"}
                           </Button>
-                        </div>
-                      </li>
+                        </>}>
+                          <TaskRecordHeading>
+                            <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{taskSummary(task)}</span>
+                            <Badge variant="secondary" size="compact">{capabilityLabel(task.capability)}</Badge>
+                            <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
+                          </TaskRecordHeading>
+                          <TaskRecordMeta>
+                            <span>Bot {task.bot_id}</span>
+                            <span>{task.group_id === 0 ? "私聊" : `群 ${task.group_id}`}</span>
+                            {task.user_id != null ? <span>用户 {task.user_id}</span> : null}
+                            <span className="tabular-nums">{formatTime(task.submitted_at)}</span>
+                            {duration ? <span>耗时 {duration}</span> : null}
+                            <TaskRecordId id={task.request_id} />
+                          </TaskRecordMeta>
+                          {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
+                          {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}
+                      </TaskRecordRow>
                     );
                   })}
                 </ul>
@@ -798,7 +786,7 @@ export default function AiMediaTasksPanel() {
               </p>
             )}
           </StateBlock>
-          {result && !scopeMismatch && !filterMismatch ? (
+          {!selectedId && result && !scopeMismatch && !filterMismatch ? (
             <ConsolePagerBar embedded total={total} page={offset / TASKS_PER_PAGE + 1}
               pageSize={TASKS_PER_PAGE} shownCount={pageCount} busy={tasksQuery.isFetching} hasNext={canGoNext}
               onPageChange={next => setOffset((next - 1) * TASKS_PER_PAGE)} />
