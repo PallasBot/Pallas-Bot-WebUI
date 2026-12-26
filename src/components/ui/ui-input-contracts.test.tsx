@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import * as React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import UiInput from "@/components/ui/UiInput";
@@ -38,6 +38,32 @@ describe("Input adapter", () => {
     await user.type(input, "2");
     expect(input.value).toBe("first2");
     expect(onChange).toHaveBeenLastCalledWith("first2");
+  });
+
+  it.each([Input, Textarea])("keeps IME preedit local and commits only the candidate", (Field) => {
+    const onChange = vi.fn();
+    const onKeyDown = vi.fn();
+    function Controlled() {
+      const [value, setValue] = React.useState("前");
+      return <Field aria-label="Chinese" value={value} onKeyDown={onKeyDown}
+        onChange={(event) => { onChange(event.currentTarget.value); setValue(event.currentTarget.value); }} />;
+    }
+    render(<Controlled />);
+    const field = screen.getByLabelText("Chinese") as HTMLInputElement | HTMLTextAreaElement;
+    fireEvent.compositionStart(field);
+    fireEvent.change(field, { target: { value: "前n" } });
+    fireEvent.change(field, { target: { value: "前ni" } });
+    expect(field.value).toBe("前ni");
+    expect(onChange).not.toHaveBeenCalled();
+    fireEvent.keyDown(field, { key: "Enter", keyCode: 229 });
+    expect(onKeyDown).not.toHaveBeenCalled();
+    fireEvent.compositionEnd(field, { data: "你", target: { value: "前你" } });
+    expect(field.value).toBe("前你");
+    expect(onChange.mock.calls).toEqual([["前你"]]);
+    fireEvent.change(field, { target: { value: "前你好" } });
+    expect(onChange.mock.calls).toEqual([["前你"], ["前你好"]]);
+    fireEvent.keyDown(field, { key: "Enter", keyCode: 13 });
+    expect(onKeyDown).toHaveBeenCalledTimes(1);
   });
 
   it("forwards number attributes and disabled state", () => {

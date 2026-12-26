@@ -2,6 +2,7 @@ import * as React from "react";
 import { Command as CommandPrimitive, useCommandState } from "cmdk";
 import { Search } from "lucide-react";
 import { SearchClearButton } from "@/components/SearchInput";
+import { useImeDraft } from "@/hooks/useImeText";
 
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ const CommandInput = React.forwardRef<
 >(({ className, value, onValueChange, ...props }, ref) => {
   const [localValue, setLocalValue] = React.useState("");
   const query = value ?? localValue;
+  const ime = useImeDraft();
   const inputRef = React.useRef<HTMLInputElement>(null);
   const setRef = React.useCallback((node: HTMLInputElement | null) => {
     inputRef.current = node;
@@ -42,8 +44,20 @@ const CommandInput = React.forwardRef<
       <CommandPrimitive.Input
         {...props}
         ref={setRef}
-        value={query}
-        onValueChange={update}
+        value={ime.draft ?? query}
+        onValueChange={(next) => { if (ime.change(next)) update(next); }}
+        onCompositionStart={(event) => {
+          ime.start(event.currentTarget.value);
+          props.onCompositionStart?.(event);
+        }}
+        onCompositionEnd={(event) => {
+          const next = event.currentTarget.value;
+          if (ime.end(next) && next !== query) update(next);
+          props.onCompositionEnd?.(event);
+        }}
+        onKeyDown={(event) => {
+          if (!ime.handlesKey(event)) props.onKeyDown?.(event);
+        }}
         className={cn(
           "flex h-10 min-w-0 flex-1 bg-transparent py-3 text-[length:var(--console-control-font-size,14px)] outline-none placeholder:text-[length:var(--console-control-font-size,14px)] placeholder:text-[var(--console-placeholder-color)] disabled:cursor-not-allowed disabled:opacity-50",
           className,

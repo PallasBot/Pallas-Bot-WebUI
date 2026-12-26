@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Combobox } from "./combobox";
@@ -58,6 +58,25 @@ describe("Combobox", () => {
     await user.keyboard("{ArrowDown}{Enter}");
 
     expect(onValueChange).toHaveBeenCalledWith("10002");
+  });
+
+  it("does not select a custom value or a list item when Enter confirms an IME candidate", async () => {
+    const user = userEvent.setup();
+    const onValueChange = vi.fn();
+    render(<Combobox value="" onValueChange={onValueChange}
+      options={[{ value: "1", label: "牛群" }]} allowCustom searchThreshold={1} />);
+    await user.click(screen.getByRole("combobox"));
+    const search = screen.getByPlaceholderText("搜索…") as HTMLInputElement;
+    fireEvent.compositionStart(search);
+    fireEvent.change(search, { target: { value: "niu" } });
+    fireEvent.keyDown(search, { key: "Enter", keyCode: 229, isComposing: false });
+    expect(onValueChange).not.toHaveBeenCalled();
+    expect(search.value).toBe("niu");
+    fireEvent.compositionEnd(search, { data: "牛", target: { value: "牛" } });
+    expect(search.value).toBe("牛");
+    expect(onValueChange).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowDown}{Enter}");
+    expect(onValueChange).toHaveBeenCalledWith("1");
   });
 
   it("clears a filtered query without selecting an option or closing the popover", async () => {

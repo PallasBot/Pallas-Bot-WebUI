@@ -54,6 +54,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { NativeTextarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import "./fileManager.css";
@@ -434,7 +435,7 @@ export default function FileManagerPage() {
           </DialogHeader>
           {editPath ? (
             <div className="file-manager__edit-body">
-              <textarea
+              <NativeTextarea
                 autoComplete="off"
                 className="file-manager__editor"
                 aria-label="文件内容"

@@ -191,7 +191,7 @@ export default function PluginConfigDialog({
         }}
         onKeyDown={(event) => {
           if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey ||
-              event.key.toLowerCase() !== "s" || event.nativeEvent.isComposing ||
+              event.key.toLowerCase() !== "s" || event.nativeEvent.isComposing || event.keyCode === 229 ||
               !event.currentTarget.contains(event.target as Node)) return;
           event.preventDefault();
           if (!event.repeat && canSave) void workspaceRef.current?.save();

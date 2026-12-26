@@ -54,6 +54,7 @@ import {
 import { Combobox } from "@/components/ui/combobox";
 import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
+import { NativeTextarea } from "@/components/ui/textarea";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
 import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, Plus, Table2, Users } from "lucide-react";
@@ -1398,7 +1399,7 @@ export default function DatabasePage() {
               <label className="muted" style={{ display: "block", marginBottom: 6 }}>
                 聚合管道（JSON 数组）
               </label>
-              <textarea
+              <NativeTextarea
                 autoComplete="off"
                 className="inp"
                 rows={8}

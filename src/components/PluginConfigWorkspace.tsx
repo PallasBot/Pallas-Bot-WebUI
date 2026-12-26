@@ -53,6 +53,7 @@ import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
 import { Button } from "@/components/ui/button";
+import { NativeTextarea } from "@/components/ui/textarea";
 import {
   Select,
   SelectContent,
@@ -959,7 +960,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             </>
           ) : (
             <StateBlock loading={rawQ.isLoading} error={rawQ.error}>
-              <textarea
+              <NativeTextarea
                 autoComplete="off"
                 className="inp textarea plugin-config-page__raw-toml min-h-[22rem] w-full font-mono text-xs leading-relaxed"
                 value={raw}

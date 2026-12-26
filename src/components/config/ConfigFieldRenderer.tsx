@@ -13,6 +13,7 @@ import { ChipSelectGroup } from "@/components/ui/chip-select-group";
 import UiInput from "@/components/ui/UiInput";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import { NativeTextarea } from "@/components/ui/textarea";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { cn } from "@/lib/utils";
 import { botSelectDropdownLabel } from "@/utils/botDisplay";
@@ -338,7 +339,7 @@ export default function ConfigFieldRenderer({
       field.kind === "json" &&
       !usesStringMap &&
       !usesStructuredJsonForm ? (
-        <textarea
+        <NativeTextarea
           id={controlId}
           name={`config-${field.name}`}
           autoComplete="off"
@@ -392,7 +393,7 @@ export default function ConfigFieldRenderer({
       ) : null}
 
       {usesMultiline ? (
-        <textarea
+        <NativeTextarea
           id={controlId}
           name={`config-${field.name}`}
           autoComplete="off"

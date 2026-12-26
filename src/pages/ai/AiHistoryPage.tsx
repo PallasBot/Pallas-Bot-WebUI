@@ -60,6 +60,7 @@ import {
 import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { NativeTextarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
@@ -716,7 +717,7 @@ export default function AiHistoryPage() {
               <summary className="cursor-pointer select-none text-muted-foreground">
                 触发特征（可选，JSON，一般不用改）
               </summary>
-              <textarea
+              <NativeTextarea
                 autoComplete="off"
                 className="mt-2 min-h-[4rem] w-full rounded-pallas-md border bg-pallas-background p-2 font-mono text-xs"
                 placeholder='[]'

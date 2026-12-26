@@ -18,6 +18,7 @@ import {
 } from "@/components/configApplicationFeedback";
 import StateBlock from "@/components/StateBlock";
 import UiButton from "@/components/ui/UiButton";
+import { NativeTextarea } from "@/components/ui/textarea";
 import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
 import ArknightsKnowledgeForm from "@/pages/ai/sections/ArknightsKnowledgeForm";
 import DialogueStrategyForm from "@/pages/ai/sections/DialogueStrategyForm";
@@ -358,7 +359,7 @@ export default function CommonConfigForm({
             </div>
           )}
           <div className="plugin-config-page__raw-toml-wrap">
-            <textarea
+            <NativeTextarea
                 autoComplete="off"
               className="inp textarea plugin-config-page__raw-toml min-h-[22rem] w-full font-mono text-xs leading-relaxed"
               value={raw}

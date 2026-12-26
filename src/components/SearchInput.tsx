@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useRef, type ComponentProps } from "react";
+import { forwardRef, useCallback, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -40,6 +40,14 @@ export function SearchClearButton({ onClear, label = "清除搜索", className }
 const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput({
   value, onValueChange, className, inputClassName, clearLabel, showSearchIcon = true, ...props
 }, ref) {
+  // URL-backed filters may update through a router transition. Keep the
+  // confirmed string visible until the external query catches up.
+  const [displayValue, setDisplayValue] = useState(value);
+  useLayoutEffect(() => setDisplayValue(value), [value]);
+  const update = (next: string) => {
+    setDisplayValue(next);
+    onValueChange(next);
+  };
   const localRef = useRef<HTMLInputElement>(null);
   const setRef = useCallback((node: HTMLInputElement | null) => {
     localRef.current = node;
@@ -61,16 +69,16 @@ const SearchInput = forwardRef<HTMLInputElement, Props>(function SearchInput({
         type="search"
         autoComplete="off"
         name={props.name ?? props.id ?? (props["aria-label"] ? `search-${props["aria-label"]}` : "console-search")}
-        value={value}
+        value={displayValue}
         className={cn(showSearchIcon && "pl-8", inputClassName, "console-search-input__field")}
-        onChange={(event) => onValueChange(event.target.value)}
+        onChange={(event) => update(event.target.value)}
       />
-      {value && !props.disabled && !props.readOnly ? (
+      {displayValue && !props.disabled && !props.readOnly ? (
         <SearchClearButton
           label={clearLabel}
           className="console-search-input__clear"
           onClear={() => {
-            onValueChange("");
+            update("");
             localRef.current?.focus({ preventScroll: true });
           }}
         />

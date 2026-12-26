@@ -592,6 +592,26 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(origin + "/pallas/plugins", { waitUntil: "domcontentloaded" });
       const pluginCard = page.locator(".plugin-manage-row").filter({ hasText: "模拟插件配置" });
+      await pluginCard.getByRole("heading", { name: "模拟插件配置" }).waitFor();
+      // Drive Chromium's native composition sequence, not repeated ordinary key presses.
+      const pluginSearch = page.getByRole("searchbox", { name: "搜索插件" });
+      await pluginSearch.focus();
+      const ime = await context.newCDPSession(page);
+      for (const text of ["mo", "moni"]) {
+        await ime.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length });
+        assert.equal(await pluginSearch.inputValue(), text, "IME preedit must not duplicate");
+        assert.equal(new URL(page.url()).searchParams.get("q"), null, "IME preedit must not update URL");
+        assert.ok(await pluginCard.isVisible(), "IME preedit must not filter the list");
+      }
+      await ime.send("Input.insertText", { text: "模拟" });
+      await page.waitForURL(url => url.searchParams.get("q") === "模拟");
+      assert.equal(await pluginSearch.inputValue(), "模拟");
+      await page.getByRole("button", { name: "清除搜索" }).click();
+      await page.waitForURL(url => !url.searchParams.has("q"));
+      assert.equal(await pluginSearch.inputValue(), "");
+      assert.ok(await pluginSearch.evaluate(el => el === document.activeElement));
+      await ime.detach();
+      console.log(theme + " plugin search: native IME preedit/commit/clear verified");
       await pluginCard.getByRole("heading", { name: "模拟插件配置" }).click();
       const dialog = page.getByRole("dialog", { name: "模拟插件配置" });
       await dialog.waitFor();

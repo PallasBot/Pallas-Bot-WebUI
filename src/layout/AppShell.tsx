@@ -563,6 +563,7 @@ export default function AppShell() {
       if (
         event.defaultPrevented ||
         event.isComposing ||
+        event.keyCode === 229 ||
         event.repeat ||
         event.key.toLowerCase() !== "k" ||
         (!event.metaKey && !event.ctrlKey) ||
