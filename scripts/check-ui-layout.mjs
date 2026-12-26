@@ -581,12 +581,33 @@ try {
         }
         for (const [width, height] of sizes) {
           await page.setViewportSize({ width, height });
-          const directory = page.locator(".config-directory-layout");
-          await directory.locator(width < 1180 ? ".settings-select" : ".settings-directory").waitFor();
-          const overflow = await directory.evaluate(el => el.scrollWidth - el.clientWidth);
+          const toolbar = editor.locator(".config-editor-tools");
+          const search = toolbar.getByRole("searchbox", { name: "搜索配置项" });
+          const section = toolbar.getByRole("combobox", { name: "切换配置分区" });
+          const save = toolbar.getByRole("button", { name: "保存配置" });
+          await section.waitFor();
+          const [searchBox, sectionBox, saveBox] = await Promise.all([search.boundingBox(), section.boundingBox(), save.boundingBox()]);
+          assert.ok(searchBox && sectionBox && saveBox, route + " configuration controls visible");
+          assert.ok(Math.abs(sectionBox.y - saveBox.y) < 3, route + " section and save align");
+          if (width <= 560) assert.ok(searchBox.y < sectionBox.y, route + " narrow search occupies first row");
+          const overflow = await editor.evaluate(el => el.scrollWidth - el.clientWidth);
           assert.ok(overflow <= 1, `${route} ${width}px overflow ${overflow}`);
+          assert.equal(await editor.locator(".plugin-config-group-card").count(), 0, route + " flat form sections");
+          const heading = editor.locator(".config-section-heading__label").first();
+          await heading.waitFor();
+          const themeColor = await heading.evaluate(el => {
+            const before = getComputedStyle(el).backgroundColor;
+            const root = document.documentElement;
+            const previous = root.style.getPropertyValue("--accent");
+            root.style.setProperty("--accent", "#f15896");
+            const after = getComputedStyle(el).backgroundColor;
+            if (previous) root.style.setProperty("--accent", previous);
+            else root.style.removeProperty("--accent");
+            return { before, after };
+          });
+          assert.notEqual(themeColor.before, themeColor.after, "section tint follows the active accent");
         }
-        console.log(theme + " " + route + ": settings directory and editor fit all tested widths");
+        console.log(theme + " " + route + ": configuration toolbar, flat chapter headers and accent tint fit all tested widths");
       }
       // Exercise the actual plugin-list dialog with mixed scalar and complex fields.
       await page.setViewportSize({ width: 390, height: 844 });

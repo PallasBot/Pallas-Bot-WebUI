@@ -6,7 +6,9 @@ const databasePage = readFileSync(resolve(process.cwd(), "src/pages/DatabasePage
 
 describe("database table browser pagination", () => {
   it("uses the newly selected page size for its first reload", () => {
-    expect(databasePage).toContain("async function loadBrowseRows(table: string, page: number, pageSize = prefs.tablePageSize)");
-    expect(databasePage).toContain("void loadBrowseRows(browseTable, 1, size);");
+    expect(databasePage).toContain('queryKey: ["db-table-rows", browseTable, browseQuery, browsePage, prefs.tablePageSize]');
+    expect(databasePage).toContain("offset: (browsePage - 1) * prefs.tablePageSize");
+    expect(databasePage).toContain("limit: prefs.tablePageSize");
+    expect(databasePage).toMatch(/onPageSizeChange=\{\(size\) => \{\s*prefs\.setTablePageSize\(size\);\s*setBrowsePage\(1\);/);
   });
 });

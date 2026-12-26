@@ -6,7 +6,7 @@ const root = resolve(__dirname, "..");
 const configModals = [
   "src/components/BotConfigModal.tsx",
   "src/components/social/GroupSocialConfigModal.tsx",
-  "src/components/social/UserSocialConfigModal.tsx",
+  "src/pages/BlacklistPage.tsx",
 ];
 
 describe("configuration modal switches", () => {

@@ -48,6 +48,9 @@ it("presents genuine current restrictions and latest recorded reasons, filters b
   show();
   expect(await screen.findByText("推广广告")).toBeTruthy();
   expect(screen.getByText("持续辱骂")).toBeTruthy();
+  const entry = screen.getByText("推广广告").closest("li")!;
+  expect(within(entry).getByText("QQ 99999")).toBeTruthy();
+  expect(entry.querySelector("time")?.getAttribute("title")).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   expect(screen.queryByText("222222")).toBeNull();
   fireEvent.change(screen.getByRole("searchbox", { name: "搜索现行名单" }), { target: { value: "12345" } });
   const row = screen.getByText("67890").closest("li")!;
