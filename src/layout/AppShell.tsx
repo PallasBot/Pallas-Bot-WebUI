@@ -2,7 +2,7 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExtern
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain, ChevronDown, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search } from "lucide-react";
+import { Brain, ChevronDown, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search, Settings2, X } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
 import { fetchHealth } from "@/api/health";
 import {
@@ -19,7 +19,6 @@ import {
   activeAiWorkspaceItem, aiRouteUsesSharedGroup, aiScopeSearch, aiWorkspaceLink, AI_WORKSPACE_ITEMS, canonicalAiHref, isAiWorkspace,
 } from "@/config/aiWorkspaceNav";
 import { AiRememberedScope, useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
-import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice } from "@/utils/pluginStoreNotice";
 import {
   isNavigationNoticeUnseen,
@@ -27,7 +26,7 @@ import {
   NAVIGATION_NOTICE_SEEN_EVENT,
 } from "@/utils/navigationNotice";
 import BotRestartProgressDialog from "@/components/BotRestartProgressDialog";
-import { DraftProtectionProvider } from "@/components/DraftProtection";
+import { DraftProtectionProvider, useHasDirtyDraft } from "@/components/DraftProtection";
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import PageRouteErrorBoundary from "@/components/PageRouteErrorBoundary";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
@@ -52,10 +51,13 @@ import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 import { querySettled } from "@/utils/querySettled";
 import { consoleResourceVersionLabel } from "@/utils/versionDisplay";
+import { searchPages, searchConfigFields } from "@/config/globalSearch";
+import { useConfigSearchIndex } from "@/hooks/useConfigSearchIndex";
 import {
   Command,
   CommandEmpty,
   CommandInput,
+  CommandGroup,
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
@@ -66,13 +68,7 @@ const SHELL_NOTICE_DEFER_MS = 1200;
 const SHELL_MAIN_NAV = MAIN_NAV_ITEMS.filter((item) => !isAiWorkspace(item.to));
 const PLUGINS_NAV_ITEM = SHELL_MAIN_NAV.find((item) => item.to === "/plugins");
 const LOGS_NAV_ITEM = SHELL_MAIN_NAV.find((item) => item.to === "/logs");
-const QUICK_NAV_ITEMS = [...SHELL_MAIN_NAV, ...AI_WORKSPACE_ITEMS];
 const AI_WORKSPACE_ENTRY = "/ai/config/provider";
-const QUICK_NAV_ALIASES: Record<string, readonly string[]> = {
-  [AI_OBSERVATION_DEFAULT_PATH]: ["AI 观测", "AI 工作区"],
-  "/ai/config/provider": ["AI 配置", "大模型配置"],
-  "/logs": ["日志报错", "报错"],
-};
 
 function preventCurrentWorkspaceNavigation(event: MouseEvent<HTMLAnchorElement>, current: boolean) {
   if (current && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
@@ -209,7 +205,7 @@ function NavItemLink({
   item: MainNavItem;
   linkClass: string;
   child?: boolean;
-  onNavigate?: () => void;
+  onNavigate?: (to: string) => boolean;
   notices?: Partial<Record<string, string | null | undefined>>;
   workspace?: boolean;
   railCollapsed?: boolean;
@@ -239,9 +235,10 @@ function NavItemLink({
         to={to}
         onClick={(event) => {
           if (!exact) prefetchRouteChunk(to);
-          // New routes close after navigation succeeds (including dirty-route protection).
-          if (event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
-              to === location.pathname + location.search + location.hash) onNavigate?.();
+          // Release the drawer's modal layer before routing can open a draft confirmation.
+          if (onNavigate && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            if (onNavigate(to)) event.preventDefault();
+          }
         }}
         onMouseEnter={() => { if (!exact) prefetchRouteChunk(to); }}
         onFocus={() => { if (!exact) prefetchRouteChunk(to); }}
@@ -279,7 +276,7 @@ function NavTree({
   navNotices,
   hidePinnedPlugins = false,
 }: {
-  onNavigate?: () => void;
+  onNavigate?: (to: string) => boolean;
   mobile?: boolean;
   /** 桌面侧栏收起：扁平图标轨，隐藏分组折叠头 */
   railCollapsed?: boolean;
@@ -395,6 +392,11 @@ function NavTree({
 }
 
 export default function AppShell() {
+  return <DraftProtectionProvider><AppShellContent /></DraftProtectionProvider>;
+}
+
+function AppShellContent() {
+  const hasDirtyDraft = useHasDirtyDraft();
   const location = useLocation();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -406,6 +408,17 @@ export default function AppShell() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [mobileMenuFromMore, setMobileMenuFromMore] = useState(false);
   const [quickNavOpen, setQuickNavOpen] = useState(false);
+  const [quickNavQuery, setQuickNavQuery] = useState("");
+  const quickNavIndex = useConfigSearchIndex(quickNavOpen && !!quickNavQuery.trim());
+  const quickPages = useMemo(() => searchPages(quickNavQuery), [quickNavQuery]);
+  const quickConfigs = useMemo(() => searchConfigFields(quickNavIndex.data ?? undefined, quickNavQuery), [quickNavIndex.data, quickNavQuery]);
+  const quickNavCloseRef = useRef<HTMLButtonElement>(null);
+  const quickNavKeyboard = useRef(false);
+  const mobileRestartPending = useRef<boolean | null>(null);
+  const mobileRoutePending = useRef<string | null>(null);
+  useEffect(() => {
+    if (!quickNavOpen) setQuickNavQuery("");
+  }, [quickNavOpen]);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const mobileMenuReturnFocusRef = useRef<HTMLButtonElement | null>(null);
   const desktopQuickNavTriggerRef = useRef<HTMLButtonElement>(null);
@@ -581,6 +594,7 @@ export default function AppShell() {
         ) return;
       }
       event.preventDefault();
+      quickNavKeyboard.current = true;
       if (quickNavOpen) {
         setQuickNavOpen(false);
         return;
@@ -656,6 +670,7 @@ export default function AppShell() {
 
   function openQuickNav(trigger: HTMLButtonElement) {
     quickNavReturnFocusRef.current = trigger;
+    quickNavKeyboard.current = false;
     setQuickNavOpen(true);
   }
 
@@ -666,7 +681,23 @@ export default function AppShell() {
     setQuickNavOpen(false);
   }
 
+  function navigateFromMobileDrawer(to: string) {
+    if (to === currentHref) {
+      setMobileOpen(false);
+      return true;
+    }
+    if (!hasDirtyDraft) return false;
+    mobileRoutePending.current = to;
+    setMobileOpen(false);
+    return true;
+  }
+
   async function triggerShellRestart(workersOnly = false) {
+    if (isNarrow && mobileOpen) {
+      mobileRestartPending.current = workersOnly;
+      setMobileOpen(false);
+      return;
+    }
     await restartBot(workersOnly);
   }
 
@@ -723,6 +754,9 @@ export default function AppShell() {
               </Badge>
             </div>
           </div>
+          <button type="button" className="shell__mobile-topbar-btn" aria-label="全局搜索" onClick={(event) => openQuickNav(event.currentTarget)}>
+            <Search width={20} height={20} aria-hidden />
+          </button>
         </div>
       ) : null}
 
@@ -798,7 +832,7 @@ export default function AppShell() {
             onClick={(event) => openQuickNav(event.currentTarget)}
           >
             <Search className="shell__quick-nav-icon" width={16} height={16} aria-hidden />
-            <span>快速导航</span>
+            <span>全局搜索</span>
             <kbd aria-hidden>⌘ / Ctrl K</kbd>
           </button>
           {restartAvailable ? (
@@ -899,6 +933,23 @@ export default function AppShell() {
             className="shell-mobile-nav"
             style={{ pointerEvents: "none" }}
             onCloseAutoFocus={(event) => {
+              if (mobileRoutePending.current !== null) {
+                const to = mobileRoutePending.current;
+                mobileRoutePending.current = null;
+                event.preventDefault();
+                (mobileMenuReturnFocusRef.current ?? mobileMenuTriggerRef.current)?.focus({ preventScroll: true });
+                requestAnimationFrame(() => navigate(to));
+                return;
+              }
+              // A restart must begin only after the mobile drawer has released its modal layer.
+              if (mobileRestartPending.current !== null) {
+                const workersOnly = mobileRestartPending.current;
+                mobileRestartPending.current = null;
+                event.preventDefault();
+                (mobileMenuReturnFocusRef.current ?? mobileMenuTriggerRef.current)?.focus({ preventScroll: true });
+                requestAnimationFrame(() => void restartBot(workersOnly));
+                return;
+              }
               // Keep Radix's normal trigger behavior for the top bar, restore More explicitly.
               if (!mobileMenuFromMore) return;
               event.preventDefault();
@@ -944,26 +995,27 @@ export default function AppShell() {
             <div className="shell__workspace-switch-slot shell__workspace-switch-slot--mobile">{workspaceSwitch}</div>
             {mobileMenuFromMore && PLUGINS_NAV_ITEM ? (
               <div className="shell-mobile-nav__shortcut">
-                <NavItemLink item={PLUGINS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} onNavigate={() => setMobileOpen(false)} />
+                <NavItemLink item={PLUGINS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} onNavigate={navigateFromMobileDrawer} />
               </div>
             ) : null}
             {mobileMenuFromMore && aiActive && LOGS_NAV_ITEM ? (
               <div className="shell-mobile-nav__shortcut">
-                <NavItemLink item={LOGS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} onNavigate={() => setMobileOpen(false)} />
+                <NavItemLink item={LOGS_NAV_ITEM} linkClass="shell-mobile-nav__link" notices={navNotices} onNavigate={navigateFromMobileDrawer} />
               </div>
             ) : null}
             <nav className="shell-mobile-nav__links" aria-label={isAiWorkspace(location.pathname) ? "AI 工作区" : "主导航"}>
-              <NavTree mobile navNotices={navNotices} hidePinnedPlugins={mobileMenuFromMore} onNavigate={() => setMobileOpen(false)} />
+              <NavTree mobile navNotices={navNotices} hidePinnedPlugins={mobileMenuFromMore} onNavigate={navigateFromMobileDrawer} />
             </nav>
             <div className="shell-mobile-nav__tools">
               <button type="button" className="shell__quick-nav-trigger" aria-label="打开快速导航"
                 onClick={() => {
+                  quickNavKeyboard.current = false;
                   quickNavReturnFocusRef.current = mobileMenuReturnFocusRef.current ?? mobileMenuTriggerRef.current;
                   setMobileOpen(false);
                   window.requestAnimationFrame(() => setQuickNavOpen(true));
                 }}>
                 <Search className="shell__quick-nav-icon" width={16} height={16} aria-hidden />
-                <span>快速导航</span>
+                <span>全局搜索</span>
               </button>
               {restartAvailable ? (
                 <>
@@ -1018,7 +1070,6 @@ export default function AppShell() {
 
       <div className="shell__main">
         <div className={cn("shell__main-inner", mainMod, location.pathname !== "/" && "surface-foundation-page")}>
-          <DraftProtectionProvider>
             {/* Show the new route’s loading state rather than the old page under the new URL.
                 Query-only changes preserve in-page editors and selected tabs. */}
             <PageRouteErrorBoundary>
@@ -1026,7 +1077,6 @@ export default function AppShell() {
                 <Outlet />
               </Suspense>
             </PageRouteErrorBoundary>
-          </DraftProtectionProvider>
         </div>
       </div>
       {isNarrow ? (
@@ -1040,6 +1090,12 @@ export default function AppShell() {
         <DialogPrimitive.Overlay className="shell-command-nav__overlay" />
         <DialogPrimitive.Content
           className="shell-command-nav__content"
+          onOpenAutoFocus={(event) => {
+            if (isNarrow && !quickNavKeyboard.current) {
+              event.preventDefault();
+              quickNavCloseRef.current?.focus({ preventScroll: true });
+            }
+          }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
             window.requestAnimationFrame(() => {
@@ -1050,27 +1106,46 @@ export default function AppShell() {
             });
           }}
         >
-          <DialogPrimitive.Title className="sr-only">快速导航</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">搜索并跳转到控制台页面</DialogPrimitive.Description>
-          <Command label="搜索页面">
-            <CommandInput placeholder="搜索页面或分组…" autoFocus />
+          <DialogPrimitive.Title className="sr-only">全局搜索</DialogPrimitive.Title>
+          <DialogPrimitive.Description className="sr-only">搜索页面或配置项并跳转到对应位置</DialogPrimitive.Description>
+          <Command label="全局搜索" shouldFilter={false}>
+            <div className="shell-command-nav__search-row">
+              <CommandInput className="shell-command-nav__search-field" placeholder="搜索页面、配置或关键词…" autoFocus={!isNarrow || quickNavKeyboard.current}
+                value={quickNavQuery} onValueChange={setQuickNavQuery} />
+              <DialogPrimitive.Close asChild>
+                <button ref={quickNavCloseRef} type="button" aria-label="关闭全局搜索" className="shell__mobile-topbar-btn">
+                  <X className="size-4" aria-hidden />
+                </button>
+              </DialogPrimitive.Close>
+            </div>
             <CommandList className="shell-command-nav__list">
-              <CommandEmpty>没有匹配的页面</CommandEmpty>
-              {QUICK_NAV_ITEMS.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <CommandItem
-                    key={item.to}
-                    value={`${item.label} ${item.section} ${item.to}`}
-                    keywords={[item.section, item.to, ...(QUICK_NAV_ALIASES[item.to] ?? [])]}
-                    onSelect={() => selectQuickNavItem(item.to)}
-                  >
-                    <Icon className="shell-command-nav__item-icon" aria-hidden />
-                    <span className="min-w-0 flex-1 truncate">{item.label}</span>
-                    <span className="shell-command-nav__item-section">{item.section}</span>
-                  </CommandItem>
-                );
-              })}
+              {quickPages.length > 0 && <CommandGroup heading="页面">
+                {quickPages.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <CommandItem key={item.to} value={`page:${item.to}`} onSelect={() => selectQuickNavItem(item.to)}>
+                      <Icon className="shell-command-nav__item-icon" aria-hidden />
+                      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+                      <span className="shell-command-nav__item-section">{item.section}</span>
+                    </CommandItem>
+                  );
+                })}
+              </CommandGroup>}
+              {quickConfigs.length > 0 && <CommandGroup heading={`配置 · ${quickConfigs.length}`}>
+                {quickConfigs.slice(0, 80).map((item) => <CommandItem key={`${item.source}:${item.name}`} value={`config:${item.source}:${item.name}`} onSelect={() => selectQuickNavItem(item.to)}>
+                  <Settings2 className="shell-command-nav__item-icon" aria-hidden />
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate">{item.label}</span>
+                    <span className="truncate text-xs text-muted-foreground">{item.location}</span>
+                  </span>
+                </CommandItem>)}
+              </CommandGroup>}
+              {quickConfigs.length > 80 && <p className="px-3 py-2 text-xs text-muted-foreground">仅显示前 80 项，输入更具体的关键词</p>}
+              {quickNavQuery.trim() && (quickNavIndex.isPending || quickNavIndex.isError || quickNavIndex.data === null || quickNavIndex.data?.complete === false) ?
+                <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+                  {quickNavIndex.isPending ? "正在读取配置…" : quickNavIndex.isError ? "配置索引暂不可用" : quickNavIndex.data === null ? "当前 Bot 仅支持页面搜索" : "部分插件配置暂未纳入索引"}
+                </p> : null}
+              {!quickPages.length && !quickConfigs.length && !quickNavIndex.isPending && <CommandEmpty>没有匹配的页面或配置</CommandEmpty>}
             </CommandList>
             <div className="shell-command-nav__foot" aria-hidden>
               <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>

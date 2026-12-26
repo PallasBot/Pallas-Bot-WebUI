@@ -27,6 +27,9 @@ type DraftProtectionContextValue = {
   setSource: (id: string, source: DraftSource | null) => void;
 };
 
+const DirtyDraftContext = createContext(false);
+export const useHasDirtyDraft = () => useContext(DirtyDraftContext);
+
 const DraftProtectionContext = createContext<DraftProtectionContextValue | null>(null);
 
 export function DraftProtectionProvider({ children }: { children: ReactNode }) {
@@ -104,7 +107,7 @@ function DraftProtectionProviderInner({ children }: { children: ReactNode }) {
 
   return (
     <DraftProtectionContext.Provider value={contextValue}>
-      {children}
+      <DirtyDraftContext.Provider value={dirty}>{children}</DirtyDraftContext.Provider>
       {confirmDialog}
     </DraftProtectionContext.Provider>
   );

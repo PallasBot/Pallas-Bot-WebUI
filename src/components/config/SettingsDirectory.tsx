@@ -1,10 +1,12 @@
+import type { ReactNode } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Layers } from "lucide-react";
+import { Info, Layers } from "lucide-react";
 import type { PluginConfigField, PluginConfigFieldGroup } from "@/api/console";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import ChromeField from "@/components/ChromeField";
+import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import "@/styles/config-directory.css";
 
 type Section = { id: string; title: string; names: Set<string> };
 const legacyTitles: Record<string, string> = {
@@ -41,27 +43,16 @@ export function SettingsDirectory({ sections, active, core, onSelect }: {
     const base = core ? "/settings" : "/repeater?tab=config";
     return id === "common" ? base : `${base}${core ? "?" : "&"}section=${encodeURIComponent(id)}`;
   };
-  const entries = Array.from(sections.values());
-  return <>
-    <div className="config-directory__compact settings-select">
-      <Select value={active} onValueChange={id => { onSelect(); navigate(path(id)); }}>
-        <SelectTrigger aria-label="切换配置分区" className="w-full min-w-0 max-w-full"><SelectValue /></SelectTrigger>
-        <SelectContent align="start">
-          {entries.map(({ id, title }) => <SelectItem key={id} value={id}>{title}</SelectItem>)}
-        </SelectContent>
-      </Select>
-    </div>
-    <Card className="settings-directory config-directory__desktop min-w-0">
-      <nav aria-label={core ? "基础配置分区" : "复读配置分区"} className="grid gap-1">
-        <h2 className="mb-2 flex items-center gap-2 px-2 text-sm font-semibold"><Layers className="size-4" aria-hidden />配置分区</h2>
-        {entries.map(({ id, title }) =>
-          <Link key={id} to={path(id)} onClick={onSelect} aria-current={active === id ? "page" : undefined}
-            className="flex min-h-9 items-center rounded-md px-2 text-sm hover:bg-muted aria-[current=page]:bg-[var(--accent-soft)] aria-[current=page]:font-semibold">
-            {title}
-          </Link>)}
-      </nav>
-    </Card>
-  </>;
+  return <ChromeField label="配置分区" icon={Layers}>
+    <Select value={active} onValueChange={id => { onSelect(); navigate(path(id)); }}>
+      <SelectTrigger aria-label="切换配置分区" className={CHROME_SELECT_TRIGGER}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent align="start">
+        {Array.from(sections.values(), ({ id, title }) => <SelectItem key={id} value={id}>{title}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  </ChromeField>;
 }
 
 type Preset = { label: string; threshold: number; weights: number[] };
@@ -98,22 +89,24 @@ export function FrequencyPicker({ presets, values, onChange }: {
 
 export function SettingsGuide({ core, section }: { core: boolean; section: string }) {
   const guides: Record<string, string> = {
-    "接话与复读": "想减少日常接话，调高接话门槛；只想减少跟读，调高复读触发次数",
-    "主动发言": "想少说几句，调高等待系数或调低连说概率；戳一戳概率设为 0 即关闭",
-    "表情与互动": "主动回应、跟随群友回应和追加表情包独立控制；关闭主动回应仍可能跟随群友",
-    "高级设置": "单账号通常无需调整多账号接话；学习排队或资源紧张时再调整并发和队列",
-    ingress_dispatch: "通常保留默认值；遇到消息积压、延迟或发送限速时再调整",
-    ingress_fanout: "只影响多账号共同响应指定命令；多账号一起接话在复读高级设置中调整",
-    control_plane: "仅用于多个部署协同处理消息，单机运行无需配置",
-    mail: "需要邮件通知时填写 SMTP 服务和收件地址",
-    corpus_federation: "读取社区语料和贡献新语料是两项设置；贡献选“自动”时，接入后可能上传关键词与短句",
+    "接话与复读": "提高接话门槛或复读触发次数，可分别减少接话、跟读",
+    "主动发言": "提高等待系数或降低连说概率可减少发言；戳一戳概率为 0 即关闭",
+    "表情与互动": "主动回应与跟随群友回应独立控制",
+    "高级设置": "仅在多账号接话或学习排队、资源紧张时调整",
+    ingress_dispatch: "默认值适合大多数部署，积压或发送限速时再调整",
+    ingress_fanout: "指定命令由多账号共同响应，不影响日常接话",
+    control_plane: "多部署协同处理消息，单机无需配置",
+    corpus_federation: "社区读取与贡献独立控制；自动贡献可能上传关键词与短句",
   };
-  if (!core && ["common", "学习与共享", "all"].includes(section)) return <p className="mb-3 text-sm">
-    选择所有群共享时，其他群可能用到本群学到的回复；社区读取和上传在
-    <Link className="underline" to="/settings?section=corpus_federation">社区共享接话库</Link>单独设置
-  </p>;
-  if (core && section === "common") return <p className="mb-3 text-sm">
-    先确认命令前缀和消息过滤规则，单机通常无需调整消息调度和多机协同 · <Link className="underline" to="/repeater?tab=config">调整接话频率与共享范围</Link>
-  </p>;
-  return guides[section] ? <p className="mb-3 text-sm">{guides[section]}</p> : null;
+  const linkClass = "font-medium text-foreground/80 hover:text-foreground hover:underline focus-visible:underline";
+  let content: ReactNode = guides[section];
+  if (!core && ["common", "学习与共享", "all"].includes(section)) {
+    content = <>所有群共享时，其他群可能使用本群学习的回复；社区读取与上传：<Link className={linkClass} to="/settings?section=corpus_federation">共享接话库</Link></>;
+  } else if (core && section === "common") {
+    content = <>单机通常无需调整消息调度和多机协同；<Link className={linkClass} to="/repeater?tab=config">接话与共享设置</Link></>;
+  }
+  return content ? <div className="mb-3 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
+    <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
+    <p className="min-w-0">{content}</p>
+  </div> : null;
 }

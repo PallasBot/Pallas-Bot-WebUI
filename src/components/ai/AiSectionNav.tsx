@@ -29,6 +29,7 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
 }) {
   const navigate = useNavigate();
   const splitNavItem = splitItem && items.find(item => item.id === splitItem.id);
+  const showSplitSelect = Boolean(splitItem && splitNavItem && activeId === splitItem.id);
   return (
     <div className={cn("ai-section-nav", compact && "ai-section-nav--compact", splitItem && "ai-section-nav--has-split", className)}>
       <nav aria-label={ariaLabel} className="seg-tabs--routes inline-flex w-fit ai-section-nav__links">
@@ -52,7 +53,7 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
           </Link>
         ))}
       </nav>
-      <div className="ai-section-nav__select">
+      <div className={cn("ai-section-nav__select", showSplitSelect && "ai-section-nav__select--with-split")}>
         <Select value={activeId} onValueChange={(id) => {
           const item = items.find((candidate) => id === candidate.id);
           if (item && item.id !== activeId) {
@@ -68,7 +69,7 @@ export default function AiSectionNav({ ariaLabel, activeId, items, className, co
           </SelectContent>
         </Select>
         {splitItem && splitNavItem && activeId === splitItem.id ? (
-          <div className="ai-section-nav__subselect mt-2 flex justify-end">
+          <div className="ai-section-nav__subselect flex justify-end">
             <SplitSelectionButton label={splitItem.label} value={splitItem.value} options={splitItem.options} navigation
               onPrimary={() => writeShellMainScrollTop(0)} onValueChange={splitItem.onValueChange} />
           </div>

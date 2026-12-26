@@ -1,0 +1,106 @@
+import { MAIN_NAV_ITEMS } from "@/config/mainNav";
+import { AI_WORKSPACE_ITEMS, isAiWorkspace } from "@/config/aiWorkspaceNav";
+import { AI_CONFIG_ROUTE_ITEMS } from "@/config/aiConfigSections";
+import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
+import type { MainNavItem } from "@/config/mainNav";
+
+export type ConfigSearchField = {
+  scope: string; source: string; source_label: string; name: string; label: string;
+  description: string; env_key: string; group: string; surface: string; anchor?: string;
+};
+export type ConfigSearchIndex = { fields: ConfigSearchField[]; complete: boolean };
+export type ConfigHit = ConfigSearchField & { to: string; location: string };
+
+const PAGE_ALIASES: Record<string, string[]> = {
+  [AI_OBSERVATION_DEFAULT_PATH]: ["AI 观测", "AI 工作区"],
+  "/ai/config/provider": ["AI 配置", "大模型配置"],
+  "/logs": ["日志报错", "报错"],
+  "/settings": ["核心配置", "基础设置"],
+  "/repeater": ["复读配置", "接话配置"],
+  "/plugins": ["插件管理"],
+  "/blacklist": ["封禁", "拉黑", "解禁", "审计", "黑名单"],
+  "/ai/config/tools?panel=search": ["联网搜索", "网络搜索", "web search", "搜索服务"],
+};
+const KEY_ALIASES: Record<string, string[]> = {
+  enable_kick_ban: ["被踢", "踢群", "踢出群", "移出群", "拉黑", "封禁", "自动拉黑", "黑名单"],
+  web_search_provider: ["联网搜索", "网络搜索", "搜索服务", "web search"],
+  web_search_strategy: ["联网搜索", "网络搜索", "搜索策略", "搜索服务"],
+  llm_chat_enabled: ["AI 服务", "智能对话", "AI 开关"],
+};
+export const QUICK_NAV_ITEMS: MainNavItem[] = [
+  ...MAIN_NAV_ITEMS.filter((item) => !isAiWorkspace(item.to)),
+  ...AI_WORKSPACE_ITEMS,
+  ...AI_CONFIG_ROUTE_ITEMS.filter((item) => item.id !== "models").map((item) => ({
+    to: item.path, label: item.label, section: "AI 配置", icon: item.icon,
+  })),
+  { to: "/ai/config/tools?panel=search", label: "联网搜索", section: "AI 配置", icon: AI_CONFIG_ROUTE_ITEMS.find(item => item.id === "tools")!.icon },
+].filter((item, index, items) => items.findIndex((candidate) => candidate.to === item.to) === index);
+
+function normalized(text: string) {
+  return text.normalize("NFKC").toLocaleLowerCase().replace(/[_-]/g, " ");
+}
+function score(q: string, name: string, ...keywords: string[]): number {
+  const tokens = normalized(q).trim().split(/\s+/).filter(Boolean);
+  const title = normalized(name);
+  const all = [title, ...keywords.map(normalized)];
+  if (!tokens.every(token => all.some(text => text.includes(token)))) return -1;
+  const needle = tokens.join(" ");
+  return title === needle ? 100 : title.startsWith(needle) ? 85 : title.includes(needle) ? 70 :
+    all.slice(1).some(text => text === needle) ? 65 : all.slice(1).some(text => text.includes(needle)) ? 40 : 20;
+}
+export function searchPages(query: string) {
+  if (!query.trim()) return QUICK_NAV_ITEMS;
+  return QUICK_NAV_ITEMS.map(item => ({ item, rank: score(query, item.label, item.to, item.section, ...(PAGE_ALIASES[item.to] ?? [])) }))
+    .filter(({ rank }) => rank >= 0).sort((a, b) => b.rank - a.rank).map(({ item }) => item);
+}
+
+const aiSurfaces: Record<string, string> = {
+  strategy: "/ai/config/dialogue",
+  session: "/ai/config/session",
+  memory: "/ai/config/memory",
+  budget: "/ai/config/budget",
+  search: "/ai/config/tools?panel=search",
+  tools: "/ai/config/tools?panel=policy",
+  sticker: "/ai/config/sticker",
+  advanced: "/ai/config/advanced",
+  media: "/ai/config/advanced",
+};
+function withField(path: string, field: string, anchor?: string): string {
+  const [pathname, search] = path.split("?");
+  const params = new URLSearchParams(search);
+  params.set("field", field);
+  return `${pathname}?${params}${anchor ? "#" + encodeURIComponent(anchor) : ""}`;
+}
+export function configDestination(item: ConfigSearchField): string | null {
+  if (item.scope === "core") return withField("/settings", item.name);
+  if (item.scope === "log_level") return "/logs";
+  if (item.scope === "arknights_kb") return withField("/ai/config/knowledge", item.name);
+  if (item.scope === "llm") {
+    if (item.name === "llm_chat_enabled") return "/ai/config/provider";
+    if (!aiSurfaces[item.surface]) return null;
+    return withField(aiSurfaces[item.surface], item.name, item.surface === "strategy" ? item.anchor : undefined);
+  }
+  if (item.scope !== "plugin" || !item.source) return null;
+  if (item.source === "greeting" && item.name === "enable_kick_ban") return "/blacklist?tab=rules";
+  if (item.source === "repeater") return withField("/repeater?tab=config", item.name);
+  return withField(`/plugins/${encodeURIComponent(item.source)}`, item.name);
+}
+function locationLabel(item: ConfigSearchField) {
+  if (item.source === "greeting" && item.name === "enable_kick_ban") return "黑名单 › 自动规则";
+  if (item.scope === "llm") {
+    const labels: Record<string, string> = {strategy:"对话", session:"会话", memory:"记忆", budget:"限额", search:"联网搜索", tools:"工具", sticker:"表情", advanced:"高级", media:"媒体"};
+    return [item.source_label, labels[item.surface], item.group].filter(Boolean).join(" › ");
+  }
+  return [item.source_label, item.group].filter(Boolean).join(" › ");
+}
+export function searchConfigFields(index: ConfigSearchIndex | undefined, query: string, excludeSource?: string): ConfigHit[] {
+  if (!query.trim() || !index) return [];
+  return index.fields.flatMap(item => {
+    if (item.source === excludeSource) return [];
+    const to = configDestination(item);
+    if (!to) return [];
+    const rank = score(query, item.label, item.name, item.env_key, item.group, item.source_label, item.source,
+      ...(KEY_ALIASES[item.name] ?? []), item.surface === "search" ? "联网搜索 网络搜索 搜索服务" : "", item.description);
+    return rank < 0 ? [] : [{ ...item, to, location: locationLabel(item), rank }];
+  }).sort((a, b) => b.rank - a.rank || a.label.localeCompare(b.label, "zh-CN")).map(({ rank: _, ...item }) => item);
+}

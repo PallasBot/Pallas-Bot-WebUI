@@ -64,11 +64,6 @@
   transform: rotate(180deg);
 }
 
-.config-directory__compact.settings-select {
-  grid-template-columns: minmax(0, 1fr);
-  padding: 0;
-}
-
 .management-page .config-editor > .plugin-config-page__card {
   display: contents;
 }
@@ -78,23 +73,11 @@
 }
 
 .config-editor-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px;
   margin-bottom: 16px;
 }
 
 .management-page .config-editor .plugin-config-form-grid {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
-}
-
-@media (min-width: 1180px) and (min-height: 580px) {
-  .settings-directory {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-  }
 }
 
 @media (max-width: 600px) {

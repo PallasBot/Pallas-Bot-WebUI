@@ -174,6 +174,7 @@ export default function ConfigFieldRenderer({
   return (
     <div
       className={cn("config-field-renderer form-field", usesBoolSwitch && "config-field-renderer--bool")}
+      data-config-field={field.name}
       role={usesStringMap || usesPersonaOutputFirewall ? "group" : undefined}
       aria-labelledby={usesStringMap || usesPersonaOutputFirewall ? fieldLabelId : undefined}
       aria-describedby={usesStringMap || usesPersonaOutputFirewall ? describedBy : undefined}

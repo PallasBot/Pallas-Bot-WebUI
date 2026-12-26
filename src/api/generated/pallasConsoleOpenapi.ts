@@ -2098,6 +2098,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/config-search-index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Config Search Index */
+        get: operations["_config_search_index_pallas_api_config_search_index_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/plugins/capabilities": {
         parameters: {
             query?: never;
@@ -6480,6 +6497,45 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** ConfigSearchField */
+        ConfigSearchField: {
+            /** Scope */
+            scope: string;
+            /** Source */
+            source: string;
+            /** Source Label */
+            source_label: string;
+            /** Name */
+            name: string;
+            /** Label */
+            label: string;
+            /** Description */
+            description: string;
+            /** Env Key */
+            env_key: string;
+            /**
+             * Group
+             * @default
+             */
+            group: string;
+            /**
+             * Surface
+             * @default
+             */
+            surface: string;
+            /**
+             * Anchor
+             * @default
+             */
+            anchor: string;
+        };
+        /** ConfigSearchIndexData */
+        ConfigSearchIndexData: {
+            /** Fields */
+            fields: components["schemas"]["ConfigSearchField"][];
+            /** Complete */
+            complete: boolean;
+        };
         /** DbSqliteFiles */
         DbSqliteFiles: {
             /** Database Bytes */
@@ -9377,6 +9433,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["CommunityConnectivityCheckData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[ConfigSearchIndexData] */
+        _ApiOkResponse_ConfigSearchIndexData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["ConfigSearchIndexData"];
             /** Error */
             error?: null;
         };
@@ -17852,6 +17920,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_list_PluginCatalogRow__"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _config_search_index_pallas_api_config_search_index_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_ConfigSearchIndexData_"];
                 };
             };
             /** @description Validation Error */

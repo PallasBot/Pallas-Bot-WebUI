@@ -77,11 +77,15 @@ export default function AiConfigPage() {
   });
 
   useEffect(() => {
-    if (!location.hash) return;
+    const field = new URLSearchParams(location.search).get("field");
+    if (!location.hash && !field) return;
     let rawHash: string;
     try { rawHash = decodeURIComponent(location.hash.slice(1)); } catch { return; }
     const scroll = () => {
-      const target = document.getElementById(rawHash) ?? document.getElementById(`llm-group-${rawHash}`);
+      const fieldNode = field ? Array.from(document.querySelectorAll<HTMLElement>("[data-config-field]")).find(node => node.dataset.configField === field) : null;
+      const details = fieldNode?.closest("details");
+      if (details) details.open = true;
+      const target = fieldNode ?? document.getElementById(rawHash) ?? document.getElementById(`llm-group-${rawHash}`);
       scrollShellMainToElement(target);
     };
     scroll();
@@ -94,7 +98,7 @@ export default function AiConfigPage() {
       cancelAnimationFrame(frame);
       window.clearTimeout(timer);
     };
-  }, [activeId, location.hash, llmQ.data]);
+  }, [activeId, location.hash, location.search, llmQ.data]);
 
   const refresh = () => Promise.all(
     configRefreshKeys(activeId).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
@@ -193,7 +197,7 @@ function ModelsConfigSection() {
             if (item) navigate(item.path);
           }}
         />
-        {slots.middle ? <div className="flex flex-wrap items-center gap-2">{slots.middle}</div> : null}
+        {slots.middle ? <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{slots.middle}</div> : null}
       </div>
       <div className="page-viewport__body"><AiConfigProviderSection /></div>
     </>

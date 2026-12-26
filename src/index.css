@@ -643,17 +643,27 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
   }
 
   .shell-command-nav__content {
-    top: 0;
-    left: 0;
-    width: 100vw;
-    height: var(--visual-viewport-height, 100dvh);
-    max-height: var(--visual-viewport-height, 100dvh);
+    top: max(12px, env(safe-area-inset-top));
+    left: 50%;
+    width: min(28rem, calc(100vw - 24px));
+    height: auto;
+    max-height: min(70dvh, calc(var(--visual-viewport-height, 100dvh) - max(12px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom))));
     box-sizing: border-box;
-    transform: none;
-    border-radius: 0;
-    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+    transform: translateX(-50%);
+    border-radius: var(--radius-md, 12px);
   }
-}
+
+  .shell-command-nav__search-field {
+    font-size: 16px;
+  }
+
+  .shell-command-nav__list {
+    max-height: none;
+  }
+
+  .shell-command-nav__foot {
+    display: none;
+  }}
 
 .seg-tabs__list > .seg-tabs__trigger {
   align-items: center;

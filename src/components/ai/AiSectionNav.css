@@ -64,6 +64,21 @@
 @container (width < 45rem) {
   .ai-section-nav--has-split > .ai-section-nav__links { display: none; }
   .ai-section-nav--has-split > .ai-section-nav__select { display: block; }
+  .ai-section-nav--has-split > .ai-section-nav__select--with-split {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .ai-section-nav__select--with-split > [role="combobox"] {
+    flex: 1 1 8rem;
+    min-width: min(7rem, 100%);
+    width: auto;
+  }
+  .ai-section-nav__select--with-split > .ai-section-nav__subselect {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+  }
 }
 
 .ai-section-nav .console-split-selection > :is(a, button):focus-visible {

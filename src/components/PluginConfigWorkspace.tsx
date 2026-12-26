@@ -11,6 +11,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { Link, useSearchParams } from "react-router-dom";
+import GlobalConfigSearchResults from "@/components/GlobalConfigSearchResults";
 import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections } from "@/components/config/SettingsDirectory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
@@ -324,9 +325,17 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     message: string;
     occurredAt: number;
   } | null>(null);
-  const [fieldSearch, setFieldSearch] = useState("");
+  const [params] = useSearchParams();
+  const requestedField = params.get("field") || "";
+  const [fieldSearch, setFieldSearch] = useState(requestedField);
   const searchInput = useRef<HTMLInputElement>(null);
   const [detailTab, setDetailTab] = useState<ConfigTab>("config");
+  useEffect(() => {
+    if (!requestedField) return;
+    setFieldSearch(requestedField);
+    setDetailTab("config");
+    setMode("form");
+  }, [name, requestedField]);
   const fieldValuesRef = useRef(fieldValues);
   fieldValuesRef.current = fieldValues;
   const rawRef = useRef(raw);
@@ -771,8 +780,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const inConfigDialog = workspaceSlot !== undefined && !compact;
   const standaloneConfig = compact && (name === "repeater" || name === "pb_core") && !isDialog;
   const showSearch = (inConfigDialog || standaloneConfig) && activeEditor && editorMode === "form" && formFields.length > 0;
-  const query = showSearch ? fieldSearch.trim().toLowerCase() : "";
-  const [params] = useSearchParams();
+  const query = showSearch && !gatewayHiddenFieldSet.has(fieldSearch) ? fieldSearch.trim().toLowerCase() : "";
   const core = name === "pb_core";
   const sections = settingsSections(standaloneConfig ? formFields : [], standaloneConfig ? cfgQ.data?.field_groups ?? [] : [], core);
   const requested = params.get("section") || (sections.has("common") ? "common" : "all");
@@ -800,21 +808,26 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         <Link className="mb-3 inline-block text-sm underline" to="/repeater">复读概览与消息查询</Link>
       )}
       {isDialog && name === "pb_core" && <Link className="mb-3 inline-block text-sm underline" to="/settings">基础配置</Link>}
-      {(inConfigDialog || standaloneConfig) && (showSearch || modeToggle) && (
-        <div className={standaloneConfig ? "config-editor-tools" : "mb-3 flex flex-wrap items-center gap-2"}>
+      {standaloneConfig && showSearch ? (
+        <ChromeTools wrapOnNarrow className="config-editor-tools">
+          <SearchInput ref={searchInput} aria-label="搜索配置项" clearLabel="清除配置搜索"
+            className="min-w-[6rem] flex-1" placeholder={core ? "搜索全局配置与页面" : "搜索所有分区"}
+            value={fieldSearch} onValueChange={setFieldSearch} />
+          {sections.size > 1 && <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setFieldSearch("")} />}
+          <Button className="shrink-0" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
+            {saving ? "保存中…" : "保存配置"}
+          </Button>
+        </ChromeTools>
+      ) : inConfigDialog && (showSearch || modeToggle) ? (
+        <div className="mb-3 flex flex-wrap items-center gap-2">
           {showSearch && (
             <SearchInput ref={searchInput} aria-label="搜索配置项" clearLabel="清除配置搜索"
-              className="flex-[1_1_14rem]" placeholder={standaloneConfig ? "搜索所有分区" : "搜索配置项、键名或说明"}
+              className="flex-[1_1_14rem]" placeholder="搜索配置项、键名或说明"
               value={fieldSearch} onValueChange={setFieldSearch} />
           )}
-          {inConfigDialog && modeToggle}
-          {standaloneConfig && showSearch && (
-            <Button size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
-              {saving ? "保存中…" : "保存配置"}
-            </Button>
-          )}
+          {modeToggle}
         </div>
-      )}
+      ) : null}
 
       {standaloneConfig && <>
         {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">
@@ -822,7 +835,10 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           <Button type="button" size="sm" variant="outline" disabled={saving}
             onClick={() => setFieldValues(baseline)}>撤销修改</Button>
         </div>}
-        {query ? <p className="mb-3 text-sm text-muted-foreground">正在搜索所有分区</p> : <>
+        {query ? <>
+          {core && fieldSearch !== requestedField ? <GlobalConfigSearchResults query={fieldSearch} /> : null}
+          <p className="mb-3 text-sm text-muted-foreground">{core ? "本页配置" : "正在搜索所有分区"}</p>
+        </> : <>
           {requested !== section.id && <p role="status">该分区当前不可用，已显示全部配置</p>}
           {presets.length > 0 && <FrequencyPicker presets={presets} values={fieldValues}
             onChange={patch => setFieldValues(prev => ({ ...prev, ...patch }))} />}
@@ -1022,11 +1038,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       <div className={shellClass}>{body}</div>
     </div>
   );
-  if (!standaloneConfig || sections.size === 1) return editor;
-  return <div className="config-directory-layout grid min-w-0 items-start gap-3">
-    <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setFieldSearch("")} />
-    <div className="min-w-0">{editor}</div>
-  </div>;
+  return editor;
 });
 
 export default PluginConfigWorkspace;

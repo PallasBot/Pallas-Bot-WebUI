@@ -2220,8 +2220,26 @@ html[data-theme="light"] .panel-hd-collapse-btn.ui-btn:hover:not(:disabled) {
   animation: shell-command-nav-in 0.16s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.shell-command-nav__search-row {
+  display: flex;
+  align-items: center;
+  flex: 0 0 auto;
+  padding-right: 4px;
+  border-bottom: 1px solid var(--control-edge);
+}
+
+.shell-command-nav__search-row [cmdk-input-wrapper] {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 0;
+}
+
 .shell-command-nav__list {
   max-height: min(56dvh, 440px);
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .shell-command-nav__item-icon {

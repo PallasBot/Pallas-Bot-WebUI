@@ -20,8 +20,13 @@ const api = vi.hoisted(() => ({
   fetchShardObservability: vi.fn(),
   fetchSystemRestartAvailability: vi.fn(),
   postSystemRestart: vi.fn(),
+  fetchConfigIndex: vi.fn(),
 }));
 
+vi.mock("@/api/http", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/api/http")>();
+  return { ...original, http: { ...original.http, get: (...args: unknown[]) => api.fetchConfigIndex(...args) } };
+});
 vi.mock("@/api/uiPreferences", () => ({ fetchUiPreferences: async () => { throw Object.assign(new Error("unsupported"), { isAxiosError: true, response: { status: 404 } }); } }));
 vi.mock("@/api/health", () => ({ fetchHealth: api.fetchHealth }));
 vi.mock("@/api/console", () => ({ fetchAiInstallStatus: api.fetchAiInstallStatus }));
@@ -75,7 +80,9 @@ function renderShell(path = "/plugins") {
       element: <DraftProtectionProvider><AppShell /></DraftProtectionProvider>,
       children: [
         { path: "plugins", element: <DirtyPluginsRoute /> },
+        { path: "plugins/:name", element: <h1>Plugin detail route</h1> },
         { path: "instances", element: <h1>Instances route</h1> },
+        { path: "blacklist", element: <h1>Blacklist route</h1> },
         { path: "database", element: <h1>Database route</h1> },
         { path: "logs", element: <h1>Logs route</h1> },
         { path: "repeater", element: <h1>Repeater route</h1> },
@@ -118,6 +125,10 @@ beforeEach(() => {
   api.fetchShardObservability.mockResolvedValue({ sharded: false });
   api.fetchSystemRestartAvailability.mockResolvedValue({ restart_available: true, deployment_mode: "venv" });
   api.postSystemRestart.mockResolvedValue({ message: "scheduled" });
+  api.fetchConfigIndex.mockResolvedValue({ data: { ok: true, data: { complete: true, fields: [{
+    scope: "plugin", source: "greeting", source_label: "牛牛欢迎", name: "enable_kick_ban", label: "被踢出群时加入黑名单",
+    description: "被移出群后自动拉黑", env_key: "ENABLE_KICK_BAN", group: "", surface: "",
+  }] } } });
 });
 
 afterEach(() => {
@@ -201,15 +212,16 @@ it("keeps one usable dirty-route confirmation when leaving from the drawer", asy
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
   expect(router.state.location.pathname).toBe("/plugins");
   expect(screen.getByText("保留的草稿")).toBeTruthy();
-  expect(menu.contains(document.activeElement)).toBe(true);
-
-  await user.click(within(menu).getByRole("link", { name: "数据库实例" }));
+  expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
+  await user.click(screen.getByRole("button", { name: "打开菜单" }));
+  const reopened = await screen.findByRole("dialog", { name: "主导航" });
+  await user.click(within(reopened).getByRole("link", { name: "数据库实例" }));
   await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await screen.findByRole("heading", { name: "Instances route" });
   expect(screen.queryByRole("alertdialog")).toBeNull();
 });
 
-it("keeps the drawer usable beneath the restart confirmation", async () => {
+it("closes the drawer before the restart confirmation", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { queryClient } = renderShell();
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
@@ -218,7 +230,7 @@ it("keeps the drawer usable beneath the restart confirmation", async () => {
 
   const confirm = await screen.findByRole("alertdialog");
   expect(confirm.textContent).toContain("重启 Bot");
-  expect(menu.isConnected).toBe(true);
+  expect(menu.isConnected).toBe(false);
   expect(screen.getAllByRole("alertdialog")).toHaveLength(1);
   for (let i = 0; i < 4; i++) {
     await user.tab();
@@ -226,8 +238,8 @@ it("keeps the drawer usable beneath the restart confirmation", async () => {
   }
   await user.click(within(confirm).getByRole("button", { name: "取消" }));
   await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
-  expect(screen.getByRole("dialog", { name: "主导航" })).toBe(menu);
-  expect(menu.contains(document.activeElement)).toBe(true);
+  expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
+  expect(api.postSystemRestart).not.toHaveBeenCalled();
   queryClient.clear();
 });
 
@@ -258,14 +270,14 @@ it("opens searchable navigation with Ctrl+K and restores the mobile entry after 
   trigger.focus();
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  const dialog = await screen.findByRole("dialog", { name: "快速导航" });
-  const search = within(dialog).getByRole("combobox", { name: "搜索页面" });
+  const dialog = await screen.findByRole("dialog", { name: "全局搜索" });
+  const search = within(dialog).getByRole("combobox", { name: "全局搜索" });
   await user.type(search, "数据库");
-  await user.keyboard("{ArrowDown}");
+  // Exact page names are ranked first.
   await user.keyboard("{Enter}");
 
   await waitFor(() => expect(router.state.location.pathname).toBe("/database"));
-  await waitFor(() => expect(screen.queryByRole("dialog", { name: "快速导航" })).toBeNull());
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "全局搜索" })).toBeNull());
   await waitFor(() => expect(document.activeElement).toBe(trigger));
 });
 
@@ -287,7 +299,7 @@ it.each(["input", "textarea", "select", "contenteditable"])(
     editor.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(false);
-    expect(screen.queryByRole("dialog", { name: "快速导航" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "全局搜索" })).toBeNull();
   },
 );
 
@@ -305,7 +317,7 @@ it.each(["dialog", "alertdialog"])(
     document.body.dispatchEvent(event);
 
     expect(event.defaultPrevented).toBe(false);
-    expect(screen.queryByRole("dialog", { name: "快速导航" })).toBeNull();
+    expect(screen.queryByRole("dialog", { name: "全局搜索" })).toBeNull();
   },
 );
 
@@ -316,7 +328,7 @@ it.each(["Ctrl+K", "Escape"])("restores the original focus target after quick-na
   trigger.focus();
 
   fireEvent.keyDown(trigger, { key: "k", ctrlKey: true });
-  const search = await screen.findByRole("combobox", { name: "搜索页面" });
+  const search = await screen.findByRole("combobox", { name: "全局搜索" });
   expect(document.activeElement).toBe(search);
 
   if (closeKey === "Ctrl+K") {
@@ -326,7 +338,7 @@ it.each(["Ctrl+K", "Escape"])("restores the original focus target after quick-na
   }
 
   await waitFor(() => expect(document.activeElement).toBe(trigger));
-  expect(screen.queryByRole("combobox", { name: "搜索页面" })).toBeNull();
+  expect(screen.queryByRole("combobox", { name: "全局搜索" })).toBeNull();
 });
 
 it("uses the current quick-navigation trigger if its original focus target disappears", async () => {
@@ -336,7 +348,7 @@ it("uses the current quick-navigation trigger if its original focus target disap
   mobileTrigger.focus();
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  await screen.findByRole("combobox", { name: "搜索页面" });
+  await screen.findByRole("combobox", { name: "全局搜索" });
   act(() => setShellNarrow(false));
   const desktopTrigger = document.querySelector<HTMLButtonElement>(".shell__quick-nav-trigger");
   if (!desktopTrigger) throw new Error("Desktop quick-navigation trigger was not rendered");
@@ -352,7 +364,7 @@ it("keeps a dirty config draft behind quick-nav route confirmation", async () =>
   await user.click(screen.getByRole("button", { name: "标记草稿" }));
 
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  const search = await screen.findByRole("combobox", { name: "搜索页面" });
+  const search = await screen.findByRole("combobox", { name: "全局搜索" });
   await user.type(search, "数据库");
   await user.keyboard("{ArrowDown}{Enter}");
 
@@ -365,15 +377,16 @@ it("keeps a dirty config draft behind quick-nav route confirmation", async () =>
   expect(screen.getByText("保留的草稿")).toBeTruthy();
 });
 
-it("keeps mobile quick navigation in the drawer, not in the top bar", async () => {
+it("offers global search in the mobile top bar and retains the drawer shortcut", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell();
   const menuButton = screen.getByRole("button", { name: "打开菜单" });
+  expect(screen.getByRole("button", { name: "全局搜索" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "打开快速导航" })).toBeNull();
   await user.click(menuButton);
   const menu = await screen.findByRole("dialog", { name: "主导航" });
   await user.click(within(menu).getByRole("button", { name: "打开快速导航" }));
-  await screen.findByRole("combobox", { name: "搜索页面" });
+  await screen.findByRole("combobox", { name: "全局搜索" });
   expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(menuButton));
@@ -386,7 +399,7 @@ it("offers a visible desktop quick-navigation entry", async () => {
   const trigger = await screen.findByRole("button", { name: "打开快速导航" });
 
   await user.click(trigger);
-  expect(await screen.findByRole("combobox", { name: "搜索页面" })).not.toBeNull();
+  expect(await screen.findByRole("combobox", { name: "全局搜索" })).not.toBeNull();
 });
 
 it("offers four direct mobile shortcuts and More for other pages", async () => {
@@ -474,7 +487,7 @@ it("returns from quick navigation to More when the drawer was opened by More", a
   await user.click(more);
   const menu = await screen.findByRole("dialog", { name: "主导航" });
   await user.click(within(menu).getByRole("button", { name: "打开快速导航" }));
-  await screen.findByRole("combobox", { name: "搜索页面" });
+  await screen.findByRole("combobox", { name: "全局搜索" });
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(more));
 });
@@ -640,8 +653,8 @@ it("finds AI workspace pages and existing model names from quick navigation", as
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell("/ai/session?bot=10001&group=20002&scene=group_chat");
   fireEvent.keyDown(window, { key: "k", ctrlKey: true });
-  const dialog = within(await screen.findByRole("dialog", { name: "快速导航" }));
-  const search = dialog.getByRole("combobox", { name: "搜索页面" });
+  const dialog = within(await screen.findByRole("dialog", { name: "全局搜索" }));
+  const search = dialog.getByRole("combobox", { name: "全局搜索" });
   await user.type(search, "大模型配置");
   expect(dialog.getByRole("option", { name: /AI 配置/ })).toBeTruthy();
   await user.clear(search);
@@ -742,4 +755,21 @@ it("closes the mobile menu when the current page is selected again", async () =>
   const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
   await user.click(drawer.getByRole("link", { name: "插件列表" }));
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull());
+});
+
+it("searches installed configuration metadata and routes to the relocated automatic blacklist rule", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  const { router } = renderShell();
+  const entry = screen.getByRole("button", { name: "全局搜索" });
+  await user.click(entry);
+  const dialog = await screen.findByRole("dialog", { name: "全局搜索" });
+  const search = within(dialog).getByRole("combobox", { name: "全局搜索" });
+  expect(document.activeElement).not.toBe(search);
+  await user.type(search, "被踢");
+  const option = await within(dialog).findByRole("option", { name: /被踢出群时加入黑名单/ });
+  expect(option.textContent).toContain("自动规则");
+  expect(api.fetchConfigIndex.mock.calls.filter(([path]) => path === "/config-search-index")).toHaveLength(1);
+  await user.click(option);
+  await waitFor(() => expect(router.state.location.pathname).toBe("/blacklist"));
+  expect(router.state.location.search).toBe("?tab=rules");
 });

@@ -118,15 +118,8 @@ function GuidedField({ field, fields, values, onChange }: {
     current = fields.find(item => item.name === key);
     if (values[key] !== expected) reason = `开启「${current ? fieldDisplayTitle(current) : key}」后生效`;
   }
-  const description = field.description?.split("\n")
-    .filter(line => !line.includes("按字段类型填写；JSON 类须合法"))
-    .map(line => line.replace(/^(用途|填写|说明)：/, "").replace(/。$/, ""))
-    .join("；");
-  return <div className="col-span-full grid min-w-0 gap-1 sm:grid-cols-2 sm:items-center sm:gap-5">
-    <PluginConfigFieldShell field={{ ...field, description: reason || description }} modelValue={values[field.name] ?? ""} disabled={!!reason}
-      onValueChange={value => onChange(field.name, value)} />
-    <p aria-hidden className="min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
-      {reason || description}
-    </p>
-  </div>;
+  return <PluginConfigFieldShell
+    className={isWideConfigField(field) ? "col-span-full" : !isCompactMobileConfigField(field) ? "plugin-config-form-item--mobile-wide" : undefined}
+    field={field} modelValue={values[field.name] ?? ""} disabled={!!reason} disabledReason={reason}
+    onValueChange={value => onChange(field.name, value)} />;
 }
