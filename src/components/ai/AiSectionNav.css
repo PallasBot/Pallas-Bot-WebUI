@@ -64,7 +64,7 @@
 @container (width < 45rem) {
   .ai-section-nav--has-split > .ai-section-nav__links { display: none; }
   .ai-section-nav--has-split > .ai-section-nav__select { display: block; }
-  .ai-section-nav--has-split > .ai-section-nav__select--with-split {
+  .ai-section-nav.ai-section-nav--has-split > .ai-section-nav__select--with-split {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
