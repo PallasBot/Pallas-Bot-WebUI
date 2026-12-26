@@ -48,12 +48,15 @@ it("presents genuine current restrictions and latest recorded reasons, filters b
   show();
   expect(await screen.findByText("推广广告")).toBeTruthy();
   expect(screen.getByText("持续辱骂")).toBeTruthy();
-  const entry = screen.getByText("推广广告").closest("li")!;
+  const table = screen.getByRole("table", { name: "现行封禁" });
+  expect(within(table).getAllByRole("columnheader").map(node => node.textContent?.trim()))
+    .toEqual(["QQ / 群号", "范围", "封禁原因", "操作者", "时间", "操作"]);
+  const entry = screen.getByText("推广广告").closest("tr")!;
   expect(within(entry).getByText("QQ 99999")).toBeTruthy();
   expect(entry.querySelector("time")?.getAttribute("title")).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
   expect(screen.queryByText("222222")).toBeNull();
   fireEvent.change(screen.getByRole("searchbox", { name: "搜索现行名单" }), { target: { value: "12345" } });
-  const row = screen.getByText("67890").closest("li")!;
+  const row = screen.getByText("67890").closest("tr")!;
   fireEvent.click(within(row).getByRole("button", { name: "解禁" }));
   const dialog = screen.getByRole("dialog");
   fireEvent.change(within(dialog).getByRole("textbox", { name: "操作原因" }), { target: { value: "申诉通过" } });
@@ -65,6 +68,8 @@ it("presents genuine current restrictions and latest recorded reasons, filters b
 it("queries real audit records by reason and does not falsely filter when old Bot ignores search", async () => {
   show("/blacklist?tab=audit");
   await screen.findByText("推广广告");
+  expect(within(screen.getByRole("table", { name: "黑名单审计" })).getAllByRole("columnheader").map(node => node.textContent?.trim()))
+    .toEqual(["QQ / 群号", "范围", "操作类型", "封禁原因", "操作者", "时间"]);
   const search = screen.getByRole("searchbox", { name: "搜索黑名单操作记录" });
   fireEvent.change(search, { target: { value: "广告" } });
   await waitFor(() => expect(api.rows).toHaveBeenCalledWith(expect.objectContaining({ q: "广告", offset: 0 })));
@@ -77,6 +82,8 @@ it("queries real audit records by reason and does not falsely filter when old Bo
 it("uses separate plugin ACL and updates only the selected plugin's restriction", async () => {
   show("/blacklist?tab=plugins&plugin=draw");
   await screen.findByText("67890");
+  expect(within(screen.getByRole("table", { name: "插件限制" })).getAllByRole("columnheader").map(node => node.textContent?.trim()))
+    .toEqual(["QQ 号", "操作"]);
   fireEvent.click(screen.getByRole("button", { name: "解除限制" }));
   fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "确认解除" }));
   await waitFor(() => expect(api.putGovernance).toHaveBeenCalledWith("draw", { blocked_user_ids: [] }));

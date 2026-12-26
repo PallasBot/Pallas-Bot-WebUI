@@ -1,54 +1,89 @@
 .blacklist-page {
   gap: var(--hub-page-gap, 18px);
-  --blacklist-divider: color-mix(in srgb, var(--text) 8%, transparent);
+  --blacklist-divider: color-mix(in srgb, var(--text) 11%, transparent);
 }
-.blacklist-page .blacklist-list {
-  display: grid;
+.blacklist-table-region {
+  container-type: inline-size;
   min-width: 0;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
-.blacklist-page .blacklist-entry {
-  display: grid;
+.blacklist-table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 100%;
   min-width: 0;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--console-layout-gap, 12px);
-  padding: 10px 0;
+  text-align: start;
+  font-size: .875rem;
 }
-.blacklist-page .blacklist-entry + .blacklist-entry {
-  border-top: 1px solid var(--blacklist-divider);
+.blacklist-col--id { width: 9rem; }
+.blacklist-col--scope { width: 7.5rem; }
+.blacklist-col--action { width: 5.5rem; }
+.blacklist-col--operator { width: 9.25rem; }
+.blacklist-col--time { width: 11rem; }
+.blacklist-col--actions { width: 9.75rem; }
+.blacklist-table--plugin .blacklist-col--id { width: auto; }
+.blacklist-table th {
+  color: var(--text-muted);
+  font-size: .75rem;
+  font-weight: 600;
+  text-align: start;
+  padding: 9px 8px 11px;
+  border-bottom: 1px solid var(--blacklist-divider);
 }
-.blacklist-page .blacklist-entry--plugin {
-  grid-template-columns: minmax(0, 1fr) auto;
+.blacklist-table td {
+  padding: 13px 8px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
 }
-.blacklist-page .blacklist-entry--audit {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, .8fr);
-}
-.blacklist-page .blacklist-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-.blacklist-time { white-space: nowrap; }
+.blacklist-table tbody tr + tr td { border-top: 1px solid var(--blacklist-divider); }
+.blacklist-table th:first-child, .blacklist-table td:first-child { padding-inline-start: 0; }
+.blacklist-table th:last-child, .blacklist-table td:last-child { padding-inline-end: 0; }
+.blacklist-table th.blacklist-cell--actions { text-align: end; }
+.blacklist-id { font-variant-numeric: tabular-nums; font-weight: 600; }
+.blacklist-cell--operator { color: var(--text-muted); font-size: .8125rem; }
+.blacklist-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px; }
+.blacklist-time { white-space: nowrap; font-size: .8125rem; }
 .blacklist-time__compact { display: none; }
-.blacklist-entry--audit > .blacklist-time { justify-self: end; }
-@media (max-width: 560px) {
+@container (width >= 54rem) {
+  .blacklist-table th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    background: var(--bg-card);
+    box-shadow: inset 0 -1px var(--blacklist-divider);
+    border-bottom: 0;
+  }
+}
+/* Use the real available content width, not the window width. Mobile and narrow
+   desktop keep a compact single-DOM layout with the same accessible table data. */
+@container (width < 54rem) {
+  .blacklist-table, .blacklist-table tbody { display: block; width: 100%; }
+  .blacklist-table colgroup { display: none; }
+  .blacklist-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .blacklist-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 6px 10px;
+    padding: 12px 0;
+  }
+  .blacklist-table tbody tr + tr { border-top: 1px solid var(--blacklist-divider); }
+  .blacklist-table tbody tr + tr td { border-top: 0; }
+  .blacklist-table td { display: block; min-width: 0; padding: 0; }
+  .blacklist-table .blacklist-cell--scope { justify-self: end; text-align: end; }
+  .blacklist-table .blacklist-cell--reason,
+  .blacklist-table--active .blacklist-cell--actions { grid-column: 1 / -1; }
+  .blacklist-table--audit .blacklist-cell--action { grid-column: 1 / -1; }
+  .blacklist-table .blacklist-cell--time { justify-self: end; }
+  .blacklist-time { font-size: .75rem; }
   .blacklist-time__wide { display: none; }
   .blacklist-time__compact { display: inline; }
-  .blacklist-page .blacklist-entry {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 6px;
-  }
-  .blacklist-page .blacklist-entry--audit {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: end;
-  }
-  .blacklist-entry--audit > :first-child { grid-column: 1 / -1; }
-  .blacklist-page .blacklist-entry--plugin {
-    grid-template-columns: minmax(0, 1fr) auto;
-  }
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSearchParams } from "react-router-dom";
 import { Blocks, History, Plus, Shield, ShieldBan, Users, Zap } from "lucide-react";
@@ -46,6 +46,28 @@ function BlacklistTime({ value }: { value: unknown }) {
     <span className="blacklist-time__wide">{full}</span>
     <span className="blacklist-time__compact" aria-hidden>{timeLabel(value, true)}</span>
   </time>;
+}
+
+type BlacklistColumn = "id" | "scope" | "reason" | "operator" | "time" | "actions" | "action";
+const COLUMN_TITLES: Record<BlacklistColumn, string> = {
+  id: "QQ / 群号", scope: "范围", reason: "封禁原因", operator: "操作者",
+  time: "时间", actions: "操作", action: "操作类型",
+};
+
+function BlacklistTable({ label, variant, columns, children }: {
+  label: string; variant: "active" | "audit" | "plugin"; columns: readonly BlacklistColumn[]; children: ReactNode;
+}) {
+  return <div className="blacklist-table-region">
+    <table role="table" aria-label={label} className={`blacklist-table blacklist-table--${variant}`}>
+      <colgroup>{columns.map(column => <col key={column} className={`blacklist-col--${column}`} />)}</colgroup>
+      <thead role="rowgroup">
+        <tr role="row">{columns.map(column => <th role="columnheader" scope="col" key={column} className={`blacklist-cell--${column}`}>
+          {variant === "plugin" && column === "id" ? "QQ 号" : COLUMN_TITLES[column]}
+        </th>)}</tr>
+      </thead>
+      <tbody role="rowgroup">{children}</tbody>
+    </table>
+  </div>;
 }
 
 function Count({ label, value }: { label: string; value: number | null }) {
@@ -259,7 +281,7 @@ export default function BlacklistPage() {
           </div>
         </Card>
 
-        <Card className="overflow-hidden shadow-none">
+        <Card className="shadow-none">
           <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-[var(--blacklist-divider)] p-3">
             <CardTitle withIcon><PanelTitleIcon icon={ShieldBan} />现行名单</CardTitle>
             <span className="text-xs text-muted-foreground">{rows.length} 条</span>
@@ -269,27 +291,29 @@ export default function BlacklistPage() {
             {latest.isError ? <p role="alert" className="text-xs text-destructive">无法读取现行封禁的审计摘要</p> : null}
             {capped ? <p role="status" className="text-xs text-muted-foreground">已达到配置读取上限；名单可能不完整，可在操作记录中继续查询</p> : null}
             <StateBlock loading={users.isPending || groups.isPending} empty={!rows.length && !activeUnavailable} emptyText={q ? "没有匹配的限制" : "暂无封禁记录"}>
-              <ul className="blacklist-list" aria-label="现行封禁">
+              <BlacklistTable label="现行封禁" variant="active" columns={["id", "scope", "reason", "operator", "time", "actions"]}>
                 {shownRows.map(row => {
                   const recorded = latestByKey.get(banKey(row));
                   const info = recorded?.action === "ban" && (row.time == null || Number(recorded.created_at) >= row.time) ? recorded : undefined;
-                  return <li key={banKey(row)} className="blacklist-entry">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2"><strong className="tabular-nums">{row.id}</strong><Badge variant="warn">{SCOPES[row.scope]}</Badge></div>
-                    {row.groupId != null ? <p className="mt-1 text-xs text-muted-foreground">群 {row.groupId}</p> : null}
-                  </div>
-                  <div className="min-w-0 text-sm">
-                    <p className="[overflow-wrap:anywhere]">{typeof info?.reason === "string" && info.reason.trim() ? info.reason : support.isPending || latest.isFetching ? "读取原因…" : !canRecordReason ? "原因见操作记录" : latest.isError ? "原因暂无法读取" : "未记录原因"}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground"><span className="[overflow-wrap:anywhere]">{operatorLabel(info?.operator ?? row.operator)}</span><span aria-hidden>·</span><BlacklistTime value={info?.created_at ?? row.time} /></div>
-                  </div>
-                  <div className="blacklist-actions">
-                    <Button type="button" variant="ghost" size="sm" icon={History}
-                      onClick={() => filter({ tab: "audit", q: String(row.id) })}>记录</Button>
-                    <Button type="button" variant="outline" size="sm" onClick={() => openRemove(row)}>解禁</Button>
-                  </div>
-                </li>;
+                  const reason = typeof info?.reason === "string" && info.reason.trim() ? info.reason : support.isPending || latest.isFetching ? "读取原因…" : !canRecordReason ? "原因见操作记录" : latest.isError ? "原因暂无法读取" : "未记录原因";
+                  return <tr role="row" key={banKey(row)} className="blacklist-entry">
+                    <td role="cell" className="blacklist-cell--id"><strong className="blacklist-id">{row.id}</strong></td>
+                    <td role="cell" className="blacklist-cell--scope"><Badge variant="warn">{SCOPES[row.scope]}</Badge>
+                      {row.groupId != null ? <p className="mt-1 text-xs text-muted-foreground tabular-nums">群 {row.groupId}</p> : null}
+                    </td>
+                    <td role="cell" className="blacklist-cell--reason">{reason}</td>
+                    <td role="cell" className="blacklist-cell--operator">{operatorLabel(info?.operator ?? row.operator)}</td>
+                    <td role="cell" className="blacklist-cell--time"><BlacklistTime value={info?.created_at ?? row.time} /></td>
+                    <td role="cell" className="blacklist-cell--actions">
+                      <div className="blacklist-actions">
+                        <Button type="button" variant="ghost" size="sm" icon={History}
+                          onClick={() => filter({ tab: "audit", q: String(row.id) })}>记录</Button>
+                        <Button type="button" variant="outline" size="sm" onClick={() => openRemove(row)}>解禁</Button>
+                      </div>
+                    </td>
+                  </tr>;
                 })}
-              </ul>
+              </BlacklistTable>
               {rows.length ? pagination(rows.length, shownRows.length) : null}
             </StateBlock>
             {shownRows.length ? <p className="text-xs text-muted-foreground">原因及完整历史见操作记录；旧记录缺失的字段显示为未记录</p> : null}
@@ -305,12 +329,12 @@ export default function BlacklistPage() {
             <p className="text-xs text-muted-foreground">仅限制所选插件，号主除外；与全局/群封禁独立，不记录在黑名单审计中</p>
             <StateBlock loading={pluginList.isPending || (!!plugin && governance.isPending)} error={pluginList.error || governance.error}
               empty={!plugin || !pluginRows.length} emptyText={!plugin ? "先选择插件" : q ? "没有匹配的 QQ" : "该插件暂无用户限制"}>
-              <ul className="blacklist-list" aria-label="插件限制">
-                {shownPluginRows.map(id => <li key={id} className="blacklist-entry blacklist-entry--plugin">
-                  <strong className="tabular-nums">{id}</strong>
-                  <div className="blacklist-actions"><Button variant="outline" size="sm" onClick={() => openRemove({ scope: "plugin", id })}>解除限制</Button></div>
-                </li>)}
-              </ul>
+              <BlacklistTable label="插件限制" variant="plugin" columns={["id", "actions"]}>
+                {shownPluginRows.map(id => <tr role="row" key={id} className="blacklist-entry">
+                  <td role="cell" className="blacklist-cell--id"><strong className="blacklist-id">{id}</strong></td>
+                  <td role="cell" className="blacklist-cell--actions"><div className="blacklist-actions"><Button variant="outline" size="sm" onClick={() => openRemove({ scope: "plugin", id })}>解除限制</Button></div></td>
+                </tr>)}
+              </BlacklistTable>
               {pluginRows.length ? pagination(pluginRows.length, shownPluginRows.length) : null}
             </StateBlock>
           </CardContent>
@@ -319,7 +343,7 @@ export default function BlacklistPage() {
 
       {tab === "audit" ? <>
 
-        <Card className="overflow-hidden shadow-none">
+        <Card className="shadow-none">
           <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-[var(--blacklist-divider)] p-3">
             <CardTitle withIcon><PanelTitleIcon icon={History} />操作记录</CardTitle>
             {audit.data && auditSupported && auditQuery === q.trim() ? <span className="text-xs text-muted-foreground">{audit.data.total} 条</span> : null}
@@ -329,22 +353,21 @@ export default function BlacklistPage() {
               empty={auditSupported && !auditRows.length} emptyText={q ? "没有匹配的操作记录" : "暂无操作记录"}>
               {!auditSupported ? <p role="alert" className="text-sm text-destructive">当前 Bot 不支持跨页搜索，请更新 Bot 后再搜索；清空搜索可浏览历史</p> :
               <>
-                <ul className="blacklist-list" aria-label="黑名单审计">
-                  {auditRows.map((row, index) => <li key={String(row.id ?? index)} className="blacklist-entry blacklist-entry--audit">
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <strong className="tabular-nums">{String(row.target_id ?? "—")}</strong>
-                        <Badge variant={row.action === "ban" ? "warn" : "success"}>{row.action === "ban" ? "拉黑" : row.action === "unban" ? "解禁" : String(row.action ?? "—")}</Badge>
-                      </div>
-                      <p className="mt-1 text-xs text-muted-foreground">{SCOPES[row.target_type as Scope] ?? String(row.target_type ?? "—")}{row.target_type === "group_user" && row.group_id != null ? ` · 群 ${row.group_id}` : ""}</p>
-                    </div>
-                    <div className="min-w-0 text-sm">
-                      <p className="break-words [overflow-wrap:anywhere]">{typeof row.reason === "string" && row.reason.trim() ? row.reason : "未记录原因"}</p>
-                      <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{operatorLabel(row.operator)}</p>
-                    </div>
-                    <BlacklistTime value={row.created_at} />
-                  </li>)}
-                </ul>
+                <BlacklistTable label="黑名单审计" variant="audit" columns={["id", "scope", "action", "reason", "operator", "time"]}>
+                  {auditRows.map((row, index) => <tr role="row" key={String(row.id ?? index)} className="blacklist-entry">
+                    <td role="cell" className="blacklist-cell--id"><strong className="blacklist-id">{String(row.target_id ?? "—")}</strong></td>
+                    <td role="cell" className="blacklist-cell--scope">
+                      <Badge variant="neutral">{SCOPES[row.target_type as Scope] ?? String(row.target_type ?? "—")}</Badge>
+                      {row.target_type === "group_user" && row.group_id != null ? <p className="mt-1 text-xs text-muted-foreground tabular-nums">群 {String(row.group_id)}</p> : null}
+                    </td>
+                    <td role="cell" className="blacklist-cell--action">
+                      <Badge variant={row.action === "ban" ? "warn" : "success"}>{row.action === "ban" ? "拉黑" : row.action === "unban" ? "解禁" : String(row.action ?? "—")}</Badge>
+                    </td>
+                    <td role="cell" className="blacklist-cell--reason">{typeof row.reason === "string" && row.reason.trim() ? row.reason : "未记录原因"}</td>
+                    <td role="cell" className="blacklist-cell--operator">{operatorLabel(row.operator)}</td>
+                    <td role="cell" className="blacklist-cell--time"><BlacklistTime value={row.created_at} /></td>
+                  </tr>)}
+                </BlacklistTable>
                 {auditRows.length ? pagination(audit.data?.total ?? 0, auditRows.length) : null}
               </>}
             </StateBlock>

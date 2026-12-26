@@ -81,14 +81,20 @@ const dbModes = {
     storage: null, expected: "当前 Bot 版本不支持",
   },
 };
+const blacklistFixture = [
+  { id: 1, target_type: "user", target_id: 1234567, action: "ban", reason: "推广广告", operator: "webui", created_at: now - 300 },
+  { id: 2, target_type: "user", target_id: 1234567890, action: "ban", reason: "Bot 被踢出群聊", operator: "system:kick_me", created_at: now - 600 },
+  { id: 3, target_type: "group_user", target_id: 123456789, group_id: 876543210, action: "ban", reason: "持续辱骂", operator: "system:rage", created_at: now - 900 },
+];
 const fixtures = {
   "/health": health,
   "/instances": instances,
   "/community-stats": { deployments_total: 25, deployments_online: 5, bots_online_sum: 12 },
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
-  "/group-configs": [],
-  "/user-configs": [],
+  "/group-configs": [{ group_id: 876543210, blocked_user_ids: [123456789] }],
+  "/user-configs": [{ user_id: 1234567, banned: true, banned_at: now - 300 }, { user_id: 1234567890, banned: true, banned_at: now - 600 }],
+  "/db/blacklist-audit/latest": blacklistFixture,
   "/auth/setup-status": { requires_setup: false, default_password_active: false },
   "/home/overview": { compact: true, bots, instances, plugins: [pluginRow] },
   "/system/runtime": {
@@ -190,6 +196,12 @@ try {
           if (key === "/llm/media-tasks" && holdMediaRefresh) {
             mediaRefreshStarted = true;
             await new Promise(resolve => { releaseMediaRefresh = resolve; });
+          }
+          if (key === "/db/table-rows" && url.searchParams.get("table") === "blacklist_audit") {
+            const limit = Number(url.searchParams.get("limit") ?? 12);
+            const offset = Number(url.searchParams.get("offset") ?? 0);
+            const query = url.searchParams.get("q") ?? "";
+            return route.fulfill({ json: { ok: true, data: { table: "blacklist_audit", rows: blacklistFixture.slice(offset, offset + limit), total: blacklistFixture.length, offset, limit, query } } });
           }
           if (key === "/db/overview") return route.fulfill({ json: { ok: true, data: dbModes[dbMode].overview } });
           if (key === "/db/health") return route.fulfill({ json: { ok: true, data: { status: "healthy", reason: "", backend: dbModes[dbMode].overview.backend } } });
@@ -701,6 +713,41 @@ try {
         }));
         assert.ok(Object.values(layout).every(v => v <= 1), `db ${mode} ${width}px overflow: ${JSON.stringify(layout)}`);
         console.log(`db ${theme} ${mode} ${width}px: totals, per-object sizes, partial/old Bot fallback, no horizontal overflow`);
+      }
+      // Blacklist headers and values share actual column widths, independent of QQ length.
+      for (const width of theme === "light" ? [1440, 1024, 390, 320] : [1440, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [route, label] of [["/blacklist", "现行封禁"], ["/blacklist?tab=audit", "黑名单审计"]]) {
+          await page.goto(origin + "/pallas" + route, { waitUntil: "domcontentloaded" });
+          const table = page.getByRole("table", { name: label });
+          await table.getByText("推广广告", { exact: true }).waitFor();
+          const geometry = await table.evaluate(el => {
+            const rect = node => node.getBoundingClientRect();
+            const rows = [...el.tBodies[0].rows];
+            const header = [...el.tHead.rows[0].cells];
+            return {
+              desktop: getComputedStyle(el).display === "table",
+              headings: header.map(cell => cell.textContent.trim()),
+              headerX: header.map(cell => rect(cell).x),
+              rowX: rows.map(row => [...row.cells].map(cell => rect(cell).x)),
+              widths: rows.map(row => rect(row.cells[0]).width),
+              rowDisplay: getComputedStyle(rows[0]).display,
+              sticky: getComputedStyle(header[0]).position,
+              overflow: el.scrollWidth - el.clientWidth,
+              pageOverflow: document.querySelector(".page-viewport__body").scrollWidth - document.querySelector(".page-viewport__body").clientWidth,
+            };
+          });
+          assert.equal(geometry.headings.length, 6, label + " has readable column headings");
+          assert.ok(geometry.overflow <= 1 && geometry.pageOverflow <= 1, label + " no horizontal overflow");
+          if (width === 1440) {
+            assert.ok(geometry.desktop && geometry.sticky === "sticky");
+            assert.ok(geometry.rowX.every(row => row.every((x, i) => Math.abs(x - geometry.headerX[i]) <= 1)), label + " header and rows align");
+            assert.ok(geometry.widths.every(w => Math.abs(w - geometry.widths[0]) <= 1), label + " QQ width stable");
+          } else if (width <= 390) {
+            assert.equal(geometry.rowDisplay, "grid", label + " responsive list");
+          }
+        }
+        console.log(`blacklist ${theme} ${width}px: readable columns and compact narrow rows`);
       }
       // Removed community submissions: old bookmarks still open the four-way workspace.
       for (const width of theme === "light" ? [1440, 390, 320] : [390]) {
