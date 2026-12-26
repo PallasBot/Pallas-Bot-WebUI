@@ -5,8 +5,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import AiSearchSettings from "./AiSearchSettings";
 
-const api = vi.hoisted(() => ({ fetchCommonConfig: vi.fn(), putCommonConfig: vi.fn(), post: vi.fn() }));
-vi.mock("@/api/http", () => ({ http: { post: api.post }, axiosErrorDetail: vi.fn() }));
+const api = vi.hoisted(() => ({ fetchCommonConfig: vi.fn(), putCommonConfig: vi.fn(), post: vi.fn(), get: vi.fn() }));
+vi.mock("@/api/http", () => ({ http: { post: api.post, get: api.get }, axiosErrorDetail: vi.fn() }));
 vi.mock("@/api/console", () => api);
 vi.mock("@/hooks/useBotFavorites", () => ({
   useBotFavorites: () => ({ favorites: new Set(), toggleFavorite: vi.fn() }),
@@ -110,6 +110,27 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
+it("refreshes search health without probing or resetting the rotation draft", async () => {
+  const user = userEvent.setup();
+  api.fetchCommonConfig.mockResolvedValue({ fields: fields.map((field) => {
+    if (field.name === "web_search_strategy") return { ...field, choices: [...field.choices!, "round_robin"] };
+    if (field.name === "keenable_api_key") return { ...field, current: "stored", ui_group: "search-keenable" };
+    return field;
+  }) });
+  const stats = { requests: 4, successes: 1, average_ms: 80, last_ms: 90, last_status: "failed", consecutive_failures: 3, cooldown_seconds: 42 };
+  api.get.mockResolvedValueOnce({ data: { ok: true, data: { keenable: stats } } })
+    .mockResolvedValue({ data: { ok: true, data: { keenable: { ...stats, last_status: "ok", cooldown_seconds: 0, consecutive_failures: 0 } } } });
+  renderSettings();
+  expect(await screen.findByText(/暂停.*42/)).toBeTruthy();
+  expect(screen.getByText(/25%.*80 ms/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "自动轮询" }));
+  await user.click(screen.getByRole("button", { name: "刷新统计" }));
+  expect(await screen.findByText(/最近成功/)).toBeTruthy();
+  expect(api.post).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", { web_search_strategy: "round_robin" }));
+});
+
 it("discovers a new provider, probes saved settings only and saves anonymous fallback policy", async () => {
   const user = userEvent.setup();
   api.fetchCommonConfig.mockResolvedValue({ fields: [
@@ -148,6 +169,7 @@ it("selects primary provider on older Bots and saves only changed search fields"
 
   const primary = await screen.findByRole("combobox", { name: "主用搜索服务" });
   expect(screen.queryByRole("button", { name: /TinyFish|测试/ })).toBeNull();
+  expect(api.get).not.toHaveBeenCalled();
   await user.click(primary);
   await user.click(screen.getByRole("option", { name: "DeepSeek 搜索" }));
   expect(primary.textContent).toContain("DeepSeek 搜索");
