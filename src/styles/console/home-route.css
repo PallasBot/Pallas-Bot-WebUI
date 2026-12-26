@@ -475,6 +475,32 @@
   transition: width 0.4s ease;
 }
 
+/* The Bot segment is nested within the used fill and keeps its own color
+   when the overall resource bar enters the warning state. */
+.home-sys-card__bot-fill {
+  display: block;
+  height: 100%;
+  background: var(--success);
+}
+.home-sys-card__bot-key {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 4px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.home-sys-card__bot-detail {
+  margin: 0;
+  font-size: 0.625rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.home-sys-card__bot-detail strong {
+  color: var(--text);
+  font-weight: 600;
+}
 .home-sys-card__hint {
   margin: 0;
   margin-top: auto;

@@ -125,3 +125,63 @@ it("uses the current health startup identity instead of an old checkout tag or c
   expect(version.textContent).toContain("12ef10");
   expect(version.textContent).not.toMatch(/eb871c|修改/);
 });
+
+it("displays measured Bot resources inside comparable system fills and keeps both uptimes", async () => {
+  api.overview.mockResolvedValue(overview);
+  api.runtime.mockResolvedValue({
+    sampled_at: 7200, docker: null, boot_time: 3600,
+    memory: { total: 1024 ** 3, used: 512 * 1024 ** 2, percent: 50 },
+    disk: { total: 1024 ** 3, used: 768 * 1024 ** 2, percent: 75 },
+    bot: { started_at: 7140, memory_uss: 128 * 1024 ** 2, disk: {
+      bytes: 192 * 1024 ** 2, allocated: true, same_disk: true, complete: true,
+    } },
+  });
+  api.system.mockResolvedValue(system);
+  const view = mount();
+  expect((await screen.findByText(/Bot 独占/)).textContent).toMatch(/128.*MB/);
+  expect(screen.getByText(/Bot 数据/).textContent).toMatch(/192.*MB/);
+  expect(screen.getByText(/Bot 运行/).textContent).toMatch(/1 分钟/);
+  expect(screen.getByText("系统运行时长")).toBeTruthy();
+  const fills = Array.from(view.container.querySelectorAll<HTMLElement>(".home-sys-card__bot-fill"));
+  expect(fills.map(fill => fill.style.width)).toEqual(["25%", "25%"]);
+  expect(screen.getByText("API 调用 / 插件执行")).toBeTruthy();
+});
+
+it.each([
+  { docker: null, disk: { allocated: false, same_disk: true, complete: true }, detail: "文件大小" },
+  { docker: null, disk: { allocated: true, same_disk: false, complete: false }, detail: "部分" },
+  { docker: { memory_percent: 50, memory_limit: 1024, memory_used: 512 }, disk: { allocated: true, same_disk: true, complete: true }, detail: "" },
+])("does not stack noncomparable Bot samples, $detail $docker", async ({ docker, disk, detail }) => {
+  api.overview.mockResolvedValue(overview);
+  api.runtime.mockResolvedValue({
+    sampled_at: 7200, docker,
+    memory: { total: 1024, used: 512, percent: 50 }, disk: { total: 1024, used: 512, percent: 50 },
+    bot: { memory_uss: 999, disk: { ...disk, bytes: 256 } },
+  });
+  api.system.mockResolvedValue(system);
+  const view = mount();
+  expect((await screen.findByText(/Bot 独占/)).textContent).toMatch(/999 B/);
+  expect(screen.getByText(/Bot 数据/).textContent).toContain(detail);
+  expect(view.container.querySelector(".home-sys-card__bot-fill")).toBeNull();
+});
+
+it("keeps older runtime responses usable without inventing Bot usage", async () => {
+  api.overview.mockResolvedValue(overview);
+  api.runtime.mockResolvedValue({ docker: null, boot_time: 1, memory: { percent: 50 }, disk: { percent: 70 } });
+  api.system.mockResolvedValue(system);
+  const view = mount();
+  expect((await screen.findByText(/Bot 独占/)).textContent).toContain("—");
+  expect(screen.getByText(/Bot 数据/).textContent).toContain("—");
+  expect(screen.getByText(/Bot 运行/).textContent).toContain("—");
+  expect(view.container.querySelector(".home-sys-card__bot-fill")).toBeNull();
+});
+
+it("labels a legacy Docker start as container uptime instead of Bot process uptime", async () => {
+  api.overview.mockResolvedValue(overview);
+  api.runtime.mockResolvedValue({ sampled_at: 7200, boot_time: 3600, docker: { started_at: 7140, memory_percent: 50 } });
+  api.system.mockResolvedValue(system);
+  mount();
+  expect((await screen.findByText(/容器运行/)).textContent).toMatch(/1 分钟/);
+  expect(screen.queryByText(/Bot 运行/)).toBeNull();
+  expect(screen.getByText("系统运行时长")).toBeTruthy();
+});

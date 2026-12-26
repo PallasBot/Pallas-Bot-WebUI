@@ -90,7 +90,15 @@ const fixtures = {
   "/group-configs": [],
   "/user-configs": [],
   "/auth/setup-status": { requires_setup: false, default_password_active: false },
-  "/home/overview": { compact: true, bots, plugins: [pluginRow] },
+  "/home/overview": { compact: true, bots, instances, plugins: [pluginRow] },
+  "/system/runtime": {
+    sampled_at: now, boot_time: now - 3 * 86400, docker: null,
+    cpu_model: "Test CPU", cpu_percent: 20, cpu_per_core: [20, 30, 10],
+    memory: { total: 64 * 1024 ** 3, used: 32 * 1024 ** 3, percent: 50, available: 32 * 1024 ** 3 },
+    disk: { total: 512 * 1024 ** 3, used: 480 * 1024 ** 3, free: 32 * 1024 ** 3, percent: 93.75 },
+    bot: { started_at: now - 3600, memory_uss: 8 * 1024 ** 3,
+      disk: { bytes: 96 * 1024 ** 3, allocated: true, same_disk: true, complete: true } },
+  },
   "/plugins": [pluginRow],
   [`/plugins/${pluginName}/config`]: pluginConfig,
   "/plugins/official-extensions": [],
@@ -255,6 +263,36 @@ try {
         }
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
       }
+      // The dashboard's Bot segments are portions of the used fills, not total-capacity bars.
+      await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+      await page.getByText("Bot 独占", { exact: false }).waitFor();
+      await page.getByText("今日 API 调用", { exact: true }).waitFor();
+      for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 700]]) {
+        await page.setViewportSize({ width, height });
+        const stats = await page.evaluate(() => {
+          const fills = [...document.querySelectorAll(".home-sys-card__bot-fill")];
+          const segment = fills.map(el => ({
+            share: el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width,
+            color: getComputedStyle(el).backgroundColor,
+            parentColor: getComputedStyle(el.parentElement).backgroundColor,
+          }));
+          const label = [...document.querySelectorAll(".metric-tile__label")].find(el => el.textContent.includes("API 调用 / 插件执行"));
+          const details = [...document.querySelectorAll(".home-sys-card__bot-detail")];
+          return {
+            segment, labelOverflow: label.scrollWidth - label.clientWidth,
+            detailOverflow: details.map(el => el.scrollWidth - el.clientWidth),
+            docOverflow: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+        assert.equal(stats.segment.length, 2);
+        assert.ok(Math.abs(stats.segment[0].share - .25) < .025 && Math.abs(stats.segment[1].share - .2) < .025);
+        assert.ok(stats.segment.every(x => x.color !== x.parentColor), "Bot segment color must be distinct");
+        assert.ok(stats.docOverflow <= 1 && stats.labelOverflow <= 1 && stats.detailOverflow.every(x => x <= 1),
+          theme + " " + width + " dashboard labels overflow " + JSON.stringify(stats));
+        console.log(theme + " " + width + ": dashboard resource segments and complete KPI labels");
+      }
+      await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
+      await page.getByRole("heading", { name: "数据看板" }).waitFor();
       // Real keyboard toggles: one persistent button; no width animation or wrapped labels.
       for (const layout of ["docked", "floating", "line"]) {
         await page.setViewportSize({ width: 1280, height: 720 });

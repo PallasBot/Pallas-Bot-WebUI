@@ -195,6 +195,13 @@ function barPct(
   return null;
 }
 
+function usedBarShare(bytes: number | null | undefined, total: number | null | undefined, usedPct: number | null): number | null {
+  if (bytes == null || total == null || usedPct == null || !Number.isFinite(bytes) ||
+      !Number.isFinite(total) || !Number.isFinite(usedPct) || bytes <= 0 || total <= 0 || usedPct <= 0) return null;
+  const pct = bytes / total * 100;
+  return pct <= usedPct ? pct / usedPct * 100 : null;
+}
+
 function gpuUtilBarPct(util: number | null | undefined): number | null {
   return barPct(util ?? null, null, null);
 }
@@ -510,7 +517,9 @@ export default function HomePage() {
   const dockerRuntimeVersion = dockerMetrics?.runtime_version ?? botUpdate?.runtime_version;
   const displayCpuPercent = isDocker ? dockerMetrics?.cpu_percent : runtime?.cpu_percent;
   const displayMemoryPercent = isDocker ? dockerMetrics?.memory_percent : runtime?.memory?.percent;
-  const displayBootTime = isDocker ? dockerMetrics?.started_at : runtime?.boot_time;
+  const displayBootTime = runtime?.boot_time;
+  const botStartedAt = runtime?.bot?.started_at;
+  const containerStartedAt = botStartedAt == null && isDocker ? dockerMetrics?.started_at : null;
   const cpuDockerHint = isDocker
     ? [
         dockerMetrics?.cpu_used_cores != null ? `已用 ${dockerMetrics.cpu_used_cores} 核` : "用量未知",
@@ -655,6 +664,9 @@ export default function HomePage() {
       r.disk?.percent != null ||
       (r.disk?.used != null && r.disk?.total != null) ||
       r.boot_time != null ||
+      r.bot?.started_at != null ||
+      r.bot?.memory_uss != null ||
+      r.bot?.disk?.bytes != null ||
       gpuOk
     );
   })();
@@ -693,7 +705,9 @@ export default function HomePage() {
     : undefined;
 
   const uptimeNowSec =
-    typeof system?.server_time === "number" && Number.isFinite(system.server_time)
+    typeof runtime?.sampled_at === "number" && Number.isFinite(runtime.sampled_at)
+      ? runtime.sampled_at
+      : typeof system?.server_time === "number" && Number.isFinite(system.server_time)
       ? system.server_time
       : Date.now() / 1000;
   const uptimeParts = uptimeDisplayParts(
@@ -713,6 +727,13 @@ export default function HomePage() {
   const cpuBarPct = barPct(displayCpuPercent ?? null, null, null);
   const memBarPct = barPct(displayMemoryPercent ?? null, isDocker ? dockerMetrics?.memory_used ?? null : runtime?.memory?.used ?? null, isDocker ? dockerMetrics?.memory_limit ?? null : runtime?.memory?.total ?? null);
   const diskBarPct = barPct(runtime?.disk?.percent ?? null, runtime?.disk?.used ?? null, runtime?.disk?.total ?? null);
+  // The child segment is a percentage of the existing used fill, not a
+  // second independent percentage of total capacity.
+  const botMemory = runtime?.bot?.memory_uss;
+  const botDisk = runtime?.bot?.disk;
+  const botMemoryShare = !isDocker ? usedBarShare(botMemory, runtime?.memory?.total, memBarPct) : null;
+  const botDiskShare = !isDocker && botDisk?.allocated && botDisk.same_disk && botDisk.complete
+    ? usedBarShare(botDisk.bytes, runtime?.disk?.total, diskBarPct) : null;
   const memResourceWarn = (memBarPct ?? 0) >= RESOURCE_WARN_PCT;
   const diskResourceWarn = (diskBarPct ?? 0) >= RESOURCE_WARN_PCT;
   const sysResourceWarn = diskResourceWarn || memResourceWarn;
@@ -799,7 +820,7 @@ export default function HomePage() {
                   {clusterStats ? String(clusterStats.total_sent) : "—"}
                 </span>
               </MetricTile>
-              <MetricTile icon={Zap} label="API / 插件">
+              <MetricTile icon={Zap} label="API 调用 / 插件执行">
                 <span className="metric-tile__value metric-tile__value--inline">
                   {clusterTodayApiCalls == null ? "—" : String(Math.floor(clusterTodayApiCalls))}
                   <span className="metric-tile__sep"> / </span>
@@ -1010,7 +1031,7 @@ export default function HomePage() {
                         </span>
                       </div>
                       <div className="home-acct-tile home-acct-tile--sub">
-                        <span className="home-acct-tile__label">今日 API</span>
+                        <span className="home-acct-tile__label">今日 API 调用</span>
                         <span className="home-acct-tile__value">{accountTodayApiCallsDisplay}</span>
                       </div>
                       <div className="home-acct-tile home-acct-tile--sub">
@@ -1166,7 +1187,7 @@ export default function HomePage() {
                     </div>
                     <div className="home-sys-card home-sys-card--uptime">
                       <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">{isDocker ? "BOT 运行时长" : "运行时长"}</span>
+                        <span className="home-sys-card__label">系统运行时长</span>
                         {uptimeParts ? (
                           <span className="home-sys-card__value home-uptime-value">
                             <span className="home-uptime-value__num">{uptimeParts.value}</span>
@@ -1206,6 +1227,10 @@ export default function HomePage() {
                           {uptimeHint}
                         </p>
                       ) : null}
+                      <p className="home-sys-card__bot-detail"
+                        title={botStartedAt != null ? `Bot 主进程启动于 ${formatBootAt(botStartedAt)}` : containerStartedAt != null ? `容器启动于 ${formatBootAt(containerStartedAt)}` : "Bot 主进程启动时间未上报"}>
+                        {containerStartedAt != null ? "容器运行" : "Bot 运行"} <strong>{botStartedAt != null ? formatZhConnDuration(uptimeNowSec - botStartedAt) : containerStartedAt != null ? formatZhConnDuration(uptimeNowSec - containerStartedAt) : "—"}</strong>
+                      </p>
                     </div>
                     <div className={`home-sys-card${memResourceWarn ? " home-sys-card--warn" : ""}`}>
                       <div className="home-sys-card__head">
@@ -1214,8 +1239,11 @@ export default function HomePage() {
                       </div>
                       <div className="home-sys-card__viz">
                         {memBarPct != null ? (
-                          <div className="home-sys-card__bar">
-                            <span style={{ width: `${memBarPct}%` }} />
+                          <div className="home-sys-card__bar" role="img"
+                            aria-label={`内存已用 ${memBarPct.toFixed(2)}%${botMemoryShare != null ? `，其中 Bot 主进程占 ${pct(botMemoryShare * memBarPct / 100, 2)} 总内存` : ""}`}>
+                            <span style={{ width: `${memBarPct}%` }}>
+                              {botMemoryShare != null ? <span className="home-sys-card__bot-fill" style={{ width: `${botMemoryShare}%` }} /> : null}
+                            </span>
                           </div>
                         ) : null}
                       </div>
@@ -1224,6 +1252,11 @@ export default function HomePage() {
                           {memHint}
                         </p>
                       ) : null}
+                      <p className="home-sys-card__bot-detail"
+                        title="Bot 主进程独占物理内存（USS），不含共享页及独立 AI、Redis、协议端等进程">
+                        {botMemoryShare != null ? <span className="home-sys-card__bot-key" aria-hidden="true" /> : null}
+                        Bot 独占 <strong>{botMemory != null ? fmtBytes(botMemory) : "—"}</strong>
+                      </p>
                     </div>
                     <div className={`home-sys-card${diskResourceWarn ? " home-sys-card--warn" : ""}`}>
                       <div className="home-sys-card__head">
@@ -1232,8 +1265,11 @@ export default function HomePage() {
                       </div>
                       <div className="home-sys-card__viz">
                         {diskBarPct != null ? (
-                          <div className="home-sys-card__bar">
-                            <span style={{ width: `${diskBarPct}%` }} />
+                          <div className="home-sys-card__bar" role="img"
+                            aria-label={`磁盘已用 ${diskBarPct.toFixed(2)}%${botDiskShare != null ? `，其中 Bot 数据占 ${pct(botDiskShare * diskBarPct / 100, 2)} 总容量` : ""}`}>
+                            <span style={{ width: `${diskBarPct}%` }}>
+                              {botDiskShare != null ? <span className="home-sys-card__bot-fill" style={{ width: `${botDiskShare}%` }} /> : null}
+                            </span>
                           </div>
                         ) : null}
                       </div>
@@ -1242,6 +1278,13 @@ export default function HomePage() {
                           {diskHint}
                         </p>
                       ) : null}
+                      <p className="home-sys-card__bot-detail"
+                        title={`Bot 本地 data 目录的文件占用估算，不含远端数据库及安装依赖；不跟随链接或跨挂载设备${botDisk?.sampled_at ? `；采样于 ${formatBootAt(botDisk.sampled_at)}` : ""}`}>
+                        {botDiskShare != null ? <span className="home-sys-card__bot-key" aria-hidden="true" /> : null}
+                        Bot 数据 <strong>{botDisk?.bytes != null ? fmtBytes(botDisk.bytes) : botDisk?.pending ? "采样中" : "—"}</strong>
+                        {botDisk?.bytes != null && !botDisk.allocated ? " · 文件大小" : ""}
+                        {botDisk?.bytes != null && !botDisk.complete ? " · 部分" : ""}
+                      </p>
                     </div>
                     {gpuDevices.map((dev) => {
                       const utilPct = gpuUtilBarPct(dev.utilization_gpu);

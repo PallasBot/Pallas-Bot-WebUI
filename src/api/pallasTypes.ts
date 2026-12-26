@@ -53,6 +53,12 @@ export interface SystemData {
     } | null;
     hostname?: string | null;
     boot_time?: number | null;
+    /** 本节点主进程与明确的本地 data 目录，非跨部署汇总 */
+    bot?: {
+      started_at?: number | null;
+      memory_uss?: number | null;
+      disk?: { bytes?: number | null; allocated?: boolean; same_disk?: boolean; complete?: boolean; sampled_at?: number; pending?: boolean };
+    };
     platform?: string;
     python?: string;
     cpu_model?: string | null;
