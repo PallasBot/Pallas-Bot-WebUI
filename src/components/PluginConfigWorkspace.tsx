@@ -893,6 +893,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       {standaloneConfig && <>
         {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">
           将保存所有分区的 {modified.length} 项修改
+          {modified.some(f => f.restart_required) && <span>含需重启 Bot 的配置</span>}
           {modified.filter(f => fieldValues[`inherit:${f.name}`]).map(f =>
             <span key={f.name}>取消覆盖：{f.label || f.name}</span>)}
           <Button type="button" size="sm" variant="outline" disabled={saving}

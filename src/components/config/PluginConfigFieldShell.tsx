@@ -76,6 +76,21 @@ function FieldHelpBody({ field, title }: { field: PluginConfigField; title: stri
   );
 }
 
+function InheritPreview({ field }: { field: PluginConfigField }) {
+  const preview = field.inherit_preview;
+  if (!preview || field.secret || !field.can_inherit) return null;
+  const source = VALUE_SOURCE_LABELS[preview.source] ?? preview.source;
+  if (preview.invalid) return <p role="alert" className="text-xs text-destructive">{source} 格式无效，先修正下层配置</p>;
+  let text = fieldHelpDefaultValue({ ...field, default: preview.value });
+  if (preview.redacted) text = "已隐藏";
+  else if (typeof preview.value === "boolean") text = preview.value ? "开启" : "关闭";
+  else if (preview.value === "") text = "空字符串";
+  else if (field.ui_widget === "repeater_groups" && preview.value && typeof preview.value === "object") {
+    text = `${Object.keys(preview.value).length} 个群单独设置`;
+  }
+  return <p className="break-all text-xs text-muted-foreground">取消后：{text} · {source}</p>;
+}
+
 export default function PluginConfigFieldShell({
   field,
   modelValue,
@@ -157,10 +172,13 @@ export default function PluginConfigFieldShell({
         <button type="button" className="min-h-7 hover:underline disabled:opacity-50"
           disabled={!inheriting && modelValue === fieldModel({ ...field, current: field.default })}
           onClick={() => onValueChange(fieldModel({ ...field, current: field.default }))}>恢复默认值</button>
-        {field.can_inherit && <button type="button" className="min-h-7 text-primary hover:underline"
+        {field.can_inherit && <button type="button" disabled={!inheriting && field.inherit_preview?.invalid}
+          className="min-h-7 text-primary hover:underline disabled:opacity-50"
           onClick={() => onInherit(!inheriting)}>{inheriting ? "撤销取消覆盖" : "取消 WebUI 覆盖"}</button>}
-        {inheriting && <span>保存后读取下层配置，未配置时使用默认值</span>}
+        {inheriting && <span>保存时重新读取并校验下层配置</span>}
       </div>}
+      {onInherit && <InheritPreview field={field} />}
+      {field.restart_required && <p className="text-xs text-muted-foreground">保存后需重启 Bot</p>}
       {disabledReason ? <p id={reasonId} className="text-xs text-muted-foreground">{disabledReason}</p> : null}
       {notice ? <p id={noticeId} className="text-xs leading-relaxed text-muted-foreground">{notice}</p> : null}
       {hasDesc ? <span id={descriptionId} className="sr-only">{field.description}</span> : null}

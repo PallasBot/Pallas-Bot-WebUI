@@ -204,6 +204,8 @@ export type PluginConfigField = {
   ui_gateway?: Record<string, unknown> | null;
   value_source?: string | null;
   can_inherit?: boolean;
+  inherit_preview?: { source: string; value?: unknown; invalid?: boolean; redacted?: boolean };
+  restart_required?: boolean;
   impact?: string | null;
   [key: string]: unknown;
 };
