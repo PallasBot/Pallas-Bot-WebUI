@@ -8,6 +8,7 @@ import CommunityPage from "./CommunityPage";
 import CommunityGalleryLegacyRedirect from "./CommunityGalleryPage";
 
 const api = vi.hoisted(() => ({
+  peek: vi.fn(),
   stats: vi.fn(), corpus: vi.fn(), federation: vi.fn(), pluginConfig: vi.fn(), save: vi.fn(),
   gallery: vi.fn(), createPost: vi.fn(), deletePost: vi.fn(),
 }));
@@ -19,7 +20,7 @@ vi.mock("@/api/fullConsole", () => ({
   deleteCommunityGalleryPost: api.deletePost,
   fetchCorpusStatus: api.corpus,
   fetchFederationOnboarding: api.federation,
-  peekCommunityStatsCache: () => undefined,
+  peekCommunityStatsCache: api.peek,
   peekHomeOverviewCache: () => undefined,
   probeCommunityConnectivity: vi.fn(),
 }));
@@ -55,6 +56,12 @@ function setup(url = "/community") {
   render(<QueryClientProvider client={qc}><RouterProvider router={router} /></QueryClientProvider>);
   return { router, user: userEvent.setup() };
 }
+
+it("revalidates a stale module snapshot on mount", async () => {
+  api.peek.mockReturnValueOnce({ data: { deployments_online: 1 }, ts: Date.now() - 120_000 });
+  setup();
+  await waitFor(() => expect(api.stats).toHaveBeenCalledTimes(1));
+});
 
 it("links all four views, supports browser back, and defers the federation request", async () => {
   const { router, user } = setup();

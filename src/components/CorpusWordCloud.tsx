@@ -22,12 +22,14 @@ export default function CorpusWordCloud({
   reloadToken = 0,
   tab: tabProp,
   onTabChange,
+  onBusyChange,
   showTabs = true,
 }: {
   source?: "community" | "local";
   reloadToken?: number;
   tab?: CommunityHotTab;
   onTabChange?: (tab: CommunityHotTab) => void;
+  onBusyChange?: (busy: boolean) => void;
   showTabs?: boolean;
 }) {
   const [internalTab, setInternalTab] = useState<CommunityHotTab>("fleet");
@@ -40,6 +42,7 @@ export default function CorpusWordCloud({
 
   useEffect(() => {
     let current = true;
+    onBusyChange?.(true);
     const bypassCache = reloadToken !== previousReload.current;
     previousReload.current = reloadToken;
     const fetchHot = source === "local"
@@ -50,9 +53,12 @@ export default function CorpusWordCloud({
       (error) => {
         if (current) setResult({ key: requestKey, data: null, error: axiosErrorDetail(error) || "刷新后重试" });
       },
-    );
-    return () => { current = false; };
-  }, [requestKey, reloadToken, source, tab]);
+    ).finally(() => { if (current) onBusyChange?.(false); });
+    return () => {
+      current = false;
+      onBusyChange?.(false);
+    };
+  }, [requestKey, reloadToken, source, tab, onBusyChange]);
 
   const settled = result?.key === requestKey ? result : null;
   const ranked = useMemo(() => rankHotItems(settled?.data?.items ?? []), [settled]);
@@ -78,7 +84,8 @@ export default function CorpusWordCloud({
         <SegTabs ariaLabel="热词统计范围" fullOnNarrow value={tab} onValueChange={selectTab} options={COMMUNITY_HOT_TAB_OPTIONS} />
       ) : null}
       <p className="text-xs text-muted-foreground">{scopeLabel}{isPoolRanking ? "；刷新不会重新计算公共中心快照" : ""}</p>
-      {isPoolRanking && asOfText ? <p className="text-xs text-muted-foreground">榜单截至 {asOfText}</p> : null}
+      {settled?.data?.stale && <ConsoleHint>更新失败，显示上次成功读取的榜单</ConsoleHint>}
+      {asOfText ? <p className="text-xs text-muted-foreground">榜单截至 {asOfText}</p> : null}
       {!settled ? <ConsoleBlockSkeleton label="读取热词" />
         : settled.error ? <ConsoleHint>热词加载失败：{settled.error}</ConsoleHint>
         : !ranked.length ? (

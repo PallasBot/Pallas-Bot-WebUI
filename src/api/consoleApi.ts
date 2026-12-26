@@ -2743,8 +2743,8 @@ const COMMUNITY_STATS_FRESH_MS = 60_000;
 let communityStatsCache: { data: CommunityStatsData; ts: number } | null = null;
 let communityStatsInflight: Promise<CommunityStatsData> | null = null;
 
-export function peekCommunityStatsCache(): CommunityStatsData | null {
-  return communityStatsCache?.data ?? null;
+export function peekCommunityStatsCache() {
+  return communityStatsCache;
 }
 
 export async function fetchCommunityStats(options?: { bypassCache?: boolean }): Promise<CommunityStatsData> {
@@ -2803,7 +2803,8 @@ export async function fetchCommunityCorpusHot(
         "/community-corpus-hot",
         { params: { mode, period, limit } },
       )) as CommunityCorpusHotData;
-      corpusHotCache.set(cacheKey, { data: parsed, ts: Date.now() });
+      if (parsed.stale) corpusHotCache.delete(cacheKey);
+      else corpusHotCache.set(cacheKey, { data: parsed, ts: Date.now() });
       return parsed;
     })().finally(() => {
       corpusHotInflight.delete(cacheKey);
@@ -2837,7 +2838,8 @@ export async function fetchLocalCorpusHot(
         "/local-corpus-hot",
         { params },
       )) as CommunityCorpusHotData;
-      localCorpusHotCache.set(cacheKey, { data: parsed, ts: Date.now() });
+      if (parsed.stale) localCorpusHotCache.delete(cacheKey);
+      else localCorpusHotCache.set(cacheKey, { data: parsed, ts: Date.now() });
       return parsed;
     })().finally(() => {
       localCorpusHotInflight.delete(cacheKey);

@@ -186,6 +186,7 @@ export interface HotCorpusItem {
 }
 
 export interface CommunityCorpusHotData {
+  stale?: boolean;
   mode: CommunityHotMode;
   period: CommunityHotPeriod;
   window_sec: number;
