@@ -189,6 +189,8 @@ function CommunityWorkspace() {
   const [hotTab, setHotTab] = useState<CommunityHotTab>("fleet");
   const [refreshBusy, setRefreshBusy] = useState(false);
   const [hotReloadToken, setHotReloadToken] = useState(0);
+  const [communityBusy, setCommunityBusy] = useState(false);
+  const [localBusy, setLocalBusy] = useState(false);
   const [err, setErr] = useState("");
   const [connectivityBusy, setConnectivityBusy] = useState(false);
   const [connectivityResult, setConnectivityResult] = useState<CommunityConnectivityCheckData | null>(null);
@@ -201,21 +203,21 @@ function CommunityWorkspace() {
     if (section !== "federation") setShowSetup(false);
   }, [section]);
 
-  const statsSeed = useMemo((): CommunityStatsData | undefined => {
+  const statsSeed = useMemo(() => {
     const peek = peekCommunityStatsCache();
     if (peek) return peek;
-    const fromQc = qc.getQueryData<HomeOverviewData>(["home-overview"])?.community_stats;
-    if (fromQc) return fromQc;
-    return peekHomeOverviewCache()?.community_stats ?? undefined;
+    const home = qc.getQueryState<HomeOverviewData>(["home-overview"]);
+    if (home?.data?.community_stats) return { data: home.data.community_stats, ts: home.dataUpdatedAt };
+    return { data: peekHomeOverviewCache()?.community_stats ?? undefined, ts: 0 };
   }, [qc]);
 
   const statsQ = useQuery({
     queryKey: ["community-stats"],
     queryFn: () => fetchCommunityStats({}),
     enabled: needsStats,
-    initialData: statsSeed,
-    initialDataUpdatedAt: statsSeed ? Date.now() - 1_000 : undefined,
-    staleTime: 30_000,
+    initialData: statsSeed.data,
+    initialDataUpdatedAt: statsSeed.ts,
+    staleTime: 60_000,
   });
   const corpusStatusQ = useQuery({
     queryKey: ["corpus-status"],
@@ -410,7 +412,7 @@ function CommunityWorkspace() {
               </a>
             </Button>
             <RefreshIconButton
-              busy={refreshBusy}
+              busy={refreshBusy || (section === "hot" && (communityBusy || localBusy))}
               label="刷新"
               showLabel
               onClick={() => void refresh()}
@@ -499,6 +501,7 @@ function CommunityWorkspace() {
             <span>在线牛牛按部署上报合计，未按 QQ 去重</span>
             {hubCorpusTone != null && <Link className="underline underline-offset-2" to="#community-corpus">中心共享语料：<span>{hubCorpusTone ? "已开放" : "已关闭"}</span></Link>}
             {communityStats?.catalog_bots_online_sum != null && <span>在线部署的名册共 {formatCommunityStatNum(communityStats.catalog_bots_online_sum)} 个账号，含离线账号</span>}
+            {statsQ.isRefetchError && <span>更新失败，显示上次成功读取的数据</span>}
             {statsAsOfText && <span className="[overflow-wrap:anywhere]">截至 {statsAsOfText}</span>}
             {statsUrl && <a className="underline underline-offset-2" href={statsUrl} target="_blank" rel="noopener noreferrer">统计来源</a>}
           </div>
@@ -715,11 +718,11 @@ function CommunityWorkspace() {
               <SegTabs size="toolbar" tone="inset" ariaLabel="共享热词统计范围" fullOnNarrow
                 value={hotTab} onValueChange={(v) => setHotTab(v as CommunityHotTab)} options={COMMUNITY_HOT_TAB_OPTIONS} />
             </div>
-            <CorpusWordCloud source="community" tab={hotTab} showTabs={false} reloadToken={hotReloadToken} />
+            <CorpusWordCloud source="community" tab={hotTab} showTabs={false} reloadToken={hotReloadToken} onBusyChange={setCommunityBusy} />
           </Card>
           <Card className="min-w-0 space-y-3 p-3 sm:p-4">
             <h2 className="flex min-h-8 items-center font-semibold">本机热词</h2>
-            <CorpusWordCloud source="local" reloadToken={hotReloadToken} />
+            <CorpusWordCloud source="local" reloadToken={hotReloadToken} onBusyChange={setLocalBusy} />
           </Card>
         </div>
       ) : null}

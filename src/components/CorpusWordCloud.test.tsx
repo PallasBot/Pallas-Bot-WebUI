@@ -23,6 +23,15 @@ describe("CorpusWordCloud", () => {
     vi.resetAllMocks();
   });
 
+  it("keeps refresh busy until the current board settles and reports fallback data", async () => {
+    const busy = vi.fn();
+    community.mockResolvedValue({ ...hot("旧榜"), stale: true });
+    render(<CorpusWordCloud onBusyChange={busy} reloadToken={1} />);
+    await screen.findByText("旧榜");
+    expect(busy.mock.calls.map(([value]) => value)).toEqual([true, false]);
+    expect(screen.getByText(/上次成功/)).not.toBeNull();
+  });
+
   it("does not replace the selected ranking when an older range returns last", async () => {
     let finish!: (data: CommunityCorpusHotData) => void;
     community.mockImplementation((tab) => tab === "fleet"
