@@ -1866,9 +1866,15 @@ export type DbOverviewData =
     }
   | {
       backend: "postgres";
-      tables: { table: string; count: number }[];
+      tables: { table: string; count: number; count_estimated?: boolean }[];
+    }
+  | {
+      backend: "sqlite";
+      tables: { table: string; count: number; count_estimated?: boolean }[];
     }
   | { backend: string; note?: string };
+
+export type DbStorageUsage = OpenapiOkData<ConsoleOpenapiPaths["/pallas/api/db/storage"]["get"]>;
 
 export type DbHealthStatus = "healthy" | "degraded" | "unhealthy";
 

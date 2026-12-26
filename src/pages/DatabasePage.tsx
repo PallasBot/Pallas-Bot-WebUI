@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { axiosErrorDetail } from "@/api/http";
 import {
   deleteGroupConfig,
   deleteUserConfig,
   fetchDbHealth,
   fetchDbOverview,
+  fetchDbStorage,
   fetchDbTableRows,
   fetchDbTables,
   fetchGroupConfigs,
@@ -17,7 +19,6 @@ import {
 import type {
   DbHealthData,
   DbHealthStatus,
-  DbOverviewData,
   DbTableRowsData,
   GroupConfigPublic,
   UserConfigPublic,
@@ -33,6 +34,8 @@ import ConsoleDeleteConfirmModal from "@/components/ConsoleDeleteConfirmModal";
 import ConsoleTableEdit from "@/components/ConsoleTableEdit";
 import DatabaseBackendPanel from "@/components/DatabaseBackendPanel";
 import DatabaseMigratePanel from "@/components/DatabaseMigratePanel";
+import { buildStorageRows, isMongoOverview, isSqlOverview, normalizeStorageBackend } from "@/features/databaseStorage/storageModel";
+import { StorageSize, StorageUsageSummary } from "@/features/databaseStorage/StorageUsageDisplay";
 import DatabaseLifecyclePanel from "@/features/databaseLifecycle/DatabaseLifecyclePanel";
 import NoticeDot from "@/components/NoticeDot";
 import PageMasthead from "@/components/PageMasthead";
@@ -196,14 +199,6 @@ const SECTION_META: Record<
   aggregate: { label: "聚合查询", icon: Code2, panelId: "db-aggregate" },
 };
 
-function isMongo(o: DbOverviewData | null): o is Extract<DbOverviewData, { backend: "mongodb" }> {
-  return o != null && o.backend === "mongodb";
-}
-
-function isPostgres(o: DbOverviewData | null): o is Extract<DbOverviewData, { backend: "postgres" }> {
-  return o != null && o.backend === "postgres";
-}
-
 function listNeedle(raw: string): string {
   return raw.trim().toLowerCase();
 }
@@ -308,9 +303,9 @@ export default function DatabasePage() {
   const userConfigs = userQ.data ?? [];
   const plugins = pluginsQ.data ?? [];
 
-  const mongoCollections = isMongo(overview) ? overview.collections : [];
-  const pgTables = isPostgres(overview) ? overview.tables : [];
-  const showAggregate = isMongo(overview);
+  const mongoCollections = isMongoOverview(overview) ? overview.collections : [];
+  const pgTables = isSqlOverview(overview) ? overview.tables : [];
+  const showAggregate = isMongoOverview(overview);
 
   const activeSection = section === "aggregate" && !showAggregate ? "tables" : section;
   const activeMeta = SECTION_META[activeSection];
@@ -334,12 +329,24 @@ export default function DatabasePage() {
   const estimatesIncluded = mongoCollections.some((item) => item.count_estimated);
   const backupTo = { pathname: "/database/backups" };
   const backupReturnState = { databaseReturn: { search: location.search, hash: location.hash } };
-  const totalDocuments = isMongo(overview)
+  const totalDocuments = isMongoOverview(overview)
     ? overview.collections.reduce((s, c) => s + (c.count ?? 0), 0)
     : null;
-  const totalRows = isPostgres(overview)
+  const totalRows = isSqlOverview(overview)
     ? overview.tables.reduce((s, t) => s + (t.count ?? 0), 0)
     : null;
+  const estimatedRows = pgTables.some((item) => item.count_estimated);
+  const storageBackend = normalizeStorageBackend(backendName);
+  const storageQ = useQuery({
+    queryKey: ["db-storage", storageBackend],
+    queryFn: fetchDbStorage,
+    enabled: Boolean(storageBackend),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const storage = storageQ.data?.backend === storageBackend ? storageQ.data ?? null : null;
+  const storageUnsupported = isAxiosError(storageQ.error) && storageQ.error.response?.status === 404;
+  const storageRows = buildStorageRows(overview, tableMeta, storage);
 
   const sortedGroupConfigs = useMemo(
     () => [...groupConfigs].sort((a, b) => a.group_id - b.group_id),
@@ -427,7 +434,7 @@ export default function DatabasePage() {
   }, [location.hash]);
 
   useEffect(() => {
-    if (section === "aggregate" && overview && !isMongo(overview)) {
+    if (section === "aggregate" && overview && !isMongoOverview(overview)) {
       setSection("tables");
     }
   }, [overview, section]);
@@ -644,6 +651,7 @@ export default function DatabasePage() {
   }
 
   function onChromeRefresh() {
+    void storageQ.refetch();
     if (activeSection === "backend") {
       void queryClient.invalidateQueries({ queryKey: ["db-backend-config"] });
       void queryClient.invalidateQueries({ queryKey: ["db-migrate-mongo-pg-info"] });
@@ -663,14 +671,14 @@ export default function DatabasePage() {
     void loadAll();
   }
 
-  const chromeBusy =
+  const chromeBusy = storageQ.isFetching || (
     activeSection === "backend"
       ? overviewQ.isFetching || healthQ.isFetching
       : activeSection === "group" || activeSection === "user"
         ? socialConfigsBusy
         : activeSection === "lifecycle"
           ? false
-        : dbRefreshBusy || overviewQ.isFetching || tablesQ.isFetching || browseBusy;
+        : dbRefreshBusy || overviewQ.isFetching || tablesQ.isFetching || browseBusy);
   const browseableTables = tableMeta.filter((t) => t.browseable);
   const browseColumns = useMemo(
     () => browseSummaryColumns(browseRows?.rows ?? [], browseTable),
@@ -888,7 +896,7 @@ export default function DatabasePage() {
 
       <div className="page-viewport__body">
       <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
-        <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)_auto] lg:items-center">
+        <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 md:grid-cols-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] xl:items-center">
           <div className="min-w-0 space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Database size={14} aria-hidden /> 当前后端
@@ -916,11 +924,12 @@ export default function DatabasePage() {
           {(totalDocuments != null || totalRows != null) ? (
             <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium text-muted-foreground">{totalDocuments != null ? "文档合计" : "行数合计"}</p>
-              <p className="break-words text-base font-semibold tabular-nums">{estimatesIncluded ? "≈" : ""}{nf.format(totalDocuments ?? totalRows ?? 0)}</p>
-              <p className="text-xs text-muted-foreground">{totalDocuments != null ? `${mongoCollections.length} 个集合${estimatesIncluded ? " · 含估算" : ""}` : `${pgTables.length} 张表`}</p>
+              <p className="break-words text-base font-semibold tabular-nums">{estimatesIncluded || estimatedRows ? "≈" : ""}{nf.format(totalDocuments ?? totalRows ?? 0)}</p>
+              <p className="text-xs text-muted-foreground">{totalDocuments != null ? `已统计 ${mongoCollections.length} 个集合${estimatesIncluded ? " · 含估算" : ""}` : `已统计 ${pgTables.length} 张表${estimatedRows ? " · 含估算" : ""}`}</p>
             </div>
-          ) : <div className="hidden lg:block" />}
-          <Button asChild variant="outline" size="sm" className="col-span-2 justify-self-start sm:col-span-1 lg:col-start-4">
+          ) : <div className="hidden md:block" />}
+          <StorageUsageSummary usage={storage} loading={storageQ.isFetching} error={storageQ.isError} unsupported={storageUnsupported} />
+          <Button asChild variant="outline" size="sm" className="col-span-2 justify-self-start md:col-span-4 md:justify-self-end xl:col-span-1">
             <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 备份管理</Link>
           </Button>
         </div>
@@ -1296,77 +1305,62 @@ export default function DatabasePage() {
                   暂无数据
                 </p>
               )
-            ) : !overview && !tableMeta.length ? (
+            ) : !overview && !tableMeta.length && !storageRows.length && (overviewQ.isFetching || tablesQ.isFetching || storageQ.isFetching) ? (
               <ConsoleBlockSkeleton lines={4} label="正在加载存储明细" />
+            ) : storageRows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{overviewQ.isError || tablesQ.isError ? "存储明细暂不可用" : "暂无存储对象"}</p>
             ) : (
-              <div className="table-wrap">
-                <table className="data console-data-table database-page__storage-table">
-                  <thead>
-                    <tr>
-                      <th>{overview?.backend === "mongodb" ? "集合" : "表名"}</th>
-                      {overview?.backend === "mongodb" ? <th>文档字段</th> : null}
-                      <th>数量</th>
-                      <th>浏览</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(tableMeta.length
-                      ? tableMeta.map((t) => ({
-                          name: t.name,
-                          document:
-                            mongoCollections.find((c) => c.name === t.name)?.document ?? "—",
-                          count: t.count ?? 0,
-                          count_estimated: Boolean(t.count_estimated),
-                          browseable: Boolean(t.browseable),
-                        }))
-                      : overview?.backend === "mongodb"
-                        ? mongoCollections.map((c) => ({
-                            name: c.name,
-                            document: c.document,
-                            count: c.count,
-                            count_estimated: Boolean(c.count_estimated),
-                            browseable: false,
-                          }))
-                        : pgTables.map((t) => ({
-                            name: t.table,
-                            document: "—",
-                            count: t.count,
-                            count_estimated: false,
-                            browseable: false,
-                          }))
-                    ).map((row) => (
-                      <tr key={row.name}>
-                        <td style={{ fontWeight: 600 }}>{storageTableLabel(row.name)}</td>
-                        {overview?.backend === "mongodb" ? (
-                          <td className="muted">{row.document}</td>
-                        ) : null}
-                        <td
-                          style={{ fontVariantNumeric: "tabular-nums" }}
-                          title={row.count_estimated ? "估算值（集合较大时）" : undefined}
-                        >
-                          {row.count_estimated ? "≈" : ""}
-                          {nf.format(row.count)}
-                        </td>
-                        <td>
-                          {row.browseable ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              icon={Eye}
-                              onClick={() => selectStorageView(row.name)}
-                            >
-                              只读
-                            </Button>
-                          ) : (
-                            <span className="muted">概览</span>
-                          )}
-                        </td>
+              <>
+                {storage ? (
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    占用含索引、按已测对象合计计算占比{storage.tables_complete ? "" : " · 部分统计"}
+                    {storage.backend === "sqlite" ? " · 表占比不含 WAL、SHM 及空闲页" : ""}
+                  </p>
+                ) : null}
+                <div className="hidden md:block table-wrap">
+                  <table className="data console-data-table database-page__storage-table">
+                    <thead>
+                      <tr>
+                        <th>{overview?.backend === "mongodb" ? "集合" : "表名"}</th>
+                        {overview?.backend === "mongodb" ? <th>文档字段</th> : null}
+                        <th>数量</th>
+                        <th>占用 / 占比</th>
+                        <th>浏览</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody>
+                      {storageRows.map((row) => (
+                        <tr key={row.name}>
+                          <td className="[overflow-wrap:anywhere] font-semibold">{storageTableLabel(row.name)}</td>
+                          {overview?.backend === "mongodb" ? <td className="muted [overflow-wrap:anywhere]">{row.document ?? "—"}</td> : null}
+                          <td className="tabular-nums" title={row.countEstimated ? "估算值" : undefined}>
+                            {row.count == null ? "—" : `${row.countEstimated ? "≈" : ""}${nf.format(row.count)}`}
+                          </td>
+                          <td className="min-w-[7rem]"><StorageSize bytes={row.sizeBytes} total={storage?.known_table_bytes} /></td>
+                          <td>
+                            {row.browseable ? (
+                              <Button type="button" size="sm" variant="outline" icon={Eye} onClick={() => selectStorageView(row.name)}>只读</Button>
+                            ) : <span className="muted">概览</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <ul className="md:hidden divide-y divide-[var(--surface-divider)]" aria-label="存储占用明细">
+                  {storageRows.map(row => (
+                    <li key={row.name} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(5rem,0.72fr)] items-start gap-x-3 gap-y-1.5 py-3 first:pt-0">
+                      <div className="min-w-0">
+                        <p className="font-semibold [overflow-wrap:anywhere]">{storageTableLabel(row.name)}</p>
+                        {row.document ? <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{row.document}</p> : null}
+                        <p className="text-xs tabular-nums text-muted-foreground">{row.count == null ? "数量 —" : `${row.countEstimated ? "≈" : ""}${nf.format(row.count)} 条`}</p>
+                      </div>
+                      <StorageSize bytes={row.sizeBytes} total={storage?.known_table_bytes} />
+                      {row.browseable ? <Button type="button" size="sm" variant="outline" icon={Eye} className="justify-self-start col-span-2" onClick={() => selectStorageView(row.name)}>只读</Button> : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )
           ) : null}
 

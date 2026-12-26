@@ -53,12 +53,42 @@ const pluginConfig = { plugin: pluginName, module: pluginName, fields: pluginFie
   { id: "limits", title: "运行参数", field_names: pluginFields.slice(0, 6).map(field => field.name) },
   { id: "service", title: "服务配置", field_names: pluginFields.slice(6).map(field => field.name) },
 ] };
+const mib = 1024 * 1024;
+const dbModes = {
+  sqlite: {
+    overview: { backend: "sqlite", tables: [{ table: "message", count: 123 }] },
+    storage: { backend: "sqlite", scope: "sqlite_files", total_bytes: 8 * mib, known_table_bytes: 3 * mib,
+      tables_complete: true, measured_at: now, sqlite_files: { database_bytes: 6 * mib, wal_bytes: 2 * mib, shm_bytes: 0 },
+      tables: [{ name: "message", size_bytes: mib }, { name: "llm_memory_entry", size_bytes: 2 * mib }] },
+    expected: "8.00 MB",
+  },
+  postgres: {
+    overview: { backend: "postgres", tables: [{ table: "message", count: 123, count_estimated: true }] },
+    storage: { backend: "postgresql", scope: "managed_objects", total_bytes: 3 * mib, known_table_bytes: 3 * mib,
+      tables_complete: true, measured_at: now,
+      tables: [{ name: "message", size_bytes: mib }, { name: "llm_memory_entry", size_bytes: 2 * mib }] },
+    expected: "3.00 MB",
+  },
+  mongodb: {
+    overview: { backend: "mongodb", collections: [{ name: "message", document: "Message", count: 123, count_estimated: true }] },
+    storage: { backend: "mongodb", scope: "managed_objects", total_bytes: null, known_table_bytes: mib,
+      tables_complete: false, measured_at: now,
+      tables: [{ name: "message", size_bytes: mib }, { name: "llm_memory_entry", size_bytes: null }] },
+    expected: "≥1.00 MB",
+  },
+  legacy: {
+    overview: { backend: "postgres", tables: [{ table: "message", count: 123 }] },
+    storage: null, expected: "当前 Bot 版本不支持",
+  },
+};
 const fixtures = {
   "/health": health,
   "/instances": instances,
   "/community-stats": { deployments_total: 25, deployments_online: 5, bots_online_sum: 12 },
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
+  "/group-configs": [],
+  "/user-configs": [],
   "/auth/setup-status": { requires_setup: false, default_password_active: false },
   "/home/overview": { compact: true, bots, plugins: [pluginRow] },
   "/plugins": [pluginRow],
@@ -112,6 +142,7 @@ try {
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
       let galleryRequests = 0;
+      let dbMode = "sqlite";
       let holdMediaRefresh = false;
       let mediaRefreshStarted = false;
       let releaseMediaRefresh;
@@ -127,6 +158,13 @@ try {
           if (key === "/llm/media-tasks" && holdMediaRefresh) {
             mediaRefreshStarted = true;
             await new Promise(resolve => { releaseMediaRefresh = resolve; });
+          }
+          if (key === "/db/overview") return route.fulfill({ json: { ok: true, data: dbModes[dbMode].overview } });
+          if (key === "/db/health") return route.fulfill({ json: { ok: true, data: { status: "healthy", reason: "", backend: dbModes[dbMode].overview.backend } } });
+          if (key === "/db/tables") return route.fulfill({ json: { ok: true, data: { tables: [{ name: "message", count: 123, browseable: false }] } } });
+          if (key === "/db/storage") {
+            const storage = dbModes[dbMode].storage;
+            return route.fulfill(storage ? { json: { ok: true, data: storage } } : { status: 404, json: { detail: "Not Found" } });
           }
           const data = fixtures[key] ?? fallback;
           return route.fulfill({ json: key === "/health" ? data : { ok: true, data } });
@@ -487,6 +525,32 @@ try {
       }
       await dialog.getByRole("button", { name: "关闭", exact: true }).click();
       await dialog.waitFor({ state: "hidden" });
+      // Storage metrics are independent of old table counts and keep the old Bot fallback usable.
+      const dbChecks = theme === "light"
+        ? [["sqlite", 320], ["sqlite", 390], ["sqlite", 402], ["sqlite", 1440], ["postgres", 1440], ["mongodb", 390], ["legacy", 390]]
+        : [["sqlite", 390], ["postgres", 1024], ["mongodb", 320]];
+      for (const [mode, width] of dbChecks) {
+        dbMode = mode;
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(origin + "/pallas/database?fixture=" + mode + "&width=" + width + "#db-tables", { waitUntil: "domcontentloaded" });
+        const summary = page.locator('[aria-label="数据库占用"]');
+        await summary.getByText(dbModes[mode].expected, { exact: true }).waitFor();
+        const details = width < 768 ? page.getByRole("list", { name: "存储占用明细" }) : page.locator(".database-page__storage-table");
+        await details.getByText("message", { exact: true }).waitFor();
+        if (mode !== "legacy") {
+          await details.getByText("llm_memory_entry", { exact: true }).waitFor();
+          if (mode === "sqlite" || mode === "postgres") await details.getByText("66.7%", { exact: true }).waitFor();
+        } else {
+          assert.equal(await details.getByText("llm_memory_entry", { exact: true }).count(), 0);
+        }
+        const layout = await details.evaluate(el => ({
+          detailOverflow: el.scrollWidth - el.clientWidth,
+          pageOverflow: document.querySelector(".page-viewport__body").scrollWidth - document.querySelector(".page-viewport__body").clientWidth,
+          docOverflow: document.documentElement.scrollWidth - innerWidth,
+        }));
+        assert.ok(Object.values(layout).every(v => v <= 1), `db ${mode} ${width}px overflow: ${JSON.stringify(layout)}`);
+        console.log(`db ${theme} ${mode} ${width}px: totals, per-object sizes, partial/old Bot fallback, no horizontal overflow`);
+      }
       // Removed community submissions: old bookmarks still open the four-way workspace.
       for (const width of theme === "light" ? [1440, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: 844 });

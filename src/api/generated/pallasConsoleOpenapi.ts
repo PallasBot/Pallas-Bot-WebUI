@@ -4468,6 +4468,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/db/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Db Storage */
+        get: operations["_db_storage_pallas_api_db_storage_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/db/health": {
         parameters: {
             query?: never;
@@ -6411,6 +6428,55 @@ export interface components {
             runtime_status: "applied" | "restart_required" | "reload_failed" | "unknown";
             /** Message */
             message: string;
+        };
+        /** DbSqliteFiles */
+        DbSqliteFiles: {
+            /** Database Bytes */
+            database_bytes: number;
+            /** Wal Bytes */
+            wal_bytes: number;
+            /** Shm Bytes */
+            shm_bytes: number;
+        };
+        /** DbStorageObject */
+        DbStorageObject: {
+            /** Name */
+            name: string;
+            /** Size Bytes */
+            size_bytes: number | null;
+        };
+        /** DbStorageResponse */
+        DbStorageResponse: {
+            /**
+             * Ok
+             * @default true
+             */
+            ok: boolean;
+            data: components["schemas"]["DbStorageUsage"];
+        };
+        /** DbStorageUsage */
+        DbStorageUsage: {
+            /**
+             * Backend
+             * @enum {string}
+             */
+            backend: "sqlite" | "postgresql" | "mongodb";
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "sqlite_files" | "managed_objects";
+            /** Total Bytes */
+            total_bytes: number | null;
+            /** Known Table Bytes */
+            known_table_bytes: number | null;
+            /** Tables Complete */
+            tables_complete: boolean;
+            /** Measured At */
+            measured_at: number;
+            /** Tables */
+            tables: components["schemas"]["DbStorageObject"][];
+            sqlite_files?: components["schemas"]["DbSqliteFiles"] | null;
         };
         /** DiskVolume */
         DiskVolume: {
@@ -23636,6 +23702,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _db_storage_pallas_api_db_storage_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbStorageResponse"];
                 };
             };
             /** @description Validation Error */

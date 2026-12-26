@@ -54,6 +54,7 @@ import type {
   DbMigrateMongoPgInfo,
   DbMigrateMongoPgJob,
   DbOverviewData,
+  DbStorageUsage,
   FilesListData,
   FilesOkData,
   FilesReadData,
@@ -3309,6 +3310,13 @@ export async function fetchDbOverview(): Promise<DbOverviewData> {
     "/db/overview",
     { timeout: DB_HEAVY_READ_TIMEOUT_MS },
   )) as DbOverviewData;
+}
+
+export async function fetchDbStorage(): Promise<DbStorageUsage> {
+  return consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/db/storage"]["get"]>(
+    "/db/storage",
+    { timeout: DB_HEAVY_READ_TIMEOUT_MS },
+  );
 }
 
 export async function fetchDbHealth(): Promise<DbHealthData> {
