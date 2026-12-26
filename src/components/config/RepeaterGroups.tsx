@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useBotGroupOptions } from "@/components/ai/AiGovernanceScopeFields";
+import BotAccountCombobox from "@/components/BotAccountCombobox";
 import type { PluginConfigField } from "@/api/console";
-import { Combobox } from "@/components/ui/combobox";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import { frequencyPresets, speechPresets } from "./SettingsDirectory";
 
@@ -9,13 +11,81 @@ const switches = {
   repeater_learn_enabled: "学习语料", repeater_speak_enabled: "主动发言",
 };
 type Patch = Record<string, boolean | number | number[]>;
+type Groups = Record<string, Patch>;
+
+function BatchGroups({ groups, source, options, onChange }: {
+  groups: Groups; source: string; options: ComboboxOption[]; onChange: (raw: string) => void;
+}) {
+  const [targets, setTargets] = useState<string[]>([]);
+  const [replace, setReplace] = useState(false);
+  const overrides = groups[source] ?? {};
+  const available = options.filter(o => o.value !== source && !targets.includes(o.value));
+  const [error, setError] = useState("");
+  function addTarget(id: string) {
+    if (!validGroup(id)) return setError("输入有效群号或选择列表中的群");
+    if (id === source || targets.includes(id)) return setError("不能重复添加或选择来源群");
+    setError("");
+    setTargets([...targets, id]);
+  }
+  const count = targets.filter(id => groups[id]).length;
+  function apply() {
+    const next = { ...groups };
+    for (const id of targets) {
+      if (!replace) next[id] = { ...groups[id], ...overrides };
+      else if (groups[source]) next[id] = overrides;
+      else delete next[id];
+    }
+    onChange(JSON.stringify(next, null, 2));
+    setError("");
+    setTargets([]);
+    setReplace(false);
+  }
+  return <details className="space-y-2 border-t pt-2">
+    <summary className="cursor-pointer py-1 font-medium">批量应用到其他群</summary>
+    <p className="break-all text-xs text-muted-foreground">从群 {source} 复制当前草稿中的 {Object.keys(overrides).length} 项设置，保存配置后生效</p>
+    <Combobox ariaLabel="目标群" value="" options={available} allowCustom
+      onValueChange={addTarget} placeholder="添加目标群" searchPlaceholder="搜索群名或群号" />
+    {error && <p role="alert">{error}</p>}
+    <div className="flex flex-wrap gap-2">
+      {targets.map(id => <Button key={id} type="button" size="sm" variant="outline" className="max-w-full"
+        aria-label={`移除目标群 ${id}`} onClick={() => { setError(""); setTargets(targets.filter(t => t !== id)); }}>
+        <span className="truncate">{options.find(o => o.value === id)?.label ?? id}</span> ×
+      </Button>)}
+    </div>
+    <label className="flex items-center gap-2">
+      <input type="checkbox" checked={replace} onChange={event => setReplace(event.target.checked)} />
+      {groups[source] ? "完整复制，清除目标群多出的设置" : "来源群没有单独设置，让目标群全部继承全局"}
+    </label>
+    <p className="text-xs text-muted-foreground" role="status">
+      {count} 个目标群已有设置 · {replace ? "未复制的项目将继承全局" : "只覆盖同名项目，其余保持不变"}
+    </p>
+    <Button type="button" size="sm" disabled={!targets.length || (!replace && !groups[source])} onClick={apply}>
+      应用到 {targets.length} 个群
+    </Button>
+  </details>;
+}
+
+function validGroup(id: string) {
+  return /^[1-9]\d{0,19}$/.test(id);
+}
 
 export default function RepeaterGroups({ fields, values, raw, onChange }: {
   fields: PluginConfigField[]; values: Record<string, string>; raw: string; onChange: (raw: string) => void;
 }) {
-  const groups: Record<string, Patch> = JSON.parse(raw || "{}");
+  const groups: Groups = JSON.parse(raw || "{}");
   const [id, select] = useState(Object.keys(groups)[0] ?? "");
-  const valid = /^[1-9]\d{0,19}$/.test(id);
+  const [bot, setBot] = useState("");
+  const { bots, groupOptions, groupsQ, favorites } = useBotGroupOptions(bot, id);
+  useEffect(() => {
+    if (!bot && bots.length) setBot(bots[0].id);
+  }, [bot, bots]);
+  const options = new Map(groupOptions.map(o => [o.value, { ...o, triggerLabel: o.label }]));
+  for (const value of Object.keys(groups)) {
+    if (!options.has(value)) options.set(value, { value, label: value, triggerLabel: value });
+  }
+  const choices = [...options.values()];
+  const valid = validGroup(id);
+  const failed = groupsQ.isError || Boolean(groupsQ.data?.error);
   const patch = groups[id] ?? {};
   function update(changes: Partial<Patch> | null) {
     const next = { ...groups };
@@ -48,9 +118,16 @@ export default function RepeaterGroups({ fields, values, raw, onChange }: {
     </div>;
   }
   return <div className="space-y-3 text-sm" data-config-field="repeater_group_overrides">
-    <Combobox ariaLabel="群号" value={id} onValueChange={select} allowCustom
-      options={Array.from(new Set([...Object.keys(groups), id].filter(Boolean))).map(value => ({ value, label: value }))}
-      placeholder="选择已设置的群或输入群号" searchPlaceholder="输入群号后按回车" />
+    <div className="grid gap-2 sm:grid-cols-2">
+      {bots.length > 0 && <BotAccountCombobox ariaLabel="群列表所属 Bot" bots={bots} favorites={favorites}
+        triggerClassName="w-full min-w-0 max-w-full" value={bot} onValueChange={next => { setBot(next); select(""); }} />}
+      <Combobox ariaLabel="群号" value={id} onValueChange={select} allowCustom options={choices}
+        placeholder="选择或输入群号" searchPlaceholder="搜索群名或输入群号" />
+    </div>
+    {groupsQ.isLoading && <p role="status">正在加载群列表…</p>}
+    {failed && <p role="alert">群列表加载失败，仍可输入群号 <button type="button" className="underline" onClick={() => void groupsQ.refetch()}>重试</button></p>}
+    {groupsQ.isSuccess && !failed && !groupsQ.data.groups.length && <p>没有已加入的群，仍可输入群号</p>}
+    {groupsQ.data?.truncated && <p>仅列出前 {groupsQ.data.limit} 个群，其他群可直接输入群号</p>}
     {id && !valid && <p role="alert">群号须为 1 至 20 位正整数</p>}
     {valid && <>
       <p className="text-xs text-muted-foreground">本群所有 Bot 共用；继承项跟随全局配置，仍受群权限限制</p>
@@ -69,6 +146,7 @@ export default function RepeaterGroups({ fields, values, raw, onChange }: {
       <Button type="button" variant="outline" size="sm" disabled={!groups[id]} onClick={() => update(null)}>
         本群全部继承全局
       </Button>
+      <BatchGroups key={id} groups={groups} source={id} options={choices} onChange={onChange} />
     </>}
   </div>;
 }

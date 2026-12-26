@@ -14,6 +14,37 @@ const field = (name: string, label: string): PluginConfigField => ({
 const fields = [field("endpoint", "地址"), field("token", "访问令牌")];
 afterEach(cleanup);
 
+it("merges selected group overrides by default and replaces only on request", async () => {
+  const change = vi.fn();
+  const source = { repeater_answer_enabled: false };
+  const target = { repeater_learn_enabled: false };
+  const groups = { "11": source, "22": target, "33": target };
+  renderPanel(<DynamicConfigPanel guided fields={[{
+    ...field("repeater_group_overrides", "复读设置"), kind: "json", ui_widget: "repeater_groups",
+  }]} fieldValues={{ repeater_group_overrides: JSON.stringify(groups) }} onFieldChange={change} />);
+  await userEvent.click(screen.getByText("批量应用到其他群"));
+  for (const replace of [false, true]) {
+    await userEvent.click(screen.getByRole("combobox", { name: "目标群" }));
+    await userEvent.click(await screen.findByRole("option", { name: "22" }));
+    if (replace) await userEvent.click(screen.getByLabelText(/完整复制/));
+    await userEvent.click(screen.getByRole("button", { name: "应用到 1 个群" }));
+    expect(JSON.parse(change.mock.lastCall![1])).toEqual({
+      ...groups, "22": replace ? source : { ...target, ...source },
+    });
+  }
+});
+
+it("previews inherited false and restart requirements without writing a draft", () => {
+  const change = vi.fn();
+  renderPanel(<DynamicConfigPanel guided fields={[{
+    ...field("flag", "开关"), kind: "bool", current: true, can_inherit: true, restart_required: true,
+    inherit_preview: { source: "process_env", value: false },
+  }]} fieldValues={{ flag: "true" }} onFieldChange={change} />);
+  expect(screen.getByText(/取消后：关闭 · 进程环境变量/)).toBeTruthy();
+  expect(screen.getByText(/需重启 Bot/)).toBeTruthy();
+  expect(change).not.toHaveBeenCalled();
+});
+
 it("matches informal multi-word searches and explains community uploads from the draft", () => {
   renderPanel(<DynamicConfigPanel guided search="隐私 上传聊天" fields={[
     field("community_contribute", "把新学到的回复上传到社区"), field("community_enabled", "社区接入"),
