@@ -603,3 +603,30 @@ it("places Ollama in the provider rail and groups the running and routing views"
   expect(api.putLlmLocalRoutingConfig).not.toHaveBeenCalled();
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
 });
+
+it("saves the task in its dialog and preserves the open editor after a failed save", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByText("openai");
+  await selectTab(user, /任务编排/);
+  await screen.findByRole("tab", { name: "任务分工" });
+  expect(screen.queryByRole("tab", { name: "逐任务" })).toBeNull();
+  const row = screen.getByText("回复决策").closest("li")!;
+  expect(within(row).getByText("规则判断")).toBeTruthy();
+  await user.click(within(row).getByRole("button", { name: "指定模型：回复决策" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("combobox", { name: "回复决策主服务商" }));
+  await user.click(await screen.findByRole("option", { name: "openai" }));
+  await user.click(within(dialog).getByRole("combobox", { name: "回复决策主模型" }));
+  await user.type(await screen.findByPlaceholderText("输入模型名，Enter 确认"), "gpt-4o{Enter}");
+  api.putLlmProvidersConfig.mockRejectedValueOnce(new Error("save failed"));
+  await user.click(within(dialog).getByRole("button", { name: "保存" }));
+  expect(await within(dialog).findByRole("alert")).toBeTruthy();
+  expect(within(dialog).getByRole("combobox", { name: "回复决策主模型" }).textContent).toContain("gpt-4o");
+  expect(api.putLlmProvidersConfig).toHaveBeenCalledTimes(1);
+  await user.click(within(dialog).getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(serverConfig.routing.tasks.turn_decision).toBe("openai");
+  expect(serverConfig.providers[0].task_models?.turn_decision).toBe("gpt-4o");
+  expect(within(row).getByText("gpt-4o")).toBeTruthy();
+});

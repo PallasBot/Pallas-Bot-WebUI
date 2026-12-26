@@ -9,7 +9,7 @@ import DialogueStrategyForm from "./sections/DialogueStrategyForm";
 vi.mock("@/components/config/PluginConfigFieldShell", () => ({ default: () => null }));
 
 it("keeps unavailable routes and backups visible in the task list", () => {
-  render(<TaskRoutingOverview draft renderEditor={() => null} rows={[{
+  render(<TaskRoutingOverview draft saving={false} canSave={false} onSave={async () => true} renderEditor={() => null} rows={[{
     task: "turn_decision", assignedProvider: "ds", skippedPrimary: false,
     candidates: [{ providerId: "ds", model: "flash", source: "任务主线路" }],
   }, {
@@ -39,7 +39,7 @@ it("renders 无备用 for a saved task after its backup has been cleared", () =>
       tier_backups: { high: "cpa" }, tier_backup_models: { high: "deepseek/deepseek-flash" },
     },
   }, {});
-  const { container } = render(<TaskRoutingOverview draft={false} renderEditor={() => null} rows={rows} />);
+  const { container } = render(<TaskRoutingOverview draft={false} saving={false} canSave={false} onSave={async () => true} renderEditor={() => null} rows={rows} />);
   const chat = within(container).getByText("对话回复").closest("li")!;
   expect(within(chat).getByText("无备用")).toBeTruthy();
   expect(within(chat).queryByText("deepseek/deepseek-flash")).toBeNull();

@@ -475,9 +475,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     }
   }, [tab, doc.providers, providerModels]);
 
-  async function saveProviders() {
-    if (embeddingReferenceReviewRequired) return;
-    if (!dirty || saving) return;
+  async function saveProviders(): Promise<boolean> {
+    if (embeddingReferenceReviewRequired || !dirty || saving) return false;
     const snapshot = cloneDoc(docRef.current);
     const snapshotSignature = JSON.stringify(snapshot);
     setSaving(true);
@@ -501,17 +500,20 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         const notice = llmSaveNotice(label, llmRuntimeStatus(result));
         setSaveNotice(llmRuntimeStatus(result) === "reload_failed" ? notice : null);
         pushConsoleToast(notice.message, llmRuntimeStatus(result) === "reload_failed" ? "warn" : "ok");
+        return llmRuntimeStatus(result) !== "reload_failed";
       } catch {
         setSaveNotice({
           message: `${llmSaveNotice(label, llmRuntimeStatus(result)).message}；刷新配置失败，当前编辑内容已保留，请稍后刷新核对`,
           failed: true,
         });
         pushConsoleToast("配置已写入，但刷新核对失败", "warn");
+        return false;
       }
     } catch (e) {
       const notice = llmSaveFailureNotice(e);
       setSaveNotice(notice);
       pushConsoleToast(notice.message, "err");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -1366,6 +1368,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         />
         <AiModelSelect
           value={opts.model}
+          ariaLabel={opts.providerAria.replace("服务商", "模型")}
           disabled={!opts.providerId}
           options={modelOptionsForProvider(opts.providerId)}
           presetOptions={providerCommonModels(opts.providerId, doc.providers)}
@@ -1388,12 +1391,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         className={className}
         hideHeader={hideHeader}
         // 后台任务未指定时沿用全局兜底，属正常状态，不标红
-        primaryInvalid={!slot.primary.providerId}
+        primaryInvalid={task !== "turn_decision" && !slot.primary.providerId}
         primary={renderProviderModelSlot({
           providerId: slot.primary.providerId,
           model: slot.primary.model,
           providerAria: `${meta.title}主服务商`,
-          modelPlaceholder: "任务模型（可空）",
+          modelPlaceholder: task === "turn_decision" ? "选择模型（未配置不调用）" : "任务模型（可空）",
           requiredCapability: meta.capability,
           onProviderChange: (providerId) => updateRoutableTaskSlot(task, "primary", { providerId }),
           onModelChange: (model) => updateRoutableTaskSlot(task, "primary", { model }),
@@ -2322,7 +2325,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {tab === "tasks" ? (
             <ProviderTaskRoutingPanel hasProviders={providerIds.length > 0} onManageProviders={() => setTab("upstream")}
               tasksViewMode={tasksViewMode} setTasksViewMode={setTasksViewMode} routingOverview={routingOverview}
-              draft={dirty || localDirty} taskTiers={taskTiers} renderRoutableTaskCard={renderRoutableTaskCard}
+              draft={dirty} saving={saving} canSave={dirty && !saving && !embeddingReferenceReviewRequired}
+              onSave={saveProviders} taskTiers={taskTiers} renderRoutableTaskCard={renderRoutableTaskCard}
               renderProviderModelSlot={renderProviderModelSlot} updateTaskSlot={updateTaskSlot} />
           ) : null}
 

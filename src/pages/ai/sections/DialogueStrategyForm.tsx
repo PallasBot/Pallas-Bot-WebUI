@@ -33,7 +33,8 @@ export default function DialogueStrategyForm({
   llmUi?: LlmUiData;
 }) {
   const [panel, setPanel] = useState<string>("timing");
-  const byName = new Map(fields.map((field) => [field.name, field]));
+  const visibleFields = fields.filter((field) => field.name !== "llm_current_turn_decision_enabled");
+  const byName = new Map(visibleFields.map((field) => [field.name, field]));
   const grouped = new Set<string>();
   const groups: StrategyGroup[] = (llmUi?.strategy_groups ?? []).map((def, index) => ({
     id: def.anchor_id || def.id || `dialogue-strategy-${index}`,
@@ -48,7 +49,7 @@ export default function DialogueStrategyForm({
     }),
   })).filter((group) => group.fields.length);
   const hiddenFields = new Set(llmUi?.hidden_fields ?? []);
-  const rest = fields.filter((field) => !grouped.has(field.name) && !hiddenFields.has(field.name));
+  const rest = visibleFields.filter((field) => !grouped.has(field.name) && !hiddenFields.has(field.name));
   if (rest.length) groups.push({
     id: "dialogue-strategy-extra",
     title: llmUi ? "待归类设置" : "对话配置",

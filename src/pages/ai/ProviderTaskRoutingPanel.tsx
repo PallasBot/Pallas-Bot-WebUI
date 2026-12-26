@@ -3,12 +3,12 @@ import { AlertTriangle, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import TierPairCards, { TierCard } from "@/components/ai/TierPairCards";
-import { ALL_ROUTABLE_TASKS, type RoutableTask, type TaskTierState, type TierProviderSlot } from "@/utils/llmTierRouting";
+import { type RoutableTask, type TaskTierState, type TierProviderSlot } from "@/utils/llmTierRouting";
 import type { TaskRoutingOverviewRow } from "@/utils/llmRoutingOverview";
 import type { LlmProviderCapability } from "@/api/console";
 import TaskRoutingOverview from "./TaskRoutingOverview";
 
-export type TasksViewMode = "overview" | "tiers" | "all";
+export type TasksViewMode = "overview" | "tiers";
 export type ProviderModelSlotOptions = {
   providerId: string;
   model: string;
@@ -21,7 +21,7 @@ export type ProviderModelSlotOptions = {
 
 /** 展示与导航独立，草稿及路由写入仍由服务商工作区持有 */
 export default function ProviderTaskRoutingPanel({
-  hasProviders, onManageProviders, tasksViewMode, setTasksViewMode, routingOverview, draft, taskTiers,
+  hasProviders, onManageProviders, tasksViewMode, setTasksViewMode, routingOverview, draft, saving, canSave, onSave, taskTiers,
   renderRoutableTaskCard, renderProviderModelSlot, updateTaskSlot,
 }: {
   hasProviders: boolean;
@@ -30,6 +30,9 @@ export default function ProviderTaskRoutingPanel({
   setTasksViewMode: (mode: TasksViewMode) => void;
   routingOverview: TaskRoutingOverviewRow[];
   draft: boolean;
+  saving: boolean;
+  canSave: boolean;
+  onSave: () => Promise<boolean>;
   taskTiers: TaskTierState;
   renderRoutableTaskCard: (task: RoutableTask, className?: string, hideHeader?: boolean) => ReactNode;
   renderProviderModelSlot: (opts: ProviderModelSlotOptions) => ReactNode;
@@ -53,17 +56,16 @@ export default function ProviderTaskRoutingPanel({
           <TabsList aria-label="任务编排视图" className="llm-task-view-tabs seg-tabs--accent">
             <TabsTrigger value="overview">任务分工</TabsTrigger>
             <TabsTrigger value="tiers">高低档</TabsTrigger>
-            <TabsTrigger value="all">逐任务</TabsTrigger>
           </TabsList>
           <TabsContent value="overview" className="mt-4">
             <TaskRoutingOverview
               rows={routingOverview}
-              draft={draft}
+              draft={draft} saving={saving} canSave={canSave} onSave={onSave}
               renderEditor={(task) => renderRoutableTaskCard(task, "border-0 p-0", true)}
             />
           </TabsContent>
           <TabsContent value="tiers" className="mt-4">
-          <p className="mb-3 text-xs text-muted-foreground">改档会同步组内任务；视觉选图单独配置</p>
+          <p className="mb-3 text-xs text-muted-foreground">改档会同步组内任务；回复决策在任务分工中单独配置</p>
           <TierPairCards
             high={
               <TierCard
@@ -93,7 +95,7 @@ export default function ProviderTaskRoutingPanel({
               <TierCard
                 kind="low"
                 title="低级任务"
-                description="群情感与续聊决策"
+                description="群情感与记忆等后台任务"
                 primaryInvalid={!taskTiers.low.primary.providerId}
                 primary={renderProviderModelSlot({
                   providerId: taskTiers.low.primary.providerId,
@@ -115,13 +117,6 @@ export default function ProviderTaskRoutingPanel({
             }
           />
           <div className="mt-4">{renderRoutableTaskCard("sticker_vision")}</div>
-          </TabsContent>
-          <TabsContent value="all" className="mt-4">
-            <div className="grid min-w-0 grid-cols-[repeat(2,minmax(0,1fr))] gap-4 max-sm:grid-cols-1">
-              {ALL_ROUTABLE_TASKS.map((task) =>
-                renderRoutableTaskCard(task, task === "sticker_vision" ? "col-span-full" : undefined),
-              )}
-            </div>
           </TabsContent>
         </Tabs>
       )}

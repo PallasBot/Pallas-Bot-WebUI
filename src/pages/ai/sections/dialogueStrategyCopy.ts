@@ -120,8 +120,4 @@ export const DIALOGUE_STRATEGY_COPY: Partial<Record<string, { label: string; des
     label: "用视觉模型挑选表情图",
     description: "有足够候选时可以调用视觉模型选图，会额外消耗模型额度；相关模型在「任务编排」里配置",
   },
-  llm_current_turn_decision_enabled: {
-    label: "回复前让模型判断怎么接话",
-    description: "生成前额外调用一次模型，会增加用时和费用；合并连发时可从最多三位群友的话题中选一个或全部跳过；关闭后由规则选题",
-  },
 };

@@ -33,7 +33,7 @@ export const AUX_TASKS = [
   "repeater.semantic_style",
 ] as const;
 
-export const LOW_TIER_TASKS = ["affect_refine", "turn_decision", ...AUX_TASKS] as const;
+export const LOW_TIER_TASKS = ["affect_refine", ...AUX_TASKS] as const;
 
 export const VISION_TASKS = ["sticker_vision"] as const;
 
@@ -41,6 +41,7 @@ export const ALL_ROUTABLE_TASKS = [
   ...HIGH_TIER_TASKS,
   ...LOW_TIER_TASKS,
   ...VISION_TASKS,
+  "turn_decision",
 ] as const;
 
 export type RoutableTask = (typeof ALL_ROUTABLE_TASKS)[number];
@@ -70,8 +71,8 @@ export const TASK_ROUTE_META: Record<
     kind: "low",
   },
   turn_decision: {
-    title: "本轮动作决策",
-    description: "回复前先判断：回、跳过，还是走工具；须在对话策略里开启才会请求",
+    title: "回复决策",
+    description: "选择模型后启用，未配置则由规则判断；会额外调用一次模型",
     kind: "low",
   },
   sticker_vision: {
@@ -367,8 +368,8 @@ export function applyTaskTiers<P extends ProviderLike, D extends ProvidersDocLik
   const tasks: Record<string, string> = { ...(doc.routing.tasks || {}) };
   const task_backups: Record<string, string> = {};
   const task_backup_models: Record<string, string> = {};
-  // 视觉任务独立于档位：主配置随 tasks 拷贝保留，备用在此显式保留
-  for (const task of VISION_TASKS) {
+  // 可选决策与视觉任务独立于档位，批量调整不隐式开启决策。
+  for (const task of [...VISION_TASKS, "turn_decision"]) {
     const backupId = String(doc.routing.task_backups?.[task] || "").trim();
     const backupModel = String(doc.routing.task_backup_models?.[task] || "").trim();
     if (backupId) task_backups[task] = backupId;
@@ -477,21 +478,21 @@ export function foldTaskRoutes<P extends ProviderLike>(doc: ProvidersDocLike<P>)
     if (hasTaskBackups) {
       backupId = String(taskBackups[task] || "").trim();
       backupModel = String(taskBackupModels[task] || "").trim();
-    } else if (kind === "high" || kind === "low") {
+    } else if (task !== "turn_decision" && (kind === "high" || kind === "low")) {
       backupId = String(doc.routing.tier_backups?.[kind] || "").trim();
       backupModel = String(doc.routing.tier_backup_models?.[kind] || "").trim();
     }
     out[task] = {
       primary: {
         providerId: primaryId,
-        model: providerTaskModel(doc.providers, primaryId, [task]),
+        model: providerTaskModel(doc.providers, primaryId, [task], { fallbackDefault: task !== "turn_decision" }),
       },
       backup: {
         providerId: backupId,
         model: (() => {
           if (!backupId) return "";
           if (backupModel) return backupModel;
-          if (backupId === primaryId) return "";
+          if (task === "turn_decision" || backupId === primaryId) return "";
           return providerTaskModel(doc.providers, backupId, [task], { fallbackDefault: false });
         })(),
       },
