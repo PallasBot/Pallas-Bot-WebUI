@@ -161,6 +161,8 @@ import type {
   ConsoleLoginChangeResult,
   ConsoleSetupStatus,
   GitMirrorInfo,
+  UpdateNetworkSettings,
+  UpdateNetworkProbeResult,
   GitMirrorApplySummary,
   GitMirrorProbeResult,
 } from "./pallasTypes";
@@ -4542,8 +4544,8 @@ export function openUpdateApplyJobEventSource(jobId: string): EventSource {
   });
 }
 
-export async function fetchUpdateApplyJob(jobId: string): Promise<UpdateApplyJobSnapshot> {
-  return (await consoleOpenapiGet(`/update/jobs/${encodeURIComponent(jobId)}`)) as UpdateApplyJobSnapshot;
+export async function fetchUpdateApplyJob(jobId: string, signal?: AbortSignal): Promise<UpdateApplyJobSnapshot> {
+  return (await consoleOpenapiGet(`/update/jobs/${encodeURIComponent(jobId)}`, { signal })) as UpdateApplyJobSnapshot;
 }
 
 export type WebuiAutoUpdatePendingNotice = {
@@ -4651,6 +4653,14 @@ export async function postBotConfigMigrationApply(force = false): Promise<BotCon
 
 export async function fetchGitMirrorInfo(): Promise<GitMirrorInfo> {
   return (await consoleOpenapiGet("/git-mirror/info")) as GitMirrorInfo;
+}
+
+export async function putUpdateNetwork(body: UpdateNetworkSettings): Promise<UpdateNetworkSettings> {
+  return (await consoleOpenapiPut("/git-mirror/network", body)) as UpdateNetworkSettings;
+}
+
+export async function postUpdateNetworkProbe(body: UpdateNetworkSettings): Promise<UpdateNetworkProbeResult> {
+  return (await consoleOpenapiPost("/git-mirror/network/probe", body)) as UpdateNetworkProbeResult;
 }
 
 export async function putGitMirrorPreferred(body: {

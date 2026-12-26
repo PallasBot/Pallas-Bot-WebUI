@@ -2765,6 +2765,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/git-mirror/network": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Update Network */
+        put: operations["_update_network_pallas_api_git_mirror_network_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/git-mirror/network/probe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update Network Probe */
+        post: operations["_update_network_probe_pallas_api_git_mirror_network_probe_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/git-mirror/preferred": {
         parameters: {
             query?: never;
@@ -9058,6 +9092,20 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["UiState"];
+        };
+        /** UpdateNetworkBody */
+        UpdateNetworkBody: {
+            /**
+             * Mode
+             * @default environment
+             * @enum {string}
+             */
+            mode: "environment" | "direct" | "custom";
+            /**
+             * Proxy Url
+             * @default
+             */
+            proxy_url: string;
         };
         /** ValidationError */
         ValidationError: {
@@ -19465,6 +19513,82 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _update_network_pallas_api_git_mirror_network_put: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNetworkBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _update_network_probe_pallas_api_git_mirror_network_probe_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateNetworkBody"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

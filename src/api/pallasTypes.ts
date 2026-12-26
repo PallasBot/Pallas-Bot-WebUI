@@ -2661,7 +2661,19 @@ export type GitMirrorTargetRow = {
 
 export type GitMirrorPluginRow = GitMirrorTargetRow;
 
+export type UpdateNetworkSettings = {
+  mode: "environment" | "direct" | "custom";
+  proxy_url: string;
+};
+
+export type UpdateNetworkProbeResult = {
+  ok: boolean;
+  elapsed_ms: number;
+  error?: string;
+};
+
 export type GitMirrorInfo = {
+  update_network?: UpdateNetworkSettings;
   preferred_id: string;
   custom_proxy_prefix: string;
   scopes: GitMirrorScopes;

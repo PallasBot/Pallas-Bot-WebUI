@@ -1224,7 +1224,7 @@ export default function UpdatePage() {
               iconMotion="settings"
               onClick={() => setGitMirrorOpen(true)}
             >
-              镜像源
+              网络与镜像
             </Button>
             {pageTab === "plugins" && <div className="flex" ref={setPluginRefreshHost} />}
             {pageTab !== "plugins" && <Button
@@ -1271,7 +1271,7 @@ export default function UpdatePage() {
 
       {pageTab === "plugins" ? <PluginVersionPanel footer={githubTokenPanel} refreshHost={pluginRefreshHost} /> : (
       <div className="page-viewport__body">
-      {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络或镜像源后重试</p> : null}
+      {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络与镜像设置后重试</p> : null}
       <div className="update-page__panels">
         {pageTab === "system" ? (
         <>

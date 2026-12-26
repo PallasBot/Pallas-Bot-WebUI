@@ -9,9 +9,12 @@ import {
   postGitMirrorApplyPlugin,
   postGitMirrorProbe,
   putGitMirrorPreferred,
+  putUpdateNetwork,
+  postUpdateNetworkProbe,
 } from "@/api/fullConsole";
-import type { GitMirrorApplySummary, GitMirrorInfo, GitMirrorOption, GitMirrorProbeResult, GitMirrorScopes, GitMirrorTargetRow } from "@/api/pallasTypes";
+import type { GitMirrorApplySummary, GitMirrorInfo, GitMirrorOption, GitMirrorProbeResult, GitMirrorScopes, GitMirrorTargetRow, UpdateNetworkSettings, UpdateNetworkProbeResult } from "@/api/pallasTypes";
 import SettingsFormField from "@/components/config/SettingsFormField";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -35,6 +38,7 @@ import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import {
   ArrowLeftRight,
   Globe,
+  Network,
   Link,
   ShieldCheck,
   Package,
@@ -79,7 +83,7 @@ function canSwitch(row: GitMirrorTargetRow): boolean {
 }
 
 function mirrorOptionType(option: GitMirrorOption) {
-  return option.type === "default" ? "直连" : option.type === "proxy" ? "代理" : "自定义";
+  return option.type === "default" ? "官方源" : option.type === "proxy" ? "镜像" : "自定义";
 }
 
 function MirrorOption({ option }: { option: GitMirrorOption }) {
@@ -100,6 +104,10 @@ function TargetIcon({ kind }: { kind: GitMirrorTargetRow["kind"] }) {
 
 export default function GitMirrorDialog({ open, onClose }: Props) {
   const { confirm, confirmDialog } = useConsoleConfirm();
+  const qc = useQueryClient();
+  const [network, setNetwork] = useState<UpdateNetworkSettings>({ mode: "environment", proxy_url: "" });
+  const [networkBusy, setNetworkBusy] = useState<"save" | "probe" | null>(null);
+  const [networkProbe, setNetworkProbe] = useState<UpdateNetworkProbeResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [info, setInfo] = useState<GitMirrorInfo | null>(null);
@@ -139,7 +147,14 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   const officialRows = useMemo(() => (info?.plugins ?? []).filter((row) => row.kind === "official"), [info]);
   const pluginRows = useMemo(() => (info?.plugins ?? []).filter((row) => row.kind !== "official"), [info]);
 
-  const dialogBusy = loading || saveBusy || applyAllBusy || probeBusy || Boolean(applyBusyKey);
+  const networkPayload: UpdateNetworkSettings = {
+    mode: network.mode,
+    proxy_url: network.mode === "custom" ? network.proxy_url.trim() : "",
+  };
+  const networkDirty = Boolean(info?.update_network &&
+    (info.update_network.mode !== networkPayload.mode || info.update_network.proxy_url !== networkPayload.proxy_url));
+  const networkInvalid = networkPayload.mode === "custom" && !networkPayload.proxy_url;
+  const dialogBusy = Boolean(networkBusy) || loading || saveBusy || applyAllBusy || probeBusy || Boolean(applyBusyKey);
   const probeVisible = probeResult?.mirror_id === preferredId && !isFormDirty();
   const matchesSearch = (row: GitMirrorTargetRow) => {
     const term = targetSearch.trim().toLowerCase();
@@ -183,11 +198,16 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
     );
   }
 
-  const loadInfo = useCallback(async () => {
+  const loadInfo = useCallback(async (resetNetwork = false) => {
     setLoading(true);
     setLoadErr("");
     try {
-      syncFormFromInfo(await fetchGitMirrorInfo());
+      const data = await fetchGitMirrorInfo();
+      syncFormFromInfo(data);
+      if (resetNetwork) {
+        setNetwork(data.update_network ?? { mode: "environment", proxy_url: "" });
+        setNetworkProbe(null);
+      }
     } catch (e) {
       setInfo(null);
       setLoadErr(axiosErrorDetail(e) || "加载 Git 镜像配置失败");
@@ -199,9 +219,10 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   useEffect(() => {
     if (open) {
       setProbeResult(null);
+      setNetworkProbe(null);
       setBatchResult(null);
       setTargetSearch("");
-      void loadInfo();
+      void loadInfo(true);
     }
     else {
       setConfirmApplyBotOpen(false);
@@ -209,6 +230,39 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
       setSwitchTarget(null);
     }
   }, [open, loadInfo]);
+
+  function changeNetwork(next: UpdateNetworkSettings) {
+    setNetwork(next);
+    setNetworkProbe(null);
+  }
+
+  async function saveNetwork() {
+    setNetworkBusy("save");
+    try {
+      const saved = await putUpdateNetwork(networkPayload);
+      setInfo((current) => current ? { ...current, update_network: saved } : current);
+      setNetwork(saved);
+      pushConsoleToast("更新网络配置已保存", "ok");
+      void qc.invalidateQueries({ queryKey: ["update-check-all"] });
+      void qc.invalidateQueries({ queryKey: ["webui-release-versions"] });
+    } catch (e) {
+      pushConsoleToast(axiosErrorDetail(e) || "保存网络配置失败", "err");
+    } finally {
+      setNetworkBusy(null);
+    }
+  }
+
+  async function testNetwork() {
+    setNetworkBusy("probe");
+    setNetworkProbe(null);
+    try {
+      setNetworkProbe(await postUpdateNetworkProbe(networkPayload));
+    } catch (e) {
+      setNetworkProbe({ ok: false, elapsed_ms: 0, error: axiosErrorDetail(e) || "连接检测失败" });
+    } finally {
+      setNetworkBusy(null);
+    }
+  }
 
   async function savePreferred(): Promise<boolean> {
     if (saveBusy) return false;
@@ -351,8 +405,13 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
     }
   }
 
-  function requestClose() {
+  async function requestClose() {
     if (dialogBusy) return;
+    if (networkDirty && !(await confirm({
+      title: "放弃修改？",
+      subtitle: "出站代理配置尚未保存",
+      confirmLabel: "放弃修改",
+    }))) return;
     onClose();
   }
 
@@ -426,10 +485,10 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
         >
           <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
             <DialogTitle id="git-mirror-dialog-title" className="text-left">
-              <GitBranch size={20} aria-hidden="true" /> Git 镜像源
+              <Network size={20} aria-hidden="true" /> 网络与镜像
             </DialogTitle>
             <DialogDescription className="muted">
-              设置默认镜像或切换单个仓库来源
+              更新代理与仓库镜像来源
             </DialogDescription>
           </DialogHeader>
 
@@ -448,7 +507,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                   icon={RefreshCw}
                   iconMotion="spin"
                   iconBusy={loading}
-                  onClick={() => void loadInfo()}
+                  onClick={() => void loadInfo(true)}
                 >
                   重试
                 </Button>
@@ -456,6 +515,50 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
             ) : info ? (
               <>
                 <section className="git-mirror-dialog__block git-mirror-dialog__settings">
+                  <div>
+                    <h3 className="m-0 flex items-center gap-2 text-sm font-semibold"><Network size={15} aria-hidden="true" /> 出站代理</h3>
+                    <p className="muted mt-1 text-xs">仅影响 Bot / WebUI 的版本检查和在线更新，不改变聊天、AI 或数据库连接</p>
+                  </div>
+                  {info.update_network ? (
+                    <>
+                      <div className="git-mirror-dialog__toolbar">
+                        <div className="git-mirror-dialog__preferred">
+                          <Select value={network.mode} disabled={dialogBusy} onValueChange={(mode: UpdateNetworkSettings["mode"]) => changeNetwork({ ...network, mode })}>
+                            <SelectTrigger aria-label="出站代理模式" className="h-9 w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="environment">跟随运行环境（默认）</SelectItem>
+                              <SelectItem value="direct">直连（不使用代理）</SelectItem>
+                              <SelectItem value="custom">自定义代理</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="git-mirror-dialog__actions">
+                          <Button type="button" variant="outline" icon={Unplug} disabled={dialogBusy || networkInvalid} onClick={() => void testNetwork()}>
+                            {networkBusy === "probe" ? "检测中…" : "测试连接"}
+                          </Button>
+                          <Button type="button" icon={Save} disabled={dialogBusy || networkInvalid || !networkDirty} onClick={() => void saveNetwork()}>
+                            {networkBusy === "save" ? "保存中…" : "保存代理"}
+                          </Button>
+                        </div>
+                      </div>
+                      {network.mode === "custom" && (
+                        <SettingsFormField label="代理地址" hint="填写 Bot 所在机器能访问的 HTTP(S) 或 SOCKS5(h) 代理地址及端口；暂不支持认证信息">
+                          <Input aria-label="代理地址" className="h-9 w-full" value={network.proxy_url} placeholder="http://127.0.0.1:7890" autoComplete="off" disabled={dialogBusy} onChange={(e) => changeNetwork({ ...network, proxy_url: e.target.value })} />
+                        </SettingsFormField>
+                      )}
+                      {networkProbe && <div className="git-mirror-dialog__probe" role="status">
+                        <Badge variant={networkProbe.ok ? "success" : "warn"}>{networkProbe.ok ? "连通正常" : "连接失败"}</Badge>
+                        <span>GitHub{networkProbe.elapsed_ms > 0 ? ` · ${networkProbe.elapsed_ms} ms` : ""}{networkProbe.error ? ` · ${networkProbe.error}` : ""}</span>
+                      </div>}
+                    </>
+                  ) : <p className="muted text-sm">当前 Bot 版本不支持出站代理设置，升级 Bot 后可用</p>}
+                </section>
+                <section className="git-mirror-dialog__block git-mirror-dialog__settings">
+                  <div>
+                    <h3 className="m-0 flex items-center gap-2 text-sm font-semibold"><GitBranch size={15} aria-hidden="true" /> 镜像源</h3>
+                  </div>
                   <div className="git-mirror-dialog__toolbar">
                   <div className="git-mirror-dialog__preferred">
                     <Select value={preferredId} disabled={dialogBusy} onValueChange={(value) => { setPreferredId(value); setProbeResult(null); }}>
@@ -469,19 +572,19 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                           </SelectItem>
                         ))}
                         {!info.available_mirrors.some((row) => row.id === "custom") ? (
-                          <SelectItem value="custom">自定义代理前缀</SelectItem>
+                          <SelectItem value="custom">自定义镜像前缀</SelectItem>
                         ) : null}
                       </SelectContent>
                     </Select>
                   </div>
 
                   <div className="git-mirror-dialog__actions">
-                    <Button type="button" variant="outline" size="icon" icon={RefreshCw} iconMotion="spin" aria-label="刷新镜像源" title="刷新镜像源（保存修改后可刷新）" disabled={dialogBusy || isFormDirty()} onClick={() => void loadInfo()} />
+                    <Button type="button" variant="outline" size="icon" icon={RefreshCw} iconMotion="spin" aria-label="刷新镜像源" title="刷新镜像源（保存修改后可刷新）" disabled={dialogBusy || isFormDirty() || networkDirty} onClick={() => void loadInfo(true)} />
                     <Button type="button" variant="outline" icon={Unplug} disabled={dialogBusy} onClick={() => void runProbe()}>
                       {probeBusy ? "检测中…" : "测试连通"}
                     </Button>
                     <Button type="button" icon={Save} disabled={dialogBusy || !isFormDirty()} onClick={() => void savePreferred()}>
-                      {saveBusy ? "保存中…" : "保存偏好"}
+                      {saveBusy ? "保存中…" : "保存镜像"}
                     </Button>
                   </div>
                   </div>
@@ -493,7 +596,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                   {showCustomPrefix ? (
                     <SettingsFormField
                       label="自定义 https 前缀"
-                      hint="用作 GitHub 等上游的 HTTPS 代理前缀，例如 https://ghproxy.example"
+                      hint="用作 GitHub 等上游的 HTTPS 镜像前缀，例如 https://ghproxy.example"
                     >
                       <Input
                         id="git-mirror-custom-prefix"

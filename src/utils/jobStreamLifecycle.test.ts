@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, expect, it, vi } from "vitest";
 import { clearActiveJob, getActiveJob } from "@/utils/activeJobSession";
-import { InstallJobStreamCancelledError, waitForInstallJob } from "@/utils/installJobStream";
+import { InstallJobFailedError, InstallJobStreamCancelledError, waitForInstallJob } from "@/utils/installJobStream";
 import { waitForUpdateApplyJob } from "@/utils/updateApplyJobStream";
 import { waitForPluginStoreJob } from "@/utils/pluginStoreJobStream";
 
@@ -15,6 +15,7 @@ class StubEventSource {
 
 afterEach(() => {
   sessionStorage.clear();
+  vi.useRealTimers();
 });
 
 it.each([
@@ -73,4 +74,36 @@ it("does not open a stream for an already-aborted watcher", async () => {
   expect(open).not.toHaveBeenCalled();
   expect(getActiveJob("ai-install")?.jobId).toBe("job-pre-aborted");
   clearActiveJob("ai-install", "job-pre-aborted");
+});
+
+it("recovers the same update task after SSE disconnect and observes successful completion", async () => {
+  vi.useFakeTimers();
+  const stream = new StubEventSource();
+  const snapshot = vi.fn()
+    .mockResolvedValueOnce({ job_id: "update-1", kind: "webui", phase: "running", message: "下载中", progress_percent: 60 })
+    .mockResolvedValueOnce({ job_id: "update-1", kind: "webui", phase: "done", message: "完成", progress_percent: 100 });
+  const progress = vi.fn();
+  const open = vi.fn(() => stream as unknown as EventSource);
+  const promise = waitForUpdateApplyJob("update-1", open, progress, undefined, undefined, snapshot);
+  stream.onerror?.();
+  const completion = expect(promise).resolves.toMatchObject({ type: "complete", phase: "done" });
+  await vi.advanceTimersByTimeAsync(1500);
+  await completion;
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(stream.close).toHaveBeenCalledTimes(1);
+  expect(snapshot.mock.calls.map(([id]) => id)).toEqual(["update-1", "update-1"]);
+  expect(progress).toHaveBeenCalledWith({ percent: 60, message: "下载中", phase: "running" });
+  expect(getActiveJob("update-apply")).toBeNull();
+});
+
+it("reports a true update failure recovered from a snapshot, not a connectivity error", async () => {
+  const stream = new StubEventSource();
+  const snapshot = vi.fn().mockResolvedValue({
+    job_id: "update-2", kind: "bot", phase: "failed", error: "下载失败", message: "失败", progress_percent: 40,
+  });
+  const promise = waitForUpdateApplyJob("update-2", () => stream as unknown as EventSource, undefined, undefined, undefined, snapshot);
+  const failure = expect(promise).rejects.toMatchObject({ name: InstallJobFailedError.name, message: "下载失败" });
+  stream.onerror?.();
+  await failure;
+  expect(getActiveJob("update-apply")).toBeNull();
 });
