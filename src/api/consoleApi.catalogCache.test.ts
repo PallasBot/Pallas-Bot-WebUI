@@ -150,6 +150,14 @@ describe("plugin and instance catalog cache", () => {
     expect(api.peekPluginsCache()).toEqual(rows);
   });
 
+  it("sends the revision of each config draft", async () => {
+    const { api } = await loadApis();
+    await api.putPluginConfig("demo", { enabled: true }, "form");
+    expect(network.openapiPut).toHaveBeenCalledWith("/plugins/demo/config", { values: { enabled: true }, revision: "form" });
+    await api.putPluginConfigRaw("demo", "enabled = true", "raw");
+    expect(network.openapiPut).toHaveBeenCalledWith("/plugins/demo/config/raw", { toml: "enabled = true", revision: "raw" });
+  });
+
   it.each(["putPluginConfig", "putPluginConfigRaw"] as const)(
     "invalidates the shared plugin snapshot after a legacy %s write",
     async (method) => {

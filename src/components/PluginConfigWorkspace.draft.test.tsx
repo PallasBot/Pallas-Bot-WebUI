@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/consoleOpenapiClient", () => ({ consoleOpenapiGet: api.consoleOpenapiGet }));
-vi.mock("@/api/console", () => api);
+vi.mock("@/api/console", () => ({ ...api, fetchPluginConfigRawSnapshot: api.fetchPluginConfigRaw }));
 vi.mock("@/api/fullConsole", () => ({
   fetchPluginBundledReadme: vi.fn(),
   fetchPluginStoreReadme: vi.fn(),
@@ -179,7 +179,7 @@ beforeEach(() => {
     plugin: "draft-test",
     fields: [{ name: "test_value", kind: "string", current: serverValue }],
   }));
-  api.fetchPluginConfigRaw.mockImplementation(async () => serverRaw);
+  api.fetchPluginConfigRaw.mockImplementation(async () => ({ toml: serverRaw }));
   api.postPluginConfigCheck.mockResolvedValue({ lines: ["检查通过"] });
   api.putPluginConfig.mockImplementation(async (_name: string, values: Record<string, string>) => {
     serverValue = values.test_value;
@@ -307,6 +307,11 @@ it("shows the shared skeleton only on first load, not over an existing form duri
 
 it("keeps independent form/raw drafts on refetch and exposes their combined dirty state", async () => {
   const user = userEvent.setup();
+  api.fetchPluginConfigRaw.mockImplementation(async () => ({ toml: serverRaw, revision: serverRaw }));
+  api.fetchPluginConfig.mockImplementation(async () => ({
+    plugin: "draft-test", revision: serverValue,
+    fields: [{ name: "test_value", kind: "string", current: serverValue }],
+  }));
   renderWorkspace();
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
@@ -333,6 +338,15 @@ it("keeps independent form/raw drafts on refetch and exposes their combined dirt
   await user.click(screen.getByRole("button", { name: "refresh plugin raw" }));
   await waitFor(() => expect(api.fetchPluginConfigRaw.mock.calls.length).toBeGreaterThan(rawFetchesBeforeRefresh));
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
+  api.putPluginConfigRaw.mockRejectedValueOnce(new Error("原始配置已变化"));
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+  expect(api.putPluginConfigRaw).toHaveBeenCalledWith("draft-test", "raw draft = true", "original = true\n");
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
+  await user.click(screen.getByRole("tab", { name: "表单" }));
+  api.putPluginConfig.mockRejectedValueOnce(new Error("配置已变化"));
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+  expect(api.putPluginConfig).toHaveBeenCalledWith("draft-test", { test_value: "form draft" }, "server value");
+  expect((screen.getByLabelText("test_value") as HTMLInputElement).value).toBe("form draft");
 });
 
 it("announces normal save only globally and preserves the Raw TOML restart requirement", async () => {

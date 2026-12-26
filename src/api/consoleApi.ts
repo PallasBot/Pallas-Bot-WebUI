@@ -1316,27 +1316,32 @@ export async function fetchPluginConfig(pluginName: string): Promise<PluginFormC
 export async function putPluginConfig(
   pluginName: string,
   values: Record<string, unknown>,
+  revision?: string,
 ): Promise<PluginFormConfigData> {
   const out = await consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config"]["put"]>(
     `/plugins/${encodeURIComponent(pluginName)}/config`,
-    { values },
+    revision ? { values, revision } : { values },
   );
   invalidatePluginsCache();
   return parsePluginFormConfig(out);
 }
 
 export async function fetchPluginConfigRaw(pluginName: string): Promise<string> {
+  return (await fetchPluginConfigRawSnapshot(pluginName)).toml;
+}
+
+export async function fetchPluginConfigRawSnapshot(pluginName: string) {
   const out: OpenapiPluginConfigRawData = await consoleOpenapiGet<
     ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/raw"]["get"]
   >(`/plugins/${encodeURIComponent(pluginName)}/config/raw`);
   if (!isRecord(out) || !isString(out.toml)) throw new Error("插件原始配置: 响应异常");
-  return out.toml;
+  return { toml: out.toml, revision: out.revision };
 }
 
-export async function putPluginConfigRaw(pluginName: string, toml: string): Promise<PluginFormConfigData> {
+export async function putPluginConfigRaw(pluginName: string, toml: string, revision?: string): Promise<PluginFormConfigData> {
   const out = await consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/raw"]["put"]>(
     `/plugins/${encodeURIComponent(pluginName)}/config/raw`,
-    { toml },
+    revision ? { toml, revision } : { toml },
   );
   invalidatePluginsCache();
   return parsePluginFormConfig(out);

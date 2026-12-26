@@ -6524,6 +6524,8 @@ export interface components {
         CommonConfigApplyData: {
             /** Plugin */
             plugin: string;
+            /** Revision */
+            revision?: string | null;
             /**
              * Module
              * @default
@@ -8200,6 +8202,8 @@ export interface components {
         PluginConfigApplyData: {
             /** Plugin */
             plugin: string;
+            /** Revision */
+            revision?: string | null;
             /**
              * Module
              * @default
@@ -8264,6 +8268,34 @@ export interface components {
             error: string;
             detail: components["schemas"]["PluginConfigApplyErrorDetail"];
         };
+        /** PluginConfigBatch */
+        PluginConfigBatch: {
+            /** Id */
+            id: string;
+            /** Plugin */
+            plugin: string;
+            /** Actor */
+            actor: string;
+            /** At */
+            at: number;
+            /** Changes */
+            changes: components["schemas"]["PluginConfigChange"][];
+        };
+        /** PluginConfigChange */
+        PluginConfigChange: {
+            /** Field */
+            field: string;
+            /** Label */
+            label: string;
+            /** Hidden */
+            hidden: boolean;
+            /** Before */
+            before?: string | null;
+            /** After */
+            after?: string | null;
+            /** Groups */
+            groups?: string[];
+        };
         /**
          * PluginConfigData
          * @description 插件 / 通用配置表单载荷。须声明 field_groups 等扩展键，否则 GET 的 response_model 会剥掉分组。
@@ -8271,6 +8303,8 @@ export interface components {
         PluginConfigData: {
             /** Plugin */
             plugin: string;
+            /** Revision */
+            revision?: string | null;
             /**
              * Module
              * @default
@@ -8379,6 +8413,8 @@ export interface components {
              * @default
              */
             toml: string;
+            /** Revision */
+            revision?: string | null;
         };
         /** PluginConfigRawUnsupportedDetail */
         PluginConfigRawUnsupportedDetail: {
@@ -8643,6 +8679,54 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /** RepeaterGroupReport */
+        RepeaterGroupReport: {
+            /** Messages */
+            messages: number;
+            /** Branches */
+            branches: number;
+            /** Answered */
+            answered: number;
+            /** Sent */
+            sent: number;
+            /** Answers */
+            answers: number;
+            /** Cross */
+            cross: number;
+            /** Repeat */
+            repeat: number;
+            /** Unclassified */
+            unclassified: number;
+            /** Learned */
+            learned: number;
+            /** Proactive */
+            proactive: number;
+            /** Archived */
+            archived: number;
+            /** Reasons */
+            reasons: {
+                [key: string]: number;
+            };
+            /** Lookups */
+            lookups: number;
+            /** Hits */
+            hits: number;
+            /** Sample Count */
+            sample_count: number;
+            /** Selected Count */
+            selected_count: number;
+            /** Replay */
+            replay: number[];
+            /** Retained */
+            retained: number[];
+            /** Duplicates */
+            duplicates: number[];
+            /** References */
+            references: number[];
+            /** Since */
+            since: number | null;
+            offline?: components["schemas"]["RepeaterOfflineSample"] | null;
+        };
         /** RepeaterLaneActivity */
         RepeaterLaneActivity: {
             /** Attempts */
@@ -8710,6 +8794,19 @@ export interface components {
             lanes: {
                 [key: string]: components["schemas"]["RepeaterLaneActivity"];
             };
+        };
+        /** RepeaterOfflineSample */
+        RepeaterOfflineSample: {
+            /** Messages */
+            messages: number;
+            /** Hits */
+            hits: number;
+            /** Repeats */
+            repeats: number;
+            /** Replay */
+            replay: number[];
+            /** Limited */
+            limited: boolean;
         };
         /** RepeaterStep */
         RepeaterStep: {
@@ -9861,6 +9958,18 @@ export interface components {
             /** Error */
             error?: null;
         };
+        /** _ApiOkResponse[RepeaterGroupReport] */
+        _ApiOkResponse_RepeaterGroupReport_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["RepeaterGroupReport"];
+            /** Error */
+            error?: null;
+        };
         /** _ApiOkResponse[RepeaterMetricsData] */
         _ApiOkResponse_RepeaterMetricsData_: {
             /**
@@ -10305,8 +10414,8 @@ export interface components {
             /** Error */
             error?: null;
         };
-        /** _ApiOkResponse[list[dict[str, Any]]] */
-        _ApiOkResponse_list_dict_str__Any___: {
+        /** _ApiOkResponse[list[PluginConfigBatch]] */
+        _ApiOkResponse_list_PluginConfigBatch__: {
             /**
              * Ok
              * @default true
@@ -10314,9 +10423,7 @@ export interface components {
              */
             ok: true;
             /** Data */
-            data: {
-                [key: string]: unknown;
-            }[];
+            data: components["schemas"]["PluginConfigBatch"][];
             /** Error */
             error?: null;
         };
@@ -11805,20 +11912,14 @@ export interface components {
              */
             restart: boolean;
         };
-        /** _PluginConfigRawBody */
-        _PluginConfigRawBody: {
-            /**
-             * Toml
-             * @default
-             */
-            toml: string;
-        };
         /** _PluginConfigUpdateBody */
         _PluginConfigUpdateBody: {
             /** Values */
             values?: {
                 [key: string]: unknown;
             };
+            /** Revision */
+            revision?: string | null;
         };
         /** _PluginGovernanceBody */
         _PluginGovernanceBody: {
@@ -12622,6 +12723,24 @@ export interface components {
             banned?: boolean | null;
             /** Audit Reason */
             audit_reason?: string | null;
+        };
+        /** _PluginConfigRawBody */
+        packages__pb_webui__common_config_api___PluginConfigRawBody: {
+            /**
+             * Toml
+             * @default
+             */
+            toml: string;
+        };
+        /** _PluginConfigRawBody */
+        packages__pb_webui__plugins_console_api___PluginConfigRawBody: {
+            /**
+             * Toml
+             * @default
+             */
+            toml: string;
+            /** Revision */
+            revision?: string | null;
         };
     };
     responses: never;
@@ -17360,7 +17479,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_dict_str__Any__"];
+                    "application/json": components["schemas"]["_ApiOkResponse_RepeaterGroupReport_"];
                 };
             };
             /** @description Validation Error */
@@ -20203,7 +20322,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["_ApiOkResponse_list_dict_str__Any___"];
+                    "application/json": components["schemas"]["_ApiOkResponse_list_PluginConfigBatch__"];
                 };
             };
             /** @description Validation Error */
@@ -20363,7 +20482,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["_PluginConfigRawBody"];
+                "application/json": components["schemas"]["packages__pb_webui__plugins_console_api___PluginConfigRawBody"];
             };
         };
         responses: {
@@ -20598,7 +20717,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["_PluginConfigRawBody"];
+                "application/json": components["schemas"]["packages__pb_webui__common_config_api___PluginConfigRawBody"];
             };
         };
         responses: {

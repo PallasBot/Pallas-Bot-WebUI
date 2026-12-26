@@ -18,7 +18,7 @@ import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lu
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginConfig,
-  fetchPluginConfigRaw,
+  fetchPluginConfigRawSnapshot,
   putPluginConfig,
   putPluginConfigRaw,
 } from "@/api/console";
@@ -352,6 +352,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const rawRef = useRef(raw);
   rawRef.current = raw;
   const formBaselineRef = useRef(formBaseline);
+  const formRevision = useRef<string | null>(null);
+  const rawRevision = useRef<string | null>(null);
   formBaselineRef.current = formBaseline;
   const rawBaselineRef = useRef(rawBaseline);
   rawBaselineRef.current = rawBaseline;
@@ -368,7 +370,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   });
   const rawQ = useQuery({
     queryKey: ["plugin-config-raw", name],
-    queryFn: () => fetchPluginConfigRaw(name),
+    queryFn: () => fetchPluginConfigRawSnapshot(name),
     enabled: Boolean(name) && canUseRaw && mode === "raw",
   });
   const pluginRowQ = useQuery({
@@ -440,6 +442,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       }
       const nextBaseline = JSON.stringify(next);
       formNameRef.current = name;
+      formRevision.current = cfgQ.data.revision ?? null;
       fieldValuesRef.current = next;
       formBaselineRef.current = nextBaseline;
       setFieldValues(next);
@@ -494,17 +497,18 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     if (
       saveFeedback?.pluginName === name
       && saveFeedback.source === "raw"
-      && rawQ.data !== saveFeedback.snapshot
+      && rawQ.data.toml !== saveFeedback.snapshot
     ) {
       setSaveFeedback(null);
     }
     const nameChanged = rawNameRef.current !== name;
     if (nameChanged || !rawReady || rawRef.current === rawBaselineRef.current) {
       rawNameRef.current = name;
-      rawRef.current = rawQ.data;
-      rawBaselineRef.current = rawQ.data;
-      setRaw(rawQ.data);
-      setRawBaseline(rawQ.data);
+      rawRevision.current = rawQ.data.revision ?? null;
+      rawRef.current = rawQ.data.toml;
+      rawBaselineRef.current = rawQ.data.toml;
+      setRaw(rawQ.data.toml);
+      setRawBaseline(rawQ.data.toml);
       setRawReady(true);
     }
   }, [name, rawQ.data, rawReady, saveFeedback]);
@@ -515,6 +519,10 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       setDetailTab(hasGovernanceTab ? "governance" : "config");
     }
   }, [detailTab, hasGovernanceTab, showReadmeTab]);
+
+  function submitForm(values: Record<string, unknown>) {
+    return formRevision.current ? putPluginConfig(name, values, formRevision.current) : putPluginConfig(name, values);
+  }
 
   const saveForm = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
@@ -527,19 +535,20 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           (!fieldAllowSet || fieldAllowSet.has(key)) && snapshot[key] !== original[key]);
         const values = collectFieldValues(changed, snapshot);
         if (inherit.length) values.__inherit__ = inherit;
-        return putPluginConfig(name, values);
+        return submitForm(values);
       }
       const payload =
         name === "draw"
           ? collectDrawPluginValues(fields, snapshot)
           : collectFieldValues(fields, snapshot);
-      return putPluginConfig(name, payload);
+      return submitForm(payload);
     },
     onMutate: () => {
       setSaveFeedback(null);
       setSaveError(null);
     },
     onSuccess: async (response, snapshot) => {
+      formRevision.current = response?.revision ?? null;
       const result = configApplicationMessage(response, "配置已保存");
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
@@ -598,9 +607,10 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         name === "draw"
           ? collectDrawPluginValues(fields, snapshot)
           : collectFieldValues(fields, snapshot);
-      return putPluginConfig(name, payload);
+      return submitForm(payload);
     },
-    onSuccess: async (_, snapshot) => {
+    onSuccess: async (response, snapshot) => {
+      formRevision.current = response?.revision ?? null;
       const nextBaseline = JSON.stringify(snapshot);
       formBaselineRef.current = nextBaseline;
       setFormBaseline(nextBaseline);
@@ -613,12 +623,14 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   });
 
   const saveRaw = useMutation({
-    mutationFn: (snapshot: string) => putPluginConfigRaw(name, snapshot),
+    mutationFn: (snapshot: string) => rawRevision.current
+      ? putPluginConfigRaw(name, snapshot, rawRevision.current) : putPluginConfigRaw(name, snapshot),
     onMutate: () => {
       setSaveFeedback(null);
       setSaveError(null);
     },
     onSuccess: async (response, snapshot) => {
+      rawRevision.current = response?.revision ?? null;
       const result = configApplicationMessage(response, "原始配置已保存");
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
@@ -894,7 +906,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         </div>
       ) : null}
 
-      {activeEditor && hasConfigFields && <ConfigHistory key={name} plugin={name} blocked={dirty || saving || checking} revision={cfgQ.dataUpdatedAt} />}
+      {activeEditor && hasConfigFields && <ConfigHistory key={name} plugin={name} blocked={dirty || saving || checking}
+        revision={cfgQ.dataUpdatedAt} version={cfgQ.data?.revision} />}
       {standaloneConfig && <>
         {!core && <RepeaterChecks values={fieldValues} first={showPresets && fields.every(f => f.value_source !== "webui")} />}
         {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">

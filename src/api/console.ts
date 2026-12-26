@@ -26,6 +26,7 @@ export {
   fetchPluginConfig,
   putPluginConfig,
   fetchPluginConfigRaw,
+  fetchPluginConfigRawSnapshot,
   putPluginConfigRaw,
   fetchCommonConfig,
   putCommonConfig,
@@ -266,6 +267,7 @@ export type LlmUiData = {
 
 export type PluginConfigData = {
   plugin: string;
+  revision?: string | null;
   module?: string;
   fields: PluginConfigField[];
   field_groups?: PluginConfigFieldGroup[];

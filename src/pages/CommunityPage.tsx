@@ -195,7 +195,7 @@ function CommunityWorkspace() {
   const [err, setErr] = useState("");
   const [connectivityBusy, setConnectivityBusy] = useState(false);
   const [connectivityResult, setConnectivityResult] = useState<CommunityConnectivityCheckData | null>(null);
-  const [deploymentNameDraft, setDeploymentNameDraft] = useState("");
+  const [nameEdit, setNameEdit] = useState<{ value: string; revision?: string | null }>();
 
   const [showSetup, setShowSetup] = useState(false);
   const needsStats = section === "deploy" || section === "corpus" || section === "federation";
@@ -246,6 +246,7 @@ function CommunityWorkspace() {
   const federationOnboarding = federationQ.data ?? null;
   const federationOnboardingUnavailable = federationQ.isFetched && federationOnboarding == null;
   const configuredDeploymentName = deploymentNameFromPluginConfig(deploymentNameQ.data);
+  const deploymentNameDraft = nameEdit?.value ?? configuredDeploymentName;
   // 默认「全网部署」不依赖 corpus-status；勿挡整页骨架
   const statsUnavailable = statsQ.isFetched && !communityStats;
 
@@ -287,13 +288,11 @@ function CommunityWorkspace() {
     const db = c.db != null ? `/${c.db}` : "";
     return port ? `${host}:${port}${db}` : `${host}${db}`;
   }, [federationOnboarding]);
-  useEffect(() => {
-    if (deploymentNameQ.isFetched) setDeploymentNameDraft(configuredDeploymentName);
-  }, [configuredDeploymentName, deploymentNameQ.isFetched]);
-
   const saveDeploymentName = useMutation({
-    mutationFn: () => putPluginConfig("pb_core", { deployment_name: deploymentNameDraft.trim() }),
+    mutationFn: () => putPluginConfig("pb_core", { deployment_name: deploymentNameDraft.trim() },
+      ...(nameEdit?.revision ? [nameEdit.revision] : [])),
     onSuccess: async () => {
+      setNameEdit(undefined);
       pushConsoleToast("部署显示名已保存", "ok");
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["plugin-config", "pb_core"] }),
@@ -560,7 +559,8 @@ function CommunityWorkspace() {
                 </div>
                 <div className="flex min-w-0 items-center gap-2">
                   <Input id="federation-deployment-name" value={deploymentNameDraft}
-                    onChange={(event) => setDeploymentNameDraft(event.target.value)}
+                    onChange={(event) => setNameEdit({ value: event.target.value,
+                      revision: nameEdit ? nameEdit.revision : deploymentNameQ.data?.revision })}
                     disabled={!deploymentNameQ.data || saveDeploymentName.isPending} autoComplete="off" />
                   <Button type="submit" size="sm" icon={Save} iconBusy={saveDeploymentName.isPending}
                     disabled={!deploymentNameQ.data || saveDeploymentName.isPending || deploymentNameDraft.trim() === configuredDeploymentName}>

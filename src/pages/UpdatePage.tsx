@@ -405,6 +405,7 @@ export default function UpdatePage() {
   const [botLogAt, setBotLogAt] = useState<{ at: number; message: string } | null>(null);
   const [gitMirrorOpen, setGitMirrorOpen] = useState(false);
   const [ghTokenInput, setGhTokenInput] = useState("");
+  const [tokenRevision, setTokenRevision] = useState<string | null>();
   const [ghTokenHadValue, setGhTokenHadValue] = useState(false);
   const [ghTokenHintLoaded, setGhTokenHintLoaded] = useState(false);
   const [ghTokenBusy, setGhTokenBusy] = useState(false);
@@ -793,6 +794,7 @@ export default function UpdatePage() {
     setGhTokenHintLoaded(false);
     try {
       const data = await fetchPluginConfig(PB_PROTOCOL_PLUGIN);
+      setTokenRevision(data.revision);
       const f = data.fields.find((x) => x.name === GITHUB_TOKEN_FIELD);
       const cur = f?.current;
       const s = cur === null || cur === undefined ? "" : String(cur).trim();
@@ -815,7 +817,9 @@ export default function UpdatePage() {
     setGhTokenBusy(true);
     setGhTokenErr("");
     try {
-      await putPluginConfig(PB_PROTOCOL_PLUGIN, { [GITHUB_TOKEN_FIELD]: next });
+      const saved = await putPluginConfig(PB_PROTOCOL_PLUGIN, { [GITHUB_TOKEN_FIELD]: next },
+        ...(tokenRevision ? [tokenRevision] : []));
+      setTokenRevision(saved?.revision);
       await invalidatePluginCatalogQueries(qc);
       setGhTokenHadValue(true);
       setGhTokenInput("");
@@ -841,7 +845,9 @@ export default function UpdatePage() {
     setGhTokenBusy(true);
     setGhTokenErr("");
     try {
-      await putPluginConfig(PB_PROTOCOL_PLUGIN, { [GITHUB_TOKEN_FIELD]: "" });
+      const saved = await putPluginConfig(PB_PROTOCOL_PLUGIN, { [GITHUB_TOKEN_FIELD]: "" },
+        ...(tokenRevision ? [tokenRevision] : []));
+      setTokenRevision(saved?.revision);
       await invalidatePluginCatalogQueries(qc);
       setGhTokenHadValue(false);
       setGhTokenInput("");
