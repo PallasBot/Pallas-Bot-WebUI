@@ -71,9 +71,9 @@ it("links all four views, supports browser back, and defers the federation reque
 
 it("keeps the onboarding secret out of the DOM until intentionally revealed", async () => {
   const { user } = setup("/community#community-federation");
-  await screen.findByText("近期在线");
+  await screen.findByText("心跳在线");
   expect(screen.queryByText(SECRET, { exact: true })).toBeNull();
-  await user.click(screen.getByText("接入信息与排查"));
+  await user.click(screen.getByText("接入与排查"));
   expect(await screen.findByRole("button", { name: "显示密钥" })).not.toBeNull();
   expect(screen.queryByText(SECRET, { exact: true })).toBeNull();
   await user.click(screen.getByRole("button", { name: "显示密钥" }));
@@ -132,4 +132,55 @@ it("keeps corpus and hot word navigation usable after submissions close", async 
   expect(await screen.findAllByText("演示热词")).toHaveLength(2);
   expect(router.state.location.hash).toBe("#community-hot");
   expect(api.gallery).not.toHaveBeenCalled();
+});
+
+it("does not conflate disabled reporting with failure to read community statistics", async () => {
+  api.stats.mockRejectedValue(new Error("center unavailable"));
+  api.corpus.mockResolvedValue({ deployment: { community_stats_enabled: false }, sources: {} });
+  setup();
+  await screen.findByText("社区统计暂不可用；检测网络与中心地址");
+  expect(screen.queryByText(/确认本机已开启/)).toBeNull();
+});
+
+it("labels reported account totals, center corpus availability, and Redis estimates without conflating them", async () => {
+  api.stats.mockResolvedValue({ deployments_total: 25, deployments_online: 5, bots_online_sum: 12, corpus_enabled: true, catalog_bots_online_sum: 23 });
+  api.corpus.mockResolvedValue({ deployment: { community_stats_enabled: false }, sources: { community: { enabled: false, enrolled: false } } });
+  api.federation.mockResolvedValue({ pool_stats: { members_total: 10, members_online: 5, coord_active_deployments: null } });
+  const { user } = setup();
+  await screen.findByText(/未按 QQ 去重/);
+  expect(await screen.findByText("已开放")).not.toBeNull();
+  expect(screen.getByText(/公开名册会向中心提供 Bot QQ/)).not.toBeNull();
+  await user.click(screen.getByRole("link", { name: /^多机协同/ }));
+  await screen.findByText("去重活跃（估计）");
+  expect(screen.getByText(/非实时名册/)).not.toBeNull();
+  expect(screen.getByText("去重活跃（估计）").nextElementSibling?.textContent).toBe("—");
+});
+
+it("does not prompt a configured deployment to enroll again", async () => {
+  api.corpus.mockResolvedValue({
+    deployment: { community_stats_enabled: true }, sources: {},
+    control_plane: { enabled: true, instance_secret_configured: true, bootstrap_valid: true, federate_id: "test-pool", coord_redis_configured: true, federate_ingress_enabled: "auto" },
+  });
+  const { user } = setup("/community#community-federation");
+  await screen.findAllByText("test-pool");
+  expect(screen.queryByText(/尚未确认/)).toBeNull();
+  expect(screen.queryByText(/向维护者获取实例密钥/)).toBeNull();
+  await user.click(screen.getByText("接入与排查"));
+  expect(screen.queryByText(/持续未就绪/)).toBeNull();
+});
+
+it("explains private pool credentials when auto enrollment cannot supply them", async () => {
+  api.corpus.mockResolvedValue({
+    deployment: { community_stats_enabled: true }, sources: {},
+    control_plane: { enabled: true, instance_secret_configured: false, bootstrap_valid: false, coord_redis_configured: false },
+  });
+  api.federation.mockResolvedValue({ bootstrap_enabled: true, federate_id: "private-pool", instance_secret: null });
+  setup("/community#community-federation");
+  expect(await screen.findByText(/中心未公开密钥；向维护者获取实例密钥/)).not.toBeNull();
+});
+
+it("explains auto registration's dependency on statistics only when the user has enabled community corpus but is not connected", async () => {
+  api.corpus.mockResolvedValue({ deployment: { community_stats_enabled: false }, sources: { community: { enabled: true, wanted: true, readable: false, auto_enroll: true } } });
+  setup("/community#community-corpus");
+  expect(await screen.findByText(/自动登记依赖在线统计/)).not.toBeNull();
 });

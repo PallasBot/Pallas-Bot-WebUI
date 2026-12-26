@@ -10,9 +10,9 @@ import { rankHotItems } from "@/utils/hotBubbleLayout";
 import { cn } from "@/lib/utils";
 
 export const COMMUNITY_HOT_TAB_OPTIONS = [
-  { value: "fleet", label: "机群" },
-  { value: "pool", label: "高频池" },
-  { value: "month", label: "本月" },
+  { value: "fleet", label: "部署汇总" },
+  { value: "pool", label: "共享池累计" },
+  { value: "month", label: "近 30 天" },
 ] as const;
 
 type HotResult = { key: string; data: CommunityCorpusHotData | null; error?: string };
@@ -48,7 +48,7 @@ export default function CorpusWordCloud({
     void fetchHot.then(
       (data) => { if (current) setResult({ key: requestKey, data }); },
       (error) => {
-        if (current) setResult({ key: requestKey, data: null, error: axiosErrorDetail(error) || "请刷新后重试" });
+        if (current) setResult({ key: requestKey, data: null, error: axiosErrorDetail(error) || "刷新后重试" });
       },
     );
     return () => { current = false; };
@@ -57,7 +57,14 @@ export default function CorpusWordCloud({
   const settled = result?.key === requestKey ? result : null;
   const ranked = useMemo(() => rankHotItems(settled?.data?.items ?? []), [settled]);
   const isFleet = source === "community" && tab === "fleet";
-  const scopeLabel = source === "local" ? "本机累计" : isFleet ? "机群 · 近 24 小时" : tab === "pool" ? "社区共享池 · 累计" : "社区共享池 · 本月";
+  const isPoolRanking = source === "community" && !isFleet;
+  const recentDays = tab === "day" ? 1 : tab === "week" ? 7 : 30;
+  const scopeLabel = source === "local" ? "本机各群累计" : isFleet ? "近 24 小时各部署上报的热度合计，不含代表回复" : tab === "pool"
+    ? "公共中心离线榜单，累计热度"
+    : `公共中心离线榜单，统计快照前 ${recentDays} 天`;
+  const asOf = settled?.data?.as_of;
+  const asOfDate = asOf ? new Date(asOf) : null;
+  const asOfText = asOfDate && Number.isFinite(asOfDate.getTime()) ? asOfDate.toLocaleString() : "";
   const selectTab = (value: string) => {
     const next = COMMUNITY_HOT_TAB_OPTIONS.find(({ value: option }) => option === value)?.value;
     if (!next || next === tab) return;
@@ -70,14 +77,15 @@ export default function CorpusWordCloud({
       {source === "community" && showTabs ? (
         <SegTabs ariaLabel="热词统计范围" fullOnNarrow value={tab} onValueChange={selectTab} options={COMMUNITY_HOT_TAB_OPTIONS} />
       ) : null}
-      <p className="text-xs text-muted-foreground">{scopeLabel}</p>
+      <p className="text-xs text-muted-foreground">{scopeLabel}{isPoolRanking ? "；刷新不会重新计算公共中心快照" : ""}</p>
+      {isPoolRanking && asOfText ? <p className="text-xs text-muted-foreground">榜单截至 {asOfText}</p> : null}
       {!settled ? <ConsoleBlockSkeleton label="读取热词" />
         : settled.error ? <ConsoleHint>热词加载失败：{settled.error}</ConsoleHint>
         : !ranked.length ? (
           <p className="py-3 text-sm text-muted-foreground">
-            {source === "local" ? "暂无本机热词，学习后将在此展示"
+            {source === "local" ? "暂无本机热词"
               : isFleet ? "暂无近 24 小时上报的热词"
-                : tab === "pool" ? "社区共享池暂无累计高频词" : "本月暂无活跃热词"}
+                : tab === "pool" ? "共享池快照暂无热词" : `该快照近 ${recentDays} 天暂无热词`}
           </p>
         ) : (
           <ol aria-label={source === "local" ? "本机热词排名" : "社区热词排名"} className="divide-y divide-[var(--surface-divider)] rounded-pallas-lg border border-[var(--foundation-panel-edge)]">
@@ -118,7 +126,7 @@ export default function CorpusWordCloud({
                           ))}
                         </ul>
                       ) : (
-                        <p className="mt-1 text-xs text-muted-foreground">{isFleet ? "机群榜不含代表回复" : "暂无代表回复"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{isFleet ? "部署汇总不含代表回复" : "暂无代表回复"}</p>
                       )}
                     </div>
                   ) : null}

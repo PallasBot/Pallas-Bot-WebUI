@@ -49,4 +49,13 @@ describe("CorpusWordCloud", () => {
     fireEvent.click(keyword);
     expect(within(list).queryByText("回复示例")).toBeNull();
   });
+
+  it("identifies the offline ranking's data timestamp and rolling window rather than claiming live monthly rankings", async () => {
+    community.mockResolvedValue({ ...hot("共享第一"), mode: "recent", period: "month", as_of: "2026-12-20T00:00:00Z" });
+    render(<CorpusWordCloud tab="month" showTabs={false} />);
+    await screen.findByRole("button", { name: /共享第一/ });
+    expect(screen.getByText(/统计快照前 30 天/)).not.toBeNull();
+    expect(screen.getByText(/榜单截至/)).not.toBeNull();
+    expect(screen.getByText(/刷新不会重新计算/)).not.toBeNull();
+  });
 });
