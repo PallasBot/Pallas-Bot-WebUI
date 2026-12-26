@@ -13543,6 +13543,38 @@ html[data-layout="hub"] .plugin-config-page__raw-toml.textarea {
   gap: 14px 18px;
 }
 
+/* 动态插件字段按实际可用宽度双列；长字段和自定义表单仍保留原有布局。 */
+@media (min-width: 360px) and (max-width: 560px) {
+  .plugin-config-dialog .plugin-config-workspace .plugin-config-form-grid--adaptive-mobile {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(128px, calc((100% - 12px) / 2))), 1fr));
+    gap: 14px 12px;
+  }
+
+  .plugin-config-dialog .plugin-config-form-grid--adaptive-mobile > .plugin-config-form-item--mobile-wide {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .plugin-config-dialog .plugin-config-form-grid--adaptive-mobile :is(.plugin-config-form-item, .config-field-renderer) {
+    min-width: 0;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-config-dialog .plugin-config-form-grid--adaptive-mobile .config-field-renderer.form-field {
+    margin-bottom: 0;
+  }
+
+  .plugin-config-dialog .plugin-config-form-grid--adaptive-mobile .ui-field__label-text {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .plugin-config-dialog .plugin-config-form-grid--adaptive-mobile .plugin-config-form-item__help-btn {
+    flex-shrink: 0;
+  }
+}
+
 .plugin-config-dialog .plugin-config-form-item {
   gap: 6px;
 }

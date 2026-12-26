@@ -5,7 +5,7 @@ import type { PluginConfigField } from "@/api/console";
 import type { PluginConfigFieldGroup } from "@/api/pallasTypes";
 import { buildDynamicConfigGroups } from "@/utils/dynamicConfigPanelModel";
 import { fieldDisplayTitle } from "@/utils/configFieldDisplay";
-import { isWideConfigField } from "@/utils/pluginConfigFieldModel";
+import { isCompactMobileConfigField, isWideConfigField } from "@/utils/pluginConfigFieldModel";
 
 export default function DynamicConfigPanel({
   fields,
@@ -73,6 +73,7 @@ export default function DynamicConfigPanel({
             defaultOpen={Boolean(search) || (defaultOpen && !group.advanced)}
             sectionHeading={groups.length > 1}
             grid={!allSwitch}
+            bodyClassName={!allSwitch ? "plugin-config-form-grid--adaptive-mobile" : undefined}
           >
             {allSwitch ? (
               <ConfigSwitchRows
@@ -84,7 +85,7 @@ export default function DynamicConfigPanel({
               visible.map((f) => (
                 <PluginConfigFieldShell
                   key={f.name}
-                  className={isWideConfigField(f) ? "col-span-full" : undefined}
+                  className={isWideConfigField(f) ? "col-span-full" : !isCompactMobileConfigField(f) ? "plugin-config-form-item--mobile-wide" : undefined}
                   field={f}
                   modelValue={fieldValues[f.name] ?? ""}
                   onValueChange={(v) => onFieldChange(f.name, v)}

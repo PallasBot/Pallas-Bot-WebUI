@@ -22,6 +22,37 @@ const failedDraw = {
   user_id: 30003, submitted_at: now - 24, finished_at: now, updated_at: now, duration_ms: 24000,
   failure_class: "content_rejected", details: {}, stages: [{ event: "submitted", at: now - 24 }, { event: "failed", at: now }],
 };
+const pluginName = "fixture-mobile-config";
+const pluginRow = {
+  name: pluginName, nb_plugin_name: pluginName, module: pluginName, resolved_plugin_id: pluginName,
+  resolved_module: pluginName, metadata: { name: "模拟插件配置" }, load_role: "hub", loaded_in_process: true,
+  has_config: true, configurable: true, help_visible: true, help_ignored: false, help_hidden: false,
+  globally_disabled: false, global_disable_protected: false, plugin_source: "local", plugin_source_dir: null,
+  plugin_version: null, extra_package: null, uninstallable: false, uninstall_kind: null, uninstall_target: null,
+  deps_missing: [], avatar: null, icon: null, cover: null, catalog_process_role: "hub", expected_in_catalog_process: true,
+};
+const configField = (name, label, kind, current, extra = {}) => ({
+  name, label, kind, current, default: current, required: false, description: "测试配置说明", env_key: name, ...extra,
+});
+const pluginFields = [
+  configField("enabled", "功能开启", "bool", true),
+  configField("unlimited", "不限每日次数", "bool", false),
+  configField("priority", "指令优先级", "int", 5),
+  configField("daily", "每日免费次数", "int", 1),
+  configField("cooldown", "群冷却（秒）", "int", 3),
+  configField("concurrency", "全局并发上限", "int", 18),
+  configField("mode", "处理级别", "enum", "1", { choices: ["1", "2", "3", "4", "5"] }),
+  configField("scale", "输出级别", "enum", "1", { choices: ["1", "2", "3", "4", "5"] }),
+  configField("long_mode", "详细策略", "enum", "1", { choices: ["1", "2", "3", "4", "5"], choice_labels: { "1": "特别长的策略说明，需要保留整行" } }),
+  configField("endpoint", "服务地址", "string", "https://example.invalid/api"),
+  configField("token", "访问密钥", "string", "fixture-secret", { secret: true }),
+  configField("prompt", "提示词", "string", "保留整行", { multiline: true }),
+  configField("ids", "群组列表", "json", [10001, 10002]),
+];
+const pluginConfig = { plugin: pluginName, module: pluginName, fields: pluginFields, field_groups: [
+  { id: "limits", title: "运行参数", field_names: pluginFields.slice(0, 6).map(field => field.name) },
+  { id: "service", title: "服务配置", field_names: pluginFields.slice(6).map(field => field.name) },
+] };
 const fixtures = {
   "/health": health,
   "/instances": instances,
@@ -29,7 +60,9 @@ const fixtures = {
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
   "/auth/setup-status": { requires_setup: false, default_password_active: false },
-  "/plugins": [],
+  "/home/overview": { compact: true, bots, plugins: [pluginRow] },
+  "/plugins": [pluginRow],
+  [`/plugins/${pluginName}/config`]: pluginConfig,
   "/plugins/official-extensions": [],
   "/plugins/community-store": { plugins: [] },
   "/preferences/bot-favorites": { initialized: true, accounts: [] },
@@ -398,6 +431,62 @@ try {
           console.log(`media task ${width}px: content rejection -> persistent errors, runtime empty recovery, same task return`);
         }
       }
+      // Exercise the actual plugin-list dialog with mixed scalar and complex fields.
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(origin + "/pallas/plugins", { waitUntil: "domcontentloaded" });
+      const pluginCard = page.locator(".plugin-manage-row").filter({ hasText: "模拟插件配置" });
+      await pluginCard.getByRole("heading", { name: "模拟插件配置" }).click();
+      const dialog = page.getByRole("dialog", { name: "模拟插件配置" });
+      await dialog.waitFor();
+      const priority = dialog.getByRole("spinbutton", { name: "指令优先级" });
+      await priority.waitFor();
+      for (const width of theme === "light" ? [320, 360, 390, 402, 560, 768, 1024, 1440] : [320, 390, 402]) {
+        await page.setViewportSize({ width, height: 844 });
+        const layout = await dialog.evaluate(el => {
+          const grids = [...el.querySelectorAll(".plugin-config-form-grid--adaptive-mobile")];
+          return {
+            overflow: el.querySelector(".plugin-config-dialog__bd").scrollWidth - el.querySelector(".plugin-config-dialog__bd").clientWidth,
+            grids: grids.map(grid => {
+              const rect = grid.getBoundingClientRect();
+              return {
+                width: rect.width - parseFloat(getComputedStyle(grid).paddingInlineStart) - parseFloat(getComputedStyle(grid).paddingInlineEnd),
+                columns: getComputedStyle(grid).gridTemplateColumns.split(" ").length,
+                cells: [...grid.children].map(cell => {
+                  const box = cell.getBoundingClientRect();
+                  return {
+                    name: cell.querySelector(".ui-field__label-text")?.textContent,
+                    x: box.x, y: box.y, width: box.width, overflow: cell.scrollWidth - cell.clientWidth,
+                  };
+                }),
+              };
+            }),
+          };
+        });
+        const label = `plugin config ${theme} ${width}px`;
+        assert.equal(layout.grids.length, 2, label);
+        assert.ok(layout.overflow <= 1 && layout.grids.every(g => g.cells.every(cell => cell.overflow <= 1)), label + " overflow " + JSON.stringify(layout));
+        const [limits, service] = layout.grids;
+        const sameRow = (a, b) => Math.abs(a.y - b.y) <= 1 && a.x < b.x;
+        if (width >= 360 && width <= 560 && limits.width >= 268) {
+          assert.equal(limits.columns, 2, label);
+          assert.ok(sameRow(limits.cells[0], limits.cells[1]) && sameRow(limits.cells[2], limits.cells[3]) && sameRow(limits.cells[4], limits.cells[5]), label + " compact fields not paired " + JSON.stringify(limits));
+          assert.ok(sameRow(service.cells[0], service.cells[1]), label + " short selects not paired");
+          for (const cell of service.cells.slice(2)) assert.ok(Math.abs(cell.width - service.width) <= 1, label + " wide field squeezed " + JSON.stringify(cell));
+        } else if (width <= 560) {
+          assert.equal(limits.columns, 1, label);
+          assert.ok(limits.cells.every(cell => Math.abs(cell.width - limits.width) <= 1), label);
+        } else {
+          assert.ok(limits.columns >= 2, label + " desktop grid lost columns");
+        }
+        await priority.fill("6");
+        assert.equal(await priority.inputValue(), "6", label);
+        await dialog.getByText("有未保存的修改").waitFor();
+        await priority.fill("5");
+        await dialog.getByText("没有未保存的修改").waitFor();
+        console.log(label + ": " + limits.columns + " columns, no overflow, editing and draft state intact");
+      }
+      await dialog.getByRole("button", { name: "关闭", exact: true }).click();
+      await dialog.waitFor({ state: "hidden" });
       // Removed community submissions: old bookmarks still open the four-way workspace.
       for (const width of theme === "light" ? [1440, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: 844 });

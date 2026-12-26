@@ -3,6 +3,7 @@ import {
   idTagsFromJsonText,
   idTagsToJsonText,
   isIdListField,
+  isCompactMobileConfigField,
   isStringListField,
 } from "@/utils/pluginConfigFieldModel";
 import type { PluginConfigField } from "@/api/console";
@@ -43,5 +44,17 @@ describe("chip list field helpers", () => {
   it("round-trips id tags json", () => {
     expect(idTagsFromJsonText("[1, 2, 2, 3]")).toEqual(["1", "2", "3"]);
     expect(idTagsToJsonText(["3", "1", "1", "x"])).toBe("[3,1]");
+  });
+});
+
+
+describe("mobile config field density", () => {
+  it("accepts short binary enums and legacy options but rejects complex controls", () => {
+    expect(isCompactMobileConfigField(field({ name: "switch", kind: "enum", options: ["true", "false"] }))).toBe(true);
+    expect(isCompactMobileConfigField(field({ name: "switch", kind: "enum", choices: ["true", "false"], choice_labels: { true: "使用一项较长的启用方案" } }))).toBe(false);
+    expect(isCompactMobileConfigField(field({ name: "mode", kind: "enum", options: ["1", "2", "3", "4", "5"] }))).toBe(true);
+    expect(isCompactMobileConfigField(field({ name: "missing_options", kind: "enum" }))).toBe(false);
+    expect(isCompactMobileConfigField(field({ name: "account", kind: "number", ui_widget: "bot_id" }))).toBe(false);
+    expect(isCompactMobileConfigField(field({ name: "text", kind: "string" }))).toBe(false);
   });
 });

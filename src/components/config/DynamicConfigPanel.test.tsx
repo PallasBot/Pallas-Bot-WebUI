@@ -94,3 +94,34 @@ it("renders all-switch groups as described switch rows and small enums as choice
   await user.click(within(choice).getByRole("button", { name: "安全" }));
   expect(onFieldChange).toHaveBeenLastCalledWith("mode", "safe");
 });
+
+it("marks only compact scalar controls for the adaptive mobile grid, preserving group order and desktop spans", () => {
+  const configFields: PluginConfigField[] = [
+    { ...field("enabled", "启用"), kind: "bool" },
+    { ...field("quota", "每日免费次数"), kind: "int" },
+    { ...field("timeout", "超时"), kind: "float" },
+    { ...field("mode", "级别"), kind: "enum", choices: ["1", "2", "3", "4", "5"] },
+    { ...field("long_mode", "处理策略"), kind: "enum", choices: ["1", "2", "3", "4", "5"], choice_labels: { "1": "包含特别长的完整处理策略名称" } },
+    { ...field("chips", "类型"), kind: "enum", choices: ["fast", "safe", "auto"] },
+    { ...field("send_bot_id", "发送账号"), kind: "int" },
+    { ...field("endpoint", "服务地址") },
+    { ...field("secret", "访问密钥"), secret: true },
+    { ...field("prompt", "提示词"), multiline: true },
+    { ...field("json", "结构化参数"), kind: "json", current: ["a"], default: [] },
+  ];
+  const { container } = renderPanel(<DynamicConfigPanel
+    fields={configFields}
+    fieldValues={Object.fromEntries(configFields.map(f => [f.name, f.kind === "json" ? '["a"]' : ""]))}
+    fieldGroups={[{ id: "mixed", title: "运行参数", field_names: configFields.map(f => f.name) }]}
+    onFieldChange={() => {}}
+  />);
+  const grid = container.querySelector(".plugin-config-form-grid--adaptive-mobile")!;
+  const cells = [...grid.children];
+  const title = (cell: Element) => cell.querySelector(".ui-field__label-text")?.textContent;
+  expect(cells.filter(cell => !cell.classList.contains("plugin-config-form-item--mobile-wide") && !cell.classList.contains("col-span-full")).map(title))
+    .toEqual(["启用", "级别", "每日免费次数", "超时"]);
+  expect(cells.filter(cell => cell.classList.contains("plugin-config-form-item--mobile-wide")).map(title))
+    .toEqual(["处理策略", "类型", "发送账号", "服务地址", "访问密钥"]);
+  expect(cells.filter(cell => cell.classList.contains("col-span-full")).map(title))
+    .toEqual(["提示词", "结构化参数"]);
+});

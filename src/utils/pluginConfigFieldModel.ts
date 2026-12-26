@@ -1,7 +1,7 @@
 /** 弹层定位（React 侧自包含） */
 
 import type { PluginConfigField } from "@/api/console";
-import { isBinaryBoolEnum } from "@/utils/configFieldDisplay";
+import { enumChoiceLabel, isBinaryBoolEnum, isChoiceChipEnum } from "@/utils/configFieldDisplay";
 
 export type ConfigFieldLayout = "compact" | "standard" | "tall";
 
@@ -221,4 +221,21 @@ export function idTagsToJsonText(tags: string[]): string {
 /** 在分组网格里独占整行的字段：结构化 JSON 与多行文本。 */
 export function isWideConfigField(field: PluginConfigField): boolean {
   return field.kind === "json" || (field.kind === "string" && Boolean(field.multiline));
+}
+
+
+/** 手机双列仅用于能在半宽内安全编辑的标量控件；不随草稿内容改变布局。 */
+export function isCompactMobileConfigField(field: PluginConfigField): boolean {
+  if (field.secret || field.multiline || isBotIdField(field)) return false;
+  if (field.kind === "bool" || ["int", "float", "number"].includes(field.kind)) return true;
+  if (field.kind !== "enum") return false;
+  const choices = fieldChoices(field) ?? [];
+  if (!choices.length) return false;
+  // 多个可见按钮需要独立触控空间；仅短下拉与短二元开关进入双列。
+  if (isChoiceChipEnum(field)) return false;
+  const maxLabelUnits = isBinaryBoolEnum(field) ? 8 : 12;
+  return choices.every((choice) => {
+    const label = enumChoiceLabel(choice, field);
+    return Array.from(label).reduce((units, ch) => units + (/[^\x00-\x7F]/.test(ch) ? 2 : 1), 0) <= maxLabelUnits;
+  });
 }
