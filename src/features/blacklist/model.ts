@@ -27,10 +27,16 @@ export function operatorLabel(value: unknown): string {
   return value.startsWith("u:") ? `QQ ${value.slice(2)}` : value;
 }
 
-export function timeLabel(value: unknown): string {
+export function timeLabel(value: unknown, compact = false): string {
   if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return "未记录";
   const date = new Date(value * 1000);
-  return Number.isNaN(date.getTime()) ? "未记录" : date.toLocaleString("zh-CN", { hour12: false });
+  if (Number.isNaN(date.getTime())) return "未记录";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const day = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const clock = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  return compact
+    ? `${date.getFullYear() === new Date().getFullYear() ? "" : date.getFullYear() + "-"}${day} ${clock}`
+    : `${date.getFullYear()}-${day} ${clock}:${pad(date.getSeconds())}`;
 }
 
 export function matchesBan(row: ActiveBan, query: string): boolean {

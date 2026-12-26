@@ -40,6 +40,14 @@ type ScopeChoice = Scope | "all";
 type Edit = { action: "ban" | "unban"; scope: Scope | "plugin"; id: string; group: string; plugin: string; reason: string };
 const NEW_EDIT = { action: "ban", id: "", group: "", plugin: "", reason: "" } as const;
 
+function BlacklistTime({ value }: { value: unknown }) {
+  const full = timeLabel(value);
+  return <time className="blacklist-time tabular-nums text-xs text-muted-foreground" title={full} aria-label={full}>
+    <span className="blacklist-time__wide">{full}</span>
+    <span className="blacklist-time__compact" aria-hidden>{timeLabel(value, true)}</span>
+  </time>;
+}
+
 function Count({ label, value }: { label: string; value: number | null }) {
   return <div className="min-w-0 px-3 py-2.5"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-semibold tabular-nums">{value ?? "—"}</p></div>;
 }
@@ -272,7 +280,7 @@ export default function BlacklistPage() {
                   </div>
                   <div className="min-w-0 text-sm">
                     <p className="[overflow-wrap:anywhere]">{typeof info?.reason === "string" && info.reason.trim() ? info.reason : support.isPending || latest.isFetching ? "读取原因…" : !canRecordReason ? "原因见操作记录" : latest.isError ? "原因暂无法读取" : "未记录原因"}</p>
-                    <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{operatorLabel(info?.operator ?? row.operator)} · {timeLabel(info?.created_at ?? row.time)}</p>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground"><span className="[overflow-wrap:anywhere]">{operatorLabel(info?.operator ?? row.operator)}</span><span aria-hidden>·</span><BlacklistTime value={info?.created_at ?? row.time} /></div>
                   </div>
                   <div className="blacklist-actions">
                     <Button type="button" variant="ghost" size="sm" icon={History}
@@ -334,7 +342,7 @@ export default function BlacklistPage() {
                       <p className="break-words [overflow-wrap:anywhere]">{typeof row.reason === "string" && row.reason.trim() ? row.reason : "未记录原因"}</p>
                       <p className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{operatorLabel(row.operator)}</p>
                     </div>
-                    <time className="text-xs text-muted-foreground">{timeLabel(row.created_at)}</time>
+                    <BlacklistTime value={row.created_at} />
                   </li>)}
                 </ul>
                 {auditRows.length ? pagination(audit.data?.total ?? 0, auditRows.length) : null}

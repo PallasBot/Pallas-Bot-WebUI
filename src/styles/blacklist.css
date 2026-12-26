@@ -30,11 +30,21 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.blacklist-time { white-space: nowrap; }
+.blacklist-time__compact { display: none; }
+.blacklist-entry--audit >.blacklist-time { justify-self: end; }
 @media (max-width: 560px) {
+  .blacklist-time__wide { display: none; }
+  .blacklist-time__compact { display: inline; }
   .blacklist-page .blacklist-entry {
     grid-template-columns: minmax(0, 1fr);
     gap: 6px;
   }
+  .blacklist-page .blacklist-entry--audit {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+  }
+  .blacklist-entry--audit > :first-child { grid-column: 1 / -1; }
   .blacklist-page .blacklist-entry--plugin {
     grid-template-columns: minmax(0, 1fr) auto;
   }
