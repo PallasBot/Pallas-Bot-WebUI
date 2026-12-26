@@ -595,7 +595,7 @@ export default function RepeaterPage() {
   }
   return (
     <div className="management-page page-viewport-chain">
-      <PageMasthead title="复读" className="repeater-masthead" actions={active === "overview" && (
+      <PageMasthead title="复读与接话" className="repeater-masthead" actions={active === "overview" && (
         <RepeaterScope botId={botId} groupId={groupId} recent={recent}
           onBotChange={value => { if (value !== botId) changeScope({ botId: value, groupId: "" }); }}
           onGroupChange={value => { if (value !== groupId) changeScope({ botId, groupId: value }); }} />

@@ -27,6 +27,7 @@ export function fieldTypeClusterRank(field: PluginConfigField): number {
 
 export function fieldModel(f: PluginConfigField): string {
   const v = f.current;
+  if (f.ui_widget === "percent" && typeof v === "number") return String(Number((v * 100).toPrecision(15)));
   if (f.kind === "json") return JSON.stringify(v ?? null, null, 2);
   if (f.kind === "bool") {
     if (typeof v === "boolean") return v ? "true" : "false";
@@ -49,6 +50,13 @@ function fieldChoices(f: PluginConfigField): string[] | undefined {
 
 export function parsePluginConfigField(f: PluginConfigField, raw: unknown): unknown {
   const text = String(raw ?? "");
+  if (f.ui_widget === "percent") {
+    const percent = Number(text);
+    if (!text.trim() || !Number.isFinite(percent) || percent < 0 || percent > 100) {
+      throw new Error(`${f.label || f.name}：请输入 0 到 100 之间的百分比`);
+    }
+    return percent / 100;
+  }
   if (f.kind === "bool") return text === "true" || text === "1";
   if (f.kind === "int") {
     const t = text.trim();
@@ -77,6 +85,14 @@ export function parsePluginConfigField(f: PluginConfigField, raw: unknown): unkn
   }
   if (f.kind === "json") {
     const t = text.trim();
+    if (f.name === "answer_threshold_weights") {
+      const list = t.slice(1, -1).split(",").map(item => item.trim());
+      if (!t.startsWith("[") || !t.endsWith("]") || !list.some(Number)
+        || list.some(item => !/^\d+$/.test(item) || !Number.isSafeInteger(Number(item)))) {
+        throw new Error("用逗号分隔非负整数权重，至少一项大于 0");
+      }
+      return list.map(Number);
+    }
     if (!t) {
       if (Array.isArray(f.default)) return [];
       if (f.default !== null && f.default !== undefined && typeof f.default === "object") {
@@ -114,6 +130,7 @@ export function collectFieldValues(
 }
 
 export function isStringListField(field: PluginConfigField): boolean {
+  if (field.name === "answer_threshold_weights") return false;
   if (field.kind !== "json") return false;
   const samples = [field.current, field.default];
   let sawArray = false;
@@ -128,6 +145,7 @@ export function isStringListField(field: PluginConfigField): boolean {
 
 /** QQ / 群号等数字 ID 列表（插件 config 里常见 list[int]）。 */
 export function isIdListField(field: PluginConfigField): boolean {
+  if (field.name === "answer_threshold_weights") return false;
   if (field.kind !== "json") return false;
   const samples = [field.current, field.default];
   let sawArray = false;

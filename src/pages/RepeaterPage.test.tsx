@@ -208,7 +208,7 @@ it("完整正文区分实际投递、未投递和非文本内容，并在过期�
 it("页头和主标签不进入正文滚动区，查询入口明确是按消息 ID", async () => {
   get.mockResolvedValue({ counters: {}, timings: {}, lanes: {} });
   openPage();
-  const header = screen.getByRole("heading", { name: "复读" });
+  const header = screen.getByRole("heading", { name: "复读与接话" });
   const tabs = screen.getByRole("tablist", { name: "复读分区" });
   const summary = await screen.findByText("今日群消息");
   const body = summary.closest(".page-viewport__body");

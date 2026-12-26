@@ -5,6 +5,7 @@ import {
   isIdListField,
   isCompactMobileConfigField,
   isStringListField,
+  parsePluginConfigField,
 } from "@/utils/pluginConfigFieldModel";
 import type { PluginConfigField } from "@/api/console";
 
@@ -18,6 +19,12 @@ function field(partial: Partial<PluginConfigField> & Pick<PluginConfigField, "na
 }
 
 describe("chip list field helpers", () => {
+  it("preserves repeated and zero weights instead of processing them as account IDs", () => {
+    const weights = field({ name: "answer_threshold_weights", kind: "json", current: [0, 5, 5] });
+    expect(isIdListField(weights)).toBe(false);
+    expect(parsePluginConfigField(weights, "[0,5,5]")).toEqual([0, 5, 5]);
+    expect(() => parsePluginConfigField(weights, "[0,0,0]")).toThrow();
+  });
   it("detects number id lists", () => {
     expect(
       isIdListField(

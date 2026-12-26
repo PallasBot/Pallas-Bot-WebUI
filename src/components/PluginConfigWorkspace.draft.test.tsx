@@ -82,6 +82,7 @@ function TestRoot() {
     <DraftProtectionProvider>
       <Routes>
         <Route path="/edit" element={<WorkspacePage />} />
+        <Route path="/repeater" element={<PluginConfigWorkspace compact pluginName="repeater" shouldBlockNavigation={() => false} />} />
         <Route path="/dialog" element={<DialogPage />} />
         <Route path="/draw-dialog" element={<DrawDialogPage />} />
         <Route path="/plugins/:name?" element={<RoutedDialogPage />} />
@@ -185,6 +186,42 @@ beforeEach(() => {
 });
 
 afterEach(() => { cleanup(); clearToasts(); });
+
+it("keeps the preset and percentage drafts across sections and submits only edited fields", async () => {
+  api.fetchPluginConfig.mockResolvedValue({
+    plugin: "repeater",
+    fields: [
+      { name: "answer_threshold", kind: "int", current: 3, ui_tier: "common",
+        ui_widget: { kind: "answer_frequency", presets: [{ label: "安静", threshold: 4, weights: [5, 15, 80] }] } },
+      { name: "answer_threshold_weights", kind: "json", current: [7, 23, 70], ui_tier: "common" },
+      { name: "reaction_probability", kind: "float", current: 0.1, ui_widget: "percent" },
+      { name: "learn_concurrency", kind: "int", current: 8 },
+    ],
+    field_groups: [
+      { id: "reply", area: "接话与复读", title: "接话", field_names: ["answer_threshold", "answer_threshold_weights"] },
+      { id: "reaction", area: "表情与互动", title: "回应", field_names: ["reaction_probability"] },
+      { id: "advanced", area: "高级设置", title: "学习", field_names: ["learn_concurrency"] },
+    ],
+  });
+  renderWorkspace("/repeater?tab=config");
+  await userEvent.click(await screen.findByRole("button", { name: "安静" }));
+  expect(screen.queryByLabelText("learn_concurrency")).toBeNull();
+  const search = screen.getByRole("searchbox", { name: "搜索配置项" });
+  await userEvent.type(search, "learn");
+  expect(screen.getByLabelText("learn_concurrency")).toBeTruthy();
+  await userEvent.clear(search);
+  await userEvent.click(screen.getByRole("button", { name: "撤销修改" }));
+  expect(screen.getByRole("button", { name: "安静" }).getAttribute("aria-pressed")).toBe("false");
+  await userEvent.click(screen.getByRole("button", { name: "安静" }));
+  await userEvent.click(screen.getByRole("link", { name: /表情与互动/ }));
+  const probability = screen.getByLabelText("reaction_probability") as HTMLInputElement;
+  expect(probability.value).toBe("10");
+  fireEvent.change(probability, { target: { value: "25" } });
+  await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
+  await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledWith("repeater", {
+    answer_threshold: 4, answer_threshold_weights: [5, 15, 80], reaction_probability: 0.25,
+  }));
+});
 
 it("shows the shared skeleton only on first load, not over an existing form during refresh", async () => {
   let finish!: (data: unknown) => void;

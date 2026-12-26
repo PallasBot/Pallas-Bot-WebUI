@@ -62,6 +62,7 @@ export function fieldTypeLabel(field: PluginConfigField): string {
 /** 弹层定位 */
 export function fieldHelpDefaultValue(field: PluginConfigField): string {
   const value = field.default;
+  if (field.ui_widget === "percent" && typeof value === "number") return `${Number((value * 100).toPrecision(15))}%`;
   if (value == null || value === "") return "无";
   try {
     const text = typeof value === "string" ? value : JSON.stringify(value);

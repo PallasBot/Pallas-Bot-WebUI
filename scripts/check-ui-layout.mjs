@@ -101,6 +101,30 @@ const fixtures = {
   },
   "/plugins": [pluginRow],
   [`/plugins/${pluginName}/config`]: pluginConfig,
+  "/plugins/pb_core/config": {
+    plugin: "pb_core", module: "pb_core",
+    fields: [
+      configField("command_start", "命令前缀", "json", ["/"], { ui_tier: "common" }),
+      configField("smtp_server", "邮件服务器", "string", ""),
+    ],
+    field_groups: [
+      { id: "command_start", title: "命令前缀", field_names: ["command_start"] },
+      { id: "mail", title: "邮件通知", field_names: ["smtp_server"] },
+    ],
+  },
+  "/plugins/repeater/config": {
+    plugin: "repeater", module: "repeater",
+    fields: [
+      configField("answer_threshold", "接话门槛", "int", 3, { ui_tier: "common",
+        ui_widget: { kind: "answer_frequency", presets: [{ label: "适中", threshold: 3, weights: [7, 23, 70] }] } }),
+      configField("answer_threshold_weights", "接话权重", "json", [7, 23, 70], { ui_tier: "common" }),
+      configField("sticker_followup_rate", "追加表情包概率", "float", 0.12, { ui_tier: "common", ui_widget: "percent" }),
+    ],
+    field_groups: [
+      { id: "answer", area: "接话与复读", title: "接话", field_names: ["answer_threshold", "answer_threshold_weights"] },
+      { id: "sticker", area: "表情与互动", title: "追加表情包", field_names: ["sticker_followup_rate"] },
+    ],
+  },
   "/plugins/official-extensions": [],
   "/plugins/community-store": { plugins: [] },
   "/preferences/bot-favorites": { initialized: true, accounts: [] },
@@ -541,6 +565,28 @@ try {
           await page.getByRole("region", { name: "任务详情" }).getByText("测试绘图需求：白色山茶花").waitFor();
           console.log(`media task ${width}px: content rejection -> persistent errors, runtime empty recovery, same task return`);
         }
+      }
+      for (const route of ["settings", "repeater?tab=config"]) {
+        await page.goto(origin + "/pallas/" + route, { waitUntil: "domcontentloaded" });
+        const editor = page.locator(".config-editor");
+        await editor.getByRole("button", { name: "保存配置" }).waitFor();
+        if (route === "settings") {
+          const search = editor.getByLabel("搜索配置项", { exact: true });
+          await search.fill("邮件服务器");
+          await editor.getByRole("textbox", { name: "邮件服务器" }).waitFor();
+          await search.fill("");
+        } else {
+          assert.equal(await editor.getByRole("spinbutton", { name: "追加表情包概率" }).inputValue(), "12");
+          await editor.getByRole("button", { name: "适中", pressed: true }).waitFor();
+        }
+        for (const [width, height] of sizes) {
+          await page.setViewportSize({ width, height });
+          const directory = page.locator(".config-directory-layout");
+          await directory.locator(width < 1180 ? ".settings-select" : ".settings-directory").waitFor();
+          const overflow = await directory.evaluate(el => el.scrollWidth - el.clientWidth);
+          assert.ok(overflow <= 1, `${route} ${width}px overflow ${overflow}`);
+        }
+        console.log(theme + " " + route + ": settings directory and editor fit all tested widths");
       }
       // Exercise the actual plugin-list dialog with mixed scalar and complex fields.
       await page.setViewportSize({ width: 390, height: 844 });

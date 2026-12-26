@@ -14,6 +14,8 @@
 
 - 联网搜索支持将 TinyFish 设为主用或备用服务，并单独配置搜索密钥；需 Bot 包含 [TinyFish 支持](https://github.com/PallasBot/Pallas-Bot/commit/7bed30760a3072f8db4e94b97d417fbadfee1e55)。
 
+- 基础配置与复读配置优先展示常用设置，支持跨分区搜索、保留草稿和撤销修改；配合 [Bot #428](https://github.com/PallasBot/Pallas-Bot/pull/428) 可选择接话频率、按百分比调整互动概率。
+
 - 系统性能区新增 Bot 主进程独占内存、运行时长和本地数据占用；可比时在原占用条中标记 Bot 份额，同时明确 API 调用与插件执行口径。
 
 - 数据库页显示 Bot 数据库总占用、各表与集合占用和占比，兼容 SQLite 与旧 Bot。
