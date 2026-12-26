@@ -89,7 +89,8 @@ export default function ConfigFieldRenderer({
   const usesIdTags = isIdListField(field);
   const usesStringMap = field.kind === "json" && tryParseStringMap(modelValue) != null;
   const usesPersonaOutputFirewall = field.name === "llm_persona_output_firewall";
-  const usesStructuredJsonForm = usesPersonaOutputFirewall;
+  const usesWeights = field.kind === "json" && field.name === "answer_threshold_weights";
+  const usesStructuredJsonForm = usesPersonaOutputFirewall || usesWeights;
 
   const { favorites } = useBotFavorites();
   const instQ = useQuery({
@@ -294,6 +295,12 @@ export default function ConfigFieldRenderer({
         </div>
       ) : null}
 
+      {usesWeights ? (
+        <Input id={controlId} aria-describedby={describedBy} placeholder="7, 23, 70"
+          value={modelValue.replace(/^\[|\]$/g, "").replace(/\n\s*/g, "")}
+          onChange={e => onValueChange(`[${e.target.value.replaceAll("，", ",")}]`)} />
+      ) : null}
+
       {usesTags ? (
         <TagsInput
           id={controlId}
@@ -361,7 +368,13 @@ export default function ConfigFieldRenderer({
         />
       ) : null}
 
-      {usesNumberInput ? (
+      {usesNumberInput && field.ui_widget === "percent" ? (
+        <div className="flex min-w-0 items-center gap-2">
+          <Input id={controlId} aria-describedby={describedBy} type="number" inputMode="decimal" min={0} max={100}
+            step="any" value={modelValue} onChange={e => onValueChange(e.target.value)} />
+          <span>%</span>
+        </div>
+      ) : usesNumberInput ? (
         <input
           id={controlId}
           name={`config-${field.name}`}

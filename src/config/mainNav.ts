@@ -44,7 +44,7 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
   { to: "/", label: "仪表盘", section: "", icon: LayoutDashboard },
   { to: "/charts", label: "数据看板", section: "", icon: LineChart },
   { to: "/logs", label: "运行日志", section: "", icon: ScrollText },
-  { to: "/repeater", label: "复读配置", section: "", icon: Repeat2 },
+  { to: "/repeater", label: "复读与接话", section: "", icon: Repeat2 },
   { to: "/settings", label: "基础配置", section: "", icon: Settings },
   { to: "/instances", label: "数据库实例", section: "接入与社交", icon: Server },
   { to: "/protocol", label: "协议连接", section: "接入与社交", icon: Radio },

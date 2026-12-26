@@ -14,6 +14,18 @@ const field = (name: string, label: string): PluginConfigField => ({
 const fields = [field("endpoint", "地址"), field("token", "访问令牌")];
 afterEach(cleanup);
 
+it("explains an inactive probability even when search hides its parent and preserves the value", () => {
+  renderPanel(<DynamicConfigPanel guided search="随机概率" fields={[
+    { ...field("master", "表情回应"), kind: "bool" },
+    { ...field("random", "随机回应"), kind: "bool", ui_depends_on: { master: "true" } },
+    { ...field("rate", "随机概率"), kind: "float", ui_widget: "percent", ui_depends_on: { random: "true" } },
+  ]} fieldValues={{ master: "false", random: "true", rate: "12" }} onFieldChange={vi.fn()} />);
+  const input = screen.getByRole("spinbutton", { name: "随机概率" }) as HTMLInputElement;
+  expect(input.matches(":disabled")).toBe(true);
+  expect(input.value).toBe("12");
+  expect(screen.getByText(/开启「表情回应」后生效/, { selector: "p" })).toBeTruthy();
+});
+
 function renderPanel(panel: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { enabled: false } } });
   return render(<QueryClientProvider client={client}>{panel}</QueryClientProvider>);

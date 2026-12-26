@@ -10,7 +10,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections } from "@/components/config/SettingsDirectory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
@@ -769,6 +770,17 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const standaloneConfig = compact && (name === "repeater" || name === "pb_core") && !isDialog;
   const showSearch = (inConfigDialog || standaloneConfig) && activeEditor && editorMode === "form" && formFields.length > 0;
   const query = showSearch ? fieldSearch.trim().toLowerCase() : "";
+  const [params] = useSearchParams();
+  const core = name === "pb_core";
+  const sections = settingsSections(standaloneConfig ? formFields : [], standaloneConfig ? cfgQ.data?.field_groups ?? [] : [], core);
+  const requested = params.get("section") || (sections.has("common") ? "common" : "all");
+  const section = sections.get(requested) ?? sections.get("all")!;
+  const sectionFields = standaloneConfig && !query ? formFields.filter(field => section.names.has(field.name)) : formFields;
+  const presets = !core && section.id === "common" && !query ? frequencyPresets(sectionFields) : [];
+  const displayedFields = presets.length
+    ? sectionFields.filter(f => !["answer_threshold", "answer_threshold_weights"].includes(f.name)) : sectionFields;
+  const baseline = standaloneConfig && formDirty ? JSON.parse(formBaseline) : null;
+  const modified = baseline ? Object.keys(fieldValues).filter(key => fieldValues[key] !== baseline[key]) : [];
 
   const configBody = (
     <>
@@ -790,7 +802,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         <div className={standaloneConfig ? "config-editor-tools" : "mb-3 flex flex-wrap items-center gap-2"}>
           {showSearch && (
             <SearchInput ref={searchInput} aria-label="搜索配置项" clearLabel="清除配置搜索"
-              className="flex-[1_1_14rem]" placeholder={standaloneConfig ? "搜索配置项" : "搜索配置项、键名或说明"}
+              className="flex-[1_1_14rem]" placeholder={standaloneConfig ? "搜索所有分区" : "搜索配置项、键名或说明"}
               value={fieldSearch} onValueChange={setFieldSearch} />
           )}
           {inConfigDialog && modeToggle}
@@ -801,6 +813,20 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           )}
         </div>
       )}
+
+      {standaloneConfig && <>
+        {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">
+          将保存所有分区的 {modified.length} 项修改
+          <Button type="button" size="sm" variant="outline" disabled={saving}
+            onClick={() => setFieldValues(baseline)}>撤销修改</Button>
+        </div>}
+        {query ? <p className="mb-3 text-sm text-muted-foreground">正在搜索所有分区</p> : <>
+          {requested !== section.id && <p role="status">该分区当前不可用，已显示全部配置</p>}
+          {presets.length > 0 && <FrequencyPicker presets={presets} values={fieldValues}
+            onChange={patch => setFieldValues(prev => ({ ...prev, ...patch }))} />}
+          <SettingsGuide core={core} section={section.id} />
+        </>}
+      </>}
 
       {showDrawAiConfigHint && !isDialog ? (
         <p className="muted plugin-config-dialog__ai-hint">
@@ -895,10 +921,11 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       }
                     />
                   ) : null}
-                  {formFields.length ? (
+                  {displayedFields.length ? (
                     <DynamicConfigPanel
                       search={query}
-                      fields={formFields}
+                      fields={displayedFields}
+                      guided={standaloneConfig}
                       fieldGroups={cfgQ.data?.field_groups}
                       fieldValues={fieldValues}
                       onFieldChange={(name, value) =>
@@ -977,7 +1004,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     body = null;
   }
 
-  return (
+  const editor = (
     <div
       className={cn(
         "plugin-config-page plugin-config-workspace",
@@ -988,6 +1015,11 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       <div className={shellClass}>{body}</div>
     </div>
   );
+  if (!standaloneConfig || sections.size === 1) return editor;
+  return <div className="config-directory-layout grid min-w-0 items-start gap-3">
+    <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setFieldSearch("")} />
+    <div className="min-w-0">{editor}</div>
+  </div>;
 });
 
 export default PluginConfigWorkspace;
