@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
+  Fish,
   GitBranch,
   Globe2,
   Layers,
@@ -32,41 +33,39 @@ import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigF
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { cn } from "@/lib/utils";
 
-const SEARCH_FIELD_NAMES = new Set([
-  "web_search_provider",
-  "web_search_strategy",
-  "web_search_fallback_order",
-  "keenable_api_key",
-  "deepseek_search_api_key",
-  "web_search_api_url",
-  "tavily_api_key",
-]);
-
-const DEFAULT_FALLBACK = ["deepseek", "tavily"];
-
 const PROVIDER_META: Record<string, { label: string; icon: LucideIcon; configuredHint: string }> = {
   keenable: { label: "Keenable", icon: Search, configuredHint: "填写 Keenable 搜索密钥后生效" },
   deepseek: { label: "DeepSeek 搜索", icon: Sparkles, configuredHint: "填写 DeepSeek Search API 密钥后生效" },
   tavily: { label: "Tavily / 兼容接口", icon: Globe2, configuredHint: "接口地址与密钥都填写后生效" },
+  tinyfish: { label: "TinyFish", icon: Fish, configuredHint: "填写 TinyFish 搜索密钥后生效" },
 };
 
 const PROVIDER_FIELDS: Record<string, readonly string[]> = {
   keenable: ["keenable_api_key"],
   deepseek: ["deepseek_search_api_key"],
   tavily: ["web_search_api_url", "tavily_api_key"],
+  tinyfish: ["tinyfish_api_key"],
 };
 
-function parseFallbackOrder(raw: string | undefined): string[] {
-  if (!raw) return [...DEFAULT_FALLBACK];
+const SEARCH_FIELD_NAMES = new Set([
+  "web_search_provider",
+  "web_search_strategy",
+  "web_search_fallback_order",
+  ...Object.values(PROVIDER_FIELDS).flat(),
+]);
+
+function parseFallbackOrder(raw: string | undefined, providers: string[]): string[] {
+  const defaults = providers.filter((name) => name !== "keenable");
+  if (!raw) return defaults;
   try {
     const parsed = JSON.parse(raw) as unknown;
     if (Array.isArray(parsed)) {
-      return parsed.map(String).filter((name) => name in PROVIDER_META);
+      return parsed.map(String).filter((name) => providers.includes(name));
     }
   } catch {
     // ignore invalid draft and fall back to defaults
   }
-  return [...DEFAULT_FALLBACK];
+  return defaults;
 }
 
 function pickSearchValues(fields: PluginConfigField[]): Record<string, string> {
@@ -189,11 +188,14 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     setValues((previous) => ({ ...previous, [name]: value }));
   }
 
-  const provider = values.web_search_provider && values.web_search_provider in PROVIDER_META
+  const providers = Object.keys(PROVIDER_META).filter((name) =>
+    PROVIDER_FIELDS[name].every((key) => fieldsByName.has(key)),
+  );
+  const provider = providers.includes(values.web_search_provider)
     ? values.web_search_provider
     : "keenable";
   const strategy = values.web_search_strategy === "primary_only" ? "primary_only" : "error_switch";
-  const fallbackOrder = parseFallbackOrder(values.web_search_fallback_order);
+  const fallbackOrder = parseFallbackOrder(values.web_search_fallback_order, providers);
   const effectiveFallback = fallbackOrder.filter((name) => name !== provider);
   const providerOrder = strategy === "primary_only" ? [provider] : [provider, ...effectiveFallback];
 
@@ -201,20 +203,14 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     if (!providerOrder.includes(activeTab)) setActiveTab(provider);
   }, [providerOrder.join(","), activeTab, provider]);
 
-  const providerConfigured = (name: string) => {
-    if (name === "tavily") {
-      return Boolean((values.web_search_api_url || "").trim() && (values.tavily_api_key || "").trim());
-    }
-    const key = name === "keenable" ? "keenable_api_key" : "deepseek_search_api_key";
-    return Boolean((values[key] || "").trim());
-  };
+  const providerConfigured = (name: string) =>
+    PROVIDER_FIELDS[name].every((key) => values[key]?.trim());
 
-  const configuredCount = Object.keys(PROVIDER_META).filter(providerConfigured).length;
-  const providerOptions: ChipSelectOption[] = Object.entries(PROVIDER_META).map(([value, meta]) => ({
-    value,
-    label: meta.label,
-    icon: <meta.icon className="size-3.5" />,
-  }));
+  const configuredCount = providers.filter(providerConfigured).length;
+  const providerOptions: ChipSelectOption[] = providers.map((value) => {
+    const { label, icon: Icon } = PROVIDER_META[value];
+    return { value, label, icon: <Icon className="size-3.5" /> };
+  });
   const fallbackOptions: ChipSelectOption[] = providerOptions.map((option) => ({
     ...option,
     label: option.value === provider ? `${PROVIDER_META[option.value].label}（主用）` : option.label,

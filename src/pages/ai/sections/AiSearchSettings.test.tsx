@@ -112,6 +112,7 @@ it("selects primary provider with ordered fallback tabs and saves only changed s
   renderSettings();
 
   expect(await screen.findByRole("tab", { name: /Keenable/ })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "TinyFish" })).toBeNull();
   expect(screen.getByRole("tab", { name: /DeepSeek 搜索/ })).toBeTruthy();
   expect(screen.getByRole("tab", { name: /Tavily/ })).toBeTruthy();
 
@@ -130,6 +131,33 @@ it("selects primary provider with ordered fallback tabs and saves only changed s
     web_search_provider: "deepseek",
     web_search_fallback_order: ["tavily"],
     deepseek_search_api_key: "ds-key",
+  }));
+});
+
+it("loads TinyFish as a fallback and saves its own key when promoted to primary", async () => {
+  const user = userEvent.setup();
+  api.fetchCommonConfig.mockResolvedValue({ fields: [
+    ...fields.map((field) => {
+      if (field.name === "web_search_provider") return { ...field, choices: [...field.choices!, "tinyfish"] };
+      if (field.name === "web_search_fallback_order") return { ...field, current: ["tinyfish", "tavily"] };
+      if (field.name === "deepseek_search_api_key") return { ...field, current: "existing-key" };
+      return field;
+    }),
+    { name: "tinyfish_api_key", label: "TinyFish 搜索密钥", kind: "string", secret: true, current: "" },
+  ] });
+  renderSettings();
+  await user.click(await screen.findByRole("tab", { name: /TinyFish.*1/ }));
+  expect(screen.getByText(/尚未配置：.*TinyFish/)).toBeTruthy();
+  await user.type(screen.getByLabelText("TinyFish 搜索密钥"), "tf-key");
+  expect(screen.getByText("已配置 2 个服务")).toBeTruthy();
+  const primary = screen.getByRole("group", { name: "主用搜索服务" });
+  await user.click(within(primary).getByRole("button", { name: "TinyFish" }));
+  expect(screen.getByRole("tab", { name: /TinyFish.*主用/ })).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", {
+    web_search_provider: "tinyfish",
+    web_search_fallback_order: ["tavily"],
+    tinyfish_api_key: "tf-key",
   }));
 });
 
