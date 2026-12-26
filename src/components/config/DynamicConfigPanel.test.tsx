@@ -50,9 +50,10 @@ it("uses named section headings for multiple groups without changing advanced co
   expect(within(network).queryByRole("textbox", { name: "地址" })).toBeNull();
 });
 
-it("does not style a bare single group as a document subdivision", () => {
+it("keeps a single group flat with the shared section label", () => {
   renderPanel(<DynamicConfigPanel fields={fields} fieldValues={{}} onFieldChange={() => {}} />);
-  expect(screen.getByRole("heading", { name: "配置项" }).classList.contains("plugin-config-group-card__title")).toBe(true);
+  expect(screen.getByRole("heading", { name: "配置项" }).classList.contains("config-section-heading__label")).toBe(true);
+  expect(screen.getByRole("region", { name: "配置项" }).closest(".plugin-config-group-card")).toBeNull();
   expect(screen.getByRole("textbox", { name: "地址" })).toBeTruthy();
 });
 

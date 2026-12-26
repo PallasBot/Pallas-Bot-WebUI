@@ -13,7 +13,7 @@ type ConfigSectionHeadingProps = {
   onHeaderClick?: () => void;
 };
 
-/** 给同一张长表单分节。标题只是地标，不表示可点击或已选中。 */
+/** 给同一张平铺表单分节。主题色标题只是地标，不表示可点击或已选中。 */
 export default function ConfigSectionHeading({
   title,
   description,
@@ -35,7 +35,7 @@ export default function ConfigSectionHeading({
       onClick={onHeaderClick ? handleHeaderClick : undefined}
     >
       <div className="flex min-w-0 items-center gap-2.5">
-        <Heading id={id} className="flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
+        <Heading id={id} className="config-section-heading__label inline-flex min-w-0 items-center gap-2 text-sm font-semibold leading-5 [overflow-wrap:anywhere]">
           <SlidersHorizontal className="size-4 shrink-0" aria-hidden />
           {title}
         </Heading>

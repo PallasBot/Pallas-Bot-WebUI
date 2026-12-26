@@ -3,7 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Info, Layers } from "lucide-react";
 import type { PluginConfigField, PluginConfigFieldGroup } from "@/api/console";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import ChromeField from "@/components/ChromeField";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -72,9 +72,8 @@ export function FrequencyPicker({ presets, values, onChange }: {
 }) {
   const weights = values.answer_threshold_weights?.replace(/\s/g, "");
   const active = presets.find(p => String(p.threshold) === values.answer_threshold && JSON.stringify(p.weights) === weights);
-  return <Card className="mb-4 space-y-2 p-4">
-    <h2 className="text-sm font-semibold">接话频率</h2>
-    <p className="text-sm text-muted-foreground">安静时优先选常见回复，活跃时也会尝试较少出现的回复；切换会替换接话门槛和权重，保存后生效</p>
+  return <section className="mb-4 space-y-2">
+    <ConfigSectionHeading title="接话频率" description="安静时优先选常见回复，活跃时也会尝试较少出现的回复；切换会替换接话门槛和权重，保存后生效" />
     <div className="flex flex-wrap items-center gap-2">
       {presets.map(p => <Button type="button" key={p.label} size="sm" variant={active === p ? "default" : "outline"}
         aria-pressed={active === p} onClick={() => onChange({
@@ -84,7 +83,7 @@ export function FrequencyPicker({ presets, values, onChange }: {
         {active ? "自定义" : "当前为自定义"}
       </Link>
     </div>
-  </Card>;
+  </section>;
 }
 
 export function SettingsGuide({ core, section }: { core: boolean; section: string }) {

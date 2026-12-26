@@ -73,7 +73,7 @@ export default function DynamicConfigPanel({
             title={title}
             subtitle={search ? `匹配 ${visible.length} 项` : groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
             defaultOpen={Boolean(search) || (defaultOpen && !group.advanced)}
-            sectionHeading={groups.length > 1}
+            sectionHeading
             grid={!allSwitch}
             bodyClassName={!allSwitch ? "plugin-config-form-grid--adaptive-mobile" : undefined}
           >

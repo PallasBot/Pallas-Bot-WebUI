@@ -243,8 +243,15 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
 }
 
 :is(.plugin-config-dialog, .ai-config-form-page, .config-editor) section:has(> .config-section-heading) + section:has(> .config-section-heading) {
-  border-top: 1px solid var(--border);
-  padding-top: 1rem;
+  padding-top: .25rem;
+}
+
+/* Configuration chapters are flat; only the label carries a theme-derived tint. */
+.config-section-heading__label {
+  padding: .25rem .5rem;
+  border-radius: var(--radius-control, 8px);
+  background-color: color-mix(in srgb, var(--accent) 13%, transparent);
+  color: var(--text);
 }
 
 :is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading :is(h3, h4) {

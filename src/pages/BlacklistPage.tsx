@@ -252,7 +252,7 @@ export default function BlacklistPage() {
 
       {tab === "active" ? <>
         <Card className="overflow-hidden shadow-none">
-          <div className="grid grid-cols-3 divide-x divide-[var(--border)]">
+          <div className="grid grid-cols-3 divide-x divide-[var(--blacklist-divider)]">
             <Count label="全局用户" value={users.data ? allRows.filter(row => row.scope === "user").length : null} />
             <Count label="封禁群" value={groups.data ? allRows.filter(row => row.scope === "group").length : null} />
             <Count label="群内用户" value={groups.data ? allRows.filter(row => row.scope === "group_user").length : null} />
@@ -260,7 +260,7 @@ export default function BlacklistPage() {
         </Card>
 
         <Card className="overflow-hidden shadow-none">
-          <CardHeader className="flex-row items-center justify-between space-y-0 border-b p-3">
+          <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-[var(--blacklist-divider)] p-3">
             <CardTitle withIcon><PanelTitleIcon icon={ShieldBan} />现行名单</CardTitle>
             <span className="text-xs text-muted-foreground">{rows.length} 条</span>
           </CardHeader>
@@ -300,7 +300,7 @@ export default function BlacklistPage() {
       {tab === "plugins" ? <>
 
         <Card className="shadow-none">
-          <CardHeader className="border-b p-3"><CardTitle withIcon><PanelTitleIcon icon={Blocks} />插件用户限制</CardTitle></CardHeader>
+          <CardHeader className="border-b border-[var(--blacklist-divider)] p-3"><CardTitle withIcon><PanelTitleIcon icon={Blocks} />插件用户限制</CardTitle></CardHeader>
           <CardContent className="space-y-3 p-3">
             <p className="text-xs text-muted-foreground">仅限制所选插件，号主除外；与全局/群封禁独立，不记录在黑名单审计中</p>
             <StateBlock loading={pluginList.isPending || (!!plugin && governance.isPending)} error={pluginList.error || governance.error}
@@ -320,7 +320,7 @@ export default function BlacklistPage() {
       {tab === "audit" ? <>
 
         <Card className="overflow-hidden shadow-none">
-          <CardHeader className="flex-row items-center justify-between space-y-0 border-b p-3">
+          <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-[var(--blacklist-divider)] p-3">
             <CardTitle withIcon><PanelTitleIcon icon={History} />操作记录</CardTitle>
             {audit.data && auditSupported && auditQuery === q.trim() ? <span className="text-xs text-muted-foreground">{audit.data.total} 条</span> : null}
           </CardHeader>
@@ -353,8 +353,8 @@ export default function BlacklistPage() {
       </> : null}
 
       {tab === "rules" ? <Card className="shadow-none">
-        <CardHeader className="border-b p-3"><CardTitle withIcon><PanelTitleIcon icon={Zap} />自动拉黑规则</CardTitle></CardHeader>
-        <CardContent className="divide-y p-3">
+        <CardHeader className="border-b border-[var(--blacklist-divider)] p-3"><CardTitle withIcon><PanelTitleIcon icon={Zap} />自动拉黑规则</CardTitle></CardHeader>
+        <CardContent className="divide-y divide-[var(--blacklist-divider)] p-3">
           <div className="flex items-center gap-3 py-3">
             <Shield className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             <div className="min-w-0 flex-1">
