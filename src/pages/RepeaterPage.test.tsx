@@ -76,13 +76,19 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
 it("选择 Bot 和群后保留负消息 ID，换 Bot 清除群和结果", async () => {
   instances.mockResolvedValue({ nonebot_bots: [{ self_id: "111" }, { self_id: "333" }] });
   get.mockResolvedValueOnce({ counters: {}, timings: {}, lanes: {} });
-  get.mockResolvedValue({ stages: { learn: "enqueued" } });
+  get.mockImplementation(async path => path === "/repeater-metrics/group"
+    ? { messages: 4, branches: 4, reasons: { reject_count: 3 }, offline: { messages: 4, hits: 2, replay: [2, 1, 0, 0] } }
+    : { stages: { learn: "enqueued" } });
   openPage("trace");
   const enter = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   await userEvent.click(await screen.findByRole("combobox", { name: "Bot 账号" }));
   await userEvent.click(await screen.findByRole("option", { name: /111/ }));
   await userEvent.click(screen.getByRole("combobox", { name: "群聊" }));
   await userEvent.click(await screen.findByRole("option", { name: /测试群/ }));
+  expect((await screen.findByRole("link", { name: "调整本群配置" })).getAttribute("href")).toContain("group=222");
+  await userEvent.click(screen.getByRole("button", { name: "离线回放" }));
+  await waitFor(() => expect(get).toHaveBeenCalledWith("/repeater-metrics/group",
+    expect.objectContaining({ params: { group_id: "222", replay: true } })));
   enter("消息 ID", "-33");
   fireEvent.click(screen.getByRole("button", { name: "查询" }));
   expect(await screen.findByText("已入队")).toBeTruthy();

@@ -17,8 +17,10 @@ const api = vi.hoisted(() => ({
   putPluginConfig: vi.fn(),
   putPluginConfigRaw: vi.fn(),
   postPluginConfigCheck: vi.fn(),
+  consoleOpenapiGet: vi.fn(),
 }));
 
+vi.mock("@/api/consoleOpenapiClient", () => ({ consoleOpenapiGet: api.consoleOpenapiGet }));
 vi.mock("@/api/console", () => api);
 vi.mock("@/api/fullConsole", () => ({
   fetchPluginBundledReadme: vi.fn(),
@@ -191,6 +193,18 @@ beforeEach(() => {
 
 afterEach(() => { cleanup(); clearToasts(); });
 
+it("confirms an individual rollback without resending the old value", async () => {
+  api.consoleOpenapiGet.mockResolvedValue([{ id: "batch", actor: "local", at: 1,
+    changes: [{ field: "repeat_threshold", label: "次数", before: "4", after: "5" }] }]);
+  api.putPluginConfig.mockResolvedValueOnce({ fields: [] });
+  renderWorkspace("/repeater?tab=config");
+  await userEvent.click(await screen.findByText("变更历史"));
+  await userEvent.click(await screen.findByRole("button", { name: "恢复此项" }));
+  expect(api.putPluginConfig).not.toHaveBeenCalled();
+  await userEvent.click(screen.getByRole("button", { name: "确认恢复" }));
+  expect(api.putPluginConfig).toHaveBeenCalledWith("repeater", { __rollback__: { id: "batch", field: "repeat_threshold" } });
+});
+
 it("removes only the selected override and saves defaults as explicit edits", async () => {
   api.fetchPluginConfig.mockResolvedValue({
     plugin: "repeater",
@@ -236,6 +250,7 @@ it("keeps the preset and percentage drafts across sections and submits only edit
   api.fetchPluginConfig.mockResolvedValue({
     plugin: "repeater",
     fields: [
+      { name: "repeater_answer_enabled", kind: "bool", current: false, ui_tier: "common" },
       { name: "answer_threshold", kind: "int", current: 3, ui_tier: "common",
         ui_widget: { kind: "answer_frequency", presets: [{ label: "安静", threshold: 4, weights: [5, 15, 80] }] } },
       { name: "answer_threshold_weights", kind: "json", current: [7, 23, 70], ui_tier: "common" },
@@ -265,7 +280,7 @@ it("keeps the preset and percentage drafts across sections and submits only edit
   fireEvent.change(probability, { target: { value: "25" } });
   await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
   await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledWith("repeater", {
-    answer_threshold: 4, answer_threshold_weights: [5, 15, 80], reaction_probability: 0.25,
+    repeater_answer_enabled: true, answer_threshold: 4, answer_threshold_weights: [5, 15, 80], reaction_probability: 0.25,
   }));
 });
 

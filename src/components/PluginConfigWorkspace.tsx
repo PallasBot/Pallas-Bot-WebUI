@@ -36,6 +36,9 @@ import ChromeTools, { CHROME_SELECT_TRIGGER, CHROME_TOOLS_TRAILING } from "@/com
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import DynamicConfigPanel from "@/components/config/DynamicConfigPanel";
+import ConfigHistory from "@/components/config/ConfigHistory";
+import RepeaterChecks from "@/components/config/RepeaterChecks";
+import { TargetGroup } from "@/components/config/RepeaterGroups";
 import {
   DRAW_GATEWAY_PANEL_FIELD_NAMES,
 } from "@/components/draw/DrawProviderGatewayPanel";
@@ -824,6 +827,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   if (presets.length) {
     presetFields.add("answer_threshold");
     presetFields.add("answer_threshold_weights");
+    presetFields.add("repeater_answer_enabled");
   }
   if (speech.length) {
     presetFields.add("repeater_speak_enabled");
@@ -890,7 +894,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         </div>
       ) : null}
 
+      {activeEditor && hasConfigFields && <ConfigHistory key={name} plugin={name} blocked={dirty || saving || checking} revision={cfgQ.dataUpdatedAt} />}
       {standaloneConfig && <>
+        {!core && <RepeaterChecks values={fieldValues} first={showPresets && fields.every(f => f.value_source !== "webui")} />}
         {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">
           将保存所有分区的 {modified.length} 项修改
           {modified.some(f => f.restart_required) && <span>含需重启 Bot 的配置</span>}
@@ -1009,6 +1015,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                     </Button>
                   ) : null}
                   {displayedFields.length ? (
+                    <TargetGroup.Provider value={target === "repeater_group_overrides" ? params.get("group") ?? "" : ""}>
                     <DynamicConfigPanel
                       search={query}
                       targetField={target}
@@ -1040,6 +1047,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       }
                       hideGroupHeaders={hideGroupHeaders}
                     />
+                    </TargetGroup.Provider>
                   ) : null}
                   {!isDialog && !(standaloneConfig && showSearch) ? (
                     <div className="mt-4">
