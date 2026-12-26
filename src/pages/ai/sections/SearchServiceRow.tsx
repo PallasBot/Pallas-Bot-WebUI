@@ -7,6 +7,24 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 type ProbeResult = components["schemas"]["SearchProbeResult"];
+type ServiceHealth = components["schemas"]["SearchServiceHealth"];
+
+function HealthSummary({ row }: { row: ServiceHealth }) {
+  const { requests, successes, last_status, cooldown_seconds, consecutive_failures } = row;
+  if (!requests && !last_status) return <p className="text-xs text-muted-foreground">暂无请求记录</p>;
+  const labels: Record<string, string> = { ok: "成功", empty: "无结果", timeout: "超时", failed: "失败" };
+  const recent = labels[last_status] ?? (/^http_\d{3}$/.test(last_status) ? `HTTP ${last_status.slice(5)}` : "未知");
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
+      {cooldown_seconds > 0 && <span className="text-destructive">暂停中，剩余约 {cooldown_seconds} 秒</span>}
+      {consecutive_failures > 0 && <span>连续失败 {consecutive_failures} 次</span>}
+      {last_status && <span>最近{recent} · {row.last_ms} ms</span>}
+      {requests > 0 && (
+        <span>{requests} 次请求 · 成功率 {Math.round(successes * 1000 / requests) / 10}% · 平均 {row.average_ms} ms</span>
+      )}
+    </div>
+  );
+}
 
 export function serviceStatus(inputs: PluginConfigField[], values: Record<string, string>) {
   const required = inputs.filter((field) => field.kind !== "bool");
@@ -39,14 +57,16 @@ type Props = {
   expanded: boolean;
   onToggle: () => void;
   canProbe: boolean;
+  health?: ServiceHealth;
+  onProbed?: () => void;
   dirty: boolean;
   children: ReactNode;
 };
 
 export default function SearchServiceRow({
-  name, label, status, primary, position, expanded, onToggle, canProbe, dirty, children,
+  name, label, status, primary, position, expanded, onToggle, canProbe, dirty, children, health, onProbed,
 }: Props) {
-  const probe = useMutation({ mutationFn: probeService });
+  const probe = useMutation({ mutationFn: probeService, onSuccess: onProbed });
   const message = probe.isError ? "测试请求失败，检查控制台连接和权限" : probe.data;
   useEffect(() => {
     if (dirty) probe.reset();
@@ -78,6 +98,7 @@ export default function SearchServiceRow({
           </Button>
         </div>
       </div>
+      {health && !dirty && status !== "未配置" && <HealthSummary row={health} />}
       {canProbe && (dirty || message) && (
         <p className="text-xs text-muted-foreground" role="status">{dirty ? "保存配置后可测试" : message}</p>
       )}

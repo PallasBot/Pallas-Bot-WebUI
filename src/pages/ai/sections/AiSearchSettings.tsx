@@ -11,7 +11,9 @@ import {
   Search,
   type LucideIcon,
 } from "lucide-react";
-import { axiosErrorDetail } from "@/api/http";
+import { axiosErrorDetail, http } from "@/api/http";
+import type { components } from "@/api/generated/pallasConsoleOpenapi";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import { fetchCommonConfig, putCommonConfig, type PluginConfigField } from "@/api/console";
 import AiSectionHeader from "@/components/ai/AiSectionHeader";
 import { useDraftProtection } from "@/components/DraftProtection";
@@ -44,6 +46,14 @@ const LEGACY_SEARCH_FIELDS = new Set([
   "web_search_fallback_order",
   ...Object.values(LEGACY_FIELDS).flat(),
 ]);
+
+async function fetchSearchHealth() {
+  const { data } = await http.get<components["schemas"]["_ApiOkResponse_dict_str__SearchServiceHealth__"]>(
+    "/llm/tools/search/health",
+  );
+  if (!data.ok || !data.data) throw new Error("invalid_search_health");
+  return data.data;
+}
 
 function searchServices(fields: PluginConfigField[]) {
   const primary = fields.find((field) => field.name === "web_search_provider");
@@ -105,6 +115,15 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     field.ui_surface === "search" || String(field.ui_group).startsWith("search-") || LEGACY_SEARCH_FIELDS.has(field.name),
   ), [cfgQ.data?.fields]);
   const fieldsByName = useMemo(() => new Map(fields.map((field) => [field.name, field])), [fields]);
+  const supportsHealth = fieldsByName.get("web_search_strategy")?.choices?.includes("round_robin") ?? false;
+  const health = useQuery({
+    queryKey: ["search-service-health"],
+    queryFn: fetchSearchHealth,
+    enabled: supportsHealth,
+    retry: false,
+    refetchInterval: ({ state }) => state.data && Object.values(state.data).some((row) => row.cooldown_seconds > 0)
+      ? 10000 : false,
+  });
   const [values, setValues] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState("");
   const [ready, setReady] = useState(false);
@@ -189,6 +208,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
     ? values.web_search_provider
     : providers[0];
   const strategy = values.web_search_strategy || "error_switch";
+  const rotating = strategy === "round_robin";
   const fallbackOrder = parseFallbackOrder(values.web_search_fallback_order, providers);
   const effectiveFallback = fallbackOrder.filter((name) => name !== provider);
   const configuredCount = services.filter(({ inputs }) => serviceStatus(inputs, values) !== "未配置").length;
@@ -208,6 +228,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
   if (fieldsByName.get("web_search_strategy")?.choices?.includes("empty_switch")) {
     strategyOptions.push({ value: "empty_switch", label: "失败或无结果时切换" });
   }
+  if (supportsHealth) strategyOptions.push({ value: "round_robin", label: "自动轮询" });
 
   function changeProvider(next: string) {
     if (next === provider) return;
@@ -254,7 +275,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
           <PolicyRow
             icon={Layers}
             title="主用搜索服务"
-            description="每次搜索优先尝试这个服务"
+            description={rotating ? "主用与选中的备用服务轮流优先" : "每次搜索优先尝试这个服务"}
           >
             <Combobox
               ariaLabel="主用搜索服务"
@@ -266,7 +287,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
           <PolicyRow
             icon={GitBranch}
             title="多源搜索策略"
-            description="主用失败时是否自动尝试备用服务"
+            description="选择搜索顺序与切换条件"
           >
             <ChipSelectGroup
               ariaLabel="多源搜索策略"
@@ -280,7 +301,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
             <PolicyRow
               icon={ListOrdered}
               title="备用搜索顺序"
-              description="按选中顺序依次回退；主用服务不重复参与"
+              description={rotating ? "按选中顺序加入轮询，失败时尝试下一家" : "按选中顺序依次回退；主用服务不重复参与"}
             >
               <ChipSelectGroup
                 ariaLabel="备用搜索顺序"
@@ -299,6 +320,9 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
               {strategy === "empty_switch" && (
                 <p className="mt-2 text-xs text-muted-foreground">无结果时也会向备用服务发送相同搜索词，可能额外计费</p>
               )}
+              {rotating && (
+                <p className="mt-2 text-xs text-muted-foreground">不同搜索词会发给不同服务商，空结果视为成功</p>
+              )}
             </PolicyRow>
           ) : (
             <div className="px-3 py-3 text-xs text-muted-foreground sm:px-4">
@@ -308,9 +332,23 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
         </div>
 
         <section aria-label="搜索服务配置" className="space-y-3 border-t border-pallas-border/50 pt-4">
-          <div>
-            <h3 className="text-sm font-semibold">服务配置</h3>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold">{supportsHealth ? "服务配置与健康状态" : "服务配置"}</h3>
+            {supportsHealth && (
+              <RefreshIconButton label="刷新统计" showLabel busy={health.isFetching} onClick={() => health.refetch()} />
+            )}
           </div>
+          {supportsHealth && (
+            <p className="text-xs leading-5 text-muted-foreground">
+              统计自 Bot 启动以来的搜索请求，空结果计为成功，手动测试只更新状态
+              <br />连续失败 3 次暂停 60 秒，测试成功可提前恢复
+            </p>
+          )}
+          {supportsHealth && health.isError && (
+            <p role="alert" className="text-xs text-destructive">
+              {health.data ? "刷新失败，仍显示上次统计" : "暂时无法读取服务状态，可重试刷新"}
+            </p>
+          )}
           {services.some((service) => service.canProbe) && (
             <p className="text-xs leading-5 text-muted-foreground">
               测试使用已保存的配置，向所选服务搜索「Python」，可能消耗额度
@@ -328,6 +366,8 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
                 expanded={expanded === value}
                 onToggle={() => setExpanded(expanded === value ? "" : value)}
                 canProbe={canProbe}
+                health={supportsHealth ? health.data?.[value] : undefined}
+                onProbed={supportsHealth ? () => void health.refetch() : undefined}
                 dirty={inputs.some((field) => changedFields.includes(field))}
               >
                 {inputs.map((field) => (

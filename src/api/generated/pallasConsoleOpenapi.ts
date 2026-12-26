@@ -3913,6 +3913,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/llm/tools/search/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search Service Health */
+        get: operations["search_service_health_pallas_api_llm_tools_search_health_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/tools/search/probe": {
         parameters: {
             query?: never;
@@ -8565,7 +8582,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "keenable" | "deepseek" | "tavily" | "tinyfish" | "anysearch" | "firecrawl" | "exa" | "bocha";
+            provider: "keenable" | "deepseek" | "tavily" | "tinyfish" | "anysearch" | "firecrawl" | "exa" | "bocha" | "jina" | "brave" | "stepsearch";
         };
         /** SearchProbeResult */
         SearchProbeResult: {
@@ -8575,6 +8592,23 @@ export interface components {
             count: number;
             /** Elapsed Ms */
             elapsed_ms: number;
+        };
+        /** SearchServiceHealth */
+        SearchServiceHealth: {
+            /** Requests */
+            requests: number;
+            /** Successes */
+            successes: number;
+            /** Average Ms */
+            average_ms: number;
+            /** Last Status */
+            last_status: string;
+            /** Last Ms */
+            last_ms: number;
+            /** Consecutive Failures */
+            consecutive_failures: number;
+            /** Cooldown Seconds */
+            cooldown_seconds: number;
         };
         /**
          * SemanticExamplesSummary
@@ -9990,6 +10024,21 @@ export interface components {
             /** Data */
             data: {
                 [key: string]: unknown;
+            };
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[dict[str, SearchServiceHealth]] */
+        _ApiOkResponse_dict_str__SearchServiceHealth__: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            /** Data */
+            data: {
+                [key: string]: components["schemas"]["SearchServiceHealth"];
             };
             /** Error */
             error?: null;
@@ -22428,6 +22477,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_LlmToolsCatalogData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    search_service_health_pallas_api_llm_tools_search_health_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_dict_str__SearchServiceHealth__"];
                 };
             };
             /** @description Validation Error */

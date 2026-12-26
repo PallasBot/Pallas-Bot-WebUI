@@ -10,6 +10,8 @@
 
 ### Added
 
+- 联网搜索可选自动轮询，展示各服务的成功率、耗时、最近状态和暂停时间；需 [Bot #430](https://github.com/PallasBot/Pallas-Bot/pull/430)。
+
 - 联网搜索按 Bot 提供的服务列表配置，支持 AnySearch、Firecrawl、Exa 和博查，可单独测试连接并设置无结果时切换备用；需 [Bot #429](https://github.com/PallasBot/Pallas-Bot/pull/429)。
 
 - 联网搜索支持将 TinyFish 设为主用或备用服务，并单独配置搜索密钥；需 Bot 包含 [TinyFish 支持](https://github.com/PallasBot/Pallas-Bot/commit/7bed30760a3072f8db4e94b97d417fbadfee1e55)。
