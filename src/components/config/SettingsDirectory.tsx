@@ -74,13 +74,44 @@ export function FrequencyPicker({ presets, values, onChange }: {
   const active = presets.find(p => String(p.threshold) === values.answer_threshold && JSON.stringify(p.weights) === weights);
   return <section className="mb-4 space-y-2">
     <ConfigSectionHeading title="接话频率" description="安静时优先选常见回复，活跃时也会尝试较少出现的回复；切换会替换接话门槛和权重，保存后生效" />
-    <div className="flex flex-wrap items-center gap-2">
+    <div role="group" aria-label="接话频率" className="flex flex-wrap items-center gap-2">
       {presets.map(p => <Button type="button" key={p.label} size="sm" variant={active === p ? "default" : "outline"}
+        disabled={values.repeater_answer_enabled === "false"}
         aria-pressed={active === p} onClick={() => onChange({
           answer_threshold: String(p.threshold), answer_threshold_weights: JSON.stringify(p.weights, null, 2),
         })}>{p.label}</Button>)}
       <Link className="px-2 text-sm underline" to="/repeater?tab=config&section=接话与复读">
         {active ? "自定义" : "当前为自定义"}
+      </Link>
+    </div>
+    {values.repeater_answer_enabled === "false" && <p className="text-xs text-muted-foreground">开启「日常接话」后生效</p>}
+  </section>;
+}
+
+type SpeechPreset = { label: string; threshold: number };
+
+export function speechPresets(fields: PluginConfigField[]): SpeechPreset[] {
+  const widget = fields.find(f => f.name === "speak_threshold")?.ui_widget;
+  if (!fields.some(f => f.name === "repeater_speak_enabled") || !widget || typeof widget !== "object"
+    || !("kind" in widget) || widget.kind !== "speak_frequency" || !("presets" in widget) || !Array.isArray(widget.presets)) return [];
+  return widget.presets.filter(p => typeof p?.label === "string" && Number.isSafeInteger(p.threshold) && p.threshold > 0);
+}
+
+export function SpeechPicker({ presets, values, onChange }: {
+  presets: SpeechPreset[]; values: Record<string, string>; onChange: (patch: Record<string, string>) => void;
+}) {
+  const enabled = values.repeater_speak_enabled === "true";
+  const active = presets.find(p => String(p.threshold) === values.speak_threshold);
+  return <section className="mb-4 space-y-2">
+    <ConfigSectionHeading title="主动发言" description="等待时间随群聊节奏变化；关闭保留原等待系数，选择频率会替换系数" />
+    <div role="group" aria-label="主动发言频率" className="flex flex-wrap items-center gap-2">
+      <Button type="button" size="sm" variant={enabled ? "outline" : "default"} aria-pressed={!enabled}
+        onClick={() => onChange({ repeater_speak_enabled: "false" })}>关闭</Button>
+      {presets.map(p => <Button type="button" size="sm" key={p.label}
+        variant={enabled && active === p ? "default" : "outline"} aria-pressed={enabled && active === p}
+        onClick={() => onChange({ repeater_speak_enabled: "true", speak_threshold: String(p.threshold) })}>{p.label}</Button>)}
+      <Link className="px-2 text-sm underline" to="/repeater?tab=config&section=主动发言">
+        {enabled && !active ? "当前为自定义" : "自定义"}
       </Link>
     </div>
   </section>;
@@ -100,7 +131,7 @@ export function SettingsGuide({ core, section }: { core: boolean; section: strin
   const linkClass = "font-medium text-foreground/80 hover:text-foreground hover:underline focus-visible:underline";
   let content: ReactNode = guides[section];
   if (!core && ["common", "学习与共享", "all"].includes(section)) {
-    content = <>所有群共享时，其他群可能使用本群学习的回复；社区读取与上传：<Link className={linkClass} to="/settings?section=corpus_federation">共享接话库</Link></>;
+    content = <>社区读取、贡献与历史同步在<Link className={linkClass} to="/settings?section=corpus_federation">共享接话库</Link>单独设置</>;
   } else if (core && section === "common") {
     content = <>单机通常无需调整消息调度和多机协同；<Link className={linkClass} to="/repeater?tab=config">接话与共享设置</Link></>;
   }
