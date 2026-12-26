@@ -267,30 +267,65 @@ try {
       await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
       await page.getByText("Bot 独占", { exact: false }).waitFor();
       await page.getByText("今日 API 调用", { exact: true }).waitFor();
+      await page.getByText("今日消息收发", { exact: true }).waitFor();
       for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 700]]) {
         await page.setViewportSize({ width, height });
         const stats = await page.evaluate(() => {
           const fills = [...document.querySelectorAll(".home-sys-card__bot-fill")];
+          const swatch = document.createElement("span");
+          swatch.style.backgroundColor = "var(--text-dim)";
+          document.body.append(swatch);
+          const dimColor = getComputedStyle(swatch).backgroundColor;
+          swatch.remove();
+          const keys = [...document.querySelectorAll(".home-sys-card__bot-key")].map(el => getComputedStyle(el).backgroundColor);
           const segment = fills.map(el => ({
             share: el.getBoundingClientRect().width / el.parentElement.getBoundingClientRect().width,
             color: getComputedStyle(el).backgroundColor,
             parentColor: getComputedStyle(el.parentElement).backgroundColor,
           }));
           const label = [...document.querySelectorAll(".metric-tile__label")].find(el => el.textContent.includes("API 调用 / 插件执行"));
-          const details = [...document.querySelectorAll(".home-sys-card__bot-detail")];
+          const details = [...document.querySelectorAll(".home-sys-card__bot-detail, .home-acct-tile__label")];
           return {
-            segment, labelOverflow: label.scrollWidth - label.clientWidth,
+            segment, keys, dimColor, labelOverflow: label.scrollWidth - label.clientWidth,
             detailOverflow: details.map(el => el.scrollWidth - el.clientWidth),
             docOverflow: document.documentElement.scrollWidth - innerWidth,
           };
         });
         assert.equal(stats.segment.length, 2);
         assert.ok(Math.abs(stats.segment[0].share - .25) < .025 && Math.abs(stats.segment[1].share - .2) < .025);
-        assert.ok(stats.segment.every(x => x.color !== x.parentColor), "Bot segment color must be distinct");
+        assert.ok(stats.segment.every(x => x.color !== x.parentColor && x.color === stats.dimColor), "Bot segment must use a distinct neutral tone");
+        assert.deepEqual(stats.keys, [stats.dimColor, stats.dimColor], "Both legend keys must match Bot share");
         assert.ok(stats.docOverflow <= 1 && stats.labelOverflow <= 1 && stats.detailOverflow.every(x => x <= 1),
           theme + " " + width + " dashboard labels overflow " + JSON.stringify(stats));
         console.log(theme + " " + width + ": dashboard resource segments and complete KPI labels");
       }
+      // The resource category also remains neutral with a colored accent.
+      const savedHomePrefs = await page.evaluate(() => localStorage.getItem("pallas_console_prefs_v1"));
+      await page.evaluate(() => {
+        const key = "pallas_console_prefs_v1";
+        const prefs = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify({ ...prefs, uiPreset: "gs", accentPreset: "emerald" }));
+      });
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByText("今日消息收发", { exact: true }).waitFor();
+      await page.locator(".home-sys-card__bot-fill").first().waitFor();
+      const colored = await page.evaluate(() => {
+        const root = document.documentElement;
+        return { preset: root.dataset.uiPreset, accent: root.dataset.accent,
+          fills: [...document.querySelectorAll(".home-sys-card__bot-fill")].map(el => ({
+            bot: getComputedStyle(el).backgroundColor,
+            parent: getComputedStyle(el.parentElement).backgroundColor,
+            legend: getComputedStyle(el.closest(".home-sys-card").querySelector(".home-sys-card__bot-key")).backgroundColor,
+          })),
+        };
+      });
+      assert.equal(colored.preset, "gs");
+      assert.equal(colored.accent, "emerald");
+      assert.equal(colored.fills.length, 2);
+      assert.ok(colored.fills.every(s => s.bot === s.legend && s.bot !== s.parent), "colored accent must not obscure Bot share");
+      console.log(theme + " 390: neutral Bot share with emerald accent");
+      await page.evaluate(saved => localStorage.setItem("pallas_console_prefs_v1", saved), savedHomePrefs);
       await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
       await page.getByRole("heading", { name: "数据看板" }).waitFor();
       // Real keyboard toggles: one persistent button; no width animation or wrapped labels.

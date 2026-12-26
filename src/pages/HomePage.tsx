@@ -1035,7 +1035,7 @@ export default function HomePage() {
                         <span className="home-acct-tile__value">{accountTodayApiCallsDisplay}</span>
                       </div>
                       <div className="home-acct-tile home-acct-tile--sub">
-                        <span className="home-acct-tile__label">今日消息</span>
+                        <span className="home-acct-tile__label">今日消息收发</span>
                         <span className="home-acct-tile__value home-acct-tile__value--duo">
                           <span>{accountTodayRxDisplay}</span>
                           <span className="home-acct-tile__sep">/</span>
