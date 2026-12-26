@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -42,7 +42,7 @@ function show(path = "/database") {
 
 function response(params: { table: string; offset?: number; limit?: number; q?: string }, query = params.q ?? "") {
   return { table: params.table, offset: params.offset ?? 0, limit: params.limit ?? 50, total: query ? 1 : 30,
-    rows: [{ target_id: query ? 67890 : 12345, reason: query ? "广告" : "手动" }], query };
+    rows: [{ group_id: query ? 67890 : 12345 }], query };
 }
 
 beforeEach(() => {
@@ -64,13 +64,13 @@ it("defaults to storage overview, filters even overview-only objects, and clears
 
 it("uses a server-wide query before pagination, rejects unsupported legacy responses, and clears back to the table", async () => {
   show();
-  await waitFor(() => expect(screen.getAllByText("blacklist_audit").length).toBeGreaterThan(0));
-  const row = screen.getAllByText("blacklist_audit")[0].closest("tr")!;
+  await waitFor(() => expect(screen.getAllByText("group_config").length).toBeGreaterThan(0));
+  const row = screen.getAllByText("group_config")[0].closest("tr")!;
   fireEvent.click(row.querySelector("button")!);
-  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "blacklist_audit", offset: 0 })));
+  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "group_config", offset: 0 })));
   const search = await screen.findByRole("searchbox", { name: "搜索表记录" });
-  fireEvent.change(search, { target: { value: "广告" } });
-  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "blacklist_audit", offset: 0, q: "广告" })));
+  fireEvent.change(search, { target: { value: "67890" } });
+  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "group_config", offset: 0, q: "67890" })));
   await waitFor(() => expect(screen.getAllByText("67890").length).toBeGreaterThan(0));
   expect(screen.queryByText("12345")).toBeNull();
   expect(screen.getByText("匹配 1 条")).toBeTruthy();
@@ -84,6 +84,19 @@ it("uses a server-wide query before pagination, rejects unsupported legacy respo
   expect(screen.queryByText("12345")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "清除搜索" }));
   await waitFor(() => expect(screen.getAllByText("12345").length).toBeGreaterThan(0));
+});
+
+it("retains audit storage accounting without a second record browser", async () => {
+  show();
+  const rawName = await screen.findAllByText("blacklist_audit");
+  const row = rawName.find(node => node.closest("tr"))!.closest("tr")!;
+  expect(within(row).getByText("黑名单审计")).toBeTruthy();
+  expect(within(row).getByText("30")).toBeTruthy();
+  expect(within(row).queryByRole("button", { name: "只读" })).toBeNull();
+  fireEvent.click(screen.getByRole("combobox", { name: "存储视图" }));
+  await screen.findByRole("option", { name: "group_config" });
+  expect(screen.queryByRole("option", { name: "黑名单审计" })).toBeNull();
+  expect(mocks.rows).not.toHaveBeenCalled();
 });
 
 it("keeps old friend config bookmarks but sends ban editing to the dedicated page", async () => {

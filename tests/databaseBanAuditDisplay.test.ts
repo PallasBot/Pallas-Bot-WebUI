@@ -15,7 +15,8 @@ describe("blacklist audit and database browse display", () => {
     expect(databasePage).toContain('if (table === "blacklist_audit") return "黑名单审计"');
     expect(databasePage).toContain('to="/blacklist"');
     expect(databasePage).not.toContain("<th>最近操作</th>");
-    expect(databasePage).toContain('created_at: "时间"');
-    expect(databasePage).toContain("formatBrowseCell(r[col], browseTable, col)");
+    expect(databasePage).toContain('table.name !== "blacklist_audit" && table.browseable === true');
+    expect(databasePage).not.toContain("BLACKLIST_AUDIT_COLUMN_LABELS");
+    expect(databasePage).toContain("formatBrowseCell(r[col])");
   });
 });

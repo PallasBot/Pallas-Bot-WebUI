@@ -1,4 +1,3 @@
-import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,24 +72,6 @@ import {
 const BROWSE_ID_KEYS = ["account", "group_id", "user_id", "target_id", "id"] as const;
 const BROWSE_SUMMARY_MAX_COLS = 4;
 const BROWSE_CELL_MAX_CHARS = 36;
-const BLACKLIST_AUDIT_COLUMN_LABELS: Record<string, string> = {
-  target_type: "对象",
-  target_id: "目标",
-  group_id: "群号",
-  action: "动作",
-  operator: "操作者",
-  reason: "原因",
-  created_at: "时间",
-};
-const BLACKLIST_AUDIT_TARGET_LABELS: Record<string, string> = {
-  user: "全局用户",
-  group: "群",
-  group_user: "群内用户",
-};
-const BLACKLIST_AUDIT_ACTION_LABELS: Record<string, string> = {
-  ban: "拉黑",
-  unban: "解禁",
-};
 
 function isBrowseScalar(value: unknown): boolean {
   return value == null || ["string", "number", "boolean"].includes(typeof value);
@@ -103,21 +84,17 @@ function browseRowIdLabel(row: Record<string, unknown>): string {
   return "行详情";
 }
 
-function browseSummaryColumns(rows: Record<string, unknown>[], table = ""): string[] {
+function browseSummaryColumns(rows: Record<string, unknown>[]): string[] {
   if (!rows.length) return [];
   const keys = Object.keys(rows[0] ?? {});
-  const preferredKeys =
-    table === "blacklist_audit" ? Object.keys(BLACKLIST_AUDIT_COLUMN_LABELS) : BROWSE_ID_KEYS;
-  const preferred = preferredKeys.filter((k) => keys.includes(k));
-  const preferredSet = new Set(preferred);
+  const preferred = BROWSE_ID_KEYS.filter((k) => keys.includes(k));
+  const preferredSet = new Set<string>(preferred);
   const scalars = keys.filter(
     (k) =>
       !preferredSet.has(k) &&
       rows.every((r) => isBrowseScalar(r[k])),
   );
-  const maxColumns =
-    table === "blacklist_audit" ? Object.keys(BLACKLIST_AUDIT_COLUMN_LABELS).length : BROWSE_SUMMARY_MAX_COLS;
-  return [...preferred, ...scalars].slice(0, maxColumns);
+  return [...preferred, ...scalars].slice(0, BROWSE_SUMMARY_MAX_COLS);
 }
 
 function storageTableLabel(table: string): string {
@@ -126,21 +103,12 @@ function storageTableLabel(table: string): string {
   return table;
 }
 
-function browseColumnLabel(table: string, column: string): string {
-  return table === "blacklist_audit" ? BLACKLIST_AUDIT_COLUMN_LABELS[column] ?? column : column;
+/** Audit records have a dedicated workspace; retain storage metrics without another raw browser. */
+function canBrowseDatabaseTable(table: { name: string; browseable?: boolean }): boolean {
+  return table.name !== "blacklist_audit" && table.browseable === true;
 }
 
-function formatBrowseCell(value: unknown, table = "", column = ""): string {
-  if (table === "blacklist_audit") {
-    if (column === "target_type") {
-      return BLACKLIST_AUDIT_TARGET_LABELS[String(value)] ?? String(value || "—");
-    }
-    if (column === "action") {
-      return BLACKLIST_AUDIT_ACTION_LABELS[String(value)] ?? String(value || "—");
-    }
-    if (column === "operator") return formatBanOperator(typeof value === "string" ? value : undefined);
-    if (column === "created_at") return formatBanTime(typeof value === "number" ? value : undefined);
-  }
+function formatBrowseCell(value: unknown): string {
   if (value == null) return "—";
   if (typeof value === "boolean") return value ? "是" : "否";
   if (typeof value === "number") return String(value);
@@ -153,22 +121,6 @@ function formatBrowseCell(value: unknown, table = "", column = ""): string {
   if (Array.isArray(value)) return `数组(${value.length})`;
   if (typeof value === "object") return `对象(${Object.keys(value).length})`;
   return String(value);
-}
-
-function formatBanOperator(operator?: string): string {
-  const value = operator?.trim();
-  if (!value) return "—";
-  if (value === "webui") return "WebUI";
-  if (value === "system:kick_me") return "系统（被踢）";
-  if (value === "system:rage") return "系统（脏话自动拉黑）";
-  if (value.startsWith("u:")) return `QQ ${value.slice(2)}`;
-  return value;
-}
-
-function formatBanTime(timestamp?: number): string {
-  if (typeof timestamp !== "number" || !Number.isFinite(timestamp) || timestamp <= 0) return "—";
-  const date = new Date(timestamp * 1000);
-  return Number.isNaN(date.getTime()) ? "—" : formatLocalDateTime(date);
 }
 
 function formatBrowseRowJson(row: Record<string, unknown>): string {
@@ -671,10 +623,10 @@ export default function DatabasePage() {
         : activeSection === "lifecycle"
           ? false
         : dbRefreshBusy || overviewQ.isFetching || tablesQ.isFetching || browseBusy);
-  const browseableTables = tableMeta.filter((t) => t.browseable);
+  const browseableTables = tableMeta.filter(canBrowseDatabaseTable);
   const browseColumns = useMemo(
-    () => browseSummaryColumns(browseRows?.rows ?? [], browseTable),
-    [browseRows, browseTable],
+    () => browseSummaryColumns(browseRows?.rows ?? []),
+    [browseRows],
   );
   const listSearch =
     activeSection === "group"
@@ -1208,13 +1160,12 @@ export default function DatabasePage() {
                     {browseBusy ? " 刷新中…" : ""}
                   </p>
                   {browseQ.isError ? <p role="alert" className="mb-2 text-sm text-destructive">刷新失败，显示上次读取的记录</p> : null}
-                  {browseTable === "blacklist_audit" ? <Button asChild variant="outline" size="sm" className="mb-3"><Link to="/blacklist"><ShieldBan size={16} aria-hidden /> 黑名单管理</Link></Button> : null}
                   <div className="hidden md:block table-wrap">
                     <table className="data console-data-table">
                       <thead>
                         <tr>
                           {browseColumns.map((col) => (
-                            <th key={col}>{browseColumnLabel(browseTable, col)}</th>
+                            <th key={col}>{col}</th>
                           ))}
                           <th style={{ minWidth: 72, width: "1%" }}>操作</th>
                         </tr>
@@ -1233,9 +1184,9 @@ export default function DatabasePage() {
                                     textOverflow: "ellipsis",
                                     whiteSpace: "nowrap",
                                   }}
-                                  title={formatBrowseCell(r[col], browseTable, col)}
+                                  title={formatBrowseCell(r[col])}
                                 >
-                                  {formatBrowseCell(r[col], browseTable, col)}
+                                  {formatBrowseCell(r[col])}
                                 </td>
                               ))}
                               <td>
@@ -1261,8 +1212,8 @@ export default function DatabasePage() {
                       <li key={`${browseTable}-${idx}`} className="min-w-0 space-y-2 py-3 first:pt-0">
                         <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-2">
                           {browseColumns.map((col) => <div key={col} className="min-w-0">
-                            <dt className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{browseColumnLabel(browseTable, col)}</dt>
-                            <dd className="text-sm [overflow-wrap:anywhere]">{formatBrowseCell(row[col], browseTable, col)}</dd>
+                            <dt className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{col}</dt>
+                            <dd className="text-sm [overflow-wrap:anywhere]">{formatBrowseCell(row[col])}</dd>
                           </div>)}
                         </dl>
                         <Button size="sm" variant="outline" icon={Eye}
@@ -1325,7 +1276,7 @@ export default function DatabasePage() {
                           </td>
                           <td className="min-w-[7rem]"><StorageSize bytes={row.sizeBytes} total={storage?.known_table_bytes} /></td>
                           <td>
-                            {row.browseable ? (
+                            {canBrowseDatabaseTable(row) ? (
                               <Button type="button" size="sm" variant="outline" icon={Eye} onClick={() => selectStorageView(row.name)}>只读</Button>
                             ) : <span className="muted">概览</span>}
                           </td>
@@ -1344,7 +1295,7 @@ export default function DatabasePage() {
                         <p className="text-xs tabular-nums text-muted-foreground">{row.count == null ? "数量 —" : `${row.countEstimated ? "≈" : ""}${nf.format(row.count)} 条`}</p>
                       </div>
                       <StorageSize bytes={row.sizeBytes} total={storage?.known_table_bytes} />
-                      {row.browseable ? <Button type="button" size="sm" variant="outline" icon={Eye} className="justify-self-start col-span-2" onClick={() => selectStorageView(row.name)}>只读</Button> : null}
+                      {canBrowseDatabaseTable(row) ? <Button type="button" size="sm" variant="outline" icon={Eye} className="justify-self-start col-span-2" onClick={() => selectStorageView(row.name)}>只读</Button> : null}
                     </li>
                   ))}
                 </ul>
@@ -1466,7 +1417,7 @@ export default function DatabasePage() {
             <pre className="pre-block" style={{ margin: 0, whiteSpace: "pre-wrap", wordBreak: "break-word" }}>
               {browseDetail ? formatBrowseRowJson(detailSearch.trim() ? Object.fromEntries(
                 Object.entries(browseDetail).filter(([key, value]) => rowMatchesNeedle(listNeedle(detailSearch), [
-                  key, browseColumnLabel(browseTable, key), typeof value === "string" ? value : JSON.stringify(value),
+                  key, typeof value === "string" ? value : JSON.stringify(value),
                 ])),
               ) : browseDetail) : ""}
             </pre>
