@@ -518,9 +518,13 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       const fields = (cfgQ.data?.fields || []).filter(field => name !== "greeting" || field.name !== "enable_kick_ban");
       if (name === "pb_core" || name === "repeater") {
         const original: Record<string, string> = JSON.parse(formBaselineRef.current);
-        const changed = fields.filter(({ name: key }) =>
+        const inherit = fields.filter(f => (!fieldAllowSet || fieldAllowSet.has(f.name)) &&
+          f.can_inherit && snapshot[`inherit:${f.name}`]).map(f => f.name);
+        const changed = fields.filter(({ name: key }) => !inherit.includes(key) &&
           (!fieldAllowSet || fieldAllowSet.has(key)) && snapshot[key] !== original[key]);
-        return putPluginConfig(name, collectFieldValues(changed, snapshot));
+        const values = collectFieldValues(changed, snapshot);
+        if (inherit.length) values.__inherit__ = inherit;
+        return putPluginConfig(name, values);
       }
       const payload =
         name === "draw"
@@ -536,7 +540,24 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       const result = configApplicationMessage(response, "配置已保存");
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
-      const nextBaseline = JSON.stringify(snapshot);
+      const saved = { ...snapshot };
+      const pending = { ...fieldValuesRef.current };
+      const inherited = Object.keys(snapshot).filter(key => key.startsWith("inherit:"));
+      const restored = inherited.length ? fieldValuesFromConfig(response.fields ?? []) : {};
+      for (const key of inherited) {
+        const field = key.slice(8);
+        delete saved[key];
+        saved[field] = restored[field] ?? snapshot[field];
+        if (pending[key]) {
+          delete pending[key];
+          pending[field] = saved[field];
+        }
+      }
+      if (JSON.stringify(pending) !== JSON.stringify(fieldValuesRef.current)) {
+        fieldValuesRef.current = pending;
+        setFieldValues(pending);
+      }
+      const nextBaseline = JSON.stringify(saved);
       formBaselineRef.current = nextBaseline;
       setFormBaseline(nextBaseline);
       formSaveRefreshPendingRef.current = true;
@@ -810,7 +831,11 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   }
   const displayedFields = sectionFields.filter(f => !presetFields.has(f.name));
   function applyPreset(patch: Record<string, string>) {
-    setFieldValues(prev => ({ ...prev, ...patch }));
+    setFieldValues(prev => {
+      const next = { ...prev, ...patch };
+      for (const key of Object.keys(patch)) delete next[`inherit:${key}`];
+      return next;
+    });
   }
   useEffect(() => {
     if (!target || loading) return;
@@ -826,7 +851,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     return () => { window.clearTimeout(timer); clear(); };
   }, [target, loading, name]);
   const baseline = standaloneConfig && formDirty ? JSON.parse(formBaseline) : null;
-  const modified = baseline ? Object.keys(fieldValues).filter(key => fieldValues[key] !== baseline[key]) : [];
+  const modified = baseline ? formFields.filter(f => fieldValues[`inherit:${f.name}`] || fieldValues[f.name] !== baseline[f.name]) : [];
 
   const configBody = (
     <>
@@ -868,6 +893,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       {standaloneConfig && <>
         {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">
           将保存所有分区的 {modified.length} 项修改
+          {modified.filter(f => fieldValues[`inherit:${f.name}`]).map(f =>
+            <span key={f.name}>取消覆盖：{f.label || f.name}</span>)}
           <Button type="button" size="sm" variant="outline" disabled={saving}
             onClick={() => setFieldValues(baseline)}>撤销修改</Button>
         </div>}
@@ -990,9 +1017,15 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       guided={standaloneConfig}
                       fieldGroups={cfgQ.data?.field_groups}
                       fieldValues={fieldValues}
-                      onFieldChange={(name, value) =>
-                        setFieldValues((prev) => ({ ...prev, [name]: value }))
-                      }
+                      onFieldChange={(key, value) => {
+                        if (!key.startsWith("inherit:")) return applyPreset({ [key]: value });
+                        setFieldValues(prev => {
+                          const next = { ...prev };
+                          if (value) next[key] = value;
+                          else delete next[key];
+                          return next;
+                        });
+                      }}
                       groupTitles={groupTitles}
                       groupSubtitles={
                         groupSubtitlesProp ??

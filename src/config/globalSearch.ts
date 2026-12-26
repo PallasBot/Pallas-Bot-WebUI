@@ -22,6 +22,7 @@ const PAGE_ALIASES: Record<string, string[]> = {
   "/ai/config/tools?panel=search": ["联网搜索", "网络搜索", "web search", "搜索服务"],
 };
 const KEY_ALIASES: Record<string, string[]> = {
+  repeater_group_overrides: ["按群设置", "分群", "群级覆盖", "继承全局"],
   repeater_answer_enabled: ["不接话", "不说话", "只学习", "太吵了"],
   answer_threshold: ["接话频率", "太吵了", "话太多", "不接话", "不说话"],
   repeater_repeat_enabled: ["跟读", "刷屏", "只复读"],

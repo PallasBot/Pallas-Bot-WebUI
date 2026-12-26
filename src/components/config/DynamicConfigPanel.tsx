@@ -60,6 +60,7 @@ export default function DynamicConfigPanel({
           visible.map((f) => (
             <PluginConfigFieldShell
               key={f.name}
+              fields={dependencyFields} values={fieldValues}
               field={f}
               modelValue={fieldValues[f.name] ?? ""}
               onValueChange={(v) => onFieldChange(f.name, v)}
@@ -98,6 +99,7 @@ export default function DynamicConfigPanel({
               ) : (
                 <PluginConfigFieldShell
                   key={f.name}
+                  fields={dependencyFields} values={fieldValues}
                   className={isWideConfigField(f) ? "col-span-full" : !isCompactMobileConfigField(f) ? "plugin-config-form-item--mobile-wide" : undefined}
                   field={f}
                   modelValue={fieldValues[f.name] ?? ""}
@@ -131,6 +133,9 @@ function GuidedField({ field, fields, values, onChange }: {
     reason = "仅本群模式不使用跨群语料";
   }
   return <PluginConfigFieldShell
+    fields={fields} values={values}
+    inheriting={!!values[`inherit:${field.name}`]}
+    onInherit={enabled => onChange(`inherit:${field.name}`, enabled ? "1" : "")}
     notice={sharingNotice(field.name, values)}
     className={isWideConfigField(field) ? "col-span-full" : !isCompactMobileConfigField(field) ? "plugin-config-form-item--mobile-wide" : undefined}
     field={field} modelValue={values[field.name] ?? ""} disabled={!!reason} disabledReason={reason}
