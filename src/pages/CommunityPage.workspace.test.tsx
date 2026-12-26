@@ -32,7 +32,8 @@ vi.mock("@/components/CorpusWordCloud", () => ({
 const SECRET = "only-for-this-test-a1";
 beforeEach(() => {
   vi.clearAllMocks();
-  api.stats.mockResolvedValue({ deployments_total: 25, deployments_online: 5, bots_online_sum: 12 });
+  api.stats.mockResolvedValue({ deployments_total: 25, deployments_online: 5, bots_online_sum: 12,
+    federation: { members_total: 10, members_online: 5, coord_active_deployments: 3 } });
   api.corpus.mockResolvedValue({
     deployment: { community_stats_enabled: true }, sources: {},
     control_plane: { enabled: true, instance_secret_configured: true, bootstrap_valid: false },
@@ -64,9 +65,35 @@ it("links all four views, supports browser back, and defers the federation reque
   await user.click(nav.getByRole("link", { name: /^多机协同/ }));
   expect(await screen.findByRole("heading", { name: "本机协同状态" })).not.toBeNull();
   expect(router.state.location.hash).toBe("#community-federation");
-  await waitFor(() => expect(api.federation).toHaveBeenCalled());
+  await screen.findByDisplayValue("演示机");
+  expect(api.federation).not.toHaveBeenCalled();
+  await user.click(screen.getByText("接入与排查"));
+  await waitFor(() => expect(api.federation).toHaveBeenCalledTimes(1));
   await act(() => router.navigate(-1));
   expect(nav.getByRole("link", { name: "全网部署", current: "page" })).not.toBeNull();
+});
+
+it("keeps disabled sources out of the lookup order and distinguishes automatic registration from access", async () => {
+  api.corpus.mockResolvedValue({
+    merge_order: ["local", "fed", "community"], composite_active: true,
+    sources: {
+      local: { enabled: true, readable: true },
+      fed: { configured: true, enabled: false },
+      community: { wanted: true, enabled: true, auto_enroll: true, readable: false },
+    },
+  });
+  api.stats.mockResolvedValue({ corpus_enabled: false });
+  setup("/community#community-local");
+  expect(await screen.findByText("等待自动登记")).not.toBeNull();
+  expect(screen.getByText("当前可读：本机")).not.toBeNull();
+  expect(screen.getByText("社区中心未开放共享语料")).not.toBeNull();
+});
+
+it("does not request deployment or corpus snapshots when refreshing heat rankings", async () => {
+  const { user } = setup("/community#community-hot");
+  await user.click(screen.getByRole("button", { name: "刷新" }));
+  expect(api.stats).not.toHaveBeenCalled();
+  expect(api.corpus).not.toHaveBeenCalled();
 });
 
 it("keeps the onboarding secret out of the DOM until intentionally revealed", async () => {
@@ -151,6 +178,7 @@ it("labels reported account totals, center corpus availability, and Redis estima
   expect(await screen.findByText("已开放")).not.toBeNull();
   expect(screen.getByText(/公开名册会向中心提供 Bot QQ/)).not.toBeNull();
   await user.click(screen.getByRole("link", { name: /^多机协同/ }));
+  await user.click(screen.getByText("接入与排查"));
   await screen.findByText("去重活跃（估计）");
   expect(screen.getByText(/非实时名册/)).not.toBeNull();
   expect(screen.getByText("去重活跃（估计）").nextElementSibling?.textContent).toBe("—");
@@ -175,7 +203,8 @@ it("explains private pool credentials when auto enrollment cannot supply them", 
     control_plane: { enabled: true, instance_secret_configured: false, bootstrap_valid: false, coord_redis_configured: false },
   });
   api.federation.mockResolvedValue({ bootstrap_enabled: true, federate_id: "private-pool", instance_secret: null });
-  setup("/community#community-federation");
+  const { user } = setup("/community#community-federation");
+  await user.click(screen.getByText("接入与排查"));
   expect(await screen.findByText(/中心未公开密钥；向维护者获取实例密钥/)).not.toBeNull();
 });
 
@@ -183,4 +212,14 @@ it("explains auto registration's dependency on statistics only when the user has
   api.corpus.mockResolvedValue({ deployment: { community_stats_enabled: false }, sources: { community: { enabled: true, wanted: true, readable: false, auto_enroll: true } } });
   setup("/community#community-corpus");
   expect(await screen.findByText(/自动登记依赖在线统计/)).not.toBeNull();
+});
+
+it("distinguishes read permission from actual remote lookups", async () => {
+  api.corpus.mockResolvedValue({
+    merge_order: ["local", "community"], composite_active: true, remote_find_mode: "off",
+    sources: { local: { enabled: true, readable: true }, community: { enabled: true, readable: true, writable: false } },
+  });
+  setup("/community#community-corpus");
+  await screen.findByText("当前接话只查本机");
+  expect(screen.queryByText(/本机 → 社区共享池/)).toBeNull();
 });

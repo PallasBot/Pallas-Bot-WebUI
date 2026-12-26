@@ -121,7 +121,7 @@ export default function CorpusWordCloud({
                           {answers.map((answer, index) => (
                             <li key={index} className="py-1.5">
                               <p className="text-sm [overflow-wrap:anywhere]">{answer.message || answer.answer_keywords || "（无文案）"}</p>
-                              <p className="mt-0.5 text-xs text-muted-foreground">引用 {answer.count} 次</p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">学习次数 {answer.count}</p>
                             </li>
                           ))}
                         </ul>

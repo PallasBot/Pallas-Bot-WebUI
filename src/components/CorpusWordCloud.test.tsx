@@ -44,7 +44,7 @@ describe("CorpusWordCloud", () => {
     fireEvent.click(keyword);
     expect(keyword.getAttribute("aria-expanded")).toBe("true");
     expect(within(list).getByText("回复示例")).not.toBeNull();
-    expect(within(list).getByText("引用 4 次")).not.toBeNull();
+    expect(within(list).getByText("学习次数 4")).not.toBeNull();
     expect(community).not.toHaveBeenCalled();
     fireEvent.click(keyword);
     expect(within(list).queryByText("回复示例")).toBeNull();
