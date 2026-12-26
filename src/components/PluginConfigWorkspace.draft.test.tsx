@@ -26,16 +26,19 @@ vi.mock("@/api/fullConsole", () => ({
   fetchPlugins: vi.fn(async () => []),
   postPluginConfigCheck: api.postPluginConfigCheck,
 }));
-vi.mock("@/components/config/DynamicConfigPanel", () => ({
-  default: ({
+vi.mock("@/components/config/DynamicConfigPanel", async importOriginal => {
+  const { default: Panel } = await importOriginal<typeof import("@/components/config/DynamicConfigPanel")>();
+  return { default: ({
     fields,
     fieldValues,
     onFieldChange,
   }: {
-    fields: Array<{ name: string }>;
+    fields: Array<{ name: string; kind: string; can_inherit?: boolean }>;
     fieldValues: Record<string, string>;
     onFieldChange: (name: string, value: string) => void;
-  }) => (
+  }) => fields.some(f => f.can_inherit) ? (
+    <Panel guided fields={fields} fieldValues={fieldValues} onFieldChange={onFieldChange} />
+  ) : (
     <>
       {fields.map((field) => (
         <label key={field.name}>
@@ -49,7 +52,8 @@ vi.mock("@/components/config/DynamicConfigPanel", () => ({
       ))}
     </>
   ),
-}));
+  };
+});
 vi.mock("@/components/provider/ProviderGatewayPanel", () => ({ default: () => null }));
 
 let serverValue = "server value";
@@ -186,6 +190,23 @@ beforeEach(() => {
 });
 
 afterEach(() => { cleanup(); clearToasts(); });
+
+it("removes only the selected override and saves defaults as explicit edits", async () => {
+  api.fetchPluginConfig.mockResolvedValue({
+    plugin: "repeater",
+    fields: ["repeat_threshold", "speak_threshold"].map(name => ({
+      name, kind: "int", current: 5, default: 3, value_source: "webui", can_inherit: true,
+    })),
+    field_groups: [{ id: "reply", title: "接话", field_names: ["repeat_threshold", "speak_threshold"] }],
+  });
+  renderWorkspace("/repeater?tab=config");
+  await userEvent.click((await screen.findAllByText("取消 WebUI 覆盖"))[0]);
+  await userEvent.click(screen.getAllByText("恢复默认值")[1]);
+  await userEvent.click(screen.getByRole("button", { name: "保存配置" }));
+  await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledWith("repeater", {
+    __inherit__: ["repeat_threshold"], speak_threshold: 3,
+  }));
+});
 
 it("opens the field's section and clears only the field link before editing the speech preset", async () => {
   api.fetchPluginConfig.mockResolvedValue({

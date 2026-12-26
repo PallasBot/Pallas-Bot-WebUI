@@ -119,12 +119,15 @@ it("处理与主动等待分别按 P95 排序，刻度互不影响", async () =>
 it("用排序条展示未接话原因，以占用率展示派发通道，同时保留明细", async () => {
   get.mockResolvedValue({
     day_key: "2026-12-21", recent: [], latency: {},
-    counters: { reply_skip_recent: 7, bundle_stage_db_miss: 21, reply_skip_text: 2 },
+    counters: { reply_skip_recent: 7, bundle_stage_db_miss: 21, reply_skip_text: 2, bundle_reject_count: 4, bundle_reject_scope: 0 },
     timings: { bundle_ms_p50: 10, bundle_ms_p95: 25 },
     lanes: { chat: { in_use: 1, limit: 4, attempts: 9, wait_ms: 1200, timeouts: 0 } },
   });
   openPage();
   const today = await screen.findByRole("region", { name: "今日统计" });
+  expect(within(today).getByRole("link", { name: "核对接话门槛与权重" }).getAttribute("href"))
+    .toContain("/repeater?tab=config&field=answer_threshold");
+  expect(within(today).queryByText("确认允许使用的语料范围")).toBeNull();
   expect(within(today).getByText("未找到语料").compareDocumentPosition(within(today).getByText("近期重复")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(today).getByText("25 ms")).toBeTruthy();
   const lanes = screen.getByRole("region", { name: "派发通道" });

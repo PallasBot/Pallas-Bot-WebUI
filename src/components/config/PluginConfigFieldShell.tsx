@@ -6,7 +6,8 @@ import ConfigFieldRenderer from "@/components/config/ConfigFieldRenderer";
 import UiField from "@/components/ui/UiField";
 import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import { cn } from "@/lib/utils";
-import { resolveConfigFieldLayout } from "@/utils/pluginConfigFieldModel";
+import { fieldModel, resolveConfigFieldLayout } from "@/utils/pluginConfigFieldModel";
+import RepeaterGroups from "./RepeaterGroups";
 import { fieldDisplayTitle, fieldHelpDefaultValue, isChoiceChipEnum } from "@/utils/configFieldDisplay";
 import { tryParseStringMap } from "@/components/config/StringMapField";
 
@@ -43,6 +44,9 @@ function FieldHelpBody({ field, title }: { field: PluginConfigField; title: stri
         )}
       </div>
       <dl className="plugin-config-field-popover__meta">
+        {field.can_inherit != null && !field.secret && (
+          <div><dt>当前配置值</dt><dd><code>{fieldHelpDefaultValue({ ...field, default: field.current })}</code></dd></div>
+        )}
         <div>
           <dt>默认值</dt>
           <dd>
@@ -80,7 +84,12 @@ export default function PluginConfigFieldShell({
   disabledReason,
   notice,
   className,
+  fields, values, inheriting, onInherit,
 }: {
+  fields?: PluginConfigField[];
+  values?: Record<string, string>;
+  inheriting?: boolean;
+  onInherit?: (enabled: boolean) => void;
   field: PluginConfigField;
   modelValue: string;
   onValueChange: (value: string) => void;
@@ -98,6 +107,7 @@ export default function PluginConfigFieldShell({
   const reasonId = disabledReason ? `${fieldId}-reason` : undefined;
   const noticeId = notice ? `${fieldId}-notice` : undefined;
   const usesCompositeControl =
+    field.ui_widget === "repeater_groups" ||
     field.name === "llm_persona_output_firewall" ||
     isChoiceChipEnum(field) ||
     (field.kind === "json" && tryParseStringMap(modelValue) != null);
@@ -126,8 +136,11 @@ export default function PluginConfigFieldShell({
         </ConfigHelpTrigger>
       }
     >
-      <fieldset disabled={disabled} className={cn("m-0 min-w-0 border-0 p-0", disabled && "opacity-50")}>
-        <ConfigFieldRenderer
+      <fieldset disabled={disabled || inheriting} aria-labelledby={field.ui_widget === "repeater_groups" ? labelId : undefined}
+        className={cn("m-0 min-w-0 border-0 p-0", (disabled || inheriting) && "opacity-50")}>
+        {field.ui_widget === "repeater_groups" && fields && values
+          ? <RepeaterGroups fields={fields} values={values} raw={modelValue} onChange={onValueChange} />
+          : <ConfigFieldRenderer
           field={field}
           modelValue={modelValue}
           onValueChange={disabled ? () => undefined : onValueChange}
@@ -138,8 +151,16 @@ export default function PluginConfigFieldShell({
           showMeta={false}
           showDescription={false}
           inputMaxWidth="100%"
-        />
+        />}
       </fieldset>
+      {onInherit && field.can_inherit != null && !field.secret && <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+        <button type="button" className="min-h-7 hover:underline disabled:opacity-50"
+          disabled={!inheriting && modelValue === fieldModel({ ...field, current: field.default })}
+          onClick={() => onValueChange(fieldModel({ ...field, current: field.default }))}>恢复默认值</button>
+        {field.can_inherit && <button type="button" className="min-h-7 text-primary hover:underline"
+          onClick={() => onInherit(!inheriting)}>{inheriting ? "撤销取消覆盖" : "取消 WebUI 覆盖"}</button>}
+        {inheriting && <span>保存后读取下层配置，未配置时使用默认值</span>}
+      </div>}
       {disabledReason ? <p id={reasonId} className="text-xs text-muted-foreground">{disabledReason}</p> : null}
       {notice ? <p id={noticeId} className="text-xs leading-relaxed text-muted-foreground">{notice}</p> : null}
       {hasDesc ? <span id={descriptionId} className="sr-only">{field.description}</span> : null}

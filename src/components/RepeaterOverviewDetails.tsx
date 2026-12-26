@@ -1,5 +1,6 @@
 import { BarChart3, Clock, Database, Layers, ListFilter, Send, XCircle, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { Link } from "react-router-dom";
 import type { components } from "@/api/generated/pallasConsoleOpenapi";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import StatsSectionLabel from "@/components/StatsSectionLabel";
@@ -88,6 +89,17 @@ export default function RepeaterOverviewDetails({ data }: { data: Metrics }) {
     <>
       <section aria-labelledby="repeater-today-title" className="space-y-3">
         <StatsSectionLabel id="repeater-today-title">今日统计</StatsSectionLabel>
+        {([
+          ["bundle_reject_count", "候选次数不足", "answer_threshold", "核对接话门槛与权重"],
+          ["bundle_reject_scope", "语料范围不符", "corpus_share_mode", "确认允许使用的语料范围"],
+          ["bundle_reject_sources", "跨群来源不足", "cross_group_threshold", "核对跨群来源门槛"],
+          ["learn_skipped_disabled", "学习已关闭", "repeater_group_overrides", "核对群级和全局学习开关"],
+        ] as const).map(([key, reason, field, action]) => {
+          const count = c[key];
+          return known(count) && count > 0 && <p key={key} className="text-sm">
+            {reason} {display(count)} 次 · <Link className="text-primary underline" to={`/repeater?tab=config&field=${field}`}>{action}</Link>
+          </p>;
+        })}
         <p className="text-xs text-muted-foreground">
           {data.day_key && `${data.day_key} · `}进程重启后重新计数；— 表示无数据或样本
         </p>

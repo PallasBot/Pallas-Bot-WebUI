@@ -21,7 +21,7 @@ export function settingsSections(fields: PluginConfigField[], groups: PluginConf
   if (common.length) sections.set("common", { id: "common", title: "常用设置", names: new Set(common) });
   const order = core
     ? ["command_start", "message_scrub", "corpus_federation", "mail", "ingress_fanout", "ingress_dispatch", "control_plane"]
-    : ["接话与复读", "主动发言", "表情与互动", "学习与共享", "高级设置"];
+    : ["按群设置", "接话与复读", "主动发言", "表情与互动", "学习与共享", "高级设置"];
   for (const group of groups) {
     const id = (typeof group.area === "string" && group.area) || (core ? group.id.split("__")[0] : group.id);
     const title = String(group.area_title || legacyTitles[id] || group.area || group.title);
