@@ -319,6 +319,7 @@ try {
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
       let fontDownload = { status: "running", received: 217 * 1048576, percent: null };
       let fontInstallRequests = 0;
+      let simulateMissingFont = true;
       let galleryRequests = 0;
       let probeResponse = { ok: false, elapsed_ms: 331, error: "GitHub 返回 HTTP 403" };
       let dbMode = "sqlite";
@@ -328,6 +329,10 @@ try {
       await context.route("**/*", async route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) return route.abort();
+        // Exercise Bot font installation even when the local build bundles MiSans.
+        if (simulateMissingFont && url.pathname.startsWith("/pallas/fonts/misans/")) {
+          return route.fulfill({ status: 404, body: "" });
+        }
         if (url.pathname.startsWith("/pallas/api/")) {
           const key = url.pathname.slice("/pallas/api".length);
           if (key === "/community-gallery" || key.startsWith("/community-gallery/")) galleryRequests += 1;
@@ -404,7 +409,7 @@ try {
         fontDownload = { status: "running", received: 217 * 1048576, percent: null };
         await page.goto(origin + "/pallas/preferences", { waitUntil: "domcontentloaded" });
         const font = page.locator(".prefs-font-status");
-        await font.getByText("Bot 下载中").waitFor();
+        await font.getByText("Bot 下载中").waitFor({ timeout: 5000 });
         await font.getByText("217 MiB").waitFor();
         assert.equal(await font.getByRole("progressbar").count(), 0);
         assert.ok(await font.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "font status overflows");
@@ -439,6 +444,7 @@ try {
         if (width < 768) await page.keyboard.press("Escape");
 
       }
+      simulateMissingFont = false;
       // Search landing reveals the exact field in the correct section; it never focuses an input.
       for (const width of theme === "light" ? [1440, 390] : [390]) {
         await page.setViewportSize({ width, height: 900 });
@@ -968,11 +974,12 @@ try {
       assert.equal(await nav.getByRole("button", { name: "更多" }).getAttribute("aria-current"), "location");
       console.log(theme + ": observation, tasks and logs navigation");
       // The optional first update-page font offer never starts a download without consent.
+      simulateMissingFont = true;
       fontDownload = { status: "idle", received: 0, percent: null, download_bytes_estimate: 15_000_000 };
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(origin + "/pallas/update", { waitUntil: "domcontentloaded" });
       const offer = page.getByRole("dialog", { name: "安装 MiSans 字体" });
-      await offer.waitFor();
+      await offer.waitFor({ timeout: 5000 });
       await offer.getByText("约 15 MB").waitFor();
       assert.ok(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "font consent overflows mobile");
       assert.equal(fontInstallRequests, 0);
@@ -993,7 +1000,7 @@ try {
       });
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await offer.waitFor();
+      await offer.waitFor({ timeout: 5000 });
       if (process.env.UI_TEST_SCREENSHOT_DIR && theme === "light") {
         await page.screenshot({ path: path.join(process.env.UI_TEST_SCREENSHOT_DIR, "misans-update-desktop.png") });
       }
@@ -1001,6 +1008,7 @@ try {
       await offer.waitFor({ state: "hidden" });
       await page.locator(".console-toast__msg").getByText("字体将在后台下载，可继续更新控制台").waitFor();
       assert.equal(fontInstallRequests, 1);
+      simulateMissingFont = false;
       fontDownload = { status: "ready", received: 0, percent: 100 };
       console.log(theme + ": optional font consent, skip and independent background download");
       // Version cards must retain equal columns and centered labels/values,
