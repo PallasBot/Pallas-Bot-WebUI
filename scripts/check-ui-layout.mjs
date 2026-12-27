@@ -14,7 +14,9 @@ const health = { ok: true, nonebot2: "2.5.0", pallas_bot: "v4.7.1-2-ge1144a9", c
 const bots = [{ connection_key: "mock:bot", self_id: "10001", adapter: "OneBot V11", nickname: "模拟测试账号", online: true }];
 const instances = {
   nonebot_bots: bots,
-  db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [] }],
+  db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [], auto_accept_friend: false, auto_accept_group: false, security: true, taken_name: {}, drunk: {}, community_roster_show_qq: true }],
+  pallas_protocol: null,
+  protocol_extension: { installed: false, package: "pallas-protocol", uv_extra: null, install_cli: null, activation_policy: null, repository_url: null },
   bot_profiles: { 10001: { nickname: "模拟测试账号" } },
 };
 const failedDraw = {
