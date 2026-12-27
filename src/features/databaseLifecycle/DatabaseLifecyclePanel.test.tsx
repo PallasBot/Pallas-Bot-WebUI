@@ -102,6 +102,14 @@ describe("DatabaseLifecyclePanel", () => {
       max_bytes: null,
     }));
     expect(api.save).not.toHaveBeenCalled();
+    const result = await screen.findByRole("region", { name: "预估结果" });
+    expect(within(result).getByText("尚未清理")).toBeTruthy();
+    expect(within(result).getByText("3")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(api.start).not.toHaveBeenCalled();
+    await changeRetention(user, "60");
+    expect(screen.queryByRole("region", { name: "预估结果" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "开始清理" })).toBeNull();
   });
 
   it("still saves the edited policy when explicitly requested", async () => {
@@ -136,9 +144,10 @@ describe("DatabaseLifecyclePanel", () => {
     renderPanel();
     await openPolicy(user);
     await user.click(screen.getByRole("button", { name: "预估影响" }));
+    await user.click(await screen.findByRole("button", { name: "开始清理" }));
     const confirm = await screen.findByRole("alertdialog");
 
-    await user.click(within(confirm).getByRole("button", { name: "开始维护" }));
+    await user.click(within(confirm).getByRole("button", { name: "确认清理" }));
 
     expect(await within(confirm).findByText("启动失败 fixture")).toBeTruthy();
     expect(api.start).toHaveBeenCalledWith("message_history", {

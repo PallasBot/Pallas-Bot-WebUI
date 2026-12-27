@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { DatabaseZap, Play, Settings2, ShieldCheck } from "lucide-react";
+import { DatabaseZap, Search, Settings2, ShieldCheck, Trash2 } from "lucide-react";
 import {
   fetchDbLifecycleCatalog,
   fetchDbLifecycleJob,
@@ -88,6 +88,8 @@ export default function DatabaseLifecyclePanel() {
   const [draft, setDraft] = useState<DbLifecyclePolicy | null>(null);
   const [saving, setSaving] = useState(false);
   const [previewing, setPreviewing] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [error, setError] = useState("");
   const [preview, setPreview] = useState<Awaited<ReturnType<typeof previewDbLifecycle>> | null>(null);
   const [jobId, setJobId] = useState<string | null>(null);
@@ -107,6 +109,7 @@ export default function DatabaseLifecyclePanel() {
     setDraft(policyDraft(selected.policy));
     setError("");
     setPreview(null);
+    setConfirmOpen(false);
   }, [selectedId]);
 
   useEffect(() => {
@@ -116,8 +119,17 @@ export default function DatabaseLifecyclePanel() {
   }, [jobQ.data?.status, queryClient]);
 
   const closeDialog = () => {
-    if (saving || previewing) return;
+    if (saving || previewing || starting) return;
+    setConfirmOpen(false);
+    setPreview(null);
     setSelectedId(null);
+  };
+
+  const updateDraft = (next: DbLifecyclePolicy) => {
+    setDraft(next);
+    setPreview(null);
+    setConfirmOpen(false);
+    setError("");
   };
 
   const savePolicy = async () => {
@@ -140,6 +152,8 @@ export default function DatabaseLifecyclePanel() {
   const requestPreview = async () => {
     if (!selected || !draft) return;
     setPreviewing(true);
+    setPreview(null);
+    setConfirmOpen(false);
     setError("");
     try {
       setPreview(await previewDbLifecycle(selected.dataset_id, draft));
@@ -152,19 +166,37 @@ export default function DatabaseLifecyclePanel() {
     }
   };
 
+  const requestConfirmation = () => {
+    if (!preview) return;
+    if (preview.expires_at * 1000 <= Date.now()) {
+      setPreview(null);
+      setError("预估结果已过期，请重新预估");
+      return;
+    }
+    setError("");
+    setConfirmOpen(true);
+  };
+
   const startJob = async () => {
-    if (!selected || !draft || !preview) return;
-    setPreviewing(true);
+    if (!selected || !draft || !preview || !confirmOpen || starting) return;
+    if (preview.expires_at * 1000 <= Date.now()) {
+      setConfirmOpen(false);
+      setPreview(null);
+      setError("预估结果已过期，请重新预估");
+      return;
+    }
+    setStarting(true);
     setError("");
     try {
       const job = await startDbLifecycleJob(selected.dataset_id, draft, preview.confirmation_token);
       setJobId(job.job_id);
+      setConfirmOpen(false);
       setPreview(null);
       await queryClient.invalidateQueries({ queryKey: ["db-lifecycle-catalog"] });
     } catch (cause) {
       setError(axiosErrorDetail(cause));
     } finally {
-      setPreviewing(false);
+      setStarting(false);
     }
   };
 
@@ -287,8 +319,8 @@ export default function DatabaseLifecyclePanel() {
                 <span><strong>自动维护</strong><small>每天 04:45 在维护进程检查此策略</small></span>
                 <Switch
                   checked={draft.enabled}
-                  onCheckedChange={(enabled) => setDraft({ ...draft, enabled })}
-                  disabled={saving || previewing}
+                  onCheckedChange={(enabled) => updateDraft({ ...draft, enabled })}
+                  disabled={saving || previewing || starting}
                 />
               </label>
               <label>
@@ -299,9 +331,9 @@ export default function DatabaseLifecyclePanel() {
                   min="1"
                   max="3650"
                   value={draft.retention_days ?? ""}
-                  onChange={(event) => setDraft({ ...draft, retention_days: numberOrNull(event.target.value) })}
+                  onChange={(event) => updateDraft({ ...draft, retention_days: numberOrNull(event.target.value) })}
                   placeholder={selected.supports_retention ? "不按天数清理" : "不适用"}
-                  disabled={!selected.supports_retention || saving || previewing}
+                  disabled={!selected.supports_retention || saving || previewing || starting}
                 />
               </label>
               <label>
@@ -316,30 +348,40 @@ export default function DatabaseLifecyclePanel() {
                   onChange={(event) => {
                     const value = event.target.value.trim();
                     const gib = Number(value);
-                    setDraft({
+                    updateDraft({
                       ...draft,
                       max_bytes: value && Number.isFinite(gib) && gib > 0 ? Math.round(gib * 1024 ** 3) : null,
                     });
                   }}
                   placeholder={selected.supports_max_bytes ? "不按容量清理" : "不适用"}
-                  disabled={!selected.supports_max_bytes || saving || previewing}
+                  disabled={!selected.supports_max_bytes || saving || previewing || starting}
                 />
               </label>
               {selected.errors.length ? <p className="alert alert--err m-0">{selected.errors.join("；")}</p> : null}
               {error ? <p className="alert alert--err m-0">{error}</p> : null}
-              <div className="database-lifecycle__form-actions">
-                <Button type="button" variant="outline" onClick={() => void savePolicy()} disabled={saving || previewing}>
+              {preview && <section aria-label="预估结果" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+                <div className="flex items-center gap-2"><h4 className="text-sm font-semibold">预估结果</h4><Badge size="compact" variant="secondary">尚未清理</Badge></div>
+                <dl className="grid grid-cols-2 divide-x divide-[var(--surface-divider)] rounded-md border border-border py-3 text-center">
+                  <div className="min-w-0 px-2"><dt className="text-xs text-muted-foreground">{selected.dataset_id === "image_cache_files" ? "预计孤儿文件" : "预计清理记录"}</dt><dd className="m-0 text-lg font-semibold tabular-nums">{formatRows(preview.candidate_rows)}</dd></div>
+                  <div className="min-w-0 px-2"><dt className="text-xs text-muted-foreground">预计释放</dt><dd className="m-0 text-lg font-semibold tabular-nums">{formatLifecycleBytes(preview.candidate_bytes)}</dd></div>
+                </dl>
+              </section>}
+              <div className="database-lifecycle__form-actions flex-wrap">
+                <Button type="button" variant="outline" onClick={() => void savePolicy()} disabled={saving || previewing || starting}>
                   {saving ? "保存中…" : "保存策略"}
                 </Button>
                 <Button
                   type="button"
-                  variant="destructive"
-                  icon={Play}
+                  variant={preview ? "outline" : "default"}
+                  icon={Search}
                   onClick={() => void requestPreview()}
-                  disabled={saving || previewing || Boolean(selected.errors.length)}
+                  disabled={saving || previewing || starting || Boolean(selected.errors.length)}
                 >
-                  {previewing ? "正在预估…" : "预估影响"}
+                  {previewing ? "正在预估…" : preview ? "重新预估" : "预估影响"}
                 </Button>
+                {preview && <Button type="button" variant="destructive" icon={Trash2}
+                  disabled={saving || previewing || starting || Boolean(selected.errors.length)}
+                  onClick={requestConfirmation}>开始清理</Button>}
               </div>
             </div>
           ) : null}
@@ -347,15 +389,15 @@ export default function DatabaseLifecyclePanel() {
       </Dialog>
 
       <ConsoleConfirmModal
-        open={Boolean(preview && selected && draft)}
-        title={`确认维护${selected ? `：${selected.label}` : ""}`}
+        open={Boolean(confirmOpen && preview && selected && draft)}
+        title={`确认清理${selected ? `：${selected.label}` : ""}`}
         subtitle={preview ? `预计清理 ${formatRows(preview.candidate_rows)} ${selected?.dataset_id === "image_cache_files" ? "个孤儿文件" : "条记录"}，预计释放 ${formatLifecycleBytes(preview.candidate_bytes)}；操作不可逆` : ""}
         warnings={["该操作会删除符合当前生命周期策略的数据；请确认策略和预估影响"]}
         error={error}
-        confirmLabel="开始维护"
-        busy={previewing}
+        confirmLabel="确认清理"
+        busy={starting}
         busyLabel="正在启动…"
-        onClose={() => !previewing && setPreview(null)}
+        onClose={() => !starting && setConfirmOpen(false)}
         onConfirm={() => void startJob()}
       />
     </section>
