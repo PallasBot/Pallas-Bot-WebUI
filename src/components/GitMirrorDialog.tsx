@@ -14,6 +14,7 @@ import {
 } from "@/api/fullConsole";
 import type { GitMirrorApplySummary, GitMirrorInfo, GitMirrorOption, GitMirrorProbeResult, GitMirrorScopes, GitMirrorTargetRow, UpdateNetworkSettings, UpdateNetworkProbeResult } from "@/api/pallasTypes";
 import SettingsFormField from "@/components/config/SettingsFormField";
+import GithubUpdateTokenSettings from "@/components/GithubUpdateTokenSettings";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
@@ -108,6 +109,8 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   const [network, setNetwork] = useState<UpdateNetworkSettings>({ mode: "environment", proxy_url: "" });
   const [networkBusy, setNetworkBusy] = useState<"save" | "probe" | null>(null);
   const [networkProbe, setNetworkProbe] = useState<UpdateNetworkProbeResult | null>(null);
+  const [tokenBusy, setTokenBusy] = useState(false);
+  const [tokenDirty, setTokenDirty] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadErr, setLoadErr] = useState("");
   const [info, setInfo] = useState<GitMirrorInfo | null>(null);
@@ -154,7 +157,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
   const networkDirty = Boolean(info?.update_network &&
     (info.update_network.mode !== networkPayload.mode || info.update_network.proxy_url !== networkPayload.proxy_url));
   const networkInvalid = networkPayload.mode === "custom" && !networkPayload.proxy_url;
-  const dialogBusy = Boolean(networkBusy) || loading || saveBusy || applyAllBusy || probeBusy || Boolean(applyBusyKey);
+  const dialogBusy = tokenBusy || Boolean(networkBusy) || loading || saveBusy || applyAllBusy || probeBusy || Boolean(applyBusyKey);
   const probeVisible = probeResult?.mirror_id === preferredId && !isFormDirty();
   const matchesSearch = (row: GitMirrorTargetRow) => {
     const term = targetSearch.trim().toLowerCase();
@@ -418,9 +421,9 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
 
   async function requestClose() {
     if (dialogBusy) return;
-    if (networkDirty && !(await confirm({
+    if ((networkDirty || tokenDirty) && !(await confirm({
       title: "放弃修改？",
-      subtitle: "出站代理配置尚未保存",
+      subtitle: networkDirty && tokenDirty ? "出站代理和 GitHub 令牌尚未保存" : tokenDirty ? "GitHub 令牌尚未保存" : "出站代理配置尚未保存",
       confirmLabel: "放弃修改",
     }))) return;
     onClose();
@@ -486,6 +489,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
         }}
       >
         <DialogContent
+          aria-labelledby="git-mirror-dialog-title"
           className="plugin-config-dialog git-mirror-dialog flex max-h-[min(860px,calc(100dvh-32px))] w-[min(1000px,calc(100vw-32px))] max-w-[min(1000px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0"
           onEscapeKeyDown={(e) => {
             if (dialogBusy) e.preventDefault();
@@ -499,11 +503,12 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
               <Network size={20} aria-hidden="true" /> 网络与镜像
             </DialogTitle>
             <DialogDescription className="muted">
-              更新代理与仓库镜像来源
+              更新代理、GitHub 令牌与仓库镜像来源
             </DialogDescription>
           </DialogHeader>
 
           <div className="plugin-config-dialog__bd git-mirror-dialog__bd min-h-0 flex-1 overflow-auto px-4 py-3">
+            {open && <GithubUpdateTokenSettings disabled={dialogBusy && !tokenBusy} onBusyChange={setTokenBusy} onDirtyChange={setTokenDirty} confirm={confirm} />}
             {loading ? (
               <div className="git-mirror-dialog__state muted" role="status">
                 正在加载…

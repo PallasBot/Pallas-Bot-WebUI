@@ -13,10 +13,14 @@ const api = vi.hoisted(() => ({
   updateCommunity: vi.fn(),
   confirm: vi.fn(),
   putConfig: vi.fn(),
+  fetchConfig: vi.fn(),
 }));
 
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
+  fetchGitMirrorInfo: vi.fn(async () => ({
+    preferred_id: "github", available_mirrors: [{ id: "github", label: "GitHub", type: "default" }], targets: [], plugins: [],
+  })),
   fetchUpdateApplyJobActive: vi.fn(async () => null),
   fetchUpdateCheckAll: vi.fn(async () => ({ webui: {}, bot: {}, plugins: [] })),
   fetchWebuiAutoUpdateStatus: vi.fn(async () => ({})),
@@ -25,7 +29,7 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
 vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
   fetchAiInstallStatus: vi.fn(async () => ({})),
-  fetchPluginConfig: vi.fn(async () => ({ fields: [] })),
+  fetchPluginConfig: api.fetchConfig,
   putPluginConfig: api.putConfig,
 }));
 vi.mock("@/api/consoleApi", async (importOriginal) => ({
@@ -68,7 +72,8 @@ beforeEach(() => {
   api.updateOfficial.mockResolvedValue({ job_id: "official-job" });
   api.updateCommunity.mockResolvedValue({ job_id: "community-job" });
   api.confirm.mockResolvedValue(true);
-  api.putConfig.mockResolvedValue({});
+  api.putConfig.mockResolvedValue({ revision: "rev2" });
+  api.fetchConfig.mockResolvedValue({ revision: "rev1", fields: [{ name: "pallas_protocol_github_token", current: "old-fixture-secret" }] });
 });
 afterEach(cleanup);
 
@@ -138,26 +143,65 @@ it("separates plugin search from GitHub credential editing and preserves deliber
   expect(search.name).toBe("installed-plugin-search");
   expect(search.form?.getAttribute("autocomplete")).toBe("off");
 
-  const details = document.querySelector<HTMLDetailsElement>("details#console-update-github")!;
-  await user.click(details.querySelector("summary")!);
-  const token = screen.getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  expect(screen.queryByLabelText("GitHub 访问令牌")).toBeNull();
+  expect(api.fetchConfig).not.toHaveBeenCalled();
+  await user.type(search, "official{Enter}");
+  expect(api.putConfig).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "网络与镜像" }));
+  const section = await screen.findByRole("region", { name: "GitHub 令牌配置" });
+  expect(await within(section).findByText("已配置")).toBeTruthy();
+  expect(within(section).queryByLabelText("GitHub 访问令牌")).toBeNull();
+  await user.click(within(section).getByRole("button", { name: /GitHub 令牌/ }));
+  expect(within(section).getByRole("link", { name: "创建令牌" }).getAttribute("href")).toBe("https://github.com/settings/personal-access-tokens/new");
+  const token = within(section).getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  expect(token.value).toBe("");
+  expect(token.type).toBe("password");
   expect(token.autocomplete).toBe("new-password");
   expect(token.name).toBe("github-access-token");
   expect(token.form?.getAttribute("autocomplete")).toBe("off");
   expect(token.form).not.toBe(search.form);
-  await user.type(search, "official{Enter}");
-  expect(token.value).toBe("");
-  expect(api.putConfig).not.toHaveBeenCalled();
   await user.type(token, "ghp_test_fixture{Enter}");
   expect(search.value).toBe("official");
   expect(api.putConfig).not.toHaveBeenCalled();
-  await user.click(within(details).getByRole("button", { name: "显示内容" }));
+  await user.click(within(section).getByRole("button", { name: "显示内容" }));
   expect(token.type).toBe("text");
   expect(token.autocomplete).toBe("new-password");
-  await user.click(within(details).getByRole("button", { name: "保存" }));
+  await user.click(within(section).getByRole("button", { name: "保存令牌" }));
   await waitFor(() => expect(api.putConfig).toHaveBeenCalledExactlyOnceWith("pb_protocol", {
     pallas_protocol_github_token: "ghp_test_fixture",
-  }));
+  }, "rev1"));
   expect(search.value).toBe("official");
   await waitFor(() => expect(token.value).toBe(""));
+  expect(token.type).toBe("password");
+  api.confirm.mockResolvedValueOnce(false);
+  await user.click(within(section).getByRole("button", { name: "清除" }));
+  expect(api.putConfig).toHaveBeenCalledTimes(1);
+  await user.click(within(section).getByRole("button", { name: "清除" }));
+  await waitFor(() => expect(api.putConfig).toHaveBeenLastCalledWith("pb_protocol", { pallas_protocol_github_token: "" }, "rev2"));
+  expect(await within(section).findByText("未配置")).toBeTruthy();
+});
+
+
+it("keeps a new token draft on save failure and refreshes the revision before retry", async () => {
+  const user = userEvent.setup();
+  api.putConfig.mockRejectedValueOnce(new Error("fixture error must not expose a token"));
+  renderPage();
+  await screen.findByText("官方唱歌");
+  await user.click(screen.getByRole("button", { name: "网络与镜像" }));
+  const section = await screen.findByRole("region", { name: "GitHub 令牌配置" });
+  await within(section).findByText("已配置");
+  await user.click(within(section).getByRole("button", { name: /GitHub 令牌/ }));
+  const token = within(section).getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  await user.type(token, "fixture-next-token");
+  await user.click(within(section).getByRole("button", { name: "保存令牌" }));
+  expect((await within(section).findByRole("alert")).textContent).toContain("刷新配置后重试");
+  expect(within(section).queryByText(/fixture error/)).toBeNull();
+  expect(token.value).toBe("fixture-next-token");
+  expect((within(section).getByRole("button", { name: "保存令牌" }) as HTMLButtonElement).disabled).toBe(true);
+  api.fetchConfig.mockResolvedValueOnce({ revision: "rev2", fields: [{ name: "pallas_protocol_github_token", current: "another-token" }] });
+  await user.click(within(section).getByRole("button", { name: "刷新配置" }));
+  await within(section).findByText("已配置");
+  expect(token.value).toBe("fixture-next-token");
+  await user.click(within(section).getByRole("button", { name: "保存令牌" }));
+  await waitFor(() => expect(api.putConfig).toHaveBeenLastCalledWith("pb_protocol", { pallas_protocol_github_token: "fixture-next-token" }, "rev2"));
 });

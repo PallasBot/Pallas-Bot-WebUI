@@ -143,6 +143,10 @@ const fixtures = {
   },
   "/plugins": [pluginRow],
   [`/plugins/${pluginName}/config`]: pluginConfig,
+  "/plugins/pb_protocol/config": {
+    plugin: "pb_protocol", module: "pb_protocol",
+    fields: [configField("pallas_protocol_github_token", "GitHub 下载令牌", "string", "fixture-token", { secret: true })],
+  },
   "/plugins/pb_core/config": {
     plugin: "pb_core", module: "pb_core",
     fields: [
@@ -679,6 +683,22 @@ try {
         assert.ok(await collapse.evaluate(node => node.compareDocumentPosition(document.querySelector(".bot-git-panel__timeline")) & Node.DOCUMENT_POSITION_FOLLOWING));
         await collapse.click();
         console.log(`update ${theme}/${surfaceStyle} ${width}px: centered versions, equal columns, full version accessible`);
+        await page.getByRole("button", { name: "网络与镜像" }).click();
+        const tokenSettings = page.getByRole("region", { name: "GitHub 令牌配置" });
+        await tokenSettings.getByText("已配置", { exact: true }).waitFor();
+        await tokenSettings.getByRole("button", { name: /GitHub 令牌/ }).click();
+        const tokenInput = tokenSettings.getByLabel("GitHub 访问令牌");
+        assert.equal(await tokenInput.inputValue(), "", "saved token must not be prefilled");
+        const tokenEye = tokenSettings.getByRole("button", { name: "显示内容" });
+        const [inputBox, eyeBox] = await Promise.all([tokenInput.boundingBox(), tokenEye.boundingBox()]);
+        assert.ok(inputBox && eyeBox && Math.abs(inputBox.y + inputBox.height / 2 - eyeBox.y - eyeBox.height / 2) <= 1, "GitHub token reveal button vertically centered");
+        assert.ok(eyeBox.x + eyeBox.width <= inputBox.x + inputBox.width + 1, "GitHub token reveal button contained");
+        assert.ok(await tokenSettings.evaluate(el => el.scrollWidth - el.clientWidth <= 1), "GitHub token settings do not overflow");
+        await tokenEye.click();
+        assert.equal(await tokenInput.getAttribute("type"), "text");
+        await page.keyboard.press("Escape");
+        await page.locator(".git-mirror-dialog").waitFor({ state: "hidden" });
+        console.log(`update ${theme}/${surfaceStyle} ${width}px: centered versions, GitHub token editing and reveal alignment`);
       }
       // Verify the actual list and detail entry points in both the compact and desktop workspaces.
       if (theme === "light") {
@@ -854,6 +874,12 @@ try {
         } else {
           assert.ok(limits.columns >= 2, label + " desktop grid lost columns");
         }
+        const [secretBox, revealBox] = await Promise.all([
+          dialog.getByLabel("访问密钥", { exact: true }).boundingBox(),
+          dialog.getByRole("button", { name: "显示内容" }).boundingBox(),
+        ]);
+        assert.ok(secretBox && revealBox && Math.abs(secretBox.y + secretBox.height / 2 - revealBox.y - revealBox.height / 2) <= 1, label + " secret reveal aligned");
+        assert.ok(revealBox.x + revealBox.width <= secretBox.x + secretBox.width + 1, label + " secret reveal contained");
         await priority.fill("6");
         assert.equal(await priority.inputValue(), "6", label);
         await dialog.getByText("有未保存的修改").waitFor();

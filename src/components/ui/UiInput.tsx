@@ -55,7 +55,7 @@ export default function UiInput({
           type="button"
           variant="ghost"
           size="icon"
-          className="absolute right-0.5 top-1/2 h-[var(--console-compact-row-height,36px)] w-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] min-w-[var(--console-compact-row-height,36px)] -translate-y-1/2 text-muted-foreground"
+          className="absolute inset-y-0 right-0.5 my-auto h-[var(--console-compact-row-height,36px)] w-[var(--console-compact-row-height,36px)] min-h-[var(--console-compact-row-height,36px)] min-w-[var(--console-compact-row-height,36px)] text-muted-foreground"
           aria-label={revealed ? "隐藏内容" : "显示内容"}
           aria-pressed={revealed}
           disabled={disabled}

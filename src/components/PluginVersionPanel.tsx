@@ -2,7 +2,7 @@ import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { ArrowUpToLine, BadgeCheck, Filter, Package, RefreshCw, Tags, Users } from "lucide-react";
@@ -94,7 +94,7 @@ function safeIcon(row: VersionRow): string | null {
   return null;
 }
 
-export default function PluginVersionPanel({ footer, refreshHost }: { footer?: ReactNode; refreshHost: HTMLElement | null }) {
+export default function PluginVersionPanel({ refreshHost }: { refreshHost: HTMLElement | null }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [tab, setTab] = useState<FilterTab>("all");
@@ -404,7 +404,6 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
           )}
           {pager.showPager && <div className="border-t px-4 py-3"><ConsolePagerBar {...pager} unit="项" embedded /></div>}
         </section>
-        {footer}
       </div>
 
       {dialogRow ? (
