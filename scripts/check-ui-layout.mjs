@@ -202,7 +202,7 @@ const fixtures = {
     total: 2, count: 2, offset: 0, truncated: false, counts: { sent: 20, partial: 2, skip: 12, silent: 2, failed: 1, incomplete: 3 },
     items: [
       { turn_id: "a".repeat(32), state: "sent", bot_id: 10001, group_id: 20002, user_id: 30003, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
-        event_count: 2, last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
+        event_count: 4, last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
         trigger_preview: { text: "聊天请求示例", reply_text: "实际聊天回复", expires_at: now + 3600 } },
       { turn_id: "b".repeat(32), state: "skip", started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
         event_count: 1, last_event: { layer: "perception", stage: "speak", decision: "skip", reason: "back_and_forth", ts: new Date(now * 1000).toISOString(), metrics: {} },
@@ -211,10 +211,12 @@ const fixtures = {
   },
   ["/llm/chat-turns/" + "a".repeat(32)]: {
     turn_id: "a".repeat(32), state: "sent", bot_id: 10001, group_id: 20002, user_id: 30003,
-    event_count: 2, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
+    event_count: 4, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
     last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
     events: [
       { layer: "perception", stage: "ingress", decision: "accepted", reason: "handler_entered", ts: new Date(now * 1000).toISOString(), metrics: {} },
+      { layer: "cognition", stage: "cognition", decision: "proceed", reason: "light_help", speak_trigger: "to_me", signals: ["relationship"], ts: new Date(now * 1000).toISOString(), metrics: {} },
+      { layer: "decision", stage: "decision", decision: "proceed", reason: "reply", speak_trigger: "to_me", factors: ["rule", "plain"], ts: new Date(now * 1000).toISOString(), metrics: { latency_ms: 0 } },
       { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
     ], truncated: false, body: { input_text: "聊天请求示例", output_text: "实际聊天回复", expires_at: now + 3600 },
   },
@@ -534,8 +536,17 @@ try {
         await page.keyboard.press("Escape");
         await modal.waitFor({ state: "hidden" });
         await detail.getByText("最早 → 最新").waitFor();
-        await detail.getByRole("button", { name: "显示诊断代码" }).click();
-        await detail.getByText("handler_entered", { exact: true }).waitFor();
+        const timeline = detail.getByRole("region", { name: "回合时间线" });
+        await timeline.getByText("会话理解").waitFor();
+        assert.equal(await timeline.getByText("简单求助", { exact: true }).count(), 0);
+        assert.equal(await timeline.getByText("light_help", { exact: true }).count(), 0);
+        await timeline.getByRole("button", { name: "展开诊断详情" }).click();
+        await timeline.getByText("handler_entered", { exact: true }).waitFor();
+        await timeline.getByText("简单求助", { exact: true }).waitFor();
+        await timeline.getByText("light_help", { exact: true }).waitFor();
+        await timeline.getByText("判断方式", { exact: true }).waitFor();
+        assert.ok(await timeline.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "expanded diagnostics fit viewport");
+        await timeline.getByRole("button", { name: "收起诊断详情" }).click();
         console.log(`chat turn summaries, identities, reply and filter dialog ${theme} ${width}px`);
       }
       // Repeater archive: use the actual production shell, including the shared task detail workspace.

@@ -152,9 +152,9 @@ it("switches sibling details using the existing list and displays only reported 
   const timeline = screen.getByRole("region", { name: "回合时间线" });
   expect(within(timeline).getByText("最早 → 最新")).toBeTruthy();
   expect(within(timeline).queryByText("reply_gate")).toBeNull();
-  await user.click(within(timeline).getByRole("button", { name: "显示诊断代码" }));
+  await user.click(within(timeline).getByRole("button", { name: "展开诊断详情" }));
   expect(within(timeline).getByText("reply_gate")).toBeTruthy();
-  await user.click(within(timeline).getByRole("button", { name: "隐藏诊断代码" }));
+  await user.click(within(timeline).getByRole("button", { name: "收起诊断详情" }));
 
   const routing = screen.getByRole("region", { name: "模型调用" });
   expect(within(routing).getByText("primary · model-a")).toBeTruthy();
@@ -237,4 +237,41 @@ it("renders window-wide counts and actual reply only for unexpired delivered tur
   expect(list.textContent).toContain("回复：实际回复");
   expect(list.textContent).not.toContain("过期回复不可见");
   expect(screen.getByRole("searchbox", { name: "原因代码" }).compareDocumentPosition(screen.getByRole("combobox", { name: "状态" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it("keeps routine stages compact and exposes structured diagnostic fields and original codes on demand", async () => {
+  const id = "abab2222111111111111111111111111";
+  const base = { ts: "2026-12-27T15:48:04Z", layer: "perception", stage: "speak",
+    decision: "proceed", reason: "to_me", speak_trigger: "to_me", metrics: {} };
+  const events = [
+    base,
+    { ...base, layer: "cognition", stage: "cognition", reason: "light_help", signals: ["relationship"] },
+    { ...base, layer: "decision", stage: "decision", reason: "reply", factors: ["rule", "plain"], metrics: { latency_ms: 0 } },
+    { ...base, layer: "perception", stage: "speak", decision: "skip", reason: "back_and_forth" },
+  ];
+  api.getTurns.mockResolvedValue({ total: 1, items: [{ turn_id: id, state: "skip", event_count: 4,
+    updated_at: base.ts, last_event: events.at(-1) }] });
+  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", events, truncated: false });
+  const user = userEvent.setup();
+  renderTasks();
+  await user.click(await screen.findByRole("button", { name: "查看回合详情：abab2222" }));
+  const timeline = await screen.findByRole("region", { name: "回合时间线" });
+  expect(within(timeline).getByText("已分析")).toBeTruthy();
+  expect(within(timeline).getByText("群友正在交谈")).toBeTruthy();
+  expect(within(timeline).queryByText("消息明确指向 Bot")).toBeNull();
+  expect(within(timeline).queryByText("light_help")).toBeNull();
+  expect(within(timeline).queryByText("简单求助")).toBeNull();
+  await user.click(within(timeline).getByRole("button", { name: "展开诊断详情" }));
+  const cognition = within(timeline).getByText("会话理解").closest("li")!;
+  expect(within(cognition).getByText("会话类型")).toBeTruthy();
+  expect(within(cognition).getByText("简单求助")).toBeTruthy();
+  expect(within(cognition).getByText("原因代码")).toBeTruthy();
+  expect(within(cognition).getByText("light_help")).toBeTruthy();
+  const decision = within(timeline).getByText("回复决策").closest("li")!;
+  expect(within(decision).getByText("判断方式")).toBeTruthy();
+  expect(within(decision).getByText("规则")).toBeTruthy();
+  expect(within(decision).getByText("0 ms")).toBeTruthy();
+  await user.click(within(timeline).getByRole("button", { name: "收起诊断详情" }));
+  expect(within(timeline).queryByText("原因代码")).toBeNull();
+  expect(within(timeline).getByText("群友正在交谈")).toBeTruthy();
 });

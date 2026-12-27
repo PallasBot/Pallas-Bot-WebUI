@@ -38,9 +38,9 @@ const stageTitles: Record<string, string> = {
 const labels: Record<string, string> = {
   ...states, ...layers, ingress: "消息进入", speak: "接话筛选", reply_gate: "回复检查", necessity: "参与意愿",
   submit: "提交", provider: "模型调用", output: "输出检查", delivery: "投递",
-  accepted: "已接收", proceed: "通过", success: "完成", called: "已调用", skipped: "已跳过",
-  ok: "通过", group_threading: "串联群聊上下文", addressed: "明确指向 Bot",
-  handler_entered: "收到消息", to_me: "直接对话", ambient: "主动接话", mention: "被提及", followup: "续聊",
+  accepted: "已接收", submitted: "已提交", proceed: "通过", success: "完成", called: "已调用", skipped: "已跳过",
+  ok: "通过", group_threading: "串联群聊上下文", light_help: "简单求助", addressed: "明确指向 Bot",
+  handler_entered: "收到消息", to_me: "消息明确指向 Bot", ambient: "主动接话", mention: "被提及", followup: "续聊",
   queued: "排队等待", queue_merged: "已合并到其他回合", queue_overflow: "队列已满", queue_expired: "排队过期",
   noise: "消息过短或无实质内容", bystander: "对他人说话", addressed_elsewhere: "消息指向他人",
   ambient_no_topic: "缺少可接的话题", ambient_low_score: "参与分数不足", ambient_miss: "本轮未抽中",
@@ -195,58 +195,93 @@ function Filter({ title, value, options, change }: {
 }
 
 function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) => void }) {
-  const [showCodes, setShowCodes] = useState(false);
+  const [showDetails, setShowDetails] = useState(false);
   return <>
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <div className="flex flex-wrap items-center gap-2">
         <h4 className="text-sm font-semibold">回合时间线</h4>
         <span className="text-xs text-muted-foreground">最早 → 最新</span>
       </div>
-      <Button variant="ghost" size="sm" aria-expanded={showCodes} onClick={() => setShowCodes(value => !value)}>
-        {showCodes ? "隐藏诊断代码" : "显示诊断代码"}
+      <Button variant="ghost" size="sm" aria-expanded={showDetails} onClick={() => setShowDetails(value => !value)}>
+        {showDetails ? "收起诊断详情" : "展开诊断详情"}
       </Button>
     </div>
     <ol className="event-timeline text-sm">
     {events.map((event, index) => {
       const { decision, reason, score, stage, layer } = event;
-      const tags = [...new Set([event.speak_trigger, event.failure_class, event.output_filter_action,
-        ...event.signals ?? [], ...event.factors ?? []])].filter((tag): tag is string => Boolean(tag));
       const effectiveStatus = event.delivery_status || decision;
-      const statusText = effectiveStatus === "proceed"
+      const feedbackOutcome = stage === "feedback" && ["success", "proceed", "observed"].includes(effectiveStatus)
+        && reason && ["engaged", "neutral", "ignored", "awkward", "derailed", "insufficient_evidence"].includes(reason);
+      const statusText = feedbackOutcome ? label(reason!) : effectiveStatus === "proceed"
         ? stage === "decision" && reason === "reply" ? "选择回复"
           : stage === "expression" ? "已选策略"
             : stage === "cognition" ? "已分析"
               : "已通过"
-        : label(effectiveStatus);
+        : Object.hasOwn(labels, effectiveStatus) ? label(effectiveStatus) : "状态未确认";
       const isFailure = ["failed", "skip", "skipped", "silent", "defer", "partial"].includes(effectiveStatus);
-      const reasonText = reason ? label(reason) : "";
-      const showReason = Boolean(reason && reason !== decision && reason !== effectiveStatus &&
-        !(reason === "ok" && decision === "proceed") && !(stage === "decision" && reason === "reply" && decision === "proceed"));
-      const knownTags = tags.filter(tag => tag !== reason && Object.hasOwn(labels, tag));
-      const rawTags = tags.filter(tag => !Object.hasOwn(labels, tag));
+      const reasonKnown = Boolean(reason && Object.hasOwn(labels, reason));
+      const reasonText = reasonKnown ? label(reason!) : "";
+      const showReason = Boolean(isFailure && reasonText && reasonText !== statusText &&
+        reason !== decision && reason !== effectiveStatus && reason !== "ok");
+      const reasonField = stage === "cognition" ? "会话类型"
+        : stage === "decision" ? "回复决定"
+          : stage === "expression" ? "表达方式" : "阶段说明";
+      const methods = [...new Set([...event.signals ?? [], ...event.factors ?? []])]
+        .filter(value => stage === "decision" && (value === "rule" || value === "model"));
+      const shown = new Set([reasonKnown ? reason : "", event.speak_trigger, ...methods]);
+      function knownValues(values: string[] | null | undefined) {
+        return [...new Set(values ?? [])].filter(value => {
+          if (shown.has(value) || !Object.hasOwn(labels, value)) return false;
+          shown.add(value);
+          return true;
+        }).map(label);
+      }
+      const signals = knownValues(event.signals);
+      const factors = knownValues(event.factors);
+      const rawTags = [...new Set([event.speak_trigger, event.failure_class, event.output_filter_action,
+        ...event.signals ?? [], ...event.factors ?? []])].filter((tag): tag is string => Boolean(tag && !Object.hasOwn(labels, tag)));
+      const fields = [
+        ...(reasonText && !showReason && reasonText !== statusText && reason !== decision && reason !== "ok" && reason !== "handler_entered" && reason !== event.speak_trigger
+          ? [{ name: reasonField, value: reasonText }] : []),
+        ...(event.speak_trigger && Object.hasOwn(labels, event.speak_trigger)
+          ? [{ name: "触发方式", value: label(event.speak_trigger) }] : []),
+        ...(methods.length ? [{ name: "判断方式", value: methods.map(label).join("、") }] : []),
+        ...(score != null ? [{ name: "参与分数", value: String(score) }] : []),
+        ...(signals.length ? [{ name: "识别信号", value: signals.join("、") }] : []),
+        ...(factors.length ? [{ name: "判断因素", value: factors.join("、") }] : []),
+        ...(event.failure_class && Object.hasOwn(labels, event.failure_class)
+          ? [{ name: "失败分类", value: label(event.failure_class) }] : []),
+        ...(event.output_filter_action && Object.hasOwn(labels, event.output_filter_action)
+          ? [{ name: "输出处理", value: label(event.output_filter_action) }] : []),
+        ...Object.entries(event.metrics).map(([key, value]) => ({ name: label(key), value: `${value}${key.endsWith("_ms") ? " ms" : ""}` })),
+      ];
       return <li key={index} data-tone={effectiveStatus === "failed" ? "error" : effectiveStatus === "sent" ? "success" : isFailure ? "neutral" : "info"}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="event-tag">{layers[layer]}</span>
-          <strong className="font-medium">{stageTitles[stage] ?? label(stage)}</strong>
+          <strong className="font-medium">{stageTitles[stage] ?? (Object.hasOwn(labels, stage) ? label(stage) : "未命名阶段")}</strong>
           <Badge size="compact" variant={effectiveStatus === "failed" ? "danger" : effectiveStatus === "sent" ? "success" : effectiveStatus === "partial" ? "warn" : "outline"}>{statusText}</Badge>
           <time dateTime={event.ts} className="text-xs tabular-nums text-muted-foreground">{time(event.ts)}</time>
         </div>
-        {showReason && <p className="mt-1 break-words text-sm"><span className="text-muted-foreground">{isFailure ? "原因：" : "依据："}</span>{reasonText}</p>}
-        {stage === "provider" && (event.provider || event.model || event.reported_model || event.requested_model || event.requested_provider) &&
-          <div className="mt-1 space-y-1 text-xs [overflow-wrap:anywhere]">
-            {(event.requested_model || event.requested_provider) && <p className="text-muted-foreground">请求主路由 · {routeLabel(event.requested_provider, event.requested_model)}</p>}
-            <p>实际尝试 · {routeLabel(event.provider, event.model)}</p>
-            {decision === "success" && <p className="text-muted-foreground">服务端报告模型 · {event.reported_model || "未知"}</p>}
-          </div>}
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 break-words text-xs text-muted-foreground">
-          {score != null && <span>参与分数 {score}</span>}
-          {knownTags.map(tag => <span key={tag}>{label(tag)}</span>)}
-          {Object.entries(event.metrics).map(([k, v]) => <span key={k}>{label(k)} {v}{k.endsWith("_ms") && " ms"}</span>)}
-        </div>
-        {showCodes && <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
-          <code>{stage}</code><code>{decision}</code>{reason && <code>{reason}</code>}
-          {event.delivery_status && event.delivery_status !== decision && <code>{event.delivery_status}</code>}
-          {rawTags.map(tag => <code key={tag}>{tag}</code>)}
+        {showReason && <p className="mt-1 break-words text-sm"><span className="text-muted-foreground">原因：</span>{reasonText}</p>}
+        {showDetails && <div className="mt-2 space-y-2 border-l border-[var(--surface-divider)] pl-3 text-xs [overflow-wrap:anywhere]">
+          {fields.length > 0 && <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-2 gap-y-1">
+            {fields.map(({name, value}, fieldIndex) => <div key={fieldIndex} className="contents">
+              <dt className="text-muted-foreground">{name}</dt><dd className="m-0 min-w-0">{value}</dd>
+            </div>)}
+          </dl>}
+          {stage === "provider" && (event.provider || event.model || event.reported_model || event.requested_model || event.requested_provider) &&
+            <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-2 gap-y-1">
+              {(event.requested_model || event.requested_provider) && <><dt className="text-muted-foreground">请求主路由</dt><dd className="m-0">{routeLabel(event.requested_provider, event.requested_model)}</dd></>}
+              <dt className="text-muted-foreground">实际尝试</dt><dd className="m-0">{routeLabel(event.provider, event.model)}</dd>
+              {decision === "success" && <><dt className="text-muted-foreground">上游报告模型</dt><dd className="m-0">{event.reported_model || "未知"}</dd></>}
+            </dl>}
+          <dl className="flex flex-wrap items-center gap-x-3 gap-y-1 text-muted-foreground">
+            <div className="flex items-center gap-1"><dt>阶段代码</dt><dd className="m-0"><code>{stage}</code></dd></div>
+            <div className="flex items-center gap-1"><dt>决策代码</dt><dd className="m-0"><code>{decision}</code></dd></div>
+            {reason && <div className="flex items-center gap-1"><dt>原因代码</dt><dd className="m-0"><code>{reason}</code></dd></div>}
+            {event.delivery_status && event.delivery_status !== decision && <div className="flex items-center gap-1"><dt>投递状态</dt><dd className="m-0"><code>{event.delivery_status}</code></dd></div>}
+            {rawTags.length > 0 && <div className="flex flex-wrap items-center gap-1"><dt>其他代码</dt><dd className="m-0 flex flex-wrap gap-1">{rawTags.map(tag => <code key={tag}>{tag}</code>)}</dd></div>}
+          </dl>
         </div>}
         {event.merged_into && <Button variant="outline" size="sm" className="mt-2"
           onClick={() => open(event.merged_into!)}>跟踪合并后的回合</Button>}
