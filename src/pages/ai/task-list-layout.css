@@ -28,6 +28,73 @@
   }
 }
 
+/* The three task browsers share one narrow diagnosis rail and one flexible body column. */
+.task-record-row .task-record-row__summary {
+  flex-basis: 0;
+}
+
+.task-record-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 6.5rem) minmax(0, 1fr);
+  align-items: start;
+  gap: 4px 12px;
+}
+
+.task-record-diagnostics {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  color: var(--text-muted);
+}
+
+.task-record-diagnostics__badges {
+  display: flex;
+  min-width: 0;
+  max-width: 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.task-record-diagnostics__badges .badge {
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.task-record-diagnostic-line {
+  max-width: 100%;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+@container (max-width: 560px) {
+  .task-record-row .task-record-row__summary {
+    flex-basis: 100%;
+  }
+
+  .task-record-columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+
+  .task-record-diagnostics {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+  }
+
+  .task-record-diagnostic-line {
+    min-width: 0;
+  }
+}
+
 /* Identity metadata has the same type icons as the scope selectors, without resembling an action. */
 .task-record-meta,
 .task-record-scopes,

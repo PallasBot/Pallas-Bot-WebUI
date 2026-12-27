@@ -460,7 +460,8 @@ it.each(["interrupted", "timeout"])("shows the last known non-terminal stage for
   ] }]);
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   const latest = "最近阶段：加载模型 · 已开始";
-  expect(await screen.findByText(latest)).toBeTruthy();
+  const list = await screen.findByRole("list", { name: "媒体任务列表" });
+  expect(list.querySelector(".task-record-diagnostics")?.textContent).toContain(latest);
   await user.click(screen.getByRole("button", { name: "查看详情：唱歌 歌曲 42" }));
   const detail = await screen.findByRole("region", { name: "任务详情" });
   expect(within(detail).getByText(latest)).toBeTruthy();
@@ -644,7 +645,7 @@ it("does not assert delivery failure for an interrupted legacy row with conflict
   mockMediaRows([{ ...baseTask, request_id: "legacy-contradiction", capability: "tts", state: "interrupted", failure_class: "delivery_failed", callback_received_at: null }]);
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   expect(await screen.findByText("无法确认是否送达")).toBeTruthy();
-  expect(screen.getByText("最近阶段：已提交")).toBeTruthy();
+  expect(screen.getByRole("list", { name: "媒体任务列表" }).querySelector(".task-record-diagnostics")?.textContent).toContain("最近阶段：已提交");
   expect(screen.queryByText("媒体未能送达")).toBeNull();
 });
 

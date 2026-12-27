@@ -14,7 +14,7 @@ import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 import { readShellMainScrollTop, writeShellMainScrollTop } from "@/utils/preserveShellScroll";
 import { taskListStyles } from "./taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordContextLine, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordDiagnostics, TaskRecordDiagnosticLine, TaskRecordTitle, TaskRecordContextLine, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -436,7 +436,20 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
       {!id && page && <>
         {!page.items.length && <p role="status" className={taskListStyles.empty}>当前范围没有匹配的回合</p>}
         <ul aria-label="最近回合列表" className={`${taskListStyles.list} ${taskListStyles.plainListBody}`}>
-          {page.items.map(row => <TaskRecordRow key={row.turn_id} onOpen={() => openRow(row.turn_id)} actions={<>
+          {page.items.map(row => {
+            const preview = visibleTurnPreview(row.trigger_preview, bodyEnabled);
+            const trigger = preview?.text;
+            const reason = turnReason(row.last_event, row.state);
+            const reply = typeof preview?.reply_text === "string" && preview.reply_text && (row.state === "sent" || row.state === "partial") ? preview.reply_text : "";
+            const showReason = !reply && trigger && row.state !== "sent" && reason !== states[row.state] && reason !== trigger;
+            return <TaskRecordRow key={row.turn_id} onOpen={() => openRow(row.turn_id)} diagnostics={
+              <TaskRecordDiagnostics badges={<>
+                {row.last_event && <Badge size="compact" variant="outline">{layers[row.last_event.layer]}</Badge>}
+                <TurnBadge state={row.state} />
+              </>}>
+                {showReason && <TaskRecordDiagnosticLine label={row.state === "incomplete" || row.state === "defer" ? "进度" : "原因"}>{reason}</TaskRecordDiagnosticLine>}
+              </TaskRecordDiagnostics>
+            } actions={<>
               <Button variant="ghost" size="sm" className="px-2 text-xs"
                 aria-label={`查看回合详情：${row.turn_id.slice(0, 8)}`}
                 ref={node => {
@@ -447,7 +460,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
               <Button variant="ghost" size="sm" className="px-2 text-xs" icon={Copy}
                 onClick={() => void copyId(row.turn_id)}>{copyResult?.id === row.turn_id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
             </>}>
-              <TurnHeading state={row.state} event={row.last_event} trigger={visibleTurnPreview(row.trigger_preview, bodyEnabled)?.text} reply={visibleTurnPreview(row.trigger_preview, bodyEnabled)?.reply_text} />
+              <TaskRecordTitle>{trigger || reason}</TaskRecordTitle>
+              {reply && <TaskRecordContextLine label="回复">{reply}</TaskRecordContextLine>}
               <TaskRecordMeta>
                 <TurnScopes record={row} />
                 <TaskRecordFacts>
@@ -456,7 +470,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                   <TaskRecordId id={row.turn_id} />
                 </TaskRecordFacts>
               </TaskRecordMeta>
-          </TaskRecordRow>)}
+          </TaskRecordRow>;
+          })}
         </ul>
         <ConsolePagerBar embedded total={page.total} page={offset / pageSize + 1} pageSize={pageSize}
           busy={query.isFetching} onPageChange={next => setOffset((next - 1) * pageSize)} />

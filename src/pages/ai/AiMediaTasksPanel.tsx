@@ -1,6 +1,6 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordDiagnostics, TaskRecordDiagnosticLine, TaskRecordTitle, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import "@/styles/event-timeline.css";
 import "@/styles/status-pending.css";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -255,7 +255,7 @@ function FailureDiagnosis({ task, detail = false }: { task: MediaTaskRow; detail
   const errors = hasTaskErrorLog(task);
   return (
     <div className={detail ? "rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs [overflow-wrap:anywhere]" : "mt-1 text-xs [overflow-wrap:anywhere]"}>
-      <p className="text-destructive">{label}</p>
+      {detail && <p className="text-destructive">{label}</p>}
       {hint ? <p className="mt-0.5 text-muted-foreground">{hint}</p> : null}
       <Link to={mediaTaskLogPath(task, errors)} state={taskLogReturnState(location)}
         className="inline-flex min-h-[var(--console-compact-row-height)] max-w-full items-center gap-1 rounded-sm font-medium text-[var(--accent)] underline underline-offset-4">
@@ -731,8 +731,18 @@ export default function AiMediaTasksPanel() {
                   {tasks.map((task) => {
                     const meta = stateMeta(task.state);
                     const duration = formatDuration(task.duration_ms);
+                    const progress = latestProgress(task);
+                    const diagnosis = DIAGNOSIS_STATES.has(task.state) ? failureDiagnosis(task) : null;
                     return (
-                      <TaskRecordRow key={task.request_id} onOpen={() => setSelectedId(task.request_id)} actions={<>
+                      <TaskRecordRow key={task.request_id} onOpen={() => setSelectedId(task.request_id)} diagnostics={
+                        <TaskRecordDiagnostics badges={<>
+                          <Badge variant="secondary" size="compact">{capabilityLabel(task.capability)}</Badge>
+                          <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
+                        </>}>
+                          {diagnosis && <TaskRecordDiagnosticLine label="原因" warning>{diagnosis.label}</TaskRecordDiagnosticLine>}
+                          {progress && <TaskRecordDiagnosticLine label={progress.startsWith("最近阶段：") ? "最近阶段" : "进度"}>{progress.replace(/^最近阶段：/, "")}</TaskRecordDiagnosticLine>}
+                        </TaskRecordDiagnostics>
+                      } actions={<>
                           <Button
                             size="sm"
                             variant="ghost"
@@ -758,11 +768,7 @@ export default function AiMediaTasksPanel() {
                             {copiedId === task.request_id ? "已复制" : "复制 ID"}
                           </Button>
                         </>}>
-                          <TaskRecordHeading>
-                            <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{taskSummary(task)}</span>
-                            <Badge variant="secondary" size="compact">{capabilityLabel(task.capability)}</Badge>
-                            <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
-                          </TaskRecordHeading>
+                          <TaskRecordTitle>{taskSummary(task)}</TaskRecordTitle>
                           <TaskRecordMeta>
                             <TaskRecordScopes>
                               <TaskRecordScope kind="bot" id={task.bot_id} />
@@ -775,8 +781,7 @@ export default function AiMediaTasksPanel() {
                               <TaskRecordId id={task.request_id} />
                             </TaskRecordFacts>
                           </TaskRecordMeta>
-                          {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
-                          {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}
+                          {diagnosis && <FailureDiagnosis task={task} />}
                       </TaskRecordRow>
                     );
                   })}

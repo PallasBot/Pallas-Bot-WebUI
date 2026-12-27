@@ -243,6 +243,23 @@ const fixtures = {
 const fallback = { bots: [], items: [], tasks: [], rows: [], entries: [], groups: [], plugins: [], count: 0, total: 0, config: {}, fields: [], summary: {}, series: [], logs: [], enabled: false, initialized: true, accounts: [], requires_setup: false };
 const mime = { ".js": "application/javascript", ".css": "text/css", ".html": "text/html", ".json": "application/json", ".png": "image/png", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon" };
 
+async function assertTaskRecordColumns(list, width) {
+  const rows = await list.locator(".task-record-columns").evaluateAll(columns => columns.map(el => {
+    const [diagnosis, body] = [...el.children];
+    const a = diagnosis.getBoundingClientRect();
+    const b = body.getBoundingClientRect();
+    const container = el.closest(".ai-task-content");
+    const style = getComputedStyle(container);
+    const stacked = container.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) <= 560;
+    return { stacked, columnWidth: a.width, aligned: stacked
+      ? a.bottom <= b.top + 1 && Math.abs(a.left - b.left) <= 1
+      : a.right <= b.left && Math.abs(a.top - b.top) <= 1,
+      overflow: el.scrollWidth - el.clientWidth };
+  }));
+  assert.ok(rows.length && rows.every(row => row.aligned && row.overflow <= 1 &&
+    (row.stacked || row.columnWidth <= 120)), `task diagnosis layout ${width}px: ${JSON.stringify(rows)}`);
+}
+
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
   headless: true,
@@ -501,6 +518,9 @@ try {
           "chat turn search follows shared left/top layout");
         assert.ok(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "chat turn metrics fit");
         assert.ok(await turns.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "chat turn list fits");
+        await assertTaskRecordColumns(turns, width);
+        assert.ok((await turns.locator(".task-record-diagnostics").nth(1).textContent()).includes("原因：群友正在交谈"));
+        assert.ok((await turns.locator(".task-record-columns > :last-child").first().textContent()).includes("回复：实际聊天回复"));
         await turns.getByRole("button", { name: "查看回合详情：aaaaaaaa" }).click();
         const detail = page.getByRole("region", { name: "回合详情" });
         await detail.getByText("实际聊天回复", { exact: true }).waitFor();
@@ -530,6 +550,9 @@ try {
         assert.ok(await archiveList.locator('[data-task-scope="group"] svg.lucide-users').first().isVisible(), "repeater group icon");
         assert.ok(await archiveList.locator('[data-task-scope="user"]').first().isVisible(), "repeater user icon");
         assert.ok(await archiveList.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "repeater metadata fits");
+        await assertTaskRecordColumns(archiveList, width);
+        assert.ok((await archiveList.locator(".task-record-diagnostics").first().textContent()).includes("原因：无候选"));
+        assert.ok((await archiveList.locator(".task-record-columns > :last-child").nth(1).textContent()).includes("回复：已投递的复读正文"));
         assert.ok((await archiveList.textContent()).includes("原因：无候选"));
         assert.ok((await archiveList.textContent()).includes("回复：已投递的复读正文"));
         await page.getByRole("button", { name: /消息 ID -456/ }).click();
@@ -873,6 +896,12 @@ try {
         assert.ok(await masthead.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "update metadata fits viewport");
         await page.getByRole("button", { name: "查看 版本操作 说明" }).waitFor();
         assert.equal(await page.getByText("强制操作可能丢失本地改动", { exact: true }).count(), 0);
+        assert.ok(await page.locator(".bot-git-panel__history-head").evaluate(el => {
+          const head = el.getBoundingClientRect();
+          const [meta, tools] = [...el.children].map(child => child.getBoundingClientRect());
+          return el.scrollWidth <= el.clientWidth + 1 &&
+            (tools.top >= meta.bottom ? Math.abs(tools.left - head.left) <= 1 : tools.left - meta.right <= 10);
+        }), "history tools follow metadata or wrap to the left");
         await page.getByRole("button", { name: "显示强制操作" }).click();
         await page.getByText("强制操作可能丢失本地改动", { exact: true }).waitFor();
         await page.getByRole("button", { name: "隐藏强制操作" }).click();
@@ -965,6 +994,9 @@ try {
             assert.ok(await tag.locator("svg").isVisible() && (await tag.boundingBox()).height >= 24, `media ${scope} tag`);
           }
           assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "media metadata fits");
+          await assertTaskRecordColumns(list, width);
+          assert.ok((await list.locator(".task-record-diagnostics").first().textContent()).includes("画画"));
+          assert.ok((await list.locator(".task-record-diagnostics").first().textContent()).includes("原因："));
           // Hold a real refresh request and verify that existing rows remain stationary.
           if (width === 1280) {
             const y = (await list.boundingBox()).y;

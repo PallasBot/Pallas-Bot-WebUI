@@ -42,7 +42,7 @@
 }
 
 .bot-git-panel__history-head {
-  justify-content: space-between;
+  justify-content: flex-start;
   margin-bottom: 10px;
 }
 
@@ -53,8 +53,7 @@
 }
 
 .bot-git-panel__history-tools {
-  margin-inline-start: auto;
-  justify-content: flex-end;
+  justify-content: flex-start;
 }
 
 .bot-git-panel__timeline.event-timeline {

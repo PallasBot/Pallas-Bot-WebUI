@@ -29,6 +29,26 @@ export function TaskRecordContextLine({ label, children }: { label: "原因" | "
   </p>;
 }
 
+/** List-only status column; details retain their existing compact headings. */
+export function TaskRecordDiagnostics({ badges, children }: { badges: ReactNode; children?: ReactNode }) {
+  return <div className="task-record-diagnostics">
+    <div className="task-record-diagnostics__badges">{badges}</div>
+    {children}
+  </div>;
+}
+
+export function TaskRecordDiagnosticLine({ label, children, warning = false }: {
+  label: "原因" | "进度" | "最近阶段"; children: string; warning?: boolean;
+}) {
+  return <p className={"task-record-diagnostic-line" + (warning ? " text-destructive" : "")} title={children}>
+    <span className="font-medium">{label}：</span>{children}
+  </p>;
+}
+
+export function TaskRecordTitle({ children }: { children: ReactNode }) {
+  return <div className="min-w-0 line-clamp-2 font-semibold [overflow-wrap:anywhere]">{children}</div>;
+}
+
 export function TaskRecordSummary({ label, metrics }: { label: string; metrics: Array<[ReactNode, ReactNode]> }) {
   return <Card role="region" aria-label={label} className="task-record-summary">
     {metrics.map(([name, value], index) => <div className="min-w-0 px-4" key={index}>
@@ -82,11 +102,16 @@ export function TaskRecordId({ id, full = false, label }: { id: string | number;
     <Hash aria-hidden="true" /><span className="min-w-0 font-mono [overflow-wrap:anywhere]">{label ? label + " " : ""}{compact}</span>
   </span>;
 }
-export function TaskRecordRow({ children, actions, onOpen }: { children: ReactNode; actions: ReactNode; onOpen: () => void }) {
-  return <li className={"rounded-sm hover:bg-muted/50 " + taskListStyles.adaptiveRow}>
-    <div className={"cursor-pointer " + taskListStyles.rowSummary + " lg:basis-0"} onClick={event => {
+export function TaskRecordRow({ diagnostics, children, actions, onOpen }: { diagnostics: ReactNode; children: ReactNode; actions: ReactNode; onOpen: () => void }) {
+  return <li className={"task-record-row rounded-sm hover:bg-muted/50 " + taskListStyles.adaptiveRow}>
+    <div className={"task-record-row__summary cursor-pointer " + taskListStyles.rowSummary} onClick={event => {
       if (!(event.target as Element).closest("a,button,input,select,textarea,[role=button]")) onOpen();
-    }}>{children}</div>
+    }}>
+      <div className="task-record-columns">
+        {diagnostics}
+        <div className="min-w-0">{children}</div>
+      </div>
+    </div>
     <div className={"ml-auto " + taskListStyles.actions}>{actions}</div>
   </li>;
 }

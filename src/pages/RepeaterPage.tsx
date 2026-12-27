@@ -31,7 +31,7 @@ import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 import { taskListStyles } from "@/pages/ai/taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordContextLine, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordDiagnostics, TaskRecordDiagnosticLine, TaskRecordTitle, TaskRecordContextLine, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { Badge } from "@/components/ui/badge";
@@ -261,14 +261,23 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
       {rows.length ? <ul className={`${taskListStyles.list} ${taskListStyles.plainListBody}`} aria-label={archived ? "归档记录" : "最近复读记录"}>
         {rows.map(row => {
           const key = recentKey(row);
-          return <TaskRecordRow key={key} onOpen={() => openRow(row)} actions={<>
+          const heading = recordHeading(row, previewEnabled);
+          return <TaskRecordRow key={key} onOpen={() => openRow(row)} diagnostics={
+            <TaskRecordDiagnostics badges={<>
+              {heading.stage && <Badge variant="secondary" size="compact">{heading.stage}</Badge>}
+              <Badge variant={outcomeVariant(row.outcome)} size="compact">{outcomes[row.outcome] ?? "发送失败"}</Badge>
+            </>}>
+              {heading.reason && !heading.reply && <TaskRecordDiagnosticLine label={row.outcome === "pending" ? "进度" : "原因"}>{heading.reason}</TaskRecordDiagnosticLine>}
+            </TaskRecordDiagnostics>
+          } actions={<>
               <Button ref={node => { if (node) detailButtons.current.set(key, node); else detailButtons.current.delete(key); }}
                 variant="ghost" size="sm" className="px-2 text-xs"
                 aria-label={`查看详情：消息 ID ${row.message_id} · Bot ${row.bot_id} · 群 ${row.group_id}`}
                 onClick={() => openRow(row)}>详情</Button>
             {copyButton(row)}
             </>}>
-              <RecordHeading row={row} previewEnabled={previewEnabled} />
+              <TaskRecordTitle>{heading.title}</TaskRecordTitle>
+              {heading.reply && <TaskRecordContextLine label="回复">{heading.reply}</TaskRecordContextLine>}
               <RecordMetadata row={row} archived={archived} />
           </TaskRecordRow>;
         })}
