@@ -828,7 +828,7 @@ export default function RepeaterPage() {
             } />
             <div className="mt-4 flex flex-wrap gap-2">
               <Button asChild size="sm" variant="outline"><Link to="/plugins/repeater">插件与命令权限</Link></Button>
-              <Button asChild size="sm" variant="outline"><Link to="/ai/learning">语义风格与互通组</Link></Button>
+              <Button asChild size="sm" variant="outline"><Link to="/ai/learning">群画像与互通组</Link></Button>
             </div>
           </TabsContent>
         </div>

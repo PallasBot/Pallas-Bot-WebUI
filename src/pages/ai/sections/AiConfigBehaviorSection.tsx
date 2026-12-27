@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchLlmBehaviorPatterns,
@@ -29,12 +28,11 @@ function notifyErr(message: string) {
   pushConsoleToast(message || "操作失败", "err");
 }
 
-type Panel = "samples" | "patterns" | "repeater" | "persona" | "debug";
+type Panel = "samples" | "patterns" | "persona" | "debug";
 
 const PANEL_OPTIONS = [
   { value: "samples", label: "样本" },
   { value: "patterns", label: "模式" },
-  { value: "repeater", label: "复读" },
   { value: "persona", label: "牛格" },
   { value: "debug", label: "调试" },
 ];
@@ -144,18 +142,6 @@ export default function AiConfigBehaviorSection() {
               );
             })}
           </StateBlock>
-        ) : null}
-
-        {panel === "repeater" ? (
-          <section aria-label="语义风格" className="space-y-2 rounded-pallas-md border p-3">
-            <h3 className="text-sm font-medium">群表达已迁移</h3>
-            <p className="text-sm text-muted-foreground">
-              群画像与语义样例请在 AI 治理中维护
-            </p>
-            <Button asChild size="sm" variant="outline">
-              <Link to="/ai/learning">前往学习</Link>
-            </Button>
-          </section>
         ) : null}
 
         {panel === "persona" ? (

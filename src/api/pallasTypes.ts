@@ -2168,25 +2168,6 @@ export interface GroupExpressionAggregate {
   contamination_skipped_answers: number;
 }
 
-export interface SemanticExamplesSummary {
-  profile_ref: string;
-  scene: string;
-  sample_count: number;
-  direct_example_count: number;
-  direct_pair_count: number;
-  rewrite_seed_count: number;
-  intensity_counts?: Record<string, number>;
-  form_counts?: Record<string, number>;
-  updated_at?: string | null;
-}
-
-export type SemanticStyleStatusData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleStatusData"];
-export type SemanticStyleQualityData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleQualityData"];
-export type SemanticStyleExamplesData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleExamplesData"];
-export type SemanticStyleGroupsData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleLearningGroupsData"];
-export type SemanticStyleGroupLearningData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleGroupLearningData"];
-export type SemanticStyleExampleData = ConsoleOpenapiComponents["schemas"]["_SemanticStyleExampleData"];
-export type SemanticStyleExampleUpdateBody = ConsoleOpenapiComponents["schemas"]["_SemanticStyleExampleUpdateBody"];
 export type GroupStyleGovernanceData = ConsoleOpenapiComponents["schemas"]["_GroupStyleGovernanceData"];
 export type BasePromptPreviewData = ConsoleOpenapiComponents["schemas"]["_BasePromptPreviewData"];
 export type BasePromptOverrideData = Omit<BasePromptPreviewData, "mode" | "versions"> & {
@@ -2216,7 +2197,6 @@ export interface GroupReplyShapeHint {
 
 export interface GroupExpressionProfile {
   aggregate: GroupExpressionAggregate;
-  examples_summary: SemanticExamplesSummary;
   reply_shape: GroupReplyShapeHint;
   updated_at?: string;
 }

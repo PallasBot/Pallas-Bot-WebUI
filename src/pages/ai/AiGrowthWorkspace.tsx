@@ -43,11 +43,11 @@ export default function AiGrowthWorkspace({ kind }: { kind: "learning" | "memory
   const learning = kind === "learning";
   const people = kind === "people";
   const memory = kind === "memory";
-  const [learningView, setLearningView] = useState<LearningView>("results");
+  const [learningView, setLearningView] = useState<LearningView>("profile");
   useEffect(() => {
-    if (!learning) setLearningView("results");
+    if (!learning) setLearningView("profile");
   }, [learning]);
-  const showLearningScope = learningView !== "crossgroup" && learningView !== "sharing";
+  const showLearningScope = learningView !== "sharing";
   const memoryView = memoryViewFromSearch(location.search);
 
   const Icon = learning ? GraduationCap : people ? UsersRound : Brain;

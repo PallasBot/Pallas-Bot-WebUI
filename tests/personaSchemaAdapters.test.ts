@@ -8,10 +8,10 @@ describe("persona schema adapters", () => {
     for (const field of ["energy", "warmth", "mischief", "restraint", "source"]) {
       expect(source).toContain(`${field}:`);
     }
-    for (const field of ["aggregate", "examples_summary", "reply_shape"]) {
+    for (const field of ["aggregate", "reply_shape"]) {
       expect(source).toContain(`${field}:`);
     }
-    for (const field of ["sample_count", "direct_example_count", "bubble_count_p50"]) {
+    for (const field of ["sample_count", "bubble_count_p50"]) {
       expect(source).toContain(`${field}:`);
     }
     expect(source).toContain("message_length?: MessageLengthDistribution");

@@ -4,109 +4,6 @@
   gap: var(--hub-page-gap, 0.875rem);
 }
 
-.ai-learning-workspace__sample-tools {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 0.5rem;
-}
-
-.ai-learning-workspace__sample-tools > .ai-learning-workspace__sample-search {
-  grid-column: 1 / -1;
-}
-
-.ai-learning-workspace__sample-heading {
-  display: none;
-}
-
-@media (min-width: 760px) {
-  .ai-learning-workspace__sample-tools {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-  }
-
-  .ai-learning-workspace__sample-tools > .ai-learning-workspace__sample-search {
-    grid-column: auto;
-  }
-}
-
-.ai-learning-example-list {
-  container: expression-samples / inline-size;
-}
-
-.ai-learning-example-header {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: start;
-  column-gap: 0.5rem;
-}
-
-.ai-learning-example-header > .ai-growth-meta {
-  align-self: center;
-}
-
-@container expression-samples (min-width: 34rem) {
-  .ai-learning-workspace__sample-heading {
-    display: grid;
-  }
-
-  .ai-learning-workspace__sample-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
-  .ai-learning-workspace__sample-pair {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
-    column-gap: 1.5rem;
-  }
-}
-
-
-.ai-learning-workspace__sample-panel {
-  container-type: inline-size;
-}
-
-@container (max-width: 338px) {
-  .ai-learning-workspace__sample-tools {
-    gap: 0.375rem;
-  }
-
-  .ai-learning-sample-sources > [role="tab"] {
-    padding-inline: 0.375rem;
-    font-size: 0.75rem;
-  }
-
-  .ai-learning-workspace__sample-tools > [role="combobox"] {
-    gap: 0.25rem;
-    padding-inline: 0.5rem;
-    font-size: 0.75rem;
-  }
-}
-
-@container (max-width: 248px) {
-  .ai-learning-workspace__sample-tools {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .ai-learning-workspace__sample-tools > [role="combobox"] {
-    justify-self: start;
-  }
-}
-
-.ai-learning-example-kind {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.375rem 0.5rem;
-  color: var(--text-muted);
-}
-
-.ai-learning-example-kind__label,
 .ai-learning-jargon-status {
   display: inline-flex;
   align-items: center;
@@ -163,46 +60,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.ai-learning-workspace__status {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.375rem;
-  min-width: 0;
-}
-
-.ai-learning-workspace__status .ai-learning-workspace__quick-toggle {
-  justify-content: center;
-  gap: 0.375rem;
-  min-height: 32px;
-  padding-inline: 0.5rem;
-  font-size: 0.75rem;
-  white-space: nowrap;
-}
-
-.ai-learning-workspace__quick-state {
-  font-size: 0.6875rem;
-  font-weight: 400;
-  color: var(--text-muted);
-}
-
-.ai-learning-workspace__quick-toggle[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--text) 5%, var(--bg-card));
-  color: var(--growth-ink, var(--text));
-}
-
-.ai-learning-workspace__quick-toggle[aria-disabled="true"] {
-  opacity: 0.65;
-  cursor: default;
-}
-
-@media (max-width: 560px) {
-  .ai-learning-workspace__status {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    width: 100%;
-  }
-}
-
 @media (max-width: 560px) {
   .ui-surface-dialog.ai-learning-jargon-editor[role="dialog"] {
     top: auto;
@@ -245,15 +102,6 @@
   .ai-learning-jargon-editor__footer > button {
     min-height: 40px;
   }
-}
-
-.ai-learning-disclosure:hover {
-  background: color-mix(in srgb, var(--text) 3%, transparent);
-}
-
-.ai-learning-disclosure:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
 }
 
 .ai-reply-profile__overview { container: reply-profile-overview / inline-size; }
@@ -383,8 +231,8 @@
 .ai-profile-evidence__highlights dt { color: var(--muted-foreground); font-size: 0.75rem; }
 .ai-profile-evidence__highlights dd { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
-.ai-profile-evidence__groups, .ai-profile-evidence__distributions { display: grid; gap: 0.6rem 1.2rem; }
-.ai-profile-evidence__groups > section, .ai-profile-evidence__distribution {
+.ai-profile-evidence__groups { display: grid; gap: 0.6rem 1.2rem; }
+.ai-profile-evidence__groups > section {
   min-width: 0;
   padding-block: 0.55rem;
   border-top: 1px solid var(--pallas-border, var(--border));
@@ -403,18 +251,8 @@
 .ai-profile-evidence__rows dd { max-width: 15rem; text-align: end; font-variant-numeric: tabular-nums; }
 .ai-profile-evidence__rows dt, .ai-profile-evidence__rows dd { overflow-wrap: anywhere; }
 
-.ai-profile-evidence__distribution { display: grid; gap: 0.5rem; align-content: start; }
-.ai-profile-evidence__segments { display: flex; height: 0.4rem; gap: 2px; overflow: hidden; border-radius: 999px; }
-.ai-profile-evidence__segments > span { min-width: 0; background: var(--profile-color); }
-.ai-profile-evidence__legend { display: flex; flex-wrap: wrap; gap: 0.375rem 0.8rem; font-size: 0.75rem; }
-.ai-profile-evidence__legend > li { display: flex; align-items: center; gap: 0.3rem; min-width: 0; overflow-wrap: anywhere; }
-.ai-profile-evidence [data-series="0"] { --profile-color: var(--profile-series-1); }
-.ai-profile-evidence [data-series="1"] { --profile-color: var(--profile-series-2); }
-.ai-profile-evidence [data-series="2"] { --profile-color: var(--profile-series-3); }
-.ai-profile-evidence [data-series="3"] { --profile-color: var(--profile-series-4); }
-
 @container ai-profile-evidence (min-width: 35rem) {
-  .ai-profile-evidence__groups, .ai-profile-evidence__distributions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ai-profile-evidence__groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* One local navigation rail; leave the hidden tab triggers mounted so the
@@ -439,12 +277,6 @@
 @container learning-nav (max-width: 40rem) {
   .ai-learning-workspace__nav .ai-learning-workspace__tab-list { display: none; }
   .ai-learning-workspace__nav-select { display: block; }
-}
-
-.ai-reply-profile__charts .ai-profile-evidence__distribution {
-  border: 1px solid var(--pallas-border, var(--border));
-  border-radius: var(--pallas-radius-md, 0.5rem);
-  padding: .75rem;
 }
 
 @container reply-profile-overview (min-width: 40rem) {

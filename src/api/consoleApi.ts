@@ -129,7 +129,6 @@ import type {
   PersonaAffectTriggerRow,
   PersonaAxisSnapshot,
   PersonaObserveData,
-  SemanticStyleExamplesData,
   JargonCreateBody,
   JargonEntry,
   JargonListData,
@@ -139,9 +138,6 @@ import type {
   SharingGroupListData,
   SharingGroupResolveData,
   SharingGroupUpdateBody,
-  SemanticStyleExampleData,
-  SemanticStyleExampleUpdateBody,
-  SemanticStyleGroupsData,
   MessageStatsData,
   CommunityStatsData,
   CommunityConnectivityCheckData,
@@ -2269,76 +2265,17 @@ export async function fetchLlmPersonaExport(params: {
 }
 
 export async function fetchLlmPersonaGroupStyle(params: {
-  botId?: number;
   groupId: number;
 }): Promise<GroupExpressionProfile> {
   const { data } = await http.get<ApiOk<GroupExpressionProfile>>(
     "/common-config/llm/persona/group-style",
     {
     params: {
-      bot_id: params.botId,
       group_id: params.groupId,
-      scene: "group_chat",
     },
     },
   );
   return data.data;
-}
-
-export async function fetchLlmPersonaSemanticStyleExamples(params: {
-  botId: number;
-  groupId: number;
-  scene?: string;
-  limit?: number;
-}): Promise<SemanticStyleExamplesData> {
-  return consoleOpenapiGet<
-    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-examples"]["get"]
-  >("/common-config/llm/persona/semantic-style-examples", {
-    params: {
-      bot_id: params.botId,
-      group_id: params.groupId,
-      scene: params.scene ?? "group_chat",
-      limit: params.limit ?? 20,
-    },
-  });
-}
-
-export async function fetchLlmPersonaSemanticStyleGroups(params: {
-  query?: string;
-  limit?: number;
-} = {}): Promise<SemanticStyleGroupsData> {
-  return consoleOpenapiGet<
-    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-groups"]["get"]
-  >("/common-config/llm/persona/semantic-style-groups", {
-    params: {
-      ...(params.query?.trim() ? { query: params.query.trim() } : {}),
-      limit: params.limit ?? 100,
-    },
-  });
-}
-
-export async function putLlmPersonaSemanticStyleExample(
-  exampleId: string,
-  body: SemanticStyleExampleUpdateBody,
-): Promise<SemanticStyleExampleData> {
-  return consoleOpenapiPut<
-    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-examples/{example_id}"]["put"]
-  >(`/common-config/llm/persona/semantic-style-examples/${encodeURIComponent(exampleId)}`, body) as Promise<SemanticStyleExampleData>;
-}
-
-export async function deleteLlmPersonaSemanticStyleExample(
-  exampleId: string,
-  params: { botId: number; groupId: number; scene?: string },
-): Promise<{ deleted: boolean; example_id: string }> {
-  return consoleOpenapiDelete<
-    ConsoleOpenapiPaths["/pallas/api/common-config/llm/persona/semantic-style-examples/{example_id}"]["delete"]
-  >(`/common-config/llm/persona/semantic-style-examples/${encodeURIComponent(exampleId)}`, {
-    params: {
-      bot_id: params.botId,
-      group_id: params.groupId,
-      scene: params.scene ?? "group_chat",
-    },
-  }) as Promise<{ deleted: boolean; example_id: string }>;
 }
 
 export async function fetchConversationKernelRelationshipNotes(params: {

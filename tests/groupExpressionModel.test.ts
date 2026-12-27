@@ -1,12 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   groupExpressionView,
-  scopedSemanticStyleQuality,
-  semanticStyleQualityView,
 } from "@/utils/groupExpressionModel";
 
 describe("groupExpressionView", () => {
-  it("格式化 aggregate、reply shape 与 examples summary", () => {
+  it("格式化 aggregate 与 reply shape", () => {
     const view = groupExpressionView({
       aggregate: {
         sample_count: 12,
@@ -31,16 +29,6 @@ describe("groupExpressionView", () => {
         segment_char_length_p90: 24,
         rhythm_distribution: { single: 7, burst: 3 },
       },
-      examples_summary: {
-        profile_ref: "group:1",
-        scene: "banter",
-        sample_count: 10,
-        direct_example_count: 4,
-        direct_pair_count: 3,
-        rewrite_seed_count: 2,
-        intensity_counts: { light: 6, strong: 4 },
-        form_counts: { text: 8, image: 2 },
-      },
       updated_at: "2026-01-01T08:00:00Z",
     });
 
@@ -53,9 +41,6 @@ describe("groupExpressionView", () => {
     expect(view.replyShape).toContainEqual(["每段字数", "约 9 字，偶尔到 24"]);
     expect(view.qualityGroup).toContainEqual(["复读率", "12.5%"]);
     expect(view.qualityGroup).toContainEqual(["疑似污染已排除", "消息 2 · 回复 1"]);
-    expect(view.exampleScene).toBe("banter");
-    expect(view.exampleGroup).toContainEqual(["语义样本", "10 组"]);
-    expect(view.exampleGroup).toContainEqual(["直给样例", "4 · 其中配对 3"]);
     // 节奏分布归一化为占比条目；未知 key 保留原文
     expect(view.rhythm).toEqual([
       { label: "单条", ratio: 0.7, value: "70%" },
@@ -89,19 +74,10 @@ describe("groupExpressionView", () => {
         segment_char_length_p50: 6,
         segment_char_length_p90: 6,
       },
-      examples_summary: {
-        profile_ref: "group:1",
-        scene: "banter",
-        sample_count: 0,
-        direct_example_count: 0,
-        direct_pair_count: 0,
-        rewrite_seed_count: 0,
-      },
     });
 
     expect(view.lowSample).toBe(true);
     expect(view.summary.length).toBe("尚未形成稳定长度偏好");
-    expect(view.summary.sample).toBe("暂未整理出足够的语义样本");
     expect(view.rhythm).toEqual([]);
     expect(view.qualityGroup).toContainEqual(["疑似污染已排除", "无"]);
   });
@@ -124,49 +100,5 @@ describe("groupExpressionView", () => {
     expect(view.sampleGroup).toContainEqual(["消息 / 回答", "20 / 4"]);
     expect(view.replyShape).toContainEqual(["平均 / P50 消息长度", "18 / 12"]);
     expect(view.qualityGroup).toContainEqual(["复读率", "10.0%"]);
-  });
-});
-
-describe("semanticStyleQualityView", () => {
-  it("格式化真实 nested status 而不字符串化对象", () => {
-    const rows = semanticStyleQualityView({
-      status: {
-        enabled: true,
-        overrides: { aggressive: true, nonsense: false, direct: true, image: false },
-        example_count: 12,
-        profile_count: 3,
-        backfill_cursor: {
-          before_created_at: 0,
-          before_message_id: 0,
-          day_started_at: 0,
-          enqueued_today: 0,
-        },
-      },
-      label_version: 2,
-      positive_bot_style_count: 5,
-    });
-
-    expect(rows).toContainEqual(["状态", "已启用"]);
-    expect(rows).toContainEqual(["样例 / 画像", "12 / 3"]);
-    expect(rows.flat().join(" ")).not.toContain("[object Object]");
-  });
-
-  it("切换 Bot 或群后不显示上一范围的质量结果", () => {
-    const quality = {
-      status: {
-        enabled: true,
-        overrides: { aggressive: false, nonsense: false, direct: true, image: false },
-        example_count: 12,
-        profile_count: 3,
-        backfill_cursor: {},
-      },
-      label_version: 2,
-      positive_bot_style_count: 5,
-    };
-    const stored = { scopeKey: "100:42", data: quality };
-
-    expect(scopedSemanticStyleQuality(stored, 100, 42)).toEqual(quality);
-    expect(scopedSemanticStyleQuality(stored, 100, 43)).toBeNull();
-    expect(scopedSemanticStyleQuality(stored, 101, 42)).toBeNull();
   });
 });

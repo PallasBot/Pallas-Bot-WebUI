@@ -8,8 +8,6 @@ import type {
   KnowledgeSourceDetail,
   KnowledgeSourceRetrieveData,
   LlmToolIntentPreview,
-  SemanticStyleQualityData,
-  SemanticStyleStatusData,
   GroupStyleGovernanceData,
   BasePromptOverrideData,
   BasePromptPreviewData,
@@ -1778,52 +1776,6 @@ export async function postBasePromptClear(): Promise<{ cleared: boolean }> {
 export async function postBasePromptEnabled(enabled: boolean): Promise<BasePromptOverrideData> {
   const { data: response } = await http.post("/common-config/llm/persona/base-prompt/enabled", { enabled });
   return envelopeData(response) || response;
-}
-
-export async function fetchLlmRepeaterSemanticStyle(params?: {
-  botId?: number;
-  groupId?: number;
-  scene?: string;
-}): Promise<SemanticStyleStatusData> {
-  const { data: body } = await http.get("/llm/repeater-semantic-style", {
-    params:
-      params?.botId && params.groupId
-        ? { bot_id: params.botId, group_id: params.groupId, scene: params.scene || "group_chat" }
-        : undefined,
-  });
-  return envelopeData(body) || {};
-}
-
-export type SemanticStyleManageBase = {
-  botId?: number;
-  groupId?: number;
-  scene?: string;
-  directEnabled?: boolean;
-  collectionEnabled?: boolean;
-  injectionEnabled?: boolean;
-  continueLearning?: boolean;
-};
-
-export function postLlmRepeaterSemanticStyleManage(
-  body: SemanticStyleManageBase & { action: "quality" },
-): Promise<SemanticStyleQualityData>;
-export function postLlmRepeaterSemanticStyleManage(
-  body: SemanticStyleManageBase & { action: "status" | "direct_enabled" | "clear" | "rebuild" | "recover" | "disable" | "enable" | "set_governance" | "rollback_v2" },
-): Promise<SemanticStyleStatusData>;
-export async function postLlmRepeaterSemanticStyleManage(body: SemanticStyleManageBase & {
-  action: "status" | "direct_enabled" | "clear" | "rebuild" | "quality" | "recover" | "disable" | "enable" | "set_governance" | "rollback_v2";
-}): Promise<SemanticStyleStatusData | SemanticStyleQualityData> {
-  const { data: res } = await http.post("/llm/repeater-semantic-style/manage", {
-    action: body.action,
-    ...(body.directEnabled !== undefined ? { direct_enabled: body.directEnabled } : {}),
-    ...(body.botId && body.groupId
-      ? { bot_id: body.botId, group_id: body.groupId, scene: body.scene || "group_chat" }
-      : {}),
-    ...(body.collectionEnabled !== undefined ? { collection_enabled: body.collectionEnabled } : {}),
-    ...(body.injectionEnabled !== undefined ? { injection_enabled: body.injectionEnabled } : {}),
-    ...(body.continueLearning !== undefined ? { continue_learning: body.continueLearning } : {}),
-  });
-  return envelopeData(res) || res;
 }
 
 export async function fetchLlmStickerLabelOverview(): Promise<LlmStickerLabelOverviewData> {

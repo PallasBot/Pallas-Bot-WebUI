@@ -9,15 +9,6 @@ describe("牛格 UI 清理", () => {
     expect(source).not.toContain("length_pref");
   });
 
-  it("群表达成为语义风格唯一管理入口", () => {
-    const behavior = readFileSync(
-      resolve(process.cwd(), "src/pages/ai/sections/AiConfigBehaviorSection.tsx"),
-      "utf8",
-    );
-    expect(behavior).not.toContain("postLlmRepeaterSemanticStyleManage");
-    expect(behavior).toContain("群表达");
-  });
-
   it("群表达只展示最终契约字段且不输出原始 JSON", () => {
     const persona = readFileSync(
       resolve(process.cwd(), "src/pages/ai/governance/GovernanceStyleTab.tsx"),
@@ -30,8 +21,5 @@ describe("牛格 UI 清理", () => {
     expect(persona).not.toContain("semantic_counts");
     expect(persona).not.toContain("String(data.status");
     expect(persona).not.toContain("JSON.stringify(data");
-    const formatter = readFileSync(resolve(process.cwd(), "src/utils/groupExpressionModel.ts"), "utf8");
-    expect(formatter).toContain("label_version");
-    expect(formatter).toContain("positive_bot_style_count");
   });
 });

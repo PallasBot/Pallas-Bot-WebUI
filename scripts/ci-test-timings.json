@@ -117,7 +117,6 @@
     "src/pages/ai/StickerLabelGallery.test.tsx": 1257,
     "src/pages/ai/TaskBodySettings.test.tsx": 362,
     "src/pages/ai/governance/AiGovernancePage.test.tsx": 3131,
-    "src/pages/ai/governance/ExpressionSampleList.pagination.test.tsx": 657,
     "src/pages/ai/governance/GovernanceMemoryTab.test.tsx": 9760,
     "src/pages/ai/governance/GovernancePeopleTab.test.tsx": 1884,
     "src/pages/ai/governance/GovernanceStyleTab.test.tsx": 10895,

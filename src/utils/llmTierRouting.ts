@@ -30,7 +30,6 @@ export const AUX_TASKS = [
   "memory_session_summary",
   "memory_tool_summary",
   "llm.relationship.affinity",
-  "repeater.semantic_style",
 ] as const;
 
 export const LOW_TIER_TASKS = ["affect_refine", ...AUX_TASKS] as const;
@@ -119,11 +118,6 @@ export const TASK_ROUTE_META: Record<
   "llm.relationship.affinity": {
     title: "好感度判定",
     description: "规则词表拿不准时交给模型判断好感倾向",
-    kind: "low",
-  },
-  "repeater.semantic_style": {
-    title: "语义风格标注",
-    description: "后台标注接话语料风格；同时供看图标注使用，需要 image 能力时请选带图模型",
     kind: "low",
   },
 };

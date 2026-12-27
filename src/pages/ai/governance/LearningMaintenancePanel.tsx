@@ -79,7 +79,6 @@ export default function ExportCard({
             <PromptSection title="预设层" body={String(sections?.preset_layers || "")} />
             <PromptSection title="Bot 行为" body={String(sections?.bot_behavior || "")} />
             <PromptSection title="群风格" body={String(sections?.group_style || "")} />
-            <PromptSection title="群表达" body={String(sections?.group_expression || "")} />
           </div>
           {meta ? (
             <div className="space-y-1 rounded-pallas-md border p-3 text-sm">

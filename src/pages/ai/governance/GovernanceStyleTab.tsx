@@ -1,23 +1,15 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileDown, Gauge, Globe2, Link2, MessageSquare, MessagesSquare, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
+import { FileDown, Gauge, Link2, MessagesSquare, SlidersHorizontal, Trash2, Wrench } from "lucide-react";
 import {
   fetchGroupStyleGovernance,
-  fetchLlmRepeaterSemanticStyle,
   postGroupStyleGovernanceManage,
-  postLlmRepeaterSemanticStyleManage,
 } from "@/api/console";
 import {
   fetchLlmPersonaExport,
   fetchLlmPersonaGroupStyle,
-  fetchLlmPersonaSemanticStyleExamples,
 } from "@/api/fullConsole";
 import { axiosErrorDetail } from "@/api/http";
-import type {
-  SemanticStyleQualityData,
-  SemanticStyleStatusData,
-} from "@/api/pallasTypes";
 import { useAiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import AiScopeHint from "@/components/ai/AiScopeHint";
 import CollapseToggle from "@/components/CollapseToggle";
@@ -37,17 +29,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import {
-  groupExpressionView,
-  scopedSemanticStyleQuality,
-  semanticStyleScopeKey,
-  type ScopedSemanticStyleQuality,
-} from "@/utils/groupExpressionModel";
-import GroupExpressionLearningCard from "./GroupExpressionLearningCard";
-import SemanticStyleExamplesView from "./LearningSamplesPanel";
+import { groupExpressionView } from "@/utils/groupExpressionModel";
 import GroupExpressionViewCard from "./LearningReplyProfile";
 import ExportCard from "./LearningMaintenancePanel";
-import { GroupStyleControls, SemanticStyleControls, type GroupStyleAction, type SemanticStyleAction } from "./LearningSettingsControls";
+import { GroupStyleControls, type GroupStyleAction } from "./LearningSettingsControls";
 import { asRecord, Kv } from "./LearningPanelValues";
 import JargonReviewPanel from "./JargonReviewPanel";
 import SharingGroupsPanel from "./SharingGroupsPanel";
@@ -62,57 +47,14 @@ function useDebouncedValue<T>(value: T, delayMs = 400): T {
   return debounced;
 }
 
-type ClearKind = "群风格" | "语义风格";
 const LEARNING_ITEMS = [
-    { value: "results", label: "表达样本", icon: MessageSquare },
-    { value: "jargon", label: "群黑话", icon: MessagesSquare },
     { value: "profile", label: "回复习惯", icon: Gauge },
+    { value: "jargon", label: "群黑话", icon: MessagesSquare },
     { value: "settings", label: "学习设置", icon: SlidersHorizontal },
-
-    { value: "crossgroup", label: "跨群浏览", icon: Globe2 },
     { value: "sharing", label: "互通组", icon: Link2 },
     { value: "maintenance", label: "维护", icon: Wrench },
 ] as const;
 export type LearningView = (typeof LEARNING_ITEMS)[number]["value"];
-
-function LearningQuickToggle({ label, enabled, disabled, pending, onToggle }: {
-  label: string;
-  enabled: boolean | undefined;
-  disabled: boolean;
-  pending: boolean;
-  onToggle: () => void;
-}) {
-  const state = pending ? "保存中…" : enabled === true ? "开启" : enabled === false ? "关闭" : "未确认";
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      className="ai-learning-workspace__quick-toggle"
-      aria-label={label}
-      aria-pressed={enabled}
-      aria-disabled={disabled}
-      aria-busy={pending}
-      onClick={() => { if (!disabled) onToggle(); }}
-    >
-      <span className="ai-growth-status-dot" data-tone={enabled ? "positive" : undefined} aria-hidden />
-      <span>{label}</span>
-      <span className="ai-learning-workspace__quick-state" aria-hidden>{state}</span>
-    </Button>
-  );
-}
-
-
-const SEMANTIC_ACTION_TOASTS: Record<SemanticStyleAction, string> = {
-  direct_enabled: "直给倾向已更新",
-  rebuild: "语义风格已重建",
-  quality: "质量评价已完成",
-  disable: "语义风格已全部停用",
-  enable: "语义风格已全部启用",
-  set_governance: "学习开关已更新",
-  clear: "语义风格已清空",
-  rollback_v2: "已回滚至 v2 读管线",
-};
 
 const GROUP_ACTION_TOASTS: Record<GroupStyleAction, string> = {
   collection: "采集开关已更新",
@@ -121,19 +63,11 @@ const GROUP_ACTION_TOASTS: Record<GroupStyleAction, string> = {
   clear: "群风格已清空",
 };
 
-function isSemanticStyleQuality(
-  data: SemanticStyleStatusData | SemanticStyleQualityData,
-): data is SemanticStyleQualityData {
-  return "status" in data && "label_version" in data;
-}
-
-/** 学习工作区：表达样本、群画像与学习设置。 */
 export default function GovernanceStyleTab({ view, setView }: { view: LearningView; setView: (view: LearningView) => void }) {
   const qc = useQueryClient();
   const { scope } = useAiGovernanceScope();
   const [plainText, setPlainText] = useState("");
-  const [semanticQuality, setSemanticQuality] = useState<ScopedSemanticStyleQuality | null>(null);
-  const [clearTarget, setClearTarget] = useState<{ kind: ClearKind; scopeKey: string } | null>(null);
+  const [clearTarget, setClearTarget] = useState<string | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const debouncedPlainText = useDebouncedValue(plainText);
 
@@ -141,9 +75,8 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
   const group = scope?.groupId ?? null;
   const botReady = scope != null;
   const groupReady = scope != null && scope.groupId != null;
-  const scopeLabel = groupReady ? `Bot ${bot} · 群 ${group}` : `Bot ${bot}`;
-  const scopeKey = semanticStyleScopeKey(bot, group);
-  const activeClear = groupReady && clearTarget?.scopeKey === scopeKey ? clearTarget.kind : null;
+  const scopeKey = `${bot}:${group}`;
+  const activeClear = groupReady && clearTarget === scopeKey;
   const maintenance = view === "maintenance";
 
   useEffect(() => {
@@ -151,19 +84,9 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
   }, [scopeKey]);
 
   const styleQ = useQuery({
-    queryKey: ["llm-persona-group-style", bot, group, "group_chat"],
+    queryKey: ["llm-persona-group-style", group],
     enabled: groupReady && view === "profile",
-    queryFn: () => fetchLlmPersonaGroupStyle({ botId: bot, groupId: group as number }),
-  });
-  const semanticExamplesQ = useQuery({
-    queryKey: ["llm-persona-semantic-style-examples", bot, group, "group_chat"],
-    enabled: groupReady && view === "results",
-    queryFn: () => fetchLlmPersonaSemanticStyleExamples({ botId: bot, groupId: group as number, scene: "group_chat", limit: 20 }),
-  });
-  const semanticQ = useQuery({
-    queryKey: ["llm-repeater-semantic-style", bot, group],
-    enabled: groupReady && (view === "results" || view === "settings"),
-    queryFn: () => fetchLlmRepeaterSemanticStyle({ botId: bot, groupId: group as number, scene: "group_chat" }),
+    queryFn: () => fetchLlmPersonaGroupStyle({ groupId: group as number }),
   });
   const groupGovernanceQ = useQuery({
     queryKey: ["llm-group-style-governance", bot, group],
@@ -181,62 +104,6 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
       }),
   });
 
-  const semanticMut = useMutation<
-    SemanticStyleStatusData | SemanticStyleQualityData,
-    Error,
-    {
-      action: SemanticStyleAction;
-      continueLearning?: boolean;
-      directEnabled?: boolean;
-      collectionEnabled?: boolean;
-      injectionEnabled?: boolean;
-      scope?: { botId: number; groupId: number };
-      quickField?: "collection" | "injection";
-    }
-  >({
-    mutationFn: ({ action, continueLearning, directEnabled, collectionEnabled, injectionEnabled, scope: targetScope }) => {
-      if (!targetScope && !groupReady) throw new Error("需要 Bot 与群号");
-      const base = {
-        botId: targetScope?.botId ?? bot,
-        groupId: targetScope?.groupId ?? (group as number),
-        scene: "group_chat",
-      };
-      if (action === "quality") {
-        return postLlmRepeaterSemanticStyleManage({ ...base, action });
-      }
-      if (action === "set_governance") {
-        const current = qc.getQueryData<SemanticStyleStatusData>(["llm-repeater-semantic-style", base.botId, base.groupId]);
-        const nextCollection = collectionEnabled ?? current?.collection_enabled;
-        const nextInjection = injectionEnabled ?? current?.injection_enabled;
-        if (typeof nextCollection !== "boolean" || typeof nextInjection !== "boolean") {
-          throw new Error("暂时无法确认本群的学习状态，请刷新后重试");
-        }
-        return postLlmRepeaterSemanticStyleManage({
-          action, ...base, collectionEnabled: nextCollection, injectionEnabled: nextInjection,
-        });
-      }
-      return postLlmRepeaterSemanticStyleManage({
-        action,
-        ...base,
-        ...(action === "direct_enabled" ? { directEnabled } : {}),
-        ...(action === "clear" ? { continueLearning } : {}),
-      });
-    },
-    onSuccess: async (data, variables) => {
-      if (variables.action === "quality" && isSemanticStyleQuality(data)) {
-        setSemanticQuality({ scopeKey: semanticStyleScopeKey(variables.scope?.botId ?? bot, variables.scope?.groupId ?? group), data });
-      }
-      pushConsoleToast(SEMANTIC_ACTION_TOASTS[variables.action] ?? "群表达已更新", "ok");
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["llm-repeater-semantic-style"] }),
-        ...(variables.action === "clear" || variables.action === "rebuild" ? [
-          qc.invalidateQueries({ queryKey: ["llm-persona-semantic-style-examples"] }),
-          qc.invalidateQueries({ queryKey: ["llm-persona-group-style"] }),
-        ] : []),
-      ]);
-    },
-    onError: (error) => pushConsoleToast(axiosErrorDetail(error), "err"),
-  });
   const groupGovernanceMut = useMutation({
     mutationFn: ({ action, value, target }: { action: GroupStyleAction; value?: boolean; target: { botId: number; groupId: number } }) => {
       return postGroupStyleGovernanceManage({
@@ -259,39 +126,13 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
   });
   /** 确认框内二选一：清空后继续学习，或清空并暂停学习。 */
   const runClear = (continueLearning: boolean) => {
-    if (activeClear == null) return;
-    if (activeClear === "群风格") groupGovernanceMut.mutate({ action: "clear", value: continueLearning, target: { botId: bot, groupId: group as number } });
-    else semanticMut.mutate({ action: "clear", continueLearning, scope: { botId: bot, groupId: group as number } });
+    if (!activeClear) return;
+    groupGovernanceMut.mutate({ action: "clear", value: continueLearning, target: { botId: bot, groupId: group as number } });
     setClearTarget(null);
   };
 
   const profile = styleQ.data;
-  const completeProfile = profile?.aggregate && profile.reply_shape && profile.examples_summary ? profile : null;
-
-  const collectionEnabled = semanticQ.data?.collection_enabled;
-  const injectionEnabled = semanticQ.data?.injection_enabled;
-  const quickToggleDisabled = semanticMut.isPending || semanticQ.isError
-    || typeof collectionEnabled !== "boolean" || typeof injectionEnabled !== "boolean";
-  const quickPending = semanticMut.isPending && semanticMut.variables?.scope?.botId === bot
-    && semanticMut.variables.scope.groupId === group ? semanticMut.variables.quickField : undefined;
-  const runQuickToggle = (quickField: "collection" | "injection") => {
-    if (quickToggleDisabled || group == null) return;
-    semanticMut.mutate({
-      action: "set_governance",
-      scope: { botId: bot, groupId: group },
-      quickField,
-      ...(quickField === "collection" ? { collectionEnabled: !collectionEnabled } : { injectionEnabled: !injectionEnabled }),
-    });
-  };
-
-  const sampleActions = (
-    <div className="ai-learning-workspace__status" role="group" aria-label="本群语义学习开关">
-      <LearningQuickToggle label="学习新样本" enabled={collectionEnabled} disabled={quickToggleDisabled}
-        pending={quickPending === "collection"} onToggle={() => runQuickToggle("collection")} />
-      <LearningQuickToggle label="回复时参考" enabled={injectionEnabled} disabled={quickToggleDisabled}
-        pending={quickPending === "injection"} onToggle={() => runQuickToggle("injection")} />
-    </div>
-  );
+  const completeProfile = profile?.aggregate && profile.reply_shape ? profile : null;
 
   return (
     <div className="ai-learning-workspace page-viewport-chain">
@@ -320,33 +161,6 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           </div>
         </div>
         <div className="page-viewport__body">
-        <TabsContent value="results" className="mt-3">
-          <Card className="shadow-none">
-            <CardHeader className="p-3 sm:p-4">
-              <div className="flex flex-wrap items-start justify-between gap-2">
-                <div className="min-w-0 space-y-1">
-                  <CardTitle withIcon><PanelTitleIcon icon={MessageSquare} />表达样本</CardTitle>
-                  <CardDescription className="text-xs">
-                    接话样本供 AI 回复时参考。
-                    {groupReady && "收录不代表已引用；搜索仅覆盖已载入的样本（最多 20 组）。"}
-                  </CardDescription>
-                </div>
-                {groupReady && sampleActions}
-              </div>
-            </CardHeader>
-            <CardContent className="p-3 pt-0 sm:p-4 sm:pt-0">
-              {!groupReady ? <AiScopeHint>请在页头选择 Bot 和群号，以查看本群学到的表达</AiScopeHint> : (
-                <SemanticStyleExamplesView
-                  key={scopeKey}
-                  scope={{ botId: bot, groupId: group as number, scene: "group_chat" }}
-                  data={semanticExamplesQ.data}
-                  loading={semanticExamplesQ.isLoading}
-                  error={semanticExamplesQ.error}
-                />
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
         <TabsContent value="profile" className="mt-3">
           <Card className="shadow-none">
             <CardHeader>
@@ -362,10 +176,10 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                     <Kv label="采集样本">{groupGovernanceQ.data?.collection_enabled === true ? "开启" : groupGovernanceQ.data?.collection_enabled === false ? "关闭" : "未确认"}</Kv>
                     <Kv label="回复时使用画像">{groupGovernanceQ.data?.injection_enabled === true ? "开启" : groupGovernanceQ.data?.injection_enabled === false ? "关闭" : "未确认"}</Kv>
                   </div>
-                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无完整画像，可先查看「表达样本」">
+                  <StateBlock loading={styleQ.isLoading} error={styleQ.error} empty={!completeProfile} emptyText="暂无群风格画像">
                     {completeProfile ? <GroupExpressionViewCard data={groupExpressionView(completeProfile)}
                       length={{ median: completeProfile.reply_shape.segment_char_length_p50, long: completeProfile.reply_shape.segment_char_length_p90 }}
-                      onOpenSamples={() => setView("results")} /> : null}
+                      /> : null}
                   </StateBlock>
                 </div>
               )}
@@ -374,7 +188,6 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
         </TabsContent>
         <TabsContent value="settings" className="space-y-4 pt-2">
           {!groupReady ? <AiScopeHint>请先选择群号，再调整本群的学习设置</AiScopeHint> : (
-            <div className="grid gap-4 xl:grid-cols-2">
               <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="群风格画像">
                 <div><h3 className="flex items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={Gauge} />群风格画像</h3><p className="text-xs text-muted-foreground">设置本群回复习惯的采集与使用</p></div>
                 <StateBlock loading={groupGovernanceQ.isLoading} error={groupGovernanceQ.error}>
@@ -384,31 +197,14 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
                     onAction={(action, value) => {
                       if (action !== "clear") groupGovernanceMut.mutate({ action, value, target: { botId: bot, groupId: group as number } });
                     }}
-                    onClear={() => setClearTarget({ kind: "群风格", scopeKey })}
+                    onClear={() => setClearTarget(scopeKey)}
                   />
                 </StateBlock>
               </section>
-              <section className="min-w-0 space-y-3 rounded-pallas-md border p-3" aria-label="语义风格">
-                <div><h3 className="flex items-center gap-1.5 text-sm font-medium"><PanelTitleIcon icon={MessagesSquare} />语义风格</h3><p className="text-xs text-muted-foreground">设置接话样本的学习与使用 · <Link className="underline" to="/repeater?tab=config">复读配置</Link></p></div>
-                <StateBlock loading={semanticQ.isLoading} error={semanticQ.error}>
-                  <SemanticStyleControls
-                    data={semanticQ.data}
-                    qualityData={scopedSemanticStyleQuality(semanticQuality, bot, group)}
-                    busy={semanticMut.isPending}
-                    onAction={(request) => semanticMut.mutate({ ...request, scope: { botId: bot, groupId: group as number } })}
-                    onClear={() => setClearTarget({ kind: "语义风格", scopeKey })}
-                    onCloseQuality={() => setSemanticQuality(null)}
-                  />
-                </StateBlock>
-              </section>
-            </div>
           )}
         </TabsContent>
         <TabsContent value="jargon" className="mt-3">
           <JargonReviewPanel />
-        </TabsContent>
-        <TabsContent value="crossgroup" className="mt-3">
-          <GroupExpressionLearningCard />
         </TabsContent>
         <TabsContent value="sharing" className="mt-3">
           <SharingGroupsPanel />
@@ -448,16 +244,16 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
       </Tabs>
 
       <AlertDialog
-        open={activeClear != null}
+        open={activeClear}
         onOpenChange={(next) => {
           if (!next) setClearTarget(null);
         }}
       >
         <AlertDialogContent className="bg-card">
           <AlertDialogHeader>
-            <AlertDialogTitle>清空{activeClear ?? ""}</AlertDialogTitle>
+            <AlertDialogTitle>清空群风格画像</AlertDialogTitle>
             <AlertDialogDescription>
-              将删除 {scopeLabel} 范围内已整理的数据，此操作不能恢复；请选择清空后的学习模式
+              将删除群 {group} 的共享画像，影响群内所有 Bot。此操作无法撤销。
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

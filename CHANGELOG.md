@@ -6,6 +6,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 学习页默认展示回复习惯，移除语义样本管理、独立标注路由和对应预算入口。历史用量仍可查看。
+
 最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
 
 ### Added

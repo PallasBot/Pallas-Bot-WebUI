@@ -30,7 +30,7 @@ describe("群表达 API scope", () => {
     });
   });
 
-  it("只发送当前 Bot、群和 group_chat scene", async () => {
+  it("共享画像只按群号读取", async () => {
     const { fetchLlmPersonaGroupStyle } = await import("@/api/consoleApi");
 
     await fetchLlmPersonaGroupStyle({
@@ -40,7 +40,7 @@ describe("群表达 API scope", () => {
     } as Parameters<typeof fetchLlmPersonaGroupStyle>[0]);
 
     expect(get).toHaveBeenCalledWith("/common-config/llm/persona/group-style", {
-      params: { bot_id: 100, group_id: 42, scene: "group_chat" },
+      params: { group_id: 42 },
     });
   });
 });

@@ -1,12 +1,6 @@
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import type { ReactNode } from "react";
 
-export function num(value: unknown, fallback = 0): number {
-  const n = Number(value);
-  return Number.isFinite(n) ? n : fallback;
-}
-
-/** 千分位整数，用于统计数字。 */
 export function fmtTime(unix: unknown): string {
   const n = Number(unix);
   if (!Number.isFinite(n) || n <= 0) return "—";

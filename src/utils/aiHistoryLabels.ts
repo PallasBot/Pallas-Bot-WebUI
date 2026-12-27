@@ -110,7 +110,7 @@ const LLM_TASK_LABELS: Record<string, string> = {
   llm_prompt_preview: "提示词预览",
   memory_extract: "记忆信息提取",
   memory_embedding: "记忆向量化",
-  "repeater.semantic_style": "接话样本标注",
+  "repeater.semantic_style": "接话样本标注（已退役）",
   sticker_label: "表情内容标注",
   sticker_vision: "视觉模型选表情",
   turn_decision: "回复决策",

@@ -243,7 +243,7 @@ const TASK_GROUP_LABELS: Record<string, string> = {
   sticker_vision: "表情选图",
   affect_refine: "情绪表达",
   "llm.relationship.affinity": "好感度判断",
-  "repeater.semantic_style": "接话样本标注",
+  "repeater.semantic_style": "接话样本标注（已退役）",
   llm_prompt_preview: "调试预览",
 };
 

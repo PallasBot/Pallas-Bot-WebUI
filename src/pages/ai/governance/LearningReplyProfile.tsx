@@ -1,8 +1,6 @@
 import { ChevronDown, Clock, CalendarClock } from "lucide-react";
 import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
-import { Button } from "@/components/ui/button";
 import type { DistSlice, GroupExpressionView } from "@/utils/groupExpressionModel";
-import { sceneLabel } from "@/utils/sceneOptions";
 
 function EvidenceRows({ rows }: { rows: Array<[string, string]> }) {
   return (
@@ -14,28 +12,6 @@ function EvidenceRows({ rows }: { rows: Array<[string, string]> }) {
         </div>
       ))}
     </dl>
-  );
-}
-
-function EvidenceDistribution({ title, slices }: { title: string; slices: DistSlice[] }) {
-  return (
-    <figure aria-label={title} className="ai-profile-evidence__distribution">
-      <figcaption className="text-xs font-medium">{title}</figcaption>
-      <div className="ai-profile-evidence__segments" aria-hidden="true">
-        {slices.map((slice, index) => (
-          <span key={slice.label} style={{ flexGrow: slice.ratio }} data-series={index % 4} />
-        ))}
-      </div>
-      <ul className="ai-profile-evidence__legend">
-        {slices.map((slice, index) => (
-          <li key={slice.label}>
-            <span aria-hidden="true" className="ai-reply-profile__dot" data-series={index % 4} />
-            <span>{slice.label}</span>
-            <strong className="tabular-nums">{slice.value} 次</strong>
-          </li>
-        ))}
-      </ul>
-    </figure>
   );
 }
 
@@ -111,13 +87,10 @@ function ReplyLengthChart({ median, long, preference }: { median: number; long: 
 export default function GroupExpressionViewCard({
   data,
   length,
-  onOpenSamples,
 }: {
   data: GroupExpressionView;
   length: { median: number; long: number };
-  onOpenSamples: () => void;
 }) {
-  const exampleSceneLabel = data.exampleScene ? sceneLabel(data.exampleScene) : "";
   return (
     <div className="space-y-3">
       <section aria-label="习惯概览" className="ai-reply-profile__overview space-y-3">
@@ -129,16 +102,13 @@ export default function GroupExpressionViewCard({
               <ConsoleMetaItem icon={CalendarClock} label="更新于" showLabel>{data.meta.updatedAt}</ConsoleMetaItem>
             </ConsoleMetaRow>
           </div>
-          <Button type="button" size="sm" variant="outline" onClick={onOpenSamples}>浏览本群表达样本</Button>
         </div>
         <div className="ai-reply-profile__charts">
           <ReplyRhythmChart slices={data.rhythm} />
           <ReplyLengthChart {...length} preference={data.summary.length} />
-          {data.intensity.length ? <EvidenceDistribution title="语气强度" slices={data.intensity} /> : null}
-          {data.forms.length ? <EvidenceDistribution title="表达形式" slices={data.forms} /> : null}
         </div>
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论" : "画像只提供措辞和节奏参考，不会覆盖 Bot 人设和本轮回复策略"}
+          {data.lowSample ? "样本较少，暂不宜把这些倾向当作稳定结论" : "画像用于调整回复长度、分段和节奏"}
         </p>
       </section>
       <details className="ai-profile-evidence">
@@ -169,10 +139,6 @@ export default function GroupExpressionViewCard({
             <section aria-label="质量与过滤">
               <h4>质量与过滤</h4>
               <EvidenceRows rows={data.qualityGroup} />
-            </section>
-            <section aria-label="语义样例">
-              <h4>语义样例</h4>
-              <EvidenceRows rows={exampleSceneLabel ? [["场景", exampleSceneLabel], ...data.exampleGroup] : data.exampleGroup} />
             </section>
           </div>
 
