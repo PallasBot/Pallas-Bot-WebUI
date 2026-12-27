@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { isAxiosError } from "axios";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
 import { axiosErrorDetail } from "@/api/http";
@@ -167,7 +168,7 @@ export default function CommonConfigForm({
     mutationFn: (snapshot: Record<string, string>) => {
       const allFields = cfgQ.data?.fields || [];
       const baseline = JSON.parse(formBaselineRef.current || "{}") as Record<string, string>;
-      const fields = sectionId === "llm"
+      const fields = sectionId === "llm" || sectionId === "message_scrub"
         ? allFields.filter((field) => snapshot[field.name] !== baseline[field.name])
         : allFields;
       return putCommonConfig(sectionId, collectFieldValues(fields, snapshot));
@@ -197,6 +198,7 @@ export default function CommonConfigForm({
       formBaselineRef.current = nextBaseline;
       setFormBaseline(nextBaseline);
       await qc.invalidateQueries({ queryKey: ["common-config", sectionId] });
+      if (sectionId === "message_scrub") await qc.invalidateQueries({ queryKey: ["plugin-config", "pb_core"] });
       await qc.invalidateQueries({ queryKey: ["common-config-raw", sectionId] });
     },
     onError: (e) => {
@@ -288,6 +290,12 @@ export default function CommonConfigForm({
     if (!onSaveState) return;
     return () => onSaveState(null);
   }, [onSaveState]);
+
+  if (sectionId === "message_scrub" && isAxiosError(cfgQ.error) && cfgQ.error.response?.status === 404) {
+    return <p role="alert" className="text-sm [overflow-wrap:anywhere]">
+      消息审查配置不可用，请检查 PALLAS_MESSAGE_SCRUB_ENABLED；关闭时三层词表和在线审查均不生效
+    </p>;
+  }
 
   return (
     <div className="space-y-3">

@@ -129,6 +129,14 @@ const fixtures = {
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
   "/group-configs": [{ group_id: 876543210, blocked_user_ids: [123456789] }],
+  "/bot-configs": instances.db_bot_configs,
+  "/bot-configs/10001": { account: 10001, message_scrub_extra: ["示例"] },
+  "/group-configs/876543210": { group_id: 876543210, message_scrub_extra: [] },
+  "/common-config/message_scrub": {
+    plugin: "message_scrub", module: "message_scrub",
+    fields: [{ name: "scrub_lexicon_extra", label: "追加敏感词", kind: "str", required: false,
+      description: "", env_key: "PALLAS_SCRUB_LEXICON_EXTRA", default: "", current: "示例全局词" }],
+  },
   "/user-configs": [{ user_id: 1234567, banned: true, banned_at: now - 300 }, { user_id: 1234567890, banned: true, banned_at: now - 600 }],
   "/db/blacklist-audit/latest": blacklistFixture,
   "/auth/setup-status": { requires_setup: false, default_password_active: false },
@@ -294,6 +302,19 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      await page.goto(origin + "/pallas/inbound-filter", { waitUntil: "domcontentloaded" });
+      await page.waitForFunction(() => Array.from(document.querySelectorAll("input, textarea"))
+        .some(field => field.value === "示例全局词"));
+      for (const width of [320, 390, 768, 1024, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        for (const name of ["Bot", "群"]) {
+          const editor = page.getByRole("textbox", { name: `${name}屏蔽词` });
+          await editor.waitFor();
+          const box = await editor.boundingBox();
+          assert.ok(box.x >= 0 && box.x + box.width <= width, `${name} editor fits ${width}px`);
+        }
+        assert.ok(await page.locator(".page-viewport__body").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
       // Provider tools and task routing share the compact mobile layout without an empty third tab.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: 900 });

@@ -3810,6 +3810,7 @@ export async function fetchBotConfigs(): Promise<BotConfigPublic[]> {
 export async function putBotConfig(
   account: number,
   body: Partial<{
+    message_scrub_extra: string[];
     admins: number[];
     disabled_plugins: string[];
     auto_accept_friend: boolean;

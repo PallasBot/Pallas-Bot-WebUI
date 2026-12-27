@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import "@/styles/management-pages.css";
 
 const related = Object.entries({
+  "/inbound-filter": "入站过滤与屏蔽词",
   "/plugins/help": "帮助菜单", "/repeater?tab=config": "复读配置", "/friends-groups": "好友与群聊",
   "/plugins/request_handler": "申请处理", "/plugins": "插件与命令权限", "/logs": "日志级别",
   "/plugins/pb_webui": "控制台与更新", "/instances": "数据库实例",

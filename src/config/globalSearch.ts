@@ -19,6 +19,7 @@ const PAGE_ALIASES: Record<string, string[]> = {
   "/repeater": ["复读配置", "接话配置"],
   "/plugins": ["插件管理"],
   "/blacklist": ["封禁", "拉黑", "解禁", "审计", "黑名单"],
+  "/inbound-filter": ["屏蔽词", "敏感词", "消息审查", "词库", "违禁词"],
   "/ai/config/tools?panel=search": ["联网搜索", "网络搜索", "web search", "搜索服务"],
 };
 const KEY_ALIASES: Record<string, string[]> = {

@@ -2124,6 +2124,7 @@ export interface DbBackupDeleteResult {
 /** Bot 配置 */
 export interface BotConfigPublic {
   account: number;
+  message_scrub_extra?: string[];
   admins: number[];
   auto_accept_friend: boolean;
   auto_accept_group: boolean;

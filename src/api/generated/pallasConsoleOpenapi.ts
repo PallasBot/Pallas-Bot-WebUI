@@ -10536,6 +10536,8 @@ export interface components {
             persona?: components["schemas"]["_BotPersonaPatch"] | null;
             /** Group Style Enabled */
             group_style_enabled?: boolean | null;
+            /** Message Scrub Extra */
+            message_scrub_extra?: string[] | null;
         };
         /** _BotPersonaPatch */
         _BotPersonaPatch: {
