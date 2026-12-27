@@ -32,9 +32,7 @@ import { INGRESS_POLL_MS, useIngressDispatch } from "@/hooks/useIngressDispatch"
 import { cn } from "@/lib/utils";
 import { botAccountFavoriteRank, botSelectDropdownLabel } from "@/utils/botDisplay";
 import {
-  currentMonthIso,
   fillDailyRows,
-  monthBounds,
   parseBotAccountId,
   todayIso,
 } from "@/utils/chartsPageHelpers";
@@ -91,7 +89,7 @@ function MetricTile({
 export default function ChartsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedAccount = parseBotAccountId(searchParams.get("self_id"));
-  const [rangeStart, setRangeStart] = useState(() => monthBounds(currentMonthIso()).start);
+  const [rangeStart, setRangeStart] = useState(todayIso);
   const [rangeEnd, setRangeEnd] = useState(todayIso);
   const [rankFilterOpen, setRankFilterOpen] = useState(false);
   const [matcherFilterOpen, setMatcherFilterOpen] = useState(false);
@@ -124,8 +122,7 @@ export default function ChartsPage() {
   });
 
   const queryRange = useMemo(() => {
-    const bounds = monthBounds(currentMonthIso());
-    const start = rangeStart || bounds.start;
+    const start = rangeStart || todayIso();
     const end = rangeEnd || todayIso();
     return start <= end ? { start, end } : { start: end, end: start };
   }, [rangeEnd, rangeStart]);

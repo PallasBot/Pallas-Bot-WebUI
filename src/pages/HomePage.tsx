@@ -14,7 +14,6 @@ import {
   fetchGroupList,
   fetchHomeOverview,
   fetchMessageStats,
-  fetchPluginRunStats,
   fetchRequestOverview,
   fetchSystem,
   fetchSystemRuntime,
@@ -293,13 +292,23 @@ function ConnSessionLine({
   );
 }
 
-function formatMatcherErrorAt(sec: number): string {
-  if (!Number.isFinite(sec) || sec <= 0) return "—";
-  try {
-    return formatLocalDateTime(new Date(sec * 1000));
-  } catch {
-    return String(sec);
-  }
+function BotConnectionPulse({ connected, pending }: { connected: boolean; pending: boolean }) {
+  const state = pending ? "pending" : connected ? "connected" : "offline";
+  const label = pending ? "探测中" : connected ? "已连接" : "未连接";
+  // Illustrative connection state only. No heartbeat interval or measured signal is available.
+  const wave = state === "connected"
+    ? "M0 24H42L49 23 55 18 61 24H68L74 32 82 4 90 43 98 24H106L115 17 124 24H170L177 23 183 18 189 24H196L202 32 210 4 218 43 226 24H234L243 17 252 24H298L305 23 311 18 317 24H324L330 32 338 4 346 43 354 24H362L371 17 380 24H400"
+    : "M0 24H400";
+  return <div className="home-acct-pulse" data-state={state} role="img"
+    aria-label={`Bot 心跳：${label}，连接状态示意，非实测心跳`}
+    title={`Bot 心跳 · ${label}（连接状态示意）`}>
+    <svg className="home-acct-pulse__wave" viewBox="0 0 400 48" preserveAspectRatio="none"
+      aria-hidden="true" focusable="false">
+      <path className="home-acct-pulse__base" d="M0 24H400" />
+      <path className="home-acct-pulse__trace" d={wave} pathLength="100" />
+      {state === "connected" && <path className="home-acct-pulse__flow" d={wave} pathLength="100" />}
+    </svg>
+  </div>;
 }
 
 function tempDisplay(c: number | null | undefined): string {
@@ -411,15 +420,6 @@ export default function HomePage() {
   });
 
   const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
-  const accountStatsQ = useQuery({
-    queryKey: ["home-account-stats", selectedAccount],
-    queryFn: async () => {
-      const acc = selectedAccount!;
-      return fetchPluginRunStats(acc, undefined, { includeHistory: false });
-    },
-    enabled: overviewSettled && selectedConnected,
-  });
-
   const socialQ = useQuery({
     queryKey: ["home-social", selectedAccount, HOME_SOCIAL_LIST_LIMIT],
     queryFn: async () => {
@@ -495,8 +495,6 @@ export default function HomePage() {
         : "未配置管理员";
 
   const clusterStats = throughputQ.data ?? stats;
-  const pluginRunStatsScoped = selectedConnected ? accountStatsQ.data : undefined;
-  const pluginRunMain = pluginRunStatsScoped ?? pluginRunStats;
 
   const scopedBotStatsRow = useMemo(() => {
     if (selectedAccount == null) return null;
@@ -504,13 +502,6 @@ export default function HomePage() {
     if (!st?.bots?.length) return null;
     return st.bots.find((b) => b.self_id === String(selectedAccount)) ?? null;
   }, [selectedAccount, clusterStats]);
-
-  const scopedPluginRunRow = useMemo(() => {
-    if (selectedAccount == null || !pluginRunMain?.bots?.length) return null;
-    return pluginRunMain.bots.find((b) => b.self_id === String(selectedAccount)) ?? null;
-  }, [pluginRunMain, selectedAccount]);
-
-  const scopedMatcherErrorLog = scopedPluginRunRow?.matcher_error_log ?? [];
 
   const runtime = runtimeQ.data ? { ...system?.runtime, ...runtimeQ.data } : system?.runtime;
   const dockerMetrics = runtime?.docker;
@@ -615,7 +606,7 @@ export default function HomePage() {
       ? "—"
       : String(system.plugin_count);
 
-  const accountStatsBusy = overviewQ.isFetching || accountStatsQ.isFetching;
+  const accountStatsBusy = overviewQ.isFetching || throughputQ.isFetching;
   const accountTodayApiCallsDisplay = (() => {
     const n = scopedBotStatsRow?.today_api_calls;
     if (n == null || !Number.isFinite(Number(n))) {
@@ -766,7 +757,6 @@ export default function HomePage() {
         runtimeQ.data !== null && runtimeQ.refetch(),
         versionsQ.refetch(),
         communityQ.refetch(),
-        selectedConnected && accountStatsQ.refetch(),
         selectedConnected && socialQ.refetch(),
       ]);
       if (force && overviewResult.isSuccess) {
@@ -1090,36 +1080,8 @@ export default function HomePage() {
                         ) : null}
                       </div>
                     ) : null}
+                  <BotConnectionPulse connected={selectedConnected} pending={!overviewSettled} />
                   <div className="home-acct__foot">
-                    {scopedMatcherErrorLog.length ? (
-                      <details className="home-acct-matcher">
-                        <summary className="home-acct-matcher__toggle">
-                          Matcher 异常 <strong>{scopedPluginRunRow?.errors_today ?? 0}</strong> · 点击展开
-                        </summary>
-                        <ul className="home-acct-matcher__list">
-                          {scopedMatcherErrorLog.map((it, idx) => (
-                            <li key={`${it.at}-${idx}-${it.plugin}`} className="home-acct-matcher__item">
-                              <div className="home-acct-matcher__head">
-                                <span>{formatMatcherErrorAt(it.at)}</span>
-                                <span className="home-acct-matcher__plugin">{it.plugin}</span>
-                                <span>{it.exc_type}</span>
-                              </div>
-                              <div className="home-acct-matcher__msg">{it.message}</div>
-                              <pre className="home-acct-matcher__tb">{it.traceback}</pre>
-                            </li>
-                          ))}
-                        </ul>
-                      </details>
-                    ) : (
-                      <div
-                        className={`home-acct-matcher__plain${(scopedPluginRunRow?.errors_today ?? 0) > 0 ? " home-acct-matcher__plain--warn" : ""}`}
-                      >
-                        Matcher 异常{" "}
-                        <strong>
-                          {scopedPluginRunRow == null ? "—" : String(scopedPluginRunRow.errors_today ?? 0)}
-                        </strong>
-                      </div>
-                    )}
                     <ConnSessionLine
                       connected={selectedConnected}
                       anchorUnix={selectedConnAnchorUnix}

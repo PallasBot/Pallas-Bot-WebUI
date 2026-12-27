@@ -4,7 +4,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import HomePage from "./HomePage";
-import type { HomeOverviewData } from "@/api/pallasTypes";
+import type { BotRow, HomeOverviewData } from "@/api/pallasTypes";
+import { fetchPluginRunStats } from "@/api/fullConsole";
 
 const api = vi.hoisted(() => ({
   runtime: vi.fn(),
@@ -184,4 +185,34 @@ it("labels a legacy Docker start as container uptime instead of Bot process upti
   expect((await screen.findByText(/容器运行/)).textContent).toMatch(/1 分钟/);
   expect(screen.queryByText(/Bot 运行/)).toBeNull();
   expect(screen.getByText("系统运行时长")).toBeTruthy();
+});
+
+it.each([true, false])("visualizes only the known connection state without fetching Matcher errors (%s)", async connected => {
+  const bot: BotRow = {
+    connection_key: "mock:bot", self_id: "10001", adapter: "OneBot V11",
+    connected_at_unix: Math.floor(Date.now() / 1000) - 125,
+  };
+  const bots = connected ? [bot] : [];
+  api.overview.mockResolvedValue({
+    ...overview, bots, instances: {
+      nonebot_bots: bots, pallas_protocol: null,
+      db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [] }],
+    },
+  });
+  api.runtime.mockResolvedValue(null);
+  api.system.mockResolvedValue(system);
+  mount();
+  const pulse = await screen.findByRole("img", {
+    name: `Bot 心跳：${connected ? "已连接" : "未连接"}，连接状态示意，非实测心跳`,
+  });
+  expect(pulse.getAttribute("data-state")).toBe(connected ? "connected" : "offline");
+  expect(pulse.querySelector(".home-acct-pulse__trace")?.getAttribute("d")).toEqual(
+    connected ? expect.stringContaining("L330 32 338 4 346 43") : "M0 24H400",
+  );
+  expect(Boolean(pulse.querySelector(".home-acct-pulse__flow"))).toBe(connected);
+  expect(pulse.textContent).toBe("");
+  expect(pulse.getAttribute("title")).toContain("连接状态示意");
+  expect(screen.queryByText(/Matcher 异常/)).toBeNull();
+  expect(Boolean(screen.queryByText("连接时长"))).toBe(connected);
+  expect(fetchPluginRunStats).not.toHaveBeenCalled();
 });

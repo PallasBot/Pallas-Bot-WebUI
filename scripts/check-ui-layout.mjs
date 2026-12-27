@@ -632,6 +632,9 @@ try {
       }
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
+      const todayPreset = page.getByRole("button", {name: "今日", exact: true});
+      await todayPreset.waitFor();
+      assert.equal(await todayPreset.getAttribute("aria-pressed"), "true", "data dashboard defaults to today");
       const body = page.locator(".page-viewport__body");
       await body.waitFor();
       await page.getByRole("heading", { name: "数据看板" }).waitFor();
@@ -709,6 +712,10 @@ try {
       await page.getByText("Bot 独占", { exact: false }).waitFor();
       await page.getByText("今日 API 调用", { exact: true }).waitFor();
       await page.getByText("今日消息收发", { exact: true }).waitFor();
+      const connectionPulse = page.getByRole("img", { name: /Bot 心跳：已连接，连接状态示意，非实测心跳/ });
+      await connectionPulse.waitFor();
+      assert.equal(await connectionPulse.getAttribute("data-state"), "connected");
+      assert.equal(await page.getByText(/Matcher 异常/).count(), 0, "dashboard does not duplicate Matcher logs");
       for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 700]]) {
         await page.setViewportSize({ width, height });
         const stats = await page.evaluate(() => {
@@ -736,6 +743,20 @@ try {
         assert.ok(Math.abs(stats.segment[0].share - .25) < .025 && Math.abs(stats.segment[1].share - .2) < .025);
         assert.ok(stats.segment.every(x => x.color !== x.parentColor && x.color === stats.dimColor), "Bot segment must use a distinct neutral tone");
         assert.deepEqual(stats.keys, [stats.dimColor, stats.dimColor], "Both legend keys must match Bot share");
+        const pulse = await connectionPulse.evaluate(el => {
+          const wave = el.querySelector(".home-acct-pulse__wave");
+          const trace = el.querySelector(".home-acct-pulse__trace");
+          const card = el.closest(".home-card--acct").getBoundingClientRect();
+          const sys = document.querySelector(".home-card--sys").getBoundingClientRect();
+          const box = wave.getBoundingClientRect();
+          return { equalHeight: Math.abs(card.height - sys.height) <= 1, docked: card.top === sys.top,
+            overflow: el.scrollWidth - el.clientWidth, contained: box.left >= card.left && box.right <= card.right,
+            traceMotion: getComputedStyle(trace).animationName,
+            flowDisplay: getComputedStyle(el.querySelector(".home-acct-pulse__flow")).display };
+        });
+        assert.ok(pulse.overflow <= 1 && pulse.contained && (!pulse.docked || pulse.equalHeight) &&
+          pulse.traceMotion === "none" && pulse.flowDisplay === "none",
+          `dashboard connection pulse fits and remains static with reduced motion: ${JSON.stringify(pulse)}`);
         assert.ok(stats.docOverflow <= 1 && stats.labelOverflow <= 1 && stats.detailOverflow.every(x => x <= 1),
           theme + " " + width + " dashboard labels overflow " + JSON.stringify(stats));
         console.log(theme + " " + width + ": dashboard resource segments and complete KPI labels");

@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { fetchIngressDispatch } from "@/api/consoleApi";
+import { fetchConsoleDailyStats } from "@/api/fullConsole";
+import { todayIso } from "@/utils/chartsPageHelpers";
+import { addDays, format } from "date-fns";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 import ChartsPage from "@/pages/ChartsPage";
 import RepeaterIngressMetrics from "./RepeaterIngressMetrics";
@@ -97,4 +100,19 @@ it("distinguishes loading, empty and failed reads", async () => {
   render(<QueryClientProvider client={newClient()}><RepeaterIngressMetrics /></QueryClientProvider>);
   expect(await screen.findByRole("alert")).toHaveProperty("textContent", "加载失败：暂时无法读取复读调度数据");
   expect(screen.queryByText("暂无复读调度数据")).toBeNull();
+});
+
+it("starts the dashboard trend on today and preserves a chosen range after switching account scope", async () => {
+  vi.mocked(fetchConsoleDailyStats).mockResolvedValue({ rows: [], start: todayIso(), end: todayIso(), query_start: todayIso(), query_end: todayIso(), live_today: {}, server_date: todayIso() } as Awaited<ReturnType<typeof fetchConsoleDailyStats>>);
+  vi.mocked(fetchIngressDispatch).mockResolvedValue({ group_messages: 0 });
+  const router = createMemoryRouter([{ path: "/charts", element: <ChartsPage /> }], { initialEntries: ["/charts"] });
+  render(<QueryClientProvider client={newClient()}><RouterProvider router={router} /></QueryClientProvider>);
+  await waitFor(() => expect(fetchConsoleDailyStats).toHaveBeenLastCalledWith({ start: todayIso(), end: todayIso() }));
+  expect(screen.getByRole("button", { name: "今日" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "7天" }));
+  const start = format(addDays(new Date(), -6), "yyyy-MM-dd");
+  await waitFor(() => expect(fetchConsoleDailyStats).toHaveBeenLastCalledWith({ start, end: todayIso() }));
+  await act(async () => { await router.navigate("/charts?self_id=10001"); });
+  await waitFor(() => expect(fetchConsoleDailyStats).toHaveBeenLastCalledWith({ start, end: todayIso(), selfId: 10001 }));
+  expect(screen.getByRole("button", { name: "7天" }).getAttribute("aria-pressed")).toBe("true");
 });
