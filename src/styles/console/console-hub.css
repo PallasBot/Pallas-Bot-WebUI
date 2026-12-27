@@ -4346,9 +4346,8 @@ html[data-layout="hub"][data-surface="glass"] .seg-tabs--routes.seg-tabs--inset 
 
 }
 
-/* Mobile Safari page zoom changes the layout viewport; compact through 640px
- * so the four presets still fit beside the calendar instead of wrapping at 441px.
- * The full date remains the trigger's accessible name and title. */
+/* Keep preset icons visible on narrow screens; compact gaps and date text before
+ * allowing the preset group to wrap naturally in unusually narrow containers. */
 @media (max-width: 640px) {
   .date-mode-filter {
     gap: 0.25rem;
@@ -4376,10 +4375,13 @@ html[data-layout="hub"][data-surface="glass"] .seg-tabs--routes.seg-tabs--inset 
 
   .date-mode-filter__presets > .console-action {
     padding-inline: 0.25rem;
+    gap: 0.25rem;
   }
 
   .date-mode-filter__presets > .console-action > svg {
-    display: none;
+    width: 0.875rem;
+    height: 0.875rem;
+    flex-shrink: 0;
   }
 }
 

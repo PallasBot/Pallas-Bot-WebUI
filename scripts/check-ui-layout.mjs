@@ -635,6 +635,20 @@ try {
       const todayPreset = page.getByRole("button", {name: "今日", exact: true});
       await todayPreset.waitFor();
       assert.equal(await todayPreset.getAttribute("aria-pressed"), "true", "data dashboard defaults to today");
+      const dateFilter = page.locator(".date-mode-filter").first();
+      for (const width of [320, 390, 441, 640, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        const geometry = await dateFilter.evaluate(el => {
+          const buttons = [...el.querySelectorAll(".date-mode-filter__presets button")];
+          const icons = buttons.map(button => button.querySelector("svg"));
+          const boxes = buttons.map(button => button.getBoundingClientRect());
+          return { visible: icons.every(icon => icon && getComputedStyle(icon).display !== "none" && icon.getBoundingClientRect().width > 0),
+            overflow: el.scrollWidth - el.clientWidth, singleRow: boxes.every(box => Math.abs(box.y - boxes[0].y) <= 1) };
+        });
+        assert.ok(geometry.visible && geometry.overflow <= 1, `date shortcut icons remain visible without overflow at ${width}px`);
+        if (width >= 390) assert.ok(geometry.singleRow, `date shortcuts fit in one row at ${width}px`);
+      }
+
       const body = page.locator(".page-viewport__body");
       await body.waitFor();
       await page.getByRole("heading", { name: "数据看板" }).waitFor();
@@ -1280,7 +1294,7 @@ try {
         console.log(`db ${theme} ${mode} ${width}px: totals, per-object sizes, partial/old Bot fallback, no horizontal overflow`);
       }
       // Blacklist headers and values share actual column widths, independent of QQ length.
-      for (const width of theme === "light" ? [1440, 1024, 390, 320] : [1440, 390]) {
+      for (const width of theme === "light" ? [1440, 1280, 1140, 1024, 390, 320] : [1440, 1280, 390]) {
         await page.setViewportSize({ width, height: 844 });
         for (const [route, label] of [["/blacklist", "现行封禁"], ["/blacklist?tab=audit", "黑名单审计"]]) {
           await page.goto(origin + "/pallas" + route, { waitUntil: "domcontentloaded" });
@@ -1292,6 +1306,8 @@ try {
             const header = [...el.tHead.rows[0].cells];
             return {
               desktop: getComputedStyle(el).display === "table",
+              regionWidth: el.closest(".blacklist-table-region").clientWidth,
+              tableThreshold: 44 * parseFloat(getComputedStyle(document.documentElement).fontSize),
               headings: header.map(cell => cell.textContent.trim()),
               headerX: header.map(cell => rect(cell).x),
               rowX: rows.map(row => [...row.cells].map(cell => rect(cell).x)),
@@ -1304,11 +1320,11 @@ try {
           });
           assert.equal(geometry.headings.length, 6, label + " has readable column headings");
           assert.ok(geometry.overflow <= 1 && geometry.pageOverflow <= 1, label + " no horizontal overflow");
-          if (width === 1440) {
-            assert.ok(geometry.desktop && geometry.sticky === "sticky");
+          if (width >= 1280 || geometry.regionWidth >= geometry.tableThreshold) {
+            assert.ok(geometry.desktop && geometry.sticky === "sticky", label + " keeps the table in usable desktop space");
             assert.ok(geometry.rowX.every(row => row.every((x, i) => Math.abs(x - geometry.headerX[i]) <= 1)), label + " header and rows align");
             assert.ok(geometry.widths.every(w => Math.abs(w - geometry.widths[0]) <= 1), label + " QQ width stable");
-          } else if (width <= 390) {
+          } else if (geometry.regionWidth < geometry.tableThreshold) {
             assert.equal(geometry.rowDisplay, "grid", label + " responsive list");
           }
         }

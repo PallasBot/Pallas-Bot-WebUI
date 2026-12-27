@@ -42,7 +42,7 @@
 .blacklist-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px; }
 .blacklist-time { white-space: nowrap; font-size: .8125rem; }
 .blacklist-time__compact { display: none; }
-@container (width >= 54rem) {
+@container (width >= 44rem) {
   .blacklist-table th {
     position: sticky;
     top: 0;
@@ -52,9 +52,24 @@
     border-bottom: 0;
   }
 }
+/* Intermediate content width still supports real aligned columns. Use a shorter
+   date and compact column budget instead of prematurely switching to cards. */
+@container (44rem <= width < 54rem) {
+  .blacklist-col--id { width: 7.5rem; }
+  .blacklist-col--scope { width: 6rem; }
+  .blacklist-col--action { width: 4.5rem; }
+  .blacklist-col--operator { width: 6rem; }
+  .blacklist-col--time { width: 7rem; }
+  .blacklist-col--actions { width: 8.5rem; }
+  .blacklist-table th, .blacklist-table td { padding-inline: 6px; }
+  .blacklist-table th:first-child, .blacklist-table td:first-child { padding-inline-start: 0; }
+  .blacklist-table th:last-child, .blacklist-table td:last-child { padding-inline-end: 0; }
+  .blacklist-time__wide { display: none; }
+  .blacklist-time__compact { display: inline; }
+}
 /* Use the real available content width, not the window width. Mobile and narrow
    desktop keep a compact single-DOM layout with the same accessible table data. */
-@container (width < 54rem) {
+@container (width < 44rem) {
   .blacklist-table, .blacklist-table tbody { display: block; width: 100%; }
   .blacklist-table colgroup { display: none; }
   .blacklist-table thead {
