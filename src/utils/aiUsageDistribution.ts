@@ -1,5 +1,5 @@
-import type { LlmTaskStatsHistoryRow, LlmTokenMetricBreakdownRow } from "@/api/pallasTypes";
-import { imagesFromSlice, tokensFromSlice, type TokenBreakdownDimension, type TokenRow } from "@/utils/aiTaskStats";
+import type { LlmTaskStatsHistoryRow, LlmTokenMetricBreakdownRow, LlmTokenMetricsSlice } from "@/api/pallasTypes";
+import { imagesFromSlice, type TokenBreakdownDimension, type TokenRow } from "@/utils/aiTaskStats";
 
 export type UsageValue = { key: string; value: number };
 export type UsageCurrency = { currency: string; rows: UsageValue[] };
@@ -38,6 +38,12 @@ export function aggregateUsageRequests(
   return values(bucket);
 }
 
+/** 使用实际记账币种，旧记录只使用其当日声明的币种。 */
+function currencyParts(row: LlmTokenMetricBreakdownRow, defaultCurrency?: string): [string, LlmTokenMetricBreakdownRow][] {
+  if (row.by_currency) return Object.entries(row.by_currency);
+  return [[row.cost_currency ?? defaultCurrency ?? "", row]];
+}
+
 function hasUsage(row: LlmTokenMetricBreakdownRow): boolean {
   return [row.total_tokens, row.prompt_tokens, row.completion_tokens, row.cache_read_tokens, row.cache_write_tokens, row.requests]
     .some((value) => Number(value) > 0);
@@ -59,14 +65,17 @@ export function aggregateUsageCost(
     for (const [rawKey, row] of Object.entries(tokens?.[dimension] ?? {})) {
       const key = rawKey.trim();
       if (!key || !row) continue;
-      const cost = Number(row.cost_total ?? 0);
-      if (Number.isFinite(cost) && cost > 0) {
-        const bucket = byCurrency.get(currency) ?? new Map<string, number>();
-        add(bucket, key, cost);
-        byCurrency.set(currency, bucket);
-        chargedGroups.add(key);
-      } else if (hasUsage(row)) {
-        unchargedGroups.add(key);
+      for (const [code, part] of currencyParts(row, currency)) {
+        const cost = Number(part.cost_total ?? 0);
+        const currentCurrency = String(code).trim().toUpperCase();
+        if (Number.isFinite(cost) && cost > 0) {
+          const bucket = byCurrency.get(currentCurrency) ?? new Map<string, number>();
+          add(bucket, key, cost);
+          byCurrency.set(currentCurrency, bucket);
+          chargedGroups.add(key);
+        } else if (hasUsage(part)) {
+          unchargedGroups.add(key);
+        }
       }
     }
   }
@@ -105,35 +114,43 @@ export function aggregateGroupUsage(
     const tokens = day.ai?.tokens;
     if (!tokens) continue;
     if (tokens.source !== "ledger" || !tokens.by_group) {
-      hasUnsplitHistory ||= hasUsage(tokens) || (tokens.cost_total ?? 0) > 0 ||
+      hasUnsplitHistory ||= hasUsage(tokens) || currencyParts(tokens).some(([, part]) => (part.cost_total ?? 0) > 0) ||
         Object.values(tokens.by_task ?? {}).some((row) => hasUsage(row) || (row.cost_total ?? 0) > 0);
       continue;
     }
 
-    const currency = metric === "cost" ? billingCurrency(tokens.cost_currency) : "";
-    const bucket = buckets.get(currency) ?? { groups: new Map(), tasks: new Map(), unassigned: 0 };
-    buckets.set(currency, bucket);
-    let totalGrouped = 0;
-    for (const [groupId, row] of Object.entries(tokens.by_group)) {
-      const value = groupUsageValue(row, metric);
-      if (!groupId.trim() || !Number.isFinite(value) || value <= 0) continue;
-      add(bucket.groups, groupId, value);
-      totalGrouped += value;
-      const tasks = bucket.tasks.get(groupId) ?? new Map<string, number>();
-      bucket.tasks.set(groupId, tasks);
-      for (const [key, task] of Object.entries(tokens.by_group_task?.[groupId] ?? {})) {
-        add(tasks, key, groupUsageValue(task, metric));
+    const slices = metric === "cost"
+      ? currencyParts(tokens).flatMap(([code]) => {
+          const currency = billingCurrency(code);
+          const slice = selectTokenCurrency(tokens, currency);
+          return slice ? [{ currency, slice }] : [];
+        })
+      : [{ currency: "", slice: tokens }];
+    for (const { currency, slice } of slices) {
+      const bucket = buckets.get(currency) ?? { groups: new Map(), tasks: new Map(), unassigned: 0 };
+      buckets.set(currency, bucket);
+      let totalGrouped = 0;
+      for (const [groupId, row] of Object.entries(slice.by_group ?? {})) {
+        const value = groupUsageValue(row, metric);
+        if (!groupId.trim() || !Number.isFinite(value) || value <= 0) continue;
+        add(bucket.groups, groupId, value);
+        totalGrouped += value;
+        const tasks = bucket.tasks.get(groupId) ?? new Map<string, number>();
+        bucket.tasks.set(groupId, tasks);
+        for (const [key, task] of Object.entries(slice.by_group_task?.[groupId] ?? {})) {
+          add(tasks, key, groupUsageValue(task, metric));
+        }
       }
-    }
 
-    // 请求次数只在账本任务分桶里有，不使用成功/失败的业务计数。
-    const total = metric === "requests"
-      ? Object.values(tokens.by_task ?? {}).reduce((sum, row) => sum + groupUsageValue(row, metric), 0)
-      : groupUsageValue(tokens, metric);
-    if (Number.isFinite(total)) {
-      const remainder = total - totalGrouped;
-      // 后端账本金额精确到小数点后六位，避免浮点残差显示成一笔费用。
-      bucket.unassigned += Math.max(0, metric === "cost" ? Math.round(remainder * 1e6) / 1e6 : remainder);
+      // 请求次数只在账本任务分桶里有，不使用成功/失败的业务计数。
+      const total = metric === "requests"
+        ? Object.values(slice.by_task ?? {}).reduce((sum, row) => sum + groupUsageValue(row, metric), 0)
+        : groupUsageValue(slice, metric);
+      if (Number.isFinite(total)) {
+        const remainder = total - totalGrouped;
+        // 后端账本金额精确到小数点后六位，避免浮点残差显示成一笔费用。
+        bucket.unassigned += Math.max(0, metric === "cost" ? Math.round(remainder * 1e6) / 1e6 : remainder);
+      }
     }
   }
   return {
@@ -154,14 +171,42 @@ export function billingCurrency(raw: string | null | undefined): string {
   return raw?.trim().toUpperCase() || UNMARKED_CURRENCY;
 }
 
-/** 每天的 Token 与图片生成数据各自携带币种，分别保留匹配的记录。 */
+function selectTokenCurrency(tokens: LlmTokenMetricsSlice | undefined, currency: string): LlmTokenMetricsSlice | undefined {
+  if (!tokens) return undefined;
+  const part = currencyParts(tokens).find(([code]) => billingCurrency(code) === currency)?.[1];
+  if (!part) return undefined;
+  function selectRows(rows: Record<string, LlmTokenMetricBreakdownRow> | undefined) {
+    return Object.fromEntries(Object.entries(rows ?? {}).flatMap(([key, row]) => {
+      const selected = currencyParts(row, tokens?.cost_currency).find(([code]) => billingCurrency(code) === currency)?.[1];
+      return selected ? [[key, { ...selected, by_currency: undefined, cost_currency: currency === UNMARKED_CURRENCY ? "" : currency }]] : [];
+    }));
+  }
+  return {
+    ...tokens,
+    ...part,
+    prompt_tokens: part.prompt_tokens ?? 0,
+    completion_tokens: part.completion_tokens ?? 0,
+    total_tokens: part.total_tokens ?? 0,
+    by_currency: undefined,
+    cost_mixed: false,
+    cost_currency: currency === UNMARKED_CURRENCY ? "" : currency,
+    by_task: selectRows(tokens.by_task),
+    by_provider: selectRows(tokens.by_provider),
+    by_model: selectRows(tokens.by_model),
+    by_group: tokens.by_group ? selectRows(tokens.by_group) : undefined,
+    by_group_task: Object.fromEntries(Object.entries(tokens.by_group_task ?? {}).map(([key, rows]) => [key, selectRows(rows)])),
+    by_hour: selectRows(tokens.by_hour),
+  };
+}
+
+/** 每日 Token 账本可同时有多币种；画画沿用独立的原始币种。 */
 export function historyForBillingCurrency(rows: LlmTaskStatsHistoryRow[] | undefined, currency: string) {
   return rows?.map((row) => {
     const ai = row.ai;
     if (!ai) return row;
     return { ...row, ai: {
       ...ai,
-      tokens: billingCurrency(ai.tokens?.cost_currency) === currency ? ai.tokens : undefined,
+      tokens: selectTokenCurrency(ai.tokens, currency),
       images: billingCurrency(ai.images?.cost_currency) === currency ? ai.images : undefined,
     } };
   });
@@ -174,9 +219,11 @@ export function aggregateOverviewCosts(
   const byCurrency = new Map<string, number>();
   for (const row of history ?? []) {
     if (!inRange(row, start, end)) continue;
-    for (const bucket of [tokensFromSlice(row.ai?.tokens), imagesFromSlice(row.ai?.images)]) {
-      add(byCurrency, billingCurrency(bucket.costCurrency), bucket.costTotal);
+    for (const [currency, tokens] of currencyParts(row.ai?.tokens ?? {})) {
+      add(byCurrency, billingCurrency(currency), Number(tokens.cost_total ?? 0));
     }
+    const images = imagesFromSlice(row.ai?.images);
+    add(byCurrency, billingCurrency(images.costCurrency), images.costTotal);
   }
   return values(byCurrency);
 }

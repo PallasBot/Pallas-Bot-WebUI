@@ -17,13 +17,14 @@ import { modelDiscoveryOptionsForProvider, providerCommonModels } from "@/utils/
 import { DailyRangesEditor, formatPricingRuleSummary, ModelPriceField, parseModelPrice, rangesOf } from "./ProviderModelPricing";
 
 export default function ProviderModelLibrary({
-  draft, costCurrency, librarySearch, setLibrarySearch, models, modelsBusy, declaredInputs, discoveryHint,
+  draft, costCurrency, pricingCurrencySupported, librarySearch, setLibrarySearch, models, modelsBusy, declaredInputs, discoveryHint,
   registeredModelDraft, onDiscover, registerProviderModel, setDefaultModel, setRegisteredModelCapability,
-  setRegisteredModelEffort, addPricingRule, setPricingRuleKind, setPricingRuleValue, setPricingRuleRanges,
+  setRegisteredModelEffort, setRegisteredModelCurrency, addPricingRule, setPricingRuleKind, setPricingRuleValue, setPricingRuleRanges,
   removePricingRule, removeRegisteredProviderModel,
 }: {
   draft: LlmProviderRow;
   costCurrency?: string;
+  pricingCurrencySupported: boolean;
   librarySearch: string;
   setLibrarySearch: (value: string) => void;
   models: string[];
@@ -36,6 +37,7 @@ export default function ProviderModelLibrary({
   setDefaultModel: (name: string) => void;
   setRegisteredModelCapability: (name: string, cap: LlmProviderCapability) => void;
   setRegisteredModelEffort: (name: string, value: string) => void;
+  setRegisteredModelCurrency: (name: string, value: string) => void;
   addPricingRule: (name: string, kind: LlmProviderPricingRule["kind"]) => void;
   setPricingRuleKind: (name: string, ruleId: string, kind: LlmProviderPricingRule["kind"]) => void;
   setPricingRuleValue: (name: string, ruleId: string, field: "price_in" | "price_out" | "cache_price_in" | "cache_price_out" | "price_per_request" | "priority" | "input_tokens_min" | "input_tokens_max", value: number) => void;
@@ -113,6 +115,9 @@ export default function ProviderModelLibrary({
         {visibleLibraryModels.map((model) => {
           const isDefault = model.name === draft.default_model;
           const rules = model.pricing_rules || [];
+          const explicitCurrency = normalizeDrawCostCurrency(model.pricing_currency);
+          const defaultCurrency = normalizeDrawCostCurrency(costCurrency);
+          const priceCurrency = explicitCurrency || defaultCurrency;
           return (
             <li key={model.model_id || model.name} className="llm-model-library__row">
               <div className="min-w-0">
@@ -127,7 +132,7 @@ export default function ProviderModelLibrary({
               </div>
               <p className="min-w-0 break-words text-xs text-muted-foreground">
                 <span className="sr-only">计费：</span>
-                {rules.length > 1 ? `${rules.length} 条价格规则` : rules[0] ? formatPricingRuleSummary(rules[0], costCurrency || "") : "未单独配置价格"}
+                {rules.length > 1 ? `${rules.length} 条价格规则${priceCurrency ? ` · ${priceCurrency}` : ""}` : rules[0] ? formatPricingRuleSummary(rules[0], priceCurrency) : "未单独配置价格"}
               </p>
               <Dialog>
                 <DialogTrigger asChild>
@@ -206,9 +211,7 @@ export default function ProviderModelLibrary({
                       </section>
                       <section aria-label="计费规则" className="llm-model-library__setting-group">
                         <div className="llm-model-library__price-heading llm-model-price-sequence__heading">
-                          <div>
-                            <h4>价格</h4>
-                          </div>
+                          <h4>价格</h4>
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button type="button" size="sm" variant="outline" icon={Plus}>添加价格</Button>
@@ -219,9 +222,11 @@ export default function ProviderModelLibrary({
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </div>
+                        <p className="text-xs text-muted-foreground">{pricingCurrencySupported
+                          ? `同一模型价格共用币种 · ${explicitCurrency || `继承默认${defaultCurrency ? ` ${defaultCurrency}` : ""}`}；修改币种不换算金额`
+                          : "旧版 Bot 使用全局币种；升级后可为模型单独选择币种"}</p>
                         {!rules.length && <p className="llm-model-library__empty text-xs text-muted-foreground">还没有单独的价格规则；可按 Token 或按次添加</p>}
                         {rules.map((rule, index) => {
-                          const priceCurrency = normalizeDrawCostCurrency(costCurrency);
                           const timeRanges = rangesOf(rule);
                           const hasTokenLimit = Boolean(rule.input_tokens_min || rule.input_tokens_max);
                           const hasCondition = hasTokenLimit || timeRanges.length > 0;
@@ -245,11 +250,11 @@ export default function ProviderModelLibrary({
                               {!priceCurrency ? " · 未设置币种" : ""}
                             </p>
                             {rule.kind === "per_request" ? (
-                              <ModelPriceField currency={priceCurrency} basisId={basisId} label="每次请求单价" value={rule.price_per_request} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_per_request", value)} />
+                              <ModelPriceField currency={priceCurrency} explicitCurrency={explicitCurrency} defaultCurrency={defaultCurrency} onCurrencyChange={pricingCurrencySupported ? (next) => setRegisteredModelCurrency(model.name, next) : undefined} basisId={basisId} label="每次请求单价" value={rule.price_per_request} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_per_request", value)} />
                             ) : (
                               <div className="grid grid-cols-2 gap-2">
-                                <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.prompt} value={rule.price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_in", value)} />
-                                <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.completion} value={rule.price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_out", value)} />
+                                <ModelPriceField currency={priceCurrency} explicitCurrency={explicitCurrency} defaultCurrency={defaultCurrency} onCurrencyChange={pricingCurrencySupported ? (next) => setRegisteredModelCurrency(model.name, next) : undefined} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.prompt} value={rule.price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_in", value)} />
+                                <ModelPriceField currency={priceCurrency} explicitCurrency={explicitCurrency} defaultCurrency={defaultCurrency} onCurrencyChange={pricingCurrencySupported ? (next) => setRegisteredModelCurrency(model.name, next) : undefined} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.completion} value={rule.price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "price_out", value)} />
                               </div>
                             )}
                             {rule.kind === "token" ? (
@@ -258,8 +263,8 @@ export default function ProviderModelLibrary({
                                   {(rule.cache_price_in || rule.cache_price_out) ? "（已设置）" : ""}
                                 </summary>
                                 <div className="grid grid-cols-2 gap-2">
-                                  <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.cacheRead} value={rule.cache_price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_in", value)} />
-                                  <ModelPriceField currency={priceCurrency} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.cacheWrite} value={rule.cache_price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_out", value)} />
+                                  <ModelPriceField currency={priceCurrency} explicitCurrency={explicitCurrency} defaultCurrency={defaultCurrency} onCurrencyChange={pricingCurrencySupported ? (next) => setRegisteredModelCurrency(model.name, next) : undefined} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.cacheRead} value={rule.cache_price_in} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_in", value)} />
+                                  <ModelPriceField currency={priceCurrency} explicitCurrency={explicitCurrency} defaultCurrency={defaultCurrency} onCurrencyChange={pricingCurrencySupported ? (next) => setRegisteredModelCurrency(model.name, next) : undefined} basisId={basisId} label={AI_TOKEN_METRIC_LABELS.cacheWrite} value={rule.cache_price_out} onValueChange={(value) => setPricingRuleValue(model.name, rule.id, "cache_price_out", value)} />
                                 </div>
                               </details>
                             ) : null}

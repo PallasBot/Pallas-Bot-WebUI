@@ -15,6 +15,12 @@ import { formatCallLatency, CallBreakdownTable } from "./AiStatisticsDetailCards
 import type { AiStatisticsModel } from "./useAiStatisticsModel";
 
 export default function AiCallsContent({ start, end, callDimension, setCallDimension, summary, historyRows, selectedSpeak, selectedTools, stickerLabel, stickerVisionData, stickerVisionTokens, stickerVisionCurrency, aiOk, aiFail, callsSuccessTrendSeries, toolShareRows, toolSessionShareRows, speakTriggered, toolCalls, toolCallSuccessRate, toolSessionTotal, rangeProviderRows, rangeModelRows, hint, loading, rangeLabel }: Pick<AiStatisticsModel, "start" | "end" | "callDimension" | "setCallDimension" | "summary" | "historyRows" | "selectedSpeak" | "selectedTools" | "stickerLabel" | "stickerVisionData" | "stickerVisionTokens" | "stickerVisionCurrency" | "aiOk" | "aiFail" | "callsSuccessTrendSeries" | "toolShareRows" | "toolSessionShareRows" | "speakTriggered" | "toolCalls" | "toolCallSuccessRate" | "toolSessionTotal" | "rangeProviderRows" | "rangeModelRows" | "hint" | "loading" | "rangeLabel">) {
+  const stickerVisionCosts = stickerVisionTokens?.by_currency
+    ? Object.entries(stickerVisionTokens.by_currency).filter(([, row]) => Number(row.cost_total) > 0)
+    : Number(stickerVisionTokens?.cost_total) > 0 ? [[stickerVisionCurrency || "", stickerVisionTokens!]] as const : [];
+  const stickerVisionCostText = stickerVisionCosts.map(([code, row]) =>
+    `${Number(row.cost_total).toFixed(4)} ${code || "（币种未标注）"}`,
+  ).join(" · ");
   return (
           <section aria-label="调用统计" className="m-0 space-y-3">
             <ObservationMetricBand
@@ -320,11 +326,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                         stickerVisionTokens?.total_tokens ?? 0,
                       )}
                       icon={Coins}
-                      subtitle={
-                        stickerVisionTokens?.cost_total
-                          ? `${Number(stickerVisionTokens.cost_total).toFixed(4)} ${stickerVisionCurrency || "（币种未标注）"}`.trim()
-                          : "今日没有表情选图费用记录"
-                      }
+                      subtitle={stickerVisionCostText || "今日没有表情选图费用记录"}
                     />
                   </div>
                   {stickerVisionData.recent.length || stickerVisionData.recent_error ? (

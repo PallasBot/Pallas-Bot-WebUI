@@ -172,7 +172,7 @@ export default function useAiStatisticsModel({ view }: { view: "overview" | "usa
   const stickerLabel = taskStatsQ.data?.ai?.sticker_label;
   const stickerVisionData = stickerVision ?? EMPTY_STICKER_VISION;
   const stickerVisionTokens = taskStatsQ.data?.ai?.tokens?.by_task?.sticker_vision;
-  const stickerVisionCurrency = taskStatsQ.data?.ai?.tokens?.cost_currency;
+  const stickerVisionCurrency = stickerVisionTokens?.cost_currency ?? taskStatsQ.data?.ai?.tokens?.cost_currency;
 
   const rangeCacheHitRate = useMemo(
     () => cacheHitRateFromBucket(selectedRange),

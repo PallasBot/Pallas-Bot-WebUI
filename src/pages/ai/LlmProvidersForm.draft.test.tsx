@@ -478,6 +478,7 @@ it("keeps provider and model edits in one draft while switching configuration vi
 
 it("puts the price first and keeps price-rule order and units when editing conditions", async () => {
   const user = userEvent.setup();
+  serverConfig.supports_model_pricing_currency = true;
   serverConfig.routing.cost_currency = "CNY";
   serverConfig.providers[0]!.models = [{
     model_id: "m1", name: "gpt-4o", capabilities: ["text"],
@@ -502,6 +503,11 @@ it("puts the price first and keeps price-rule order and units when editing condi
     .map((id) => document.getElementById(id)?.textContent).join(" ");
   expect(described(inPrice)).toBe("CNY 按每百万 Token 计价");
   expect(described(second.getByRole("textbox", { name: "每次请求单价" }))).toBe("CNY 按每次请求计价");
+  await user.click(first.getByRole("combobox", { name: "输入币种（整个模型）" }));
+  await user.click(await screen.findByRole("option", { name: "USD · 美元" }));
+  expect(described(inPrice)).toBe("USD 按每百万 Token 计价");
+  expect(described(second.getByRole("textbox", { name: "每次请求单价" }))).toBe("USD 按每次请求计价");
+  expect(inPrice.value).toBe("1");
 
   const minTokens = first.getByPlaceholderText("最少输入 Token（选填）") as HTMLInputElement;
   expect(minTokens.closest("details")?.open).toBe(false);
@@ -514,7 +520,7 @@ it("puts the price first and keeps price-rule order and units when editing condi
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "保存服务商" }));
   await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
-    models: [expect.objectContaining({ name: "gpt-4o", pricing_rules: [
+    models: [expect.objectContaining({ name: "gpt-4o", pricing_currency: "USD", pricing_rules: [
       expect.objectContaining({ id: "token", kind: "token", price_in: 1, input_tokens_min: 64 }),
       expect.objectContaining({ id: "request", kind: "per_request", price_per_request: 0.08, daily_ranges: [["08:00", "10:00"]] }),
     ] })],

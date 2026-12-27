@@ -11599,6 +11599,11 @@ export interface components {
         };
         /** _LlmProvidersConfigData */
         _LlmProvidersConfigData: {
+            /**
+             * Supports Model Pricing Currency
+             * @default false
+             */
+            supports_model_pricing_currency: boolean;
             /** Providers */
             providers?: components["schemas"]["_LlmProviderConfigRowData"][];
             routing?: components["schemas"]["_LlmProvidersRoutingData"];
@@ -11615,6 +11620,11 @@ export interface components {
         };
         /** _LlmProvidersConfigSaveData */
         _LlmProvidersConfigSaveData: {
+            /**
+             * Supports Model Pricing Currency
+             * @default false
+             */
+            supports_model_pricing_currency: boolean;
             /** Providers */
             providers?: components["schemas"]["_LlmProviderConfigRowData"][];
             routing?: components["schemas"]["_LlmProvidersRoutingData"];

@@ -702,14 +702,35 @@ summary.llm-provider-form-group__heading::after {
 .llm-model-price-control__currency {
   align-content: center;
   max-width: 40%;
-  padding-inline: 0.45rem;
+  padding-inline: .45rem;
   border-inline-start: 1px solid var(--llm-model-stroke, var(--border));
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: .6875rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.llm-model-library__dialog .llm-model-price-control__currency-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 3.5rem;
+  height: var(--console-compact-row-height, 36px);
+  min-height: var(--console-compact-row-height, 36px);
+  padding-inline: .375rem;
+  gap: .25rem;
+  border: 0;
+  border-inline-start: 1px solid var(--llm-model-stroke, var(--border));
+  border-radius: 0 var(--control-foundation-radius, 8px) var(--control-foundation-radius, 8px) 0;
+  color: var(--text-muted);
+  background: transparent;
+  font-size: .6875rem;
+}
+.llm-model-library__dialog .llm-model-price-control__currency-select:focus-visible {
+  outline: 2px solid var(--control-foundation-focus, var(--llm-control-focus));
+  outline-offset: 1px;
+}
+.llm-model-price-control__currency-select svg { width: .75rem; height: .75rem; }
 
 @media (forced-colors: active) {
   .llm-model-library__dialog .llm-model-price-control:has(> input:focus-visible) {

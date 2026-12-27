@@ -1430,6 +1430,7 @@ function isLlmProviderModel(value: unknown): boolean {
     && optionalIs(value, "name", isString)
     && optionalIs(value, "capabilities", isStringArray)
     && optionalIs(value, "model_effort", isString)
+    && optionalIs(value, "pricing_currency", isString)
     && optionalIs(value, "pricing_rules", (rules) => Array.isArray(rules) && rules.every(isRecord));
 }
 
@@ -1503,7 +1504,8 @@ function parseLlmProvidersConfig(value: unknown): LlmProvidersConfig {
   if (!Array.isArray(providers) || !providers.every(isLlmProviderConfigRow) || !isLlmProvidersRouting(routingIn)) {
     throw new Error("LLM providers config: 响应异常");
   }
-  if (!optionalIs(value, "providers_file", isString) || !optionalIs(value, "file_exists", isBoolean)) {
+  if (!optionalIs(value, "providers_file", isString) || !optionalIs(value, "file_exists", isBoolean)
+      || !optionalIs(value, "supports_model_pricing_currency", isBoolean)) {
     throw new Error("LLM providers config: 响应异常");
   }
 

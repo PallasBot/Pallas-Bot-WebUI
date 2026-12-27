@@ -722,6 +722,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     };
   }
 
+  function setRegisteredModelCurrency(modelName: string, currency: string) {
+    setDraft((d) => ({ ...d, models: (d.models || []).map((model) =>
+      model.name === modelName ? { ...model, pricing_currency: normalizeDrawCostCurrency(currency) } : model,
+    ) }));
+  }
+
   function addPricingRule(modelName: string, kind: LlmProviderPricingRule["kind"]) {
     setDraft((d) => ({ ...d, models: (d.models || []).map((model) => model.name !== modelName ? model : {
       ...model, pricing_rules: [...(model.pricing_rules || []), newPricingRule(kind)],
@@ -1442,6 +1448,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
   const currencyControl = useMemo(() => (
     <CostCurrencySelect
+      defaultForModels
       value={normalizeDrawCostCurrency(doc.routing.cost_currency)}
       disabled={saving}
       onValueChange={(v) => {
@@ -1478,7 +1485,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           </Select>
         </ChromeField> : null}
         {tab === "upstream" && (!workspaceNavigation || wideDirectory) ? (
-          <ChromeField label="费用币种">{currencyControl}</ChromeField>
+          <ChromeField label="默认计费币种">{currencyControl}</ChromeField>
         ) : null}
 
       </>
@@ -2140,12 +2147,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   ) : null}
                     </TabsContent>
                     <TabsContent value="library" className="space-y-4">
-                    <ProviderModelLibrary draft={draft} costCurrency={doc.routing.cost_currency} librarySearch={librarySearch}
+                    <ProviderModelLibrary draft={draft} costCurrency={doc.routing.cost_currency} pricingCurrencySupported={doc.supports_model_pricing_currency === true} librarySearch={librarySearch}
                       setLibrarySearch={setLibrarySearch} models={models} modelsBusy={modelsBusy} declaredInputs={declaredInputs}
                       discoveryHint={discoveryHint} registeredModelDraft={registeredModelDraft} onDiscover={() => void refreshModels()}
                       registerProviderModel={registerProviderModel} setDefaultModel={(name) => setDraft((d) => ({ ...d, default_model: name }))}
                       setRegisteredModelCapability={setRegisteredModelCapability} setRegisteredModelEffort={setRegisteredModelEffort}
-                      addPricingRule={addPricingRule} setPricingRuleKind={setPricingRuleKind} setPricingRuleValue={setPricingRuleValue}
+                      setRegisteredModelCurrency={setRegisteredModelCurrency} addPricingRule={addPricingRule} setPricingRuleKind={setPricingRuleKind} setPricingRuleValue={setPricingRuleValue}
                       setPricingRuleRanges={setPricingRuleRanges} removePricingRule={removePricingRule}
                       removeRegisteredProviderModel={removeRegisteredProviderModel} />
                   <div className="space-y-2">

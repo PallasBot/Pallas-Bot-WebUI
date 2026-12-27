@@ -4,6 +4,8 @@ import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { COST_CURRENCIES } from "@/components/ai/CostCurrencySelect";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { decimalInputDraft, formatDecimalInput } from "@/utils/decimalInput";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
@@ -46,12 +48,18 @@ function DecimalPriceInput({ value, onValueChange, ...props }: Omit<ComponentPro
 export function ModelPriceField({
   label,
   currency,
+  explicitCurrency,
+  defaultCurrency,
+  onCurrencyChange,
   basisId,
   value,
   onValueChange,
 }: {
   label: string;
   currency: string;
+  explicitCurrency: string;
+  defaultCurrency: string;
+  onCurrencyChange?: (value: string) => void;
   basisId: string;
   value: number | undefined;
   onValueChange: (value: number) => void;
@@ -70,7 +78,17 @@ export function ModelPriceField({
           placeholder="0"
           onValueChange={onValueChange}
         />
-        {currency ? <span id={currencyId} className="llm-model-price-control__currency" title={currency}>{currency}</span> : null}
+        {currency ? <span id={currencyId} className="sr-only">{currency}</span> : null}
+        {onCurrencyChange ? <Select value={explicitCurrency || "_inherit"} onValueChange={(next) => onCurrencyChange(next === "_inherit" ? "" : next)}>
+          <SelectTrigger aria-label={`${label}币种（整个模型）`} title="修改此模型全部价格的币种，不换算数值" className="llm-model-price-control__currency-select">
+            <SelectValue>{currency || "币种"}</SelectValue>
+          </SelectTrigger>
+          <SelectContent align="end">
+            <SelectItem value="_inherit">继承默认{defaultCurrency ? `（${defaultCurrency}）` : "（未设置）"}</SelectItem>
+            {COST_CURRENCIES.map(({ value, name }) => <SelectItem key={value} value={value}>{value} · {name}</SelectItem>)}
+            {explicitCurrency && !COST_CURRENCIES.some(({ value }) => value === explicitCurrency) ? <SelectItem value={explicitCurrency}>{explicitCurrency}</SelectItem> : null}
+          </SelectContent>
+        </Select> : currency ? <span className="llm-model-price-control__currency">{currency}</span> : null}
       </div>
     </div>
   );

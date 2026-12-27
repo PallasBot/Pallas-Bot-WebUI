@@ -1164,6 +1164,10 @@ export interface LlmTokenMetricBreakdownRow {
   cache_write_tokens?: number;
   total_tokens?: number;
   cost_total?: number;
+  cost_currency?: string;
+  cost_mixed?: boolean;
+  /** 请求实际币种分桶；旧快照无此字段。 */
+  by_currency?: Record<string, Omit<LlmTokenMetricBreakdownRow, "by_currency">>;
 }
 
 export interface LlmTokenMetricsSlice {
@@ -1177,6 +1181,8 @@ export interface LlmTokenMetricsSlice {
   total_tokens: number;
   cost_total?: number;
   cost_currency?: string;
+  cost_mixed?: boolean;
+  by_currency?: LlmTokenMetricBreakdownRow["by_currency"];
   by_task: Record<string, LlmTokenMetricBreakdownRow>;
   by_provider?: Record<string, LlmTokenMetricBreakdownRow>;
   by_model?: Record<string, LlmTokenMetricBreakdownRow>;

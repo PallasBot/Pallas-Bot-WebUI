@@ -283,7 +283,7 @@ try {
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(origin + "/pallas/ai/config/provider", { waitUntil: "domcontentloaded" });
-        const currency = page.getByRole("combobox", { name: "费用币种" });
+        const currency = page.getByRole("combobox", { name: "默认计费币种" });
         await currency.waitFor();
         assert.equal(await currency.count(), 1);
         await page.getByText("选择服务商后显示模型与连接设置", { exact: true }).waitFor();
