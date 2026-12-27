@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [1.2.0] - 2026-12-27
 
 最低要求：Bot v4.8.0。使用开发版时，请确认已包含提交 [`32b93dde` · perf(webui): 按需分段下载 MiSans 可变字体](https://github.com/PallasBot/Pallas-Bot/commit/32b93ddeef24fb3a2c18277bce05f6293f87411b)。
 
@@ -118,6 +118,102 @@
 - 全站搜索采用统一清除控件，移动端底栏新增复读与任务入口并集中其他导航。
 - 明确模型请求账本不含图片生成的统计口径。
 
+### 提交明细
+
+### Added
+
+* feat(webui): 优化仪表盘连接状态与数据看板默认区间 ([2dd61fd2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2dd61fd2d11683ea7bb7387c315e33296713e7d2))
+* feat(webui): 统一 Bot 更新与重启进度弹窗 ([16cdf8ca](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/16cdf8ca00d448ea8358d95abf1b206aed6a0717))
+* feat(webui): 统一任务详情布局与媒体概览 ([58cc87d1](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/58cc87d1395d390c0e50720f151df558bf72d335))
+* feat(webui): 更新页引导安装 MiSans ([c8066b76](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c8066b76c537b001f5dc240136ee48c837f009b9))
+* feat(webui): 统一复读与聊天回合排查体验 ([f08595dc](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/f08595dc8d8bb15e40c7e151fa6dc3849012f003))
+* feat(webui): 新增快捷添加屏蔽词弹窗 ([47662ae4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/47662ae4741575b3d4f76b7b5bc03871c2bbb705))
+* feat(webui): 优化图表首次载入动效 ([09234c8b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/09234c8b721630dd1cda0ecd601ebde44549361a))
+* feat(preferences): 在界面字体偏好中下载 MiSans 到 Bot ([a0675833](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/a06758331a10cf24be8a2c8010d12443cacf40e3))
+* feat(webui): 统一管理入站过滤规则 ([87a36107](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/87a3610755b032a64523336026a7b0c84f645379))
+* feat(update): 恢复更新进度并验证新版上线 ([4499d12c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4499d12cd3e9076b68430ace8eaa9b61f405c4e0))
+* feat(ai): 支持模型独立币种与分币种费用展示 ([5f5372e3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/5f5372e307be582be9d2614494e651f2d3e2ffc5))
+* feat(repeater): 按群回放推荐接话档位并支持确认应用 (#160) ([362b7b25](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/362b7b25ca5f3ea56d2482809789e71fd059563d))
+* feat(config): 按草稿版本校验配置保存 (#159) ([b5d832c3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b5d832c34d2f313106f92187bb29f59db76a9ba9))
+* feat(config): 展示群复读回放与配置变更历史 (#158) ([e1b5cb0e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e1b5cb0ed17ea3241c76b31869519ddd5340d70f))
+* feat(config): 支持按群批量编辑与配置回退预览 (#157) ([9ab8123c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/9ab8123c44ae81d06cbf2a7d98c2ee52306e2ce5))
+* feat(update): 新增网络代理设置与进度恢复 ([58fe08f6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/58fe08f680ec235c935c59a17968b453b1729804))
+* feat(config): 提供配置恢复与分群复读设置 (#156) ([c2a7733a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c2a7733ac8b543ff193b1e6527263999de322bee))
+* feat(repeater): 支持归档检索与优化处理明细 ([65b3933a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/65b3933a9f782d2de834e557797530deac527a8d))
+* feat(config): 完善复读频率控制与配置检索引导 (#155) ([734989fd](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/734989fd2115edfaad2edb9e2f690caaa69f9759))
+* feat(search): 全局页面与配置检索及移动端体验优化 ([38405f67](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/38405f67452b443fb5cd111042f6d92bab4faf56))
+* feat(blacklist): 独立黑名单治理与数据库检索 ([a1edd603](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/a1edd60320d249fc15421a62bfa87c6e63fae9a2))
+* feat(settings): 按使用场景编排复读与基础配置 (#153) ([edaaa3d7](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/edaaa3d735d123be391410bbabc73ecd99012e16))
+* feat(ai): 联网搜索调度与服务健康面板 (#154) ([1b9c7307](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1b9c730733458695253ccbe7cc0e48e58ccbe645))
+* feat(ai): 动态配置和测试联网搜索服务 (#152) ([2d803b29](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2d803b29195003aa9db786e9c6f5442796e6c07b))
+* feat(home): 展示 Bot 资源占用与运行时长 ([c471dbe6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c471dbe6dd46627804b62dd0aa5e0208c4a18d7f))
+* feat(database): 展示数据库总量与各表占用 ([b5dae942](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b5dae9429493ec042f6af7f3ec142e8474ef0419))
+* feat(observation): 完善图片归档与任务日志体验 ([14c211bd](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/14c211bdfc4e79c3d371432f480c8232ac504734))
+* feat(observation): 完善 AI 任务诊断与日志跳转 ([ab287c4b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ab287c4b926da9f9b2735dd3118791b1f109b52e))
+
+### Fixed
+
+* fix(webui): 分离数据库清理预估与执行确认 ([430dfc1a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/430dfc1a7cda49c6deaa90738d28f38248c7bf0e))
+* fix(webui): 保留日期快捷图标并修正黑名单布局断点 ([fa7cf0a0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/fa7cf0a0f59d3926e2141664c9c8c89d3fd2c0d8))
+* fix(webui): 优先加载自托管 MiSans 并统一侧栏排版 ([cb76ecb1](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/cb76ecb1a5ff44e371146bbde15b5260256319b7))
+* fix(webui): 统一治理页面页头间距 ([ee21f82c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ee21f82c37f54007ec0f4eb8bd7cd9e2a0140313))
+* fix(webui): 全局搜索定位并高亮目标配置 ([3936484f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3936484f8c92f2723516eec455478aee14aedd68))
+* fix(webui): 精简偏好跳转与历史折叠按钮 ([27c49db4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/27c49db408e4c48ebd2397aca2033f98fe6104a7))
+* fix(plugins): 刷新插件实际版本并集中更新提醒 ([635d2f0c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/635d2f0cd142ccf91de64167e1456e5c611e4507))
+* fix(update): 自动回退期间保留可读版本状态 ([18555a54](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/18555a5455dfc561069f3d0b353e45c3ce1539ae))
+* fix(webui): 优化模型配置布局与更新诊断反馈 ([17213363](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/17213363b9ecbbab1763d431ba37a017a083beab))
+* fix(blacklist): 补齐桌面表头并统一列对齐 ([b29c8663](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b29c8663fa818cf0ee371acc49b1dab4c456339c))
+* fix(ai): 对齐手机端工具分区选择器 ([b958c111](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/b958c111ed3e27e6005633bae2876c724f4104ad))
+* fix(blacklist): 优化审计时间排版 ([316ee9c7](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/316ee9c72d0eb1416fdd2fb7080b8129fd80970f))
+* fix(input): 修复中文输入法组词与候选确认 ([89570fc4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/89570fc44e1f50583346d1368b8ebb77cba625ce))
+* fix(community): 对齐统计缓存时效与热词刷新状态 (#151) ([973fe8a8](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/973fe8a823a2b942521a8949b5d776c1ecdb8181))
+* fix(community): 统计与语料页面对齐当前统计口径和自动接入流程 ([743f4766](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/743f476602a26760cf8dba28be5af9bdda79cd6b))
+* fix(home): 明确消息收发标签与资源占用配色 ([8e76da80](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8e76da80890a96532dcdf92e8ccbd124da552ac2))
+* fix(ui): 优化移动端插件配置双列布局 ([5334d54c](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/5334d54cf14b36141905252f8562de08141eb34b))
+* fix(community): 关闭社区投稿入口并兼容旧链接 ([1bfb26ec](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1bfb26eca910e9e8a88f590c27af3dbf323ddac0))
+* fix(ui): 稳定侧栏与任务详情交互 ([0ed3780d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/0ed3780d65f10aa3392e05101ca93509ac2ee7f4))
+* fix(nav): 调整移动端 AI 观测入口 ([140c6bce](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/140c6bcef38fe7022a7c3c6dd050aa7423695820))
+* fix(tasks): 统一失败任务报错入口 ([e266328b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e266328b3f2a7d9ce51d06c8f1b747d409f13f44))
+* fix(repeater): 修复正文开关切换后刷新 ([489f5d01](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/489f5d0161555a9cbec25a56a3ce6234608a6a3a))
+* fix(update): 居中显示版本信息文字 ([4b39583b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/4b39583b019f36252fd1ccc7f32d6564821f4c24))
+* fix(ui): 保留首次设置复检失败提示 ([3659414e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3659414e506d008bddc87ccbe8777a4cd09a5afd))
+* fix(ui): 统一配置保存通知与回执 ([3d627caa](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3d627caa51f62639a0a856eab6e8c75a6a98f485))
+
+### Changed
+
+* perf(update): 渐进展示版本列表与更新网络诊断 ([5d958b4a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/5d958b4a0751d91aed2c36d6dba85b5330239a40))
+* perf(update): 分项展示更新检查进度 ([ad78f0d5](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ad78f0d572507795be62169edb4258dde2cb4d95))
+* perf(ci): 均衡 WebUI 测试分片与浏览器缓存 ([3319b2cf](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3319b2cfa28dd8cac70c136a5d34ae1901f86b37))
+* refactor(webui): 退役独立好友配置页面 ([609c2bb4](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/609c2bb42cd29e6bc01f9458305060444ecb81af))
+* refactor(webui): 统一入站过滤选择器与消息审查入口 ([1e6b349f](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1e6b349f0037d30b3eb02d797ad076154ab3124f))
+* refactor(webui): 分层展示聊天回合诊断信息 ([422162cc](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/422162ccda14b48a0e3b62b4eccc25e1caa0cce0))
+* refactor(webui): 统一任务诊断列与历史操作布局 ([e67ec545](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e67ec545caff5f7de02d185690b36b0a92faf861))
+* refactor(webui): 移除语义风格样本管理入口 ([e57b4221](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e57b4221fa36412b27ebfd7497eb3eb30212c686))
+* refactor(webui): 统一辅助信息、字体层级与侧栏操作 ([dcc96780](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/dcc96780496cc6cc25ed52766acbb16fd3f4664a))
+* refactor(webui): 精简近期页面的辅助文案 ([ce4360f3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/ce4360f3bbfc1847612c66bf79faf815f54ecf8a))
+* refactor(webui): 统一任务记录元信息展示 ([382de827](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/382de827a0e09938dc63039a1be515d73df2fd28))
+* refactor(webui): 优化入站过滤布局与词条管理 ([6303216a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6303216a67d5056d71890054755e49878ddfee1e))
+* refactor(config): 统一配置单卡布局与历史操作 ([1e9af0aa](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1e9af0aad44b740dd6afdfd1b3418968dd8a802d))
+* refactor(update): 集中 GitHub 令牌配置与密钥显示 ([71545f2a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/71545f2a282fd58233e9617def13cb009154d23c))
+* refactor(update): 统一提交时间线及移动端操作栏 ([bf431d6b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/bf431d6ba3b3d58501a2d4425d83acbdcbe6e70e))
+* refactor(ai): 简化任务编排与弹窗保存 ([8aa37b02](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8aa37b022eed2b83099eda6d10243d082e897cb9))
+* refactor(tasks): 统一任务列表与详情浏览交互 ([63bac12a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/63bac12ae1bca8a9bce4e4bdad6ec56c6ff7fb71))
+* refactor(repeater): 统一复读记录与任务详情工作区 ([7632277b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/7632277b331aca05baa7ad5dfb2f009c2e26d45f))
+* refactor(database): 退役重复黑名单审计浏览 ([248316c5](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/248316c5bff0fd192bb29372e69cdd0097bd2497))
+* refactor(community): 精简统计与语料文案及接入引导 ([e59ec19a](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/e59ec19a748c00dfe1de05ffea8f50293489c86f))
+* refactor(ui): 统一搜索控件与移动快捷导航 ([d766eeb0](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/d766eeb048e10fa18f47043aac3d9d2c470848f0))
+* test(webui): 补齐选择器浏览器验收数据 ([04bab4ea](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/04bab4ea4e6097bf6ae061f1874d85d23187dbaa))
+* style(config): 移除分组标题色块 ([1b85cf82](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/1b85cf82a0a7d130aea487e4e0e2978f7aae53e0))
+* test(webui): 同步黑名单与配置工具条验收 ([6138a45d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/6138a45d2f06a58a74c25cb70161435496a1f704))
+* style(config): 统一主题色分组标题与轻分割线 ([8f4bfaeb](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/8f4bfaeb3969d60ad6e81b2344f38adec2482112))
+* style(ui): 统一全站日期时间格式 ([3f86bcbc](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/3f86bcbcf4faefb76dedc081a1b7cd28010c6d02))
+* test(ui): 完善布局与交互验收规范 ([15c12d3d](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/15c12d3dd1bfa54c6e81e09e0076dbc67ea11912))
+* test(nav): 修复移动导航验收时序 ([5aeb5aa2](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/5aeb5aa2ed2c8b22a9d40eb422a9b754d5e0afda))
+* test(media): 覆盖绘图归档切换与未保存配置保护 ([c1324ad3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c1324ad35d25f38a6094bae3dac49ab57f96e822))
+
+**完整变更**: [`v1.1.2...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.2...HEAD)
+
+
 ## [1.1.2] - 2026-12-23
 
 最低要求：Bot v4.7.1。使用开发版时，请确认已包含提交 [`b77ccdf0` · perf(webui): 区分缓存与手动更新检查](https://github.com/PallasBot/Pallas-Bot/commit/b77ccdf04c75ee6c94ba3f29b5053f0ab063feb2)。
@@ -149,7 +245,6 @@
 * test(ui): 落地设计规范与布局验收 ([596e412b](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/596e412b68de2854d413e4af517dbe9d399ac1c6))
 
 **完整变更**: [`v1.1.1...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.1...HEAD)
-
 
 ## [1.1.1] - 2026-12-21
 
