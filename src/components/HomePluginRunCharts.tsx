@@ -208,7 +208,7 @@ export default function HomePluginRunCharts({
                     </span>
                     <div className="home-plugin-bars__track">
                       <span
-                        className="home-plugin-bars__fill home-plugin-bars__fill--runs"
+                        className="home-plugin-bars__fill home-plugin-bars__fill--runs chart-enter--rank"
                         style={{ width: `${rankBarWidthPercent(p.runs_today, maxRunsToday)}%` }}
                       />
                     </div>

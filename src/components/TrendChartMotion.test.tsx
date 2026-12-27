@@ -7,11 +7,13 @@ import ChartsNamedSeriesTrend from "./ChartsNamedSeriesTrend";
 afterEach(cleanup);
 
 function paths(container: HTMLElement) {
-  const line = container.querySelector(".gs-trend-chart__line--animate");
-  const area = container.querySelector(".gs-trend-chart__area");
+  const group = container.querySelector(".chart-enter--trend");
+  const line = group?.querySelector(".gs-trend-chart__line");
+  const area = group?.querySelector(".gs-trend-chart__area");
+  expect(group).not.toBeNull();
   expect(line).not.toBeNull();
   expect(area).not.toBeNull();
-  return { line: line!, area: area! };
+  return { group: group!, line: line!, area: area! };
 }
 
 it("keeps daily trend paths mounted on data refresh", () => {
@@ -24,6 +26,7 @@ it("keeps daily trend paths mounted on data refresh", () => {
   const d = before.line.getAttribute("d");
   view.rerender(<GsDualAxisTrendChart rows={[{ ...rows[0], sent: 3 }, rows[1]]} />);
   const after = paths(view.container);
+  expect(after.group).toBe(before.group);
   expect(after.line).toBe(before.line);
   expect(after.area).toBe(before.area);
   expect(after.line.getAttribute("d")).not.toBe(d);
@@ -36,6 +39,7 @@ it("keeps named trend paths mounted on data refresh", () => {
   const d = before.line.getAttribute("d");
   view.rerender(<ChartsNamedSeriesTrend series={[{ ...series[0], points: [{ at: 1766200000, total: 2 }, series[0].points[1]] }]} />);
   const after = paths(view.container);
+  expect(after.group).toBe(before.group);
   expect(after.line).toBe(before.line);
   expect(after.area).toBe(before.area);
   expect(after.line.getAttribute("d")).not.toBe(d);

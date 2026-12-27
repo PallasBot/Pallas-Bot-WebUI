@@ -86,15 +86,17 @@ export default function HomeHourlyChartSvg({ pack }: { pack: HourlyChartPack }) 
             {h}
           </text>
         ))}
-        {pack.layers.map((ly, idx) => (
-          <polyline
-            key={`hl-${idx}`}
-            className="home-plugin-hourly__line"
-            fill="none"
-            stroke={ly.color}
-            points={ly.poly}
-          />
-        ))}
+        <g className="chart-enter--trend">
+          {pack.layers.map((ly, idx) => (
+            <polyline
+              key={`hl-${idx}`}
+              className="home-plugin-hourly__line"
+              fill="none"
+              stroke={ly.color}
+              points={ly.poly}
+            />
+          ))}
+        </g>
         {hoverX != null ? (
           <line
             className="home-plugin-hourly__crosshair"

@@ -117,28 +117,30 @@ export default function TokenDonutChart({
     >
       <div className="relative mx-auto size-[9.5rem] shrink-0 sm:mx-0">
         <svg viewBox="0 0 200 200" className="h-full w-full" role="img" aria-label="占比分布">
-          {slices.map((s) => {
-            const isActive = active === s.key;
-            const dimmed = active != null && !isActive;
-            return (
-              <path
-                key={s.key}
-                d={s.d}
-                fill={s.color}
-                opacity={dimmed ? 0.35 : 1}
-                className="cursor-pointer transition-opacity"
-                style={{
-                  transformOrigin: "100px 100px",
-                  transform: isActive ? "scale(1.04)" : undefined,
-                  filter: isActive ? "drop-shadow(0 2px 4px rgba(0,0,0,0.18))" : undefined,
-                }}
-                onMouseEnter={() => setActive(s.key)}
-                onMouseLeave={() => setActive(null)}
-                onFocus={() => setActive(s.key)}
-                onBlur={() => setActive(null)}
-              />
-            );
-          })}
+          <g className="chart-enter--donut">
+            {slices.map((s) => {
+              const isActive = active === s.key;
+              const dimmed = active != null && !isActive;
+              return (
+                <path
+                  key={s.key}
+                  d={s.d}
+                  fill={s.color}
+                  opacity={dimmed ? 0.35 : 1}
+                  className="cursor-pointer transition-opacity"
+                  style={{
+                    transformOrigin: "100px 100px",
+                    transform: isActive ? "scale(1.04)" : undefined,
+                    filter: isActive ? "drop-shadow(0 2px 4px rgba(0,0,0,0.18))" : undefined,
+                  }}
+                  onMouseEnter={() => setActive(s.key)}
+                  onMouseLeave={() => setActive(null)}
+                  onFocus={() => setActive(s.key)}
+                  onBlur={() => setActive(null)}
+                />
+              );
+            })}
+          </g>
         </svg>
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-5 text-center">
           {activeSlice ? (

@@ -68,7 +68,7 @@ export default function ChartsHorizontalRankBars({
               title={`${title}: ${row.value}${unit}`}
             >
               <div
-                className="charts-rank-bars__fill h-full rounded-full motion-safe:transition-[width,opacity] duration-200"
+                className="charts-rank-bars__fill chart-enter--rank h-full rounded-full motion-safe:transition-[width,opacity] duration-200"
                 style={{ width: `${pct}%`, background: accent }}
               />
             </div>

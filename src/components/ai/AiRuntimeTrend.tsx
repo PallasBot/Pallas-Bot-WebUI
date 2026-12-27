@@ -120,16 +120,23 @@ export default function AiRuntimeTrend({
           {highlighted && (latency
             ? <line x1={x(selectedIndex)} x2={x(selectedIndex)} y1={TOP} y2={BASE} strokeDasharray="4 4" className="stroke-muted-foreground/50" />
             : <rect x={LEFT + step * selectedIndex} y={TOP} width={step} height={BASE - TOP} className="fill-pallas-border/35" />)}
-          {latency && <path d={path} fill="none" className={LATENCY_STROKE} strokeWidth={2} />}
-          {buckets.map((row, i) => {
-            const value = values[i];
-            return (
-              <g key={row.label}>
-                {!latency && <>
-                  {row.succeeded > 0 && <rect x={x(i) - width / 2} y={y(row.succeeded)} width={width} height={BASE - y(row.succeeded)} className={SUCCESS} />}
-                  {row.failed > 0 && <rect x={x(i) - width / 2} y={y(runtimeCount(row))} width={width} height={y(row.succeeded) - y(runtimeCount(row))} rx={1} className={FAILED} />}
-                </>}
-                {latency && value != null && <circle cx={x(i)} cy={y(value)} r={highlighted && i === selectedIndex ? 4 : 2.6} className={LATENCY} />}
+          <g className={latency ? "chart-enter--trend" : "chart-enter--bars"}>
+            {latency && <path d={path} fill="none" className={LATENCY_STROKE} strokeWidth={2} />}
+            {buckets.map((row, i) => {
+              const value = values[i];
+              return (
+                <g key={row.label}>
+                  {!latency && <>
+                    {row.succeeded > 0 && <rect x={x(i) - width / 2} y={y(row.succeeded)} width={width} height={BASE - y(row.succeeded)} className={SUCCESS} />}
+                    {row.failed > 0 && <rect x={x(i) - width / 2} y={y(runtimeCount(row))} width={width} height={y(row.succeeded) - y(runtimeCount(row))} rx={1} className={FAILED} />}
+                  </>}
+                  {latency && value != null && <circle cx={x(i)} cy={y(value)} r={highlighted && i === selectedIndex ? 4 : 2.6} className={LATENCY} />}
+                </g>
+              );
+            })}
+          </g>
+          {buckets.map((row, i) => (
+            <g key={row.label}>
                 {ticks.has(i) && <text x={x(i)} y={H - 7} textAnchor="middle" className="fill-muted-foreground" fontSize={12}>{row.label.split("–")[0]}</text>}
                 <rect x={LEFT + step * i} y={TOP} width={step} height={BASE - TOP} fill="transparent"
                   data-runtime-bucket={i}
@@ -145,9 +152,8 @@ export default function AiRuntimeTrend({
                     setPinned((previous) => previous === i ? null : i);
                   }}
                 />
-              </g>
-            );
-          })}
+            </g>
+          ))}
         </svg>
         {highlighted && (
           <div aria-hidden="true" data-runtime-readout

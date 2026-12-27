@@ -97,18 +97,20 @@ export default function HomeBucketChartSvg({
             {xk.t}
           </text>
         ))}
-        {pack.bars.map((b, bi) => (
-          <rect
-            key={`bb-${bi}`}
-            className={cn("home-plugin-bucket__bar", hoverIndex != null && "home-plugin-bucket__bar--active")}
-            x={b.x}
-            y={b.y}
-            width={b.w}
-            height={b.h}
-            rx={2.5}
-            fill={b.fill}
-          />
-        ))}
+        <g className="chart-enter--bars">
+          {pack.bars.map((b, bi) => (
+            <rect
+              key={`bb-${bi}`}
+              className={cn("home-plugin-bucket__bar", hoverIndex != null && "home-plugin-bucket__bar--active")}
+              x={b.x}
+              y={b.y}
+              width={b.w}
+              height={b.h}
+              rx={2.5}
+              fill={b.fill}
+            />
+          ))}
+        </g>
         {hoverX != null ? (
           <line
             className="home-plugin-bucket__cursor"

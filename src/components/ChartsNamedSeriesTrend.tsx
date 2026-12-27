@@ -215,24 +215,41 @@ export default function ChartsNamedSeriesTrend({
                 </text>
               ))}
 
-              {pack.series.map((s) => (
-                <path
-                  key={`${uid}-area-${s.def.id}`}
-                  className="gs-trend-chart__area"
-                  d={s.areaD}
-                  fill={`url(#${uid}-area-${s.def.id})`}
-                />
-              ))}
+              <g className="chart-enter--trend">
+                {pack.series.map((s) => (
+                  <path
+                    key={`${uid}-area-${s.def.id}`}
+                    className="gs-trend-chart__area"
+                    d={s.areaD}
+                    fill={`url(#${uid}-area-${s.def.id})`}
+                  />
+                ))}
 
-              {pack.series.map((s) => (
-                <path
-                  key={`${uid}-line-${s.def.id}`}
-                  className="gs-trend-chart__line gs-trend-chart__line--animate"
-                  d={s.pathD}
-                  fill="none"
-                  stroke={s.def.color}
-                />
-              ))}
+                {pack.series.map((s) => (
+                  <path
+                    key={`${uid}-line-${s.def.id}`}
+                    className="gs-trend-chart__line"
+                    d={s.pathD}
+                    fill="none"
+                    stroke={s.def.color}
+                  />
+                ))}
+
+                {pack.series.map((s) =>
+                  s.points.map((p, di) => (
+                    <circle
+                      key={`${s.def.id}-${di}`}
+                      className={cn("gs-trend-chart__dot", pin.index === di && "gs-trend-chart__dot--active")}
+                      cx={p.x}
+                      cy={p.y}
+                      r={4}
+                      fill={s.def.color}
+                      strokeWidth={2}
+                    />
+                  )),
+                )}
+
+              </g>
 
               {pin.index != null ? (
                 <line
@@ -243,20 +260,6 @@ export default function ChartsNamedSeriesTrend({
                   y2={pack.bottom}
                 />
               ) : null}
-
-              {pack.series.map((s) =>
-                s.points.map((p, di) => (
-                  <circle
-                    key={`${s.def.id}-${di}`}
-                    className={cn("gs-trend-chart__dot", pin.index === di && "gs-trend-chart__dot--active")}
-                    cx={p.x}
-                    cy={p.y}
-                    r={4}
-                    fill={s.def.color}
-                    strokeWidth={2}
-                  />
-                )),
-              )}
 
               <rect
                 className="gs-trend-chart__hit"

@@ -70,20 +70,11 @@
   text-anchor: middle;
 }
 
-.gs-trend-chart__area {
-  opacity: 1;
-  animation: gs-trend-area-in 180ms ease-out;
-}
-
 .gs-trend-chart__line {
   stroke-width: 2.25px;
   stroke-linecap: round;
   stroke-linejoin: round;
   vector-effect: non-scaling-stroke;
-}
-
-.gs-trend-chart__line--animate {
-  animation: gs-trend-line-in 240ms ease-out;
 }
 
 .gs-trend-chart__crosshair {
@@ -103,29 +94,6 @@
 .gs-trend-chart__dot--active {
   r: 6px;
   stroke: var(--bg-card, #fff);
-}
-
-/* The base state is visible even if animation is disabled. */
-html[data-motion="gentle"] :is(.gs-trend-chart__line--animate, .gs-trend-chart__area),
-html[data-motion="off"] :is(.gs-trend-chart__line--animate, .gs-trend-chart__area) {
-  animation: none;
-}
-
-/* Keep readings visible immediately when the OS requests reduced motion. */
-@media (prefers-reduced-motion: reduce) {
-  .gs-trend-chart__line--animate {
-    animation: none;
-    stroke-dashoffset: 0;
-    stroke-dasharray: none;
-  }
-  .gs-trend-chart__area {
-    animation: none;
-    opacity: 1;
-  }
-  .gs-trend-chart__dot {
-    animation: none;
-    transition: none;
-  }
 }
 
 .gs-trend-chart__hit {
@@ -228,18 +196,4 @@ html[data-motion="off"] :is(.gs-trend-chart__line--animate, .gs-trend-chart__are
   height: 4px;
   border-radius: 999px;
   flex-shrink: 0;
-}
-
-@keyframes gs-trend-line-in {
-  from { opacity: 0.68; }
-  to { opacity: 1; }
-}
-
-@keyframes gs-trend-area-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }

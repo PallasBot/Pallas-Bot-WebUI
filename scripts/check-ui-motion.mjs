@@ -1,4 +1,4 @@
-// Verify real computed SVG visibility against the shared source styles.
+// Verify actual computed SVG geometry against the shared source styles.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
@@ -22,30 +22,91 @@ try {
     try {
       const page = await context.newPage();
       await page.setContent(`<!doctype html><html data-motion="${mode}"><head><style>${css.join("\n")}</style></head><body>
-        <svg width="300" height="120" viewBox="0 0 300 120">
-          <path class="gs-trend-chart__area" d="M0 120 L0 80 L300 20 L300 120 Z" fill="blue"/>
-          <path class="gs-trend-chart__line gs-trend-chart__line--animate" d="M0 80 L300 20" stroke="blue" fill="none"/>
-        </svg></body></html>`);
+        <svg width="300" height="130" viewBox="0 0 300 130">
+          <line data-axis x1="0" x2="300" y1="120" y2="120" stroke="gray"/>
+          <g class="chart-enter--trend">
+            <path class="gs-trend-chart__area" d="M0 120 L0 80 L300 20 L300 120 Z" fill="blue"/>
+            <path class="gs-trend-chart__line" d="M0 80 L300 20" stroke="blue" fill="none"/>
+          </g>
+          <g class="chart-enter--bars"><rect x="20" y="60" width="40" height="60" fill="red"/>
+            <rect x="70" y="20" width="40" height="100" fill="blue"/></g>
+          <g class="chart-enter--donut"><circle cx="220" cy="60" r="25" stroke="blue" stroke-width="12" fill="none"/></g>
+          <rect data-hit x="0" y="0" width="300" height="120" fill="transparent"/>
+        </svg>
+        <div class="chart-enter--rank" style="width:200px;height:8px;background:blue"></div>
+        </body></html>`);
       const state = () => page.evaluate(() => {
-        const area = getComputedStyle(document.querySelector(".gs-trend-chart__area"));
-        const line = getComputedStyle(document.querySelector(".gs-trend-chart__line--animate"));
-        return { area: Number(area.opacity), line: Number(line.opacity), areaAnimation: area.animationName,
-          lineAnimation: line.animationName, dash: line.strokeDasharray };
+        const groups = Object.fromEntries(["trend", "bars", "rank", "donut"].map(type => {
+          const el = document.querySelector(`.chart-enter--${type}`);
+          const style = getComputedStyle(el);
+          return [type, { opacity: Number(style.opacity), animation: style.animationName,
+            duration: style.animationDuration, clip: style.clipPath, transform: style.transform }];
+        }));
+        const line = getComputedStyle(document.querySelector(".gs-trend-chart__line"));
+        return { groups, dash: line.strokeDasharray, axis: getComputedStyle(document.querySelector("[data-axis]")).animationName,
+          hit: getComputedStyle(document.querySelector("[data-hit]")).animationName };
+      });
+
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) {
+          animation.pause();
+          animation.currentTime = 0;
+        }
       });
       const initial = await state();
       assert.equal(initial.dash, "none");
-      if (mode !== "standard" || reducedMotion === "reduce") {
-        assert.equal(initial.area, 1);
-        assert.equal(initial.line, 1);
-        assert.equal(initial.areaAnimation, "none");
-        assert.equal(initial.lineAnimation, "none");
+      assert.equal(initial.axis, "none");
+      assert.equal(initial.hit, "none");
+      const staticMode = mode === "off" || reducedMotion === "reduce";
+      if (staticMode) {
+        for (const group of Object.values(initial.groups)) {
+          assert.equal(group.opacity, 1);
+          assert.equal(group.animation, "none");
+          assert.equal(group.clip, "none");
+          assert.equal(group.transform, "none");
+        }
+      } else if (mode === "gentle") {
+        for (const group of Object.values(initial.groups)) {
+          assert.equal(group.animation, "chart-data-fade-in");
+          assert.ok(group.opacity >= 0.72 - 0.001 && group.opacity < 1);
+          assert.equal(group.clip, "none");
+          assert.equal(group.transform, "none");
+        }
       } else {
-        assert.ok(initial.line >= 0.68 - 0.001);
-        await page.waitForFunction(() => Array.from(document.getAnimations()).every(animation => animation.playState === "finished"));
-        const final = await state();
-        assert.equal(final.area, 1);
-        assert.equal(final.line, 1);
+        assert.equal(initial.groups.trend.duration, "0.6s");
+        assert.equal(initial.groups.bars.duration, "0.7s");
+        assert.match(initial.groups.trend.clip, /100%/);
+        assert.equal(initial.groups.bars.transform, "matrix(1, 0, 0, 0, 0, 0)");
+        assert.equal(initial.groups.rank.transform, "matrix(0, 0, 0, 1, 0, 0)");
+        assert.match(initial.groups.donut.transform, /0\.88/);
+        // The next sample must not be at either end (no instant snap/bounce).
+        await page.evaluate(() => {
+          for (const animation of document.getAnimations()) animation.currentTime = 250;
+        });
+        const mid = await state();
+        assert.notEqual(mid.groups.trend.clip, initial.groups.trend.clip);
+        assert.notEqual(mid.groups.bars.transform, initial.groups.bars.transform);
+        assert.notEqual(mid.groups.rank.transform, initial.groups.rank.transform);
+        assert.notEqual(mid.groups.donut.transform, initial.groups.donut.transform);
       }
+      await page.evaluate(() => {
+        for (const animation of document.getAnimations()) animation.finish();
+      });
+      await page.waitForFunction(() => document.getAnimations().every(animation => animation.playState === "finished"));
+      const final = await state();
+      for (const group of Object.values(final.groups)) {
+        assert.equal(group.opacity, 1);
+        assert.equal(group.clip, "none");
+        assert.equal(group.transform, "none");
+      }
+      // Updating values in the existing DOM shouldn't start over.
+      await page.evaluate(() => {
+        document.querySelector(".gs-trend-chart__line").setAttribute("d", "M0 60 L300 30");
+        document.querySelector(".chart-enter--bars rect").setAttribute("height", "50");
+        document.querySelector(".chart-enter--rank").style.width = "140px";
+      });
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+      assert.ok(await page.evaluate(() => document.getAnimations().every(animation => animation.playState === "finished")));
       console.log(`PASS ${mode} / ${reducedMotion}`);
     } finally { await context.close(); }
   }

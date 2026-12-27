@@ -5,6 +5,9 @@
   --motion-exit: 110ms;
   --motion-disclosure: 140ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-chart-trend: 600ms;
+  --motion-chart-bars: 700ms;
+  --motion-chart-ease: cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 html[data-motion="gentle"] {
@@ -24,6 +27,59 @@ html[data-motion="gentle"] {
 @keyframes ui-layer-out {
   from { opacity: 1; }
   to { opacity: 0; }
+}
+
+/* Only the data geometry enters. Axes, labels, and hit regions stay stable,
+   and a mounted geometry group does not restart when polling updates values. */
+@keyframes chart-trend-in {
+  from { clip-path: inset(-12px 100% -12px -12px); }
+  to { clip-path: inset(-12px -12px -12px -12px); }
+}
+@keyframes chart-bars-in {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+@keyframes chart-rank-in {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes chart-donut-in {
+  from { transform: scale(0.88); opacity: 0.65; }
+  to { transform: scale(1); opacity: 1; }
+}
+@keyframes chart-data-fade-in {
+  from { opacity: 0.72; }
+  to { opacity: 1; }
+}
+
+.chart-enter--bars {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+.chart-enter--rank {
+  transform-origin: left center;
+}
+.chart-enter--donut {
+  transform-origin: center;
+  transform-box: view-box;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="standard"] .chart-enter--trend {
+    animation: chart-trend-in var(--motion-chart-trend) var(--motion-chart-ease);
+  }
+  html[data-motion="standard"] .chart-enter--bars {
+    animation: chart-bars-in var(--motion-chart-bars) var(--motion-chart-ease);
+  }
+  html[data-motion="standard"] .chart-enter--rank {
+    animation: chart-rank-in var(--motion-chart-bars) var(--motion-chart-ease);
+  }
+  html[data-motion="standard"] .chart-enter--donut {
+    animation: chart-donut-in var(--motion-chart-trend) var(--motion-chart-ease);
+  }
+  html[data-motion="gentle"] :is(.chart-enter--trend, .chart-enter--bars, .chart-enter--rank, .chart-enter--donut) {
+    animation: chart-data-fade-in 240ms ease-out;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
