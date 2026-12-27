@@ -357,7 +357,7 @@ try {
         const currency = page.getByRole("combobox", { name: "默认计费币种" });
         await currency.waitFor();
         assert.equal(await currency.count(), 1);
-        await page.getByText("选择服务商后显示模型与连接设置", { exact: true }).waitFor();
+        await page.getByText("选择服务商查看模型与连接", { exact: true }).waitFor();
         assert.equal(await page.getByRole("tab", { name: "模型列表", exact: true }).count(), 0);
         if (width < 1180) {
           const controls = await Promise.all([

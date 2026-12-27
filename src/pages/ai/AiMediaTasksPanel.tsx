@@ -541,7 +541,7 @@ export default function AiMediaTasksPanel() {
   return (
     <div className="space-y-4">
       {!scopeIsValid ? (
-        <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看媒体任务</p>
+        <p className="alert alert--err" role="alert">Bot QQ 与群号须为有效的非负整数</p>
       ) : null}
       <Card>
         {!selectedId && <TaskBrowserHeader icon={ListTodo} title="最近媒体任务"
@@ -584,11 +584,11 @@ export default function AiMediaTasksPanel() {
         <CardContent className={taskListStyles.content}>
           {filterMismatch ? <p className="alert alert--err" role="alert">当前 Bot 未确认时间或关键词筛选；同步更新后重试</p> : null}
           {scopeMismatch ? (
-            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误判，未展示媒体任务</p>
+            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致，已隐藏</p>
           ) : null}
           {rowScopeMismatch ? <p className="alert alert--err" role="alert">部分任务归属与所选范围不一致，已隐藏</p> : null}
           {tasksQuery.isRefetchError && result ? (
-            <p className="alert alert--err" role="alert">刷新失败，仍显示上次媒体任务列表</p>
+            <p className="alert alert--err" role="alert">刷新失败，显示上次列表</p>
           ) : null}
           <StateBlock loading={!selectedId && scopeIsValid && tasksQuery.isLoading} error={selectedId || result || !tasksQuery.error ? undefined :
             isAxiosError(tasksQuery.error) && tasksQuery.error.response?.status === 404
@@ -785,12 +785,12 @@ export default function AiMediaTasksPanel() {
             ) : (
               <p className={taskListStyles.empty}>
                 {!scopeIsValid
-                  ? "修正上方的 Bot QQ 或群号后可查看媒体任务"
+                  ? "请修正 Bot QQ 或群号"
                   : scopeMismatch || filterMismatch
                     ? "任务筛选尚未确认"
                     : stateFilter !== "all" || capabilityFilter !== "all" || period !== "all" || debouncedSearch !== ""
-                      ? "当前筛选下没有媒体任务"
-                      : "当前范围还没有媒体任务"}
+                      ? "暂无匹配任务"
+                      : "暂无媒体任务"}
               </p>
             )}
           </StateBlock>

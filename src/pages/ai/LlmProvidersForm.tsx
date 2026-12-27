@@ -1691,7 +1691,6 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                 <AiSectionHeader
                   icon={Cloud}
                   title="模型服务商"
-                  lead="选择服务商，管理连接与模型"
                 />
                 <div className="flex shrink-0 items-center gap-2 pt-0.5">
                   <Badge variant="outline" size="compact" className="tabular-nums">{doc.providers.length}</Badge>
@@ -1717,7 +1716,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
               ) : null}
               {term && !doc.providers.some(matchesProvider) ? (
                 <p className="llm-provider-workspace__no-results text-sm text-muted-foreground" role="status">
-                  没有符合条件的服务商
+                  暂无匹配服务商
                 </p>
               ) : null}
               {doc.providers.map((p, index) => (
@@ -1829,7 +1828,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
               <CardContent className="flex min-h-24 items-center justify-center text-sm text-muted-foreground min-[1180px]:min-h-60">
-                选择服务商后显示模型与连接设置
+                选择服务商查看模型与连接
               </CardContent>
             ) : (
               <>
@@ -1916,14 +1915,14 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                     <TabsContent value="connection" forceMount hidden={providerView !== "connection"} className="space-y-4">
                   <div className="llm-provider-workspace__connection-guide">
                     {editIndex === null ? (
-                      <p className="text-xs text-muted-foreground">填好地址和密钥后先测试连接，保存后再为任务分配模型</p>
+                      <p className="text-xs text-muted-foreground">保存后即可分配模型给任务</p>
                     ) : dependentTasks.length ? (
                       <details className="min-w-0 text-xs">
                         <summary className="cursor-pointer font-medium">被 {dependentTasks.length} 项任务引用（含备用）</summary>
                         <p className="mt-2 break-words text-muted-foreground">{dependentTasks.map(({ task }) => TASK_ROUTE_META[task].title).join(" · ")}</p>
                         <Button type="button" variant="ghost" size="sm" className="mt-1" onClick={openRoutingOverview}>查看任务线路</Button>
                       </details>
-                    ) : <p className="text-xs text-muted-foreground">未出现在当前任务线路中</p>}
+                    ) : <p className="text-xs text-muted-foreground">无任务引用</p>}
                     <Button type="button" size="sm" variant="outline" icon={Unplug} disabled={Boolean(testBusy)} onClick={() => void testDraftProvider()}>
                       {testBusy ? "测试中…" : "测试连接"}
                     </Button>

@@ -101,7 +101,7 @@ export default function ProviderWorkspaceDirectory({
         </>
       ) : (
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
-          <p className="text-sm text-muted-foreground">添加服务商后，就可以登记模型并分配给任务</p>
+          <p className="text-sm text-muted-foreground">先添加服务商再登记模型</p>
           <div className="ml-auto flex items-center gap-2">
             <Button type="button" icon={Plus} size="sm" disabled={busy} onClick={onAdd}>添加服务商</Button>
             {currencyControl}

@@ -83,7 +83,7 @@ it("requests the selected scope and server-side page/state, and displays server 
 
   await screen.findByText("私聊提醒");
   expect(screen.getByRole("heading", { name: "Bot 10001 · 私聊" })).toBeTruthy();
-  expect(screen.getByText("仅统计提醒和主动跟进")).toBeTruthy();
+  expect(screen.getByText(/仅统计提醒和主动跟进/)).toBeTruthy();
   expect(screen.getByText("Bot 10001 · 私聊")).toBeTruthy();
   expect(api.fetchAgentTasks).toHaveBeenCalledWith({
     botId: 10001,
@@ -384,7 +384,7 @@ it("does not let invalid scope values enable or submit a cancel", async () => {
   });
   renderPage("/ai/tasks?tab=reminders&bot=1e4&group=-1", client);
 
-  expect((await screen.findByRole("alert")).textContent).toContain("Bot QQ 和群号必须是有效的非负整数");
+  expect((await screen.findByRole("alert")).textContent).toContain("Bot QQ 与群号须为有效的非负整数");
   expect(screen.queryByRole("button", { name: "取消" })).toBeNull();
   expect(screen.queryByText("global-cache")).toBeNull();
   expect(api.cancelAgentTask).not.toHaveBeenCalled();

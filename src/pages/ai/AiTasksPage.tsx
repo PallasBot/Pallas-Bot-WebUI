@@ -424,7 +424,7 @@ function AiRemindersPanel() {
   return (
     <div className="space-y-4">
       {!scopeIsValid ? (
-        <p className="alert alert--err" role="alert">Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看任务</p>
+        <p className="alert alert--err" role="alert">Bot QQ 与群号须为有效的非负整数</p>
       ) : null}
       <Card>
         <CardHeader className={`space-y-3 p-3 sm:px-5 ${taskListStyles.header}`}>
@@ -447,10 +447,9 @@ function AiRemindersPanel() {
               ) : null}
           </div>
           <p className="text-xs leading-relaxed text-muted-foreground">
-            提醒到期后发回原群或私聊。主动跟进需用户确认，可在列表中暂停或取消。
+            仅统计提醒和主动跟进；到期发回原群或私聊，主动跟进需用户确认，可暂停或取消
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <p className="text-xs text-muted-foreground">仅统计提醒和主动跟进</p>
               <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
                 {(
                   [
@@ -476,7 +475,7 @@ function AiRemindersPanel() {
                 ))}
               </div>
               {!canCreateReminder && canManage
-                ? <p className="text-xs text-muted-foreground">选定 Bot 和群聊或私聊后可新建提醒</p>
+                ? <p className="text-xs text-muted-foreground">新建提醒需指定 Bot 与会话</p>
                 : null}
           </div>
         </CardHeader>
@@ -486,7 +485,7 @@ function AiRemindersPanel() {
             <p className="alert alert--err" role="alert">当前服务不支持按 Bot 或群筛选，无法确认归属，已隐藏任务</p>
           ) : null}
           {scopeMismatch ? (
-            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致；为避免误操作，未展示任务</p>
+            <p className="alert alert--err" role="alert">服务返回的任务范围与所选范围不一致，已隐藏</p>
           ) : null}
           {rowScopeMismatch ? (
             <p className="alert alert--err" role="alert">部分任务归属与所选 Bot / 群不一致，已隐藏且不可操作</p>

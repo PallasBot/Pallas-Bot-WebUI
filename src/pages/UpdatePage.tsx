@@ -1177,8 +1177,6 @@ export default function UpdatePage() {
             {checkedAtDisplay !== "—" ? (
               <span className="update-page__checked-at muted"> · 上次成功检查 {checkedAtDisplay}</span>
             ) : null}
-            {q.isFetching && q.data ? <span className="muted"> · 正在刷新</span> : null}
-            {q.isError ? <span role="status" className="muted"> · 刷新失败</span> : null}
           </>
         )}
         actions={
@@ -1239,7 +1237,7 @@ export default function UpdatePage() {
 
       {pageTab === "plugins" ? <PluginVersionPanel refreshHost={pluginRefreshHost} /> : (
       <div className="page-viewport__body">
-      {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络与镜像设置后重试</p> : null}
+      {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">版本检查失败；检查网络与镜像设置后重试</p> : null}
       <div className="update-page__panels">
         {pageTab === "system" ? (
         <>
@@ -1315,7 +1313,7 @@ export default function UpdatePage() {
                 />
               ) : (
                 <p className="update-page__release-notes-empty muted">
-                  这里没有发布说明，请查看 GitHub 的{" "}
+                  暂无发布说明，见 GitHub{" "}
                   <a className="update-page__link" href={webReleaseHref} target="_blank" rel="noopener noreferrer">
                     发布页面
                   </a>
@@ -1454,7 +1452,7 @@ export default function UpdatePage() {
                 />
               ) : (
                 <p className="update-page__release-notes-empty muted">
-                  这里没有发布说明，请查看 GitHub 的{" "}
+                  暂无发布说明，见 GitHub{" "}
                   <a className="update-page__link" href={botReleaseHref} target="_blank" rel="noopener noreferrer">
                     发布页面
                   </a>
@@ -1509,7 +1507,7 @@ export default function UpdatePage() {
             {aiInstallQ.data?.update_check_error ? (
               <p className="update-page__release-foot muted">检查失败：{aiInstallQ.data.update_check_error}</p>
             ) : aiRuntime.state === "update_available" ? (
-              <p className="update-page__release-foot muted">更新会在媒体配置页执行，并重新运行依赖安装与运行时启动流程</p>
+              <p className="update-page__release-foot muted">更新会重新安装依赖并启动运行时</p>
             ) : null}
           </CardContent>
         </Card>
@@ -1531,7 +1529,7 @@ export default function UpdatePage() {
               <section className="update-page__docker-auto" aria-labelledby="update-docker-auto-title">
                 <div className="min-w-0">
                   <h3 id="update-docker-auto-title" className="update-page__release-section-title">宿主机镜像定时更新</h3>
-                  <p className="muted">由宿主机脚本开启，无需挂载 Docker socket；控制台无法读取宿主机任务状态</p>
+                  <p className="muted">宿主机脚本，无需挂载 Docker socket；控制台无法读取任务状态</p>
                 </div>
                 <Button type="button" variant="outline" size="sm" onClick={() => {
                   setFocusDockerGuide(true);
@@ -1566,8 +1564,8 @@ export default function UpdatePage() {
                       {isDocker
                         ? "自动应用正式版，不更新镜像；重建容器后恢复镜像版本"
                         : botTrack === "branch"
-                        ? "分支更新：可拉取所选分支并重启 Bot"
-                        : "正式版更新：仅无本地改动的正式版安装可自动更新并重启"}
+                        ? "拉取所选分支并重启 Bot"
+                        : "仅无本地改动的正式版安装可自动更新并重启"}
                       {autoQ.data?.bot?.auto_apply_eligible === false ? "；本机不会自动应用" : ""}
                     </p>
                     {targetStatus.bot}
@@ -1584,7 +1582,7 @@ export default function UpdatePage() {
                   <div className="update-page__auto-copy min-w-0">
                     <div className="update-page__auto-title">已安装插件</div>
                     <p className="update-page__auto-desc muted">
-                      更新已安装的官方扩展和社区插件，完成后可能重启 Bot
+                      更新官方扩展与社区插件，可能重启 Bot
                     </p>
                     {targetStatus.plugins}
                   </div>

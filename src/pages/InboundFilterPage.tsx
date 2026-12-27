@@ -136,7 +136,7 @@ function WordEditor({ scope, id, lock }: { scope: Scope; id: number; lock: (lock
           onChange={event => setBatch(event.target.value)} />
         <Button size="sm" variant="outline" disabled={!batch.trim() || save.isPending || invalid} onClick={collect}>添加词条</Button>
       </div>}
-      <p className="text-xs text-muted-foreground">最多 200 个词条，每个 64 字符，忽略大小写</p>
+      <p className="text-xs text-muted-foreground">最多 200 条，每条 64 字符，忽略大小写</p>
       {invalid && <p role="alert" className="text-sm text-destructive">词数或词条长度超出限制</p>}
       {save.error && <p role="alert" className="text-sm text-destructive">{axiosErrorDetail(save.error) || "保存失败"}；草稿已保留</p>}
       <div className="flex flex-wrap items-center gap-2 border-t pt-3">
@@ -179,7 +179,7 @@ function ScopedWords({ scope }: { scope: Scope }) {
       {targets.error && <p role="alert">列表读取失败 <Button variant="outline" size="sm" onClick={() => void targets.refetch()}>重试</Button></p>}
       {valid ? <WordEditor key={selected} scope={scope} id={Number(selected)} lock={setLocked} />
         : !targets.isLoading && <p className="text-sm text-muted-foreground py-5 text-center">
-          {selected ? "请输入有效群号" : `选择${label}后查看已有屏蔽词`}
+          {selected ? "请输入有效群号" : `选择 ${label} 后查看词条`}
         </p>}
     </CardContent>
   </Card>;
@@ -214,8 +214,7 @@ export default function InboundFilterPage() {
     <SegTabs ariaLabel="入站过滤分区" tone="accent" fullOnNarrow className="management-tabs page-viewport"
       listClassName="self-start" value={section} options={TABS} onValueChange={switchSection}>
       <div className="page-viewport__body space-y-4">
-        <p className="text-sm text-muted-foreground">任一词表命中即拦截；群消息在过滤前记录，被拦截内容仍可能保存在聊天历史中</p>
-        <p className="text-xs text-muted-foreground">各区独立保存；复读和主动发言发送前也检查三层词表</p>
+        <p className="text-sm text-muted-foreground">三层词表独立保存，任一命中即拦截；复读与主动发言发送前也检查词表；群消息先记录后过滤，拦截内容仍可能留在聊天历史</p>
         {visited.includes("global") && <TabsContent forceMount value="global" hidden={section !== "global"}><GlobalConfig /></TabsContent>}
         {visited.includes("bot") && <TabsContent forceMount value="bot" hidden={section !== "bot"}><ScopedWords scope="bot" /></TabsContent>}
         {visited.includes("group") && <TabsContent forceMount value="group" hidden={section !== "group"}><ScopedWords scope="group" /></TabsContent>}

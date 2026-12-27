@@ -45,7 +45,6 @@ export default function ProviderTaskRoutingPanel({
           <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" />
           <div className="min-w-0 space-y-2">
             <p className="text-sm font-medium text-destructive">暂无可用服务商</p>
-            <p className="text-xs text-destructive/80">请先添加模型服务商，再进行任务编排</p>
             <Button type="button" size="sm" variant="outline" icon={Plus} onClick={onManageProviders}>
               前往服务商
             </Button>

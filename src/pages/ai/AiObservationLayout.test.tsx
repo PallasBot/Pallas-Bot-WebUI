@@ -57,7 +57,7 @@ it("puts task tabs and refresh in the pinned chrome without runtime navigation",
 
   expect(screen.getByRole("heading", { name: "任务" })).not.toBeNull();
   expect(screen.queryByRole("navigation", { name: "运行分区" })).toBeNull();
-  expect(screen.getByText("媒体任务、聊天回合与 AI 提醒")).not.toBeNull();
+  expect(screen.queryByText("媒体任务、聊天回合与 AI 提醒")).toBeNull();
   const tabs = screen.getByRole("tablist", { name: "任务类型" });
   expect(tabs.closest(".page-viewport__body")).toBeNull();
   expect(screen.getByRole("button", { name: "刷新" }).closest(".page-viewport__body")).toBeNull();

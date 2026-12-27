@@ -103,12 +103,12 @@ function AssignmentRow({
           <DialogContent className="llm-assignment-dialog" hideClose={saving}>
             <DialogHeader>
               <DialogTitle>{action}：{title}</DialogTitle>
-              <DialogDescription>{description}。保存当前任务编排的更改后生效</DialogDescription>
+              <DialogDescription>{description}；保存将提交当前任务编排的修改</DialogDescription>
             </DialogHeader>
             <fieldset disabled={saving} className="min-h-0 overflow-y-auto px-0.5 py-1">
               {renderEditor(row.task)}
             </fieldset>
-            {saveFailed ? <p role="alert" className="text-sm text-destructive">保存结果未确认，编辑内容已保留。</p> : null}
+            {saveFailed ? <p role="alert" className="text-sm text-destructive">保存未确认，已保留编辑内容</p> : null}
             <DialogFooter>
               <DialogClose asChild><Button type="button" variant="outline" disabled={saving}>返回列表</Button></DialogClose>
               <Button type="button" icon={Save} disabled={!canSave || saving} onClick={async () => {
@@ -141,10 +141,7 @@ export default function TaskRoutingOverview({
   return (
     <section aria-label="任务分工" className="llm-assignment-board">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-        <div>
-          <h3 className="text-base font-semibold">常用任务</h3>
-          <p className="mt-1 text-xs text-muted-foreground">{draft ? "草稿" : "已保存配置"} · 首选与备用模型预览</p>
-        </div>
+        <h3 className="text-base font-semibold">常用任务</h3>
         {draft ? <Badge variant="warn">未保存</Badge> : null}
       </div>
       <ul className="llm-assignment-board__list" aria-label="常用任务">

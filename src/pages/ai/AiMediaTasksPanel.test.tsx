@@ -242,7 +242,7 @@ it("shows failed media tasks with a readable reason and preserves scope validati
 
   cleanup();
   renderPage("/ai/tasks?tab=media&bot=bad");
-  expect(await screen.findByText("Bot QQ 和群号必须是有效的非负整数；请修正筛选后再查看媒体任务")).toBeTruthy();
+  expect(await screen.findByText("Bot QQ 与群号须为有效的非负整数")).toBeTruthy();
   expect(mediaApi.fetchMediaTasks).toHaveBeenCalledTimes(1);
 });
 

@@ -459,7 +459,7 @@ function CommunityWorkspace() {
                 {reporting == null ? <span className="text-sm muted">{corpusStatusPending ? "读取中…" : "状态未知"}</span>
                   : <StatusTone ok={reporting} okLabel="已开启" offLabel="已关闭" size="compact" />}
               </div>
-              <p className="text-sm leading-relaxed text-muted-foreground">{reporting === false ? "本机不发送在线心跳，仍可查看社区统计" : "开启后定期上报在线数，普通心跳不含群号和聊天正文"}</p>
+              <p className="text-sm leading-relaxed text-muted-foreground">{reporting === false ? "不发送在线心跳，仍可查看社区统计" : "开启后定期上报在线数；普通心跳不含群号、聊天正文"}</p>
               <p className="text-xs leading-relaxed text-muted-foreground">公开名册会向中心提供 Bot QQ，隐藏 QQ 仅限制公开展示；允许贡献时也可能上报本机热词</p>
               <div className="flex flex-wrap gap-2">
                 <Button variant="outline" size="sm" asChild><Link to="/plugins/pb_stats">上报与隐私</Link></Button>
@@ -521,8 +521,8 @@ function CommunityWorkspace() {
             <div className="panel__bd community-workspace__federation-body">
               {controlPlane?.enabled === true && (
                 <p className="text-sm text-muted-foreground">{controlPlane.bootstrap_refresh_enabled
-                  ? "本机自动更新协同配置，通常无需手填密钥和去重地址"
-                  : "多机协同用于减少重复回复，与共享语料和在线上报分别设置"}</p>
+                  ? "自动更新协同配置，通常无需手填密钥和去重地址"
+                  : "多机协同减少重复回复，与共享语料、在线上报独立配置"}</p>
               )}
               {controlPlane && typeof controlPlane.enabled === "boolean" ? (
                 <dl className="community-workspace__local-states">
@@ -534,10 +534,8 @@ function CommunityWorkspace() {
                   </>}
                 </dl>
               ) : <p className="muted text-sm">{corpusStatusQ.isFetching ? "正在读取本机状态…" : "暂未取得本机协同状态"}</p>}
-              {controlPlane?.enabled === false ? (
-                <p className="text-xs muted">按需在「协同设置」启用多机协同</p>
-              ) : controlPlane?.enabled === true && controlPlane.federate_ingress_enabled === "false" ? (
-                <p className="text-xs muted">消息去重已关闭；如需协同，在「协同设置」改为自动或开启</p>
+              {controlPlane?.enabled === false ? null : controlPlane?.enabled === true && controlPlane.federate_ingress_enabled === "false" ? (
+                <p className="text-xs muted">消息去重已关闭；在协同设置改为自动或开启</p>
               ) : federationNeedsSetup ? (
                 <p className="text-xs muted">
                   {controlPlane.instance_secret_configured === false && federationOnboarding
@@ -669,7 +667,7 @@ function CommunityWorkspace() {
                   ? "在「语料设置」检查访问口令，或开启自动获取社区访问口令"
                   : reporting === false ? "自动登记依赖在线统计；在「语料设置」检查手动口令，或启用在线统计"
                   : "自动登记待就绪；持续未接入时检查中心连接"}</p>
-              ) : <p className="text-sm text-muted-foreground">共享语料单独开启；允许上传后，本机学习的关键词和短句会同步到社区</p>}
+              ) : <p className="text-sm text-muted-foreground">共享语料独立配置；允许上传时将本机学习的关键词与短句同步至社区</p>}
               <details className="text-sm">
                 <summary className="cursor-pointer py-1 font-medium">查找策略与接口</summary>
                 <div className="mt-2 space-y-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
@@ -698,7 +696,7 @@ function CommunityWorkspace() {
                   <dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{formatCommunityStatNum(value)}</dd>
                 </div>)}
               </dl>
-              <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">在线按部署心跳统计；读取和贡献统计已获权限的部署，不代表实际使用量</p>
+              <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">在线按部署心跳统计；读取、贡献为获权部署数，非实际用量</p>
               {(pool.enrollments_recent_24h != null || pool.answer_hits_sum != null) && (
                 <details className="text-sm">
                   <summary className="cursor-pointer py-1 font-medium">登记与学习明细</summary>

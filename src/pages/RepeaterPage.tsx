@@ -91,7 +91,6 @@ function Timeline({ row }: { row: RecordRow }) {
     {row.steps.length ? <>
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h4 className="text-xs font-semibold">处理阶段 <span className="font-normal text-muted-foreground">{row.steps.length} 步</span></h4>
-        <p className="text-xs text-muted-foreground">从接收至处理结束</p>
       </div>
       <div className="repeater-record-step repeater-record-step--header text-xs text-muted-foreground" aria-hidden>
         <span>阶段</span><span>时间分布</span><span className="text-right">耗时</span><span className="text-right">累计</span>
@@ -109,7 +108,7 @@ function Timeline({ row }: { row: RecordRow }) {
           <span className="repeater-record-step__cumulative text-xs text-muted-foreground" aria-label={`累计 ${chartTime(step.end_ms)}`}>{chartTime(step.end_ms)}</span>
         </li>)}
       </ol>
-    </> : <p className="text-xs text-muted-foreground">这条记录没有阶段耗时</p>}
+    </> : <p className="text-xs text-muted-foreground">未记录阶段耗时</p>}
     {row.learn_ms != null && <p className="border-t border-[var(--surface-divider)] pt-2 text-xs text-muted-foreground">
       学习记录：起点后 {chartTime(row.learn_ms)}，不计入上述耗时
     </p>}
@@ -448,7 +447,7 @@ function Overview({ data, recent, scoped, previewEnabled }: { data: Metrics; rec
   const { counters: c, group_messages: total } = data;
   return (
     <div className="space-y-4">
-      {scoped && <p className="text-xs text-muted-foreground">Bot 和群聊仅筛选查询与最近复读；统计和图表为全局汇总。</p>}
+      {scoped && <p className="text-xs text-muted-foreground">Bot / 群聊筛选仅影响查询和最近复读；统计为全局汇总</p>}
       <Card className="repeater-summary">
         {[
           ["今日群消息", total?.toLocaleString("zh-CN")],
@@ -522,7 +521,7 @@ function MessagePreview({ data, outcome, archived }: { data: NonNullable<TraceDa
         </dd>
       </div>
     </dl>
-    <p className="text-xs text-muted-foreground">{archived ? "本地归档最多 24 小时" : "实时正文仅保留 2 分钟"}，长文本会截断，不展示媒体内容</p>
+    <p className="text-xs text-muted-foreground">{archived ? "本地归档最长 24 小时" : "实时正文保留 2 分钟"} · 长文截断 · 不含媒体</p>
   </section>;
 }
 
@@ -570,10 +569,10 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
   const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
   return <div className="min-w-0 space-y-3 text-sm">
     {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} archived={query.data?.archived} /> : includeContent && timeline && !query.isPlaceholderData && query.data?.preview_enabled === true &&
-      <p className="text-xs text-muted-foreground">这条记录没有可展示的正文，可能已过期或未通过消息审查</p>}
+      <p className="text-xs text-muted-foreground">暂无正文，可能已过期或未通过审查</p>}
     {timeline && <Timeline row={timeline} />}
     {query.isLoading && <ConsoleBlockSkeleton lines={timeline ? 1 : 3} label={timeline ? "补充环节结果" : "查询处理记录"} />}
-    {query.error && <p role="alert">处理记录查询失败，可重试或检查 Bot 是否在线</p>}
+    {query.error && <p role="alert">查询失败，重试或检查 Bot 在线状态</p>}
     {query.isSuccess && !timeline && !Object.keys(stages).length && <p role="status">未找到记录，检查 Bot、群聊和消息 ID，或换一条近期消息</p>}
     {!!Object.keys(stages).length && (
       <section aria-label="各环节结果" className="space-y-2 border-t border-[var(--surface-divider)] pt-2">
@@ -649,7 +648,7 @@ function TraceResult({
       <Button variant="ghost" size="sm" onClick={onClear}>清除查询</Button>
     </div>
     {selection.matches.length > 1 && <div className="space-y-2">
-      <p className="text-xs text-muted-foreground">有多条同 ID 的记录，请选择要查看的 Bot 和群聊。</p>
+      <p className="text-xs text-muted-foreground">多条同 ID 记录，选择 Bot 和群聊</p>
       <div className="flex flex-wrap gap-2">
         {selection.matches.map(fields => (
           <Button key={`${fields.bot_id}:${fields.group_id}`} variant="outline" size="sm"
@@ -661,7 +660,7 @@ function TraceResult({
     </div>}
     {selection.selected && <MessageDetails key={attempt} fields={selection.selected} />}
     {!selection.matches.length && <p role="status" className="text-xs text-muted-foreground">
-      最近复读中未找到此消息 ID。可指定接收消息的 Bot 和群聊后再查。
+      最近复读中未找到此消息 ID；指定接收消息的 Bot 和群聊后再查
     </p>}
   </Card>;
 }
@@ -782,7 +781,7 @@ export default function RepeaterPage() {
                 ])} />
               </div>
               <p id={searchId} className="text-xs text-muted-foreground">
-                {archiveEnabled ? "近 24 小时 · 最多 5 万条或 128 MiB · 留空可浏览归档，纯数字按消息 ID 查询" : <>开启本地归档可按关键词查询。未开启时仅支持<Link className="underline" to="/logs">消息 ID</Link>查询（保留负号）。</>}
+                {archiveEnabled ? "近 24 小时 · 最多 5 万条或 128 MiB · 留空可浏览归档，纯数字按消息 ID 查询" : <>开启归档后支持关键词；否则仅支持<Link className="underline" to="/logs">消息 ID</Link>（保留负号）</>}
               </p>
             </Card>
             {groupId && <GroupDiagnostics key={`${groupId}:${archiveEnabled}`} group={groupId}
