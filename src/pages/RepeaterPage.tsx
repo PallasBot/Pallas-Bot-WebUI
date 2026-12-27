@@ -779,7 +779,8 @@ export default function RepeaterPage() {
                 {archiveEnabled ? "近 24 小时 · 最多 5 万条或 128 MiB · 留空可浏览归档，纯数字按消息 ID 查询" : <>开启本地归档可按关键词查询。未开启时仅支持<Link className="underline" to="/logs">消息 ID</Link>查询（保留负号）。</>}
               </p>
             </Card>
-            {groupId && <GroupDiagnostics key={`${groupId}:${archiveEnabled}`} group={groupId} fields={config.data?.fields ?? []} />}
+            {groupId && <GroupDiagnostics key={`${groupId}:${archiveEnabled}`} group={groupId}
+              fields={config.data?.fields ?? []} revision={config.isError ? null : config.data?.revision} />}
             {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }}
               onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
             {archiveEnabled && archiveSearch ? <ArchiveResults request={archiveSearch}

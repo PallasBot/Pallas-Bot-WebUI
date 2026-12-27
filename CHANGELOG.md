@@ -10,6 +10,8 @@
 
 ### Added
 
+- 复读群回放按目标过门槛比例推荐接话档位，确认后仅调整本群，支持撤销；应用建议需 [Bot #446](https://github.com/PallasBot/Pallas-Bot/pull/446)。
+
 - 任务编排保留任务分工与高低档，任务模型弹窗可直接保存并在失败时保留草稿；回复决策按显式模型配置启用（需同步更新 Bot）。
 
 - 插件表单和原始 TOML 保存时检查草稿版本，遇到并发修改保留草稿，需 [Bot #446](https://github.com/PallasBot/Pallas-Bot/pull/446)。
