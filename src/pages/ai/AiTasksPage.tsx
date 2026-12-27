@@ -465,6 +465,7 @@ function AiRemindersPanel() {
                     aria-pressed={taskFilter === key}
                     className="min-h-8 whitespace-nowrap px-2 text-xs tabular-nums sm:px-3"
                     onClick={() => {
+                      if (key !== taskFilter) setSelectedId("");
                       setTaskFilter(key);
                       setOffset(0);
                       setCancelTarget(null);

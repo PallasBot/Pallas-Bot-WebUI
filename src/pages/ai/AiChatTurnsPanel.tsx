@@ -310,10 +310,12 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const [offset, setOffset] = useState(0);
   useEffect(() => {
     const value = draft.trim();
-    if (!/^[a-z0-9_-]*$/.test(value)) return;
-    const timeout = window.setTimeout(() => { setReason(value); setOffset(0); }, 250);
+    if (!/^[a-z0-9_-]*$/.test(value) || reason === value) return;
+    const timeout = window.setTimeout(() => {
+      setReason(value); setOffset(0); open(""); setFrozenRows([]);
+    }, 250);
     return () => window.clearTimeout(timeout);
-  }, [draft]);
+  }, [draft, reason]);
   const [id, open] = useState("");
   const [frozenRows, setFrozenRows] = useState<TurnSummary[]>([]);
   const [copyResult, setCopyResult] = useState<{ id: string; ok: boolean } | null>(null);
@@ -394,7 +396,15 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const detailTrigger = isTaskBodyVisible(turn?.body, bodyEnabled) ? turn?.body?.input_text ?? "" : "";
   const detailTitle = detailTrigger.length <= 120 ? detailTrigger : detailTrigger.slice(0, 119) + "…";
   const missing = isAxiosError(query.error) && query.error.response?.status === 404;
+  function closeForFilter() {
+    if (id) {
+      focusDetail.current = false;
+      open("");
+      setFrozenRows([]);
+    }
+  }
   function reset() {
+    closeForFilter();
     setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
   }
   const counts = page?.counts;
@@ -407,18 +417,18 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     ]} />}
     <Card className="min-w-0">
     <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
-    {!id && <TaskBrowserHeader icon={MessagesSquare} title="最近回合"
-      hint={page?.truncated ? <TurnTruncationHint /> : undefined}
+    <TaskBrowserHeader icon={MessagesSquare} title="最近回合"
+      hint={!id && page?.truncated ? <TurnTruncationHint /> : undefined}
       action={page && <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}>
       <form className={taskBrowserToolbar}
-        onSubmit={e => { e.preventDefault(); if (/^[a-z0-9_-]*$/.test(draft.trim())) { setReason(draft.trim()); setOffset(0); } }}>
+        onSubmit={e => { e.preventDefault(); if (/^[a-z0-9_-]*$/.test(draft.trim())) { closeForFilter(); setReason(draft.trim()); setOffset(0); } }}>
         <SearchInput aria-label="原因代码" className="col-span-2 min-w-0 lg:flex-1" value={draft} maxLength={64}
-          placeholder="筛选原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={setDraft} />
-        <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
-        <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
+          placeholder="筛选原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={value => { closeForFilter(); setDraft(value); }} />
+        <Filter title="状态" options={states} value={state} change={v => { if (v !== state) { closeForFilter(); setState(v as typeof state); setOffset(0); } }} />
+        <Filter title="阶段" options={layers} value={layer} change={v => { if (v !== layer) { closeForFilter(); setLayer(v as typeof layer); setOffset(0); } }} />
         {(state !== "all" || layer !== "all" || draft) && <Button type="button" variant="outline" onClick={reset}>清除筛选</Button>}
       </form>
-    </TaskBrowserHeader>}
+    </TaskBrowserHeader>
     <CardContent className={taskListStyles.content}>
       {copyResult && !copyResult.ok && <p role="alert" className="text-xs text-destructive">复制失败，请重试</p>}
       {!id && query.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合列表" />}

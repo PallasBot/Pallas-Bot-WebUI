@@ -63,10 +63,10 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "111", group_id: "222", message_id: "-33", include_content: true } }));
   expect(within(screen.getByRole("region", { name: "耗时明细" })).getByText("模拟打字")).toBeTruthy();
-  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
   const filter = screen.getByRole("combobox", { name: "筛选复读结果" });
   await userEvent.click(filter);
   await userEvent.click(await screen.findByRole("option", { name: "未命中" }));
+  expect(screen.queryByRole("region", { name: "复读详情" })).toBeNull();
   expect(screen.queryByText(/消息 ID -33/)).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "清除筛选" }));
   expect(screen.getByText(/消息 ID -33/)).toBeTruthy();

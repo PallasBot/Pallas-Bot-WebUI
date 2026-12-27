@@ -16,6 +16,6 @@ export const taskListStyles = {
   navigation: "ai-task-detail-navigation hidden min-w-0 space-y-1",
   navigationItem: "block w-full min-w-0 rounded-pallas-md border border-transparent px-3 py-2.5 text-left text-sm hover:bg-pallas-muted/20 aria-current:border-[var(--foundation-panel-edge)] aria-current:bg-[var(--foundation-inset-fill)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring",
   detail: "ai-task-detail min-w-0 [overflow-wrap:anywhere]",
-  detailHeader: "flex items-center justify-between gap-2 border-b border-[var(--surface-divider)] p-3",
+  detailHeader: "ai-task-detail-header flex items-center justify-between gap-2 border-b border-[var(--surface-divider)] p-3",
   empty: "rounded-pallas-md border border-dashed border-[var(--foundation-panel-edge)] px-3 py-6 text-center text-sm text-muted-foreground",
 } as const;

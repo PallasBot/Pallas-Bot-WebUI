@@ -191,11 +191,11 @@ it("lists media tasks with scope, capability filters, details, stages and copy I
   expect(mediaApi.copyTextToClipboard).toHaveBeenCalledWith("sing-1");
   expect(within(detail).getByRole("button", { name: "已复制" })).toBeTruthy();
 
-  await user.click(screen.getByRole("button", { name: "返回列表" }));
   const capability = screen.getByRole("combobox", { name: "媒体能力筛选" });
   capability.focus();
   await user.keyboard("{ArrowDown}");
   await user.click(await screen.findByRole("option", { name: "牛牛说" }));
+  expect(screen.queryByRole("region", { name: "任务详情" })).toBeNull();
   await waitFor(() => expect(mediaApi.fetchMediaTasks).toHaveBeenLastCalledWith(
     expect.objectContaining({ capability: "tts", offset: 0 }),
   ));
@@ -383,7 +383,7 @@ it.each([true, false])("shows draw request only in scoped detail with confirmed 
     last_model: "model-backup", last_gateway: "fallback-1", last_provider: "provider-b",
     processed_model: "model-backup", processed_gateway: "fallback-1", processed_provider: "provider-b",
     delivered_model: "model-backup", delivered_gateway: "fallback-1", delivered_provider: "provider-b",
-    response_model: enabled ? "model-reported" : undefined, route_fallback: true,
+    response_model: enabled ? "model-reported" : undefined, route_fallback: true, last_http_status: 200,
   } };
   mockMediaRows([row]);
   mediaApi.fetchMediaTaskDetail.mockResolvedValue({
@@ -395,7 +395,10 @@ it.each([true, false])("shows draw request only in scoped detail with confirmed 
   await user.click(screen.getByRole("button", { name: "查看详情：画画 生成图片" }));
   const detail = await screen.findByRole("region", { name: "任务详情" }, { timeout: 10000 });
   const routing = within(detail).getByRole("region", { name: "模型与路由" });
-  expect(within(routing).getByText("model-request")).toBeTruthy();
+  expect(within(within(routing).getByRole("group", { name: "首次请求" })).getByText("model-request")).toBeTruthy();
+  expect(within(within(routing).getByRole("group", { name: "末次尝试" })).getByText("model-backup")).toBeTruthy();
+  expect(within(within(routing).getByRole("group", { name: "处理线路请求模型" })).getByText("model-backup")).toBeTruthy();
+  expect(within(routing).getByText("HTTP 200")).toBeTruthy();
   expect(within(routing).getAllByText("备用线路 2").length).toBeGreaterThanOrEqual(1);
   expect(within(routing).getByText("已切换")).toBeTruthy();
   expect(within(routing).getByText(enabled ? "model-reported" : "无法确认")).toBeTruthy();
@@ -749,4 +752,17 @@ it("links draw content rejection to the task error archive", async () => {
   const link = screen.getByRole("link", { name: "查看报错日志" });
   expect(link.getAttribute("href")).toBe("/log-errors?q=draw-policy");
   expect(screen.queryByRole("link", { name: "查看运行日志" })).toBeNull();
+});
+
+it("shows server-wide retained media counts, not just the currently displayed page", async () => {
+  mediaApi.fetchMediaTasks.mockResolvedValue({
+    scope: { bot_id: 10001, group_id: 0 }, state: "all",
+    counts: { all: 250, succeeded: 200, active: 15, cancelled: 10, failed: 20, timeout: 3, interrupted: 2 },
+    items: [{ ...baseTask, request_id: "summary-1", capability: "sing", state: "succeeded" }],
+    total: 250, count: 1, offset: 0, limit: 20,
+  });
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  const summary = await screen.findByRole("region", { name: /媒体任务统计/ });
+  for (const value of ["250", "200", "15", "25"]) expect(within(summary).getByText(value)).toBeTruthy();
+  expect(within(screen.getByRole("list", { name: "媒体任务列表" })).getAllByRole("listitem")).toHaveLength(1);
 });

@@ -1,12 +1,12 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
-import { TaskBrowserHeader, TaskRecordDiagnostics, TaskRecordDiagnosticLine, TaskRecordTitle, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordDiagnostics, TaskRecordDiagnosticLine, TaskRecordTitle, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import "@/styles/event-timeline.css";
 import "@/styles/status-pending.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { isAxiosError } from "axios";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Calendar, Copy, ListFilter, ListTodo, ListTree, Layers, ScrollText } from "lucide-react";
+import { ArrowLeft, Calendar, Copy, ListFilter, ListTodo, ListTree, Layers, ScrollText, Network, Server } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { taskLogReturnState } from "@/utils/taskLogNavigation";
 import {
@@ -24,6 +24,7 @@ import {
   useAiObservationScope,
 } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import { ConsoleMetaRow, ConsoleMetaItem } from "@/components/ConsoleMeta";
 import StateBlock from "@/components/StateBlock";
 import TaskDrawImageSection from "@/components/TaskDrawImageSection";
 import TaskBodySection from "@/components/TaskBodySection";
@@ -274,43 +275,72 @@ function drawGatewayLabel(value: unknown): string | null {
   return null;
 }
 
+type DrawRoute = { model: string | null; provider: string | null; gateway: string | null };
+
+function hasDrawRoute(route: DrawRoute) {
+  return Boolean(route.model || route.provider || route.gateway);
+}
+
+function sameDrawRoute(a: DrawRoute, b: DrawRoute) {
+  return a.model === b.model && a.provider === b.provider && a.gateway === b.gateway;
+}
+
+function DrawRouteGroup({ title, route }: { title: string; route: DrawRoute }) {
+  return <div role="group" aria-label={title} className="min-w-0 space-y-1">
+    <h5 className="text-xs font-medium text-muted-foreground">{title}</h5>
+    {route.model && <p className="text-sm font-medium [overflow-wrap:anywhere]">{route.model}</p>}
+    {(route.provider || route.gateway) && <ConsoleMetaRow>
+      {route.provider && <ConsoleMetaItem icon={Server} label="服务商" showLabel>{route.provider}</ConsoleMetaItem>}
+      {route.gateway && <ConsoleMetaItem icon={Network} label="网关" outline>{route.gateway}</ConsoleMetaItem>}
+    </ConsoleMetaRow>}
+  </div>;
+}
+
 function DrawRoutingDetails({ task }: { task: MediaTaskRow }) {
   const details = task.details || {};
-  const first = drawGatewayLabel(details.requested_gateway);
-  const last = drawGatewayLabel(details.last_gateway);
-  const processed = drawGatewayLabel(details.processed_gateway);
+  const requested: DrawRoute = {
+    model: nonEmptyText(details.requested_model), provider: nonEmptyText(details.requested_provider),
+    gateway: drawGatewayLabel(details.requested_gateway),
+  };
+  const last: DrawRoute = {
+    model: nonEmptyText(details.last_model), provider: nonEmptyText(details.last_provider),
+    gateway: drawGatewayLabel(details.last_gateway),
+  };
+  const processed: DrawRoute = {
+    model: nonEmptyText(details.processed_model), provider: nonEmptyText(details.processed_provider),
+    gateway: drawGatewayLabel(details.processed_gateway),
+  };
   const delivered = drawGatewayLabel(details.delivered_gateway);
-  const requestedModel = nonEmptyText(details.requested_model);
   const responseModel = nonEmptyText(details.response_model);
   const httpStatus = typeof details.last_http_status === "number" && Number.isInteger(details.last_http_status)
-    && details.last_http_status >= 100 && details.last_http_status <= 599 ? String(details.last_http_status) : null;
-  const routeRows: [string, string | null][] = [
-    ["首次请求模型", requestedModel],
-    ["首次请求服务商", nonEmptyText(details.requested_provider)],
-    ["首次请求网关", first],
-    ...(details.route_fallback === true || nonEmptyText(details.last_model) !== requestedModel ? [
-      ["末次尝试模型", nonEmptyText(details.last_model)],
-      ["末次尝试服务商", nonEmptyText(details.last_provider)],
-      ["末次尝试网关", last],
-    ] as [string, string | null][] : []),
-    ["绘图网关 HTTP 状态", httpStatus],
-    ["处理线路请求模型", nonEmptyText(details.processed_model)],
-    ["处理网关服务商", nonEmptyText(details.processed_provider)],
-    ["处理网关", processed],
-    ["已投递网关", delivered],
-    ["实际处理模型（上游回传）", responseModel ?? "无法确认"],
-    ["线路切换", typeof details.route_fallback === "boolean" ? (details.route_fallback ? "已切换" : "未切换") : null],
-  ];
-  return <section aria-label="模型与路由" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
-    <h4 className="text-xs font-medium text-muted-foreground">模型与路由</h4>
-    {!first && !requestedModel && !responseModel && !processed && !delivered && !httpStatus ? <p className="text-xs text-muted-foreground">{ACTIVE_MEDIA_STATES.has(task.state) ? "任务结束后展示已记录的模型与线路" : "未记录请求与实际模型"}</p> :
-      <dl className="grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-2 text-xs">
-        {routeRows.filter(([, value]) => value != null).map(([label, value]) => <div key={label} className="contents">
-          <dt className="text-muted-foreground">{label}</dt>
-          <dd className="min-w-0 [overflow-wrap:anywhere]">{value}</dd>
-        </div>)}
-      </dl>}
-    {!responseModel && !ACTIVE_MEDIA_STATES.has(task.state) && <p className="text-xs text-muted-foreground">上游未回传实际处理模型，不以请求模型代替</p>}
+    && details.last_http_status >= 100 && details.last_http_status <= 599 ? details.last_http_status : null;
+  const fallback = typeof details.route_fallback === "boolean" ? details.route_fallback : null;
+  const sameAttempt = hasDrawRoute(requested) && hasDrawRoute(last) && sameDrawRoute(requested, last) && fallback !== true;
+  const hasRoute = hasDrawRoute(requested) || hasDrawRoute(last) || hasDrawRoute(processed) || delivered;
+  const recorded = hasRoute || responseModel || httpStatus || fallback !== null;
+  return <section aria-label="模型与路由" className="space-y-3 border-t border-[var(--surface-divider)] pt-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-2">
+      <h4 className="text-xs font-medium text-muted-foreground">模型与路由</h4>
+      {fallback !== null && <Badge size="compact" variant={fallback ? "warn" : "neutral"}>{fallback ? "已切换" : "未切换"}</Badge>}
+      {httpStatus != null && <Badge size="compact" title="绘图网关 HTTP 状态" variant={httpStatus >= 400 ? "warn" : "outline"}>HTTP {httpStatus}</Badge>}
+    </div>
+    {!recorded ? <p className="text-xs text-muted-foreground">{ACTIVE_MEDIA_STATES.has(task.state) ? "任务结束后展示已记录的模型与线路" : "未记录请求与实际模型"}</p> :
+      <div className="min-w-0 space-y-3 divide-y divide-[var(--surface-divider)]">
+        {hasRoute && <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-3">
+          {hasDrawRoute(requested) && <DrawRouteGroup title={sameAttempt ? "首次 / 末次请求" : "首次请求"} route={requested} />}
+          {hasDrawRoute(last) && !sameAttempt && <DrawRouteGroup title="末次尝试" route={last} />}
+          {hasDrawRoute(processed) && <DrawRouteGroup title="处理线路请求模型" route={processed} />}
+          {delivered && <div role="group" aria-label="已投递网关" className="space-y-1">
+            <h5 className="text-xs font-medium text-muted-foreground">已投递网关</h5>
+            <ConsoleMetaRow><ConsoleMetaItem icon={Network} label="网关" outline>{delivered}</ConsoleMetaItem></ConsoleMetaRow>
+          </div>}
+        </div>}
+        <div role="group" aria-label="实际处理模型（上游回传）" className={"min-w-0 space-y-1" + (hasRoute ? " pt-3" : "")}>
+          <h5 className="text-xs font-medium text-muted-foreground">实际处理模型（上游回传）</h5>
+          <p className="text-sm font-medium [overflow-wrap:anywhere]">{responseModel ?? "无法确认"}</p>
+          {!responseModel && !ACTIVE_MEDIA_STATES.has(task.state) && <p className="text-xs text-muted-foreground">上游未回传实际处理模型，不以请求模型代替</p>}
+        </div>
+      </div>}
   </section>;
 }
 
@@ -519,6 +549,10 @@ export default function AiMediaTasksPanel() {
     }
   }, [selectedId, hasSelected]);
   const counts = scopeMismatch || filterMismatch ? undefined : result?.counts;
+  // Server counts use the entire retained, scoped/filter-matched set before state and page slicing.
+  const countLabel = (value: number | undefined) => Number.isFinite(value) ? value?.toLocaleString("zh-CN") : undefined;
+  const terminalIssues = counts && [counts.failed, counts.timeout, counts.interrupted].every(Number.isFinite)
+    ? counts.failed + counts.timeout + counts.interrupted : undefined;
   const total = scopeMismatch || filterMismatch ? 0 : result?.total ?? 0;
   const pageCount = result?.count ?? 0;
   const canGoNext = result != null && offset + pageCount < total;
@@ -543,8 +577,14 @@ export default function AiMediaTasksPanel() {
       {!scopeIsValid ? (
         <p className="alert alert--err" role="alert">Bot QQ 与群号须为有效的非负整数</p>
       ) : null}
+      {!selectedId && counts && <TaskRecordSummary label="媒体任务统计（本地保留记录，按账号、会话、能力、时间和关键词筛选；状态和分页不改变统计）" metrics={[
+        ["近期任务", countLabel(counts.all)],
+        ["已成功", countLabel(counts.succeeded)],
+        ["进行中", countLabel(counts.active)],
+        ["失败 / 超时 / 中断", countLabel(terminalIssues)],
+      ]} />}
       <Card>
-        {!selectedId && <TaskBrowserHeader icon={ListTodo} title="最近媒体任务"
+        <TaskBrowserHeader icon={ListTodo} title="最近媒体任务"
           action={result && !scopeMismatch && !filterMismatch ? <span className="text-xs tabular-nums text-muted-foreground" aria-live="polite">共 {total} 条</span> : null}>
           <div className={taskBrowserToolbar}>
             <SearchInput ref={searchInput} className="col-span-2 min-w-0 lg:order-last lg:flex-1" value={search} maxLength={128}
@@ -580,7 +620,7 @@ export default function AiMediaTasksPanel() {
               </Select>
             </ChromeField>
           </div>
-        </TaskBrowserHeader>}
+        </TaskBrowserHeader>
         <CardContent className={taskListStyles.content}>
           {filterMismatch ? <p className="alert alert--err" role="alert">当前 Bot 未确认时间或关键词筛选；同步更新后重试</p> : null}
           {scopeMismatch ? (
@@ -704,7 +744,7 @@ export default function AiMediaTasksPanel() {
                                 <span className={statusLabel ? "font-medium text-sm" : "event-tag"}>{label}</span>
                                 {statusLabel && <span className="event-tag">{statusLabel}</span>}
                                 <time dateTime={Number.isFinite(new Date(stage.at * 1000).getTime()) ? new Date(stage.at * 1000).toISOString() : undefined}
-                                  className="tabular-nums text-muted-foreground sm:ml-auto">{formatTime(stage.at)}</time>
+                                  className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</time>
                               </li>
                             );
                           })}

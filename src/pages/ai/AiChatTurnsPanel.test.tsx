@@ -79,6 +79,7 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   const detailName = `查看回合详情：${id.slice(0, 8)}`;
   await user.click(within(list).getByRole("button", { name: detailName }));
   expect(await screen.findByText("回复检查")).toBeTruthy();
+  expect(screen.getByRole("searchbox", { name: "原因代码" })).toBeTruthy();
   expect(screen.getByRole("heading", { name: "回合详情" }).nextElementSibling?.textContent).toBe(hint);
   expect(screen.getAllByText(hint)).toHaveLength(1);
   expect(screen.getByText("在回复检查时跳过，未记录该阶段耗时")).toBeTruthy();
@@ -274,4 +275,21 @@ it("keeps routine stages compact and exposes structured diagnostic fields and or
   await user.click(within(timeline).getByRole("button", { name: "收起诊断详情" }));
   expect(within(timeline).queryByText("原因代码")).toBeNull();
   expect(within(timeline).getByText("群友正在交谈")).toBeTruthy();
+});
+
+it("keeps the reason search mounted in detail and returns to the filtered list on edit", async () => {
+  const id = "a".repeat(32);
+  const event = { ts: "2026-12-21T01:58:31Z", layer: "decision", stage: "reply_gate", decision: "skip", reason: "noise", metrics: {} };
+  api.getTurns.mockResolvedValue({ total: 1, items: [{ turn_id: id, state: "skip", event_count: 1, updated_at: event.ts, last_event: event }] });
+  api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", events: [event] });
+  const user = userEvent.setup();
+  renderTasks();
+  const search = screen.getByRole("searchbox", { name: "原因代码" });
+  await user.click(await screen.findByRole("button", { name: "查看回合详情：aaaaaaaa" }));
+  expect(screen.getByRole("region", { name: "回合详情" }).querySelector(".ai-task-detail-header")).toBeTruthy();
+  expect(screen.getByRole("searchbox", { name: "原因代码" })).toBe(search);
+  await user.type(search, "noise");
+  await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "noise" })));
+  expect(screen.queryByRole("region", { name: "回合详情" })).toBeNull();
+  expect(document.activeElement).toBe(search);
 });

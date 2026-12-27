@@ -262,6 +262,34 @@ async function assertTaskRecordColumns(list, width) {
     (row.stacked || row.columnWidth <= 120)), `task diagnosis layout ${width}px: ${JSON.stringify(rows)}`);
 }
 
+async function assertPinnedDetailHeader(page, detail) {
+  const viewport = page.viewportSize();
+  const header = detail.locator(".ai-task-detail-header");
+  const before = await page.locator(".page-viewport__body").evaluate(el => el.scrollTop);
+  try {
+    // Short realistic viewport guarantees the detail fixture has scrollable content.
+    await page.setViewportSize({ width: viewport.width, height: 500 });
+    const metrics = await header.evaluate(el => {
+      const root = el.closest(".page-viewport__body");
+      const top = root.getBoundingClientRect().top;
+      root.scrollTop = 0;
+      const naturalTop = el.getBoundingClientRect().top - top;
+      root.scrollTop = naturalTop + 64;
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+      return { offset: box.top - top, scrolled: root.scrollTop, naturalTop,
+        sticky: getComputedStyle(el).position === "sticky", hit: el.contains(hit),
+        background: getComputedStyle(el).backgroundColor };
+    });
+    assert.ok(metrics.sticky && metrics.hit && metrics.scrolled >= metrics.naturalTop + 16 &&
+      Math.abs(metrics.offset) <= 1 && !metrics.background.endsWith(", 0)"),
+      `detail toolbar remains pinned to the page scroll: ${JSON.stringify(metrics)}`);
+  } finally {
+    await page.setViewportSize(viewport);
+    await page.locator(".page-viewport__body").evaluate((el, top) => { el.scrollTop = top; }, before);
+  }
+}
+
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
   headless: true,
@@ -526,6 +554,8 @@ try {
         await turns.getByRole("button", { name: "查看回合详情：aaaaaaaa" }).click();
         const detail = page.getByRole("region", { name: "回合详情" });
         await detail.getByText("实际聊天回复", { exact: true }).waitFor();
+        assert.ok(await page.getByRole("searchbox", { name: "原因代码" }).isVisible(), "chat search retained in detail");
+        await assertPinnedDetailHeader(page, detail);
         await detail.getByRole("button", { name: "将实际回复添加到过滤词" }).click();
         const modal = page.getByRole("dialog", { name: "添加过滤词" });
         await modal.waitFor();
@@ -572,6 +602,8 @@ try {
         await detail.getByRole("region", { name: "耗时明细" }).waitFor();
         assert.equal(await page.getByRole("list", { name: "归档记录" }).count(), 0);
         await page.getByText("没有合适话题").waitFor();
+        assert.ok(await search.isVisible() && await page.getByRole("button", { name: "返回实时" }).isVisible(), "archive tools retained in detail");
+        await assertPinnedDetailHeader(page, detail);
         const layout = await page.evaluate(() => {
           const body = document.querySelector(".page-viewport__body");
           const steps = [...document.querySelectorAll(".repeater-record-step:not(.repeater-record-step--header)")];
@@ -1039,6 +1071,8 @@ try {
           await page.getByRole("button", { name: "查看详情：画画 生成图片" }).click();
           const detail = page.getByRole("region", { name: "任务详情" });
           await detail.getByText("测试绘图需求：白色山茶花").waitFor();
+          assert.ok(await page.getByRole("searchbox", { name: "搜索任务" }).isVisible(), "media search retained in detail");
+          await assertPinnedDetailHeader(page, detail);
           const overflow = await detail.evaluate(el => el.scrollWidth - el.clientWidth);
           assert.ok(overflow <= 1, `media task detail overflow at ${width}`);
           const split = await detail.evaluate(el => {

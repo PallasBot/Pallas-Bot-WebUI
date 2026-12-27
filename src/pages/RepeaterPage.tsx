@@ -170,8 +170,8 @@ function RecordMetadata({ row, archived }: { row: RecordRow; archived: boolean }
 }
 
 /** Freeze navigation identities while reading a detail; message text always comes from the live, expiry-checked cache. */
-function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, header }: {
-  rows: RecordRow[]; previewEnabled: boolean; archived?: boolean; footer?: ReactNode; empty?: ReactNode; header?: ReactNode;
+function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }: {
+  rows: RecordRow[]; previewEnabled: boolean; archived?: boolean; footer?: ReactNode; empty?: ReactNode;
 }) {
   const [selected, setSelected] = useState<{ key: string; fields: TraceFields } | null>(null);
   const [frozenRows, setFrozenRows] = useState<RecordRow[]>([]);
@@ -224,9 +224,7 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
     }
   }, [selected]);
 
-  return <>
-    {!selected && header}
-    <div className={taskListStyles.content}>
+  return <div className={taskListStyles.content}>
     {selected ? <div className={taskListStyles.detailWorkspace}>
       {navigationRows.length > 0 && <nav className={taskListStyles.navigation} aria-label="切换复读记录">
         {navigationRows.map(row => {
@@ -284,7 +282,7 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
       </ul> : empty}
       {footer}
     </>}
-  </div></>;
+  </div>;
 }
 
 function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnabled: boolean }) {
@@ -293,8 +291,7 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
   const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
   const visibleCount = 8;
   return <Card className="min-w-0">
-    <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
-      header={<TaskBrowserHeader icon={Activity} title="最近复读" hint={<span className="inline-flex flex-wrap items-center gap-1">实时 · {rows.length} 条
+    <TaskBrowserHeader icon={Activity} title="最近复读" hint={<span className="inline-flex flex-wrap items-center gap-1">实时 · {rows.length} 条
         <ConfigHelpTrigger title="实时记录范围">近 2 分钟；成功最多 12 条，其余最多 20 条；正文仅记录开启后的新消息</ConfigHelpTrigger>
       </span>} action={
       <Select value={filter} onValueChange={value => { setFilter(value); setShowAll(false); }}>
@@ -303,7 +300,8 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
           {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
-      </Select>} />}
+      </Select>} />
+    <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
       empty={<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
       </div>}
@@ -340,13 +338,11 @@ function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSe
         <ConfigHelpTrigger title="本地归档范围">近 24 小时；最多 5 万条或 128 MiB；正文仅记录开启后的新消息</ConfigHelpTrigger>
       </span>;
   return <Card className="min-w-0">
-    {(!query.data?.archive_enabled) && <TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
-      action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />}
+    <TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
+      action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />
     <StateBlock loading={query.isLoading} error={query.error}>
       {query.data && (query.data.archive_enabled
         ? <RecordBrowser key={JSON.stringify(request)} rows={rows} previewEnabled archived
-          header={<TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
-            action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />}
           empty={<p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>}
           footer={<ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
             hasNext={query.data.has_more} busy={query.isFetching} onPageChange={page => onPageChange((page - 1) * request.limit)} />} />
