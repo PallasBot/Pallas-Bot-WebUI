@@ -17,21 +17,22 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-it("prioritizes the deployed font and does not query installed aliases", async () => {
+it("uses installed MiSans without requesting the deployed font", async () => {
   setup(true, true);
   applyFontPreference("misans", "", true);
-  await waitFor(() => expect(readFontState().status).toBe("web"));
-  expect(document.documentElement.style.getPropertyValue("--font-sans")).toContain('"Pallas MiSans"');
-  expect(fontSet.add).not.toHaveBeenCalled();
+  const stack = document.documentElement.style.getPropertyValue("--font-sans");
+  await waitFor(() => expect(readFontState().status).toBe("local"));
+  expect(fontSet.load).not.toHaveBeenCalled();
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(stack);
 });
 it("offers MiSans on the first paint and does not change the stack when the web probe finishes", async () => {
-  setup(true, true);
+  setup(true, false);
   let complete: (faces: unknown[]) => void = () => {};
   fontSet.load.mockReturnValueOnce(new Promise((resolve) => { complete = resolve; }));
   applyFontPreference("misans", "", true);
   const stack = document.documentElement.style.getPropertyValue("--font-sans");
   expect(readFontState().status).toBe("checking");
-  expect(stack).toMatch(/^"Pallas MiSans", "MiSans VF", "MiSansVF", "MiSans", "Poppins"/);
+  expect(stack).toMatch(/^"MiSans VF", "MiSansVF", "MiSans", "Pallas Local UI Font", "Pallas MiSans", "Poppins"/);
   complete([{}]);
   await waitFor(() => expect(readFontState().status).toBe("web"));
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(stack);
@@ -42,7 +43,7 @@ it("keeps native MiSans candidates available when the probe cannot verify a face
   const stack = document.documentElement.style.getPropertyValue("--font-sans");
   await waitFor(() => expect(readFontState().status).toBe("missing"));
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(stack);
-  expect(stack).toContain('"MiSans", "Poppins"');
+  expect(stack).toContain('"MiSans"');
 });
 it("registers the actual local face under an applied alias and removes it when switching", async () => {
   setup(false, true);

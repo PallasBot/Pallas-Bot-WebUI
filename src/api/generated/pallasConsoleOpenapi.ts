@@ -73,6 +73,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/preferences/misans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Misans Status */
+        get: operations["misans_status_pallas_api_preferences_misans_get"];
+        put?: never;
+        /** Misans Install */
+        post: operations["misans_install_pallas_api_preferences_misans_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/preferences/ui": {
         parameters: {
             query?: never;
@@ -6739,6 +6757,29 @@ export interface components {
             /** Items */
             items: components["schemas"]["DrawArchiveItem"][];
         };
+        /** FontConsent */
+        FontConsent: {
+            /**
+             * Accepted
+             * @constant
+             */
+            accepted: true;
+        };
+        /** FontInstallState */
+        FontInstallState: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "idle" | "running" | "failed" | "ready";
+            /** Percent */
+            percent?: number | null;
+            /**
+             * Received
+             * @default 0
+             */
+            received: number;
+        };
         /** GitMirrorApplyPluginBody */
         GitMirrorApplyPluginBody: {
             /** Preferred Id */
@@ -12917,6 +12958,78 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    misans_status_pallas_api_preferences_misans_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FontInstallState"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    misans_install_pallas_api_preferences_misans_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FontConsent"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FontInstallState"];
                 };
             };
             /** @description Validation Error */

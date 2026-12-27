@@ -1,11 +1,13 @@
 export type FontMode = "misans" | "system" | "custom";
 export const DEFAULT_FONT_MODE: FontMode = "misans";
 export const SYSTEM_FONT_STACK = 'system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif';
-const MISANS_FAMILIES = '"Pallas MiSans", "MiSans VF", "MiSansVF", "MiSans"';
-const MISANS_FALLBACK = `"Poppins", ${SYSTEM_FONT_STACK}`;
-const MISANS_STACK = `${MISANS_FAMILIES}, ${MISANS_FALLBACK}`;
 const LOCAL_ALIAS = "Pallas Local UI Font";
-const MISANS_ALIASES = ["MiSans VF", "MiSansVF", "MiSans", "MiSans Regular", "MiSans-Regular"];
+const MISANS_STACK = `"MiSans VF", "MiSansVF", "MiSans", "${LOCAL_ALIAS}", "Pallas MiSans", "Poppins", ${SYSTEM_FONT_STACK}`;
+const MISANS_SOURCES = [
+  { source: 'local("MiSans VF"), local("MiSansVF")', weight: "100 900" },
+  { source: 'local("MiSans"), local("MiSans Regular"), local("MiSans-Regular")', weight: "400" },
+  { source: 'local("MiSans Medium"), local("MiSans-Medium")', weight: "500" },
+];
 
 export function normalizeFontMode(value: unknown): FontMode {
   return value === "system" || value === "custom" ? value : DEFAULT_FONT_MODE;
@@ -40,6 +42,20 @@ function clearAlias() {
   installedFace = null;
 }
 
+async function loadBotStyles() {
+  const href = document.querySelector<HTMLMetaElement>('meta[name="pallas-font-css"]')?.content;
+  if (!href) return;
+  document.getElementById("pallas-font-css")?.remove();
+  const link = document.createElement("link");
+  link.id = "pallas-font-css";
+  link.rel = "stylesheet";
+  link.href = href;
+  await new Promise<void>((resolve) => {
+    link.onload = link.onerror = () => resolve();
+    document.head.append(link);
+  });
+}
+
 /** Only explicit names are probed; no enumeration or browser local-font permission. */
 export function applyFontPreference(mode: FontMode, family: string, force = false): void {
   const safeFamily = normalizeFontFamily(family) ?? "";
@@ -60,37 +76,33 @@ export function applyFontPreference(mode: FontMode, family: string, force = fals
     if (request === generation) publish({ mode, family: safeFamily, status, actual }, stack);
   };
   void (async () => {
-    if (mode === "misans") {
+    const canProbe = typeof FontFace !== "undefined" && !!document.fonts?.add;
+    const sources = mode === "misans" ? MISANS_SOURCES
+      : safeFamily ? [{ source: `local(${cssFamily(safeFamily)})`, weight: "400" }] : [];
+    for (const { source, weight } of canProbe ? sources : []) {
       try {
-        const faces = await document.fonts?.load('500 14px "Pallas MiSans"', "界面字体 Aa");
-        if (request !== generation) return;
-        if (faces?.length) {
-          finish("web", "MiSans", preferred);
-          return;
-        }
-      } catch { /* a failed deployed font can fall back to a local face */ }
-    }
-    if (typeof FontFace === "undefined" || !document.fonts?.add) {
-      finish("unknown", mode === "misans" ? "未确认" : "系统后备", preferred);
-      return;
-    }
-    const names = mode === "misans" ? MISANS_ALIASES : safeFamily ? [safeFamily] : [];
-    for (const name of names) {
-      try {
-        // The installed full/PostScript name may not be its CSS family. Register
-        // the successful local face under our own stable alias as a fallback.
-        const face = await new FontFace(LOCAL_ALIAS, `local(${cssFamily(name)})`,
-          mode === "misans" && (name === "MiSans VF" || name === "MiSansVF") ? { weight: "100 900" } : { weight: "400" }).load();
+        const face = await new FontFace(LOCAL_ALIAS, source, { weight }).load();
         if (request !== generation) return;
         document.fonts.add(face);
         installedFace = face;
         finish("local", mode === "misans" ? "MiSans" : safeFamily,
-          mode === "misans"
-            ? `${MISANS_FAMILIES}, "${LOCAL_ALIAS}", ${MISANS_FALLBACK}`
-            : `${cssFamily(name)}, "${LOCAL_ALIAS}", ${SYSTEM_FONT_STACK}`);
+          mode === "misans" ? preferred : `${cssFamily(safeFamily)}, "${LOCAL_ALIAS}", ${SYSTEM_FONT_STACK}`);
         return;
-      } catch { /* try another known alias */ }
+      } catch {
+        if (request !== generation) return;
+      }
     }
-    finish("missing", mode === "misans" ? "未确认" : "系统后备", preferred);
+    if (mode === "misans") {
+      try {
+        await loadBotStyles();
+        if (request !== generation) return;
+        const faces = await document.fonts?.load('500 14px "Pallas MiSans"', "界面字体 Aa");
+        if (faces?.length) {
+          finish("web", "MiSans", preferred);
+          return;
+        }
+      } catch { /* retain native candidates when the deployed font fails */ }
+    }
+    finish(canProbe ? "missing" : "unknown", mode === "misans" ? "未确认" : "系统后备", preferred);
   })();
 }

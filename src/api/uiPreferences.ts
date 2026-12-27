@@ -1,4 +1,5 @@
 import { http } from "@/api/http";
+import type { components } from "./generated/pallasConsoleOpenapi";
 import { PREFS_DEFAULTS, type PrefsSlice } from "@/theme/applyShellTheme";
 import { DEFAULT_CUSTOM_ACCENT, normalizeCustomAccent } from "@/theme/customAccent";
 import { DEFAULT_FONT_MODE, normalizeFontFamily, normalizeFontMode } from "@/theme/fontPreferences";
@@ -47,6 +48,16 @@ function unpack(data: Envelope): UiPreferences {
       fontMode: fontPreferencesSupported ? fontMode : DEFAULT_FONT_MODE,
       customFontFamily: fontPreferencesSupported ? customFontFamily! : "" },
   };
+}
+
+type FontInstallState = components["schemas"]["FontInstallState"];
+
+export async function fetchMiSansStatus({ signal }: { signal: AbortSignal }) {
+  return (await http.get<FontInstallState>("/preferences/misans", { signal })).data;
+}
+
+export async function installMiSans() {
+  return (await http.post<FontInstallState>("/preferences/misans", { accepted: true })).data;
 }
 
 export async function fetchUiPreferences(signal?: AbortSignal): Promise<UiPreferences> {

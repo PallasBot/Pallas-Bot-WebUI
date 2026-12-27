@@ -41,7 +41,14 @@ function optionalMiSans() {
     ["MiSans-VF.ttf", "truetype"],
   ] as const;
   const font = fonts.find(([file]) => existsSync(new URL(file, directory)));
-  if (!font) return null;
+  if (!font) return {
+    name: "pallas-misans",
+    transformIndexHtml: () => [{
+      tag: "meta",
+      injectTo: "head" as const,
+      attrs: { name: "pallas-font-css", content: BASE + "fonts/misans/font.css" },
+    }],
+  };
   if (!existsSync(new URL("LICENSE.pdf", directory))) {
     throw new Error("MiSans 缺少官方许可文件：public/fonts/misans/LICENSE.pdf");
   }
@@ -113,6 +120,8 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
       port: 5173,
       proxy: {
         "/pallas/api": { target: devProxyTarget, changeOrigin: true },
+        "/pallas/fonts/misans/font.css": { target: devProxyTarget, changeOrigin: true },
+        "/pallas/fonts/misans/MiSans-VF-": { target: devProxyTarget, changeOrigin: true },
         "/pallas/store-assets": { target: devProxyTarget, changeOrigin: true },
         "/pallas/plugin-assets": { target: devProxyTarget, changeOrigin: true },
         "/pallas/assets": { target: devProxyTarget, changeOrigin: true },
