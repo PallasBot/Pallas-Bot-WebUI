@@ -639,6 +639,7 @@ export interface PluginBackupListResult {
 export type WebuiUpdateChannel = "stable" | "dev";
 
 export interface WebuiReleaseVersion {
+  pending?: boolean;
   tag: string;
   version: string;
   published_at?: string;
@@ -651,6 +652,7 @@ export interface WebuiReleaseVersion {
 }
 
 export interface WebuiReleaseVersionCatalog {
+  next_batch?: number | null;
   repo: string;
   current_tag?: string | null;
   /** Older Bot versions omit this field. */
@@ -2446,6 +2448,8 @@ export interface AiProxyResult {
 
 /** WebUI 更新检查 */
 export interface UpdateCheckData {
+  sources?: string[];
+  elapsed_ms?: number;
   refresh_pending?: boolean;
   current_tag: string;
   latest_tag: string | null;
@@ -2517,6 +2521,8 @@ export type BotDeploymentMode = "docker" | "release_tag" | "release_tag_dirty" |
 export type BotUpdateTrack = "release" | "branch";
 
 export interface BotUpdateCheckData {
+  sources?: string[];
+  elapsed_ms?: number;
   refresh_pending?: boolean;
   current_tag: string;
   current_commit: string;
@@ -2678,6 +2684,10 @@ export type UpdateNetworkSettings = {
 };
 
 export type UpdateNetworkProbeResult = {
+  auth_mode?: "token" | "anonymous";
+  rate_limit?: number;
+  remaining?: number;
+  reset_at?: number;
   ok: boolean;
   elapsed_ms: number;
   error?: string;

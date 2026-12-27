@@ -4442,10 +4442,11 @@ export async function postUpdateApply(
 export async function fetchWebuiVersions(
   limit = 20,
   channel: WebuiUpdateChannel = "stable",
+  batchStart?: number,
 ): Promise<WebuiReleaseVersionCatalog> {
   return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/webui/versions"]["get"]>(
     "/update/webui/versions",
-    { params: { limit, ...(channel === "dev" && { channel }) }, timeout: 120_000 },
+    { params: { limit, ...(channel === "dev" && { channel }), ...(batchStart != null && { batch_start: batchStart }) }, timeout: 120_000 },
   )) as WebuiReleaseVersionCatalog;
 }
 

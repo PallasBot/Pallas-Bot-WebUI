@@ -567,6 +567,12 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                       {networkProbe && <div className="git-mirror-dialog__probe" role="status">
                         <Badge variant={networkProbe.ok ? "success" : "warn"}>{networkProbeLabel(networkProbe)}</Badge>
                         <span>GitHub{networkProbe.elapsed_ms > 0 ? ` · ${networkProbe.elapsed_ms} ms` : ""}{networkProbe.error ? ` · ${networkProbe.error}` : ""}</span>
+                        {networkProbe.auth_mode && <span>{networkProbe.auth_mode === "anonymous" ? "匿名请求" : networkProbe.ok ? "令牌验证通过" : "已携带令牌"}</span>}
+                        {networkProbe.remaining != null && networkProbe.rate_limit != null && (
+                          <span>API 剩余 {networkProbe.remaining} / {networkProbe.rate_limit}
+                            {networkProbe.reset_at ? ` · ${new Date(networkProbe.reset_at * 1000).toLocaleTimeString()} 重置` : ""}
+                          </span>
+                        )}
                       </div>}
                     </>
                   ) : <p className="muted text-sm">当前 Bot 版本不支持出站代理设置，升级 Bot 后可用</p>}

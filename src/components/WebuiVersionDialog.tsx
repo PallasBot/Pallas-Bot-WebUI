@@ -7,7 +7,7 @@ import {
   openUpdateApplyJobEventSource,
   postUpdateApply,
 } from "@/api/consoleApi";
-import type { WebuiUpdateChannel } from "@/api/pallasTypes";
+import type { WebuiReleaseVersionCatalog, WebuiUpdateChannel } from "@/api/pallasTypes";
 import { axiosErrorDetail } from "@/api/http";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import SegTabs from "@/components/SegTabs";
@@ -55,16 +55,42 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   const [hint, setHint] = useState("");
   const [error, setError] = useState("");
 
+  const [preview, setPreview] = useState<WebuiReleaseVersionCatalog | null>(null);
   const versionsQ = useQuery({
     queryKey: channel === "dev" ? ["webui-release-versions", "dev"] : ["webui-release-versions"],
-    queryFn: () => channel === "dev" ? fetchWebuiVersions(20, "dev") : fetchWebuiVersions(20),
+    queryFn: async ({ signal }) => {
+      setPreview(null);
+      let catalog = await fetchWebuiVersions(20, channel, -1);
+      while (catalog.next_batch != null && !signal.aborted) {
+        setPreview(catalog);
+        const offset = catalog.next_batch;
+        const batch = await fetchWebuiVersions(20, channel, offset);
+        if (batch.channel !== catalog.channel || batch.current_tag !== catalog.current_tag ||
+            batch.repo !== catalog.repo || batch.versions.some((entry, index) => entry.tag !== catalog.versions[offset + index]?.tag) ||
+            (batch.next_batch != null && (batch.next_batch <= offset || batch.next_batch >= catalog.versions.length))) {
+          throw new Error("版本列表已变化，请刷新");
+        }
+        const checked = new Map(batch.versions.map(entry => [entry.tag, entry]));
+        catalog = {
+          ...catalog,
+          next_batch: batch.next_batch,
+          versions: catalog.versions.map(entry => checked.get(entry.tag) ?? entry),
+        };
+      }
+      if (!signal.aborted) {
+        if (catalog.versions.some(entry => entry.pending)) throw new Error("版本列表已变化，请刷新");
+        setPreview(null);
+      }
+      return catalog;
+    },
     enabled: open,
     staleTime: 60_000,
-    retry: 1,
+    retry: false,
   });
 
   useEffect(() => {
     if (!open) {
+      setPreview(null);
       setChannel("stable");
       setSelectedTag("");
       setExpandedTag("");
@@ -75,7 +101,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
     }
   }, [open]);
 
-  const catalog = versionsQ.data;
+  const catalog = preview ?? versionsQ.data;
   const wrongChannel = Boolean(catalog && (
     channel === "dev" ? catalog.channel !== "dev" : catalog.channel === "dev"
   ));
@@ -86,7 +112,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
     [catalog, channel, wrongChannel],
   );
   const visible = useMemo(
-    () => versions.filter((entry) => !compatibleOnly || entry.compatible),
+    () => versions.filter((entry) => !compatibleOnly || entry.compatible || entry.pending),
     [versions, compatibleOnly],
   );
   const expandedEntry = visible.find((entry) => entry.tag === expandedTag);
@@ -96,10 +122,12 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   const selected = selectedTag
     ? visible.find((entry) => entry.tag === selectedTag)
     : visible.find((entry) => entry.current && entry.compatible) || recommended;
-  const canApply = Boolean(selected?.compatible && versionsQ.isSuccess && !versionsQ.isFetching && !busy);
+  const canApply = Boolean(selected?.compatible && !selected.pending && !busy &&
+    (preview || (versionsQ.isSuccess && !versionsQ.isFetching)));
 
   function changeChannel(next: string) {
     if (busy || (next !== "stable" && next !== "dev") || next === channel) return;
+    setPreview(null);
     setSelectedTag("");
     setExpandedTag("");
     setError("");
@@ -154,7 +182,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
         <DialogHeader className="shrink-0 border-b border-b-[var(--surface-divider)] px-4 py-3 text-left">
           <DialogTitle>WebUI · 版本选择</DialogTitle>
           <DialogDescription>
-            {versionsQ.data?.current_tag ? `当前安装 ${versionLabel(versionsQ.data.current_tag)}` : "选择兼容当前 Bot 的控制台版本"}
+            {catalog?.current_tag ? `当前安装 ${versionLabel(catalog.current_tag)}` : "选择兼容当前 Bot 的控制台版本"}
           </DialogDescription>
         </DialogHeader>
         <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
@@ -204,7 +232,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
                   刷新
                 </Button>
               </div>
-              {versionsQ.isLoading ? <ConsoleBlockSkeleton lines={4} label="读取 WebUI 版本列表" /> : null}
+              {versionsQ.isLoading && !catalog ? <ConsoleBlockSkeleton lines={4} label="读取 WebUI 版本列表" /> : null}
               <div className="flex flex-col gap-1.5" role="radiogroup" aria-label="WebUI 版本">
                 {visible.map((entry) => {
                   const active = entry.tag === selected?.tag;
@@ -232,8 +260,8 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
                               {entry.published_at ? entry.published_at.slice(0, 10) : ""}
                             </span>
                           </span>
-                          <span className={`break-words text-xs ${entry.compatible ? "text-muted-foreground" : "text-destructive"}`}>
-                            {entry.compatible ? "兼容当前 Bot" : entry.reason || "与当前 Bot 不兼容"}
+                          <span className={`break-words text-xs ${entry.compatible || entry.pending ? "text-muted-foreground" : "text-destructive"}`}>
+                            {entry.pending ? versionsQ.isError ? "未完成验证" : "正在验证兼容性" : entry.compatible ? "兼容当前 Bot" : entry.reason || "与当前 Bot 不兼容"}
                           </span>
                         </button>
                         <Button

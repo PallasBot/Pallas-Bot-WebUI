@@ -315,6 +315,17 @@ function ReleaseStatus({ state, labelOverride }: { state: ReleaseCheckState; lab
   return <Badge className={UPDATE_STATUS_PILL} variant={tone}>{labelOverride ?? label}</Badge>;
 }
 
+function CheckSource({ result }: { result?: { sources?: string[]; elapsed_ms?: number; using_cached_result?: boolean } }) {
+  if (!result?.sources?.length) return null;
+  const names = result.sources.map(id => id === "github" ? "GitHub" : id === "custom" ? "自定义镜像" : id);
+  return (
+    <p className="m-0 break-words text-xs text-muted-foreground">
+      {result.using_cached_result ? "上次发布源" : "发布源"}：{names.join("、")}
+      {result.elapsed_ms != null ? ` · 检查耗时 ${(result.elapsed_ms / 1000).toFixed(2)} 秒` : ""}
+    </p>
+  );
+}
+
 function VersionPair({
   current, latest, currentLabel = "当前版本", latestLabel = "最新版本",
 }: { current: string; latest: string; currentLabel?: string; latestLabel?: string }) {
@@ -1193,6 +1204,7 @@ export default function UpdatePage() {
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
             <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || (checkingWeb ? "检查中…" : "未取得")} latestLabel={webDevInstalled ? "最新正式版" : undefined} />
+            <CheckSource result={web} />
             {(web?.has_update || applyKind === "web") ? (
               <div className="update-page__release-actions">
                 <div className="update-page__release-primary">
@@ -1312,6 +1324,7 @@ export default function UpdatePage() {
               />
             )}
 
+            <CheckSource result={bot} />
             {isDocker ? <DockerImageUpdateGuide /> : null}
 
             {isDocker ? (

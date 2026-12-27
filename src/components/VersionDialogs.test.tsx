@@ -93,6 +93,20 @@ const stableCatalog = {
   versions: [{ tag: "v1.0.2", compatible: true }],
 };
 
+it("shows pending versions before compatibility checks finish and blocks unverified installs", async () => {
+  let finish!: (result: unknown) => void;
+  api.fetchWebuiVersions.mockResolvedValueOnce({
+    ...stableCatalog, next_batch: 0, versions: [{ tag: "v1.0.2", pending: true, compatible: false }],
+  }).mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  mount(<WebuiVersionDialog open onOpenChange={vi.fn()} />);
+  const pending = await screen.findByRole("radio", { name: /v1\.0\.2/ });
+  expect((pending as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("正在验证兼容性")).toBeTruthy();
+  finish({ ...stableCatalog, next_batch: null });
+  await screen.findByRole("button", { name: "切换至 v1.0.2" });
+  expect(api.postUpdateApply).not.toHaveBeenCalled();
+});
+
 it("defaults to stable and can roll back from an installed development build without sending a channel", async () => {
   const user = userEvent.setup();
   api.fetchWebuiVersions.mockResolvedValue(stableCatalog);
@@ -102,7 +116,7 @@ it("defaults to stable and can roll back from an installed development build wit
   expect(screen.getByRole("tab", { name: "正式版" }).getAttribute("aria-selected")).toBe("true");
   await user.click(await screen.findByRole("button", { name: "切换至 v1.0.2" }));
   expect(screen.getByText("当前安装 开发版 01234567")).toBeTruthy();
-  expect(api.fetchWebuiVersions).toHaveBeenCalledWith(20);
+  expect(api.fetchWebuiVersions).toHaveBeenCalledWith(20, "stable", -1);
   expect(api.postUpdateApply).toHaveBeenCalledWith("v1.0.2");
   await screen.findByText("测试终止安装");
 });
@@ -114,7 +128,7 @@ it("does not offer an install if an old Bot silently ignores the development cha
   await screen.findByRole("radio", { name: /v1\.0\.2/ });
   await user.click(screen.getByRole("tab", { name: "开发版" }));
   expect((await screen.findByRole("alert")).textContent).toContain("当前 Bot 不支持开发版频道");
-  expect(api.fetchWebuiVersions).toHaveBeenLastCalledWith(20, "dev");
+  expect(api.fetchWebuiVersions).toHaveBeenLastCalledWith(20, "dev", -1);
   expect(screen.queryByRole("radio")).toBeNull();
   expect((screen.getByRole("button", { name: "选择版本" }) as HTMLButtonElement).disabled).toBe(true);
   expect(api.postUpdateApply).not.toHaveBeenCalled();

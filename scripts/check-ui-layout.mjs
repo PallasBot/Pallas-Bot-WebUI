@@ -200,7 +200,7 @@ const fixtures = {
   ] },
   "/update/check-all": {
     checked_at: now,
-    webui: { current_tag: "dev-c1324ad", latest_tag: "v1.1.2", has_update: false },
+    webui: { current_tag: "dev-c1324ad", latest_tag: "v1.1.2", has_update: false, sources: ["github", "ghproxy-net"], elapsed_ms: 1234 },
     bot: { deployment_mode: "dev_clone", update_track: "branch", current_branch: "dev", update_branch: "dev",
       current_commit: "e1144a9", latest_commit: "e1144a9", has_update: false },
   },
@@ -342,12 +342,14 @@ try {
         [{ ok: false, elapsed_ms: 331, error: "GitHub 返回 HTTP 403" }, "访问被拒绝"],
         [{ ok: false, elapsed_ms: 331, failure_kind: "rate_limited", http_status: 403, error: "GitHub API 限流（HTTP 403）" }, "请求限流"],
         [{ ok: false, elapsed_ms: 200, failure_kind: "network_error", error: "GitHub 请求连接异常（ConnectError）" }, "连接异常"],
-        [{ ok: true, elapsed_ms: 100 }, "连通正常"],
+        [{ ok: true, elapsed_ms: 100, auth_mode: "token", rate_limit: 5000, remaining: 4921, reset_at: now + 900 }, "连通正常"],
       ]) {
         probeResponse = response;
         await probeButton.click();
         await networkDialog.getByText(label, { exact: true }).waitFor();
       }
+      await networkDialog.getByText("令牌验证通过").waitFor();
+      await networkDialog.getByText(/API 剩余 4921/).waitFor();
       console.log(`proxy diagnostic ${theme}: legacy 403, rate limit, transport failure, success distinguished`);
       // Repeater archive: use the actual production shell, including the shared task detail workspace.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
@@ -646,6 +648,7 @@ try {
         const pair = page.locator("#console-update-webui .update-page__release-summary");
         const triple = page.locator("#console-update-bot .update-page__release-summary--triple");
         await pair.getByText("dev-c1324ad").waitFor();
+        await page.getByText(/发布源：GitHub、ghproxy-net/).waitFor();
         const version = triple.getByRole("button", { name: "查看完整Bot 启动版本" });
         await version.waitFor();
         for (const [card, count] of [[pair, 2], [triple, 3]]) {

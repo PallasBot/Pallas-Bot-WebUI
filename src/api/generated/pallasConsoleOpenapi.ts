@@ -27467,6 +27467,8 @@ export interface operations {
             query?: {
                 limit?: number;
                 channel?: "stable" | "dev";
+                /** @description -1 预览；非负数从该位置验证 4 条；省略时完整验证 */
+                batch_start?: number | null;
                 token?: string | null;
             };
             header?: {
