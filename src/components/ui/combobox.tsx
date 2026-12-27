@@ -1,6 +1,6 @@
 import { ChromeFieldLeadingIcon, useChromeFieldLabel } from "@/components/ChromeField";
 import * as React from "react";
-import { Check, ChevronDown, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2, type LucideIcon } from "lucide-react";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -33,6 +33,8 @@ export type ComboboxProps = {
   onValueChange: (value: string) => void;
   options: ComboboxOption[];
   placeholder?: string;
+  /** 独立选择器的类型图标；已选项含图标时由共用样式隐藏后备图标。 */
+  leadingIcon?: LucideIcon;
   emptyText?: string;
   searchPlaceholder?: string;
   /** 选项数 ≥ 此值时显示搜索框；默认 8 */
@@ -68,6 +70,7 @@ export function Combobox({
   onValueChange,
   options,
   placeholder = "请选择…",
+  leadingIcon,
   emptyText = "无匹配",
   searchPlaceholder = "搜索…",
   searchThreshold = 8,
@@ -141,7 +144,7 @@ export function Combobox({
           disabled={disabled}
           className={cn(COMBOBOX_TRIGGER_CLASS, triggerClassName)}
         >
-          <ChromeFieldLeadingIcon />
+          <ChromeFieldLeadingIcon icon={leadingIcon} />
           <span
             className={cn(
               "grid h-full min-w-0 flex-1 items-center overflow-x-hidden overflow-y-visible text-left leading-snug whitespace-nowrap text-ellipsis",

@@ -249,3 +249,47 @@
     justify-content: flex-end;
   }
 }
+
+.inbound-scope-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.inbound-scope-header [role="combobox"] {
+  width: auto;
+  max-width: min(12rem, 100%);
+  min-width: 0;
+}
+
+.inbound-filter-page [role="tabpanel"][hidden] {
+  display: none;
+}
+
+.inbound-word-tags .tags-input__chips {
+  max-height: 14rem;
+  overflow-y: auto;
+}
+.inbound-word-tags .tags-input__chip {
+  max-width: 100%;
+}
+.inbound-word-tags .tags-input__embed-chip-rm {
+  min-width: 24px;
+  min-height: 24px;
+}
+
+.inbound-filter-page .plugin-config-form-grid > :has(textarea),
+.inbound-filter-page .plugin-config-form-grid > :has(input[type="text"]) {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 360px) and (max-width: 600px) {
+  .inbound-filter-page .plugin-config-form-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.inbound-scope-header [role="combobox"].bot-acct-sel {
+  max-width: min(9rem, 100%);
+}

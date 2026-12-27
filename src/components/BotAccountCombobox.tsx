@@ -35,6 +35,7 @@ export type BotAccountComboboxProps = {
   ariaDescribedBy?: string;
   title?: string;
   disabled?: boolean;
+  loading?: boolean;
   id?: string;
   memoryKey?: string;
 };
@@ -60,6 +61,7 @@ export default function BotAccountCombobox({
   ariaDescribedBy,
   title,
   disabled,
+  loading,
   id,
   memoryKey,
 }: BotAccountComboboxProps) {
@@ -118,6 +120,8 @@ export default function BotAccountCombobox({
       onValueChange={onValueChange}
       options={options}
       placeholder={placeholder}
+      leadingIcon={Bot}
+      loading={loading}
       searchPlaceholder={searchPlaceholder}
       emptyText={emptyText}
       searchThreshold={searchThreshold}

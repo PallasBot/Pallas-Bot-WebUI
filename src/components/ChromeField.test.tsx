@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 import { Bot } from "lucide-react";
 import ChromeField from "./ChromeField";
+import BotAccountCombobox from "./BotAccountCombobox";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import { Combobox } from "@/components/ui/combobox";
 
@@ -30,4 +31,18 @@ it("retains explicit names and form labels when requested", () => {
 it("inherits the hidden field label for a combobox without its own name", () => {
   render(<ChromeField label="费用币种"><Combobox value="cny" onValueChange={() => undefined} options={[{ value: "cny", label: "CNY" }]} /></ChromeField>);
   expect(screen.getByRole("combobox", { name: "费用币种" })).toBeTruthy();
+});
+
+it("standalone Bot selector has its type icon before loading and after selection", () => {
+  const options = [{ id: "123456", nickname: "牛妹" }];
+  const { rerender } = render(<BotAccountCombobox bots={[]} loading value="" onValueChange={() => undefined} />);
+  const selector = screen.getByRole("combobox", { name: "当前 Bot 账号" });
+  expect(selector.querySelector("svg.lucide-bot[data-chrome-prefix-icon]")).toBeTruthy();
+  expect(selector.getAttribute("aria-busy")).toBe("true");
+  rerender(<BotAccountCombobox bots={options} value="123456" onValueChange={() => undefined} />);
+  expect(selector.querySelector("span svg.lucide-bot")).toBeTruthy();
+  expect(selector.textContent).toContain("牛妹");
+  rerender(<BotAccountCombobox bots={options} value="999999" onValueChange={() => undefined} />);
+  expect(selector.querySelector("svg.lucide-bot[data-chrome-prefix-icon]")).toBeTruthy();
+  expect(selector.textContent).toContain("999999");
 });

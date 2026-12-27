@@ -13,8 +13,9 @@ export function useChromeFieldLabel() {
 }
 
 /** 只在控件内部补类型图标；选中项自带图标时由 CSS 隐去此后备图标。 */
-export function ChromeFieldLeadingIcon() {
-  const Icon = useContext(ChromeFieldLabelContext)?.icon;
+export function ChromeFieldLeadingIcon({ icon }: { icon?: LucideIcon } = {}) {
+  const field = useContext(ChromeFieldLabelContext);
+  const Icon = icon ?? field?.icon;
   return Icon ? <Icon className={FIELD_ICO} aria-hidden="true" data-chrome-prefix-icon="" /> : null;
 }
 

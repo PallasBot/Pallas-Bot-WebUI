@@ -308,10 +308,27 @@ try {
       for (const width of [320, 390, 768, 1024, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         for (const name of ["Bot", "群"]) {
-          const editor = page.getByRole("textbox", { name: `${name}屏蔽词` });
+          await page.getByRole("tab", { name: name === "Bot" ? "Bot 词表" : "群词表" }).click();
+          const selector = page.getByRole("combobox", { name: "选择" + name });
+          await selector.waitFor();
+          const assertTypeIcon = async () => {
+            const icons = await selector.locator(name === "Bot" ? "svg.lucide-bot" : "svg.lucide-users").all();
+            let visible = 0;
+            for (const icon of icons) if (await icon.isVisible()) visible++;
+            assert.equal(visible, 1, `${name} selector displays one type icon at ${width}px`);
+          };
+          await assertTypeIcon();
+          const box = await selector.boundingBox();
+          assert.ok(box.x >= 0 && box.x + box.width <= width, `${name} selector fits ${width}px`);
+          assert.ok(box.width <= 193, `${name} selector stays compact at ${width}px`);
+          if (!(await page.getByRole("textbox", { name: name + "屏蔽词" }).isVisible())) {
+            await selector.click();
+            await page.getByRole("option", { name: name === "Bot" ? "10001" : "876543210", exact: true }).click();
+          }
+          const editor = page.getByRole("textbox", { name: name + "屏蔽词" });
           await editor.waitFor();
-          const box = await editor.boundingBox();
-          assert.ok(box.x >= 0 && box.x + box.width <= width, `${name} editor fits ${width}px`);
+          await assertTypeIcon();
+          if (name === "Bot") await page.getByRole("button", { name: "移除 示例" }).waitFor();
         }
         assert.ok(await page.locator(".page-viewport__body").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
       }
