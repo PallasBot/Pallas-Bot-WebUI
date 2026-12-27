@@ -1,23 +1,27 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, waitFor, fireEvent, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router-dom";
+import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import DatabasePage from "./DatabasePage";
 import type { DbTableRowsData } from "@/api/pallasTypes";
 
 const mocks = vi.hoisted(() => ({
+  userRecords: vi.fn(async () => []),
+  deleteUser: vi.fn(),
   rows: vi.fn<(params: { table: string; offset?: number; limit?: number; q?: string }) => Promise<DbTableRowsData>>(),
 }));
 vi.mock("@/api/fullConsole", async (original) => ({
   ...await original<typeof import("@/api/fullConsole")>(),
   fetchDbOverview: async () => ({ backend: "sqlite", tables: [
     { table: "group_config", count: 24 },
+    { table: "user_config", count: 18 },
     { table: "blacklist_audit", count: 30 },
     { table: "message", count: 200 },
   ] }),
   fetchDbTables: async () => ({ backend: "sqlite", tables: [
     { name: "group_config", count: 24, browseable: true },
+    { name: "user_config", count: 18, browseable: true },
     { name: "blacklist_audit", count: 30, browseable: true },
     { name: "message", count: 200, browseable: false },
   ] }),
@@ -25,7 +29,8 @@ vi.mock("@/api/fullConsole", async (original) => ({
   fetchDbHealth: async () => ({ backend: "sqlite", status: "healthy" }),
   fetchPlugins: async () => [],
   fetchGroupConfigs: async () => [],
-  fetchUserConfigs: async () => [],
+  fetchUserConfigs: mocks.userRecords,
+  deleteUserConfig: mocks.deleteUser,
   fetchDbTableRows: mocks.rows,
 }));
 vi.mock("@/components/DatabaseBackendPanel", () => ({ default: () => null }));
@@ -33,20 +38,27 @@ vi.mock("@/components/DatabaseMigratePanel", () => ({ default: () => null }));
 vi.mock("@/features/databaseLifecycle/DatabaseLifecyclePanel", () => ({ default: () => null }));
 vi.mock("@/components/social/GroupSocialConfigModal", () => ({ default: () => null }));
 
+function CurrentPath() {
+  const location = useLocation();
+  return <output aria-label="当前位置">{location.pathname}{location.search}{location.hash}</output>;
+}
+
 function show(path = "/database") {
   const query = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={query}>
-    <MemoryRouter initialEntries={[path]}><DatabasePage /></MemoryRouter>
+    <MemoryRouter initialEntries={[path]}><DatabasePage /><CurrentPath /></MemoryRouter>
   </QueryClientProvider>);
 }
 
 function response(params: { table: string; offset?: number; limit?: number; q?: string }, query = params.q ?? "") {
   return { table: params.table, offset: params.offset ?? 0, limit: params.limit ?? 50, total: query ? 1 : 30,
-    rows: [{ group_id: query ? 67890 : 12345 }], query };
+    rows: [params.table === "user_config" ? { user_id: 54321 } : { group_id: query ? 67890 : 12345 }], query };
 }
 
 beforeEach(() => {
   mocks.rows.mockReset();
+  mocks.userRecords.mockClear();
+  mocks.deleteUser.mockClear();
   mocks.rows.mockImplementation(async params => response(params));
 });
 afterEach(cleanup);
@@ -99,8 +111,13 @@ it("retains audit storage accounting without a second record browser", async () 
   expect(mocks.rows).not.toHaveBeenCalled();
 });
 
-it("keeps old friend config bookmarks but sends ban editing to the dedicated page", async () => {
+it("retires the friend config tab and redirects legacy bookmarks to read-only user storage", async () => {
   show("/database#db-user-configs");
-  expect((await screen.findByRole("link", { name: "黑名单管理" })).getAttribute("href")).toBe("/blacklist");
-  expect(screen.queryByPlaceholderText("QQ 号")).toBeNull();
+  await waitFor(() => expect(mocks.rows).toHaveBeenCalledWith(expect.objectContaining({ table: "user_config" })));
+  expect(screen.getByLabelText("当前位置").textContent).toBe("/database?table=user_config#db-tables");
+  expect(screen.queryByRole("button", { name: "好友配置" })).toBeNull();
+  expect((await screen.findAllByText("54321")).length).toBeGreaterThan(0);
+  expect(screen.queryByRole("button", { name: "删除" })).toBeNull();
+  expect(mocks.userRecords).not.toHaveBeenCalled();
+  expect(mocks.deleteUser).not.toHaveBeenCalled();
 });

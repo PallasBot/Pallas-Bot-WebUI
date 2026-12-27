@@ -5,7 +5,6 @@ import { isAxiosError } from "axios";
 import { axiosErrorDetail } from "@/api/http";
 import {
   deleteGroupConfig,
-  deleteUserConfig,
   fetchDbHealth,
   fetchDbOverview,
   fetchDbStorage,
@@ -13,14 +12,12 @@ import {
   fetchDbTables,
   fetchGroupConfigs,
   fetchPlugins,
-  fetchUserConfigs,
   postMongoAggregate,
 } from "@/api/fullConsole";
 import type {
   DbHealthData,
   DbHealthStatus,
   GroupConfigPublic,
-  UserConfigPublic,
 } from "@/api/pallasTypes";
 import { formatDisabledPluginIds } from "@/utils/pluginDisplay";
 import { slicePage } from "@/utils/paginate";
@@ -139,7 +136,7 @@ const DB_PANEL_HD =
   "panel__hd panel__hd--split flex-row items-start justify-between space-y-0 border-b px-4 py-3";
 const DB_PANEL_BD = "panel__bd px-4 pb-4 pt-3";
 
-type DbSectionId = "backend" | "group" | "user" | "lifecycle" | "tables" | "aggregate";
+type DbSectionId = "backend" | "group" | "lifecycle" | "tables" | "aggregate";
 
 const SECTION_META: Record<
   DbSectionId,
@@ -147,7 +144,6 @@ const SECTION_META: Record<
 > = {
   backend: { label: "切库与迁移", icon: Database, panelId: "db-backend-config" },
   group: { label: "群配置", icon: Users, panelId: "db-group-configs" },
-  user: { label: "好友配置", icon: Users, panelId: "db-user-configs" },
   lifecycle: { label: "保留与清理", icon: DatabaseZap, panelId: "db-lifecycle" },
   tables: { label: "存储与浏览", icon: Table2, panelId: "db-tables" },
   aggregate: { label: "聚合查询", icon: Code2, panelId: "db-aggregate" },
@@ -169,7 +165,7 @@ function sectionFromHash(hash: string): DbSectionId | null {
   const id = hash.replace(/^#/, "").trim();
   if (id === "db-backend-config") return "backend";
   if (id === "db-group-configs") return "group";
-  if (id === "db-user-configs") return "user";
+  if (id === "db-user-configs") return "tables";
   if (id === "db-lifecycle") return "lifecycle";
   if (id === "db-tables") return "tables";
   if (id === "db-aggregate") return "aggregate";
@@ -206,14 +202,11 @@ export default function DatabasePage() {
   const [dbRefreshBusy, setDbRefreshBusy] = useState(false);
   const [section, setSection] = useState<DbSectionId>(() => sectionFromHash(location.hash) ?? "tables");
   const [groupListQ, setGroupListQ] = useState("");
-  const [userListQ, setUserListQ] = useState("");
   const [pageGroups, setPageGroups] = useState(1);
-  const [pageUsers, setPageUsers] = useState(1);
   const [groupModalId, setGroupModalId] = useState<number | null>(null);
   const [selectedGroupIds, setSelectedGroupIds] = useState<Set<number>>(() => new Set());
-  const [selectedUserIds, setSelectedUserIds] = useState<Set<number>>(() => new Set());
   const [deleteTarget, setDeleteTarget] = useState<
-    { kind: "group"; ids: number[] } | { kind: "user"; ids: number[] } | null
+    { ids: number[] } | null
   >(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
@@ -221,7 +214,7 @@ export default function DatabasePage() {
   const [pipelineText, setPipelineText] = useState('[\n  { "$limit": 20 }\n]');
   const [aggResult, setAggResult] = useState("");
   const [aggLoading, setAggLoading] = useState(false);
-  const [browseTable, setBrowseTable] = useState("");
+  const [browseTable, setBrowseTable] = useState(() => location.hash === "#db-user-configs" || new URLSearchParams(location.search).get("table") === "user_config" ? "user_config" : "");
   const [browsePage, setBrowsePage] = useState(1);
   const [storageSearch, setStorageSearch] = useState("");
   const [browseDraft, setBrowseDraft] = useState("");
@@ -242,18 +235,11 @@ export default function DatabasePage() {
     queryFn: () => fetchGroupConfigs(CONFIG_LIST_LIMIT),
     enabled: section === "group",
   });
-  const userQ = useQuery({
-    queryKey: ["user-configs"],
-    queryFn: () => fetchUserConfigs(CONFIG_LIST_LIMIT),
-    enabled: section === "user",
-  });
-
   const overview = overviewQ.data ?? null;
   const health = healthQ.data ?? null;
   const tableMeta = tablesQ.data?.tables ?? [];
-  const socialConfigsBusy = section === "group" ? groupQ.isFetching : section === "user" ? userQ.isFetching : false;
+  const socialConfigsBusy = section === "group" && groupQ.isFetching;
   const groupConfigs = groupQ.data ?? [];
-  const userConfigs = userQ.data ?? [];
   const plugins = pluginsQ.data ?? [];
 
   const mongoCollections = isMongoOverview(overview) ? overview.collections : [];
@@ -344,11 +330,6 @@ export default function DatabasePage() {
     () => [...groupConfigs].sort((a, b) => a.group_id - b.group_id),
     [groupConfigs],
   );
-  const sortedUserConfigs = useMemo(
-    () => [...userConfigs].sort((a, b) => a.user_id - b.user_id),
-    [userConfigs],
-  );
-
   const filteredGroupConfigs = useMemo(() => {
     const needle = listNeedle(groupListQ);
     if (!needle) return sortedGroupConfigs;
@@ -361,63 +342,40 @@ export default function DatabasePage() {
     );
   }, [groupListQ, plugins, sortedGroupConfigs]);
 
-  const filteredUserConfigs = useMemo(() => {
-    const needle = listNeedle(userListQ);
-    if (!needle) return sortedUserConfigs;
-    return sortedUserConfigs.filter((u) =>
-      rowMatchesNeedle(needle, [
-        u.user_id,
-      ]),
-    );
-  }, [sortedUserConfigs, userListQ]);
-
   const pagedGroupConfigs = useMemo(
     () => slicePage(filteredGroupConfigs, pageGroups, prefs.tablePageSize),
     [filteredGroupConfigs, pageGroups, prefs.tablePageSize],
   );
-  const pagedUserConfigs = useMemo(
-    () => slicePage(filteredUserConfigs, pageUsers, prefs.tablePageSize),
-    [filteredUserConfigs, pageUsers, prefs.tablePageSize],
-  );
-
   const pagedGroupIds = useMemo(
     () => pagedGroupConfigs.map((g) => g.group_id),
     [pagedGroupConfigs],
-  );
-  const pagedUserIds = useMemo(
-    () => pagedUserConfigs.map((u) => u.user_id),
-    [pagedUserConfigs],
   );
   const groupPageAllSelected = useMemo(
     () => pagedGroupIds.length > 0 && pagedGroupIds.every((id) => selectedGroupIds.has(id)),
     [pagedGroupIds, selectedGroupIds],
   );
-  const userPageAllSelected = useMemo(
-    () => pagedUserIds.length > 0 && pagedUserIds.every((id) => selectedUserIds.has(id)),
-    [pagedUserIds, selectedUserIds],
-  );
-
-  const socialSelectedCount =
-    activeSection === "group"
-      ? selectedGroupIds.size
-      : activeSection === "user"
-        ? selectedUserIds.size
-        : 0;
-  const socialPageAllSelected =
-    activeSection === "group"
-      ? groupPageAllSelected
-      : activeSection === "user"
-        ? userPageAllSelected
-        : false;
+  const socialSelectedCount = selectedGroupIds.size;
+  const socialPageAllSelected = groupPageAllSelected;
 
   useEffect(() => {
+    // Preserve legacy friend-config bookmarks as the read-only storage browser.
+    if (location.hash === "#db-user-configs") {
+      setSection("tables");
+      setBrowseTable("user_config");
+      const next = new URLSearchParams(location.search);
+      next.set("table", "user_config");
+      navigate({ pathname: location.pathname, search: next.toString(), hash: "#db-tables" }, { replace: true });
+      return;
+    }
+    if (new URLSearchParams(location.search).get("table") === "user_config" && sectionFromHash(location.hash) === "tables") {
+      setBrowseTable("user_config");
+    }
     const fromHash = sectionFromHash(location.hash);
     if ((fromHash ?? "tables") !== section) {
       setSection(fromHash ?? "tables");
       setSelectedGroupIds(new Set());
-      setSelectedUserIds(new Set());
     }
-  }, [location.hash]);
+  }, [location.hash, location.search]);
 
   useEffect(() => {
     if (section === "aggregate" && overview && !isMongoOverview(overview)) {
@@ -429,7 +387,6 @@ export default function DatabasePage() {
     preserveShellMainScroll(() => {
       setSection(id);
       setSelectedGroupIds(new Set());
-      setSelectedUserIds(new Set());
       const nextHash = `#${SECTION_META[id].panelId}`;
       if (location.hash !== nextHash) {
         navigate({ pathname: location.pathname, search: location.search, hash: nextHash }, { replace: true });
@@ -446,15 +403,6 @@ export default function DatabasePage() {
     });
   }
 
-  function setUserSelected(id: number, on: boolean) {
-    setSelectedUserIds((prev) => {
-      const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
-
   function toggleSelectAllGroupsOnPage() {
     setSelectedGroupIds((prev) => {
       const next = new Set(prev);
@@ -462,18 +410,6 @@ export default function DatabasePage() {
         for (const id of pagedGroupIds) next.delete(id);
       } else {
         for (const id of pagedGroupIds) next.add(id);
-      }
-      return next;
-    });
-  }
-
-  function toggleSelectAllUsersOnPage() {
-    setSelectedUserIds((prev) => {
-      const next = new Set(prev);
-      if (userPageAllSelected) {
-        for (const id of pagedUserIds) next.delete(id);
-      } else {
-        for (const id of pagedUserIds) next.add(id);
       }
       return next;
     });
@@ -496,7 +432,6 @@ export default function DatabasePage() {
     setErr("");
     try {
       if (section === "group") await groupQ.refetch();
-      if (section === "user") await userQ.refetch();
     } catch (e) {
       setErr(axiosErrorDetail(e));
     }
@@ -517,37 +452,27 @@ export default function DatabasePage() {
     }
   }
 
-  function onSocialConfigSaved(kind: "group" | "user") {
-    setOk(kind === "group" ? "群配置已保存" : "好友配置已保存");
+  function onSocialConfigSaved() {
+    setOk("群配置已保存");
     void loadSocialConfigs();
   }
 
-  function onSocialConfigDeleted(kind: "group" | "user", id: number) {
-    setOk(kind === "group" ? `已删除群配置 ${id}` : `已删除好友配置 ${id}`);
+  function onSocialConfigDeleted(id: number) {
+    setOk(`已删除群配置 ${id}`);
     setErr("");
-    if (kind === "group") {
-      setSelectedGroupIds((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    } else {
-      setSelectedUserIds((prev) => {
-        if (!prev.has(id)) return prev;
-        const next = new Set(prev);
-        next.delete(id);
-        return next;
-      });
-    }
+    setSelectedGroupIds(prev => {
+      const next = new Set(prev);
+      next.delete(id);
+      return next;
+    });
     void loadSocialConfigs();
   }
 
-  function openDeleteConfig(kind: "group" | "user", ids: number[]) {
-    const unique = [...new Set(ids)].filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
+  function openDeleteConfig(ids: number[]) {
+    const unique = [...new Set(ids)].filter(n => Number.isFinite(n) && n > 0).sort((a, b) => a - b);
     if (!unique.length) return;
     setDeleteErr("");
-    setDeleteTarget({ kind, ids: unique });
+    setDeleteTarget({ ids: unique });
   }
 
   function closeDeleteConfig() {
@@ -558,32 +483,18 @@ export default function DatabasePage() {
 
   async function confirmDeleteConfig() {
     if (!deleteTarget) return;
-    const { kind, ids } = deleteTarget;
+    const { ids } = deleteTarget;
     setDeleteBusy(true);
     setDeleteErr("");
     try {
-      if (kind === "group") {
-        for (const id of ids) {
-          await deleteGroupConfig(id);
-        }
-        if (groupModalId != null && ids.includes(groupModalId)) setGroupModalId(null);
-        setSelectedGroupIds((prev) => {
-          const next = new Set(prev);
-          for (const id of ids) next.delete(id);
-          return next;
-        });
-        setOk(ids.length === 1 ? `已删除群配置 ${ids[0]}` : `已删除 ${ids.length} 条群配置`);
-      } else {
-        for (const id of ids) {
-          await deleteUserConfig(id);
-        }
-        setSelectedUserIds((prev) => {
-          const next = new Set(prev);
-          for (const id of ids) next.delete(id);
-          return next;
-        });
-        setOk(ids.length === 1 ? `已删除好友配置 ${ids[0]}` : `已删除 ${ids.length} 条好友配置`);
-      }
+      for (const id of ids) await deleteGroupConfig(id);
+      if (groupModalId != null && ids.includes(groupModalId)) setGroupModalId(null);
+      setSelectedGroupIds(prev => {
+        const next = new Set(prev);
+        for (const id of ids) next.delete(id);
+        return next;
+      });
+      setOk(ids.length === 1 ? `已删除群配置 ${ids[0]}` : `已删除 ${ids.length} 条群配置`);
       setErr("");
       setDeleteTarget(null);
       void loadSocialConfigs();
@@ -603,7 +514,7 @@ export default function DatabasePage() {
       void healthQ.refetch();
       return;
     }
-    if (activeSection === "group" || activeSection === "user") {
+    if (activeSection === "group") {
       void loadSocialConfigs();
       return;
     }
@@ -618,7 +529,7 @@ export default function DatabasePage() {
   const chromeBusy = storageQ.isFetching || (
     activeSection === "backend"
       ? overviewQ.isFetching || healthQ.isFetching
-      : activeSection === "group" || activeSection === "user"
+      : activeSection === "group"
         ? socialConfigsBusy
         : activeSection === "lifecycle"
           ? false
@@ -639,17 +550,7 @@ export default function DatabasePage() {
           placeholder: "搜索群号、轮盘、插件…",
           title: "按已加载的群号、轮盘模式和禁用插件筛选",
         }
-      : activeSection === "user"
-        ? {
-            value: userListQ,
-            onChange: (v: string) => {
-              setUserListQ(v);
-              setPageUsers(1);
-            },
-            placeholder: "搜索 QQ…",
-            title: "按已加载的 QQ 号筛选",
-          }
-        : null;
+      : null;
 
   const panelTitle =
     activeSection === "backend"
@@ -668,6 +569,11 @@ export default function DatabasePage() {
 
   function selectStorageView(next: string) {
     preserveShellMainScroll(() => {
+      const params = new URLSearchParams(location.search);
+      if (params.has("table") && next !== "user_config") {
+        params.delete("table");
+        navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, { replace: true });
+      }
       if (next === "__overview__" || !next) {
         setBrowseTable("");
         setBrowsePage(1);
@@ -698,7 +604,7 @@ export default function DatabasePage() {
       <nav aria-label="数据库分区" className="flex flex-wrap items-start gap-2.5">
         {([
           { title: "存储与查询", ids: ["tables", ...(showAggregate ? ["aggregate" as const] : [])] },
-          { title: "配置记录", ids: ["group", "user"] },
+          { title: "配置记录", ids: ["group"] },
           { title: "存储维护", ids: ["lifecycle", "backend"] },
         ] as { title: string; ids: DbSectionId[] }[]).map(({ title, ids }) => (
           <div key={title} role="group" aria-label={title}
@@ -780,7 +686,7 @@ export default function DatabasePage() {
           />
         ) : null}
 
-        {activeSection === "group" || activeSection === "user" ? (
+        {activeSection === "group" ? (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -801,15 +707,8 @@ export default function DatabasePage() {
               <DropdownMenuItem
                 id="social-select-page"
                 textValue={socialPageAllSelected ? "取消全选本页" : "全选本页"}
-                disabled={
-                  activeSection === "group"
-                    ? pagedGroupIds.length === 0
-                    : pagedUserIds.length === 0
-                }
-                onSelect={() => {
-                  if (activeSection === "group") toggleSelectAllGroupsOnPage();
-                  else toggleSelectAllUsersOnPage();
-                }}
+                disabled={pagedGroupIds.length === 0}
+                onSelect={toggleSelectAllGroupsOnPage}
               >
                 {socialPageAllSelected ? "取消全选本页" : "全选本页"}
               </DropdownMenuItem>
@@ -817,10 +716,7 @@ export default function DatabasePage() {
                 id="social-clear-selection"
                 textValue="清除选择"
                 disabled={socialSelectedCount === 0}
-                onSelect={() => {
-                  if (activeSection === "group") setSelectedGroupIds(new Set());
-                  else setSelectedUserIds(new Set());
-                }}
+                onSelect={() => setSelectedGroupIds(new Set())}
               >
                 清除选择
               </DropdownMenuItem>
@@ -830,13 +726,7 @@ export default function DatabasePage() {
                 textValue="删除所选配置"
                 className="text-destructive focus:text-destructive"
                 disabled={socialSelectedCount === 0 || deleteBusy}
-                onSelect={() => {
-                  if (activeSection === "group") {
-                    openDeleteConfig("group", [...selectedGroupIds]);
-                  } else {
-                    openDeleteConfig("user", [...selectedUserIds]);
-                  }
-                }}
+                onSelect={() => openDeleteConfig([...selectedGroupIds])}
               >
                 删除所选配置
               </DropdownMenuItem>
@@ -920,11 +810,6 @@ export default function DatabasePage() {
             {activeSection === "group" && groupQ.data && !groupQ.error && (
               <span className="muted text-xs font-normal tabular-nums">
                 {groupListQ.trim() && `匹配 ${nf.format(filteredGroupConfigs.length)} 条 · `}已加载 {nf.format(groupConfigs.length)} 条
-              </span>
-            )}
-            {activeSection === "user" && userQ.data && !userQ.error && (
-              <span className="muted text-xs font-normal tabular-nums">
-                {userListQ.trim() && `匹配 ${nf.format(filteredUserConfigs.length)} 条 · `}已加载 {nf.format(userConfigs.length)} 条
               </span>
             )}
           </CardTitle>
@@ -1045,7 +930,7 @@ export default function DatabasePage() {
                                 label="删除"
                                 variant="danger"
                                 disabled={deleteBusy}
-                                onClick={() => openDeleteConfig("group", [g.group_id])}
+                                onClick={() => openDeleteConfig([g.group_id])}
                               />
                             </div>
                           </td>
@@ -1061,83 +946,6 @@ export default function DatabasePage() {
                   pageSize={prefs.tablePageSize}
                   total={filteredGroupConfigs.length}
                   onPageChange={setPageGroups}
-                  onPageSizeChange={prefs.setTablePageSize}
-                />
-              ) : null}
-            </>
-          ) : null}
-
-          {activeSection === "user" ? (
-            <>
-              <div className="mb-3 flex min-w-0 flex-wrap items-center justify-between gap-2">
-                <p className="text-xs text-muted-foreground">已持久化的好友配置记录；封禁、解禁与操作历史已移至黑名单</p>
-                <Button asChild variant="outline" size="sm"><Link to="/blacklist"><ShieldBan size={16} aria-hidden /> 黑名单管理</Link></Button>
-              </div>
-              {userQ.error ? (
-                <p className="alert alert--err database-user-config-error" role="alert">
-                  好友配置加载失败：{axiosErrorDetail(userQ.error)}
-                </p>
-              ) : socialConfigsBusy && !userConfigs.length ? (
-                <ConsoleBlockSkeleton lines={4} label="正在加载好友配置" />
-              ) : !filteredUserConfigs.length ? (
-                <p className="muted">
-                  {userListQ.trim() && userConfigs.length > 0
-                    ? "没有匹配的好友配置"
-                    : "暂无好友配置"}
-                </p>
-              ) : (
-                <div className="table-wrap">
-                  <table className="data console-data-table">
-                    <thead>
-                      <tr>
-                        <th className="database-social-select-col" aria-label="选择">
-                          <input
-                            type="checkbox"
-                            checked={userPageAllSelected}
-                            disabled={deleteBusy || pagedUserIds.length === 0}
-                            aria-label={userPageAllSelected ? "取消全选本页" : "全选本页"}
-                            onChange={() => toggleSelectAllUsersOnPage()}
-                          />
-                        </th>
-                        <th>QQ</th>
-                        <th style={{ minWidth: 112, width: "1%" }}>操作</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {pagedUserConfigs.map((u: UserConfigPublic) => (
-                        <tr key={u.user_id}>
-                          <td className="database-social-select-col">
-                            <input
-                              type="checkbox"
-                              checked={selectedUserIds.has(u.user_id)}
-                              disabled={deleteBusy}
-                              aria-label={`选择 QQ ${u.user_id}`}
-                              onChange={(e) => setUserSelected(u.user_id, e.target.checked)}
-                            />
-                          </td>
-                          <td>{u.user_id}</td>
-                          <td>
-                            <div className="console-table-actions">
-                              <ConsoleTableEdit
-                                label="删除"
-                                variant="danger"
-                                disabled={deleteBusy}
-                                onClick={() => openDeleteConfig("user", [u.user_id])}
-                              />
-                            </div>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {!socialConfigsBusy && filteredUserConfigs.length > 0 ? (
-                <ConsolePagerBar
-                  page={pageUsers}
-                  pageSize={prefs.tablePageSize}
-                  total={filteredUserConfigs.length}
-                  onPageChange={setPageUsers}
                   onPageSizeChange={prefs.setTablePageSize}
                 />
               ) : null}
@@ -1366,30 +1174,17 @@ export default function DatabasePage() {
         onOpenChange={(o) => {
           if (!o) setGroupModalId(null);
         }}
-        onSaved={() => onSocialConfigSaved("group")}
+        onSaved={onSocialConfigSaved}
         onDeleted={() => {
-          if (groupModalId != null) onSocialConfigDeleted("group", groupModalId);
+          if (groupModalId != null) onSocialConfigDeleted(groupModalId);
         }}
       />
       <ConsoleDeleteConfirmModal
         open={deleteTarget != null}
-        title={deleteTarget?.kind === "user" ? "删除好友配置" : "删除群配置"}
-        subtitle={
-          deleteTarget?.kind === "user"
-            ? `将删除以下好友的配置（共 ${deleteTarget.ids.length} 条），包括全局封禁设置，无法撤销`
-            : deleteTarget
-              ? `将删除以下群的配置（共 ${deleteTarget.ids.length} 条），包括封禁、轮盘、禁用插件和拉黑设置，无法撤销`
-              : ""
-        }
-        items={
-          deleteTarget
-            ? deleteTarget.ids.map((id) => ({
-                key: String(id),
-                label: deleteTarget.kind === "user" ? `QQ ${id}` : `群 ${id}`,
-              }))
-            : []
-        }
-        listLabel={deleteTarget?.kind === "user" ? "好友" : "群"}
+        title="删除群配置"
+        subtitle={deleteTarget ? `将删除以下群的配置（共 ${deleteTarget.ids.length} 条），包括封禁、轮盘、禁用插件和拉黑设置，无法撤销` : ""}
+        items={deleteTarget ? deleteTarget.ids.map(id => ({ key: String(id), label: `群 ${id}` })) : []}
+        listLabel="群"
         busy={deleteBusy}
         error={deleteErr}
         titleId="db-social-config-delete-title"
