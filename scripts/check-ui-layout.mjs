@@ -155,6 +155,10 @@ const fixtures = {
     plugin: "pb_protocol", module: "pb_protocol",
     fields: [configField("pallas_protocol_github_token", "GitHub 下载令牌", "string", "fixture-token", { secret: true })],
   },
+  "/config-search-index": { complete: true, fields: [
+    { scope: "core", source: "pb_core", source_label: "基础配置", name: "smtp_server", label: "邮件服务器",
+      description: "邮件服务器地址", env_key: "SMTP_SERVER", group: "邮件通知", surface: "" },
+  ] },
   "/plugins/pb_core/config/history": [],
   "/plugins/repeater/config/history": [],
   "/plugins/pb_core/config": {
@@ -302,6 +306,20 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      // Search landing reveals the exact field in the correct section; it never focuses an input.
+      for (const width of theme === "light" ? [1440, 390] : [390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(origin + "/pallas/settings", { waitUntil: "domcontentloaded" });
+        await page.getByRole("button", { name: width < 768 ? "全局搜索" : "打开快速导航", exact: true }).first().click();
+        const searchDialog = page.getByRole("dialog", { name: "全局搜索" });
+        await searchDialog.getByRole("combobox", { name: "全局搜索" }).fill("邮件服务器");
+        await searchDialog.getByRole("option", { name: /邮件服务器/ }).first().click();
+        const field = page.locator('[data-config-field="smtp_server"]');
+        await field.waitFor();
+        await page.locator("[data-config-search-highlight]").waitFor();
+        assert.ok(await field.evaluate(el => !!el.closest("[data-config-search-highlight]")), "exact configuration highlight");
+        assert.ok(await page.evaluate(() => !["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)), "do not focus editable fields");
+      }
       await page.goto(origin + "/pallas/inbound-filter", { waitUntil: "domcontentloaded" });
       await page.waitForFunction(() => Array.from(document.querySelectorAll("input, textarea"))
         .some(field => field.value === "示例全局词"));

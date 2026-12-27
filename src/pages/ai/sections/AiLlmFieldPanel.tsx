@@ -20,6 +20,7 @@ import { fieldDisplayTitle } from "@/utils/configFieldDisplay";
 import { collectFieldValues, fieldValuesFromConfig } from "@/utils/pluginConfigFieldModel";
 import { llmFieldState } from "@/utils/llmFieldDependencies";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { useConfigTarget } from "@/hooks/useConfigTargetReveal";
 import { useDraftProtection, type DraftNavigation } from "@/components/DraftProtection";
 import AiConfigPresetTabs from "./AiConfigPresetTabs";
 import {
@@ -85,7 +86,7 @@ function RetrievalModeField({
   const current = value === "vector" ? "embedding" : value || "keyword";
   const title = fieldDisplayTitle(field);
   return (
-    <fieldset className="col-span-full min-w-0 space-y-2">
+    <fieldset data-config-field={field.name} className="col-span-full min-w-0 space-y-2">
       <legend className="text-sm font-medium">{title}</legend>
       <p className="text-xs leading-5 text-muted-foreground">
         语义检索需要可用的向量服务；不可用时自动回落关键词查找
@@ -156,6 +157,7 @@ export default function AiLlmFieldPanel({
 }) {
   const qc = useQueryClient();
   const groupPrefix = useId();
+  const target = useConfigTarget();
   const sectionHeadings = fieldGroupHeading === "section";
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
   const [baseline, setBaseline] = useState("");
@@ -364,7 +366,7 @@ export default function AiLlmFieldPanel({
   function renderField(field: PluginConfigField) {
     if (field.name === "llm_embedding_provider") {
       return (
-        <fieldset key={field.name} className="col-span-full min-w-0 space-y-2">
+        <fieldset key={field.name} data-config-field={field.name} className="col-span-full min-w-0 space-y-2">
           <legend className="sr-only">检索方式</legend>
           {[
             ["stub", "仅关键词", "按原文查找，无需安装模型"],
@@ -433,7 +435,7 @@ export default function AiLlmFieldPanel({
         lead={lead}
         action={
           masterKey && ready ? (
-            <div className="flex items-center gap-2">
+            <div data-config-field={masterKey} className="flex items-center gap-2">
               {masterLabel ? <span className={showFieldsWhenMasterOff ? "max-w-16 text-xs text-muted-foreground sm:max-w-none" : "hidden text-xs text-muted-foreground sm:inline"}>{masterLabel}</span> : null}
               <Switch
                 checked={masterOn}
@@ -519,6 +521,8 @@ export default function AiLlmFieldPanel({
                       <PluginConfigFormSection
                         key={group.id}
                         id={`llm-group-${group.id}`}
+                        configFields={group.field_names}
+                        revealKey={group.field_names.includes(target.field) || target.anchor === group.id || target.anchor === `llm-group-${group.id}` ? `${target.field}:${target.visit}` : undefined}
                         title={group.title}
                         subtitle={group.description}
                         defaultOpen={false}
@@ -544,7 +548,7 @@ export default function AiLlmFieldPanel({
                     );
                   }
                   return (
-                    <section id={`llm-group-${group.id}`} aria-labelledby={headingId} key={group.id}
+                    <section id={`llm-group-${group.id}`} data-config-search-fields={group.field_names.join(" ")} aria-labelledby={headingId} key={group.id}
                       className={sectionHeadings
                         ? "min-w-0 space-y-3"
                         : "grid min-w-0 gap-3 px-3 py-3 sm:px-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]"}>

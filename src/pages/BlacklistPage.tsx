@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Blocks, History, Plus, Shield, ShieldBan, Users, Zap } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -8,6 +8,7 @@ import {
   fetchPluginGovernance, fetchPlugins, fetchUserConfigs,
   putGroupConfig, putPluginConfig, putPluginGovernance, putUserConfig,
 } from "@/api/fullConsole";
+import { configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReveal";
 import PageMasthead from "@/components/PageMasthead";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import RefreshIconButton from "@/components/RefreshIconButton";
@@ -88,8 +89,11 @@ export default function BlacklistPage() {
   const qc = useQueryClient();
   const prefs = useConsolePrefs();
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const configRoot = useRef<HTMLDivElement>(null);
   const requestedTab = params.get("tab");
   const tab: Tab = TABS.find(item => item.value === requestedTab)?.value ?? "active";
+  useConfigTargetReveal(configRoot, configTarget(location.search, location.hash, location.key), tab === "rules");
   const q = params.get("q") ?? "";
   const rawScope = params.get("scope");
   const scope = (rawScope && Object.hasOwn(SCOPES, rawScope) ? rawScope : "all") as ScopeChoice;
@@ -240,7 +244,7 @@ export default function BlacklistPage() {
   const auditRows = audit.data?.rows ?? [];
 
   return (
-    <div className="blacklist-page page-viewport min-w-0">
+    <div ref={configRoot} className="blacklist-page page-viewport min-w-0">
       <PageMasthead title="黑名单" responsiveActions actions={
         <RefreshIconButton busy={busy} label="刷新" showLabel onClick={refresh} />
       } />
@@ -379,7 +383,7 @@ export default function BlacklistPage() {
       {tab === "rules" ? <Card className="shadow-none">
         <CardHeader className="border-b border-[var(--blacklist-divider)] p-3"><CardTitle withIcon><PanelTitleIcon icon={Zap} />自动拉黑规则</CardTitle></CardHeader>
         <CardContent className="divide-y divide-[var(--blacklist-divider)] p-3">
-          <div className="flex items-center gap-3 py-3">
+          <div data-config-field="enable_kick_ban" className="flex items-center gap-3 py-3">
             <Shield className="size-5 shrink-0 text-muted-foreground" aria-hidden />
             <div className="min-w-0 flex-1">
               <h3 className="text-sm font-semibold">被踢出群时自动拉黑</h3>

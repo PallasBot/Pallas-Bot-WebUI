@@ -11,7 +11,8 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
+import { configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReveal";
 import GlobalConfigSearchResults from "@/components/GlobalConfigSearchResults";
 import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections, SpeechPicker, speechPresets } from "@/components/config/SettingsDirectory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -331,6 +332,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     occurredAt: number;
   } | null>(null);
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const locationTarget = configTarget(location.search, location.hash, location.key);
+  const configRoot = useRef<HTMLDivElement>(null);
   const requestedField = params.get("field") || "";
   const [manualSearch, setManualSearch] = useState("");
   const fieldSearch = requestedField || manualSearch;
@@ -348,7 +352,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     setManualSearch("");
     setDetailTab("config");
     setMode("form");
-  }, [name, requestedField]);
+  }, [name, requestedField, location.key]);
   const fieldValuesRef = useRef(fieldValues);
   fieldValuesRef.current = fieldValues;
   const rawRef = useRef(raw);
@@ -834,7 +838,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const requested = targetSection ? targetSection.id : params.get("section") || (sections.has("common") ? "common" : "all");
   const section = sections.get(requested) ?? sections.get("all")!;
   const sectionFields = standaloneConfig && !query ? formFields.filter(field => section.names.has(field.name)) : formFields;
-  const showPresets = !core && section.id === "common" && !query;
+  const showPresets = !core && section.id === "common" && !query && !target;
   const presets = showPresets ? frequencyPresets(sectionFields) : [];
   const speech = showPresets ? speechPresets(sectionFields) : [];
   const presetFields = new Set<string>();
@@ -855,19 +859,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       return next;
     });
   }
-  useEffect(() => {
-    if (!target || loading) return;
-    const root = searchInput.current?.closest(".plugin-config-workspace");
-    const node = Array.from(root?.querySelectorAll<HTMLElement>("[data-config-field]") ?? [])
-      .find(item => item.dataset.configField === target);
-    if (!node) return;
-    const item = node.closest<HTMLElement>(".plugin-config-form-item") ?? node;
-    item.scrollIntoView?.({ block: "center", inline: "nearest" });
-    item.classList.add("ring-2", "ring-primary", "ring-offset-2");
-    const clear = () => item.classList.remove("ring-2", "ring-primary", "ring-offset-2");
-    const timer = window.setTimeout(clear, 2200);
-    return () => { window.clearTimeout(timer); clear(); };
-  }, [target, loading, name]);
+  useConfigTargetReveal(configRoot, { ...locationTarget, field: target ?? "" }, Boolean(target) && !loading);
   const baseline = standaloneConfig && formDirty ? JSON.parse(formBaseline) : null;
   const modified = baseline ? formFields.filter(f => fieldValues[`inherit:${f.name}`] || fieldValues[f.name] !== baseline[f.name]) : [];
 
@@ -926,7 +918,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           {modified.filter(f => fieldValues[`inherit:${f.name}`]).map(f =>
             <span key={f.name}> · 取消覆盖：{f.label || f.name}</span>)}
         </p>}
-        {query ? <p className="mb-3 text-sm text-muted-foreground">{core ? "本页配置" : "正在搜索所有分区"}</p> : <>
+        {!query && <>
           {requested !== section.id && <p role="status">该分区当前不可用，已显示全部配置</p>}
           {presets.length > 0 && <FrequencyPicker presets={presets} values={fieldValues} onChange={applyPreset} />}
           {speech.length > 0 && <SpeechPicker presets={speech} values={fieldValues} onChange={applyPreset} />}
@@ -1037,6 +1029,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                     <DynamicConfigPanel
                       search={query}
                       targetField={target}
+                      targetVisit={location.key}
                       searchSource={({ pb_core: "pb_core 基础配置", repeater: "repeater 牛牛复读" })[name] ?? name}
                       fields={displayedFields}
                       dependencyFields={formFields}
@@ -1129,6 +1122,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
 
   const editor = (
     <div
+      ref={configRoot}
       className={cn(
         "plugin-config-page plugin-config-workspace",
         standaloneConfig && "config-editor",

@@ -83,7 +83,7 @@ export function preserveShellMainScroll(
 }
 
 /** 只滚主内容容器，避免 scrollIntoView 连带滚动 overflow:hidden 的外层壳（留下半屏空白）。 */
-export function scrollShellMainToElement(target: HTMLElement | null, options?: { smooth?: boolean }): void {
+export function scrollShellMainToElement(target: HTMLElement | null, options?: { smooth?: boolean; align?: "center" }): void {
   if (!target) return;
   const scrollRoot = shellMainScrollRoot();
   // Native hash navigation (including old bookmarks) can move overflow:hidden ancestors.
@@ -97,7 +97,9 @@ export function scrollShellMainToElement(target: HTMLElement | null, options?: {
   const topbarBottom = mobileTopbar && getComputedStyle(mobileTopbar).display !== "none"
     ? mobileTopbar.getBoundingClientRect().bottom : rootTop;
   const visibleTop = topbarBottom > rootTop ? topbarBottom + 8 : rootTop;
-  const top = Math.max(0, scrollRoot.scrollTop + target.getBoundingClientRect().top - visibleTop);
+  const rootHeight = scrollRoot === document.documentElement ? window.innerHeight : scrollRoot.clientHeight;
+  const inset = options?.align === "center" ? Math.max(0, (rootHeight - (visibleTop - rootTop) - target.offsetHeight) / 2) : 0;
+  const top = Math.max(0, scrollRoot.scrollTop + target.getBoundingClientRect().top - visibleTop - inset);
   const reduced = document.documentElement.dataset.motion === "off" ||
     (typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   if (options?.smooth && !reduced && typeof scrollRoot.scrollTo === "function") {

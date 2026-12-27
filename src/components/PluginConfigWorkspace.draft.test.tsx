@@ -43,7 +43,7 @@ vi.mock("@/components/config/DynamicConfigPanel", async importOriginal => {
   ) : (
     <>
       {fields.map((field) => (
-        <label key={field.name}>
+        <label key={field.name} data-config-field={field.name} className="plugin-config-form-item">
           {field.name}
           <input
             aria-label={field.name}
@@ -244,7 +244,8 @@ it("opens the field's section and clears only the field link before editing the 
     ],
   });
   const router = renderWorkspace("/repeater?tab=config&field=speak_threshold");
-  await screen.findByLabelText("speak_threshold");
+  const target = await screen.findByLabelText("speak_threshold");
+  await waitFor(() => expect(target.closest(".plugin-config-form-item")?.hasAttribute("data-config-search-highlight")).toBe(true));
   expect(screen.queryByLabelText("repeat_threshold")).toBeNull();
   await userEvent.click(screen.getByRole("button", { name: "清除配置搜索" }));
   expect(router.state.location.search).toBe("?tab=config");

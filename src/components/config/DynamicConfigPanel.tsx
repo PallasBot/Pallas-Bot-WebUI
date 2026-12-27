@@ -13,6 +13,7 @@ export default function DynamicConfigPanel({
   dependencyFields = fields,
   search = "",
   targetField,
+  targetVisit,
   searchSource = "",
   fieldGroups,
   fieldValues,
@@ -27,6 +28,7 @@ export default function DynamicConfigPanel({
   dependencyFields?: PluginConfigField[];
   search?: string;
   targetField?: string;
+  targetVisit?: string;
   searchSource?: string;
   fieldGroups?: PluginConfigFieldGroup[];
   fieldValues: Record<string, string>;
@@ -79,8 +81,9 @@ export default function DynamicConfigPanel({
         return (
           <PluginConfigFormSection
             key={`${group.id}:${Boolean(search)}`}
-            revealKey={reveal}
+            revealKey={reveal ? `${reveal}:${targetVisit ?? ""}` : undefined}
             title={title}
+            configFields={group.fields.map(field => field.name)}
             subtitle={search ? `匹配 ${visible.length} 项` : groupSubtitles?.[group.id] ?? group.subtitle ?? `共 ${group.fields.length} 项`}
             defaultOpen={Boolean(search || reveal) || (defaultOpen && !group.advanced)}
             sectionHeading

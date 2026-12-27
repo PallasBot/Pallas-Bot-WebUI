@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Clock3, ListOrdered, MessageSquareText, SlidersHorizontal } from "lucide-react";
 import type { LlmUiData, PluginConfigField } from "@/api/console";
 import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
@@ -6,6 +6,7 @@ import PluginConfigFieldShell from "@/components/config/PluginConfigFieldShell";
 import AiConfigPresetTabs from "./AiConfigPresetTabs";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { llmFieldState } from "@/utils/llmFieldDependencies";
+import { useConfigTarget } from "@/hooks/useConfigTargetReveal";
 import { DIALOGUE_STRATEGY_COPY } from "./dialogueStrategyCopy";
 import "./DialogueStrategyForm.css";
 
@@ -33,6 +34,7 @@ export default function DialogueStrategyForm({
   llmUi?: LlmUiData;
 }) {
   const [panel, setPanel] = useState<string>("timing");
+  const target = useConfigTarget();
   const visibleFields = fields.filter((field) => field.name !== "llm_current_turn_decision_enabled");
   const byName = new Map(visibleFields.map((field) => [field.name, field]));
   const grouped = new Set<string>();
@@ -59,6 +61,10 @@ export default function DialogueStrategyForm({
   const areas = (llmUi?.strategy_areas ?? []).filter(
     ({ id }) => id !== "advanced" && id !== "service" && groups.some((group) => group.area === id),
   );
+  const targetArea = groups.find(group => group.fields.some(field => field.name === target.field) || group.id === target.anchor)?.area;
+  useLayoutEffect(() => {
+    if (targetArea && targetArea !== "advanced" && targetArea !== "service") setPanel(targetArea);
+  }, [targetArea, target.visit, target.field, target.anchor]);
   const active = areas.some((area) => area.id === panel) ? panel : areas[0]?.id;
   const dependencies = llmUi?.field_dependencies;
   const presets = llmUi?.presets ?? [];
@@ -68,7 +74,7 @@ export default function DialogueStrategyForm({
   const renderArea = (area: string) => groups.filter((group) => group.area === area).map((group) => {
     const groupPresets = presets.filter((preset) => !preset.panel && preset.group === group.id);
     return (
-    <section key={group.id} id={group.id} aria-labelledby={`${group.id}-label`} className="dialogue-strategy__section">
+    <section key={group.id} id={group.id} data-config-search-fields={group.fields.map(field => field.name).join(" ")} aria-labelledby={`${group.id}-label`} className="dialogue-strategy__section">
       <ConfigSectionHeading as="h4" id={`${group.id}-label`} title={group.title} description={group.hint} />
       <AiConfigPresetTabs title={group.title} presets={groupPresets} fieldValues={fieldValues} onApply={applyValues} />
       <div className="plugin-config-form-grid dialogue-strategy__fields">

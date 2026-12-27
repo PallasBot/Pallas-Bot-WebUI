@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReveal";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { readTaskLogReturn } from "@/utils/taskLogNavigation";
 import { Activity, ArrowDown, ArrowLeft, ScrollText, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
@@ -138,6 +139,7 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
     <Button asChild size="sm" variant="outline"><Link to={taskErrorArchivePath} state={location.state}>查找报错归档</Link></Button>
   </> : null;
   const searchField = useRef<HTMLInputElement>(null);
+  const logLevelTarget = useRef<HTMLButtonElement>(null);
   function updateLogSearch(value: string) {
     setQ(value);
     if (!value && urlParams.has("q")) {
@@ -710,6 +712,8 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
     setFollowLogTail(isRawNearBottom(el));
   }
 
+  useConfigTargetReveal(logLevelTarget, configTarget(location.search, location.hash, location.key), pageReady);
+
   if (!pageReady) {
     return (
       <PageFill className="logs-page">
@@ -857,6 +861,8 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
             >
               <SelectTrigger
                 className={cn(CHROME_SELECT_TRIGGER, "min-w-[6.5rem] max-w-[9rem]")}
+                ref={logLevelTarget}
+                data-config-field="log_level"
                 aria-label="运行级别"
                 title="修改日志输出级别，保存后即时生效"
               >

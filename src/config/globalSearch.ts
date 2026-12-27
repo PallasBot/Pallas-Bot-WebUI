@@ -91,15 +91,15 @@ function withField(path: string, field: string, anchor?: string): string {
 }
 export function configDestination(item: ConfigSearchField): string | null {
   if (item.scope === "core") return withField("/settings", item.name);
-  if (item.scope === "log_level") return "/logs";
+  if (item.scope === "log_level") return withField("/logs", item.name);
   if (item.scope === "arknights_kb") return withField("/ai/config/knowledge", item.name);
   if (item.scope === "llm") {
-    if (item.name === "llm_chat_enabled") return "/ai/config/provider";
+    if (item.name === "llm_chat_enabled") return withField("/ai/config/provider", item.name);
     if (!aiSurfaces[item.surface]) return null;
     return withField(aiSurfaces[item.surface], item.name, item.surface === "strategy" ? item.anchor : undefined);
   }
   if (item.scope !== "plugin" || !item.source) return null;
-  if (item.source === "greeting" && item.name === "enable_kick_ban") return "/blacklist?tab=rules";
+  if (item.source === "greeting" && item.name === "enable_kick_ban") return withField("/blacklist?tab=rules", item.name);
   if (item.source === "repeater") return withField("/repeater?tab=config", item.name);
   return withField(`/plugins/${encodeURIComponent(item.source)}`, item.name);
 }

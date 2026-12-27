@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import TaskRoutingOverview from "./TaskRoutingOverview";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
+import { ConfigTargetContext } from "@/hooks/useConfigTargetReveal";
 import DialogueStrategyForm from "./sections/DialogueStrategyForm";
 
 vi.mock("@/components/config/PluginConfigFieldShell", () => ({ default: () => null }));
@@ -81,4 +82,19 @@ it("uses draft-matched dialogue presets and manual keyboard activation", async (
   rerender(<DialogueStrategyForm fields={fields} fieldValues={{ rate: "0.08", budget: "3" }} onFieldChange={onFieldChange} llmUi={llmUi} />);
   expect(screen.getByText("自定义")).toBeTruthy();
   expect(standard.getAttribute("aria-selected")).toBe("false");
+});
+
+it("selects the actual dialogue tab from a configuration search result", () => {
+  const fields = [{ name: "rate", kind: "float" }, { name: "queue_limit", kind: "int" }];
+  render(<ConfigTargetContext.Provider value={{field:"queue_limit",anchor:"queue-group",visit:"search"}}>
+    <DialogueStrategyForm fields={fields} fieldValues={{}} onFieldChange={() => {}} llmUi={{
+      strategy_areas: [{ id: "timing", label: "时间" }, { id: "queue", label: "排队" }],
+      strategy_groups: [
+        { id: "timing-group", title: "接话时机", area: "timing", field_names: ["rate"] },
+        { id: "queue-group", title: "队列控制", area: "queue", field_names: ["queue_limit"] },
+      ],
+    }} />
+  </ConfigTargetContext.Provider>);
+  expect(screen.getByRole("tab", { name: "排队" }).getAttribute("aria-selected")).toBe("true");
+  expect(screen.getByText("队列控制")).toBeTruthy();
 });

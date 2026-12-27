@@ -34,12 +34,14 @@ function compactDescription(description: string | undefined): string {
 
 export function ConfigToggleRow({
   title,
+  fieldName,
   description,
   checked,
   disabled = false,
   onCheckedChange,
 }: {
   title: string;
+  fieldName?: string;
   description?: string;
   checked: boolean;
   disabled?: boolean;
@@ -47,7 +49,7 @@ export function ConfigToggleRow({
 }) {
   const id = useId();
   return (
-    <div className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+    <div data-config-field={fieldName} className="flex flex-col gap-2 py-3 first:pt-0 last:pb-0 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
       <div className="min-w-0">
         <label htmlFor={id} className="text-sm font-medium leading-5">
           {title}
@@ -90,6 +92,7 @@ export default function ConfigSwitchRows({
           <ConfigToggleRow
             key={field.name}
             title={title}
+            fieldName={field.name}
             description={compactDescription(field.description)}
             checked={switchChecked(field, fieldValues[field.name] ?? "")}
             disabled={disabledFields?.has(field.name)}

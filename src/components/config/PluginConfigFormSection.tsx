@@ -13,6 +13,7 @@ export default function PluginConfigFormSection({
   subtitle,
   defaultOpen = true,
   revealKey,
+  configFields,
   children,
   footer,
   className,
@@ -27,6 +28,7 @@ export default function PluginConfigFormSection({
   defaultOpen?: boolean;
   /** Route-driven anchor visits can reopen a collapsed section without remounting the form. */
   revealKey?: string;
+  configFields?: readonly string[];
   children: ReactNode;
   /** 折叠设置表单时仍保留必要的状态与操作 */
   footer?: ReactNode;
@@ -63,7 +65,7 @@ export default function PluginConfigFormSection({
   );
   if (sectionHeading) {
     return (
-      <section id={id} aria-labelledby={headingId} className={cn("min-w-0 space-y-2.5", className)}>
+      <section id={id} data-config-search-fields={configFields?.join(" ")} aria-labelledby={headingId} className={cn("min-w-0 space-y-2.5", className)}>
         <ConfigSectionHeading
           as="h4"
           id={headingId}
@@ -85,7 +87,7 @@ export default function PluginConfigFormSection({
   }
 
   return (
-    <section id={id} className={cn("plugin-config-group-card", className)}>
+    <section id={id} data-config-search-fields={configFields?.join(" ")} className={cn("plugin-config-group-card", className)}>
       <header
         className="plugin-config-group-card__hero cursor-pointer select-none"
         onClick={onHeroClick}

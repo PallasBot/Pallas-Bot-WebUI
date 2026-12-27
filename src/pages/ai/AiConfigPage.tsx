@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -28,7 +28,7 @@ import { AI_CONFIG_ROUTE_ITEMS, AI_CONFIG_ROUTE_REDIRECTS, resolveConfigSection 
 import { configRefreshKeys } from "@/config/aiConfigRefresh";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
+import { ConfigTargetContext, configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReveal";
 import "./AiConfigPage.css";
 
 function fieldFlag(field: PluginConfigField | undefined): boolean | undefined {
@@ -76,29 +76,9 @@ export default function AiConfigPage() {
     onError: () => pushConsoleToast("保存失败，请重试", "err"),
   });
 
-  useEffect(() => {
-    const field = new URLSearchParams(location.search).get("field");
-    if (!location.hash && !field) return;
-    let rawHash: string;
-    try { rawHash = decodeURIComponent(location.hash.slice(1)); } catch { return; }
-    const scroll = () => {
-      const fieldNode = field ? Array.from(document.querySelectorAll<HTMLElement>("[data-config-field]")).find(node => node.dataset.configField === field) : null;
-      const details = fieldNode?.closest("details");
-      if (details) details.open = true;
-      const target = fieldNode ?? document.getElementById(rawHash) ?? document.getElementById(`llm-group-${rawHash}`);
-      scrollShellMainToElement(target);
-    };
-    scroll();
-    let frame = requestAnimationFrame(() => {
-      scroll();
-      frame = requestAnimationFrame(scroll);
-    });
-    const timer = window.setTimeout(scroll, 120);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.clearTimeout(timer);
-    };
-  }, [activeId, location.hash, location.search, llmQ.data]);
+  const configRoot = useRef<HTMLDivElement>(null);
+  const target = configTarget(location.search, location.hash, location.key);
+  useConfigTargetReveal(configRoot, target, Boolean(activeId) && !llmQ.isPending);
 
   const refresh = () => Promise.all(
     configRefreshKeys(activeId).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
@@ -120,14 +100,15 @@ export default function AiConfigPage() {
 
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <div className="console-hub-page ai-config-form-page page-viewport">
+      <ConfigTargetContext.Provider value={target}>
+      <div ref={configRoot} className="console-hub-page ai-config-form-page page-viewport">
         <PageMasthead
           showNavIcon={false}
           title={<><Bot className="size-[1.15em] shrink-0" aria-hidden />AI 配置</>}
           responsiveActions
           actions={
             <>
-              <label className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
+              <label data-config-field="llm_chat_enabled" className="inline-flex items-center gap-2 whitespace-nowrap text-sm">
                 AI 服务
                 {aiEnabled === undefined ? (
                   <span className="text-muted-foreground" role="status">{llmQ.isPending ? "读取中…" : "状态未知"}</span>
@@ -165,6 +146,7 @@ export default function AiConfigPage() {
           <ConfigSectionBody key={activeId} activeId={activeId} onSaveState={onSaveState} models={<ModelsConfigSection />} />
         </div>
       </div>
+      </ConfigTargetContext.Provider>
     </AiConfigChromeProvider>
   );
 }

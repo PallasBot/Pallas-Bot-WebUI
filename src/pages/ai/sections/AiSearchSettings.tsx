@@ -1,3 +1,4 @@
+import { useConfigTarget } from "@/hooks/useConfigTargetReveal";
 import useAiConfigSaveRegistration from "@/components/ai/useAiConfigSaveRegistration";
 import type { AiConfigSaveStateHandler } from "@/components/ai/aiConfigSaveState";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -83,16 +84,20 @@ function parseFallbackOrder(raw: string | undefined, providers: string[]): strin
 function PolicyRow({
   icon: Icon,
   title,
+  fieldName,
+  fallbackFields,
   description,
   children,
 }: {
   icon: LucideIcon;
   title: string;
+  fieldName: string;
+  fallbackFields?: string;
   description: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <div className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)] sm:items-start sm:gap-5 sm:px-4">
+    <div data-config-field={fieldName} data-config-search-fields={fallbackFields} className="grid gap-2 px-3 py-3 sm:grid-cols-[minmax(0,9.5rem)_minmax(0,1fr)] sm:items-start sm:gap-5 sm:px-4">
       <div className="min-w-0">
         <div className="flex items-center gap-1.5 text-sm font-medium">
           <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden />
@@ -130,6 +135,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
   const [feedback, setFeedback] = useState<{ message: string; failed: boolean } | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState("");
+  const target = useConfigTarget();
   const valuesRef = useRef(values);
   valuesRef.current = values;
   const baselineRef = useRef(baseline);
@@ -203,6 +209,10 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
   }
 
   const services = searchServices(fields);
+  const targetService = services.find(service => service.inputs.some(field => field.name === target.field))?.value;
+  useEffect(() => {
+    if (targetService) setExpanded(targetService);
+  }, [targetService, target.field, target.visit]);
   const providers = services.map((service) => service.value);
   const provider = providers.includes(values.web_search_provider)
     ? values.web_search_provider
@@ -275,6 +285,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
           <PolicyRow
             icon={Layers}
             title="主用搜索服务"
+            fieldName="web_search_provider"
             description={rotating ? "主用与选中的备用服务轮流优先" : "每次搜索优先尝试这个服务"}
           >
             <Combobox
@@ -287,6 +298,8 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
           <PolicyRow
             icon={GitBranch}
             title="多源搜索策略"
+            fieldName="web_search_strategy"
+            fallbackFields={strategy === "primary_only" ? "web_search_fallback_order" : undefined}
             description="选择搜索顺序与切换条件"
           >
             <ChipSelectGroup
@@ -301,6 +314,7 @@ export default function AiSearchSettings({onSaveState}: {onSaveState?: AiConfigS
             <PolicyRow
               icon={ListOrdered}
               title="备用搜索顺序"
+              fieldName="web_search_fallback_order"
               description={rotating ? "按选中顺序加入轮询，失败时尝试下一家" : "按选中顺序依次回退；主用服务不重复参与"}
             >
               <ChipSelectGroup

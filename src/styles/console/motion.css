@@ -106,3 +106,19 @@ html[data-motion="off"] button[class*="active:scale"]:active {
     scroll-behavior: auto !important;
   }
 }
+
+/* Navigation target: one steady theme-aware highlight, no layout or focus movement. */
+[data-config-search-highlight] {
+  outline: 2px solid color-mix(in srgb, var(--accent) 65%, transparent);
+  outline-offset: 3px;
+  border-radius: var(--radius-control, 8px);
+}
+@keyframes config-search-highlight {
+  0%, 78% { outline-color: color-mix(in srgb, var(--accent) 65%, transparent); }
+  100% { outline-color: transparent; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-motion="off"]) [data-config-search-highlight] {
+    animation: config-search-highlight 3200ms ease-out both;
+  }
+}

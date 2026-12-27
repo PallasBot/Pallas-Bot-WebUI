@@ -771,5 +771,5 @@ it("searches installed configuration metadata and routes to the relocated automa
   expect(api.fetchConfigIndex.mock.calls.filter(([path]) => path === "/config-search-index")).toHaveLength(1);
   await user.click(option);
   await waitFor(() => expect(router.state.location.pathname).toBe("/blacklist"));
-  expect(router.state.location.search).toBe("?tab=rules");
+  expect(router.state.location.search).toBe("?tab=rules&field=enable_kick_ban");
 });
