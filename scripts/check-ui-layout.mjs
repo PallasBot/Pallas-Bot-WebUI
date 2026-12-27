@@ -366,6 +366,16 @@ try {
             const query = url.searchParams.get("q") ?? "";
             return route.fulfill({ json: { ok: true, data: { table: "blacklist_audit", rows: blacklistFixture.slice(offset, offset + limit), total: blacklistFixture.length, offset, limit, query } } });
           }
+          if (key === "/db/backup/info") return route.fulfill({ json: { ok: true, data: {
+            backend: "postgres", default_output_parent: "/backups", tool_name: "pg_dump",
+            tool_available: true, restore_tool_name: "pg_restore", restore_tool_available: true,
+            connection: { host: "localhost", port: 5432, database: "fixture" },
+            mongo_scopes: [], postgres_formats: ["custom"],
+          } } });
+          if (key === "/db/backup/jobs/active") return route.fulfill({ json: { ok: true, data: null } });
+          if (key === "/db/backup/runs") return route.fulfill({ json: { ok: true, data: { runs: [
+            { name: "postgres_fixture", path: "/backups/postgres_fixture", backend: "postgres", size_bytes: mib, modified_at: "2026-12-27T12:00:00Z" },
+          ] } } });
           if (key === "/db/overview") return route.fulfill({ json: { ok: true, data: dbModes[dbMode].overview } });
           if (key === "/db/health") return route.fulfill({ json: { ok: true, data: { status: "healthy", reason: "", backend: dbModes[dbMode].overview.backend } } });
           if (key === "/db/tables") return route.fulfill({ json: { ok: true, data: { tables: [{ name: "message", count: 123, browseable: false }] } } });
@@ -1326,6 +1336,20 @@ try {
         }));
         assert.ok(Object.values(layout).every(v => v <= 1), `db ${mode} ${width}px overflow: ${JSON.stringify(layout)}`);
         console.log(`db ${theme} ${mode} ${width}px: totals, per-object sizes, partial/old Bot fallback, no horizontal overflow`);
+      }
+      // Legacy panel margins must not double the shared scrolling container's gap.
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(origin + "/pallas/database/backups", { waitUntil: "domcontentloaded" });
+        await page.getByText("postgres_fixture", { exact: true }).waitFor();
+        const spacing = await page.locator(".database-backups-page__panel").evaluateAll(([directory, history]) => ({
+          actual: history.getBoundingClientRect().top - directory.getBoundingClientRect().bottom,
+          gap: parseFloat(getComputedStyle(directory.parentElement).rowGap),
+          margin: parseFloat(getComputedStyle(directory).marginBottom),
+        }));
+        assert.equal(spacing.margin, 0, "backup panel has no extra margin");
+        assert.ok(Math.abs(spacing.actual - spacing.gap) <= 1, `backup ${theme} ${width}px: ${JSON.stringify(spacing)}`);
+        console.log(`backup ${theme} ${width}px: shared card gap ${spacing.gap}px`);
       }
       // Blacklist headers and values share actual column widths, independent of QQ length.
       for (const width of theme === "light" ? [1440, 1280, 1140, 1024, 390, 320] : [1440, 1280, 390]) {

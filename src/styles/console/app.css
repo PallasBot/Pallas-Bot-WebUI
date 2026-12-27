@@ -14248,9 +14248,9 @@ html[data-theme="light"] .corpus-hot__pill-score {
   max-width: 100%;
 }
 
-/* 列间距由 .console-hub-page 的 gap 统一，勿再叠 margin */
-.database-backups-page__panel + .database-backups-page__panel {
-  margin-top: 0;
+/* 卡片间距由页面滚动容器统一；清除旧 panel 默认底边距。 */
+.database-backups-page__panel {
+  margin: 0;
 }
 
 .database-backups-page__list-count {
