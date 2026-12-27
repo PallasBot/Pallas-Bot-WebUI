@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { TASK_ROUTE_META, type RoutableTask } from "@/utils/llmTierRouting";
-import type { TaskRoutingOverviewRow } from "@/utils/llmRoutingOverview";
+import type { RouteCandidate, TaskRoutingOverviewRow } from "@/utils/llmRoutingOverview";
 
 const COMMON = {
   llm_chat: { label: "对话回复", description: "回复 @ 牛牛和聊天命令", icon: MessageCircle },
@@ -14,6 +14,16 @@ const COMMON = {
 } as const;
 
 const order = Object.keys(COMMON) as Array<keyof typeof COMMON>;
+
+function RouteModel({ candidate }: { candidate: RouteCandidate }) {
+  return (
+    <div className="llm-assignment-row__model">
+      <span className="min-w-0 break-words font-mono text-sm font-medium" title={candidate.model}>{candidate.model}</span>
+      <Badge variant="outline" size="compact" className="min-w-0 max-w-full" title={candidate.providerId}><span className="min-w-0 truncate">{candidate.providerId}</span></Badge>
+      {candidate.source !== "任务主线路" ? <span className="text-xs text-muted-foreground">{candidate.source}</span> : null}
+    </div>
+  );
+}
 
 function AssignmentRow({
   row,
@@ -42,45 +52,55 @@ function AssignmentRow({
       <div className="llm-assignment-row__heading">
         <Icon className="llm-assignment-row__icon size-4 shrink-0" aria-hidden />
         <div className="min-w-0">
-          <h4 className="text-sm font-semibold">{title}</h4>
-          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
+          <h4 className="llm-assignment-row__title text-sm font-semibold">{title}</h4>
+          <p className="llm-assignment-row__description mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
         </div>
       </div>
-      <div className="space-y-1">
-        {(row.skippedPrimary || !preferred) && (
-          <Badge variant={optionalDecision && !preferred ? "secondary" : "warn"}>{optionalDecision && !preferred ? "规则判断" : row.skippedPrimary ? "主线路不可用" : "未分配"}</Badge>
-        )}
-        {preferred ? (
-          <>
-            <p className="break-all text-sm font-medium" title={preferred.model}>{preferred.model}</p>
-            <p className="break-all text-xs text-muted-foreground">{preferred.providerId}{!explicit ? ` · ${preferred.source}` : ""}</p>
-          </>
-        ) : <p className="mt-2 text-xs text-muted-foreground">{optionalDecision ? "不额外调用模型" : "为这项任务选一个模型"}</p>}
-        {row.skippedPrimary ? <p className="mt-1 break-all text-xs text-muted-foreground">已跳过 {row.assignedProvider}</p> : null}
+      <div className="llm-assignment-row__routes">
+        <div className="llm-assignment-row__route">
+          <span className="text-xs text-muted-foreground">首选</span>
+          <div className="min-w-0 space-y-1">
+            {preferred ? <RouteModel candidate={preferred} /> : (
+              <Badge variant={optionalDecision ? "secondary" : "warn"}>{optionalDecision ? "规则判断" : "未分配"}</Badge>
+            )}
+            {row.skippedPrimary ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge variant="warn" size="compact">主线路不可用</Badge>
+                <span className="break-all text-xs text-muted-foreground">{row.assignedProvider}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+        <div className="llm-assignment-row__route">
+          <span className="text-xs text-muted-foreground">备用</span>
+          <div className="min-w-0 space-y-1">
+            {backups.length ? <RouteModel candidate={backups[0]} /> : (
+              <span className="text-xs text-muted-foreground">无备用</span>
+            )}
+            {backups.length > 1 ? (
+              <details className="llm-assignment-row__fallback">
+                <summary className="cursor-pointer text-xs text-muted-foreground">另 {backups.length - 1} 个</summary>
+                <ul className="mt-1 space-y-1.5">
+                  {backups.slice(1).map((candidate) => (
+                    <li key={JSON.stringify([candidate.providerId, candidate.model])}><RouteModel candidate={candidate} /></li>
+                  ))}
+                </ul>
+              </details>
+            ) : null}
+          </div>
+        </div>
       </div>
       <div className="llm-assignment-row__footer">
-        {backups.length ? (
-          <details className="llm-assignment-row__fallback">
-            <summary className="cursor-pointer text-xs text-muted-foreground">备用 {backups.length} 个</summary>
-            <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-xs">
-              {backups.map(({ providerId, model, source }) => (
-                <li key={JSON.stringify([providerId, model])} className="break-all">
-                  <span>{model}</span><span className="block text-muted-foreground">{providerId} · {source}</span>
-                </li>
-              ))}
-            </ol>
-          </details>
-        ) : <span className="text-xs text-muted-foreground">无备用</span>}
         <Dialog open={open} onOpenChange={(next) => { if (!saving) { setOpen(next); setSaveFailed(false); } }}>
           <DialogTrigger asChild>
-            <Button type="button" size="sm" variant={explicit ? "ghost" : "outline"} icon={explicit ? Pencil : Plus} aria-label={`${action}：${title}`}>
+            <Button type="button" size="sm" variant="outline" icon={explicit ? Pencil : Plus} aria-label={`${action}：${title}`}>
               {action}
             </Button>
           </DialogTrigger>
           <DialogContent className="llm-assignment-dialog" hideClose={saving}>
             <DialogHeader>
               <DialogTitle>{action}：{title}</DialogTitle>
-              <DialogDescription>{description}。保存当前任务编排的更改后生效。</DialogDescription>
+              <DialogDescription>{description}。保存当前任务编排的更改后生效</DialogDescription>
             </DialogHeader>
             <fieldset disabled={saving} className="min-h-0 overflow-y-auto px-0.5 py-1">
               {renderEditor(row.task)}

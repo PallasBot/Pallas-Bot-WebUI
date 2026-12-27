@@ -2670,6 +2670,8 @@ export type UpdateNetworkProbeResult = {
   ok: boolean;
   elapsed_ms: number;
   error?: string;
+  failure_kind?: "rate_limited" | "http_error" | "network_error";
+  http_status?: number;
 };
 
 export type GitMirrorInfo = {

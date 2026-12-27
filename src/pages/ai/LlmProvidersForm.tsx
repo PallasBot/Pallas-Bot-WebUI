@@ -5,7 +5,7 @@ import ProviderModelLibrary from "./ProviderModelLibrary";
 import ProviderTaskRoutingPanel, { type TasksViewMode, type ProviderModelSlotOptions } from "./ProviderTaskRoutingPanel";
 import ProviderWorkspaceDirectory from "./ProviderWorkspaceDirectory";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
@@ -296,7 +296,22 @@ function llmSaveNotice(
   return { message: label + suffix, failed: false };
 }
 
+const PROVIDER_DIRECTORY_WIDE = "(min-width: 1180px)";
+
+function subscribeProviderDirectoryWidth(onChange: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(PROVIDER_DIRECTORY_WIDE);
+  if (typeof media.addEventListener !== "function") return () => {};
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function isWideProviderDirectory() {
+  return typeof window.matchMedia === "function" && window.matchMedia(PROVIDER_DIRECTORY_WIDE).matches;
+}
+
 export default function LlmProvidersForm({ workspaceNavigation = false }: { workspaceNavigation?: boolean }) {
+  const wideDirectory = useSyncExternalStore(subscribeProviderDirectoryWidth, isWideProviderDirectory);
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [providerSearch, setProviderSearch] = useState("");
@@ -429,11 +444,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           setProviderEditor(blankProvider(), null, "", [], false, false);
         } else {
           const requestedIndex = next.providers.findIndex((provider) => provider.id === requested?.llmProviderId);
-          const enabledIndex = next.providers.findIndex((provider) => provider.enabled);
-          const index = requestedIndex >= 0 ? requestedIndex : Math.max(0, enabledIndex);
-          const row = next.providers[index];
+          const row = next.providers[requestedIndex];
           if (row) {
-            populateProviderEditor(row, index);
+            populateProviderEditor(row, requestedIndex);
             setProviderView("library");
           }
         }
@@ -1427,6 +1440,20 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
   const activeTabMeta = PROVIDER_TABS.find((t) => t.id === tab) || PROVIDER_TABS[0];
 
+  const currencyControl = useMemo(() => (
+    <CostCurrencySelect
+      value={normalizeDrawCostCurrency(doc.routing.cost_currency)}
+      disabled={saving}
+      onValueChange={(v) => {
+        setDoc((prev) => {
+          const next = cloneDoc(prev);
+          next.routing = { ...next.routing, cost_currency: normalizeDrawCostCurrency(v) };
+          return next;
+        });
+      }}
+    />
+  ), [doc.routing.cost_currency, saving]);
+
   const chromeMiddle = useMemo(
     () => (
       <>
@@ -1450,27 +1477,13 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             </SelectContent>
           </Select>
         </ChromeField> : null}
-        {tab === "upstream" ? (
-          <ChromeField label="费用币种">
-            <CostCurrencySelect
-              value={normalizeDrawCostCurrency(doc.routing.cost_currency)}
-              onValueChange={(v) => {
-                setDoc((prev) => {
-                  const next = cloneDoc(prev);
-                  next.routing = {
-                    ...next.routing,
-                    cost_currency: normalizeDrawCostCurrency(v),
-                  };
-                  return next;
-                });
-              }}
-            />
-          </ChromeField>
+        {tab === "upstream" && (!workspaceNavigation || wideDirectory) ? (
+          <ChromeField label="费用币种">{currencyControl}</ChromeField>
         ) : null}
 
       </>
     ),
-    [tab, doc.routing.cost_currency, saving, setTab, workspaceNavigation],
+    [tab, currencyControl, saving, setTab, workspaceNavigation, wideDirectory],
   );
 
   /** 标题旁的操作按当前接入分区标明保存或测试范围 */
@@ -1555,7 +1568,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
   }, [qc, saving, localSaving, dirty, localDirty, providerDraftDirty, confirm, closeEditor]);
 
   useRegisterAiConfigChrome({
-    middle: workspaceNavigation && tab !== "upstream" ? null : chromeMiddle,
+    middle: workspaceNavigation && (tab !== "upstream" || !wideDirectory) ? null : chromeMiddle,
     trailing: chromeTrailing,
     onRefresh: chromeRefresh,
   });
@@ -1578,6 +1591,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         selectedIndex={tab === "upstream" && editing ? editIndex : null}
         creating={tab === "upstream" && editing && editIndex === null}
         busy={saving || localSaving}
+        currencyControl={tab === "upstream" && !wideDirectory ? currencyControl : undefined}
         onChoose={(index) => {
           if (tab === "upstream") void openEdit(index);
           else setTab("upstream", { llmProviderId: doc.providers[index]?.id });
@@ -1807,8 +1821,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
           {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
-              <CardContent className="flex min-h-60 items-center justify-center text-sm text-muted-foreground">
-                请选择服务商或点击添加
+              <CardContent className="flex min-h-24 items-center justify-center text-sm text-muted-foreground min-[1180px]:min-h-60">
+                选择服务商后显示模型与连接设置
               </CardContent>
             ) : (
               <>

@@ -338,6 +338,7 @@ it.each(["unknown", undefined] as const)("reports a successful provider save wit
     return runtimeStatus ? { application: { saved: true, runtime_status: runtimeStatus, message: "运行状态未知" } } : {};
   });
   renderPage(true);
+  await user.click(within(await screen.findByRole("list", { name: "服务商列表" })).getByRole("button", { name: /openai/ }));
   await user.click(await screen.findByRole("tab", { name: "连接与密钥" }));
   const baseUrl = await screen.findByLabelText("API 基础 URL");
   await user.clear(baseUrl);
@@ -521,7 +522,7 @@ it("puts the price first and keeps price-rule order and units when editing condi
   resolveProviderSave?.();
 });
 
-it("discovers the enabled provider's declared capabilities without writing settings or running inference", async () => {
+it("waits for provider selection before discovering declared capabilities", async () => {
   api.fetchLlmProviderModels.mockResolvedValue({ ok: true, models: ["demo", "demo-text"], capabilities: { demo: ["text", "image"], "demo-text": ["text"] } });
   const provider = serverConfig.providers[0]!;
   serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
@@ -531,6 +532,10 @@ it("discovers the enabled provider's declared capabilities without writing setti
   const providerCount = within(providerHeading.parentElement!).getByText("2");
   expect(providerCount.classList.contains("badge--compact")).toBe(true);
   const openai = within(list).getByRole("button", { name: /openai/ });
+  expect(openai.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByRole("tab", { name: "模型列表" })).toBeNull();
+  expect(api.fetchLlmProviderModels).not.toHaveBeenCalled();
+  await userEvent.setup().click(openai);
   expect(openai.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("tab", { name: "模型列表" }).getAttribute("aria-selected")).toBe("true");
   expect((screen.getByRole("button", { name: "保存服务商" }) as HTMLButtonElement).disabled).toBe(true);
@@ -559,6 +564,7 @@ it("keeps the draft when a provider switch is cancelled and discards it when con
   const user = userEvent.setup();
   serverConfig.providers.push({ ...serverConfig.providers[0]!, id: "other", base_url: "https://other.example/v1" });
   renderPage(true);
+  await user.click(within(await screen.findByRole("list", { name: "服务商列表" })).getByRole("button", { name: /openai/ }));
   await user.click(await screen.findByRole("tab", { name: "连接与密钥" }));
   const address = await screen.findByLabelText("API 基础 URL") as HTMLInputElement;
   await user.clear(address);

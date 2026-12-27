@@ -106,6 +106,19 @@ const repeaterArchiveRows = [repeaterArchiveRow, {
   trigger_preview: { text: "归档关键词：第三条模拟消息", remaining_ms: 82600000 },
 }];
 const fixtures = {
+  "/common-config/llm/providers": {
+    providers: [
+      { id: "cpa", kind: "remote", enabled: true, base_url: "https://example.invalid/v1", default_model: "gpt-6.1-terra", task_models: {} },
+      { id: "ds", kind: "remote", enabled: true, base_url: "https://example.invalid/v1", default_model: "deepseek-flash", task_models: {} },
+    ],
+    routing: { tasks: { llm_chat: "cpa" }, task_backups: { llm_chat: "ds" }, task_backup_models: { llm_chat: "deepseek-flash" }, chain_fallback: [], cost_currency: "CNY", route_source: "tasks" },
+  },
+  "/common-config/llm/local-routing": {},
+  "/git-mirror/info": {
+    update_network: { mode: "custom", proxy_url: "http://127.0.0.1:7897" },
+    preferred_id: "github", custom_proxy_prefix: "", scopes: { bot: "", webui: "", community: "" },
+    available_mirrors: [{ id: "github", label: "GitHub（默认）", type: "default" }], targets: [], plugins: [],
+  },
   "/repeater-metrics": { day_key: today, group_messages: 200, counters: { learn_enqueued: 100 }, recent: [], timings: {}, latency: {}, lanes: {} },
   "/repeater-metrics/trace": { archived: true, preview_enabled: true, timeline: repeaterArchiveRow,
     stages: { learn: "enqueued", gate: "accepted", candidate: "none", agent_speak: "skip:ambient_no_topic" },
@@ -205,6 +218,7 @@ try {
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
       let galleryRequests = 0;
+      let probeResponse = { ok: false, elapsed_ms: 331, error: "GitHub 返回 HTTP 403" };
       let dbMode = "sqlite";
       let holdMediaRefresh = false;
       let mediaRefreshStarted = false;
@@ -221,6 +235,9 @@ try {
             const request = route.request().postDataJSON();
             return route.fulfill({ json: { ok: true, data: { archive_enabled: true,
               recent: request.keyword === "归档关键词" ? repeaterArchiveRows : [], has_more: false } } });
+          }
+          if (key === "/git-mirror/network/probe" && route.request().method() === "POST") {
+            return route.fulfill({ json: { ok: true, data: probeResponse } });
           }
           if (route.request().method() !== "GET") return route.abort();
           if (key === "/repeater-metrics/trace") {
@@ -262,6 +279,63 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      // Provider tools and task routing share the compact mobile layout without an empty third tab.
+      for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(origin + "/pallas/ai/config/provider", { waitUntil: "domcontentloaded" });
+        const currency = page.getByRole("combobox", { name: "费用币种" });
+        await currency.waitFor();
+        assert.equal(await currency.count(), 1);
+        await page.getByText("选择服务商后显示模型与连接设置", { exact: true }).waitFor();
+        assert.equal(await page.getByRole("tab", { name: "模型列表", exact: true }).count(), 0);
+        if (width < 1180) {
+          const controls = await Promise.all([
+            page.getByRole("combobox", { name: "切换服务商" }).boundingBox(),
+            currency.boundingBox(),
+            page.getByRole("button", { name: "添加服务商", exact: true }).boundingBox(),
+          ]);
+          assert.ok(controls.every(box => box && Math.abs(box.y - controls[0].y) <= 2), "provider tools do not share a row");
+          assert.ok(controls.every(box => box.x >= 0 && box.x + box.width <= width + 1), "provider tool overflow");
+        }
+        if (width < 1180) {
+          await page.getByRole("combobox", { name: "切换服务商" }).click();
+          await page.getByRole("option", { name: "cpa", exact: true }).click();
+        } else {
+          await page.getByRole("list", { name: "服务商列表" }).getByRole("button", { name: /cpa/ }).click();
+        }
+        await page.getByRole("tab", { name: "模型列表", exact: true }).waitFor();
+        await page.getByRole("tab", { name: "任务编排", exact: true }).click();
+        const taskTabs = page.getByRole("tablist", { name: "任务编排视图" });
+        await taskTabs.waitFor();
+        const tabs = await taskTabs.evaluate(el => ({
+          width: el.clientWidth, children: [...el.querySelectorAll('[role="tab"]')].map(t => t.getBoundingClientRect().width),
+        }));
+        assert.equal(tabs.children.length, 2);
+        assert.ok(Math.abs(tabs.children[0] - tabs.children[1]) <= 1 && tabs.children.reduce((sum, w) => sum + w, 0) >= tabs.width - 10, "task tabs leave empty space");
+        const row = page.getByRole("list", { name: "常用任务" }).getByRole("listitem").first();
+        await row.getByText("gpt-6.1-terra", { exact: true }).waitFor();
+        await row.getByText("deepseek-flash", { exact: true }).waitFor();
+        assert.ok(await row.evaluate(el => el.scrollWidth - el.clientWidth <= 1), "task row overflow");
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "model config document overflow");
+        console.log(`provider & task controls ${width}px ${theme}: aligned and no clipping`);
+      }
+      await page.setViewportSize({ width: 390, height: 900 });
+      await page.goto(origin + "/pallas/update", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "网络与镜像" }).click();
+      const networkDialog = page.locator(".git-mirror-dialog");
+      await networkDialog.getByRole("heading", { name: "网络与镜像", exact: true }).waitFor();
+      const probeButton = networkDialog.getByRole("button", { name: "测试连接", exact: true });
+      for (const [response, label] of [
+        [{ ok: false, elapsed_ms: 331, error: "GitHub 返回 HTTP 403" }, "访问被拒绝"],
+        [{ ok: false, elapsed_ms: 331, failure_kind: "rate_limited", http_status: 403, error: "GitHub API 限流（HTTP 403）" }, "请求限流"],
+        [{ ok: false, elapsed_ms: 200, failure_kind: "network_error", error: "GitHub 请求连接异常（ConnectError）" }, "连接异常"],
+        [{ ok: true, elapsed_ms: 100 }, "连通正常"],
+      ]) {
+        probeResponse = response;
+        await probeButton.click();
+        await networkDialog.getByText(label, { exact: true }).waitFor();
+      }
+      console.log(`proxy diagnostic ${theme}: legacy 403, rate limit, transport failure, success distinguished`);
       // Repeater archive: use the actual production shell, including the shared task detail workspace.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });

@@ -231,6 +231,17 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
     }
   }, [open, loadInfo]);
 
+  function networkProbeLabel(probe: UpdateNetworkProbeResult) {
+    if (probe.ok) return "连通正常";
+    if (probe.failure_kind === "rate_limited") return "请求限流";
+    const status = probe.http_status ?? Number(probe.error?.match(/GitHub 返回 HTTP (\d{3})/)?.[1]);
+    if (status === 429) return "请求限流";
+    if (status === 403 || status === 401) return "访问被拒绝";
+    if (probe.failure_kind === "http_error" || Number.isFinite(status)) return "HTTP 请求失败";
+    if (probe.failure_kind === "network_error" || probe.error?.startsWith("GitHub 连接失败")) return "连接异常";
+    return "检测失败";
+  }
+
   function changeNetwork(next: UpdateNetworkSettings) {
     setNetwork(next);
     setNetworkProbe(null);
@@ -549,7 +560,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
                         </SettingsFormField>
                       )}
                       {networkProbe && <div className="git-mirror-dialog__probe" role="status">
-                        <Badge variant={networkProbe.ok ? "success" : "warn"}>{networkProbe.ok ? "连通正常" : "连接失败"}</Badge>
+                        <Badge variant={networkProbe.ok ? "success" : "warn"}>{networkProbeLabel(networkProbe)}</Badge>
                         <span>GitHub{networkProbe.elapsed_ms > 0 ? ` · ${networkProbe.elapsed_ms} ms` : ""}{networkProbe.error ? ` · ${networkProbe.error}` : ""}</span>
                       </div>}
                     </>
