@@ -1,6 +1,7 @@
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import {
   forwardRef,
+  Fragment,
   useEffect,
   useImperativeHandle,
   useLayoutEffect,
@@ -37,6 +38,7 @@ import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
 import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
 import DynamicConfigPanel from "@/components/config/DynamicConfigPanel";
 import ConfigHistory from "@/components/config/ConfigHistory";
+import ConfigFieldsCard from "@/components/config/ConfigFieldsCard";
 import RepeaterChecks from "@/components/config/RepeaterChecks";
 import { TargetGroup } from "@/components/config/RepeaterGroups";
 import {
@@ -869,6 +871,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const baseline = standaloneConfig && formDirty ? JSON.parse(formBaseline) : null;
   const modified = baseline ? formFields.filter(f => fieldValues[`inherit:${f.name}`] || fieldValues[f.name] !== baseline[f.name]) : [];
 
+  const ConfigSurface = standaloneConfig ? ConfigFieldsCard : Fragment;
   const configBody = (
     <>
       {!isDialog && feedback ? (
@@ -906,22 +909,24 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         </div>
       ) : null}
 
+      {standaloneConfig && query && core && fieldSearch !== requestedField ? <GlobalConfigSearchResults query={fieldSearch} /> : null}
+      <ConfigSurface>
       {activeEditor && hasConfigFields && <ConfigHistory key={name} plugin={name} blocked={dirty || saving || checking}
-        revision={cfgQ.dataUpdatedAt} version={cfgQ.data?.revision} />}
+        revision={cfgQ.dataUpdatedAt} version={cfgQ.data?.revision}
+        trailing={modified.length > 0 && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1" role="status">
+          <span className="text-xs font-medium">未保存 {modified.length} 项</span>
+          <Button type="button" size="sm" variant="ghost" disabled={saving}
+            onClick={() => setFieldValues(baseline)}>撤销修改</Button>
+        </div>} />}
       {standaloneConfig && <>
         {!core && <RepeaterChecks values={fieldValues} first={showPresets && fields.every(f => f.value_source !== "webui")} />}
-        {modified.length > 0 && <div className="mb-3 flex flex-wrap items-center gap-2 text-sm" role="status">
-          将保存所有分区的 {modified.length} 项修改
-          {modified.some(f => f.restart_required) && <span>含需重启 Bot 的配置</span>}
+        {modified.length > 0 && <p className="mb-3 text-xs text-muted-foreground">
+          保存将提交所有分区的修改
+          {modified.some(f => f.restart_required) && " · 含需重启 Bot 的配置"}
           {modified.filter(f => fieldValues[`inherit:${f.name}`]).map(f =>
-            <span key={f.name}>取消覆盖：{f.label || f.name}</span>)}
-          <Button type="button" size="sm" variant="outline" disabled={saving}
-            onClick={() => setFieldValues(baseline)}>撤销修改</Button>
-        </div>}
-        {query ? <>
-          {core && fieldSearch !== requestedField ? <GlobalConfigSearchResults query={fieldSearch} /> : null}
-          <p className="mb-3 text-sm text-muted-foreground">{core ? "本页配置" : "正在搜索所有分区"}</p>
-        </> : <>
+            <span key={f.name}> · 取消覆盖：{f.label || f.name}</span>)}
+        </p>}
+        {query ? <p className="mb-3 text-sm text-muted-foreground">{core ? "本页配置" : "正在搜索所有分区"}</p> : <>
           {requested !== section.id && <p role="status">该分区当前不可用，已显示全部配置</p>}
           {presets.length > 0 && <FrequencyPicker presets={presets} values={fieldValues} onChange={applyPreset} />}
           {speech.length > 0 && <SpeechPicker presets={speech} values={fieldValues} onChange={applyPreset} />}
@@ -1097,6 +1102,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
           )}
         </>
       ) : null}
+      </ConfigSurface>
     </>
   );
 
@@ -1105,14 +1111,14 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   let body: ReactNode;
   if (loading) {
     body = (
-      <div className={cn("plugin-config-page__card-bd", standaloneConfig && "ui-surface-card rounded-lg border bg-card")}>
-        <ConsoleBlockSkeleton lines={5} label="加载配置" />
+      <div className="plugin-config-page__card-bd">
+        <ConfigSurface><ConsoleBlockSkeleton lines={5} label="加载配置" /></ConfigSurface>
       </div>
     );
   } else if (cfgQ.error && !cfgQ.data) {
     body = (
       <div className="plugin-config-page__card-bd">
-        <div className="alert alert--err">{axiosErrorDetail(cfgQ.error)}</div>
+        <ConfigSurface><div className="alert alert--err">{axiosErrorDetail(cfgQ.error)}</div></ConfigSurface>
       </div>
     );
   } else if (cfgQ.data || detailTab === "governance" || detailTab === "readme") {

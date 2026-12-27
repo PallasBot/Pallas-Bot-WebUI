@@ -15,12 +15,15 @@ const COMMON = {
 
 const order = Object.keys(COMMON) as Array<keyof typeof COMMON>;
 
-function RouteModel({ candidate }: { candidate: RouteCandidate }) {
+function RouteModel({ candidate, preferred = false }: { candidate: RouteCandidate; preferred?: boolean }) {
+  const source = candidate.source === "默认服务商" ? "沿用默认"
+    : candidate.source === "任务主线路" || (candidate.source === "任务备用" && !preferred) ? ""
+    : candidate.source;
   return (
     <div className="llm-assignment-row__model">
       <span className="min-w-0 break-words font-mono text-sm font-medium" title={candidate.model}>{candidate.model}</span>
       <Badge variant="outline" size="compact" className="min-w-0 max-w-full" title={candidate.providerId}><span className="min-w-0 truncate">{candidate.providerId}</span></Badge>
-      {candidate.source !== "任务主线路" ? <span className="text-xs text-muted-foreground">{candidate.source}</span> : null}
+      {source ? <span className="text-xs text-muted-foreground">{source}</span> : null}
     </div>
   );
 }
@@ -60,7 +63,7 @@ function AssignmentRow({
         <div className="llm-assignment-row__route">
           <span className="text-xs text-muted-foreground">首选</span>
           <div className="min-w-0 space-y-1">
-            {preferred ? <RouteModel candidate={preferred} /> : (
+            {preferred ? <RouteModel candidate={preferred} preferred /> : (
               <Badge variant={optionalDecision ? "secondary" : "warn"}>{optionalDecision ? "规则判断" : "未分配"}</Badge>
             )}
             {row.skippedPrimary ? (

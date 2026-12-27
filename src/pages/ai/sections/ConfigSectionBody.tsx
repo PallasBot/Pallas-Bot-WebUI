@@ -8,6 +8,7 @@ import AiConfigCard from "@/components/ai/AiConfigCard";
 import { AiGovernanceScope } from "@/components/ai/AiGovernanceScope";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import CommonConfigForm from "@/components/CommonConfigForm";
+import ConfigFieldsCard from "@/components/config/ConfigFieldsCard";
 import KnowledgeSourcesTable from "@/components/ai/KnowledgeSourcesTable";
 import StateBlock from "@/components/StateBlock";
 import AiToolsWorkspace from "./AiToolsWorkspace";
@@ -21,7 +22,7 @@ export default function ConfigSectionBody({ activeId, models, onSaveState }: { a
     return <>{models}</>;
   }
   if (activeId === "dialogue") {
-    return <CommonConfigForm sectionId="llm" mode="form" savedMessage="对话配置已保存" inlineSave={!onSaveState} onSaveState={onSaveState} />;
+    return <ConfigFieldsCard><CommonConfigForm sectionId="llm" mode="form" savedMessage="对话配置已保存" inlineSave={!onSaveState} onSaveState={onSaveState} /></ConfigFieldsCard>;
   }
   if (activeId === "persona") {
     return <AiConfigPersonaSection onSaveState={onSaveState} />;
@@ -45,7 +46,7 @@ export default function ConfigSectionBody({ activeId, models, onSaveState }: { a
     return (
       <div className="space-y-4">
         <AiConfigCard icon={BookOpen} title="方舟知识库" description="知识库资料查询与同步">
-          <CommonConfigForm sectionId="arknights_kb" savedMessage="方舟知识库配置已保存" inlineSave={!onSaveState} onSaveState={onSaveState} />
+          <CommonConfigForm sectionId="arknights_kb" fieldsCard savedMessage="方舟知识库配置已保存" inlineSave={!onSaveState} onSaveState={onSaveState} />
         </AiConfigCard>
         <AiConfigCard icon={Database} title="语料源" description="可供接话的已登记语料">
           <KnowledgeSourcesPanel />

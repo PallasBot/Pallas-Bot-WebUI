@@ -147,6 +147,8 @@ const fixtures = {
     plugin: "pb_protocol", module: "pb_protocol",
     fields: [configField("pallas_protocol_github_token", "GitHub 下载令牌", "string", "fixture-token", { secret: true })],
   },
+  "/plugins/pb_core/config/history": [],
+  "/plugins/repeater/config/history": [],
   "/plugins/pb_core/config": {
     plugin: "pb_core", module: "pb_core",
     fields: [
@@ -800,6 +802,7 @@ try {
           const overflow = await editor.evaluate(el => el.scrollWidth - el.clientWidth);
           assert.ok(overflow <= 1, `${route} ${width}px overflow ${overflow}`);
           assert.equal(await editor.locator(".plugin-config-group-card").count(), 0, route + " flat form sections");
+          assert.equal(await editor.locator("[data-config-fields-card]").count(), 1, route + " one configuration surface");
           const heading = editor.locator(".config-section-heading__label").first();
           await heading.waitFor();
           const background = await heading.evaluate(el => getComputedStyle(el).backgroundColor);

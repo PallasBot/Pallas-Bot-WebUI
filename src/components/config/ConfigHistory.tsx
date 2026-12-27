@@ -1,4 +1,7 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { ChevronDown, History } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { putPluginConfig } from "@/api/console";
 import { consoleOpenapiGet, type ConsoleOpenapiPaths } from "@/api/consoleOpenapiClient";
@@ -12,10 +15,11 @@ import { pushConsoleToast } from "@/utils/consoleToast";
 type Request = ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/history"]["get"];
 type Target = { id: string; field?: string; group?: string };
 
-export default function ConfigHistory({ plugin, blocked, revision, version }: {
-  plugin: string; blocked: boolean; revision: number; version?: string | null;
+export default function ConfigHistory({ plugin, blocked, revision, version, trailing }: {
+  plugin: string; blocked: boolean; revision: number; version?: string | null; trailing?: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const historyId = useId();
   const [group, setGroup] = useState("");
   const [confirm, setConfirm] = useState<Target & { version?: string | null }>();
   const client = useQueryClient();
@@ -59,14 +63,19 @@ export default function ConfigHistory({ plugin, blocked, revision, version }: {
       <Button size="sm" variant="outline" disabled={restore.isPending} onClick={() => setConfirm(undefined)}>取消</Button>
     </div>;
   }
-  return <details className="mb-3 min-w-0 text-sm [overflow-wrap:anywhere]" onToggle={e => {
-    setOpen(e.currentTarget.open);
-    setConfirm(undefined);
-  }}>
-    <summary className="cursor-pointer py-2 font-medium text-primary">变更历史</summary>
-    {open && <div className="space-y-3">
-      <p className="text-xs text-muted-foreground">当前插件 {plugin} · 所有插件合计保留最近 100 批 · 受保护项不记录值，无法回滚</p>
-      {blocked && <p>先保存或撤销草稿，再恢复历史配置</p>}
+  return <div className="mb-3 min-w-0 border-b border-[var(--surface-divider)] pb-2 text-sm [overflow-wrap:anywhere]">
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
+      <Button type="button" size="sm" variant="ghost" icon={History} className="shrink-0 px-1.5"
+        aria-expanded={open} aria-controls={historyId}
+        onClick={() => { setOpen(!open); setConfirm(undefined); }}>
+        变更历史
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground", open && "rotate-180")} aria-hidden />
+      </Button>
+      {trailing}
+    </div>
+    {open && <div id={historyId} className="space-y-3 py-3">
+      <p className="text-xs leading-relaxed text-muted-foreground">全部插件合计保留最近 100 批；受保护项不记录值，无法回滚</p>
+      {blocked && <p className="text-xs text-muted-foreground">先保存或撤销草稿，再恢复历史配置</p>}
       {history.isLoading && <p role="status">读取历史中…</p>}
       {history.isError && <p role="alert">无法读取历史，检查 Bot 版本后重试 <Button size="sm" variant="outline" onClick={() => void history.refetch()}>重试</Button></p>}
       {restore.isError && <p role="alert">{axiosErrorDetail(restore.error) || "恢复失败，核对当前值后重试"}</p>}
@@ -74,8 +83,8 @@ export default function ConfigHistory({ plugin, blocked, revision, version }: {
         options={[{ value: "all", label: "全部群与全局" }, ...groups.map(value => ({ value, label: value }))]}
         onValueChange={id => { setGroup(id === "all" ? "" : id); setConfirm(undefined); }} />}
       {history.isSuccess && !filtered.length && <p>暂无匹配的配置变更</p>}
-      {filtered.map(row => <section key={row.id} className="space-y-2 border-t pt-2">
-        <p>{new Date(row.at * 1000).toLocaleString()} · {row.actor}</p>
+      {filtered.map(row => <section key={row.id} className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
+        <p className="text-xs tabular-nums text-muted-foreground">{formatLocalDateTime(new Date(row.at * 1000), "compact")} · {row.actor}</p>
         {row.changes.filter(c => !group || c.groups?.includes(group)).map(c => {
           const isolated = group && c.before != null && c.after != null;
           function display(raw?: string | null) {
@@ -83,7 +92,7 @@ export default function ConfigHistory({ plugin, blocked, revision, version }: {
             return isolated ? JSON.stringify(JSON.parse(raw)[group]) ?? "继承全局" : raw || "空值";
           }
           return <div key={c.field} className="flex flex-wrap items-center justify-between gap-2">
-            <span className="min-w-0">{c.label} · {c.hidden ? "仅记录变更" : `${display(c.before)} → ${display(c.after)}`}</span>
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{c.label} · {c.hidden ? "仅记录变更" : `${display(c.before)} → ${display(c.after)}`}</span>
             {!c.hidden && (!group || isolated) && action({ id: row.id, field: c.field, ...(group ? { group } : {}) }, group ? "恢复该群" : "恢复此项")}
             {group && !isolated && <span>覆盖来源已改变，清除筛选后可恢复完整字段</span>}
           </div>;
@@ -91,5 +100,5 @@ export default function ConfigHistory({ plugin, blocked, revision, version }: {
         {!group && row.changes.length > 1 && !row.changes.some(c => c.hidden) && action({ id: row.id }, "整次回滚")}
       </section>)}
     </div>}
-  </details>;
+  </div>;
 }

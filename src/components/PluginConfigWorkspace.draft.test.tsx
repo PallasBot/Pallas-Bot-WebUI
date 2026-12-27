@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -198,7 +198,14 @@ it("confirms an individual rollback without resending the old value", async () =
     changes: [{ field: "repeat_threshold", label: "次数", before: "4", after: "5" }] }]);
   api.putPluginConfig.mockResolvedValueOnce({ fields: [] });
   renderWorkspace("/repeater?tab=config");
-  await userEvent.click(await screen.findByText("变更历史"));
+  const history = await screen.findByRole("button", { name: "变更历史" });
+  expect(history.getAttribute("aria-expanded")).toBe("false");
+  expect(api.consoleOpenapiGet).not.toHaveBeenCalled();
+  expect(document.querySelectorAll("[data-config-fields-card]")).toHaveLength(1);
+  expect(history.closest("[data-config-fields-card]")).toBeTruthy();
+  expect(screen.getByRole("searchbox", { name: "搜索配置项" }).closest("[data-config-fields-card]")).toBeNull();
+  await userEvent.click(history);
+  expect(history.getAttribute("aria-expanded")).toBe("true");
   await userEvent.click(await screen.findByRole("button", { name: "恢复此项" }));
   expect(api.putPluginConfig).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "确认恢复" }));
@@ -266,6 +273,8 @@ it("keeps the preset and percentage drafts across sections and submits only edit
   renderWorkspace("/repeater?tab=config");
   await userEvent.click(await screen.findByRole("button", { name: "安静" }));
   expect(screen.queryByLabelText("learn_concurrency")).toBeNull();
+  expect(screen.getByText("未保存 3 项")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "撤销修改" }).closest("[data-config-fields-card]")).toBeTruthy();
   const search = screen.getByRole("searchbox", { name: "搜索配置项" });
   await userEvent.type(search, "learn");
   expect(screen.getByLabelText("learn_concurrency")).toBeTruthy();
@@ -871,12 +880,17 @@ it("requires one confirmation before changing plugins and keeps the draft on can
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
   await user.type(field, "leave this here");
-  void router.navigate("/plugins/second", { replace: true });
+  await act(async () => { await router.navigate("/plugins/second", { replace: true }); });
   expect(await screen.findByRole("alertdialog", { name: "有未保存的配置草稿" })).not.toBeNull();
   await user.click(screen.getByRole("button", { name: "取消" }));
   expect(router.state.location.pathname).toBe("/plugins/draft-test");
   expect(field.value).toBe("leave this here");
-  void router.navigate("/plugins/second", { replace: true });
+  // The cancel action closes the confirmation and releases the router blocker asynchronously.
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect([...router.state.blockers.values()].every(blocker => blocker.state === "unblocked")).toBe(true);
+  });
+  await act(async () => { await router.navigate("/plugins/second", { replace: true }); });
   await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/plugins/second"));
   expect(screen.queryByRole("alertdialog")).toBeNull();
