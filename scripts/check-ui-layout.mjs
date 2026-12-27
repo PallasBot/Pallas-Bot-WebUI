@@ -781,11 +781,10 @@ try {
           return { equalHeight: Math.abs(card.height - sys.height) <= 1, docked: card.top === sys.top,
             overflow: el.scrollWidth - el.clientWidth, contained: box.left >= card.left && box.right <= card.right,
             traceMotion: getComputedStyle(trace).animationName,
-            extraWidth: trace.getBoundingClientRect().width - box.width,
-            period: el.querySelector("pattern").width.baseVal.value };
+            scan: getComputedStyle(el.querySelector(".home-acct-pulse__scan")).display };
         });
         assert.ok(pulse.overflow <= 1 && pulse.contained && (!pulse.docked || pulse.equalHeight) &&
-          pulse.traceMotion === "none" && Math.abs(pulse.extraWidth - pulse.period) < 1,
+          pulse.traceMotion === "none" && pulse.scan === "none",
           `dashboard connection pulse fits and remains static with reduced motion: ${JSON.stringify(pulse)}`);
         assert.ok(stats.docOverflow <= 1 && stats.labelOverflow <= 1 && stats.detailOverflow.every(x => x <= 1),
           theme + " " + width + " dashboard labels overflow " + JSON.stringify(stats));
@@ -800,15 +799,24 @@ try {
           root.dataset.motion = mode;
           return getComputedStyle(trace).animationName;
         });
-        const animation = trace.getAnimations()[0];
-        animation.pause();
-        animation.currentTime = animation.effect.getTiming().duration / 2;
-        const offset = new DOMMatrix(getComputedStyle(trace).transform).m41;
+        const dot = el.querySelector(".home-acct-pulse__dot");
+        const scan = dot.getAnimations()[0];
+        const tail = el.querySelector(".home-acct-pulse__scan path");
+        const errors = [.22, .58, .85].map(progress => {
+          for (const animation of [scan, tail.getAnimations()[0]]) {
+            animation.pause();
+            animation.currentTime = animation.effect.getTiming().duration * progress;
+          }
+          const head = -parseFloat(getComputedStyle(tail).strokeDashoffset) / 100;
+          const target = trace.getPointAtLength(trace.getTotalLength() * head).matrixTransform(trace.getScreenCTM());
+          const point = new DOMPoint().matrixTransform(dot.getScreenCTM());
+          return Math.hypot(target.x - point.x, target.y - point.y);
+        });
         root.dataset.motion = saved;
-        return { names, offset, period: el.querySelector("pattern").width.baseVal.value };
+        return { names, errors };
       });
-      assert.deepEqual(motion.names, ["none", "home-acct-pulse-gentle", "home-acct-pulse-flow"]);
-      assert.ok(Math.abs(motion.offset + motion.period / 2) < 1, "pulse moves left one tile per cycle");
+      assert.deepEqual(motion.names, ["none", "home-acct-pulse-gentle", "none"]);
+      assert.ok(motion.errors.every(error => error < 1), `pulse dot follows trace: ${motion.errors}`);
       await page.emulateMedia({ reducedMotion: "reduce" });
       // The resource category also remains neutral with a colored accent.
       const savedHomePrefs = await page.evaluate(() => localStorage.getItem("pallas_console_prefs_v1"));

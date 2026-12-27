@@ -206,11 +206,11 @@ it.each([true, false])("visualizes only the known connection state without fetch
     name: `Bot 心跳：${connected ? "已连接" : "未连接"}，连接状态示意，非实测心跳`,
   });
   expect(pulse.getAttribute("data-state")).toBe(connected ? "connected" : "offline");
-  const beat = pulse.querySelector("pattern");
+  const beat = pulse.querySelector(".home-acct-pulse__dot");
   expect(Boolean(beat)).toBe(connected);
   if (connected) {
-    expect(beat?.getAttribute("patternUnits")).toBe("userSpaceOnUse");
-    expect(pulse.querySelector("rect")?.getAttribute("fill")).toBe(`url(#${beat?.id})`);
+    const path = pulse.querySelector(".home-acct-pulse__trace")?.getAttribute("d");
+    expect(beat?.getAttribute("style")).toContain(path);
   } else {
     expect(pulse.querySelector("line")?.getAttribute("x2")).toBe("100%");
   }

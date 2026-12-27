@@ -1,6 +1,6 @@
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/home-route.css";
-import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -292,24 +292,54 @@ function ConnSessionLine({
   );
 }
 
+const heartbeat = "h28c7 0 7 -5 12 -5s5 5 12 5h7l5 6 6 -24 6 33 6 -15h8c9 0 9 -8 18 -8s9 8 20 8h16";
+
+function ConnectionScan() {
+  const svg = useRef<SVGSVGElement>(null);
+  const [beats, setBeats] = useState(3);
+  useEffect(() => {
+    if (!svg.current || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      setBeats(Math.max(1, Math.round(entry.contentRect.width / 144)));
+    });
+    observer.observe(svg.current);
+    return () => observer.disconnect();
+  }, []);
+
+  const path = `M0 24${heartbeat.repeat(beats)}`;
+  const duration = `${beats * 1.6}s`;
+  return (
+    <svg ref={svg} className="home-acct-pulse__wave" aria-hidden="true" focusable="false"
+      viewBox={`0 0 ${144 * beats} 48`} preserveAspectRatio="none">
+      <path className="home-acct-pulse__trace" d={path} />
+      <g key={beats} className="home-acct-pulse__scan">
+        {Array.from({ length: 8 }, (_, index) => {
+          const tail = (index + 1) * 8;
+          return <path key={tail} d={path} pathLength="100" opacity=".24"
+            strokeDasharray={`0 ${100 - tail} ${tail} 0`}
+            style={{ animationDuration: duration }} />;
+        })}
+        <g className="home-acct-pulse__dot" style={{ offsetPath: `path("${path}")`, animationDuration: duration }}>
+          <circle r="7" opacity=".18" />
+          <circle r="3.5" />
+        </g>
+      </g>
+    </svg>
+  );
+}
+
 function BotConnectionPulse({ connected, pending }: { connected: boolean; pending: boolean }) {
   const state = pending ? "pending" : connected ? "connected" : "offline";
   const label = pending ? "探测中" : connected ? "已连接" : "未连接";
   // Illustrative connection state only. No heartbeat interval or measured signal is available.
-  const beatId = useId();
   return <div className="home-acct-pulse" data-state={state} role="img"
     aria-label={`Bot 心跳：${label}，连接状态示意，非实测心跳`}
     title={`Bot 心跳 · ${label}（连接状态示意）`}>
-    <svg className="home-acct-pulse__wave" aria-hidden="true" focusable="false">
-      {state === "connected" ? <>
-        <defs>
-          <pattern id={beatId} width="144" height="48" patternUnits="userSpaceOnUse">
-            <path d="M0 24H28C35 24 35 19 40 19S45 24 52 24H59L64 30 70 5 76 40 82 24H90C99 24 99 16 108 16S117 24 128 24H144" />
-          </pattern>
-        </defs>
-        <rect className="home-acct-pulse__trace" height="48" fill={`url(#${beatId})`} />
-      </> : <line x2="100%" y1="24" y2="24" />}
-    </svg>
+    {state === "connected" ? <ConnectionScan /> : (
+      <svg className="home-acct-pulse__wave" aria-hidden="true" focusable="false">
+        <line x2="100%" y1="24" y2="24" />
+      </svg>
+    )}
   </div>;
 }
 

@@ -825,28 +825,50 @@ html[data-layout="hub"] .home-sys-grid > .home-sys-card + .home-sys-card {
   stroke-linejoin: round;
   stroke-width: 1.5px;
 }
-.home-acct-pulse__trace {
-  /* Leave one full pattern tile beyond the right edge for seamless scrolling. */
-  --beat-width: 144px;
-  width: calc(100% + var(--beat-width));
+.home-acct-pulse__scan {
+  display: none;
+  fill: var(--home-pulse-color);
 }
-.home-acct-pulse[data-state="connected"] .home-acct-pulse__wave {
-  mask-image: linear-gradient(to right, transparent, #0005 18%, #000 86% 95%, transparent);
+.home-acct-pulse__dot {
+  offset-anchor: 0 0;
+  offset-rotate: 0deg;
 }
 .home-acct-pulse[data-state="pending"] line {
   stroke-dasharray: 4 6;
 }
 @media (prefers-reduced-motion: no-preference) {
-  html[data-motion="standard"] .home-acct-pulse__trace {
-    animation: home-acct-pulse-flow 1.6s linear infinite;
+  @supports (offset-path: path("M0 0H1")) {
+    html[data-motion="standard"] .home-acct-pulse__trace {
+      opacity: 0;
+    }
+    html[data-motion="standard"] .home-acct-pulse__scan {
+      display: inline;
+    }
+    .home-acct-pulse__scan path {
+      animation: home-acct-pulse-tail linear infinite;
+    }
+    .home-acct-pulse__dot {
+      animation: home-acct-pulse-scan linear infinite;
+    }
+    .home-acct-pulse__dot circle {
+      animation: home-acct-pulse-beat 1.6s ease-in-out infinite;
+    }
   }
   html[data-motion="standard"] .home-acct-pulse[data-state="pending"] line,
   html[data-motion="gentle"] .home-acct-pulse__trace {
     animation: home-acct-pulse-gentle 3s ease-in-out infinite;
   }
 }
-@keyframes home-acct-pulse-flow {
-  to { transform: translateX(calc(-1 * var(--beat-width))); }
+@keyframes home-acct-pulse-tail {
+  from { stroke-dashoffset: 0; }
+  to { stroke-dashoffset: -100; }
+}
+@keyframes home-acct-pulse-scan {
+  to { offset-distance: 100%; }
+}
+@keyframes home-acct-pulse-beat {
+  34%, 58% { transform: scale(1); }
+  44% { transform: scale(1.35); filter: brightness(1.25); }
 }
 @keyframes home-acct-pulse-gentle {
   0%, 100% { opacity: .7; }
