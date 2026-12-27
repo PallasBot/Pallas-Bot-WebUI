@@ -4,7 +4,7 @@ import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "rea
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
-import { Bot, MessagesSquare, Puzzle, Zap, Activity, Package, Server, Timer, CalendarClock, ChevronRight } from "lucide-react";
+import { Bot, MessagesSquare, Puzzle, Zap, Activity, Package, Server, Timer, CalendarClock } from "lucide-react";
 import "@/styles/home-page.css";
 import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
@@ -997,11 +997,10 @@ export default function HomePage() {
                     {selectedBotConfig && selectedAdminsLabel != null ? (
                       <Link
                         to={`/instances?admins=${selectedBotConfig.account}`}
-                        className={cn(badgeVariants({ variant: "outline" }), "home-acct-meta__tag min-h-6 gap-1 hover:underline focus-visible:outline-2")}
+                        className={cn(badgeVariants({ variant: "outline" }), "home-acct-meta__tag min-h-6 hover:underline focus-visible:outline-2")}
                         title={`${selectedAdminsTitle}，点击配置管理员`}
                       >
                         <span>{selectedAdminsLabel}</span>
-                        <ChevronRight className="size-3 shrink-0" aria-hidden />
                       </Link>
                     ) : (
                       <Badge variant="outline" className="home-acct-meta__tag" title={selectedAdminsTitle}>
