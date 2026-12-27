@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpToLine, ChevronRight, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap } from "lucide-react";
+import { ArrowUpToLine, ChevronRight, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap, ArrowLeftRight } from "lucide-react";
 import {
   fetchBotGitHistory,
   fetchBotGitStatus,
@@ -18,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
+import "@/styles/event-timeline.css";
 import { cn } from "@/lib/utils";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -107,6 +107,7 @@ export default function BotGitUpdatePanel({
   const [configBusy, setConfigBusy] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [showForce, setShowForce] = useState(false);
+  const historyHeader = useRef<HTMLDivElement>(null);
 
   const statusQ = useQuery({
     queryKey: ["bot-git-status"],
@@ -183,16 +184,14 @@ export default function BotGitUpdatePanel({
   if (mode === "commit" && statusQ.data?.upstream_ref) {
     metaParts.push(`跟踪 ${statusQ.data.upstream_ref}`);
   }
+  if (mode === "commit" && statusQ.data?.current_branch === "HEAD") {
+    metaParts.push("独立提交");
+  }
   if (mode === "commit" && (statusQ.data?.commits_behind ?? 0) > 0) {
     metaParts.push(`落后 ${statusQ.data?.commits_behind} 个提交`);
   }
 
   const locked = disabled || applyBusy || configBusy || statusMismatch;
-  const hasUpdate =
-    mode === "commit"
-      ? (statusQ.data?.commits_behind ?? 0) > 0
-      : items.some((it) => it.is_latest && !it.is_head);
-
   async function persistModeAndBranch(nextMode: BotGitUiMode, nextBranch: string) {
     setConfigBusy(true);
     try {
@@ -244,30 +243,34 @@ export default function BotGitUpdatePanel({
     strategy: "safe" | "force";
     restart: boolean;
     label: string;
-    /** 相对当前 HEAD：更新（更新）或回退（更旧） */
-    direction?: "update" | "rollback";
+    /** 由提交祖先关系确定方向；未知或其他分支时使用中性切换。 */
+    direction?: "update" | "rollback" | "switch";
   }) {
     if (locked || (releaseOnly && opts.strategy === "force")) return;
     const force = opts.strategy === "force";
     const rollback = opts.direction === "rollback";
-    const safeTitle = rollback ? "回退 Bot" : "更新 Bot";
-    const forceTitle = rollback ? "强制回退 Bot" : "强制更新 Bot";
+    const switching = opts.direction === "switch";
+    const safeTitle = rollback ? "回退 Bot" : switching ? `切换 Bot ${mode === "commit" ? "提交" : "版本"}` : "更新 Bot";
+    const forceTitle = rollback ? "强制回退 Bot" : switching ? "强制切换 Bot" : "强制更新 Bot";
     const safeConfirm = rollback ? "回退到此"
+      : switching ? mode === "commit" ? "切换到此提交" : releaseOnly ? "覆盖到此" : "切换到此版本"
       : releaseOnly ? (opts.restart ? "覆盖并重启" : "覆盖更新")
       : opts.restart ? "更新并重启" : "更新";
-    const forceConfirm = rollback ? "强制回退" : "强制更新";
+    const forceConfirm = rollback ? "强制回退" : switching ? "强制切换" : "强制更新";
     if (
       !(await confirm({
         title: force ? forceTitle : safeTitle,
         subtitle: releaseOnly
           ? `将当前容器${rollback ? "回退" : "覆盖更新"}到 ${opts.label}；${opts.restart ? "随后重启 Bot" : "需要手动重启 Bot"}，重建容器会恢复镜像版本`
           : force
-          ? `将执行 git reset --hard 到 ${opts.label}，未提交改动会丢失；确定？`
-          : rollback
-            ? `将 Bot 回退到 ${opts.label}？`
-            : `将 Bot ${opts.restart ? "更新并重启" : "更新"}到 ${opts.label}？`,
+          ? `将执行 git reset --hard 到 ${opts.label}，未提交改动及目标后的本地提交可能丢失；确定？`
+          : mode === "commit" && (rollback || switching)
+            ? `将 Bot ${rollback ? "回退" : "切换"}到 ${opts.label}；独立提交保留原有分支，需手动重启 Bot`
+            : rollback
+              ? `将 Bot 回退到 ${opts.label}？`
+              : `将 Bot ${opts.restart ? "更新并重启" : "更新"}到 ${opts.label}？`,
         confirmLabel: force ? forceConfirm : safeConfirm,
-        confirmVariant: force || rollback ? "destructive" : "default",
+        confirmVariant: force || rollback || switching ? "destructive" : "default",
       }))
     ) {
       return;
@@ -312,15 +315,14 @@ export default function BotGitUpdatePanel({
 
   return (
     <div className="bot-git-panel">
-      <div className="bot-git-panel__toolbar chrome-tools">
-        <div className="bot-git-panel__toolbar-track">
+      <div className="bot-git-panel__toolbar console-control-row console-control-row--compact" data-mode={releaseOnly ? "docker" : mode}>
           {!releaseOnly ? <ChromeField label="版本来源" icon={Tag}>
             <Select
               value={mode}
               onValueChange={(v) => void onModeChange(v === "commit" ? "commit" : "release")}
               disabled={locked || releaseOnly}
             >
-              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[9rem]")}>
+              <SelectTrigger className="bot-git-panel__select" title={mode === "commit" ? "分支提交" : "正式版本"}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -337,7 +339,7 @@ export default function BotGitUpdatePanel({
                 onValueChange={(v) => void onBranchChange(v)}
                 disabled={locked || !branches.length}
               >
-                <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[8.5rem]")}>
+                <SelectTrigger className="bot-git-panel__select" title={branch}>
                   <SelectValue placeholder="—" />
                 </SelectTrigger>
                 <SelectContent>
@@ -357,7 +359,7 @@ export default function BotGitUpdatePanel({
               onValueChange={(v) => setBotGitHistoryLimit(Number(v))}
               disabled={locked}
             >
-              <SelectTrigger className={cn(CHROME_SELECT_TRIGGER, "w-[8rem] min-w-[8rem]")}>
+              <SelectTrigger className="bot-git-panel__select" title={`近 ${historyLimit} 条`}>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -370,50 +372,6 @@ export default function BotGitUpdatePanel({
             </Select>
           </ChromeField>
 
-          <div className="bot-git-panel__actions">
-            <Button
-              type="button"
-              size="sm"
-              className="group bot-git-panel__btn-primary"
-              disabled={locked || !hasUpdate}
-              onClick={() =>
-                void runApply({
-                  ref: "",
-                  strategy: "safe",
-                  restart: Boolean(statusQ.data?.restart_available),
-                  label: mode === "commit" ? `origin/${branch || "…"} 最新` : "最新 Release",
-                  direction: "update",
-                })
-              }
-            >
-              <ArrowUpToLine className={cn(BTN_ICO, "group-hover:-translate-y-0.5")} aria-hidden />
-              {releaseOnly
-                ? statusQ.data?.restart_available ? "覆盖并重启" : "覆盖到最新"
-                : statusQ.data?.restart_available ? "更新并重启" : "更新到最新"}
-            </Button>
-            {supportsForce && showForce ? (
-              <Button
-                type="button"
-                variant="destructive"
-                size="sm"
-                className="group"
-                disabled={locked}
-                onClick={() =>
-                  void runApply({
-                    ref: "",
-                    strategy: "force",
-                    restart: Boolean(statusQ.data?.restart_available),
-                    label: mode === "commit" ? `origin/${branch || "…"} 最新` : "最新 Release",
-                    direction: "update",
-                  })
-                }
-              >
-                <Zap className={cn(BTN_ICO, "group-hover:scale-110 group-hover:rotate-6")} aria-hidden />
-                强制更新到最新
-              </Button>
-            ) : null}
-          </div>
-        </div>
       </div>
 
       {metaParts.length ? <p className="bot-git-panel__meta muted">{metaParts.join(" · ")}</p> : null}
@@ -429,134 +387,112 @@ export default function BotGitUpdatePanel({
         <p className="alert alert--err text-sm">历史加载失败：{axiosErrorDetail(historyQ.error)}</p>
       ) : null}
 
-      <div className="bot-git-panel__table-wrap">
-        <table className="bot-git-panel__table">
-          <thead>
-            <tr>
-              <th>{mode === "release" ? "版本" : "提交"}</th>
-              <th>说明</th>
-              <th>日期</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {historyQ.isLoading ? (
-              <tr>
-                <td colSpan={4} className="muted">
-                  加载历史…
-                </td>
-              </tr>
-            ) : !items.length ? (
-              <tr>
-                <td colSpan={4} className="muted">
-                  暂无记录
-                </td>
-              </tr>
-            ) : (
-              visibleItems.map((item) => {
-                const rollback = headIndex >= 0 ? items.indexOf(item) > headIndex : !item.is_latest;
-                const safeLabel = rollback ? "回退到此" : releaseOnly ? "覆盖到此" : "更新到此";
-                const forceLabel = rollback ? "强制回退" : "强制更新";
-                return (
-                  <tr key={`${item.kind}:${item.ref}`} className={cn(item.is_head && "bot-git-panel__row--head")}>
-                    <td className="bot-git-panel__ref">
-                      <code>{rowLabel(item)}</code>
-                      {item.is_latest ? (
-                        <Badge variant="success" className="bot-git-panel__badge">
-                          最新
-                        </Badge>
-                      ) : null}
-                      {item.is_head ? (
-                        <Badge variant="secondary" className="bot-git-panel__badge">
-                          本地当前
-                        </Badge>
-                      ) : null}
-                    </td>
-                    <td className="bot-git-panel__msg">{item.message || "—"}</td>
-                    <td className="bot-git-panel__date muted">{formatGitDate(item.date)}</td>
-                    <td className="bot-git-panel__row-actions">
-                      {item.is_head ? null : (
-                        <>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant={rollback ? "outline" : "default"}
-                            className={cn("group", !rollback && "bot-git-panel__btn-primary")}
-                            disabled={locked}
-                            onClick={() =>
-                              void runApply({
-                                ref: item.ref,
-                                strategy: "safe",
-                                restart: false,
-                                label: rowLabel(item),
-                                direction: rollback ? "rollback" : "update",
-                              })
-                            }
-                          >
-                            {rollback ? (
-                              <Undo2 className={cn(BTN_ICO, "group-hover:-rotate-12")} aria-hidden />
-                            ) : (
-                              <ArrowUpToLine className={cn(BTN_ICO, "group-hover:-translate-y-0.5")} aria-hidden />
-                            )}
-                            {safeLabel}
-                          </Button>
-                          {supportsForce && showForce ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="destructive"
-                              className="group"
-                              disabled={locked}
-                              onClick={() =>
-                                void runApply({
-                                  ref: item.ref,
-                                  strategy: "force",
-                                  restart: false,
-                                  label: rowLabel(item),
-                                  direction: rollback ? "rollback" : "update",
-                                })
-                              }
-                            >
-                              {rollback ? (
-                                <RotateCcw className={cn(BTN_ICO, "group-hover:-rotate-45")} aria-hidden />
-                              ) : (
-                                <Zap
-                                  className={cn(BTN_ICO, "group-hover:scale-110 group-hover:rotate-6")}
-                                  aria-hidden
-                                />
-                              )}
-                              {forceLabel}
-                            </Button>
-                          ) : null}
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })
-            )}
-          </tbody>
-        </table>
+      <div ref={historyHeader} className="bot-git-panel__history-head">
+        <h4>{mode === "commit" ? "提交历史" : "版本历史"}</h4>
+        <div className="bot-git-panel__history-tools">
+          {items.length > previewItems.length ? (
+            <Button type="button" variant="ghost" size="sm" aria-expanded={expanded}
+              aria-label={expanded ? "收起版本历史" : `查看全部 ${items.length} 条版本记录`}
+              onClick={() => {
+                if (expanded) historyHeader.current?.scrollIntoView?.({ block: "nearest" });
+                setExpanded((current) => !current);
+              }}>
+              <ChevronRight className={cn("size-4", expanded && "rotate-90")} aria-hidden />
+              {expanded ? "收起" : `全部 ${items.length} 条`}
+            </Button>
+          ) : null}
+          {supportsForce ? (
+            <Button type="button" variant="ghost" size="sm" aria-expanded={showForce} disabled={locked}
+              onClick={() => setShowForce((current) => !current)}>
+              {showForce ? "隐藏强制操作" : "显示强制操作"}
+            </Button>
+          ) : null}
+        </div>
       </div>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1">
-        {items.length > previewItems.length ? (
-          <Button type="button" variant="ghost" size="sm" aria-expanded={expanded}
-            onClick={() => setExpanded((current) => !current)}>
-            <ChevronRight className={cn("size-4", expanded && "rotate-90")} aria-hidden />
-            {expanded ? "收起版本历史" : `查看全部 ${items.length} 条版本记录`}
-          </Button>
-        ) : null}
-        {supportsForce ? (
-          <Button type="button" variant="ghost" size="sm" aria-expanded={showForce} disabled={locked}
-            onClick={() => setShowForce((current) => !current)}>
-            {showForce ? "隐藏强制操作" : "显示强制操作"}
-          </Button>
-        ) : null}
-      </div>
+      {historyQ.isLoading ? (
+        <p className="muted text-sm">加载历史…</p>
+      ) : !items.length ? (
+        <p className="muted text-sm">暂无记录</p>
+      ) : (
+        <ol className="event-timeline bot-git-panel__timeline" aria-label={mode === "commit" ? "提交历史" : "版本历史"}>
+          {visibleItems.map((item) => {
+            const otherBranch = statusQ.data?.current_branch && statusQ.data.current_branch !== "HEAD"
+              && statusQ.data.current_branch !== branch;
+            const direction = mode === "commit"
+              ? otherBranch ? "switch"
+                : item.relation === "ancestor" ? "rollback"
+                  : item.relation === "descendant" ? "update" : "switch"
+              : headIndex >= 0 ? items.indexOf(item) > headIndex ? "rollback" : "update"
+                : item.is_latest ? "update" : "switch";
+            const rollback = direction === "rollback";
+            const switching = direction === "switch";
+            // Latest follows the existing update action and restart capability.
+            // Unknown / diverged commits are exact selections, not assumed updates.
+            const latestUpdate = Boolean(item.is_latest) && direction === "update";
+            const restart = latestUpdate && Boolean(statusQ.data?.restart_available);
+            const safeLabel = rollback ? "回退到此"
+              : switching ? mode === "commit" ? "切换到此提交" : releaseOnly ? "覆盖到此" : "切换到此版本"
+              : latestUpdate
+                ? releaseOnly ? restart ? "覆盖并重启" : "覆盖到最新" : restart ? "更新并重启" : "更新到最新"
+                : releaseOnly ? "覆盖到此" : "更新到此";
+            const forceLabel = rollback ? "强制回退" : switching ? "强制切换"
+              : latestUpdate ? "强制更新到最新" : "强制更新";
+            const targetRef = latestUpdate ? "" : item.ref;
+            const targetLabel = latestUpdate ? mode === "commit" ? `origin/${branch} 最新` : "最新 Release" : rowLabel(item);
+            return (
+              <li key={`${item.kind}:${item.ref}`} data-tone={item.is_head ? "info" : item.is_latest ? "success" : "neutral"}
+                className="bot-git-panel__timeline-row">
+                <div className="bot-git-panel__timeline-content">
+                  <div className="bot-git-panel__timeline-meta">
+                    <div className="bot-git-panel__ref">
+                      <code title={item.ref}>{rowLabel(item)}</code>
+                      {item.is_latest ? <Badge size="compact" variant="success">最新</Badge> : null}
+                      {item.is_head ? <Badge size="compact" variant="secondary">本地当前</Badge> : null}
+                    </div>
+                    <span className="bot-git-panel__date muted" title={item.date}>{formatGitDate(item.date)}</span>
+                  </div>
+                  <div className="bot-git-panel__msg">{item.message || "—"}</div>
+                </div>
+                {!item.is_head ? (
+                  <div className="bot-git-panel__row-actions">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={latestUpdate ? "default" : "outline"}
+                      className="group"
+                      disabled={locked}
+                      onClick={() => void runApply({ ref: targetRef, strategy: "safe", restart, label: targetLabel, direction })}
+                    >
+                      {rollback ? <Undo2 className={cn(BTN_ICO, "group-hover:-rotate-12")} aria-hidden />
+                        : switching ? <ArrowLeftRight className={BTN_ICO} aria-hidden />
+                          : <ArrowUpToLine className={cn(BTN_ICO, "group-hover:-translate-y-0.5")} aria-hidden />}
+                      {safeLabel}
+                    </Button>
+                    {supportsForce && showForce ? (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="destructive"
+                        className="group"
+                        disabled={locked}
+                        onClick={() => void runApply({ ref: targetRef, strategy: "force", restart, label: targetLabel, direction })}
+                      >
+                        {rollback ? <RotateCcw className={cn(BTN_ICO, "group-hover:-rotate-45")} aria-hidden />
+                          : <Zap className={cn(BTN_ICO, "group-hover:scale-110 group-hover:rotate-6")} aria-hidden />}
+                        {forceLabel}
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      )}
       <p className="bot-git-panel__note muted">
         {releaseOnly
           ? "仅覆盖当前容器；历史版本更新或回退后需手动重启，重建容器会清除覆盖"
-          : "更新或回退不会自动重启 Bot；强制操作可能丢失本地改动"}
+          : "历史提交需手动重启 Bot；独立提交保留原有分支，强制操作可能丢失本地改动"}
       </p>
     </div>
   );

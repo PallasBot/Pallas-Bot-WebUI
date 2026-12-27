@@ -185,6 +185,13 @@ const fixtures = {
   "/log-errors": { log_error_log: [{ rpc: false, at: now, plugin: "task/media", exc_type: "TaskError", message: "媒体任务失败 [任务 fixture-failed-draw]", traceback: "任务 ID：[fixture-failed-draw]" }] },
   "/message-stats": { total_sent: 20, total_received: 100, bots: [] },
   "/plugin-run-stats": { bots: [] },
+  "/update/git/bot/status": { deployment_mode: "dev_clone", git_available: true, update_track: "branch",
+    current_branch: "dev", update_branch: "dev", upstream_ref: "origin/dev", commits_behind: 1, restart_available: true },
+  "/update/git/bot/history": { mode: "commit", branch: "dev", items: [
+    { kind: "commit", ref: "abcdef0123456789", short_ref: "abcdef0", relation: "descendant", is_latest: true, date: "2026-12-27 09:50:00", message: "fix(update): 优化提交历史与更新体验" },
+    { kind: "commit", ref: "e1144a9876543210", short_ref: "e1144a9", relation: "current", is_head: true, date: "2026-12-26 18:00:00", message: "refactor(llm): 回复决策由任务模型配置启用" },
+    { kind: "commit", ref: "234567890abcdeff", short_ref: "2345678", relation: "ancestor", date: "2026-12-25 16:00:00", message: "fix: 回退测试" },
+  ] },
   "/update/check-all": {
     checked_at: now,
     webui: { current_tag: "dev-c1324ad", latest_tag: "v1.1.2", has_update: false },
@@ -653,6 +660,24 @@ try {
         await fullVersion.getByText(health.pallas_bot).waitFor();
         await page.keyboard.press("Escape");
         await fullVersion.waitFor({ state: "hidden" });
+        const history = page.getByRole("list", { name: "提交历史" });
+        await history.getByText("abcdef0").waitFor();
+        const toolbar = page.locator(".bot-git-panel__toolbar");
+        const selects = await toolbar.getByRole("combobox").evaluateAll(nodes => nodes.map(node => {
+          const box = node.getBoundingClientRect();
+          return { top: box.top, height: box.height, right: box.right, left: box.left };
+        }));
+        const box = await toolbar.boundingBox();
+        assert.equal(selects.length, 3);
+        assert.ok(selects.every(item => Math.abs(item.top - selects[0].top) <= 1 && item.height > 30 &&
+          item.left >= box.x - 1 && item.right <= box.x + box.width + 1), `history controls at ${width}px: ${JSON.stringify(selects)}`);
+        await history.getByRole("button", { name: "更新并重启" }).waitFor();
+        const toggle = page.getByRole("button", { name: "查看全部 3 条版本记录" });
+        await toggle.click();
+        await history.getByRole("button", { name: "回退到此" }).waitFor();
+        const collapse = page.getByRole("button", { name: "收起版本历史" });
+        assert.ok(await collapse.evaluate(node => node.compareDocumentPosition(document.querySelector(".bot-git-panel__timeline")) & Node.DOCUMENT_POSITION_FOLLOWING));
+        await collapse.click();
         console.log(`update ${theme}/${surfaceStyle} ${width}px: centered versions, equal columns, full version accessible`);
       }
       // Verify the actual list and detail entry points in both the compact and desktop workspaces.

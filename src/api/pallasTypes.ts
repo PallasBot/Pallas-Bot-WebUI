@@ -2584,6 +2584,7 @@ export type BotGitHistoryItem = {
   message: string;
   is_head?: boolean;
   is_latest?: boolean;
+  relation?: "current" | "ancestor" | "descendant" | "unknown";
 };
 
 export type BotGitHistoryData = {
