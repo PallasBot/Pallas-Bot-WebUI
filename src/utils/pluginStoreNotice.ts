@@ -1,4 +1,12 @@
-/** 插件商店侧栏提醒：上新与可更新均在进入商店后视为已阅。 */
+/** 插件商店侧栏的上新提醒，与更新页的实时可更新数量独立。 */
+import type { CommunityPluginRow, OfficialExtensionRow } from "@/api/pallasTypes";
+
+export function countAvailablePluginUpdates(official: OfficialExtensionRow[], community: CommunityPluginRow[]): number {
+  const eligible = (row: { has_update?: boolean | null; can_update?: boolean; locked?: boolean }) =>
+    row.has_update === true && row.can_update === true && !row.locked;
+  return official.filter((row) => row.pip_installed && eligible(row)).length +
+    community.filter((row) => row.local_installed && eligible(row)).length;
+}
 
 export const PLUGIN_STORE_SEEN_IDS_KEY = "pallas.react.plugin-store.seen-ids";
 export const PLUGIN_STORE_SEEN_UPDATE_IDS_KEY = "pallas.react.plugin-store.seen-update-ids";

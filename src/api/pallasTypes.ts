@@ -561,6 +561,8 @@ export interface CommunityPluginRow {
   has_update?: boolean | null;
   /** 远端索引声明的版本 */
   index_version?: string | null;
+  /** 最近兼容版本检查结果 */
+  latest_version?: string | null;
   /** 本地实际安装的版本 */
   installed_version?: string | null;
   /** 已安装 commit（短哈希） */

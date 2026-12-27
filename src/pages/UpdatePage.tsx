@@ -1102,8 +1102,8 @@ export default function UpdatePage() {
                   aiInstallQ.refetch(),
                   qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
                   qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-                  qc.invalidateQueries({ queryKey: ["plugin-versions-official"] }),
-                  qc.invalidateQueries({ queryKey: ["plugin-versions-community"] }),
+                  qc.invalidateQueries({ queryKey: ["plugins-official-extensions", "nav-notice"] }),
+                  qc.invalidateQueries({ queryKey: ["plugins-community-store", "nav-notice"] }),
                   qc.invalidateQueries({ queryKey: ["webui-release-versions"] }),
                 ]);
               }}

@@ -15,6 +15,7 @@ export type PluginStoreJobProgressEvent = {
   progress_percent?: number;
   result?: {
     message?: string;
+    version?: string | null;
     needs_restart?: boolean;
     restart_scheduled?: boolean;
   } | null;
