@@ -494,10 +494,10 @@ const reasons: Record<string, string> = {
   reject_recent: "最近已回复相同关键词", reject_echo: "与原消息关键词相同", reject_scope: "超出互通范围",
   reject_samples: "没有可用样本", reject_sources: "跨群来源数量不足",
   reject_pick: "未选出回答文本", reject_plan: "无法生成发送内容",
-  no_text: "无有效文本", no_keywords: "无关键词", context: "不符合语料查询条件",
+  no_text: "无有效纯文本", short_text: "文本过短", no_keywords: "无关键词", context: "不符合语料查询条件",
   negative: "空结果命中", hit: "命中", miss: "未命中", timeout: "超时", db_timeout: "数据库超时",
   other: "查询异常", failed: "发送异常", delegated: "转交联动", duplicate: "重复回复", offline: "账号离线",
-  enqueued: "已入队", accepted: "已通过", found: "找到候选", none: "无候选", text: "文本过滤", filtered: "已过滤",
+  enqueued: "已入队", accepted: "已通过", found: "找到候选", none: "无候选", text: "接话文本筛选", filtered: "已过滤",
   unavailable: "账号不可用或冷却中", fanout_lost: "联动未获选", teaching: "记忆教学", control: "停止或禁用",
   addressed: "点名", sensitive: "敏感内容", plugin_command: "命令", message_scrub: "消息审查",
   plugin_disabled: "插件已关闭", message_id_dup: "消息 ID 重复", group_event_dup: "群消息重复", self_sent: "自己发送",
@@ -529,7 +529,7 @@ function MessagePreview({ data, outcome, archived, fields, allowPrefill }: { dat
         <dt className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-muted-foreground">触发消息
           {allowPrefill && data.source && <QuickFilterAction sourceText={data.source} botId={botId} groupId={groupId} ariaLabel="将触发消息添加到过滤词" />}
         </dt>
-        <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{data.source ?? "无可展示的文本"}</dd>
+        <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{data.source ?? "无可展示的纯文本"}</dd>
       </div>
       <div className="min-w-0 rounded-pallas-md bg-muted/45 px-3 py-2">
         <dt className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-muted-foreground">实际发出的回复

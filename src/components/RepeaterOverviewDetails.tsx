@@ -158,7 +158,7 @@ export default function RepeaterOverviewDetails({ data }: { data: Metrics }) {
 
           <DetailCard title="未接话原因" icon={XCircle}>
             <ReasonRanking reasons={{
-              文本过滤: c.reply_skip_text, 账号不可用或冷却: c.reply_skip_unavailable, 联动未获选: c.reply_skip_fanout,
+              接话文本筛选: c.reply_skip_text, 账号不可用或冷却: c.reply_skip_unavailable, 联动未获选: c.reply_skip_fanout,
               未找到语料: c.bundle_stage_db_miss, 筛选后无候选: c.bundle_stage_no_candidates, 近期重复: c.reply_skip_recent,
               互通范围变化: c.reply_skip_scope, 无可发送内容: c.reply_skip_unplayable,
             }} />

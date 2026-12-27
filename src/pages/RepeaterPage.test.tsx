@@ -297,6 +297,35 @@ it("完整正文区分实际投递、未投递和非文本内容，并在过期�
   await waitFor(() => expect(screen.queryByText("真正发出的句子")).toBeNull(), { timeout: 1500 });
 });
 
+it("区分无纯文本与文本过短，保留已授权的单字正文", async () => {
+  fetchConfig.mockResolvedValue(config(true));
+  const recent = ["no_text", "short_text"].map((reason, i) => ({
+    group_id: 222, bot_id: 111, message_id: 160 + i, at: 100, outcome: "skipped", total_ms: 25,
+    steps: [{ stage: "candidate", reason, ms: 25, end_ms: 25 }],
+    trigger_preview: i ? { text: "嗯", remaining_ms: 30000 } : null,
+  }));
+  get.mockImplementation(async (path, options) => path !== "/repeater-metrics/trace"
+    ? { counters: {}, timings: {}, lanes: {}, recent }
+    : {
+      stages: {},
+      preview_enabled: true,
+      timeline: recent.find(row => String(row.message_id) === options.params.message_id),
+      message_preview: { source: options.params.message_id === "160" ? null : "嗯", delivered: [], more: false, remaining_ms: 30000 },
+    });
+  openPage();
+  const list = await screen.findByRole("list", { name: "最近复读记录" });
+  expect(within(list).getByText("无有效纯文本")).toBeTruthy();
+  expect(await within(list).findByText("嗯")).toBeTruthy();
+  expect(within(list).getByText("文本过短")).toBeTruthy();
+  await userEvent.click(within(list).getByRole("button", { name: /消息 ID 160/ }));
+  let preview = await screen.findByRole("region", { name: "消息正文" });
+  expect(within(preview).getByText("无可展示的纯文本")).toBeTruthy();
+  await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
+  await userEvent.click(screen.getByRole("button", { name: /查看详情：消息 ID 161/ }));
+  preview = await screen.findByRole("region", { name: "消息正文" });
+  expect(within(preview).getByText("嗯")).toBeTruthy();
+});
+
 it("页头和主标签不进入正文滚动区，查询入口明确是按消息 ID", async () => {
   get.mockResolvedValue({ counters: {}, timings: {}, lanes: {} });
   openPage();
@@ -404,7 +433,7 @@ it("仅在明确开启时请求有时限的触发标题，过期或关闭后退�
     recent: [150, 151].map((message_id, i) => ({
       group_id: 222, bot_id: 111, message_id, at: 100, outcome: "miss", total_ms: 25,
       steps: [{ stage: "candidate", reason: "none", ms: 25, end_ms: 25 }],
-      trigger_preview: config?.params.include_content ? { text: i ? "关闭即隐藏" : "限时触发标题", remaining_ms: i ? 60000 : 1000 } : null,
+      trigger_preview: config?.params.include_content ? { text: i ? "关闭即隐藏" : "限时触发标题", remaining_ms: i ? 60000 : 30000 } : null,
     })),
   } : { stages: {} });
   openPage();
@@ -415,7 +444,14 @@ it("仅在明确开启时请求有时限的触发标题，过期或关闭后退�
   expect(within(row).getByText("未命中")).toBeTruthy();
   expect(within(row).getByText("候选筛选")).toBeTruthy();
   expect(row.textContent).toContain("原因：无候选");
-  await waitFor(() => expect(within(list).queryByText("限时触发标题")).toBeNull(), { timeout: 3000 });
+  // Drive the visibility refresh at expiry, independent of machine load/real timers.
+  const now = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 31000);
+  try {
+    fireEvent(document, new Event("visibilitychange"));
+    await waitFor(() => expect(within(list).queryByText("限时触发标题")).toBeNull());
+  } finally {
+    now.mockRestore();
+  }
   expect(within(row).getByText("无候选")).toBeTruthy();
   expect(within(list).getByText("关闭即隐藏")).toBeTruthy();
   await userEvent.click(screen.getByRole("checkbox", { name: "显示消息正文" }));
