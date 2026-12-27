@@ -2446,6 +2446,7 @@ export interface AiProxyResult {
 
 /** WebUI 更新检查 */
 export interface UpdateCheckData {
+  refresh_pending?: boolean;
   current_tag: string;
   latest_tag: string | null;
   has_update: boolean;
@@ -2516,6 +2517,7 @@ export type BotDeploymentMode = "docker" | "release_tag" | "release_tag_dirty" |
 export type BotUpdateTrack = "release" | "branch";
 
 export interface BotUpdateCheckData {
+  refresh_pending?: boolean;
   current_tag: string;
   current_commit: string;
   latest_tag: string | null;

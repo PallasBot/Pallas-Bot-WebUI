@@ -9,6 +9,8 @@ import { fetchAiInstallStatus, putPluginConfig } from "@/api/console";
 import {
   fetchUpdateChangelog,
   fetchUpdateCheckAll,
+  fetchUpdateCheck,
+  fetchBotUpdateCheck,
   fetchUpdateApplyJobActive,
   fetchWebuiAutoUpdateStatus,
   fetchInstances,
@@ -22,7 +24,7 @@ import {
 } from "@/api/fullConsole";
 import BotGitUpdatePanel, { type BotBranchSnapshot } from "@/components/BotGitUpdatePanel";
 import DockerImageUpdateGuide, { DOCKER_IMAGE_GUIDE_ID } from "@/components/DockerImageUpdateGuide";
-import type { BotGitStatusData } from "@/api/pallasTypes";
+import type { BotGitStatusData, UpdateCheckAllData } from "@/api/pallasTypes";
 import type { HealthResponse } from "@/api/health";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import PluginVersionPanel from "@/components/PluginVersionPanel";
@@ -424,14 +426,39 @@ export default function UpdatePage() {
   const q = useQuery({
     queryKey: ["update-check-all"],
     queryFn: async ({ queryKey, signal }) => {
-      if (forceNextCheck.current) {
-        forceNextCheck.current = false;
-        return fetchUpdateCheckAll("fresh");
+      const fresh = forceNextCheck.current;
+      forceNextCheck.current = false;
+      const prior = fresh ? qc.getQueryData<UpdateCheckAllData>(queryKey) : undefined;
+      const cached = prior ?? await fetchUpdateCheckAll("cached");
+      if (signal.aborted || (!fresh && !cached.refresh_pending)) return cached;
+      if (cached.webui.refresh_pending == null || cached.bot.refresh_pending == null) {
+        if (fresh) return fetchUpdateCheckAll("fresh");
+        qc.setQueryData(queryKey, cached);
+        return fetchUpdateCheckAll();
       }
-      const cached = await fetchUpdateCheckAll("cached");
-      if (!cached.refresh_pending || signal.aborted) return cached;
-      qc.setQueryData(queryKey, cached);
-      return fetchUpdateCheckAll();
+      let snapshot = {
+        ...cached, refresh_pending: true,
+        webui: { ...cached.webui, refresh_pending: fresh || cached.webui.refresh_pending },
+        bot: { ...cached.bot, refresh_pending: fresh || cached.bot.refresh_pending },
+      };
+      qc.setQueryData(queryKey, snapshot);
+      async function refresh(target: "webui" | "bot") {
+        const previous = snapshot[target];
+        if (!previous.refresh_pending) return;
+        let result;
+        try {
+          result = await (target === "webui" ? fetchUpdateCheck(fresh) : fetchBotUpdateCheck(fresh));
+        } catch {
+          result = { ...previous, using_cached_result: Boolean(previous.checked_at), error: "无法获取版本，请稍后重试" };
+        }
+        if (signal.aborted) return;
+        snapshot = { ...snapshot, [target]: { ...result, refresh_pending: false } };
+        snapshot.refresh_pending = snapshot.webui.refresh_pending || snapshot.bot.refresh_pending;
+        snapshot.checked_at = Math.max(snapshot.webui.checked_at || 0, snapshot.bot.checked_at || 0);
+        qc.setQueryData(queryKey, snapshot);
+      }
+      await Promise.all([refresh("webui"), refresh("bot")]);
+      return snapshot;
     },
     retry: false,
   });
@@ -494,6 +521,8 @@ export default function UpdatePage() {
 
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
   const checkingSummary = q.isFetching && (!q.data || Boolean(q.data.refresh_pending));
+  const checkingWeb = checkingSummary && web?.refresh_pending !== false;
+  const checkingBot = checkingSummary && bot?.refresh_pending !== false;
   const isDocker = bot?.deployment_mode === "docker";
   const botTrack = !isDocker && (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
   // Observe data already fetched by AppShell and the version list.
@@ -512,8 +541,8 @@ export default function UpdatePage() {
       ? { ...bot, has_update: undefined }
       : bot;
   const webDevInstalled = isWebuiDevTag(web?.current_tag);
-  const webState = webDevInstalled && !web?.error && !q.isError ? "development" : releaseCheckState(web, { checking: checkingSummary, failed: q.isError });
-  const botState = releaseCheckState(branchResult, { checking: checkingSummary, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? branchTip : undefined, currentRef: botTrack === "branch" ? localCommit : undefined });
+  const webState = webDevInstalled && !checkingWeb && !web?.error && !q.isError ? "development" : releaseCheckState(web, { checking: checkingWeb, failed: q.isError });
+  const botState = releaseCheckState(branchResult, { checking: checkingBot, failed: q.isError, development: botTrack === "release", comparisonRef: botTrack === "branch" ? branchTip : undefined, currentRef: botTrack === "branch" ? localCommit : undefined });
   const runtimeFailed = aiInstallQ.isError || Boolean(aiInstallQ.data?.update_check_error);
   const runtimeState: ReleaseCheckState = runtimeFailed ? "failed" : aiInstallQ.isFetching ? "checking"
     : aiRuntime.state === "update_available" ? "available"
@@ -525,7 +554,7 @@ export default function UpdatePage() {
   const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
     : updates.length ? `${updates.join("、")} 有新版本${incomplete ? "，部分版本状态未确认" : ""}`
     : incomplete ? "部分版本状态未确认" : "没有发现新版本";
-  const webApplyDisabled = busy || q.isFetching || webState !== "available" || !web?.latest_tag;
+  const webApplyDisabled = busy || checkingWeb || webState !== "available" || !web?.latest_tag;
   const autoReady = Boolean(autoQ.data) && !autoQ.isError;
   const autoTargets = [
     ...(autoDraft.webui_enabled ? ["控制台 WebUI"] : []),
@@ -1163,7 +1192,7 @@ export default function UpdatePage() {
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
-            <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || "未取得"} latestLabel={webDevInstalled ? "最新正式版" : undefined} />
+            <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || (checkingWeb ? "检查中…" : "未取得")} latestLabel={webDevInstalled ? "最新正式版" : undefined} />
             {(web?.has_update || applyKind === "web") ? (
               <div className="update-page__release-actions">
                 <div className="update-page__release-primary">
@@ -1189,7 +1218,7 @@ export default function UpdatePage() {
               </div>
             ) : null}
 
-            {web?.error ? (
+            {web?.error && !checkingWeb ? (
               <p className={cn("alert update-page__release-inline-alert", web.using_cached_result ? "alert--warn" : "alert--err")}>
                 {web.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(web.checked_at)}）：` : "检查失败："}
                 {web.error}
@@ -1278,7 +1307,7 @@ export default function UpdatePage() {
               <VersionPair
                 current={botCurrentDisplay !== "—" ? botCurrentDisplay : bootVersion || localCommit || "未取得"}
                 currentLabel={botCurrentDisplay !== "—" ? "当前版本" : bootVersion ? "Bot 启动版本" : localCommit ? "本地当前提交" : "当前版本"}
-                latest={bot?.latest_tag || "未取得"}
+                latest={bot?.latest_tag || (checkingBot ? "检查中…" : "未取得")}
                 latestLabel="最新正式版"
               />
             )}
@@ -1318,7 +1347,7 @@ export default function UpdatePage() {
               />
             )}
 
-            {bot?.error ? (
+            {bot?.error && !checkingBot ? (
               <p className={cn("alert update-page__release-inline-alert", bot.using_cached_result ? "alert--warn" : "alert--err")}>
                 {bot.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(bot.checked_at)}）：` : "检查失败："}
                 {bot.error}

@@ -27360,6 +27360,7 @@ export interface operations {
     _update_check_pallas_api_update_check_get: {
         parameters: {
             query?: {
+                fresh?: boolean;
                 token?: string | null;
             };
             header?: {
@@ -27394,6 +27395,7 @@ export interface operations {
     _bot_update_check_pallas_api_update_bot_check_get: {
         parameters: {
             query?: {
+                fresh?: boolean;
                 token?: string | null;
             };
             header?: {

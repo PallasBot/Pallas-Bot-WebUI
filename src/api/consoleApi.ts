@@ -4411,7 +4411,12 @@ export async function postAiNcmLogout(): Promise<AiProxyResult> {
 const UPDATE_CHECK_TIMEOUT_MS = 150_000;
 let updateCheckInflight: Promise<UpdateCheckData> | null = null;
 
-export async function fetchUpdateCheck(): Promise<UpdateCheckData> {
+export async function fetchUpdateCheck(fresh = false): Promise<UpdateCheckData> {
+  if (fresh) {
+    return await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check"]["get"]>(
+      "/update/check", { params: { fresh }, timeout: UPDATE_CHECK_TIMEOUT_MS },
+    ) as UpdateCheckData;
+  }
   if (!updateCheckInflight) {
     updateCheckInflight = (async () =>
       (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check"]["get"]>(
@@ -4473,7 +4478,12 @@ export async function fetchUpdateCheckAll(mode: UpdateCheckMode = "normal"): Pro
   return request;
 }
 
-export async function fetchBotUpdateCheck(): Promise<BotUpdateCheckData> {
+export async function fetchBotUpdateCheck(fresh = false): Promise<BotUpdateCheckData> {
+  if (fresh) {
+    return await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/bot/check"]["get"]>(
+      "/update/bot/check", { params: { fresh }, timeout: UPDATE_CHECK_TIMEOUT_MS },
+    ) as BotUpdateCheckData;
+  }
   if (!botUpdateCheckInflight) {
     botUpdateCheckInflight = (async () =>
       (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/bot/check"]["get"]>(

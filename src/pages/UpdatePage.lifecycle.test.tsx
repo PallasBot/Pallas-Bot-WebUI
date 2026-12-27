@@ -53,6 +53,8 @@ it("groups releases without swallowing the intro, history link or code samples",
 const api = vi.hoisted(() => ({
   active: vi.fn(),
   check: vi.fn(),
+  web: vi.fn(),
+  bot: vi.fn(),
   open: vi.fn(),
   toast: vi.fn(),
   branchSnapshot: null as BotBranchSnapshot | null,
@@ -63,6 +65,8 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
   fetchUpdateApplyJobActive: api.active,
   openUpdateApplyJobEventSource: api.open,
   fetchUpdateCheckAll: api.check,
+  fetchUpdateCheck: api.web,
+  fetchBotUpdateCheck: api.bot,
   fetchWebuiAutoUpdateStatus: vi.fn(async () => ({})),
   fetchInstances: vi.fn(async () => ({ nonebot_bots: [], db_bot_configs: [], bot_profiles: {} })),
 }));
@@ -183,6 +187,34 @@ it("identifies an installed WebUI dev build without calling it the latest stable
   expect(webui.getByText("开发版本")).toBeTruthy();
   expect(webui.getByText("最新正式版")).toBeTruthy();
   expect(webui.queryByText("已是最新")).toBeNull();
+});
+
+it("shows the finished WebUI check while Bot is pending and keeps it on Bot failure", async () => {
+  api.check.mockResolvedValue({
+    refresh_pending: true,
+    webui: { current_tag: "v1.0.1", refresh_pending: true },
+    bot: { current_tag: "v4.7.0", refresh_pending: true },
+  });
+  api.web.mockResolvedValue({ current_tag: "v1.0.1", latest_tag: "v1.0.2", has_update: true });
+  let fail!: () => void;
+  api.bot.mockResolvedValue({ current_tag: "v4.7.0", latest_tag: "v4.7.1", has_update: true })
+    .mockImplementationOnce(() => new Promise((_, reject) => { fail = () => reject(new Error("offline")); }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/update"]}><UpdatePage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+  await screen.findByText("v1.0.2");
+  expect(screen.getByText("v4.7.0")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "应用 WebUI 更新" }) as HTMLButtonElement).disabled).toBe(false);
+  await act(async () => fail());
+  await screen.findByText(/检查失败：/);
+  expect(screen.getByText("v1.0.2")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "检查更新" }));
+  await waitFor(() => expect(api.web).toHaveBeenLastCalledWith(true));
+  expect(api.bot).toHaveBeenLastCalledWith(true);
+  await screen.findByText("v4.7.1");
 });
 
 it("shows a prior check immediately, then checks fresh on demand and preserves a failed side's result", async () => {
