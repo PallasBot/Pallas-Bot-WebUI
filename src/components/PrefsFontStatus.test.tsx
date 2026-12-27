@@ -8,8 +8,8 @@ import { http } from "@/api/http";
 
 vi.mock("@/api/http", () => ({ http: { get: vi.fn(), post: vi.fn() } }));
 
-function show() {
-  vi.mocked(http.get).mockResolvedValue({ data: { status: "idle" } });
+function show(status: unknown = { status: "idle" }) {
+  vi.mocked(http.get).mockResolvedValue({ data: status });
   render(<QueryClientProvider client={new QueryClient()}><PrefsFontStatus {...props} /></QueryClientProvider>);
 }
 
@@ -47,4 +47,25 @@ it("installs on the Bot only after confirmation and keeps local recheck availabl
   expect(await screen.findByText("本机已加载")).toBeTruthy();
   expect(add).toHaveBeenCalledTimes(1);
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toContain("Pallas Local UI Font");
+});
+
+it("shows actual downloaded bytes without fabricating a percentage", async () => {
+  show({ status: "running", received: 217 * 1048576, percent: null });
+  expect(await screen.findByText("Bot 下载中")).toBeTruthy();
+  expect(screen.getByText("217 MiB")).toBeTruthy();
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect(screen.getByRole("button", { name: "重新检测" })).toBeTruthy();
+});
+
+it("shows determinate progress only when the Bot reports a percentage", async () => {
+  show({ status: "running", received: 100 * 1048576, percent: 46 });
+  expect((await screen.findByRole("progressbar", { name: "字体下载进度" })).getAttribute("aria-valuenow")).toBe("46");
+  expect(screen.getByText("46%")).toBeTruthy();
+});
+
+it("keeps the download failure visible and allows another confirmed attempt", async () => {
+  show({ status: "failed", received: 0 });
+  expect((await screen.findByRole("alert")).textContent).toContain("下载失败");
+  fireEvent.click(screen.getByRole("button", { name: "重试下载" }));
+  expect(screen.getByRole("button", { name: "同意并下载" })).toBeTruthy();
 });

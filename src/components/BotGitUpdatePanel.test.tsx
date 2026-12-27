@@ -91,7 +91,12 @@ it("preserves source deployment controls and force operations", async () => {
   });
   panel("dev_clone");
   await screen.findByText("v4.5.0");
-  expect(screen.getByRole("button", { name: "显示强制操作" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "查看 版本操作 说明" })).toBeTruthy();
+  expect(screen.queryByText("强制操作可能丢失本地改动")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "显示强制操作" }));
+  expect(screen.getByText("强制操作可能丢失本地改动")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "隐藏强制操作" }));
+  expect(screen.queryByText("强制操作可能丢失本地改动")).toBeNull();
   expect(screen.getByText("正式版本")).toBeTruthy();
   const historyLimit = screen.getByRole("combobox", { name: "显示条数" });
   expect(historyLimit.textContent).toContain("近 10 条");

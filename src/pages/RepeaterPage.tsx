@@ -7,6 +7,8 @@ import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import ChromeField from "@/components/ChromeField";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { consoleOpenapiGet, consoleOpenapiPost, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import PageMasthead from "@/components/PageMasthead";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import RefreshIconButton from "@/components/RefreshIconButton";
@@ -21,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users, Archive, Info, FileText } from "lucide-react";
 import "@/styles/management-pages.css";
 import { formatLogDisplayTime, formatLogDisplayDateTime } from "@/utils/logDisplay";
 import "@/styles/repeater-records.css";
@@ -279,7 +281,11 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
       </Select>}>
-      <p className="text-xs text-muted-foreground">近 2 分钟 · 成功最多 12 条，其余结果最多 20 条{previewEnabled && " · 正文仅记录开启后的新消息"}</p>
+      <ConsoleMetaRow>
+        <ConsoleMetaItem icon={Clock} label="记录窗口">近 2 分钟</ConsoleMetaItem>
+        <ConsoleMetaItem icon={ListTree} label="记录上限">成功最多 12 条，其余最多 20 条</ConsoleMetaItem>
+        {previewEnabled && <ConsoleMetaItem icon={FileText} label="正文范围">正文仅记录开启后的新消息</ConsoleMetaItem>}
+      </ConsoleMetaRow>
       </TaskBrowserHeader>}
       empty={<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
@@ -447,7 +453,7 @@ function Overview({ data, recent, scoped, previewEnabled }: { data: Metrics; rec
   const { counters: c, group_messages: total } = data;
   return (
     <div className="space-y-4">
-      {scoped && <p className="text-xs text-muted-foreground">Bot / 群聊筛选仅影响查询和最近复读；统计为全局汇总</p>}
+      {scoped && <div><ConsoleMetaRow><ConsoleMetaItem icon={Info} label="统计范围">统计为全局汇总，Bot / 群聊筛选仅影响查询与最近复读</ConsoleMetaItem></ConsoleMetaRow></div>}
       <Card className="repeater-summary">
         {[
           ["今日群消息", total?.toLocaleString("zh-CN")],
@@ -521,7 +527,10 @@ function MessagePreview({ data, outcome, archived }: { data: NonNullable<TraceDa
         </dd>
       </div>
     </dl>
-    <p className="text-xs text-muted-foreground">{archived ? "本地归档最长 24 小时" : "实时正文保留 2 分钟"} · 长文截断 · 不含媒体</p>
+    <ConsoleMetaRow>
+      <ConsoleMetaItem icon={Clock} label="保留时间">{archived ? "本地归档最长 24 小时" : "实时正文保留 2 分钟"}</ConsoleMetaItem>
+      <ConsoleMetaItem icon={FileText} label="正文范围">长文截断，不含媒体</ConsoleMetaItem>
+    </ConsoleMetaRow>
   </section>;
 }
 
@@ -780,9 +789,15 @@ export default function RepeaterPage() {
                   queryClient.refetchQueries({ queryKey: ["group-diagnostics"], type: "active" }),
                 ])} />
               </div>
-              <p id={searchId} className="text-xs text-muted-foreground">
-                {archiveEnabled ? "近 24 小时 · 最多 5 万条或 128 MiB · 留空可浏览归档，纯数字按消息 ID 查询" : <>开启归档后支持关键词；否则仅支持<Link className="underline" to="/logs">消息 ID</Link>（保留负号）</>}
-              </p>
+              <div id={searchId} className="repeater-tools__hint flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                {archiveEnabled ? <>
+                  <ConsoleMetaRow>
+                    <ConsoleMetaItem icon={Clock} label="归档窗口">近 24 小时</ConsoleMetaItem>
+                    <ConsoleMetaItem icon={Archive} label="归档上限">最多 5 万条或 128 MiB</ConsoleMetaItem>
+                  </ConsoleMetaRow>
+                  <span>纯数字按消息 ID 查询</span><ConfigHelpTrigger title="查询方式">留空可浏览归档；消息 ID 保留负号</ConfigHelpTrigger>
+                </> : <ConsoleMetaRow><ConsoleMetaItem icon={Info} label="查询范围">开启归档后支持关键词；否则仅支持<Link className="underline" to="/logs">消息 ID</Link>（保留负号）</ConsoleMetaItem></ConsoleMetaRow>}
+              </div>
             </Card>
             {groupId && <GroupDiagnostics key={`${groupId}:${archiveEnabled}`} group={groupId}
               fields={config.data?.fields ?? []} revision={config.isError ? null : config.data?.revision} />}

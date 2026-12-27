@@ -100,7 +100,7 @@ html[data-theme][data-surface="glass"] .ui-surface-popover.plugin-config-picker 
 .plugin-config-picker__option[aria-selected="true"] {
   border-color: var(--text);
   background: color-mix(in srgb, var(--text) 4%, transparent);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .plugin-config-picker__shortcuts {

@@ -1,4 +1,5 @@
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Clock, CalendarClock } from "lucide-react";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import { Button } from "@/components/ui/button";
 import type { DistSlice, GroupExpressionView } from "@/utils/groupExpressionModel";
 import { sceneLabel } from "@/utils/sceneOptions";
@@ -123,7 +124,10 @@ export default function GroupExpressionViewCard({
         <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
           <div className="space-y-1">
 
-            <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
+            <ConsoleMetaRow>
+              <ConsoleMetaItem icon={Clock} label="统计窗口" showLabel>{data.meta.windowHours}</ConsoleMetaItem>
+              <ConsoleMetaItem icon={CalendarClock} label="更新于" showLabel>{data.meta.updatedAt}</ConsoleMetaItem>
+            </ConsoleMetaRow>
           </div>
           <Button type="button" size="sm" variant="outline" onClick={onOpenSamples}>浏览本群表达样本</Button>
         </div>

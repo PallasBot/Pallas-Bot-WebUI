@@ -93,11 +93,11 @@ export default function PluginConfigFormSection({
         onClick={onHeroClick}
       >
         <div className="plugin-config-group-card__hero-main">
-          <span className="plugin-config-group-card__hero-icon" aria-hidden="true">
-            <Icon className="plugin-config-group-card__hero-icon-svg" />
-          </span>
           <div className="plugin-config-group-card__hero-text">
             <div className="plugin-config-group-card__title-row">
+              <span className="plugin-config-group-card__hero-icon" aria-hidden="true">
+                <Icon className="plugin-config-group-card__hero-icon-svg" />
+              </span>
               <h4 className="plugin-config-group-card__title">{title}</h4>
             </div>
             {subtitle ? <div className="plugin-config-group-card__desc">{subtitle}</div> : null}

@@ -29,15 +29,6 @@
   gap: 4px;
 }
 
-.bot-git-panel__meta,
-.bot-git-panel__note {
-  font-size: 12px;
-}
-
-.bot-git-panel__meta {
-  margin: 0 0 8px;
-}
-
 .bot-git-panel__progress {
   margin-bottom: 10px;
 }
@@ -86,20 +77,12 @@
 .bot-git-panel__timeline-meta {
   display: flex;
   flex-wrap: wrap;
-  justify-content: space-between;
   align-items: center;
   gap: 4px 8px;
-}
-
-.bot-git-panel__ref {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 4px;
   min-width: 0;
 }
 
-.bot-git-panel__ref code {
+.bot-git-panel__timeline-meta code {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 12px;
   font-weight: 600;
@@ -124,10 +107,6 @@
   flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
-}
-
-.bot-git-panel__note {
-  margin: 10px 0 0;
 }
 
 @media (max-width: 560px) {
@@ -282,10 +261,6 @@
   gap: var(--hub-page-gap, 18px);
 }
 
-.update-page__checked-at {
-  font-size: inherit;
-}
-
 .update-page__changelog-dialog {
   display: flex;
   flex-direction: column;
@@ -352,7 +327,6 @@
 
 .update-page__panel-hd-meta {
   margin: 0;
-  padding-left: 1.75rem;
   font-size: 12px;
   line-height: 1.35;
   word-break: break-word;
@@ -1069,10 +1043,6 @@
 }
 
 @media (max-width: 560px) {
-  .update-page__panel-hd-meta {
-    padding-left: 0;
-  }
-
   .update-page__changelog-dialog {
     width: min(42rem, calc(100vw - 20px));
     max-width: min(42rem, calc(100vw - 20px));

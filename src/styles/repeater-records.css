@@ -99,7 +99,7 @@
   justify-content: space-between;
 }
 
-.repeater-tools > p {
+.repeater-tools__hint {
   grid-column: 1 / -1;
 }
 

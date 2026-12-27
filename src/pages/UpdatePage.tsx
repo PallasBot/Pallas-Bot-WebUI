@@ -54,6 +54,7 @@ import {
 import BotAccountCombobox from "@/components/BotAccountCombobox";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
 import GitMirrorDialog from "@/components/GitMirrorDialog";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import PageMasthead from "@/components/PageMasthead";
 import SegTabs from "@/components/SegTabs";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
@@ -91,6 +92,10 @@ import {
   Bot,
   ChevronRight,
   Cpu,
+  Clock3,
+  Globe,
+  GitBranch,
+  Package,
   Download,
   ExternalLink,
   LayoutDashboard,
@@ -364,14 +369,17 @@ function ReleaseStatus({ state, labelOverride }: { state: ReleaseCheckState; lab
 }
 
 function CheckSource({ result }: { result?: { sources?: string[]; elapsed_ms?: number; using_cached_result?: boolean } }) {
-  if (!result?.sources?.length) return null;
-  const names = result.sources.map(id => id === "github" ? "GitHub" : id === "custom" ? "自定义镜像" : id);
-  return (
-    <p className="m-0 break-words text-xs text-muted-foreground">
-      {result.using_cached_result ? "上次发布源" : "发布源"}：{names.join("、")}
-      {result.elapsed_ms != null ? ` · 检查耗时 ${(result.elapsed_ms / 1000).toFixed(2)} 秒` : ""}
-    </p>
-  );
+  if (!result?.sources?.length && result?.elapsed_ms == null) return null;
+  const names = (result.sources ?? []).map(id => id === "github" ? "GitHub" : id === "custom" ? "自定义镜像" : id);
+  return <>
+    {names.length > 0 ? <ConsoleMetaItem icon={Globe} label={result.using_cached_result ? "上次发布源" : "发布源"}
+      title={(result.using_cached_result ? "上次发布源：" : "发布源：") + names.join("、")} showLabel={result.using_cached_result} outline>
+      {names.join("、")}
+    </ConsoleMetaItem> : null}
+    {result.elapsed_ms != null ? <ConsoleMetaItem icon={Timer} label={result.using_cached_result ? "上次检查耗时" : "检查耗时"} showLabel>
+      {(result.elapsed_ms / 1000).toFixed(2)} 秒
+    </ConsoleMetaItem> : null}
+  </>;
 }
 
 function VersionPair({
@@ -573,14 +581,6 @@ export default function UpdatePage() {
     return null;
   }, [bot]);
 
-  const botMetaParts = useMemo(() => {
-    if (!bot) return [] as string[];
-    const parts: string[] = [botDeployLabel(bot.deployment_mode)];
-    if (bot.git_available && bot.current_branch) parts.push(`分支 ${bot.current_branch}`);
-    if (bot.dirty && (bot.dirty_file_count ?? 0) > 0) parts.push(`改动 ${bot.dirty_file_count} 项`);
-    return parts;
-  }, [bot]);
-
   const checkedAtDisplay = formatCheckedAt(q.data?.checked_at);
   const checkingSummary = q.isFetching && (!q.data || Boolean(q.data.refresh_pending));
   const checkingWeb = checkingSummary && web?.refresh_pending !== false;
@@ -613,9 +613,7 @@ export default function UpdatePage() {
   const updates = ["WebUI", isDocker ? "Bot 正式版" : "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
   const incomplete = states.includes("failed") || states.includes("stale") || webState === "unknown" || botState === "unknown"
     || (runtimeState === "unknown" && aiRuntime.state !== "external");
-  const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
-    : updates.length ? `${updates.join("、")} 有新版本${incomplete ? "，部分版本状态未确认" : ""}`
-    : incomplete ? "部分版本状态未确认" : "没有发现新版本";
+  const checkingVersions = states.includes("checking");
   const webApplyDisabled = busy || checkingWeb || webState !== "available" || !web?.latest_tag;
   const autoReady = Boolean(autoQ.data) && !autoQ.isError;
   const autoTargets = [
@@ -1171,14 +1169,16 @@ export default function UpdatePage() {
       <PageMasthead
         title="更新"
         responsiveActions
-        description={pageTab === "system" && (
-          <>
-            {updateMastheadLead}
-            {checkedAtDisplay !== "—" ? (
-              <span className="update-page__checked-at muted"> · 上次成功检查 {checkedAtDisplay}</span>
-            ) : null}
-          </>
-        )}
+        meta={pageTab === "system" && <>
+          {checkingVersions ? <Badge variant="secondary" size="compact">检查中</Badge> : <>
+            {updates.length ? <Badge variant="warn" size="compact">{updates.join("、")} 有新版本</Badge> : null}
+            {incomplete ? <Badge variant="warn" size="compact">部分版本未确认</Badge> : !updates.length ?
+              <Badge variant="success" size="compact">没有发现新版本</Badge> : null}
+          </>}
+          {checkedAtDisplay !== "—" && <ConsoleMetaRow>
+            <ConsoleMetaItem icon={Clock3} label="上次成功检查" showLabel>{checkedAtDisplay}</ConsoleMetaItem>
+          </ConsoleMetaRow>}
+        </>}
         actions={
           <div className="flex flex-nowrap items-center gap-1.5">
             <Button
@@ -1243,11 +1243,14 @@ export default function UpdatePage() {
         <>
         <Card id="console-update-webui" className={UPDATE_PANEL}>
           <CardHeader className={UPDATE_PANEL_HD}>
-            <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
-              <PanelTitleIcon icon={LayoutDashboard} />
-              控制台
-              <ReleaseStatus state={webState} />
-            </CardTitle>
+            <div className="update-page__panel-hd-main min-w-0">
+              <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
+                <PanelTitleIcon icon={LayoutDashboard} />
+                控制台
+                <ReleaseStatus state={webState} />
+              </CardTitle>
+              {(web?.sources?.length || web?.elapsed_ms != null) ? <ConsoleMetaRow className="update-page__panel-hd-meta"><CheckSource result={web} /></ConsoleMetaRow> : null}
+            </div>
             <div className="update-page__panel-hd-actions">
               <Button
                 type="button"
@@ -1271,7 +1274,6 @@ export default function UpdatePage() {
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
             <VersionPair current={webCurrentDisplay} latest={web?.latest_tag || (checkingWeb ? "检查中…" : "未取得")} latestLabel={webDevInstalled ? "最新正式版" : undefined} />
-            <CheckSource result={web} />
             {(web?.has_update || applyKind === "web") ? (
               <div className="update-page__release-actions">
                 <div className="update-page__release-primary">
@@ -1349,9 +1351,14 @@ export default function UpdatePage() {
                   ? botState === "available" ? "GitHub 有新正式版" : botState === "current" ? "容器内已安装最新正式版" : undefined
                   : botTrack === "branch" && botState === "current" ? "分支已同步" : undefined} />
               </CardTitle>
-              {!isDocker && botMetaParts.length ? (
-                <p className="update-page__panel-hd-meta muted">{botMetaParts.join(" · ")}</p>
-              ) : null}
+              {bot && <ConsoleMetaRow className="update-page__panel-hd-meta">
+                {!isDocker && <>
+                  <ConsoleMetaItem icon={Package} label="安装方式">{botDeployLabel(bot.deployment_mode)}</ConsoleMetaItem>
+                  {bot.git_available && bot.current_branch && <ConsoleMetaItem icon={GitBranch} label="分支" outline>{bot.current_branch}</ConsoleMetaItem>}
+                  {bot.dirty && (bot.dirty_file_count ?? 0) > 0 && <Badge variant="warn" size="compact">改动 {bot.dirty_file_count} 项</Badge>}
+                </>}
+                <CheckSource result={bot} />
+              </ConsoleMetaRow>}
             </div>
             <div className="update-page__panel-hd-actions">
               <Button asChild type="button" variant="outline" size="sm" className="group">
@@ -1391,7 +1398,6 @@ export default function UpdatePage() {
               />
             )}
 
-            <CheckSource result={bot} />
             {isDocker ? <DockerImageUpdateGuide /> : null}
 
             {isDocker ? (

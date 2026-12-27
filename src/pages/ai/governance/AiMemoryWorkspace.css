@@ -300,7 +300,7 @@ html[data-theme="dark"] .ai-growth-status-dot[data-tone="attention"] { color: #e
 .ai-memory-action[aria-current="page"] {
   background: var(--active-rail-surface, var(--pallas-muted, var(--muted)));
   color: var(--text);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .ai-memory-panel-links {
@@ -337,7 +337,7 @@ html[data-theme="dark"] .ai-growth-status-dot[data-tone="attention"] { color: #e
 }
 
 .ai-memory-index-counts dt { color: var(--text-muted); font-size: 0.75rem; }
-.ai-memory-index-counts dd { font-size: 1.1rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.ai-memory-index-counts dd { font-size: 1.1rem; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 .ai-memory-disclosure {
   border: 1px solid var(--pallas-border, var(--border));

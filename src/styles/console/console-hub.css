@@ -1098,6 +1098,11 @@ html[data-layout="hub"][data-surface="glass"] .console-hub-page__chrome-row > .c
     flex: 1 1 9rem;
   }
 
+  /* A full-width metadata row must not force the title and actions apart. */
+  .page-masthead--responsive-actions.page-masthead--with-meta > :first-child {
+    flex-basis: auto;
+  }
+
   .page-masthead--responsive-actions > .page-masthead__actions {
     min-width: 0;
     max-width: 100%;
@@ -2408,7 +2413,7 @@ html[data-layout="hub"][data-radius="round"] code:not(pre code):not(.pre-block c
   display: block;
   padding: 0;
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 600;
   color: var(--text);
 }
 
@@ -2458,7 +2463,7 @@ html[data-surface="glass"] .prefs-scheme-card {
   outline-offset: 2px;
 }
 
-.prefs-scheme-card__label { font-size: 13px; font-weight: 650; }
+.prefs-scheme-card__label { font-size: 13px; font-weight: 500; }
 .prefs-scheme-card__description {
   color: var(--text-muted);
   font-size: 11px;
@@ -2598,7 +2603,7 @@ html[data-surface="glass"] .prefs-scheme-card {
 .prefs-appearance-preview__nav .prefs-appearance-preview__nav-current {
   background: color-mix(in srgb, var(--accent) 13%, transparent);
   color: var(--accent);
-  font-weight: 650;
+  font-weight: 500;
 }
 
 .prefs-appearance-preview__body {
@@ -2645,7 +2650,7 @@ html[data-surface="glass"] .prefs-scheme-card {
   min-height: 30px;
   color: var(--text);
   font-size: 13px;
-  font-weight: 650;
+  font-weight: 500;
   list-style: none;
   cursor: pointer;
 }
@@ -2821,7 +2826,7 @@ input.inp[type="range"]:focus-visible {
 
 .prefs-style-tile__label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1.2;
   text-align: center;
 }
@@ -2883,7 +2888,7 @@ html[data-theme="dark"] .prefs-style-tile--active {
 /* 选中：accent 淡底 + 实线描边 + 强调字色 */
 .prefs-segment__btn--active {
   color: var(--accent);
-  font-weight: 600;
+  font-weight: 500;
   background: color-mix(in srgb, var(--accent) 12%, var(--bg-elev, var(--bg-card)));
   border-color: var(--accent);
   box-shadow: none;
@@ -3010,7 +3015,7 @@ html[data-theme="light"] .prefs-accent-swatch--on {
 
 .prefs-accent-swatch__label {
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
   line-height: 1.2;
 }
@@ -3032,7 +3037,7 @@ html[data-theme="light"] .prefs-accent-swatch--on {
 
 .prefs-form-field__label {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   color: var(--text-muted);
 }
 
@@ -3232,16 +3237,8 @@ html[data-layout="hub"] nav.shell__nav .shell__nav-link {
   border: 1px solid transparent;
   gap: 10px;
   font-size: var(--shell-nav-label-size);
-  font-weight: 500;
+  font-weight: 400;
   color: color-mix(in srgb, var(--foreground) 92%, var(--text-muted));
-}
-
-html[data-layout="hub"] .shell__nav-group-toggle {
-  font-weight: 600;
-}
-
-html[data-layout="hub"] .shell__nav-group-toggle .shell__nav-label {
-  font-weight: 600;
 }
 
 html[data-layout="hub"] nav.shell__nav .shell__nav-link .shell__nav-desc {
@@ -3272,7 +3269,7 @@ html[data-layout="hub"] .console-route-link[aria-current="page"] {
 }
 
 html[data-layout="hub"] nav.shell__nav .shell__nav-link .shell__nav-label {
-  font-weight: 500;
+  font-weight: inherit;
 }
 
 html[data-layout="hub"] nav.shell__nav .shell__nav-link.is-router-active .shell__nav-label {
@@ -3434,7 +3431,7 @@ html[data-layout="hub"] .shell__nav-group-toggle {
   background: transparent;
   color: var(--text-muted);
   font-size: var(--shell-nav-label-size);
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   text-align: left;
 }
@@ -3447,7 +3444,7 @@ html[data-layout="hub"] .shell__nav-group-toggle:hover {
 
 html[data-layout="hub"] .shell__nav-group--open > .shell__nav-group-toggle {
   color: var(--text);
-  font-weight: 700;
+  font-weight: 500;
 }
 
 html[data-layout="hub"] .shell__nav-group-chevron {
@@ -3477,7 +3474,6 @@ html[data-layout="hub"] nav.shell__nav .shell__nav-link--child {
   min-height: 36px;
   padding: 6px 10px 6px 8px;
   font-size: calc(var(--shell-nav-label-size) - 0.02rem);
-  font-weight: 500;
 }
 
 html[data-layout="hub"] .shell__nav-group--mobile .shell-mobile-nav__link.shell__nav-group-toggle {
@@ -3810,7 +3806,7 @@ html[data-theme="light"][data-ui-preset="shadcn"] .console-view-toggle button.is
 html[data-ui-preset="shadcn"] .console-view-toggle > a.is-on,
 html[data-theme="light"][data-ui-preset="shadcn"] .console-view-toggle > a.is-on {
   color: var(--accent-contrast, var(--bg-card, #fff));
-  font-weight: 600;
+  font-weight: 500;
   background: var(--foreground, var(--text));
   border-color: transparent;
   box-shadow: none;
@@ -4167,7 +4163,7 @@ html[data-layout="hub"][data-surface="solid"] .seg-tabs--accent[role="tablist"] 
   color: var(--accent-contrast, #fff) !important;
   border-color: transparent !important;
   box-shadow: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 html[data-ui-preset="shadcn"][data-surface="solid"] .seg-tabs--accent[role="tablist"] > [role="tab"][data-state="active"],
@@ -4196,7 +4192,7 @@ html[data-layout="hub"][data-surface] .seg-tabs--routes > :is(a[aria-current="pa
   background: var(--accent);
   color: var(--accent-contrast, #fff);
   box-shadow: none;
-  font-weight: 600;
+  font-weight: 500;
 }
 
 html[data-layout="hub"][data-surface] .seg-tabs--routes > button[role="tab"][aria-selected="true"]:focus-visible,
@@ -4770,7 +4766,7 @@ html[data-layout="hub"][data-surface="glass"] :where(body:not(:has(.surface-foun
   color: var(--text);
   padding: 0 8px;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
 .shell__workspace-action > span { flex: 1; text-align: left; }
 .shell__workspace-action > svg { flex-shrink: 0; }
@@ -4856,4 +4852,8 @@ html[data-surface="glass"] .shell__workspace-action:hover { background: color-mi
 .prefs-font-editor input { flex: 1 1 120px; min-width: 0; height: 36px; }
 .prefs-font-editor .prefs-appearance__hint { flex-basis: 100%; }
 .prefs-font-status { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: 8px; }
-.prefs-font-current { font-size: 13px; font-weight: 650; overflow-wrap: anywhere; }
+/* Server download and browser font loading are independent statuses. */
+.prefs-font-actions, .prefs-font-download { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+.prefs-font-download__progress { display: inline-block; width: 4rem; height: 5px; border-radius: 999px; overflow: hidden; background: var(--surface-divider); }
+.prefs-font-download__progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--motion-control-duration, 140ms) ease-out; }
+.prefs-font-current { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }

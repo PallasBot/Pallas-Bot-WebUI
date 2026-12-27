@@ -4,6 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import type { PluginConfigField } from "@/api/console";
 import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
 import { Button } from "@/components/ui/button";
+import { Archive, Clock, Percent, Database } from "lucide-react";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
+import ConfigHelpTrigger from "./config/ConfigHelpTrigger";
 import { Card } from "@/components/ui/card";
 import GroupCalibration from "./GroupCalibration";
 import { frequencyPresets } from "./config/SettingsDirectory";
@@ -97,9 +100,28 @@ export default function GroupDiagnostics({ group, fields, revision }: GroupProps
     {query.isLoading && <p role="status">读取群诊断中…</p>}
     {query.isError && <p role="alert">群诊断读取失败，检查 Bot 版本或刷新重试</p>}
     {data && <>
-      <p>消息 {data.messages} · 账号分支 {data.branches} · 接话 {data.answers}（跨群 {data.cross}） · 连续复读 {data.repeat} · 未分类投递 {data.unclassified} · 学习入队 {data.learned} · 主动发言 {data.proactive}</p>
-      <p className="text-xs text-muted-foreground">近 2 分钟轨迹 + 24 小时归档 {data.archived} 条（最多 5000） · 主动发言取本进程 24 小时内最近 5000 条 · 实际接话率按分支 {rate(data.answers, data.branches)} · 查库命中 {rate(data.hits, data.lookups)}</p>
-      <p>未接话原因 · {Object.entries(data.reasons).map(([key, n]) => `${labels[key] ?? key} ${n}`).join(" / ") || "暂无已结束的未接话分支"}</p>
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+        {([
+          ["消息", data.messages], ["账号分支", data.branches], ["接话", data.answers, `跨群 ${data.cross}`],
+          ["连续复读", data.repeat], ["未分类投递", data.unclassified], ["学习入队", data.learned], ["主动发言", data.proactive],
+        ] as const).map(([label, value, detail]) => <div key={label} className="min-w-0">
+          <dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value}{detail && <span className="ml-1 text-xs font-normal text-muted-foreground">{detail}</span>}</dd>
+        </div>)}
+      </dl>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <ConsoleMetaRow>
+          <ConsoleMetaItem icon={Clock} label="统计窗口">近 2 分钟轨迹 + 24 小时归档</ConsoleMetaItem>
+          <ConsoleMetaItem icon={Archive} label="归档" showLabel>{data.archived} / 5000 条</ConsoleMetaItem>
+          <ConsoleMetaItem icon={Percent} label="实际接话率（按分支）" showLabel>{rate(data.answers, data.branches)}</ConsoleMetaItem>
+          <ConsoleMetaItem icon={Database} label="查库命中" showLabel>{rate(data.hits, data.lookups)}</ConsoleMetaItem>
+        </ConsoleMetaRow>
+        <ConfigHelpTrigger title="群诊断统计口径">主动发言取本进程 24 小时内最近 5000 条；实际接话率以账号分支数为分母</ConfigHelpTrigger>
+      </div>
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="font-medium">未接话原因</span>
+        {Object.entries(data.reasons).length ? Object.entries(data.reasons).map(([key, n]) =>
+          <span key={key} className="rounded-pallas-sm border border-border/60 px-1.5 py-0.5 text-muted-foreground">{labels[key] ?? key} <strong className="font-medium tabular-nums text-foreground">{n}</strong></span>) : <span className="text-muted-foreground">暂无已结束的未接话分支</span>}
+      </div>
       {data.reasons.reject_count >= 3 && <Link to={target} className="underline">候选次数不足 {data.reasons.reject_count} 次，先回放对比，再考虑调高本群接话频率</Link>}
       {data.reasons.answer_disabled > 0 && <Link to={target} className="underline">接话曾被关闭，核对本群语料接话开关</Link>}
       {(data.reasons.reject_scope || data.reasons.reject_sources) > 0 && <Link to="/repeater?tab=config&field=corpus_share_mode" className="underline">存在跨群限制，核对全局共享范围</Link>}

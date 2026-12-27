@@ -1,6 +1,8 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Loader2 } from "lucide-react";
 import { fetchMiSansStatus, installMiSans } from "@/api/uiPreferences";
+import { ConsoleMetaRow } from "@/components/ConsoleMeta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -44,23 +46,53 @@ function MiSansInstall({ enabled }: { enabled: boolean }) {
     }
   }
 
-  if (query.isError) return <span className="muted">无法获取下载状态，请检查连接和 Bot 版本</span>;
+  if (query.isError) return (
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
+      <div className="flex min-w-0 flex-wrap items-center gap-2" role="status">
+        <Badge size="compact" variant="warn">下载状态未确认</Badge>
+        <span className="text-xs text-muted-foreground">检查连接与 Bot 版本</span>
+      </div>
+      <Button type="button" size="sm" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>重试</Button>
+    </div>
+  );
   if (!job) return null;
-  if (job.status === "ready") return <span role="status" className="muted">Bot 已安装</span>;
-  if (job.status === "running") return <span role="status">Bot 下载中 {job.percent != null
-    ? `${job.percent}%` : `${Math.round((job.received ?? 0) / 1048576)} MiB`}</span>;
+  if (job.status === "ready") return <Badge role="status" size="compact" variant="success">Bot 已安装</Badge>;
+  if (job.status === "running") {
+    const percent = job.percent == null ? null : Math.max(0, Math.min(100, Math.round(job.percent)));
+    return (
+      <div className="prefs-font-download" role="status">
+        <Badge size="compact" variant="pending"><Loader2 className="size-3 motion-safe:animate-spin" aria-hidden />Bot 下载中</Badge>
+        <ConsoleMetaRow className="whitespace-nowrap">
+          {percent == null ? `${Math.round((job.received ?? 0) / 1048576)} MiB` : (
+            <>
+              <span className="prefs-font-download__progress" role="progressbar" aria-label="字体下载进度"
+                aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+                <span style={{ width: `${percent}%` }} />
+              </span>
+              <span>{percent}%</span>
+            </>
+          )}
+        </ConsoleMetaRow>
+      </div>
+    );
+  }
   if (confirming) return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <p className="prefs-appearance__hint w-full">Bot 将从小米官网下载约 228 MB，保留约 20 MB 供所有设备使用；下载前请阅读
         <a className="underline" href="https://hyperos.mi.com/font/zh/download/" target="_blank" rel="noopener noreferrer">《MiSans 字体许可协议》</a>
       </p>
-      <Button type="button" size="sm" disabled={!enabled || submitting} onClick={start}>同意并下载</Button>
+      <Button type="button" size="sm" disabled={!enabled || submitting} onClick={start}>{submitting ? "提交中" : "同意并下载"}</Button>
       <Button type="button" size="sm" variant="outline" disabled={submitting} onClick={() => setConfirming(false)}>取消</Button>
     </div>
   );
   return <>
-    {failed || job.status === "failed" ? <span role="alert">下载失败，请检查网络和 Bot 日志后重试</span> : null}
-    <Button type="button" size="sm" variant="outline" disabled={!enabled} onClick={() => setConfirming(true)}>下载到 Bot</Button>
+    {failed || job.status === "failed" ? (
+      <div className="flex min-w-0 flex-wrap items-center gap-2" role="alert">
+        <Badge size="compact" variant="warn">下载失败</Badge>
+        <span className="text-xs text-muted-foreground">检查网络与 Bot 日志</span>
+      </div>
+    ) : null}
+    <Button type="button" size="sm" variant="outline" disabled={!enabled} onClick={() => setConfirming(true)}>{failed || job.status === "failed" ? "重试下载" : "下载到 Bot"}</Button>
   </>;
 }
 
@@ -113,7 +145,7 @@ export default function PrefsFontStatus({ mode, family, enabled, upgradeRequired
           {font.status === "missing" || font.status === "unknown" ? <p className="muted prefs-appearance__hint">{mode === "misans" ? "未能确认 MiSans，缺失时使用后备字体" : "本机字体不可确认，已使用后备字体"}</p> : null}
           {upgradeRequired ? <p className="muted prefs-appearance__hint">升级 Bot 后支持同步字体偏好</p> : null}
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="prefs-font-actions">
           {mode === "misans" && !editing && font.status !== "web" ? <MiSansInstall enabled={enabled} /> : null}
           {mode !== "system" ? <Button type="button" size="sm" variant="outline" disabled={checking}
             onClick={() => applyFontPreference(mode, family, true)}>重新检测</Button> : null}

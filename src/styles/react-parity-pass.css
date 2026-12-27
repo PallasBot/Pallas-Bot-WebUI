@@ -265,8 +265,7 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   height: 1rem;
 }
 
-/* Section content aligns with the title text, including on narrow screens. */
-:is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading > p,
+/* Keep descriptions at the section's leading edge; only nested form fields use the content indent. */
 :is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading ~ div,
 .config-editor .plugin-config-group-card__hero + div {
   padding-inline-start: 1.5rem;

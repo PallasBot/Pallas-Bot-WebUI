@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import PageMasthead from "@/components/PageMasthead";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -28,11 +29,10 @@ function RelatedPages() {
 
 export default function SettingsPage() {
   return <div className="management-page page-viewport">
-    <PageMasthead title="基础配置" actions={<RelatedPages />} />
+    <PageMasthead title={<span className="inline-flex items-center gap-1.5">基础配置<ConfigHelpTrigger title="配置保存与启动参数">仅保存修改项；启动参数和数据库连接在 <code>config/pallas.toml</code> 中修改，重启 Bot 后生效</ConfigHelpTrigger></span>} actions={<RelatedPages />} />
     <div className="page-viewport__body settings-config">
       <PluginConfigWorkspace pluginName="pb_core" compact
         shouldBlockNavigation={({ nextLocation }) => nextLocation.pathname !== "/settings"} />
-      <p className="mt-3 text-xs leading-relaxed text-muted-foreground">仅保存修改项 · 启动参数和数据库连接在 <code>config/pallas.toml</code> 中修改，重启 Bot 后生效</p>
     </div>
   </div>;
 }

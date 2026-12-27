@@ -4,8 +4,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
-import { Bot, MessagesSquare, Puzzle, Zap, Activity, Package, Server } from "lucide-react";
+import { Bot, MessagesSquare, Puzzle, Zap, Activity, Package, Server, Timer, CalendarClock } from "lucide-react";
 import "@/styles/home-page.css";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   fetchCommunityStats,
@@ -284,7 +285,10 @@ function ConnSessionLine({
   const duration = formatZhConnDuration(Math.max(0, Math.floor(nowMs / 1000) - anchorUnix));
   return (
     <div className="home-acct__session muted">
-      连接时长 {duration} · {dateDisplay}
+      <ConsoleMetaRow>
+        <ConsoleMetaItem icon={Timer} label="连接时长" showLabel>{duration}</ConsoleMetaItem>
+        <ConsoleMetaItem icon={CalendarClock} label="连接于">{dateDisplay}</ConsoleMetaItem>
+      </ConsoleMetaRow>
     </div>
   );
 }

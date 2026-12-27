@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUpToLine, ChevronRight, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap, ArrowLeftRight } from "lucide-react";
+import { ArrowUpToLine, ChevronRight, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap, ArrowLeftRight, GitCommit, Clock } from "lucide-react";
 import {
   fetchBotGitHistory,
   fetchBotGitStatus,
@@ -8,6 +8,8 @@ import {
 } from "@/api/fullConsole";
 import type { BotGitHistoryItem, BotGitUiMode } from "@/api/pallasTypes";
 import { axiosErrorDetail } from "@/api/http";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import ChromeField from "@/components/ChromeField";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -175,21 +177,9 @@ export default function BotGitUpdatePanel({
   const visibleItems = collapsed ? previewItems : items;
   const headIndex = useMemo(() => items.findIndex((it) => it.is_head), [items]);
   const head = historyQ.data?.head || statusQ.data?.head;
-  const metaParts: string[] = [];
   // Loading or stale placeholder rows cannot establish the current commit is outside the result.
-  if (historyEnabled && historyQ.isSuccess && !historyQ.isFetching && !historyQ.isPlaceholderData
-    && headIndex < 0 && (head?.short_sha || head?.tag)) {
-    metaParts.push(`本地当前 ${head.tag || head.short_sha}（不在近 ${historyLimit} 条内）`);
-  }
-  if (mode === "commit" && statusQ.data?.upstream_ref) {
-    metaParts.push(`跟踪 ${statusQ.data.upstream_ref}`);
-  }
-  if (mode === "commit" && statusQ.data?.current_branch === "HEAD") {
-    metaParts.push("独立提交");
-  }
-  if (mode === "commit" && (statusQ.data?.commits_behind ?? 0) > 0) {
-    metaParts.push(`落后 ${statusQ.data?.commits_behind} 个提交`);
-  }
+  const headOutsideHistory = historyEnabled && historyQ.isSuccess && !historyQ.isFetching && !historyQ.isPlaceholderData
+    && headIndex < 0 && Boolean(head?.short_sha || head?.tag);
 
   const locked = disabled || applyBusy || configBusy || statusMismatch;
   async function persistModeAndBranch(nextMode: BotGitUiMode, nextBranch: string) {
@@ -263,12 +253,12 @@ export default function BotGitUpdatePanel({
         subtitle: releaseOnly
           ? `将当前容器${rollback ? "回退" : "覆盖更新"}到 ${opts.label}；${opts.restart ? "随后重启 Bot" : "需要手动重启 Bot"}，重建容器会恢复镜像版本`
           : force
-          ? `将执行 git reset --hard 到 ${opts.label}，未提交改动及目标后的本地提交可能丢失；确定？`
+          ? `将执行 git reset --hard 到 ${opts.label}；未提交改动及目标后的本地提交可能丢失；${opts.restart ? "随后重启 Bot" : "需手动重启 Bot"}`
           : mode === "commit" && (rollback || switching)
             ? `将 Bot ${rollback ? "回退" : "切换"}到 ${opts.label}；独立提交保留原有分支，需手动重启 Bot`
             : rollback
-              ? `将 Bot 回退到 ${opts.label}？`
-              : `将 Bot ${opts.restart ? "更新并重启" : "更新"}到 ${opts.label}？`,
+              ? `将 Bot 回退到 ${opts.label}；${opts.restart ? "随后重启 Bot" : "需手动重启 Bot"}`
+              : `将 Bot 更新到 ${opts.label}；${opts.restart ? "随后重启 Bot" : "需手动重启 Bot"}`,
         confirmLabel: force ? forceConfirm : safeConfirm,
         confirmVariant: force || rollback || switching ? "destructive" : "default",
       }))
@@ -374,7 +364,6 @@ export default function BotGitUpdatePanel({
 
       </div>
 
-      {metaParts.length ? <p className="bot-git-panel__meta muted">{metaParts.join(" · ")}</p> : null}
 
       {applyBusy ? (
         <div className="bot-git-panel__progress muted text-sm" role="status">
@@ -388,7 +377,20 @@ export default function BotGitUpdatePanel({
       ) : null}
 
       <div ref={historyHeader} className="bot-git-panel__history-head">
-        <h4>{mode === "commit" ? "提交历史" : "版本历史"}</h4>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <h4>{mode === "commit" ? "提交历史" : "版本历史"}</h4>
+          <ConfigHelpTrigger title="版本操作">
+            <p>{releaseOnly
+              ? "仅覆盖当前容器；历史版本更新或回退后需手动重启，重建容器会清除覆盖"
+              : "历史提交需手动重启 Bot；独立提交保留原有分支；强制操作可能丢失本地改动"}</p>
+          </ConfigHelpTrigger>
+          <ConsoleMetaRow>
+            {mode === "commit" && statusQ.data.upstream_ref && <ConsoleMetaItem icon={GitBranch} label="跟踪" outline>{statusQ.data.upstream_ref}</ConsoleMetaItem>}
+            {headOutsideHistory && <ConsoleMetaItem icon={GitCommit} label="本地当前" showLabel>{head?.tag || head?.short_sha}（不在近 {historyLimit} 条内）</ConsoleMetaItem>}
+            {mode === "commit" && statusQ.data.current_branch === "HEAD" && <Badge variant="warn" size="compact">独立提交</Badge>}
+            {mode === "commit" && (statusQ.data.commits_behind ?? 0) > 0 && <Badge variant="warn" size="compact">落后 {statusQ.data.commits_behind} 个提交</Badge>}
+          </ConsoleMetaRow>
+        </div>
         <div className="bot-git-panel__history-tools">
           {items.length > previewItems.length ? (
             <Button type="button" variant="ghost" size="sm" className="hover:bg-transparent active:bg-transparent" aria-expanded={expanded}
@@ -409,6 +411,7 @@ export default function BotGitUpdatePanel({
           ) : null}
         </div>
       </div>
+      {supportsForce && showForce ? <p className="alert alert--warn text-xs">强制操作可能丢失本地改动</p> : null}
       {historyQ.isLoading ? (
         <p className="muted text-sm">加载历史…</p>
       ) : !items.length ? (
@@ -444,12 +447,12 @@ export default function BotGitUpdatePanel({
                 className="bot-git-panel__timeline-row">
                 <div className="bot-git-panel__timeline-content">
                   <div className="bot-git-panel__timeline-meta">
-                    <div className="bot-git-panel__ref">
-                      <code title={item.ref}>{rowLabel(item)}</code>
-                      {item.is_latest ? <Badge size="compact" variant="success">最新</Badge> : null}
-                      {item.is_head ? <Badge size="compact" variant="secondary">本地当前</Badge> : null}
-                    </div>
-                    <span className="bot-git-panel__date muted" title={item.date}>{formatGitDate(item.date)}</span>
+                    <code title={item.ref}>{rowLabel(item)}</code>
+                    <ConsoleMetaRow className="bot-git-panel__date">
+                      <ConsoleMetaItem icon={Clock} label={mode === "commit" ? "提交时间" : "发布时间"} title={item.date}>{formatGitDate(item.date)}</ConsoleMetaItem>
+                    </ConsoleMetaRow>
+                    {item.is_latest ? <Badge size="compact" variant="success">最新</Badge> : null}
+                    {item.is_head ? <Badge size="compact" variant="secondary">本地当前</Badge> : null}
                   </div>
                   <div className="bot-git-panel__msg">{item.message || "—"}</div>
                 </div>
@@ -489,11 +492,7 @@ export default function BotGitUpdatePanel({
           })}
         </ol>
       )}
-      <p className="bot-git-panel__note muted">
-        {releaseOnly
-          ? "仅覆盖当前容器；历史版本更新或回退后需手动重启，重建容器会清除覆盖"
-          : "历史提交需手动重启 Bot；独立提交保留原有分支，强制操作可能丢失本地改动"}
-      </p>
+
     </div>
   );
 }

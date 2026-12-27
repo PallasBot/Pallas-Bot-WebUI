@@ -4,7 +4,7 @@ import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeft, Globe2 } from "lucide-react";
+import { ArrowLeft, Globe2, Clock, CalendarClock } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import {
   fetchLlmPersonaGroupStyle,
@@ -15,6 +15,7 @@ import type {
   SemanticStyleGroupLearningData,
 } from "@/api/pallasTypes";
 import AiSearchInput from "@/components/ai/AiSearchInput";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import { Button } from "@/components/ui/button";
 import StateBlock from "@/components/StateBlock";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -68,7 +69,10 @@ export function CrossGroupReplyEvidence({ data }: { data: GroupExpressionView })
     <div className="min-w-0 space-y-3 rounded-pallas-md border px-3 py-3 sm:px-4">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <p className="text-sm font-medium">画像依据</p>
-        <p className="text-xs text-muted-foreground">统计窗口 {data.meta.windowHours} · 更新于 {data.meta.updatedAt}</p>
+        <ConsoleMetaRow>
+              <ConsoleMetaItem icon={Clock} label="统计窗口" showLabel>{data.meta.windowHours}</ConsoleMetaItem>
+              <ConsoleMetaItem icon={CalendarClock} label="更新于" showLabel>{data.meta.updatedAt}</ConsoleMetaItem>
+            </ConsoleMetaRow>
       </div>
       <dl className="grid gap-2 rounded-pallas-sm bg-pallas-muted/40 px-3 py-2 text-sm min-[480px]:grid-cols-2">
         <div className="min-w-0"><dt className="text-xs text-muted-foreground">长度倾向</dt><dd className="break-words font-medium">{data.summary.length}</dd></div>

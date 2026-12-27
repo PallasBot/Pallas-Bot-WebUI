@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 export default function PageMasthead({
   title,
   description,
+  meta,
   actions,
   className,
   hideLeadOnNarrow = true,
@@ -15,6 +16,8 @@ export default function PageMasthead({
 }: {
   title: ReactNode;
   description?: ReactNode;
+  /** Visible secondary metadata or semantic state, including on narrow screens. */
+  meta?: ReactNode;
   actions?: ReactNode;
   className?: string;
   hideLeadOnNarrow?: boolean;
@@ -33,6 +36,7 @@ export default function PageMasthead({
          * 有 actions 时窄屏也保持「标题左 · 操作右」，勿再叠到标题下方。 */
         "page-masthead flex flex-row items-center justify-between gap-2 sm:items-start sm:gap-3",
         responsiveActions && "page-masthead--responsive-actions",
+        meta && "page-masthead--with-meta flex-wrap gap-y-1",
         className,
       )}
     >
@@ -57,6 +61,7 @@ export default function PageMasthead({
       {actions ? (
         <div className="page-masthead__actions console-control-row flex shrink-0 flex-nowrap items-center gap-1.5 sm:gap-2">{actions}</div>
       ) : null}
+      {meta ? <div className="min-w-0 flex basis-full flex-wrap items-center gap-x-2 gap-y-1">{meta}</div> : null}
     </header>
   );
 }

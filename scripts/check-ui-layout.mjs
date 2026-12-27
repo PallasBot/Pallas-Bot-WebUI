@@ -124,6 +124,7 @@ const fixtures = {
     stages: { learn: "enqueued", gate: "accepted", candidate: "none", agent_speak: "skip:ambient_no_topic" },
     message_preview: { source: "归档关键词：模拟复读消息", delivered: [], more: false, remaining_ms: 82800000 } },
   "/health": health,
+  "/system/restart-availability": { restart_available: true, deployment_mode: "dev_clone" },
   "/instances": instances,
   "/community-stats": { deployments_total: 25, deployments_online: 5, bots_online_sum: 12 },
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
@@ -216,7 +217,7 @@ const fixtures = {
     checked_at: now,
     webui: { current_tag: "dev-c1324ad", latest_tag: "v1.1.2", has_update: false, sources: ["github", "ghproxy-net"], elapsed_ms: 1234 },
     bot: { deployment_mode: "dev_clone", update_track: "branch", current_branch: "dev", update_branch: "dev",
-      current_commit: "e1144a9", latest_commit: "e1144a9", has_update: false },
+      current_commit: "e1144a9", latest_commit: "e1144a9", has_update: false, git_available: true, sources: ["github"], elapsed_ms: 1130 },
   },
 };
 const fallback = { bots: [], items: [], tasks: [], rows: [], entries: [], groups: [], plugins: [], count: 0, total: 0, config: {}, fields: [], summary: {}, series: [], logs: [], enabled: false, initialized: true, accounts: [], requires_setup: false };
@@ -244,6 +245,7 @@ try {
         }).observe(document, { childList: true, subtree: true });
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      let fontDownload = { status: "running", received: 217 * 1048576, percent: null };
       let galleryRequests = 0;
       let probeResponse = { ok: false, elapsed_ms: 331, error: "GitHub 返回 HTTP 403" };
       let dbMode = "sqlite";
@@ -258,6 +260,7 @@ try {
           if (key === "/community-gallery" || key.startsWith("/community-gallery/")) galleryRequests += 1;
           // Keep theme preferences local to this test; never send writes.
           if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
+          if (key === "/preferences/misans") return route.fulfill({ json: fontDownload });
           if (key === "/repeater-metrics/search" && route.request().method() === "POST") {
             const request = route.request().postDataJSON();
             return route.fulfill({ json: { ok: true, data: { archive_enabled: true,
@@ -306,6 +309,42 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 900 });
+        fontDownload = { status: "running", received: 217 * 1048576, percent: null };
+        await page.goto(origin + "/pallas/preferences", { waitUntil: "domcontentloaded" });
+        const font = page.locator(".prefs-font-status");
+        await font.getByText("Bot 下载中").waitFor();
+        await font.getByText("217 MiB").waitFor();
+        assert.equal(await font.getByRole("progressbar").count(), 0);
+        assert.ok(await font.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "font status overflows");
+        fontDownload = { status: "running", received: 100 * 1048576, percent: 46 };
+        await font.getByRole("progressbar", { name: "字体下载进度" }).waitFor();
+        assert.equal(await font.getByRole("progressbar").getAttribute("aria-valuenow"), "46");
+        assert.ok(await font.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "font progress overflows");
+        fontDownload = { status: "ready", received: 0, percent: 100 };
+        await font.getByText("Bot 已安装").waitFor();
+        console.log(`font download ${theme}/${surfaceStyle} ${width}px: bytes, progress and installed states fit`);
+        if (width < 768) await page.getByRole("button", { name: "打开菜单" }).click();
+        const tools = page.locator(width < 768 ? ".shell-mobile-nav__tools" : ".shell__sidebar-tools");
+        await tools.locator(".shell__sidebar-restart").first().waitFor();
+        const actions = await tools.locator(".shell__quick-nav-trigger, .shell__sidebar-restart, .shell__sidebar-exit").evaluateAll(nodes => nodes.map(node => {
+          const style = getComputedStyle(node);
+          return { radius: style.borderTopLeftRadius, weight: style.fontWeight,
+            iconInset: node.querySelector("svg").getBoundingClientRect().left - node.getBoundingClientRect().left };
+        }));
+        assert.ok(actions.length >= 3 && actions.slice(1).every(item => item.weight === "500" &&
+          item.radius === actions[0].radius && Math.abs(item.iconInset - actions[0].iconInset) <= 1), "sidebar actions alignment");
+        const nav = page.locator(width < 768 ? ".shell-mobile-nav__links" : "nav.shell__nav");
+        const normalLabel = nav.locator(width < 768 ? ".shell-mobile-nav__link:not(.is-router-active):not(.shell__nav-group-toggle) .shell__nav-label" :
+          ".shell__nav-link:not(.is-router-active) .shell__nav-label").first();
+        assert.equal(await normalLabel.evaluate(node => getComputedStyle(node).fontWeight), "400", "ordinary nav labels should not be bold");
+        const selected = nav.locator(width < 768 ? ".shell-mobile-nav__link.is-router-active .shell__nav-label" : ".shell__nav-link.is-router-active .shell__nav-label").first();
+        assert.equal(await selected.evaluate(node => getComputedStyle(node).fontWeight), "500", "selected nav labels should use medium weight");
+
+        if (width < 768) await page.keyboard.press("Escape");
+
+      }
       // Search landing reveals the exact field in the correct section; it never focuses an input.
       for (const width of theme === "light" ? [1440, 390] : [390]) {
         await page.setViewportSize({ width, height: 900 });
@@ -710,7 +749,24 @@ try {
         const pair = page.locator("#console-update-webui .update-page__release-summary");
         const triple = page.locator("#console-update-bot .update-page__release-summary--triple");
         await pair.getByText("dev-c1324ad").waitFor();
-        await page.getByText(/发布源：GitHub、ghproxy-net/).waitFor();
+        await page.getByTitle("发布源：GitHub、ghproxy-net").waitFor();
+        for (const id of ["console-update-webui", "console-update-bot"]) {
+          const card = page.locator("#" + id);
+          const title = card.locator(".panel__title");
+          const meta = card.locator(".update-page__panel-hd-meta");
+          await meta.waitFor();
+          const [titleBox, metaBox] = await Promise.all([title.boundingBox(), meta.boundingBox()]);
+          assert.ok(titleBox && metaBox && Math.abs(titleBox.x - metaBox.x) <= 1, id + " title metadata left aligned");
+          assert.equal(await meta.evaluate(el => getComputedStyle(el).paddingInlineStart), "0px");
+        }
+        const masthead = page.locator(".update-page .page-masthead");
+        await masthead.getByText("上次成功检查", { exact: false }).waitFor();
+        assert.ok(await masthead.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "update metadata fits viewport");
+        await page.getByRole("button", { name: "查看 版本操作 说明" }).waitFor();
+        assert.equal(await page.getByText("强制操作可能丢失本地改动", { exact: true }).count(), 0);
+        await page.getByRole("button", { name: "显示强制操作" }).click();
+        await page.getByText("强制操作可能丢失本地改动", { exact: true }).waitFor();
+        await page.getByRole("button", { name: "隐藏强制操作" }).click();
         const historyToggle = page.getByText("更新历史", { exact: true });
         await historyToggle.click();
         const jobs = page.getByRole("list", { name: "最近更新记录" });
@@ -749,6 +805,17 @@ try {
         assert.ok(selects.every(item => Math.abs(item.top - selects[0].top) <= 1 && item.height > 30 &&
           item.left >= box.x - 1 && item.right <= box.x + box.width + 1), `history controls at ${width}px: ${JSON.stringify(selects)}`);
         await history.getByRole("button", { name: "更新并重启" }).waitFor();
+        const dates = await history.locator(".bot-git-panel__timeline-row").evaluateAll(rows => rows.map(row => {
+          const ref = row.querySelector(".bot-git-panel__timeline-meta code").getBoundingClientRect();
+          const date = row.querySelector(".bot-git-panel__date").getBoundingClientRect();
+          const bounds = row.getBoundingClientRect();
+          return { gap: date.left - ref.right, sameLine: Math.abs(date.top + date.height / 2 - ref.top - ref.height / 2) <= 2,
+            contained: date.right <= bounds.right + 1 };
+        }));
+        assert.ok(dates.length >= 2 && dates.every(date => date.contained &&
+          (!date.sameLine || (date.gap >= 0 && date.gap <= 12))),
+          `history times stay next to ref at ${width}px: ${JSON.stringify(dates)}`);
+
         const toggle = page.getByRole("button", { name: "查看全部 3 条版本记录" });
         await toggle.click();
         await history.getByRole("button", { name: "回退到此" }).waitFor();
@@ -885,6 +952,15 @@ try {
           await heading.waitFor();
           const background = await heading.evaluate(el => getComputedStyle(el).backgroundColor);
           assert.equal(background, "rgba(0, 0, 0, 0)", "section heading has no background block");
+          const descriptions = await editor.locator(".config-section-heading > p:visible").all();
+          if (route.startsWith("repeater")) assert.ok(descriptions.length > 0, "repeater includes section descriptions");
+          for (const description of descriptions) {
+            const alignment = await description.evaluate(el => ({
+              padding: getComputedStyle(el).paddingInlineStart,
+              offset: el.getBoundingClientRect().left - el.parentElement.querySelector(".config-section-heading__label").getBoundingClientRect().left,
+            }));
+            assert.ok(alignment.padding === "0px" && Math.abs(alignment.offset) <= 1, "section description starts at heading edge");
+          }
         }
         console.log(theme + " " + route + ": configuration toolbar, flat chapter headers fit all tested widths");
       }

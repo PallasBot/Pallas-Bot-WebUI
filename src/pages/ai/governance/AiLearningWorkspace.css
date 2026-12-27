@@ -381,7 +381,7 @@
 
 .ai-profile-evidence__highlights > div + div { border-inline-start: 1px solid var(--pallas-border, var(--border)); }
 .ai-profile-evidence__highlights dt { color: var(--muted-foreground); font-size: 0.75rem; }
-.ai-profile-evidence__highlights dd { font-size: 1.125rem; font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.ai-profile-evidence__highlights dd { font-size: 1.125rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 
 .ai-profile-evidence__groups, .ai-profile-evidence__distributions { display: grid; gap: 0.6rem 1.2rem; }
 .ai-profile-evidence__groups > section, .ai-profile-evidence__distribution {

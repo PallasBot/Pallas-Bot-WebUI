@@ -57,6 +57,7 @@ import PluginVersionDialog from "@/components/PluginVersionDialog";
 import PluginStoreCardSkeleton from "@/components/PluginStoreCardSkeleton";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import { groupReleases } from "@/components/ChangelogTimeline";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import BtnIco from "@/components/BtnIco";
 import {
@@ -1325,27 +1326,16 @@ export default function PluginStorePage() {
     );
   }
 
-  const pageLead =
-    storeSection === "official" ? (
-      webuiInstallEnabled ? (
-        "安装官方扩展包"
-      ) : (
-        <>
-          官方扩展；可复制命令或放入 <span className="console-hub-chip">local/plugins/</span>
-        </>
-      )
-    ) : storeSection === "community" ? (
-      <>
-        <a href={COMMUNITY_INDEX_REPO_URL} target="_blank" rel="noopener noreferrer">
-          社区插件
-        </a>
-        与 Git 安装
-      </>
-    ) : (
-      <>
-        <code>local/plugins/</code> 本地插件
-      </>
-    );
+  const pageLead = storeSection === "official" && !webuiInstallEnabled
+    ? "当前不支持在线安装，可复制安装命令或将插件放入 local/plugins/"
+    : undefined;
+  const pageMeta = storeSection === "community" ? (
+    <ConsoleMetaRow><ConsoleMetaItem icon={GitBranch} label="来源">
+      <a className="underline" href={COMMUNITY_INDEX_REPO_URL} target="_blank" rel="noopener noreferrer">社区索引</a>
+    </ConsoleMetaItem></ConsoleMetaRow>
+  ) : storeSection === "local" ? (
+    <ConsoleMetaRow><ConsoleMetaItem icon={FolderOpen} label="本地插件目录"><code>local/plugins/</code></ConsoleMetaItem></ConsoleMetaRow>
+  ) : undefined;
 
   if (!pageReady) {
     return (
@@ -1395,7 +1385,7 @@ export default function PluginStorePage() {
 
   return (
     <div className="console-hub-page plugin-store-page plugin-store-page--hub page-viewport">
-      <PageMasthead title="插件商店" description={pageLead} actions={mastheadActions} responsiveActions />
+      <PageMasthead title="插件商店" description={pageLead} hideLeadOnNarrow={false} meta={pageMeta} actions={mastheadActions} responsiveActions />
 
       <ChromeTools className="plugin-store-page__filters">
         {/* 窄屏搜索单独一行，类型和筛选并排。 */}

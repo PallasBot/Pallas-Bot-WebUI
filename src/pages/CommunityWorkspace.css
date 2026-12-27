@@ -58,7 +58,7 @@
 }
 
 .community-workspace__local-states dd { margin-top: 0.12rem; font-size: 0.875rem; overflow-wrap: anywhere; }
-.community-workspace__pool-counts dd { font-size: 1.4rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+.community-workspace__pool-counts dd { font-size: 1.4rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 .community-workspace__deployment-name {
   display: grid;

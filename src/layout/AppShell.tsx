@@ -2,7 +2,7 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExtern
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain, ChevronDown, LayoutGrid, PanelLeftClose, PanelLeftOpen, Search, Settings2, X } from "lucide-react";
+import { Brain, ChevronDown, LayoutGrid, LogOut, PanelLeftClose, PanelLeftOpen, RotateCcw, RotateCw, Search, Settings2, X } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
 import { fetchHealth } from "@/api/health";
 import {
@@ -840,19 +840,7 @@ function AppShellContent() {
                   disabled={restartActionBusy}
                   onClick={() => void triggerShellRestart(true)}
                 >
-                  <svg
-                    className="shell__ico"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden
-                  >
-                    <path d="M21 12a9 9 0 1 1-3.2-6.9" />
-                    <polyline points="21 3 21 9 15 9" />
-                  </svg>
+                  <RotateCw className="shell__ico" aria-hidden />
                   <span className="shell__sidebar-restart-label">重启 Worker</span>
                 </button>
               ) : null}
@@ -864,29 +852,13 @@ function AppShellContent() {
                 disabled={restartActionBusy}
                 onClick={() => void triggerShellRestart(false)}
               >
-                <svg
-                  className="shell__ico"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden
-                >
-                  <path d="M3 12a9 9 0 1 0 9-9" />
-                  <polyline points="3 3 3 9 9 9" />
-                </svg>
+                <RotateCcw className="shell__ico" aria-hidden />
                 <span className="shell__sidebar-restart-label">{fullRestartLabel}</span>
               </button>
             </div>
           ) : null}
           <button type="button" className="shell__sidebar-exit" title="退出控制台" aria-label="退出控制台" onClick={logout}>
-            <svg className="shell__ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
-              <polyline points="16 17 21 12 16 7" />
-              <line x1="21" y1="12" x2="9" y2="12" />
-            </svg>
+            <LogOut className="shell__ico" aria-hidden />
             <span className="shell__sidebar-exit-label">退出</span>
           </button>
         </div>
@@ -1020,6 +992,7 @@ function AppShellContent() {
                       disabled={restartActionBusy}
                       onClick={() => void triggerShellRestart(true)}
                     >
+                      <RotateCw className="shell__ico" aria-hidden />
                       重启 Worker
                     </button>
                   ) : null}
@@ -1029,11 +1002,13 @@ function AppShellContent() {
                     disabled={restartActionBusy}
                     onClick={() => void triggerShellRestart(false)}
                   >
+                    <RotateCcw className="shell__ico" aria-hidden />
                     {fullRestartLabel}
                   </button>
                 </>
               ) : null}
               <button type="button" className="shell__sidebar-exit shell__sidebar-exit--mobile" onClick={logout}>
+                <LogOut className="shell__ico" aria-hidden />
                 退出控制台
               </button>
             </div>
