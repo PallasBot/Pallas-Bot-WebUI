@@ -198,6 +198,8 @@ const fixtures = {
     { kind: "commit", ref: "e1144a9876543210", short_ref: "e1144a9", relation: "current", is_head: true, date: "2026-12-26 18:00:00", message: "refactor(llm): 回复决策由任务模型配置启用" },
     { kind: "commit", ref: "234567890abcdeff", short_ref: "2345678", relation: "ancestor", date: "2026-12-25 16:00:00", message: "fix: 回退测试" },
   ] },
+  "/update/jobs/history": [{ job_id: "prior", kind: "bot", phase: "done", activation: "mismatch",
+    previous_version: "v4.7.1", created_at: now, result: { target_commit: "a".repeat(40), recovery_ref: `refs/pallas/updates/${"b".repeat(32)}` } }],
   "/update/check-all": {
     checked_at: now,
     webui: { current_tag: "dev-c1324ad", latest_tag: "v1.1.2", has_update: false, sources: ["github", "ghproxy-net"], elapsed_ms: 1234 },
@@ -642,13 +644,19 @@ try {
       console.log(theme + ": observation, tasks and logs navigation");
       // Version cards must retain equal columns and centered labels/values,
       // including the truncated version button on a narrow screen.
-      for (const width of [320, 390, 1440]) {
-        await page.setViewportSize({ width, height: 844 });
+      for (const width of [320, 390, 768, 1024, 1280, 1440]) {
+        await page.setViewportSize({ width, height: width === 768 ? 390 : width === 1280 ? 720 : 844 });
         await page.goto(origin + "/pallas/update", { waitUntil: "domcontentloaded" });
         const pair = page.locator("#console-update-webui .update-page__release-summary");
         const triple = page.locator("#console-update-bot .update-page__release-summary--triple");
         await pair.getByText("dev-c1324ad").waitFor();
         await page.getByText(/发布源：GitHub、ghproxy-net/).waitFor();
+        const historyToggle = page.getByText("更新历史", { exact: true });
+        await historyToggle.click();
+        const jobs = page.getByRole("list", { name: "最近更新记录" });
+        await jobs.getByText("Bot · 版本不符").waitFor();
+        assert.ok(await jobs.evaluate(el => el.scrollWidth <= el.clientWidth + 1), `update history overflow at ${width}px`);
+        await historyToggle.click();
         const version = triple.getByRole("button", { name: "查看完整Bot 启动版本" });
         await version.waitFor();
         for (const [card, count] of [[pair, 2], [triple, 3]]) {

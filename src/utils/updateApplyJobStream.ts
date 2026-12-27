@@ -1,6 +1,7 @@
 /** 监听 Bot / WebUI 更新任务，SSE 断开时读取原任务快照。 */
 
 import { fetchUpdateApplyJob } from "@/api/consoleApi";
+import { fetchHealth } from "@/api/health";
 
 import { clearActiveJob, setActiveJob } from "@/utils/activeJobSession";
 import {
@@ -20,11 +21,16 @@ export type UpdateApplyProgressEvent = {
     version?: string;
     message?: string;
     restart_scheduled?: boolean;
+    previous_boot_id?: string;
+    target_commit?: string;
+    restart_at?: number;
+    activation?: string;
+    recovery_ref?: string;
     tick?: {
       result?: string;
       reason?: string;
       error?: string;
-      targets?: Record<string, { result?: string; error?: string; reason?: string }>;
+      targets?: Record<string, { result?: string; error?: string; reason?: string; tag?: string }>;
     };
     last_error?: string | null;
   } | null;
@@ -48,7 +54,7 @@ export function waitForUpdateApplyJob(
     let settled = false;
     let stream: EventSource | null = null;
     let pollTimer: ReturnType<typeof setTimeout> | undefined;
-    let snapshotFailures = 0;
+    let offlineSince = 0;
     let lastPercent = 0;
     const closeStream = () => {
       if (!stream) return;
@@ -70,19 +76,64 @@ export function waitForUpdateApplyJob(
       if (error) reject(error);
       else resolve(payload!);
     };
-    const complete = (payload: UpdateApplyCompletePayload) => {
+    const endTask = (payload: UpdateApplyCompletePayload, failure = "") => {
+      if (settled) return;
       clearActiveJob("update-apply", id);
-      if (payload.phase === "failed") {
-        finish(new InstallJobFailedError(payload.error || payload.message || "更新失败", payload.result));
+      if (failure || payload.phase === "failed") {
+        finish(new InstallJobFailedError(failure || payload.error || payload.message || "更新失败", payload.result));
       } else {
         finish(undefined, payload);
       }
+    };
+    const complete = (payload: UpdateApplyCompletePayload) => {
+      closeStream();
+      const result = payload.result;
+      if (!result?.restart_scheduled) {
+        endTask(payload);
+        return;
+      }
+      if (!result.previous_boot_id) {
+        endTask(payload, "已安排重启，当前后端未提供启动标识，请手动确认版本");
+        return;
+      }
+      if (result.activation === "online") {
+        result.message = `Bot 已确认上线${result.tag ? ` · ${result.tag}` : ""}`;
+        endTask(payload);
+        return;
+      }
+      const deadline = (result.restart_at ? Math.min(result.restart_at * 1000, Date.now()) : Date.now()) + 180_000;
+      const probe = async () => {
+        if (settled) return;
+        if (result.activation === "failed") return endTask(payload, "重启进程已退出，请检查启动日志");
+        if (result.activation === "mismatch") return endTask(payload, "重启后版本不符，请检查更新记录");
+        if (result.activation === "timeout" || Date.now() >= deadline) {
+          return endTask(payload, "重启超时，未确认新版上线，请检查进程日志");
+        }
+        onProgress?.({ percent: 99, phase: "restarting", message: "已安装，等待新进程上线并核对版本…" });
+        const health = await fetchHealth({ probe: true }).catch(() => null);
+        if (settled) return;
+        if (health?.restart_failed && health.boot_id === result.previous_boot_id) {
+          return endTask(payload, "重启失败，请检查进程日志");
+        }
+        if (health?.ok && !health.restarting && health.boot_id && health.boot_id !== result.previous_boot_id) {
+          const actual = result.target_commit ? health.pallas_commit : health.pallas_bot;
+          const target = result.target_commit || result.tag;
+          if (target && actual !== target) {
+            return endTask(payload, `重启后版本不符，目标 ${target}，实际 ${actual || "未知"}`);
+          }
+          result.activation = "online";
+          result.message = `Bot 已上线，已确认运行版本 ${health.pallas_bot}`;
+          return endTask(payload);
+        }
+        pollTimer = setTimeout(() => void probe(), 1500);
+      };
+      void probe();
     };
     const pollSnapshot = async () => {
       try {
         const snapshot = await fetchSnapshot(id, signal);
         if (settled) return;
-        snapshotFailures = 0;
+        offlineSince = 0;
         if (snapshot.phase === "done" || snapshot.phase === "failed") {
           complete({ ...snapshot, type: "complete" });
           return;
@@ -90,8 +141,8 @@ export function waitForUpdateApplyJob(
         report(snapshot);
       } catch {
         if (settled) return;
-        snapshotFailures += 1;
-        if (snapshotFailures >= 5) {
+        offlineSince ||= Date.now();
+        if (Date.now() - offlineSince >= 180_000) {
           finish(new InstallJobStreamInterruptedError("更新进度连接中断"));
           return;
         }

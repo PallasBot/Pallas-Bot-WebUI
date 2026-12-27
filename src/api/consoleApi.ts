@@ -4236,6 +4236,11 @@ export async function fetchAiInstallJobActive(): Promise<{
   return res?.data ?? null;
 }
 
+export async function fetchUpdateHistory(): Promise<UpdateApplyJobSnapshot[]> {
+  const rows = await consoleOpenapiGet("/update/jobs/history");
+  return Array.isArray(rows) ? rows : [];
+}
+
 export async function fetchUpdateApplyJobActive(): Promise<{
   job_id: string;
   kind?: string;
@@ -4243,17 +4248,7 @@ export async function fetchUpdateApplyJobActive(): Promise<{
   message?: string;
   progress_percent?: number;
 } | null> {
-  const res = (await consoleOpenapiGet("/update/jobs/active")) as {
-    ok?: boolean;
-    data?: {
-      job_id: string;
-      kind?: string;
-      phase?: string;
-      message?: string;
-      progress_percent?: number;
-    } | null;
-  };
-  return res?.data ?? null;
+  return (await consoleOpenapiGet("/update/jobs/active")) as UpdateApplyJobSnapshot | null;
 }
 
 export async function fetchPluginStoreJobActive(): Promise<{

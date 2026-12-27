@@ -12,6 +12,7 @@ import {
   fetchUpdateCheck,
   fetchBotUpdateCheck,
   fetchUpdateApplyJobActive,
+  fetchUpdateHistory,
   fetchWebuiAutoUpdateStatus,
   fetchInstances,
   openUpdateApplyJobEventSource,
@@ -204,6 +205,9 @@ function UpdateReleaseNotesTrigger({
 type UpdateActionResult = { tone: "ok" | "warn" | "err"; text: string; occurredAt?: number };
 
 function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateActionResult; reload: boolean } {
+  if (done.result?.activation === "not_scheduled") {
+    return { result: { tone: "warn", text: "更新已应用，未安排自动重启；请检查结果后手动重启" }, reload: false };
+  }
   const tick = done.result?.tick;
   const state = tick?.result;
   const targets = Object.entries(tick?.targets ?? {});
@@ -221,7 +225,7 @@ function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateA
           ? `部分更新成功${names ? `：${names}` : ""}；请查看各项目的更新结果`
           : (names ? `已更新：${names}` : done.message || "已自动更新"),
       },
-      reload: updated.some(([kind]) => ["webui", "bot", "plugins"].includes(kind)),
+      reload: done.result?.activation === "online" || updated.some(([kind]) => kind === "webui"),
     };
   }
   if (state === "up_to_date") return { result: { tone: "ok", text: done.message || "本轮没有可应用的更新" }, reload: false };
@@ -230,6 +234,50 @@ function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateA
     result: { tone: "err", text: tick?.error || done.result?.last_error || done.message || "自动更新失败，请重试", occurredAt: Date.now() },
     reload: false,
   };
+}
+
+const activationLabels: Record<string, string> = {
+  waiting: "等待上线", online: "已确认上线", not_scheduled: "未安排重启", manual: "待手动重启",
+  failed: "重启失败", timeout: "重启超时", mismatch: "版本不符",
+};
+
+function UpdateHistory() {
+  const [expanded, setExpanded] = useState(false);
+  const history = useQuery({
+    queryKey: ["update-job-history"], queryFn: fetchUpdateHistory, enabled: expanded,
+    retry: false, refetchInterval: expanded ? 15_000 : false,
+  });
+  return (
+    <Card className={UPDATE_PANEL}>
+      <CardContent className={UPDATE_PANEL_BD}>
+        <details onToggle={event => setExpanded(event.currentTarget.open)}>
+          <summary className="cursor-pointer py-2 font-medium">更新历史</summary>
+          {history.isLoading ? <p role="status">正在读取更新记录…</p> : null}
+          {history.isError ? <p role="alert">无法读取历史，请确认 Bot 版本支持更新记录，稍后重新展开</p> : null}
+          {history.data?.length === 0 ? <p className="muted">暂无更新记录</p> : null}
+          <ol className="divide-y divide-[var(--surface-divider)] text-sm [overflow-wrap:anywhere]" aria-label="最近更新记录">
+            {history.data?.map(row => {
+              const status = { queued: "排队中", running: "执行中", failed: "失败", done: "已完成" }[row.phase];
+              const activation = activationLabels[row.activation || ""];
+              const version = row.target || row.result?.target_commit;
+              return (
+                <li className="grid min-w-0 gap-1 py-3" key={row.job_id}>
+                  <div className="flex flex-wrap justify-between gap-1">
+                    <strong>{{ bot: "Bot", webui: "WebUI", auto: "批量更新" }[row.kind]} · {row.phase === "failed" ? status : activation || status}</strong>
+                    <span className="muted">{formatCheckedAt(row.created_at)}</span>
+                  </div>
+                  {version ? <div>{row.previous_version ? `${row.previous_version} → ` : ""}{version}</div> : null}
+                  {row.error || !activation ? <div>{row.error || row.message}</div> : null}
+                  {row.result?.target_commit && row.result.target_commit !== version ? <div>目标提交：<code>{row.result.target_commit}</code></div> : null}
+                  {row.result?.recovery_ref ? <div>Git 恢复点：<code>{row.result.recovery_ref}</code></div> : null}
+                </li>
+              );
+            })}
+          </ol>
+        </details>
+      </CardContent>
+    </Card>
+  );
 }
 
 function UpdateActionFeedback({ result, topic }: { result: UpdateActionResult | null; topic: LogDiagnosticTopic }) {
@@ -405,6 +453,9 @@ export default function UpdatePage() {
   const [webuiVersionOpen, setWebuiVersionOpen] = useState(false);
   const [applyKind, setApplyKind] = useState<ApplyKind | null>(null);
   const [applyPercent, setApplyPercent] = useState(0);
+  useEffect(() => {
+    if (!applyKind) void qc.invalidateQueries({ queryKey: ["update-job-history"] });
+  }, [applyKind, qc]);
   const [applyHint, setApplyHint] = useState("");
   const busy = applyKind != null;
   const [msg, setMsg] = useState("");
@@ -680,6 +731,7 @@ export default function UpdatePage() {
         if (cancelled || watcher.signal.aborted) return;
         const resultMsg = done.result?.message || done.message || "更新完成";
         if (kind === "web") {
+          if (done.result?.tag) queueChangelogAfterUpdate("web", done.result.tag);
           setWebActionResult({ tone: "ok", text: `${resultMsg} · 正在刷新页面以载入新版本…` });
           schedulePageReload(800);
           return;
@@ -688,12 +740,12 @@ export default function UpdatePage() {
           const { result, reload } = autoUpdateFeedback(done);
           setAutoActionResult(result);
           if (reload) {
+            queueAutoChangelog(done);
             schedulePageReload(1500);
             return;
           }
         } else {
-          // Bot update results can include a required restart; keep the operation result in place.
-          setMsg(resultMsg);
+          showBotResult(done);
         }
         setApplyKind(null);
         setApplyPercent(0);
@@ -704,7 +756,7 @@ export default function UpdatePage() {
           setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
           return;
         }
-        const detail = (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试";
+        const detail = e instanceof Error ? e.message : (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试";
         if (kind === "web") setWebActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else {
@@ -815,6 +867,24 @@ export default function UpdatePage() {
     writePendingChangelog({ kind, tag });
   }
 
+  function queueAutoChangelog(done: UpdateApplyCompletePayload) {
+    const targets = done.result?.tick?.targets;
+    if (done.result?.activation === "online" && targets?.bot?.tag) queueChangelogAfterUpdate("bot", targets.bot.tag);
+    else if (targets?.webui?.tag) queueChangelogAfterUpdate("web", targets.webui.tag);
+  }
+
+  function showBotResult(done: UpdateApplyCompletePayload) {
+    const result = done.result;
+    if (result?.activation === "not_scheduled") {
+      setErr("文件已更新，但未能安排重启；请检查进程日志后手动重启");
+      return;
+    }
+    setMsg(result?.message || done.message || "文件已更新，请手动重启 Bot");
+    if (result?.activation === "online" && result.tag && readPrefs().showUpdateChangelog) {
+      void openChangelogDialog("bot", result.tag);
+    }
+  }
+
   async function saveAutoUpdate(patch: Partial<typeof autoDraft>) {
     if (!autoReady || autoBusy || busy) return;
     const next = { ...autoDraft, ...patch };
@@ -897,6 +967,7 @@ export default function UpdatePage() {
       const { result, reload } = autoUpdateFeedback(done);
       setAutoActionResult(result);
       if (reload) {
+        queueAutoChangelog(done);
         schedulePageReload(1500);
         return;
       }
@@ -909,7 +980,7 @@ export default function UpdatePage() {
         setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
         return;
       }
-      const detail = e == null ? "" : axiosErrorDetail(e);
+      const detail = e instanceof Error ? e.message : e == null ? "" : axiosErrorDetail(e);
       setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试", occurredAt: Date.now() });
       setApplyKind(null);
       setApplyPercent(0);
@@ -1025,19 +1096,17 @@ export default function UpdatePage() {
       }, { kind: "bot" }, watcher.signal);
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyPercent(100);
-      setMsg(done.result?.message || done.message || (opts.restart ? "已触发更新与重启" : "已触发"));
-      const tagHint = String(done.result?.tag || opts.ref || bot?.latest_tag || "").trim();
-      if (tagHint && readPrefs().showUpdateChangelog) {
-        if (opts.restart) writePendingChangelog({ kind: "bot", tag: tagHint });
-        else void openChangelogDialog("bot", tagHint);
+      if (opts.restart && !done.result?.restart_scheduled) {
+        setErr("文件已更新，未确认重启安排；请检查进程状态后手动重启");
+      } else {
+        showBotResult(done);
       }
-      if (!opts.restart) {
-        await Promise.all([
-          qc.invalidateQueries({ queryKey: ["update-check-all"] }),
-          qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
-          qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-        ]);
-      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["update-check-all"] }),
+        qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
+        qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
+        qc.invalidateQueries({ queryKey: ["health"] }),
+      ]);
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyKind(null);
       setApplyPercent(0);
@@ -1778,6 +1847,7 @@ export default function UpdatePage() {
         </Card>
         ) : null}
 
+      <UpdateHistory />
       </div>
 
       </div>

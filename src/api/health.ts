@@ -4,6 +4,8 @@ export interface HealthResponse {
   ok: boolean;
   nonebot2: string;
   pallas_bot: string;
+  pallas_commit?: string;
+  restart_failed?: boolean;
   boot_id?: string;
   restarting?: boolean;
   restart_workers_only?: boolean;

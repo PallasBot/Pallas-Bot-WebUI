@@ -3,6 +3,8 @@ import { afterEach, expect, it, vi } from "vitest";
 import { clearActiveJob, getActiveJob } from "@/utils/activeJobSession";
 import { InstallJobFailedError, InstallJobStreamCancelledError, waitForInstallJob } from "@/utils/installJobStream";
 import { waitForUpdateApplyJob } from "@/utils/updateApplyJobStream";
+import { fetchHealth } from "@/api/health";
+vi.mock("@/api/health", () => ({ fetchHealth: vi.fn() }));
 import { waitForPluginStoreJob } from "@/utils/pluginStoreJobStream";
 
 class StubEventSource {
@@ -94,6 +96,49 @@ it("recovers the same update task after SSE disconnect and observes successful c
   expect(snapshot.mock.calls.map(([id]) => id)).toEqual(["update-1", "update-1"]);
   expect(progress).toHaveBeenCalledWith({ percent: 60, message: "下载中", phase: "running" });
   expect(getActiveJob("update-apply")).toBeNull();
+});
+
+it("keeps the task across disconnection and requires a new ready boot at the selected commit", async () => {
+  vi.useFakeTimers();
+  const stream = new StubEventSource();
+  const health = { ok: true, nonebot2: "", console: {}, pallas_bot: "v5", boot_id: "new", pallas_commit: "abc" };
+  vi.mocked(fetchHealth).mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ ...health, boot_id: "old" })
+    .mockResolvedValueOnce({ ...health, ok: false })
+    .mockResolvedValueOnce(health);
+  const result = waitForUpdateApplyJob("restart", () => stream as unknown as EventSource);
+  stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
+    previous_boot_id: "old", restart_scheduled: true, target_commit: "abc", tag: "v5",
+  } }));
+  await vi.advanceTimersByTimeAsync(10);
+  expect(getActiveJob("update-apply")?.jobId).toBe("restart");
+  await vi.advanceTimersByTimeAsync(6000);
+  expect((await result).result).toMatchObject({ activation: "online" });
+  expect(fetchHealth).toHaveBeenCalledTimes(4);
+  expect(getActiveJob("update-apply")).toBeNull();
+});
+
+it("reports the wrong running version instead of announcing success", async () => {
+  const stream = new StubEventSource();
+  vi.mocked(fetchHealth).mockResolvedValueOnce({ ok: true, nonebot2: "", console: {}, boot_id: "new", pallas_bot: "v4" });
+  const result = waitForUpdateApplyJob("wrong", () => stream as unknown as EventSource);
+  stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
+    previous_boot_id: "old", restart_scheduled: true, tag: "v5",
+  } }));
+  await expect(result).rejects.toThrow(/版本不符/);
+});
+
+it("expires the original restart deadline without accepting the old process", async () => {
+  vi.useFakeTimers();
+  const stream = new StubEventSource();
+  vi.mocked(fetchHealth).mockResolvedValue({ ok: true, nonebot2: "", console: {}, boot_id: "old", pallas_bot: "v5" });
+  const result = waitForUpdateApplyJob("timeout", () => stream as unknown as EventSource);
+  const failure = expect(result).rejects.toThrow(/重启超时/);
+  stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
+    previous_boot_id: "old", restart_scheduled: true, tag: "v5", restart_at: Date.now() / 1000 - 179,
+  } }));
+  await vi.advanceTimersByTimeAsync(2000);
+  await failure;
 });
 
 it("reports a true update failure recovered from a snapshot, not a connectivity error", async () => {

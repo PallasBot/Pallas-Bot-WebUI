@@ -2470,6 +2470,12 @@ export interface UpdateApplyJobStartData {
 }
 
 export interface UpdateApplyJobSnapshot {
+  created_at?: number;
+  updated_at?: number;
+  previous_version?: string;
+  previous_boot_id?: string;
+  target?: string;
+  activation?: string;
   job_id: string;
   kind: "webui" | "bot" | "auto";
   phase: "queued" | "running" | "done" | "failed";
@@ -2480,6 +2486,11 @@ export interface UpdateApplyJobSnapshot {
     version?: string;
     message?: string;
     restart_scheduled?: boolean;
+    restart_at?: number;
+    previous_boot_id?: string;
+    activation?: string;
+    target_commit?: string;
+    recovery_ref?: string;
     tick?: {
       result?: string;
       reason?: string;
