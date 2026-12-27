@@ -266,6 +266,7 @@ try {
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
       let fontDownload = { status: "running", received: 217 * 1048576, percent: null };
+      let fontInstallRequests = 0;
       let galleryRequests = 0;
       let probeResponse = { ok: false, elapsed_ms: 331, error: "GitHub 返回 HTTP 403" };
       let dbMode = "sqlite";
@@ -280,7 +281,14 @@ try {
           if (key === "/community-gallery" || key.startsWith("/community-gallery/")) galleryRequests += 1;
           // Keep theme preferences local to this test; never send writes.
           if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
-          if (key === "/preferences/misans") return route.fulfill({ json: fontDownload });
+          if (key === "/preferences/misans") {
+            if (route.request().method() === "POST") {
+              assert.deepEqual(route.request().postDataJSON(), { accepted: true });
+              fontInstallRequests++;
+              fontDownload = { status: "running", received: 0, percent: null };
+            }
+            return route.fulfill({ json: fontDownload });
+          }
           if (key === "/repeater-metrics/search" && route.request().method() === "POST") {
             const request = route.request().postDataJSON();
             return route.fulfill({ json: { ok: true, data: { archive_enabled: true,
@@ -806,6 +814,42 @@ try {
       await nav.locator('[aria-current="location"]').filter({ hasText: "更多" }).waitFor();
       assert.equal(await nav.getByRole("button", { name: "更多" }).getAttribute("aria-current"), "location");
       console.log(theme + ": observation, tasks and logs navigation");
+      // The optional first update-page font offer never starts a download without consent.
+      fontDownload = { status: "idle", received: 0, percent: null, download_bytes_estimate: 15_000_000 };
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(origin + "/pallas/update", { waitUntil: "domcontentloaded" });
+      const offer = page.getByRole("dialog", { name: "安装 MiSans 字体" });
+      await offer.waitFor();
+      await offer.getByText("约 15 MB").waitFor();
+      assert.ok(await offer.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "font consent overflows mobile");
+      assert.equal(fontInstallRequests, 0);
+      if (process.env.UI_TEST_SCREENSHOT_DIR && theme === "light") {
+        await page.screenshot({ path: path.join(process.env.UI_TEST_SCREENSHOT_DIR, "misans-update-mobile.png") });
+      }
+      await offer.getByRole("button", { name: "暂不下载" }).click();
+      await offer.waitFor({ state: "hidden" });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.getByRole("heading", { name: "更新", exact: true }).waitFor();
+      assert.equal(await offer.count(), 0);
+      assert.equal(fontInstallRequests, 0);
+      await page.evaluate(() => {
+        const key = "pallas.navigation-notice.revisions";
+        const revisions = JSON.parse(localStorage.getItem(key) || "{}");
+        delete revisions["update/misans"];
+        localStorage.setItem(key, JSON.stringify(revisions));
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await offer.waitFor();
+      if (process.env.UI_TEST_SCREENSHOT_DIR && theme === "light") {
+        await page.screenshot({ path: path.join(process.env.UI_TEST_SCREENSHOT_DIR, "misans-update-desktop.png") });
+      }
+      await offer.getByRole("button", { name: "同意并后台下载" }).click();
+      await offer.waitFor({ state: "hidden" });
+      await page.locator(".console-toast__msg").getByText("字体将在后台下载，可继续更新控制台").waitFor();
+      assert.equal(fontInstallRequests, 1);
+      fontDownload = { status: "ready", received: 0, percent: 100 };
+      console.log(theme + ": optional font consent, skip and independent background download");
       // Version cards must retain equal columns and centered labels/values,
       // including the truncated version button on a narrow screen.
       for (const width of [320, 390, 768, 1024, 1280, 1440]) {

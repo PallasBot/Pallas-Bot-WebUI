@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
-import { fetchMiSansStatus, installMiSans } from "@/api/uiPreferences";
+import { fetchMiSansStatus, installMiSans, miSansDownloadSize } from "@/api/uiPreferences";
 import { ConsoleMetaRow } from "@/components/ConsoleMeta";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -84,7 +84,7 @@ function MiSansInstall({ enabled }: { enabled: boolean }) {
   }
   if (confirming) return (
     <div className="flex min-w-0 flex-wrap items-center gap-2">
-      <p className="prefs-appearance__hint w-full">Bot 将从小米官网下载约 228 MB，保留约 20 MB 供所有设备使用；下载前请阅读
+      <p className="prefs-appearance__hint w-full">Bot 将从小米官网下载{miSansDownloadSize(job.download_bytes_estimate)}，保留约 20 MB 供所有设备使用；下载前请阅读
         <a className="underline" href="https://hyperos.mi.com/font/zh/download/" target="_blank" rel="noopener noreferrer">《MiSans 字体许可协议》</a>
       </p>
       <Button type="button" size="sm" disabled={!enabled || submitting} onClick={start}>{submitting ? "提交中" : "同意并下载"}</Button>

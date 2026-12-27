@@ -6,6 +6,11 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import UpdatePage from "@/pages/UpdatePage";
 
+vi.mock("@/api/uiPreferences", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/uiPreferences")>()),
+  fetchMiSansStatus: vi.fn(async () => ({ status: "ready" })),
+}));
+
 const api = vi.hoisted(() => ({
   official: vi.fn(),
   community: vi.fn(),

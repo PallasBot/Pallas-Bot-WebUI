@@ -30,6 +30,7 @@ import type { HealthResponse } from "@/api/health";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import PluginVersionPanel from "@/components/PluginVersionPanel";
 import WebuiVersionDialog from "@/components/WebuiVersionDialog";
+import MiSansUpdateOffer from "@/components/MiSansUpdateOffer";
 import DiagnosticLogLink from "@/components/DiagnosticLogLink";
 import type { LogDiagnosticTopic } from "@/utils/logDiagnostics";
 import { releaseNotesToSafeHtml } from "@/utils/releaseNotesHtml";
@@ -1928,6 +1929,7 @@ export default function UpdatePage() {
 
       <GitMirrorDialog open={gitMirrorOpen} onClose={() => setGitMirrorOpen(false)} />
       {confirmDialog}
+      <MiSansUpdateOffer enabled={pageTab === "system" && !busy && !webuiVersionOpen && !changelog && !gitMirrorOpen && !confirmDialog && !dockerOverlayOpen} />
     </div>
   );
 }

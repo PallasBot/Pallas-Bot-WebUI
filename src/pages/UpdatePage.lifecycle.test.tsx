@@ -7,6 +7,11 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getActiveJob, setActiveJob } from "@/utils/activeJobSession";
 import UpdatePage from "@/pages/UpdatePage";
+
+vi.mock("@/api/uiPreferences", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/api/uiPreferences")>()),
+  fetchMiSansStatus: vi.fn(async () => ({ status: "ready" })),
+}));
 import ChangelogTimeline from "@/components/ChangelogTimeline";
 
 it("groups date headings from plugin history and keeps linked version headings navigable", () => {

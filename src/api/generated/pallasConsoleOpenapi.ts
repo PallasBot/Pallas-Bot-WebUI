@@ -6724,6 +6724,11 @@ export interface components {
              * @default 0
              */
             received: number;
+            /**
+             * Download Bytes Estimate
+             * @default 15000000
+             */
+            download_bytes_estimate: number;
         };
         /** GitMirrorApplyPluginBody */
         GitMirrorApplyPluginBody: {

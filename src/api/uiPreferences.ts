@@ -52,6 +52,11 @@ function unpack(data: Envelope): UiPreferences {
 
 type FontInstallState = components["schemas"]["FontInstallState"];
 
+/** Older Bot versions install the original full archive. */
+export function miSansDownloadSize(bytes?: number | null) {
+  return `约 ${typeof bytes === "number" && Number.isFinite(bytes) && bytes > 0 ? Math.round(bytes / 1_000_000) : 228} MB`;
+}
+
 export async function fetchMiSansStatus({ signal }: { signal: AbortSignal }) {
   return (await http.get<FontInstallState>("/preferences/misans", { signal })).data;
 }
