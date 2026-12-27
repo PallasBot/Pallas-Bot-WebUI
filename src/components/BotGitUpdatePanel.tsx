@@ -75,6 +75,7 @@ type Props = {
   disabled?: boolean;
   expectedDeploymentMode?: string;
   applyBusy?: boolean;
+  showApplyProgress?: boolean;
   applyPercent?: number;
   applyHint?: string;
   onApply: (opts: {
@@ -97,6 +98,7 @@ export default function BotGitUpdatePanel({
   expectedDeploymentMode,
   onBranchSnapshot,
   applyBusy = false,
+  showApplyProgress = true,
   applyPercent = 0,
   applyHint = "",
   onApply,
@@ -365,7 +367,7 @@ export default function BotGitUpdatePanel({
       </div>
 
 
-      {applyBusy ? (
+      {applyBusy && showApplyProgress ? (
         <div className="bot-git-panel__progress muted text-sm" role="status">
           {applyHint || "正在更新 Bot…"}
           {applyPercent > 0 ? ` · ${Math.round(applyPercent)}%` : ""}

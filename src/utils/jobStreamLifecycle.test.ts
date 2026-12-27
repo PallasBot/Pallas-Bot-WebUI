@@ -106,7 +106,8 @@ it("keeps the task across disconnection and requires a new ready boot at the sel
     .mockResolvedValueOnce({ ...health, boot_id: "old" })
     .mockResolvedValueOnce({ ...health, ok: false })
     .mockResolvedValueOnce(health);
-  const result = waitForUpdateApplyJob("restart", () => stream as unknown as EventSource);
+  const progress = vi.fn();
+  const result = waitForUpdateApplyJob("restart", () => stream as unknown as EventSource, progress);
   stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
     previous_boot_id: "old", restart_scheduled: true, target_commit: "abc", tag: "v5",
   } }));
@@ -115,6 +116,8 @@ it("keeps the task across disconnection and requires a new ready boot at the sel
   await vi.advanceTimersByTimeAsync(6000);
   expect((await result).result).toMatchObject({ activation: "online" });
   expect(fetchHealth).toHaveBeenCalledTimes(4);
+  expect(progress).toHaveBeenCalledWith(expect.objectContaining({ phase: "restarting", percent: 0 }));
+  expect(progress).toHaveBeenCalledWith(expect.objectContaining({ phase: "verifying", percent: 0 }));
   expect(getActiveJob("update-apply")).toBeNull();
 });
 
@@ -125,7 +128,7 @@ it("reports the wrong running version instead of announcing success", async () =
   stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
     previous_boot_id: "old", restart_scheduled: true, tag: "v5",
   } }));
-  await expect(result).rejects.toThrow(/版本不符/);
+  await expect(result).rejects.toMatchObject({ message: expect.stringMatching(/版本不符/), result: { activation: "mismatch" } });
 });
 
 it("expires the original restart deadline without accepting the old process", async () => {
@@ -133,7 +136,7 @@ it("expires the original restart deadline without accepting the old process", as
   const stream = new StubEventSource();
   vi.mocked(fetchHealth).mockResolvedValue({ ok: true, nonebot2: "", console: {}, boot_id: "old", pallas_bot: "v5" });
   const result = waitForUpdateApplyJob("timeout", () => stream as unknown as EventSource);
-  const failure = expect(result).rejects.toThrow(/重启超时/);
+  const failure = expect(result).rejects.toMatchObject({ message: expect.stringMatching(/重启超时/), result: { activation: "timeout" } });
   stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
     previous_boot_id: "old", restart_scheduled: true, tag: "v5", restart_at: Date.now() / 1000 - 179,
   } }));

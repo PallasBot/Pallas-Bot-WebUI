@@ -1,24 +1,45 @@
-.bot-restart-dialog__bd {
+.operation-progress-dialog__body {
   min-height: 0;
   overflow: auto;
   overflow-wrap: anywhere;
 }
-
-.bot-restart-dialog__progress {
+.operation-progress-dialog__track {
   height: 6px;
   border-radius: 999px;
-  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
   overflow: hidden;
 }
-
-.bot-restart-dialog__progress-fill {
+.operation-progress-dialog__fill {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
 }
-
+.operation-progress-dialog__fill--busy { width: 32%; }
+.operation-progress-dialog__steps { padding: 0; margin: 0; list-style: none; }
+.operation-progress-dialog__step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.operation-progress-dialog__step + .operation-progress-dialog__step { border-top: 1px solid color-mix(in srgb, var(--border) 70%, transparent); }
+.operation-progress-dialog__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  border-radius: 50%;
+}
+.operation-progress-dialog__step[data-step-state="active"] .operation-progress-dialog__icon { color: var(--accent); }
+.operation-progress-dialog__step[data-step-state="done"] .operation-progress-dialog__icon { color: var(--success, #16a34a); }
+@keyframes operation-progress-sweep { from { transform: translateX(-100%); } to { transform: translateX(315%); } }
+@keyframes operation-progress-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: no-preference) {
-  .bot-restart-dialog__progress-fill {
-    transition: width 0.35s ease;
-  }
+  html:not([data-motion="off"]) .operation-progress-dialog__fill { transition: width 180ms ease-out; }
+  html:not([data-motion="off"]) .operation-progress-dialog__fill--busy { animation: operation-progress-sweep 1.5s ease-in-out infinite; }
+  html:not([data-motion="off"]) .operation-progress-dialog__step[data-step-state="active"] svg { animation: operation-progress-spin 1.2s linear infinite; }
 }

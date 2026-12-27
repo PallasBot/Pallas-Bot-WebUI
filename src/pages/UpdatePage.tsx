@@ -30,6 +30,7 @@ import type { HealthResponse } from "@/api/health";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import PluginVersionPanel from "@/components/PluginVersionPanel";
 import WebuiVersionDialog from "@/components/WebuiVersionDialog";
+import BotUpdateProgressDialog, { completedBotUpdate, updateProgressEvent, type BotUpdateProgress } from "@/components/BotUpdateProgressDialog";
 import MiSansUpdateOffer from "@/components/MiSansUpdateOffer";
 import DiagnosticLogLink from "@/components/DiagnosticLogLink";
 import type { LogDiagnosticTopic } from "@/utils/logDiagnostics";
@@ -307,19 +308,19 @@ function UpdateApplyProgress({
     <div className="update-page__apply-progress" role="status" aria-live="polite">
       <div className="update-page__apply-progress-head">
         <span className="update-page__apply-progress-label">{label}</span>
-        <span className="update-page__apply-progress-pct muted">{pct}%</span>
+        {pct > 0 && <span className="update-page__apply-progress-pct muted">{pct}%</span>}
       </div>
       <div
         className="update-page__apply-progress-bar"
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={100}
-        aria-valuenow={pct}
+        aria-valuenow={pct > 0 ? pct : undefined}
         aria-label={label}
       >
         <span
-          className={`update-page__apply-progress-fill${pct >= 100 ? " update-page__apply-progress-fill--done" : ""}`}
-          style={{ width: `${Math.max(pct, pct > 0 ? 4 : 0)}%` }}
+          className={`update-page__apply-progress-fill${pct >= 100 ? " update-page__apply-progress-fill--done" : ""}${pct === 0 ? " operation-progress-dialog__fill--busy" : ""}`}
+          style={pct > 0 ? { width: `${Math.max(pct, 4)}%` } : undefined}
         />
       </div>
     </div>
@@ -466,6 +467,7 @@ export default function UpdatePage() {
     if (!applyKind) void qc.invalidateQueries({ queryKey: ["update-job-history"] });
   }, [applyKind, qc]);
   const [applyHint, setApplyHint] = useState("");
+  const [botProgress, setBotProgress] = useState<BotUpdateProgress | null>(null);
   const busy = applyKind != null;
   const [msg, setMsg] = useState("");
   const [webActionResult, setWebActionResult] = useState<UpdateActionResult | null>(null);
@@ -707,6 +709,9 @@ export default function UpdatePage() {
         setApplyPercent(1);
         setApplyHint("正在恢复更新进度…");
       }
+      const savedJob = getActiveJob("update-apply");
+      const restart = savedJob?.jobId === jobId && savedJob.meta?.restart !== undefined ? savedJob.meta.restart === "true" : undefined;
+      if (kind === "bot") setBotProgress({ stage: "installing", restart, message: "正在恢复更新进度…" });
       watcher = new AbortController();
       jobWatchersRef.current.add(watcher);
       try {
@@ -717,8 +722,9 @@ export default function UpdatePage() {
             if (cancelled || watcher?.signal.aborted) return;
             setApplyPercent(p.percent);
             if (p.message) setApplyHint(p.message);
+            if (kind === "bot") setBotProgress((prev) => prev && updateProgressEvent(prev, p));
           },
-          { kind },
+          { kind, ...(restart === undefined ? {} : { restart: String(restart) }) },
           watcher.signal,
         );
         if (cancelled || watcher.signal.aborted) return;
@@ -753,12 +759,15 @@ export default function UpdatePage() {
         if (cancelled || e instanceof InstallJobStreamCancelledError) return;
         if (e instanceof InstallJobStreamInterruptedError) {
           setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
+        setApplyPercent(0);
+          if (kind === "bot") reportBotProgressError(e);
           return;
         }
         const detail = e instanceof Error ? e.message : (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试";
         if (kind === "web") setWebActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
         else {
+          reportBotProgressError(e);
           setErr(detail);
           setBotLogAt({ at: Date.now(), message: detail });
           pushConsoleToast(detail, "err");
@@ -873,15 +882,26 @@ export default function UpdatePage() {
   }
 
   function showBotResult(done: UpdateApplyCompletePayload) {
+    setBotProgress((prev) => prev && completedBotUpdate(prev, done));
     const result = done.result;
     if (result?.activation === "not_scheduled") {
       setErr("文件已更新，但未能安排重启；请检查进程日志后手动重启");
       return;
     }
     setMsg(result?.message || done.message || "文件已更新，请手动重启 Bot");
-    if (result?.activation === "online" && result.tag && readPrefs().showUpdateChangelog) {
-      void openChangelogDialog("bot", result.tag);
-    }
+  }
+
+  function reportBotProgressError(e: unknown) {
+    setBotProgress((prev) => {
+      if (!prev) return prev;
+      const result = e instanceof InstallJobFailedError ? e.result : null;
+      const interrupted = e instanceof InstallJobStreamInterruptedError;
+      const activation = result?.activation;
+      const stage = activation === "mismatch" ? "verifying" : result?.restart_scheduled ? "restarting" : prev.stage;
+      return { ...prev, stage, restart: result?.restart_scheduled || prev.restart,
+        outcome: interrupted || activation === "timeout" || activation === "unconfirmed" ? "uncertain" : "failed",
+        message: interrupted ? "更新可能仍在后台进行，重新进入本页可恢复查看" : e instanceof Error ? e.message : axiosErrorDetail(e) };
+    });
   }
 
   async function saveAutoUpdate(patch: Partial<typeof autoDraft>) {
@@ -977,6 +997,7 @@ export default function UpdatePage() {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
         setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
+        setApplyPercent(0);
         return;
       }
       const detail = e instanceof Error ? e.message : e == null ? "" : axiosErrorDetail(e);
@@ -1058,6 +1079,7 @@ export default function UpdatePage() {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
       if (e instanceof InstallJobStreamInterruptedError) {
         setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
+        setApplyPercent(0);
         return;
       }
       const detail = e == null ? "" : axiosErrorDetail(e);
@@ -1080,7 +1102,8 @@ export default function UpdatePage() {
     const watcher = new AbortController();
     jobWatchersRef.current.add(watcher);
     setApplyKind("bot");
-    setApplyPercent(1);
+    setBotProgress({ stage: "submitting", restart: opts.restart, message: "正在提交更新任务…" });
+    setApplyPercent(0);
     setApplyHint("排队中…");
     setErr("");
     setBotLogAt(null);
@@ -1088,14 +1111,17 @@ export default function UpdatePage() {
     try {
       const started = await postBotGitApply(opts);
       if (!started.job_id) throw new Error("未返回更新任务 ID");
+      setBotProgress((prev) => prev && { ...prev, stage: "installing", message: "已接受更新任务，等待处理…" });
       const done = await waitForUpdateApplyJob(started.job_id, openUpdateApplyJobEventSource, (p) => {
         if (watcher.signal.aborted || !mountedRef.current) return;
         setApplyPercent(p.percent);
         if (p.message) setApplyHint(p.message);
-      }, { kind: "bot" }, watcher.signal);
+        setBotProgress((prev) => prev && updateProgressEvent(prev, p));
+      }, { kind: "bot", restart: String(opts.restart) }, watcher.signal);
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyPercent(100);
       if (opts.restart && !done.result?.restart_scheduled) {
+        setBotProgress((prev) => prev && completedBotUpdate(prev, done));
         setErr("文件已更新，未确认重启安排；请检查进程状态后手动重启");
       } else {
         showBotResult(done);
@@ -1112,8 +1138,10 @@ export default function UpdatePage() {
       setApplyHint("");
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
+      reportBotProgressError(e);
       if (e instanceof InstallJobStreamInterruptedError) {
-        setApplyHint((prev) => prev || "更新仍在后台进行，返回本页可续看进度");
+        setApplyHint("更新仍可能在后台进行，返回本页可续看进度");
+        setApplyPercent(0);
         return;
       }
       const detail =
@@ -1414,6 +1442,7 @@ export default function UpdatePage() {
                     expectedDeploymentMode={bot?.deployment_mode}
                     disabled={busy && applyKind !== "bot"}
                     applyBusy={applyKind === "bot"}
+                    showApplyProgress={!botProgress}
                     applyPercent={applyPercent}
                     applyHint={applyHint}
                     confirm={confirm}
@@ -1427,6 +1456,7 @@ export default function UpdatePage() {
                 expectedDeploymentMode={bot?.deployment_mode}
                 disabled={busy && applyKind !== "bot"}
                 applyBusy={applyKind === "bot"}
+                showApplyProgress={!botProgress}
                 applyPercent={applyPercent}
                 applyHint={applyHint}
                 confirm={confirm}
@@ -1929,7 +1959,12 @@ export default function UpdatePage() {
 
       <GitMirrorDialog open={gitMirrorOpen} onClose={() => setGitMirrorOpen(false)} />
       {confirmDialog}
-      <MiSansUpdateOffer enabled={pageTab === "system" && !busy && !webuiVersionOpen && !changelog && !gitMirrorOpen && !confirmDialog && !dockerOverlayOpen} />
+      <BotUpdateProgressDialog progress={botProgress} onClose={() => {
+        const tag = botProgress?.outcome === "done" ? botProgress.tag : undefined;
+        setBotProgress(null);
+        if (tag && readPrefs().showUpdateChangelog) void openChangelogDialog("bot", tag);
+      }} />
+      <MiSansUpdateOffer enabled={pageTab === "system" && !botProgress && !busy && !webuiVersionOpen && !changelog && !gitMirrorOpen && !confirmDialog && !dockerOverlayOpen} />
     </div>
   );
 }

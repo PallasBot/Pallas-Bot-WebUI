@@ -93,6 +93,7 @@ export function waitForUpdateApplyJob(
         return;
       }
       if (!result.previous_boot_id) {
+        result.activation = "unconfirmed";
         endTask(payload, "已安排重启，当前后端未提供启动标识，请手动确认版本");
         return;
       }
@@ -107,18 +108,22 @@ export function waitForUpdateApplyJob(
         if (result.activation === "failed") return endTask(payload, "重启进程已退出，请检查启动日志");
         if (result.activation === "mismatch") return endTask(payload, "重启后版本不符，请检查更新记录");
         if (result.activation === "timeout" || Date.now() >= deadline) {
+          result.activation = "timeout";
           return endTask(payload, "重启超时，未确认新版上线，请检查进程日志");
         }
-        onProgress?.({ percent: 99, phase: "restarting", message: "已安装，等待新进程上线并核对版本…" });
+        onProgress?.({ percent: 0, phase: "restarting", message: "已安装，等待新进程上线并核对版本…" });
         const health = await fetchHealth({ probe: true }).catch(() => null);
         if (settled) return;
         if (health?.restart_failed && health.boot_id === result.previous_boot_id) {
+          result.activation = "failed";
           return endTask(payload, "重启失败，请检查进程日志");
         }
         if (health?.ok && !health.restarting && health.boot_id && health.boot_id !== result.previous_boot_id) {
+          onProgress?.({ percent: 0, phase: "verifying", message: "Bot 已上线，正在核对运行版本…" });
           const actual = result.target_commit ? health.pallas_commit : health.pallas_bot;
           const target = result.target_commit || result.tag;
           if (target && actual !== target) {
+            result.activation = "mismatch";
             return endTask(payload, `重启后版本不符，目标 ${target}，实际 ${actual || "未知"}`);
           }
           result.activation = "online";
@@ -152,7 +157,7 @@ export function waitForUpdateApplyJob(
     const recover = () => {
       if (settled) return;
       closeStream();
-      onProgress?.({ percent: lastPercent, message: "进度连接中断，正在恢复…", phase: "running" });
+      onProgress?.({ percent: lastPercent, message: "进度连接中断，正在恢复…", phase: "recovering" });
       void pollSnapshot();
     };
     const onAbort = () => finish(new InstallJobStreamCancelledError());
