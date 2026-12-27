@@ -122,12 +122,12 @@ npm run build
 
 ### 字体
 
-界面优先使用访问设备上的 MiSans，代码与日志使用等宽字体。在「偏好设置 → 外观 → 界面字体」选择 MiSans，点击「下载到 Bot」，阅读并同意[小米许可协议](https://hyperos.mi.com/font/zh/download/)后即可安装。Bot 从官网下载约 228 MB，保留约 20 MB 供所有设备使用，无需重启。也支持构建前放置小米官方未修改的可变字体：
+界面优先使用 WebUI 自托管的官方 MiSans VF，代码与日志使用等宽字体。在「偏好设置 → 外观 → 界面字体」选择 MiSans，点击「下载到 Bot」，阅读并同意[小米许可协议](https://hyperos.mi.com/font/zh/download/)后即可安装。Bot 从官网下载约 228 MB，保留约 20 MB 供所有设备使用，无需重启。也支持构建前放置小米官方未修改的可变字体：
 
 - `public/fonts/misans/MiSans-VF.ttf`（或小米原版 `MiSans-VF.woff2`）
 - `public/fonts/misans/LICENSE.pdf`（字体包自带的许可文件）
 
-字体文件与许可不提交到源码仓库。构建时提供的字体优先于 Bot 托管版本。两者均未配置时回退后备字体，浏览器不会向第三方字体服务请求字体。
+字体文件与许可不提交到源码仓库。构建时提供的字体优先于 Bot 托管版本。两者均不可用时先尝试本机 MiSans，再使用系统后备字体，浏览器不会向第三方字体服务请求字体。
 
 ## 项目结构
 

@@ -350,15 +350,19 @@ try {
         await tools.locator(".shell__sidebar-restart").first().waitFor();
         const actions = await tools.locator(".shell__quick-nav-trigger, .shell__sidebar-restart, .shell__sidebar-exit").evaluateAll(nodes => nodes.map(node => {
           const style = getComputedStyle(node);
-          return { radius: style.borderTopLeftRadius, weight: style.fontWeight,
+          return { radius: style.borderTopLeftRadius, weight: style.fontWeight, size: style.fontSize, color: style.color,
             iconInset: node.querySelector("svg").getBoundingClientRect().left - node.getBoundingClientRect().left };
         }));
-        assert.ok(actions.length >= 3 && actions.slice(1).every(item => item.weight === "500" &&
+        const bodyColor = await page.evaluate(() => getComputedStyle(document.body).color);
+        assert.ok(actions.length >= 3 && actions.every(item => item.size === "14px" && item.color === bodyColor) &&
+          actions.slice(1).every(item => item.weight === "500" &&
           item.radius === actions[0].radius && Math.abs(item.iconInset - actions[0].iconInset) <= 1), "sidebar actions alignment");
         const nav = page.locator(width < 768 ? ".shell-mobile-nav__links" : "nav.shell__nav");
         const normalLabel = nav.locator(width < 768 ? ".shell-mobile-nav__link:not(.is-router-active):not(.shell__nav-group-toggle) .shell__nav-label" :
           ".shell__nav-link:not(.is-router-active) .shell__nav-label").first();
         assert.equal(await normalLabel.evaluate(node => getComputedStyle(node).fontWeight), "400", "ordinary nav labels should not be bold");
+        assert.equal(await normalLabel.evaluate(node => getComputedStyle(node).fontSize), "14px", "nav label uses shared 14px");
+        assert.ok(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--font-sans").trim().startsWith('"Pallas MiSans"')), "self-hosted font precedes local faces");
         const selected = nav.locator(width < 768 ? ".shell-mobile-nav__link.is-router-active .shell__nav-label" : ".shell__nav-link.is-router-active .shell__nav-label").first();
         assert.equal(await selected.evaluate(node => getComputedStyle(node).fontWeight), "500", "selected nav labels should use medium weight");
 

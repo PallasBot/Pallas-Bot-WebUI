@@ -3238,7 +3238,7 @@ html[data-layout="hub"] nav.shell__nav .shell__nav-link {
   gap: 10px;
   font-size: var(--shell-nav-label-size);
   font-weight: 400;
-  color: color-mix(in srgb, var(--foreground) 92%, var(--text-muted));
+  color: var(--foreground);
 }
 
 html[data-layout="hub"] nav.shell__nav .shell__nav-link .shell__nav-desc {
@@ -3429,7 +3429,7 @@ html[data-layout="hub"] .shell__nav-group-toggle {
   border: 1px solid transparent;
   border-radius: 999px;
   background: transparent;
-  color: var(--text-muted);
+  color: var(--text);
   font-size: var(--shell-nav-label-size);
   font-weight: 500;
   cursor: pointer;

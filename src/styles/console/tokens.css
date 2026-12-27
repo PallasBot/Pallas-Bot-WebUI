@@ -111,7 +111,7 @@
     from var(--shell-sidebar-surface) r g b / var(--shell-sidebar-glass-alpha)
   );
   /* 优先由本机字体族匹配字重，再尝试本机别名和部署字体。 */
-  --font-sans: "MiSans VF", "MiSansVF", "MiSans", "Pallas Local UI Font", "Pallas MiSans", "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
+  --font-sans: "Pallas MiSans", "MiSans VF", "MiSansVF", "MiSans", "Pallas Local UI Font", "Poppins", system-ui, -apple-system, "Segoe UI", "PingFang SC",
     "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", "Consolas", monospace;
   /* H1 text-3xl */
@@ -200,7 +200,7 @@
   /* 侧栏品牌：font-bold text-lg */
   --shell-brand-title-size: 1.125rem;
   --shell-brand-title-weight: 700;
-  --shell-nav-label-size: 13px;
+  --shell-nav-label-size: 14px;
   --shell-nav-section-size: 10.5px;
   /* 主内容区最大宽度（仪表盘双列等） */
   --shell-content-max: 1450px;

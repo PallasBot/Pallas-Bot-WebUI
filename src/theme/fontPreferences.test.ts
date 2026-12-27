@@ -17,12 +17,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
-it("uses installed MiSans without requesting the deployed font", async () => {
+it("uses the deployed MiSans even when a local font is installed", async () => {
   setup(true, true);
   applyFontPreference("misans", "", true);
   const stack = document.documentElement.style.getPropertyValue("--font-sans");
-  await waitFor(() => expect(readFontState().status).toBe("local"));
-  expect(fontSet.load).not.toHaveBeenCalled();
+  await waitFor(() => expect(readFontState().status).toBe("web"));
+  expect(fontSet.load).toHaveBeenCalledTimes(1);
+  expect(fontSet.add).not.toHaveBeenCalled();
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(stack);
 });
 it("offers MiSans on the first paint and does not change the stack when the web probe finishes", async () => {
@@ -32,7 +33,7 @@ it("offers MiSans on the first paint and does not change the stack when the web 
   applyFontPreference("misans", "", true);
   const stack = document.documentElement.style.getPropertyValue("--font-sans");
   expect(readFontState().status).toBe("checking");
-  expect(stack).toMatch(/^"MiSans VF", "MiSansVF", "MiSans", "Pallas Local UI Font", "Pallas MiSans", "Poppins"/);
+  expect(stack).toMatch(/^"Pallas MiSans", "MiSans VF", "MiSansVF", "MiSans", "Pallas Local UI Font", "Poppins"/);
   complete([{}]);
   await waitFor(() => expect(readFontState().status).toBe("web"));
   expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(stack);
@@ -79,4 +80,45 @@ it("late local load cannot replace a newer system choice", async () => {
   await Promise.resolve();
   expect(readFontState().status).toBe("system");
   expect(fontSet.add).not.toHaveBeenCalled();
+});
+
+it("falls back to a local font when the hosted font cannot be loaded", async () => {
+  setup(true, true);
+  fontSet.load.mockRejectedValueOnce(new Error("font request failed"));
+  applyFontPreference("misans", "", true);
+  await waitFor(() => expect(readFontState().status).toBe("local"));
+  expect(fontSet.add).toHaveBeenCalledTimes(1);
+});
+
+it("does not let a late hosted font probe replace a newer custom or system choice", async () => {
+  setup(true, false);
+  let resolve: (value: unknown[]) => void = () => {};
+  fontSet.load.mockReturnValueOnce(new Promise((done) => { resolve = done; }));
+  applyFontPreference("misans", "", true);
+  await waitFor(() => expect(fontSet.load).toHaveBeenCalledTimes(1));
+  applyFontPreference("system", "", true);
+  resolve([{}]);
+  await Promise.resolve();
+  expect(readFontState().status).toBe("system");
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(SYSTEM_FONT_STACK);
+});
+
+it("checks the Bot stylesheet before probing the hosted face", async () => {
+  setup(true, true);
+  const meta = document.createElement("meta");
+  meta.name = "pallas-font-css";
+  meta.content = "/pallas/fonts/misans/font.css";
+  document.head.append(meta);
+  try {
+    applyFontPreference("misans", "", true);
+    const link = document.getElementById("pallas-font-css") as HTMLLinkElement;
+    expect(link.getAttribute("href")).toBe(meta.content);
+    expect(fontSet.load).not.toHaveBeenCalled();
+    link.dispatchEvent(new Event("load"));
+    await waitFor(() => expect(readFontState().status).toBe("web"));
+    expect(fontSet.add).not.toHaveBeenCalled();
+  } finally {
+    meta.remove();
+    document.getElementById("pallas-font-css")?.remove();
+  }
 });

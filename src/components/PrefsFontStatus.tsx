@@ -1,4 +1,4 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { fetchMiSansStatus, installMiSans } from "@/api/uiPreferences";
@@ -25,12 +25,18 @@ function MiSansInstall({ enabled }: { enabled: boolean }) {
     refetchInterval: ({ state }) => state.data?.status === "running" ? 1500 : false,
   });
   const job = query.data;
+  const font = useSyncExternalStore(subscribeFontState, readFontState, readFontState);
+  const retriedReady = useRef(false);
   useEffect(() => {
-    const current = readFontState();
-    if (job?.status === "ready" && current.mode === "misans" && ["missing", "unknown"].includes(current.status)) {
-      applyFontPreference("misans", current.family, true);
+    if (job?.status !== "ready") {
+      retriedReady.current = false;
+      return;
     }
-  }, [job?.status]);
+    if (!retriedReady.current && font.mode === "misans" && ["local", "missing", "unknown"].includes(font.status)) {
+      retriedReady.current = true;
+      applyFontPreference("misans", font.family, true);
+    }
+  }, [job?.status, font.mode, font.family, font.status]);
 
   async function start() {
     setSubmitting(true);
