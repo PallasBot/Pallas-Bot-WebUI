@@ -826,6 +826,15 @@ try {
       assert.equal(colored.fills.length, 2);
       assert.ok(colored.fills.every(s => s.bot === s.legend && s.bot !== s.parent), "colored accent must not obscure Bot share");
       console.log(theme + " 390: neutral Bot share with emerald accent");
+      const adminLink = page.getByRole("link", { name: "未配置管理员" });
+      assert.equal(await adminLink.getAttribute("href"), "/pallas/instances?admins=10001");
+      await adminLink.focus();
+      await page.keyboard.press("Enter");
+      const adminSection = page.getByRole("group", { name: "管理员 QQ" });
+      await adminSection.waitFor();
+      assert.ok(await adminSection.evaluate(el => el === document.activeElement));
+      await page.keyboard.press("Escape");
+      await adminSection.waitFor({ state: "hidden" });
       await page.evaluate(saved => localStorage.setItem("pallas_console_prefs_v1", saved), savedHomePrefs);
       await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
       await page.getByRole("heading", { name: "数据看板" }).waitFor();

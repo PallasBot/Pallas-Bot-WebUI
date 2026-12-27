@@ -68,6 +68,7 @@ type Draft = {
 type Props = {
   account: number | null;
   isInit: boolean;
+  focusAdmins?: boolean;
   botNickname?: string;
   initialConfig?: BotConfigPublic | null;
   plugins: PluginRow[];
@@ -146,10 +147,15 @@ function BoolSwitchField({
   );
 }
 
+function focusAdminSection(section: HTMLDivElement | null) {
+  section?.focus();
+}
+
 /** 数据库实例 Bot 配置：头像头栏 + hub 风格 divider 分段。 */
 export default function BotConfigModal({
   account,
   isInit,
+  focusAdmins,
   botNickname,
   initialConfig,
   plugins,
@@ -345,7 +351,13 @@ export default function BotConfigModal({
                 </div>
               </div>
 
-              <div className="bot-config-dialog__block">
+              <div
+                className="bot-config-dialog__block"
+                role="group"
+                aria-label="管理员 QQ"
+                tabIndex={-1}
+                ref={focusAdmins ? focusAdminSection : undefined}
+              >
                 <FormSectionDivider title="权限" />
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField

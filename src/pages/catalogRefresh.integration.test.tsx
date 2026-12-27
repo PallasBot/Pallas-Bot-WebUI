@@ -395,7 +395,11 @@ it("BotConfigModal save reloads the real instances query with the saved config",
     return Promise.resolve(savedConfig);
   });
 
-  const queryClient = renderPage("/instances", <InstancesPage />);
+  const queryClient = renderPage("/instances?admins=123456", <InstancesPage />);
+  const admins = await screen.findByRole("group", { name: "管理员 QQ" });
+  await waitFor(() => expect(document.activeElement).toBe(admins));
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   const card = await screen.findByRole("button", { name: "选择账号 123456" });
   const editButton = within(card).getByRole("button", { name: "BOT" });
   editButton.focus();

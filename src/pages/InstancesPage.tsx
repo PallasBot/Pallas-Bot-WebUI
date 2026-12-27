@@ -1,5 +1,6 @@
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { deleteBotConfig, fetchInstances, fetchPlugins } from "@/api/fullConsole";
 import type { BotConfigPublic, InstancesData, PluginRow } from "@/api/pallasTypes";
@@ -82,6 +83,8 @@ export default function InstancesPage() {
   const [editModalAccount, setEditModalAccount] = useState<number | null>(null);
   const [editModalIsInit, setEditModalIsInit] = useState(false);
   const [editModalConfig, setEditModalConfig] = useState<BotConfigPublic | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [focusAdmins, setFocusAdmins] = useState(false);
 
   const q = useQuery({
     queryKey: ["instances"],
@@ -93,6 +96,20 @@ export default function InstancesPage() {
   });
 
   const data = q.data as InstancesData | undefined;
+  useEffect(() => {
+    const account = searchParams.get("admins");
+    if (!account || !data || q.isFetching) return;
+    const config = data.db_bot_configs?.find((row) => String(row.account) === account);
+    if (config) {
+      startEdit(config);
+      setFocusAdmins(true);
+    } else {
+      setErr("未找到对应的 Bot 配置");
+    }
+    const next = new URLSearchParams(searchParams);
+    next.delete("admins");
+    setSearchParams(next, { replace: true });
+  }, [data, q.isFetching, searchParams, setSearchParams]);
   const plugins = (pluginsQ.data ?? []) as PluginRow[];
   const pluginLoadErr = pluginsQ.error ? String(pluginsQ.error) : "";
 
@@ -263,6 +280,7 @@ export default function InstancesPage() {
   }
 
   function closeEditModal() {
+    setFocusAdmins(false);
     setEditModalAccount(null);
     setEditModalIsInit(false);
     setEditModalConfig(null);
@@ -728,6 +746,7 @@ export default function InstancesPage() {
       <BotConfigModal
         account={editModalAccount}
         isInit={editModalIsInit}
+        focusAdmins={focusAdmins}
         botNickname={editModalAccount != null ? botNickname(editModalAccount) : undefined}
         initialConfig={editModalConfig}
         plugins={plugins}
