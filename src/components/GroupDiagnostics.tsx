@@ -5,6 +5,7 @@ import type { PluginConfigField } from "@/api/console";
 import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import GroupCalibration from "./GroupCalibration";
 import { frequencyPresets } from "./config/SettingsDirectory";
 import { VALUE_SOURCE_LABELS } from "./config/PluginConfigFieldShell";
 
@@ -32,16 +33,25 @@ function estimateAt(threshold: number, weights: number[]) {
   };
 }
 
-function Replay({ data, fields, values }: { data: Report; fields: PluginConfigField[]; values: Record<string, unknown> }) {
+type GroupProps = { group: string; fields: PluginConfigField[]; revision?: string | null };
+
+function Replay({ data, fields, values, group, revision }: GroupProps & { data: Report; values: Record<string, unknown> }) {
   const sample = data.offline;
   if (!sample) return null;
   const presets = frequencyPresets(fields);
   const current = { label: "当前", threshold: Number(values.answer_threshold), weights: values.answer_threshold_weights };
+  const currentPercent = Array.isArray(current.weights)
+    ? 100 * estimateAt(current.threshold, current.weights)(sample.replay) / sample.messages : NaN;
+  const estimates = presets.map(p => ({
+    ...p, percent: 100 * estimateAt(p.threshold, p.weights)(sample.replay) / sample.messages,
+  }));
   if (Array.isArray(current.weights)) presets.unshift({ ...current, weights: current.weights });
   return <div className="space-y-2">
     <h4 className="font-medium">近 24 小时本群回放 · {sample.messages} 条{sample.limited && "（已达上限）"}</h4>
     <p>相邻同文 {sample.repeats} 次 · 重建语料命中 {rate(sample.hits, sample.messages)} · {sample.messages < 100 ? "样本偏少，建议保留当前档位" : "按消息先后学习，不含跨群语料"}</p>
     {values.repeater_answer_enabled === false && <p>本群已关闭接话，以下模拟开启后的门槛</p>}
+    <GroupCalibration group={group} revision={revision} fields={fields} sample={sample}
+      enabled={values.repeater_answer_enabled === true} current={currentPercent} estimates={estimates} />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {presets.map(({ label, threshold, weights }) => {
         const estimate = estimateAt(threshold, weights);
@@ -60,7 +70,7 @@ function Replay({ data, fields, values }: { data: Report; fields: PluginConfigFi
   </div>;
 }
 
-export default function GroupDiagnostics({ group, fields }: { group: string; fields: PluginConfigField[] }) {
+export default function GroupDiagnostics({ group, fields, revision }: GroupProps) {
   const [replay, setReplay] = useState(false);
   const query = useQuery({
     queryKey: ["group-diagnostics", group, replay],
@@ -102,7 +112,8 @@ export default function GroupDiagnostics({ group, fields }: { group: string; fie
           })}
         </div>
       </details>
-      {replay && <Replay data={data} fields={fields} values={values} />}
+      {replay && <Replay data={data} group={group} fields={fields} values={values}
+        revision={query.isError || query.isFetching ? null : revision} />}
     </>}
   </Card>;
 }
