@@ -1,6 +1,6 @@
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/home-route.css";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
@@ -296,17 +296,19 @@ function BotConnectionPulse({ connected, pending }: { connected: boolean; pendin
   const state = pending ? "pending" : connected ? "connected" : "offline";
   const label = pending ? "探测中" : connected ? "已连接" : "未连接";
   // Illustrative connection state only. No heartbeat interval or measured signal is available.
-  const wave = state === "connected"
-    ? "M0 24H42L49 23 55 18 61 24H68L74 32 82 4 90 43 98 24H106L115 17 124 24H170L177 23 183 18 189 24H196L202 32 210 4 218 43 226 24H234L243 17 252 24H298L305 23 311 18 317 24H324L330 32 338 4 346 43 354 24H362L371 17 380 24H400"
-    : "M0 24H400";
+  const beatId = useId();
   return <div className="home-acct-pulse" data-state={state} role="img"
     aria-label={`Bot 心跳：${label}，连接状态示意，非实测心跳`}
     title={`Bot 心跳 · ${label}（连接状态示意）`}>
-    <svg className="home-acct-pulse__wave" viewBox="0 0 400 48" preserveAspectRatio="none"
-      aria-hidden="true" focusable="false">
-      <path className="home-acct-pulse__base" d="M0 24H400" />
-      <path className="home-acct-pulse__trace" d={wave} pathLength="100" />
-      {state === "connected" && <path className="home-acct-pulse__flow" d={wave} pathLength="100" />}
+    <svg className="home-acct-pulse__wave" aria-hidden="true" focusable="false">
+      {state === "connected" ? <>
+        <defs>
+          <pattern id={beatId} width="144" height="48" patternUnits="userSpaceOnUse">
+            <path d="M0 24H28C35 24 35 19 40 19S45 24 52 24H59L64 30 70 5 76 40 82 24H90C99 24 99 16 108 16S117 24 128 24H144" />
+          </pattern>
+        </defs>
+        <rect className="home-acct-pulse__trace" height="48" fill={`url(#${beatId})`} />
+      </> : <line x2="100%" y1="24" y2="24" />}
     </svg>
   </div>;
 }

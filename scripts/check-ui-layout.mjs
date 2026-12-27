@@ -735,7 +735,7 @@ try {
       await connectionPulse.waitFor();
       assert.equal(await connectionPulse.getAttribute("data-state"), "connected");
       assert.equal(await page.getByText(/Matcher 异常/).count(), 0, "dashboard does not duplicate Matcher logs");
-      for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [320, 700]]) {
+      for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [768, 1024], [667, 375], [390, 844], [320, 700]]) {
         await page.setViewportSize({ width, height });
         const stats = await page.evaluate(() => {
           const fills = [...document.querySelectorAll(".home-sys-card__bot-fill")];
@@ -771,15 +771,35 @@ try {
           return { equalHeight: Math.abs(card.height - sys.height) <= 1, docked: card.top === sys.top,
             overflow: el.scrollWidth - el.clientWidth, contained: box.left >= card.left && box.right <= card.right,
             traceMotion: getComputedStyle(trace).animationName,
-            flowDisplay: getComputedStyle(el.querySelector(".home-acct-pulse__flow")).display };
+            extraWidth: trace.getBoundingClientRect().width - box.width,
+            period: el.querySelector("pattern").width.baseVal.value };
         });
         assert.ok(pulse.overflow <= 1 && pulse.contained && (!pulse.docked || pulse.equalHeight) &&
-          pulse.traceMotion === "none" && pulse.flowDisplay === "none",
+          pulse.traceMotion === "none" && Math.abs(pulse.extraWidth - pulse.period) < 1,
           `dashboard connection pulse fits and remains static with reduced motion: ${JSON.stringify(pulse)}`);
         assert.ok(stats.docOverflow <= 1 && stats.labelOverflow <= 1 && stats.detailOverflow.every(x => x <= 1),
           theme + " " + width + " dashboard labels overflow " + JSON.stringify(stats));
         console.log(theme + " " + width + ": dashboard resource segments and complete KPI labels");
       }
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const motion = await connectionPulse.evaluate(el => {
+        const root = document.documentElement;
+        const saved = root.dataset.motion;
+        const trace = el.querySelector(".home-acct-pulse__trace");
+        const names = ["off", "gentle", "standard"].map(mode => {
+          root.dataset.motion = mode;
+          return getComputedStyle(trace).animationName;
+        });
+        const animation = trace.getAnimations()[0];
+        animation.pause();
+        animation.currentTime = animation.effect.getTiming().duration / 2;
+        const offset = new DOMMatrix(getComputedStyle(trace).transform).m41;
+        root.dataset.motion = saved;
+        return { names, offset, period: el.querySelector("pattern").width.baseVal.value };
+      });
+      assert.deepEqual(motion.names, ["none", "home-acct-pulse-gentle", "home-acct-pulse-flow"]);
+      assert.ok(Math.abs(motion.offset + motion.period / 2) < 1, "pulse moves left one tile per cycle");
+      await page.emulateMedia({ reducedMotion: "reduce" });
       // The resource category also remains neutral with a colored accent.
       const savedHomePrefs = await page.evaluate(() => localStorage.getItem("pallas_console_prefs_v1"));
       await page.evaluate(() => {
