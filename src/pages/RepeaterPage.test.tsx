@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import RepeaterPage from "./RepeaterPage";
+import GroupDiagnostics from "@/components/GroupDiagnostics";
 
 const get = vi.hoisted(() => vi.fn());
 const post = vi.hoisted(() => vi.fn());
@@ -97,6 +98,67 @@ it("选择 Bot 和群后保留负消息 ID，换 Bot 清除群和结果", async 
   await userEvent.click(await screen.findByRole("option", { name: /333/ }));
   expect(screen.getByRole("combobox", { name: "群聊" }).textContent).not.toContain("测试群");
   expect(screen.queryByText("已入队")).toBeNull();
+});
+
+it("按群校准需确认，保留其他设置并按新版本撤销", async () => {
+  const original = { "222": { repeat_threshold: 4 }, "333": { repeater_answer_enabled: false } };
+  const presets = [
+    { label: "安静", threshold: 4, weights: [5, 15, 80] },
+    { label: "适中", threshold: 3, weights: [7, 23, 70] },
+    { label: "活跃", threshold: 3, weights: [35, 45, 20] },
+  ];
+  const fields = [
+    { name: "repeater_group_overrides", kind: "json", current: original, can_inherit: true },
+    { name: "repeater_answer_enabled", kind: "bool", current: true },
+    { name: "answer_threshold", kind: "int", current: 3, ui_widget: { kind: "answer_frequency", presets } },
+    { name: "answer_threshold_weights", kind: "json", current: presets[2].weights },
+  ];
+  const zero = [0, 0, 0, 0];
+  const sample = { messages: 200, hits: 60, repeats: 0, replay: [60, 30, 0, 0] };
+  get.mockImplementation(async () => ({ messages: 200, reasons: {}, retained: zero, duplicates: zero, references: zero,
+    replay: zero, offline: { ...sample } }));
+  saveConfig.mockResolvedValue({ ...config(true), revision: "v2" });
+  const client = new QueryClient();
+  const view = (revision: string, inherited = false) => <QueryClientProvider client={client}><MemoryRouter>
+    <GroupDiagnostics group="222" fields={fields.map(f => f.can_inherit && inherited ? { ...f, can_inherit: false } : f)}
+      revision={revision} />
+  </MemoryRouter></QueryClientProvider>;
+  const { rerender } = render(view("v1"));
+  const click = async (name: string) => userEvent.click(await screen.findByRole("button", { name }));
+  await click("离线回放");
+  await click("应用建议");
+  await click("取消");
+  expect(saveConfig).not.toHaveBeenCalled();
+  await click("应用建议");
+  rerender(view("new"));
+  expect(screen.queryByRole("button", { name: "确认应用到群 222" })).toBeNull();
+  saveConfig.mockRejectedValueOnce(new Error("conflict"));
+  await click("应用建议");
+  await click("确认应用到群 222");
+  await screen.findByRole("alert");
+  expect(saveConfig).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole("button", { name: "撤销本次调整" })).toBeNull();
+  rerender(view("v1"));
+  await click("应用建议");
+  await click("确认应用到群 222");
+  expect(saveConfig).toHaveBeenCalledWith("repeater", { repeater_group_overrides: {
+    ...original, "222": { repeat_threshold: 4, answer_threshold: 3, answer_threshold_weights: [7, 23, 70] },
+  } }, "v1");
+  rerender(view("v2"));
+  await click("撤销本次调整");
+  await click("确认撤销");
+  expect(saveConfig).toHaveBeenLastCalledWith("repeater", { repeater_group_overrides: original }, "v2");
+  rerender(view("v3", true));
+  await click("应用建议");
+  await click("确认应用到群 222");
+  rerender(view("v2"));
+  await click("撤销本次调整");
+  await click("确认撤销");
+  expect(saveConfig).toHaveBeenLastCalledWith("repeater", { __inherit__: ["repeater_group_overrides"] }, "v2");
+  sample.messages = 99;
+  await click("重新回放");
+  await screen.findByText(/样本偏少/);
+  expect(screen.queryByRole("button", { name: "应用建议" })).toBeNull();
 });
 
 it("处理与主动等待分别按 P95 排序，刻度互不影响", async () => {

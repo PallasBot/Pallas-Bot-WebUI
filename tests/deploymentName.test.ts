@@ -22,7 +22,8 @@ describe("deploymentNameFromPluginConfig", () => {
 
   it("does not reset an in-progress deployment name edit when the query refetches", () => {
     const source = readFileSync(resolve(__dirname, "../src/pages/CommunityPage.tsx"), "utf8");
-    expect(source).toContain("[configuredDeploymentName, deploymentNameQ.isFetched]");
+    expect(source).toContain("nameEdit?.value ?? configuredDeploymentName");
+    expect(source).toContain("nameEdit ? nameEdit.revision : deploymentNameQ.data?.revision");
     expect(source).not.toContain("[configuredDeploymentName, deploymentNameQ.data]");
   });
 

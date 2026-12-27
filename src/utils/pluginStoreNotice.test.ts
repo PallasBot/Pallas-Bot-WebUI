@@ -4,6 +4,7 @@ import {
   PLUGIN_STORE_SEEN_IDS_KEY,
   PLUGIN_STORE_SEEN_UPDATE_IDS_KEY,
   countNewPluginStoreIds,
+  countAvailablePluginUpdates,
   ensurePluginStoreSeenBaseline,
   listUnseenPluginStoreIds,
   markPluginStoreIdsSeen,
@@ -58,6 +59,22 @@ describe("pluginStoreNotice", () => {
     const s = summarizePluginStoreNotice({ catalogIds: ["a", "b"], updateIds: ["a"] });
     expect(s.newCount).toBe(0);
     expect(s.updateCount).toBe(1);
+  });
+
+  it("update navigation counts actionable, installed, unlocked plugins independently of store seen state", () => {
+    const official = [
+      { package: "one", plugin_ids: [], pip_installed: true, has_update: true, can_update: true },
+      { package: "locked", plugin_ids: [], pip_installed: true, has_update: true, can_update: true, locked: true },
+      { package: "uninstalled", plugin_ids: [], pip_installed: false, has_update: true, can_update: true },
+    ];
+    const community = [
+      { plugin_id: "two", name: "two", local_installed: true, has_update: true, can_update: true },
+      { plugin_id: "restricted", name: "restricted", local_installed: true, has_update: true, can_update: false },
+    ];
+    markPluginStoreIdsSeen(["official:one", "community:two"], ["official:one", "community:two"]);
+    expect(countAvailablePluginUpdates(official, community)).toBe(2);
+    expect(countAvailablePluginUpdates([{ ...official[0], has_update: false }], community)).toBe(1);
+    expect(countAvailablePluginUpdates([{ ...official[0], has_update: false }], [{ ...community[0], has_update: false }])).toBe(0);
   });
 
   it("legacy empty-array baseline is treated as missing", () => {

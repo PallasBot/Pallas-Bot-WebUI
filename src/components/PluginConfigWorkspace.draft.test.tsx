@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
@@ -21,7 +21,7 @@ const api = vi.hoisted(() => ({
 }));
 
 vi.mock("@/api/consoleOpenapiClient", () => ({ consoleOpenapiGet: api.consoleOpenapiGet }));
-vi.mock("@/api/console", () => api);
+vi.mock("@/api/console", () => ({ ...api, fetchPluginConfigRawSnapshot: api.fetchPluginConfigRaw }));
 vi.mock("@/api/fullConsole", () => ({
   fetchPluginBundledReadme: vi.fn(),
   fetchPluginStoreReadme: vi.fn(),
@@ -179,7 +179,7 @@ beforeEach(() => {
     plugin: "draft-test",
     fields: [{ name: "test_value", kind: "string", current: serverValue }],
   }));
-  api.fetchPluginConfigRaw.mockImplementation(async () => serverRaw);
+  api.fetchPluginConfigRaw.mockImplementation(async () => ({ toml: serverRaw }));
   api.postPluginConfigCheck.mockResolvedValue({ lines: ["检查通过"] });
   api.putPluginConfig.mockImplementation(async (_name: string, values: Record<string, string>) => {
     serverValue = values.test_value;
@@ -198,7 +198,14 @@ it("confirms an individual rollback without resending the old value", async () =
     changes: [{ field: "repeat_threshold", label: "次数", before: "4", after: "5" }] }]);
   api.putPluginConfig.mockResolvedValueOnce({ fields: [] });
   renderWorkspace("/repeater?tab=config");
-  await userEvent.click(await screen.findByText("变更历史"));
+  const history = await screen.findByRole("button", { name: "变更历史" });
+  expect(history.getAttribute("aria-expanded")).toBe("false");
+  expect(api.consoleOpenapiGet).not.toHaveBeenCalled();
+  expect(document.querySelectorAll("[data-config-fields-card]")).toHaveLength(1);
+  expect(history.closest("[data-config-fields-card]")).toBeTruthy();
+  expect(screen.getByRole("searchbox", { name: "搜索配置项" }).closest("[data-config-fields-card]")).toBeNull();
+  await userEvent.click(history);
+  expect(history.getAttribute("aria-expanded")).toBe("true");
   await userEvent.click(await screen.findByRole("button", { name: "恢复此项" }));
   expect(api.putPluginConfig).not.toHaveBeenCalled();
   await userEvent.click(screen.getByRole("button", { name: "确认恢复" }));
@@ -266,6 +273,8 @@ it("keeps the preset and percentage drafts across sections and submits only edit
   renderWorkspace("/repeater?tab=config");
   await userEvent.click(await screen.findByRole("button", { name: "安静" }));
   expect(screen.queryByLabelText("learn_concurrency")).toBeNull();
+  expect(screen.getByText("未保存 3 项")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "撤销修改" }).closest("[data-config-fields-card]")).toBeTruthy();
   const search = screen.getByRole("searchbox", { name: "搜索配置项" });
   await userEvent.type(search, "learn");
   expect(screen.getByLabelText("learn_concurrency")).toBeTruthy();
@@ -307,6 +316,11 @@ it("shows the shared skeleton only on first load, not over an existing form duri
 
 it("keeps independent form/raw drafts on refetch and exposes their combined dirty state", async () => {
   const user = userEvent.setup();
+  api.fetchPluginConfigRaw.mockImplementation(async () => ({ toml: serverRaw, revision: serverRaw }));
+  api.fetchPluginConfig.mockImplementation(async () => ({
+    plugin: "draft-test", revision: serverValue,
+    fields: [{ name: "test_value", kind: "string", current: serverValue }],
+  }));
   renderWorkspace();
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
@@ -333,6 +347,15 @@ it("keeps independent form/raw drafts on refetch and exposes their combined dirt
   await user.click(screen.getByRole("button", { name: "refresh plugin raw" }));
   await waitFor(() => expect(api.fetchPluginConfigRaw.mock.calls.length).toBeGreaterThan(rawFetchesBeforeRefresh));
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
+  api.putPluginConfigRaw.mockRejectedValueOnce(new Error("原始配置已变化"));
+  await user.click(screen.getByRole("button", { name: "保存 TOML" }));
+  expect(api.putPluginConfigRaw).toHaveBeenCalledWith("draft-test", "raw draft = true", "original = true\n");
+  expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("raw draft = true");
+  await user.click(screen.getByRole("tab", { name: "表单" }));
+  api.putPluginConfig.mockRejectedValueOnce(new Error("配置已变化"));
+  await user.click(screen.getByRole("button", { name: "保存配置" }));
+  expect(api.putPluginConfig).toHaveBeenCalledWith("draft-test", { test_value: "form draft" }, "server value");
+  expect((screen.getByLabelText("test_value") as HTMLInputElement).value).toBe("form draft");
 });
 
 it("announces normal save only globally and preserves the Raw TOML restart requirement", async () => {
@@ -857,12 +880,17 @@ it("requires one confirmation before changing plugins and keeps the draft on can
   const field = await screen.findByLabelText("test_value") as HTMLInputElement;
   await user.clear(field);
   await user.type(field, "leave this here");
-  void router.navigate("/plugins/second", { replace: true });
+  await act(async () => { await router.navigate("/plugins/second", { replace: true }); });
   expect(await screen.findByRole("alertdialog", { name: "有未保存的配置草稿" })).not.toBeNull();
   await user.click(screen.getByRole("button", { name: "取消" }));
   expect(router.state.location.pathname).toBe("/plugins/draft-test");
   expect(field.value).toBe("leave this here");
-  void router.navigate("/plugins/second", { replace: true });
+  // The cancel action closes the confirmation and releases the router blocker asynchronously.
+  await waitFor(() => {
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect([...router.state.blockers.values()].every(blocker => blocker.state === "unblocked")).toBe(true);
+  });
+  await act(async () => { await router.navigate("/plugins/second", { replace: true }); });
   await user.click(await screen.findByRole("button", { name: "不保存并离开" }));
   await waitFor(() => expect(router.state.location.pathname).toBe("/plugins/second"));
   expect(screen.queryByRole("alertdialog")).toBeNull();

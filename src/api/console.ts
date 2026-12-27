@@ -26,6 +26,7 @@ export {
   fetchPluginConfig,
   putPluginConfig,
   fetchPluginConfigRaw,
+  fetchPluginConfigRawSnapshot,
   putPluginConfigRaw,
   fetchCommonConfig,
   putCommonConfig,
@@ -266,6 +267,7 @@ export type LlmUiData = {
 
 export type PluginConfigData = {
   plugin: string;
+  revision?: string | null;
   module?: string;
   fields: PluginConfigField[];
   field_groups?: PluginConfigFieldGroup[];
@@ -567,6 +569,8 @@ export type LlmProviderRegisteredModel = {
   capabilities?: LlmProviderCapability[];
   model_effort?: LlmProviderModelEffort | string;
   pricing_rules?: LlmProviderPricingRule[];
+  /** 空值继承全局币种；仅影响该模型全部价格规则。 */
+  pricing_currency?: string;
 };
 
 export type LlmProviderPricingRule = {
@@ -609,6 +613,7 @@ export type LlmProviderRow = {
 };
 
 export type LlmProvidersConfig = {
+  supports_model_pricing_currency?: boolean;
   providers: LlmProviderRow[];
   routing: {
     chain_fallback: string[];

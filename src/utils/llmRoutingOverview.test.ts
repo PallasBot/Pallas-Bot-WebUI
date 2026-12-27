@@ -59,7 +59,7 @@ describe("explicit task backup removal", () => {
     expect(rows.find((row) => row.task === "drunk")?.candidates.map((row) => row.model))
       .toEqual(["gpt-6-luna", "deepseek/deepseek-flash"]);
     expect(rows.find((row) => row.task === "turn_decision")?.candidates.map((row) => row.model))
-      .toEqual(["other-default"]);
+      .toEqual([]);
     // Unassigned tasks can still use the global chain.
     expect(rows.find((row) => row.task === "memory_episode")?.candidates.map((row) => row.providerId))
       .toEqual(["cpa", "other"]);
@@ -95,6 +95,25 @@ describe("explicit task backup removal", () => {
     };
     const rows = summarizeTaskRouting(doc, {});
     expect(rows.find((row) => row.task === "llm_chat")?.candidates.map((row) => row.providerId)).toEqual(["A"]);
-    expect(rows.find((row) => row.task === "turn_decision")?.candidates.map((row) => row.providerId)).toEqual(["B", "A"]);
+    expect(rows.find((row) => row.task === "turn_decision")?.candidates.map((row) => row.providerId)).toEqual([]);
   });
+});
+
+it("enables decision only for explicitly selected models, preserves it through bulk tier edits, and clears it", () => {
+  const doc: LlmProvidersConfig = {
+    providers: [provider("A"), provider("B")],
+    routing: { tasks: { turn_decision: "A" }, chain_fallback: ["B"], tier_backups: { low: "B" } },
+  };
+  const row = (value: LlmProvidersConfig) => summarizeTaskRouting(value, {}).find((item) => item.task === "turn_decision");
+  expect(row(doc)?.candidates).toEqual([]);
+  const routes = foldTaskRoutes(doc);
+  expect(routes.turn_decision.primary.model).toBe("");
+  routes.turn_decision.primary.model = "decision";
+  routes.turn_decision.backup = { providerId: "B", model: "backup" };
+  const configured = applyTaskRoutes(doc, routes);
+  expect(row(configured)?.candidates.map((candidate) => candidate.model)).toEqual(["decision", "backup"]);
+  const cleared = foldTaskRoutes(configured);
+  cleared.turn_decision.primary.model = "";
+  cleared.turn_decision.backup.model = "";
+  expect(row(applyTaskRoutes(configured, cleared))?.candidates).toEqual([]);
 });

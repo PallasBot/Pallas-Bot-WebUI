@@ -5,7 +5,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "@/styles/update-page.css";
 import { axiosErrorDetail } from "@/api/http";
-import { fetchAiInstallStatus, fetchPluginConfig, putPluginConfig } from "@/api/console";
+import { fetchAiInstallStatus, putPluginConfig } from "@/api/console";
 import {
   fetchUpdateChangelog,
   fetchUpdateCheckAll,
@@ -78,7 +78,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import UiInput from "@/components/ui/UiInput";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -94,18 +93,14 @@ import {
   LayoutDashboard,
   Play,
   RefreshCw,
-  Save,
   Server,
   Tag,
   Timer,
-  Trash2,
 } from "lucide-react";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 
-const PB_PROTOCOL_PLUGIN = "pb_protocol";
 const PB_WEBUI_PLUGIN = "pb_webui";
-const GITHUB_TOKEN_FIELD = "pallas_protocol_github_token";
 const WEBUI_AUTO_ENABLED = "pallas_webui_auto_update_enabled";
 const BOT_AUTO_ENABLED = "pallas_bot_auto_update_enabled";
 const BOT_UPDATE_TRACK = "pallas_bot_update_track";
@@ -306,6 +301,7 @@ function releaseNotesFoldSummary(
 const RELEASE_STATES = {
   checking: { label: "检查中", tone: "secondary" },
   failed: { label: "检查失败", tone: "destructive" },
+  stale: { label: "上次结果", tone: "warn" },
   available: { label: "有新版本", tone: "warn" },
   current: { label: "已是最新", tone: "success" },
   development: { label: "开发版本", tone: "secondary" },
@@ -404,11 +400,6 @@ export default function UpdatePage() {
   const [err, setErr] = useState("");
   const [botLogAt, setBotLogAt] = useState<{ at: number; message: string } | null>(null);
   const [gitMirrorOpen, setGitMirrorOpen] = useState(false);
-  const [ghTokenInput, setGhTokenInput] = useState("");
-  const [ghTokenHadValue, setGhTokenHadValue] = useState(false);
-  const [ghTokenHintLoaded, setGhTokenHintLoaded] = useState(false);
-  const [ghTokenBusy, setGhTokenBusy] = useState(false);
-  const [ghTokenErr, setGhTokenErr] = useState("");
   const [changelog, setChangelog] = useState<ChangelogView | null>(null);
   const [showChangelogAfterUpdate, setShowChangelogAfterUpdate] = useState(
     () => readPrefs().showUpdateChangelog,
@@ -529,7 +520,7 @@ export default function UpdatePage() {
     : aiRuntime.state === "current" ? "current" : "unknown";
   const states = [webState, botState, runtimeState];
   const updates = ["WebUI", isDocker ? "Bot 正式版" : "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
-  const incomplete = states.includes("failed") || webState === "unknown" || botState === "unknown"
+  const incomplete = states.includes("failed") || states.includes("stale") || webState === "unknown" || botState === "unknown"
     || (runtimeState === "unknown" && aiRuntime.state !== "external");
   const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
     : updates.length ? `${updates.join("、")} 有新版本${incomplete ? "，部分版本状态未确认" : ""}`
@@ -592,10 +583,6 @@ export default function UpdatePage() {
     ],
     [web?.release_url],
   );
-
-  useEffect(() => {
-    void loadGithubTokenHint();
-  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -786,73 +773,6 @@ export default function UpdatePage() {
   function queueChangelogAfterUpdate(kind: ManualApplyKind, tag: string) {
     if (!readPrefs().showUpdateChangelog) return;
     writePendingChangelog({ kind, tag });
-  }
-
-  async function loadGithubTokenHint() {
-    setGhTokenErr("");
-    setGhTokenHintLoaded(false);
-    try {
-      const data = await fetchPluginConfig(PB_PROTOCOL_PLUGIN);
-      const f = data.fields.find((x) => x.name === GITHUB_TOKEN_FIELD);
-      const cur = f?.current;
-      const s = cur === null || cur === undefined ? "" : String(cur).trim();
-      setGhTokenHadValue(s.length > 0);
-      setGhTokenInput("");
-    } catch (e) {
-      setGhTokenErr(e instanceof Error ? e.message : String(e));
-      setGhTokenHadValue(false);
-    } finally {
-      setGhTokenHintLoaded(true);
-    }
-  }
-
-  async function saveGithubToken() {
-    const next = ghTokenInput.trim();
-    if (!next) {
-      setGhTokenErr("请输入新令牌，或使用下方「清除」移除已保存的令牌");
-      return;
-    }
-    setGhTokenBusy(true);
-    setGhTokenErr("");
-    try {
-      await putPluginConfig(PB_PROTOCOL_PLUGIN, { [GITHUB_TOKEN_FIELD]: next });
-      await invalidatePluginCatalogQueries(qc);
-      setGhTokenHadValue(true);
-      setGhTokenInput("");
-      pushConsoleToast("GitHub 令牌已保存；若未立即生效可重启 Bot", "ok");
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e);
-      setGhTokenErr(detail);
-      pushConsoleToast(detail, "err");
-    } finally {
-      setGhTokenBusy(false);
-    }
-  }
-
-  async function clearGithubToken() {
-    if (
-      !(await confirm({
-        title: "清除 GitHub 令牌",
-        subtitle: "确定清除已保存的 GitHub 令牌？",
-        confirmLabel: "清除",
-      }))
-    )
-      return;
-    setGhTokenBusy(true);
-    setGhTokenErr("");
-    try {
-      await putPluginConfig(PB_PROTOCOL_PLUGIN, { [GITHUB_TOKEN_FIELD]: "" });
-      await invalidatePluginCatalogQueries(qc);
-      setGhTokenHadValue(false);
-      setGhTokenInput("");
-      pushConsoleToast("GitHub 令牌已清除；重启 Bot 后生效", "ok");
-    } catch (e) {
-      const detail = e instanceof Error ? e.message : String(e);
-      setGhTokenErr(detail);
-      pushConsoleToast(detail, "err");
-    } finally {
-      setGhTokenBusy(false);
-    }
   }
 
   async function saveAutoUpdate(patch: Partial<typeof autoDraft>) {
@@ -1131,67 +1051,6 @@ export default function UpdatePage() {
   const webReleaseHref = (web?.release_url || "").trim() || WEBUI_RELEASES_PAGE;
   const botReleaseHref = (bot?.release_url || "").trim() || BOT_RELEASES_PAGE;
 
-  const githubTokenPanel = (
-      <details id="console-update-github" className="update-page__gh-fold">
-        <summary className="update-page__gh-fold-summary">
-          GitHub 令牌
-          <span className="muted">
-            {" "}
-            ·{" "}
-            {!ghTokenHintLoaded ? "加载中…" : ghTokenHadValue ? "已配置" : "未配置"}
-          </span>
-        </summary>
-        <div className="update-page__gh-fold-body muted update-page__bd">
-          <p>
-            可选，用于检查和下载 GitHub 发布的版本
-          </p>
-          <form name="github-token-settings" autoComplete="off" onSubmit={(event) => event.preventDefault()} className="update-page__gh-row">
-            <UiInput
-              id="update-github-token"
-              name="github-access-token"
-              aria-label="GitHub 访问令牌"
-              className="update-page__gh-inp"
-              type="password"
-              revealable
-              autoComplete="new-password"
-              spellCheck={false}
-              autoCapitalize="off"
-              placeholder="输入 GitHub 访问令牌"
-              disabled={ghTokenBusy}
-              value={ghTokenInput}
-              onValueChange={setGhTokenInput}
-            />
-            <Button
-              type="button"
-              size="sm"
-              className="group"
-              icon={Save}
-              iconMotion="scale"
-              iconBusy={ghTokenBusy}
-              disabled={ghTokenBusy}
-              onClick={() => void saveGithubToken()}
-            >
-              {ghTokenBusy ? "保存中…" : "保存"}
-            </Button>
-            {ghTokenHadValue ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="group"
-                icon={Trash2}
-                disabled={ghTokenBusy}
-                onClick={() => void clearGithubToken()}
-              >
-                清除
-              </Button>
-            ) : null}
-          </form>
-          {ghTokenErr ? <div className="alert alert--err update-page__gh-alert">{ghTokenErr}</div> : null}
-        </div>
-      </details>
-  );
-
   return (
     <div className="update-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">
@@ -1243,8 +1102,8 @@ export default function UpdatePage() {
                   aiInstallQ.refetch(),
                   qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
                   qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-                  qc.invalidateQueries({ queryKey: ["plugin-versions-official"] }),
-                  qc.invalidateQueries({ queryKey: ["plugin-versions-community"] }),
+                  qc.invalidateQueries({ queryKey: ["plugins-official-extensions", "nav-notice"] }),
+                  qc.invalidateQueries({ queryKey: ["plugins-community-store", "nav-notice"] }),
                   qc.invalidateQueries({ queryKey: ["webui-release-versions"] }),
                 ]);
               }}
@@ -1269,7 +1128,7 @@ export default function UpdatePage() {
         ]}
       />
 
-      {pageTab === "plugins" ? <PluginVersionPanel footer={githubTokenPanel} refreshHost={pluginRefreshHost} /> : (
+      {pageTab === "plugins" ? <PluginVersionPanel refreshHost={pluginRefreshHost} /> : (
       <div className="page-viewport__body">
       {pageTab === "system" && q.isError ? <p className="alert alert--err" role="alert">无法检查 WebUI 和 Bot 的版本；请检查网络与镜像设置后重试</p> : null}
       <div className="update-page__panels">
@@ -1279,7 +1138,7 @@ export default function UpdatePage() {
           <CardHeader className={UPDATE_PANEL_HD}>
             <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
               <PanelTitleIcon icon={LayoutDashboard} />
-              控制台 WebUI
+              控制台
               <ReleaseStatus state={webState} />
             </CardTitle>
             <div className="update-page__panel-hd-actions">
@@ -1331,7 +1190,7 @@ export default function UpdatePage() {
             ) : null}
 
             {web?.error ? (
-              <p className="alert alert--err update-page__release-inline-alert">
+              <p className={cn("alert update-page__release-inline-alert", web.using_cached_result ? "alert--warn" : "alert--err")}>
                 {web.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(web.checked_at)}）：` : "检查失败："}
                 {web.error}
               </p>
@@ -1460,7 +1319,7 @@ export default function UpdatePage() {
             )}
 
             {bot?.error ? (
-              <p className="alert alert--err update-page__release-inline-alert">
+              <p className={cn("alert update-page__release-inline-alert", bot.using_cached_result ? "alert--warn" : "alert--err")}>
                 {bot.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(bot.checked_at)}）：` : "检查失败："}
                 {bot.error}
               </p>
@@ -1879,7 +1738,6 @@ export default function UpdatePage() {
 
       </div>
 
-      {githubTokenPanel}
       </div>
       )}
       <WebuiVersionDialog

@@ -338,6 +338,7 @@ it.each(["unknown", undefined] as const)("reports a successful provider save wit
     return runtimeStatus ? { application: { saved: true, runtime_status: runtimeStatus, message: "运行状态未知" } } : {};
   });
   renderPage(true);
+  await user.click(within(await screen.findByRole("list", { name: "服务商列表" })).getByRole("button", { name: /openai/ }));
   await user.click(await screen.findByRole("tab", { name: "连接与密钥" }));
   const baseUrl = await screen.findByLabelText("API 基础 URL");
   await user.clear(baseUrl);
@@ -477,6 +478,7 @@ it("keeps provider and model edits in one draft while switching configuration vi
 
 it("puts the price first and keeps price-rule order and units when editing conditions", async () => {
   const user = userEvent.setup();
+  serverConfig.supports_model_pricing_currency = true;
   serverConfig.routing.cost_currency = "CNY";
   serverConfig.providers[0]!.models = [{
     model_id: "m1", name: "gpt-4o", capabilities: ["text"],
@@ -501,6 +503,11 @@ it("puts the price first and keeps price-rule order and units when editing condi
     .map((id) => document.getElementById(id)?.textContent).join(" ");
   expect(described(inPrice)).toBe("CNY 按每百万 Token 计价");
   expect(described(second.getByRole("textbox", { name: "每次请求单价" }))).toBe("CNY 按每次请求计价");
+  await user.click(first.getByRole("combobox", { name: "输入币种（整个模型）" }));
+  await user.click(await screen.findByRole("option", { name: "USD · 美元" }));
+  expect(described(inPrice)).toBe("USD 按每百万 Token 计价");
+  expect(described(second.getByRole("textbox", { name: "每次请求单价" }))).toBe("USD 按每次请求计价");
+  expect(inPrice.value).toBe("1");
 
   const minTokens = first.getByPlaceholderText("最少输入 Token（选填）") as HTMLInputElement;
   expect(minTokens.closest("details")?.open).toBe(false);
@@ -513,7 +520,7 @@ it("puts the price first and keeps price-rule order and units when editing condi
   expect(api.putLlmProvider).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "保存服务商" }));
   await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
-    models: [expect.objectContaining({ name: "gpt-4o", pricing_rules: [
+    models: [expect.objectContaining({ name: "gpt-4o", pricing_currency: "USD", pricing_rules: [
       expect.objectContaining({ id: "token", kind: "token", price_in: 1, input_tokens_min: 64 }),
       expect.objectContaining({ id: "request", kind: "per_request", price_per_request: 0.08, daily_ranges: [["08:00", "10:00"]] }),
     ] })],
@@ -521,7 +528,7 @@ it("puts the price first and keeps price-rule order and units when editing condi
   resolveProviderSave?.();
 });
 
-it("discovers the enabled provider's declared capabilities without writing settings or running inference", async () => {
+it("waits for provider selection before discovering declared capabilities", async () => {
   api.fetchLlmProviderModels.mockResolvedValue({ ok: true, models: ["demo", "demo-text"], capabilities: { demo: ["text", "image"], "demo-text": ["text"] } });
   const provider = serverConfig.providers[0]!;
   serverConfig.providers.unshift({ ...provider, id: "disabled", enabled: false });
@@ -531,6 +538,10 @@ it("discovers the enabled provider's declared capabilities without writing setti
   const providerCount = within(providerHeading.parentElement!).getByText("2");
   expect(providerCount.classList.contains("badge--compact")).toBe(true);
   const openai = within(list).getByRole("button", { name: /openai/ });
+  expect(openai.getAttribute("aria-pressed")).toBe("false");
+  expect(screen.queryByRole("tab", { name: "模型列表" })).toBeNull();
+  expect(api.fetchLlmProviderModels).not.toHaveBeenCalled();
+  await userEvent.setup().click(openai);
   expect(openai.getAttribute("aria-pressed")).toBe("true");
   expect(screen.getByRole("tab", { name: "模型列表" }).getAttribute("aria-selected")).toBe("true");
   expect((screen.getByRole("button", { name: "保存服务商" }) as HTMLButtonElement).disabled).toBe(true);
@@ -559,6 +570,7 @@ it("keeps the draft when a provider switch is cancelled and discards it when con
   const user = userEvent.setup();
   serverConfig.providers.push({ ...serverConfig.providers[0]!, id: "other", base_url: "https://other.example/v1" });
   renderPage(true);
+  await user.click(within(await screen.findByRole("list", { name: "服务商列表" })).getByRole("button", { name: /openai/ }));
   await user.click(await screen.findByRole("tab", { name: "连接与密钥" }));
   const address = await screen.findByLabelText("API 基础 URL") as HTMLInputElement;
   await user.clear(address);
@@ -602,4 +614,31 @@ it("places Ollama in the provider rail and groups the running and routing views"
   expect(router.state.location.search).not.toContain("panel=");
   expect(api.putLlmLocalRoutingConfig).not.toHaveBeenCalled();
   expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
+});
+
+it("saves the task in its dialog and preserves the open editor after a failed save", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  await screen.findByText("openai");
+  await selectTab(user, /任务编排/);
+  await screen.findByRole("tab", { name: "任务分工" });
+  expect(screen.queryByRole("tab", { name: "逐任务" })).toBeNull();
+  const row = screen.getByText("回复决策").closest("li")!;
+  expect(within(row).getByText("规则判断")).toBeTruthy();
+  await user.click(within(row).getByRole("button", { name: "指定模型：回复决策" }));
+  const dialog = await screen.findByRole("dialog");
+  await user.click(within(dialog).getByRole("combobox", { name: "回复决策主服务商" }));
+  await user.click(await screen.findByRole("option", { name: "openai" }));
+  await user.click(within(dialog).getByRole("combobox", { name: "回复决策主模型" }));
+  await user.type(await screen.findByPlaceholderText("输入模型名，Enter 确认"), "gpt-4o{Enter}");
+  api.putLlmProvidersConfig.mockRejectedValueOnce(new Error("save failed"));
+  await user.click(within(dialog).getByRole("button", { name: "保存" }));
+  expect(await within(dialog).findByRole("alert")).toBeTruthy();
+  expect(within(dialog).getByRole("combobox", { name: "回复决策主模型" }).textContent).toContain("gpt-4o");
+  expect(api.putLlmProvidersConfig).toHaveBeenCalledTimes(1);
+  await user.click(within(dialog).getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(serverConfig.routing.tasks.turn_decision).toBe("openai");
+  expect(serverConfig.providers[0].task_models?.turn_decision).toBe("gpt-4o");
+  expect(within(row).getByText("gpt-4o")).toBeTruthy();
 });

@@ -1,3 +1,5 @@
+import { Fragment } from "react";
+import ConfigFieldsCard from "@/components/config/ConfigFieldsCard";
 import { Database, RefreshCw } from "lucide-react";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -73,11 +75,12 @@ function ResourceStatus() {
 }
 
 export default function ArknightsKnowledgeForm({
-  fields, fieldValues, onFieldChange,
+  fields, fieldValues, onFieldChange, fieldsCard = false,
 }: {
   fields: PluginConfigField[];
   fieldValues: Record<string, string>;
   onFieldChange: (name: string, value: string) => void;
+  fieldsCard?: boolean;
 }) {
   const known = new Set(groups.flatMap((group) => group.names));
   const byName = new Map(fields.map((field) => [field.name, field]));
@@ -93,9 +96,12 @@ export default function ArknightsKnowledgeForm({
     fields: fields.filter((field) => !known.has(field.name)),
   });
 
+  const FieldsSurface = fieldsCard ? ConfigFieldsCard : Fragment;
   return (
     <div className="space-y-5">
       <ResourceStatus />
+      <FieldsSurface>
+      <div className="space-y-5">
       {content.filter((group) => group.fields.length).map(({ title, description, fields }) => (
         <section key={title} className="min-w-0 space-y-3" aria-label={title}>
           <ConfigSectionHeading title={title} description={description} />
@@ -111,6 +117,8 @@ export default function ArknightsKnowledgeForm({
           </div>
         </section>
       ))}
+      </div>
+      </FieldsSurface>
     </div>
   );
 }

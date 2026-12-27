@@ -2,7 +2,7 @@ import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createPortal } from "react-dom";
 import { ArrowUpToLine, BadgeCheck, Filter, Package, RefreshCw, Tags, Users } from "lucide-react";
@@ -72,7 +72,7 @@ function buildRows(official: OfficialExtensionRow[], community: CommunityPluginR
       id: row.plugin_id,
       title: row.name || row.plugin_id,
       current: row.installed_version || row.installed_ref || "未确认",
-      latest: row.index_version || row.latest_ref || "未确认",
+      latest: row.latest_version || row.index_version || row.latest_ref || "未确认",
       hasUpdate: row.has_update ?? null,
       locked: Boolean(row.locked),
       lockedVersion: row.locked_version || null,
@@ -82,6 +82,15 @@ function buildRows(official: OfficialExtensionRow[], community: CommunityPluginR
     });
   }
   return rows;
+}
+
+type VersionVerification = { before: string; expected?: string };
+
+function confirmsUpdate(row: VersionRow | undefined, pending: VersionVerification): boolean {
+  if (!row || row.current === "未确认") return false;
+  if (row.hasUpdate === false) return true;
+  if (pending.expected) return row.current.replace(/^v/, "") === pending.expected.replace(/^v/, "");
+  return row.current !== pending.before;
 }
 
 function safeIcon(row: VersionRow): string | null {
@@ -94,7 +103,7 @@ function safeIcon(row: VersionRow): string | null {
   return null;
 }
 
-export default function PluginVersionPanel({ footer, refreshHost }: { footer?: ReactNode; refreshHost: HTMLElement | null }) {
+export default function PluginVersionPanel({ refreshHost }: { refreshHost: HTMLElement | null }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [tab, setTab] = useState<FilterTab>("all");
@@ -104,6 +113,9 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
   const [batchBusy, setBatchBusy] = useState(false);
   const [batchHint, setBatchHint] = useState("");
   const [error, setError] = useState("");
+  const [unverified, setUnverified] = useState<Record<string, VersionVerification>>({});
+  const [pendingRestart, setPendingRestart] = useState<Set<string>>(() => new Set());
+  const [refreshError, setRefreshError] = useState("");
   const [dialogRow, setDialogRow] = useState<VersionRow | null>(null);
   const mountedRef = useRef(true);
   const watchersRef = useRef(new Set<AbortController>());
@@ -118,12 +130,12 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
   }, []);
 
   const officialQ = useQuery({
-    queryKey: ["plugin-versions-official"],
-    queryFn: () => fetchOfficialExtensions(),
+    queryKey: ["plugins-official-extensions", "nav-notice"],
+    queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
     staleTime: 30_000,
   });
   const communityQ = useQuery({
-    queryKey: ["plugin-versions-community"],
+    queryKey: ["plugins-community-store", "nav-notice"],
     queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
     staleTime: 30_000,
   });
@@ -132,6 +144,13 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
     () => buildRows(officialQ.data ?? [], communityQ.data?.plugins ?? []),
     [officialQ.data, communityQ.data],
   );
+  useEffect(() => {
+    setUnverified((previous) => {
+      const unresolved = Object.fromEntries(Object.entries(previous).filter(([key, pending]) =>
+        !confirmsUpdate(rows.find((row) => `${row.kind}:${row.id}` === key), pending)));
+      return Object.keys(unresolved).length === Object.keys(previous).length ? previous : unresolved;
+    });
+  }, [rows]);
   const sourceRows = useMemo(() => source === "all" ? rows : rows.filter((row) => row.kind === source), [rows, source]);
   const counts = useMemo(
     () => ({
@@ -152,20 +171,36 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
   }, [sourceRows, search, tab]);
   const pager = useConsoleLocalPager(filtered.length, JSON.stringify([source, tab, search.trim()]));
   const eligibleForBatch = useMemo(
-    () => rows.filter((row) => row.hasUpdate === true && !row.locked && row.updateEnabled),
-    [rows],
+    () => rows.filter((row) => row.hasUpdate === true && !row.locked && row.updateEnabled && !unverified[`${row.kind}:${row.id}`]),
+    [rows, unverified],
   );
 
   async function refreshAll() {
-    await Promise.all([
-      officialQ.refetch(),
-      communityQ.refetch(),
-      qc.invalidateQueries({ queryKey: ["plugin-version-catalog"] }),
-    ]);
+    setRefreshError("");
+    try {
+      // 与商店和导航使用相同 query keys，先取消在更新前开始的读取再重新请求安装状态。
+      const queries = [
+        ["plugins-official-extensions", "nav-notice"],
+        ["plugins-community-store", "nav-notice"],
+      ];
+      await Promise.all(queries.map((queryKey) => qc.cancelQueries({ queryKey, exact: true })));
+      const [official, community] = await Promise.all([
+        qc.fetchQuery({ queryKey: queries[0], queryFn: () => fetchOfficialExtensions({ skipAssets: true }), staleTime: 0 }),
+        qc.fetchQuery({ queryKey: queries[1], queryFn: () => fetchCommunityPluginStore({ skipAssets: true }), staleTime: 0 }),
+        qc.invalidateQueries({ queryKey: ["plugin-version-catalog"] }),
+      ]);
+      const fresh = buildRows(official, community.plugins ?? []);
+      setUnverified((previous) => Object.fromEntries(Object.entries(previous).filter(([key, pending]) =>
+        !confirmsUpdate(fresh.find((row) => `${row.kind}:${row.id}` === key), pending))));
+      return fresh;
+    } catch {
+      if (mountedRef.current) setRefreshError("版本列表刷新失败，需重新读取以确认安装状态");
+      return null;
+    }
   }
 
-  async function runRowUpdate(row: VersionRow, batch = false): Promise<boolean> {
-    if (busyKey || batchBusy || !row.updateEnabled || row.locked) return false;
+  async function runRowUpdate(row: VersionRow, batch = false): Promise<VersionVerification | null> {
+    if (busyKey || (!batch && batchBusy) || !row.updateEnabled || row.locked) return null;
     const key = `${row.kind}:${row.id}`;
     if (batch) {
       setBatchHint(`正在更新 ${row.title}…`);
@@ -190,16 +225,27 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
         { kind: row.kind, target: row.id, action: "update" },
         watcher.signal,
       );
-      if (!mountedRef.current) return false;
-      pushConsoleToast(done.result?.message || done.message || `${row.title} 已更新`, "ok");
-      if (!batch) await refreshAll();
-      return true;
+      if (!mountedRef.current) return null;
+      const pending = { before: row.current, expected: done.result?.version || undefined };
+      setUnverified((previous) => ({ ...previous, [key]: pending }));
+      if (done.result?.needs_restart && !done.result.restart_scheduled) {
+        setPendingRestart((previous) => new Set([...previous, key]));
+      }
+      if (!batch) {
+        const fresh = await refreshAll();
+        if (confirmsUpdate(fresh?.find((item) => `${item.kind}:${item.id}` === key), pending)) {
+          pushConsoleToast(done.result?.message || done.message || `${row.title} 已更新`, "ok");
+        } else {
+          pushConsoleToast(`${row.title} 更新任务已完成，安装版本待确认`, "warn");
+        }
+      }
+      return pending;
     } catch (err) {
-      if (!mountedRef.current) return false;
+      if (!mountedRef.current) return null;
       const detail = axiosErrorDetail(err) || `${row.title} 更新失败`;
       setError(detail);
       if (!batch) pushConsoleToast(detail, "err");
-      return false;
+      return null;
     } finally {
       watchersRef.current.delete(watcher);
       if (mountedRef.current) {
@@ -219,19 +265,23 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
     if (!ok || !mountedRef.current) return;
     setBatchBusy(true);
     setError("");
-    let succeeded = 0;
+    const completed: Record<string, VersionVerification> = {};
     try {
       for (const row of eligibleForBatch) {
         if (!mountedRef.current) break;
-        if (await runRowUpdate(row, true)) succeeded += 1;
+        const result = await runRowUpdate(row, true);
+        if (result) completed[`${row.kind}:${row.id}`] = result;
       }
-      await refreshAll();
-      const failed = eligibleForBatch.length - succeeded;
+      const fresh = await refreshAll();
+      const confirmed = Object.entries(completed).filter(([key, pending]) =>
+        confirmsUpdate(fresh?.find((row) => `${row.kind}:${row.id}` === key), pending)).length;
+      const unresolved = Object.keys(completed).length - confirmed;
+      const failed = eligibleForBatch.length - Object.keys(completed).length;
       pushConsoleToast(
-        failed
-          ? `批量更新完成：成功 ${succeeded} 项，失败 ${failed} 项`
-          : `批量更新完成（${succeeded} 项）`,
-        failed ? "err" : "ok",
+        failed || unresolved
+          ? `批量更新完成：已确认 ${confirmed} 项，失败 ${failed} 项，待确认 ${unresolved} 项`
+          : `批量更新完成（${confirmed} 项）`,
+        failed ? "err" : unresolved ? "warn" : "ok",
       );
     } finally {
       if (mountedRef.current) {
@@ -321,6 +371,9 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
       <div className="page-viewport__body plugin-version-panel__body">
         {batchHint ? <p className="muted text-sm" role="status">{batchHint}</p> : null}
         {error ? <p className="alert alert--err" role="alert">{error}</p> : null}
+        {refreshError ? <p className="alert alert--err" role="alert">{refreshError}</p> : null}
+        {Object.keys(unverified).length > 0 ? <p className="muted text-xs" role="status">已完成的更新正在等待安装版本确认；可刷新列表，不必重复更新</p> : null}
+        {pendingRestart.size > 0 ? <p className="muted text-xs" role="status">已安装的新版本可能尚未加载，待重启 Bot 后生效</p> : null}
         {officialQ.isError || communityQ.isError ? (
           <p className="alert alert--err" role="alert">插件版本列表加载失败</p>
         ) : null}
@@ -347,7 +400,9 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
               {slicePage(filtered, pager.page, pager.pageSize).map((row) => {
                 const key = `${row.kind}:${row.id}`;
                 const busy = busyKey === key;
-                const status = row.hasUpdate === true
+                const status = unverified[key]
+                  ? { text: "版本待确认", tone: "warn" as const }
+                  : row.hasUpdate === true
                   ? (row.locked ? { text: "有新版本", tone: "warn" as const }
                     : row.updateEnabled ? { text: "可更新", tone: "info" as const }
                     : { text: "更新受限", tone: "warn" as const })
@@ -363,6 +418,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
                         <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
                           <Badge variant="outline" size="compact">{row.kind === "official" ? "官方" : "社区"}</Badge>
                           <Badge variant={status.tone} size="compact">{status.text}</Badge>
+                          {pendingRestart.has(key) ? <Badge variant="secondary" size="compact">待重启</Badge> : null}
                           {row.locked ? <Badge variant="secondary" size="compact">已锁定</Badge> : null}
                         </div>
                       </div>
@@ -370,7 +426,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
                     <div className="plugin-version-panel__details min-w-0">
                       <dl className="plugin-version-panel__versions">
                         <div className="min-w-0">
-                          <dt className="muted text-xs">当前版本</dt>
+                          <dt className="muted text-xs">已安装版本</dt>
                           <dd className="break-all font-mono text-sm tabular-nums">{row.current}</dd>
                         </div>
                         <div className="min-w-0">
@@ -392,7 +448,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
                       </Button>
                       <Button type="button" size="sm" icon={ArrowUpToLine} iconMotion="up"
                         aria-label={`更新：${row.title}`}
-                        disabled={row.hasUpdate !== true || row.locked || !row.updateEnabled || batchBusy || Boolean(busyKey)}
+                        disabled={row.hasUpdate !== true || row.locked || !row.updateEnabled || Boolean(unverified[key]) || batchBusy || Boolean(busyKey)}
                         onClick={() => void runRowUpdate(row)}>
                         {busy ? "更新中…" : "更新"}
                       </Button>
@@ -404,7 +460,6 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
           )}
           {pager.showPager && <div className="border-t px-4 py-3"><ConsolePagerBar {...pager} unit="项" embedded /></div>}
         </section>
-        {footer}
       </div>
 
       {dialogRow ? (
@@ -418,7 +473,7 @@ export default function PluginVersionPanel({ footer, refreshHost }: { footer?: R
           title={dialogRow.title}
           repositoryUrl={dialogRow.repositoryUrl}
           restartAvailable={dialogRestartAvailable}
-          onDone={refreshAll}
+          onDone={async () => { await refreshAll(); }}
         />
       ) : null}
     </div>

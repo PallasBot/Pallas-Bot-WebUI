@@ -31,11 +31,12 @@ export function aiRuntimeUpdateOverview(input: AiRuntimeUpdateInput): {
   return { state: "unknown", label: "待检查", current, remote };
 }
 
-export type ReleaseCheckState = "checking" | "failed" | "available" | "current" | "development" | "unknown";
+export type ReleaseCheckState = "checking" | "failed" | "stale" | "available" | "current" | "development" | "unknown";
 
 type ReleaseCheckInput = {
   has_update?: boolean | null;
   error?: string | null;
+  using_cached_result?: boolean;
   development_build?: boolean | null;
   latest_tag?: string | null;
   current_tag?: string | null;
@@ -48,8 +49,9 @@ export function releaseCheckState(
     checking: boolean; failed: boolean; development?: boolean; comparisonRef?: string; currentRef?: string;
   },
 ): ReleaseCheckState {
-  if (failed || result?.error) return "failed";
   if (checking) return "checking";
+  if (result?.using_cached_result) return "stale";
+  if (failed || result?.error) return "failed";
   if (result?.has_update === true) return "available";
   if (development && result?.development_build) return "development";
   const known = (value?: string | null) => Boolean(value?.trim() && !["—", "unknown", "未取得"].includes(value.trim().toLowerCase()));

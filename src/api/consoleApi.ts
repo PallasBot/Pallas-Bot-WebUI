@@ -1316,27 +1316,32 @@ export async function fetchPluginConfig(pluginName: string): Promise<PluginFormC
 export async function putPluginConfig(
   pluginName: string,
   values: Record<string, unknown>,
+  revision?: string,
 ): Promise<PluginFormConfigData> {
   const out = await consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config"]["put"]>(
     `/plugins/${encodeURIComponent(pluginName)}/config`,
-    { values },
+    revision ? { values, revision } : { values },
   );
   invalidatePluginsCache();
   return parsePluginFormConfig(out);
 }
 
 export async function fetchPluginConfigRaw(pluginName: string): Promise<string> {
+  return (await fetchPluginConfigRawSnapshot(pluginName)).toml;
+}
+
+export async function fetchPluginConfigRawSnapshot(pluginName: string) {
   const out: OpenapiPluginConfigRawData = await consoleOpenapiGet<
     ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/raw"]["get"]
   >(`/plugins/${encodeURIComponent(pluginName)}/config/raw`);
   if (!isRecord(out) || !isString(out.toml)) throw new Error("插件原始配置: 响应异常");
-  return out.toml;
+  return { toml: out.toml, revision: out.revision };
 }
 
-export async function putPluginConfigRaw(pluginName: string, toml: string): Promise<PluginFormConfigData> {
+export async function putPluginConfigRaw(pluginName: string, toml: string, revision?: string): Promise<PluginFormConfigData> {
   const out = await consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/raw"]["put"]>(
     `/plugins/${encodeURIComponent(pluginName)}/config/raw`,
-    { toml },
+    revision ? { toml, revision } : { toml },
   );
   invalidatePluginsCache();
   return parsePluginFormConfig(out);
@@ -1425,6 +1430,7 @@ function isLlmProviderModel(value: unknown): boolean {
     && optionalIs(value, "name", isString)
     && optionalIs(value, "capabilities", isStringArray)
     && optionalIs(value, "model_effort", isString)
+    && optionalIs(value, "pricing_currency", isString)
     && optionalIs(value, "pricing_rules", (rules) => Array.isArray(rules) && rules.every(isRecord));
 }
 
@@ -1498,7 +1504,8 @@ function parseLlmProvidersConfig(value: unknown): LlmProvidersConfig {
   if (!Array.isArray(providers) || !providers.every(isLlmProviderConfigRow) || !isLlmProvidersRouting(routingIn)) {
     throw new Error("LLM providers config: 响应异常");
   }
-  if (!optionalIs(value, "providers_file", isString) || !optionalIs(value, "file_exists", isBoolean)) {
+  if (!optionalIs(value, "providers_file", isString) || !optionalIs(value, "file_exists", isBoolean)
+      || !optionalIs(value, "supports_model_pricing_currency", isBoolean)) {
     throw new Error("LLM providers config: 响应异常");
   }
 
@@ -4400,13 +4407,15 @@ export async function postAiNcmLogout(): Promise<AiProxyResult> {
   );
 }
 
+// Backend checks may try several GitHub mirrors and fetch Bot refs.
+const UPDATE_CHECK_TIMEOUT_MS = 150_000;
 let updateCheckInflight: Promise<UpdateCheckData> | null = null;
 
 export async function fetchUpdateCheck(): Promise<UpdateCheckData> {
   if (!updateCheckInflight) {
     updateCheckInflight = (async () =>
       (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check"]["get"]>(
-        "/update/check",
+        "/update/check", { timeout: UPDATE_CHECK_TIMEOUT_MS },
       )) as UpdateCheckData)().finally(() => {
       updateCheckInflight = null;
     });
@@ -4449,9 +4458,10 @@ export async function fetchUpdateCheckAll(mode: UpdateCheckMode = "normal"): Pro
   const request = (async () => {
     try {
       type Operation = ConsoleOpenapiPaths["/pallas/api/update/check-all"]["get"];
-      return (mode === "normal"
-        ? await consoleOpenapiGet<Operation>("/update/check-all")
-        : await consoleOpenapiGet<Operation>("/update/check-all", { params: { mode } })) as UpdateCheckAllData;
+      return (await consoleOpenapiGet<Operation>("/update/check-all", {
+        ...(mode !== "normal" && { params: { mode } }),
+        timeout: UPDATE_CHECK_TIMEOUT_MS,
+      })) as UpdateCheckAllData;
     } catch (err) {
       // Old Bot versions may only expose the two independent readers. Never mask auth or network errors.
       if (!isAxiosError(err) || (err.response?.status !== 404 && err.response?.status !== 405)) throw err;
@@ -4467,7 +4477,7 @@ export async function fetchBotUpdateCheck(): Promise<BotUpdateCheckData> {
   if (!botUpdateCheckInflight) {
     botUpdateCheckInflight = (async () =>
       (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/bot/check"]["get"]>(
-        "/update/bot/check",
+        "/update/bot/check", { timeout: UPDATE_CHECK_TIMEOUT_MS },
       )) as BotUpdateCheckData)().finally(() => {
       botUpdateCheckInflight = null;
     });

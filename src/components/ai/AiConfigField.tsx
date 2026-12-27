@@ -70,6 +70,7 @@ export function AiModelSelect({
   disabled = false,
   className,
   id,
+  ariaLabel,
 }: {
   value: string;
   onValueChange: (value: string) => void;
@@ -87,6 +88,7 @@ export function AiModelSelect({
   disabled?: boolean;
   className?: string;
   id?: string;
+  ariaLabel?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<ModelTab>("discovered");
@@ -170,6 +172,7 @@ export function AiModelSelect({
           type="button"
           variant="outline"
           role="combobox"
+          aria-label={ariaLabel}
           aria-expanded={open}
           disabled={disabled}
           className={cn("h-9 min-w-0 w-full justify-between px-3 font-normal", className)}

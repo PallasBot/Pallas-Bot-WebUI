@@ -246,6 +246,11 @@ html[data-layout="hub"][data-theme="light"] .plugin-config-workspace--dialog .pl
   padding-top: .25rem;
 }
 
+[data-config-fields-card] section:has(> .config-section-heading) + section:has(> .config-section-heading) {
+  padding-top: .75rem;
+  border-top: 1px solid var(--surface-divider);
+}
+
 :is(.plugin-config-dialog, .ai-config-form-page, .config-editor) .config-section-heading :is(h3, h4) {
   font-size: 1rem;
   line-height: 1.5;

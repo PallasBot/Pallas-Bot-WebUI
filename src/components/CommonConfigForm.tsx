@@ -33,6 +33,7 @@ export default function CommonConfigForm({
   inlineSave = true,
   onSaveState,
   navigationPanel,
+  fieldsCard = false,
 }: {
   sectionId: string;
   mode?: "form" | "raw";
@@ -41,6 +42,7 @@ export default function CommonConfigForm({
   inlineSave?: boolean;
   onSaveState?: AiConfigSaveStateHandler;
   navigationPanel?: string;
+  fieldsCard?: boolean;
 }) {
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
@@ -300,7 +302,7 @@ export default function CommonConfigForm({
           {sectionId === "llm" ? (
             <DialogueStrategyForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} llmUi={cfgQ.data?.llm_ui ?? undefined} />
           ) : sectionId === "arknights_kb" ? (
-            <ArknightsKnowledgeForm fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
+            <ArknightsKnowledgeForm fieldsCard={fieldsCard} fields={fields} fieldValues={fieldValues} onFieldChange={setFieldValue} />
           ) : apiFieldGroups?.length ? (
             <DynamicConfigPanel
               fields={fields}

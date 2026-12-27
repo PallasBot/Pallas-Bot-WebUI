@@ -1,177 +1,166 @@
-/* Bot git 管理台 */
+/* Bot git 管理台：共用控件与时间线，不再在卡片内叠加工具条边框。 */
+.bot-git-panel {
+  min-width: 0;
+}
+
 .bot-git-panel__toolbar {
-  margin-bottom: 10px;
-  padding: 0;
-  border: 1px solid var(--border, #e5e7eb);
-  border-radius: 8px;
-  background: var(--surface-muted, #f9fafb);
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
-}
-
-.bot-git-panel__toolbar-track {
-  display: flex;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 10px 14px;
-  padding: 10px 12px;
-  min-width: max-content;
-}
-
-.bot-git-panel__toolbar-track > .chrome-tools__field {
-  flex-shrink: 0;
-}
-
-.bot-git-panel__actions {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 9rem));
   gap: 8px;
-  margin-left: auto;
-  flex-shrink: 0;
+  margin-bottom: 10px;
 }
 
-.bot-git-panel__btn-primary {
-  /* 与页内主色按钮一致，避免 secondary 灰掉主操作 */
-  background: var(--primary, hsl(var(--primary)));
-  color: var(--primary-foreground, hsl(var(--primary-foreground)));
-  border-color: transparent;
+.bot-git-panel__toolbar[data-mode="release"] {
+  grid-template-columns: repeat(2, minmax(0, 9rem));
 }
 
-.bot-git-panel__btn-primary:hover:not(:disabled) {
-  filter: brightness(1.05);
+.bot-git-panel__toolbar[data-mode="docker"] {
+  grid-template-columns: minmax(0, 9rem);
+}
+
+.bot-git-panel__toolbar > .chrome-tools__field {
+  min-width: 0;
+}
+
+.bot-git-panel__toolbar .bot-git-panel__select {
+  width: 100%;
+  min-width: 0;
+  padding-inline: 8px;
+  gap: 4px;
+}
+
+.bot-git-panel__meta,
+.bot-git-panel__note {
+  font-size: 12px;
 }
 
 .bot-git-panel__meta {
-  font-size: 12px;
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .bot-git-panel__progress {
   margin-bottom: 10px;
 }
 
-.bot-git-panel__table-wrap {
-  overflow-x: auto;
-  margin-top: 4px;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: thin;
+.bot-git-panel__history-head,
+.bot-git-panel__history-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
 }
 
-.bot-git-panel__table {
-  width: max-content;
-  min-width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
+.bot-git-panel__history-head {
+  justify-content: space-between;
+  margin-bottom: 10px;
 }
 
-.bot-git-panel__table th,
-.bot-git-panel__table td {
-  text-align: left;
-  padding: 8px 6px;
-  border-bottom: 1px solid var(--border, #e5e7eb);
-  vertical-align: middle;
-  white-space: nowrap;
+.bot-git-panel__history-head h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
 }
 
-.bot-git-panel__table th {
-  color: var(--text-muted, #6b7280);
-  font-weight: 500;
-  font-size: 11px;
+.bot-git-panel__history-tools {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+}
+
+.bot-git-panel__timeline.event-timeline {
+  --event-offset: 12px;
+  margin-block: 0 10px;
+}
+
+.bot-git-panel__timeline-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+}
+
+.bot-git-panel__timeline-content {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+.bot-git-panel__timeline-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 8px;
 }
 
 .bot-git-panel__ref {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
 }
 
 .bot-git-panel__ref code {
-  font: inherit;
-}
-
-.bot-git-panel__badge {
-  margin-left: 6px;
-  vertical-align: middle;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .bot-git-panel__date {
   white-space: nowrap;
   font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 
 .bot-git-panel__msg {
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
 }
 
 .bot-git-panel__row-actions {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
   justify-content: flex-end;
 }
 
 .bot-git-panel__note {
   margin: 10px 0 0;
-  font-size: 12px;
-}
-
-.bot-git-panel__toggle {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  width: 100%;
-  margin-top: 6px;
-  padding: 6px 10px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-control, 8px);
-  background: transparent;
-  cursor: pointer;
-  font: inherit;
-  font-size: 12px;
-  font-weight: 500;
-  color: var(--text-muted);
-  text-align: left;
-  user-select: none;
-}
-
-.bot-git-panel__toggle-chevron {
-  width: 1rem;
-  height: 1rem;
-  flex-shrink: 0;
-  opacity: 0.72;
-  color: var(--text-muted);
-  transition:
-    transform 0.16s ease,
-    opacity 0.16s ease,
-    color 0.16s ease;
-}
-
-.bot-git-panel__toggle.is-expanded .bot-git-panel__toggle-chevron {
-  transform: rotate(90deg);
-  opacity: 0.95;
-  color: var(--text);
-}
-
-.bot-git-panel__toggle:hover {
-  background: color-mix(in srgb, var(--bg-muted) 35%, transparent);
-  color: var(--text);
 }
 
 @media (max-width: 560px) {
   .bot-git-panel__toolbar {
-    margin-left: -2px;
-    margin-right: -2px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .bot-git-panel__toolbar-track {
-    gap: 8px 12px;
-    padding: 8px 10px;
+  .bot-git-panel__toolbar[data-mode="release"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .bot-git-panel__actions {
-    margin-left: 8px;
+  /* The count-only control stays compact in Docker mode. */
+  .bot-git-panel__toolbar {
+    gap: 6px;
+  }
+
+  .bot-git-panel__toolbar .bot-git-panel__select {
+    padding-inline: 6px;
+    gap: 3px;
+  }
+
+  .bot-git-panel__timeline-content {
+    flex-basis: 100%;
+  }
+
+  .bot-git-panel__row-actions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 380px) {
+  .bot-git-panel__toolbar .bot-git-panel__select [data-chrome-prefix-icon] {
+    display: none;
   }
 }
 
@@ -332,30 +321,6 @@
   .update-page__changelog-dialog .update-page__changelog-pref {
     flex-basis: 100%;
   }
-}
-
-.update-page__gh-fold {
-  margin-top: 14px;
-}
-
-.update-page__gh-fold-summary {
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-  padding: 8px 2px;
-  list-style: none;
-}
-
-.update-page__gh-fold-summary::-webkit-details-marker {
-  display: none;
-}
-
-.update-page__gh-fold-body {
-  margin-top: 8px;
-  padding: 4px 2px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
 }
 
 /* 列间距由 .console-hub-page 的 gap 统一，勿再叠 margin */
@@ -1099,30 +1064,6 @@
   margin-top: 14px;
 }
 
-.update-page__gh-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: 12px;
-}
-
-.update-page__gh-inp {
-  flex: 1 1 220px;
-  min-width: 0;
-  max-width: 520px;
-}
-
-.update-page__gh-alert {
-  margin-top: 12px;
-}
-
-.update-page__gh-more {
-  margin: 14px 0 0;
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .update-page__title-keep {
   white-space: nowrap;
 }
@@ -1176,23 +1117,7 @@
     margin-top: 12px !important;
   }
 
-  .update-page__gh-row {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
 
-  .update-page__gh-inp {
-    flex: 1 1 auto;
-    max-width: none;
-  }
-
-  .update-page__gh-row .btn {
-    padding: 7px 12px;
-    font-size: 13px;
-    line-height: 1.25;
-    min-height: 0;
-  }
 }
 
 /* 更新页：优先让版本与操作一眼可扫，手机不必横向拖动。 */
@@ -1213,21 +1138,6 @@
 .update-page__release-stat-value {
   margin: 0;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
-}
-.bot-git-panel__toolbar-track {
-  flex-wrap: wrap;
-  min-width: 0;
-}
-.bot-git-panel__actions {
-  flex-wrap: wrap;
-  flex-shrink: 1;
-}
-.bot-git-panel__table {
-  width: 100%;
-}
-.bot-git-panel__table .bot-git-panel__msg {
-  white-space: normal;
   overflow-wrap: anywhere;
 }
 .update-page__auto-toggles {
@@ -1251,40 +1161,7 @@
     flex-direction: row;
     align-items: center;
   }
-  .bot-git-panel__actions {
-    flex: 1 0 100%;
-    margin-left: 0;
-  }
-  .bot-git-panel__table thead {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-  }
-  .bot-git-panel__table tbody tr {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 5px 8px;
-    padding: 10px 0;
-    border-bottom: 1px solid var(--border);
-  }
-  .bot-git-panel__table tbody td {
-    padding: 0;
-    border: 0;
-  }
-  .bot-git-panel__table .bot-git-panel__ref {
-    white-space: normal;
-    overflow-wrap: anywhere;
-  }
-  .bot-git-panel__msg { grid-area: 2 / 1 / 3 / -1; }
-  .bot-git-panel__date { grid-area: 1 / 2; }
-  .bot-git-panel__table .bot-git-panel__row-actions {
-    grid-column: 1 / -1;
-    justify-content: flex-start;
-    flex-wrap: wrap;
-  }
-  .bot-git-panel__table td[colspan] { grid-column: 1 / -1; }
+
 }
 
 .update-page__release-primary .update-page__apply-note {

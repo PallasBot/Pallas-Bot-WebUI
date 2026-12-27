@@ -211,6 +211,26 @@ export function tokenRows(source: Record<string, LlmTokenMetricBreakdownRow> | u
     .sort((a, b) => b.totalTokens - a.totalTokens || a.key.localeCompare(b.key));
 }
 
+function costAmounts(row: LlmTokenMetricBreakdownRow, fallback = ""): Record<string, number> {
+  return row.by_currency
+    ? Object.fromEntries(Object.entries(row.by_currency).flatMap(([currency, part]) => {
+        const cost = Number(part.cost_total ?? 0);
+        return cost > 0 ? [[currency.trim().toUpperCase(), cost]] : [];
+      }))
+    : Number(row.cost_total ?? 0) > 0 ? { [String(row.cost_currency ?? fallback).trim().toUpperCase()]: Number(row.cost_total) } : {};
+}
+
+function mergeCostAmounts(a: Record<string, number>, b: Record<string, number>) {
+  const merged = { ...a };
+  for (const [currency, amount] of Object.entries(b)) merged[currency] = (merged[currency] ?? 0) + amount;
+  return merged;
+}
+
+function singleCurrencyCost(amounts: Record<string, number>) {
+  const rows = Object.entries(amounts);
+  return rows.length === 1 ? { costCurrency: rows[0]![0], costTotal: rows[0]![1] } : { costCurrency: "", costTotal: 0 };
+}
+
 export type TokenBucket = {
   promptTokens: number;
   completionTokens: number;
@@ -219,6 +239,7 @@ export type TokenBucket = {
   totalTokens: number;
   costTotal: number;
   costCurrency: string;
+  costByCurrency?: Record<string, number>;
 };
 
 export function emptyTokenBucket(): TokenBucket {
@@ -243,20 +264,24 @@ export function tokensFromSlice(tokens: LlmTokenMetricsSlice | undefined | null)
     cacheReadTokens: Number(tokens.cache_read_tokens ?? 0),
     cacheWriteTokens: Number(tokens.cache_write_tokens ?? 0),
     totalTokens: Number(tokens.total_tokens ?? 0) || promptTokens + completionTokens,
-    costTotal: Number(tokens.cost_total ?? 0),
-    costCurrency: String(tokens.cost_currency || "").trim(),
+    ...singleCurrencyCost(costAmounts(tokens)),
+    costByCurrency: costAmounts(tokens),
   };
 }
 
 export function addTokenBuckets(a: TokenBucket, b: TokenBucket): TokenBucket {
+  const costByCurrency = mergeCostAmounts(
+    a.costByCurrency ?? costAmounts({ cost_total: a.costTotal, cost_currency: a.costCurrency }),
+    b.costByCurrency ?? costAmounts({ cost_total: b.costTotal, cost_currency: b.costCurrency }),
+  );
   return {
     promptTokens: a.promptTokens + b.promptTokens,
     completionTokens: a.completionTokens + b.completionTokens,
     cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
     cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
     totalTokens: a.totalTokens + b.totalTokens,
-    costTotal: a.costTotal + b.costTotal,
-    costCurrency: a.costCurrency || b.costCurrency,
+    ...singleCurrencyCost(costByCurrency),
+    costByCurrency,
   };
 }
 
@@ -287,6 +312,7 @@ export function aggregateHistoryTokenRows(
   end: string,
   dimension: TokenBreakdownDimension,
 ): TokenRow[] {
+  const costs = new Map<string, Record<string, number>>();
   const merged: Record<
     string,
     {
@@ -312,7 +338,8 @@ export function aggregateHistoryTokenRows(
       const cacheWriteTokens = Number(metrics.cache_write_tokens ?? 0);
       const totalTokens =
         Number(metrics.total_tokens ?? 0) || promptTokens + completionTokens;
-      const costTotal = Number(metrics.cost_total ?? 0);
+      const amounts = mergeCostAmounts(costs.get(name) ?? {}, costAmounts(metrics, row.ai?.tokens?.cost_currency));
+      costs.set(name, amounts);
       const dst = merged[name] || {
         prompt_tokens: 0,
         completion_tokens: 0,
@@ -326,7 +353,7 @@ export function aggregateHistoryTokenRows(
       dst.cache_read_tokens += cacheReadTokens;
       dst.cache_write_tokens += cacheWriteTokens;
       dst.total_tokens += totalTokens;
-      dst.cost_total += costTotal;
+      dst.cost_total = singleCurrencyCost(amounts).costTotal;
       merged[name] = dst;
     }
   }
@@ -472,11 +499,12 @@ export function buildRangeCostSummary(
   const images = aggregateHistoryImages(rows, start, end);
   const hasImages =
     images.okCount > 0 || images.failCount > 0 || images.imageCount > 0 || images.costTotal > 0;
-  const currency = tokens.costCurrency || images.costCurrency || "";
+  const costs = mergeCostAmounts(tokens.costByCurrency ?? {}, costAmounts({ cost_total: images.costTotal, cost_currency: images.costCurrency }));
+  const { costCurrency: currency, costTotal: totalCost } = singleCurrencyCost(costs);
   return {
     tokenCost: tokens.costTotal,
     imageCost: images.costTotal,
-    totalCost: tokens.costTotal + images.costTotal,
+    totalCost,
     currency,
     hasImages,
     tokenProviderRows: aggregateHistoryTokenCostRows(rows, start, end, "by_provider"),

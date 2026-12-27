@@ -297,6 +297,16 @@
   padding: 12px 16px 16px;
 }
 
+/* Charts share the ingress diagnosis surface rather than repeating card chrome. */
+.charts-page__ingress-chart {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--surface-divider, var(--border));
+}
+
 .charts-page__ingress-pressure-panel { grid-column: 1 / -1; }
 
 .ingress-pressure { position: relative; display: grid; gap: 10px; padding: 8px 0; }

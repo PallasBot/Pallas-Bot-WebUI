@@ -561,6 +561,8 @@ export interface CommunityPluginRow {
   has_update?: boolean | null;
   /** 远端索引声明的版本 */
   index_version?: string | null;
+  /** 最近兼容版本检查结果 */
+  latest_version?: string | null;
   /** 本地实际安装的版本 */
   installed_version?: string | null;
   /** 已安装 commit（短哈希） */
@@ -1164,6 +1166,10 @@ export interface LlmTokenMetricBreakdownRow {
   cache_write_tokens?: number;
   total_tokens?: number;
   cost_total?: number;
+  cost_currency?: string;
+  cost_mixed?: boolean;
+  /** 请求实际币种分桶；旧快照无此字段。 */
+  by_currency?: Record<string, Omit<LlmTokenMetricBreakdownRow, "by_currency">>;
 }
 
 export interface LlmTokenMetricsSlice {
@@ -1177,6 +1183,8 @@ export interface LlmTokenMetricsSlice {
   total_tokens: number;
   cost_total?: number;
   cost_currency?: string;
+  cost_mixed?: boolean;
+  by_currency?: LlmTokenMetricBreakdownRow["by_currency"];
   by_task: Record<string, LlmTokenMetricBreakdownRow>;
   by_provider?: Record<string, LlmTokenMetricBreakdownRow>;
   by_model?: Record<string, LlmTokenMetricBreakdownRow>;
@@ -2578,6 +2586,7 @@ export type BotGitHistoryItem = {
   message: string;
   is_head?: boolean;
   is_latest?: boolean;
+  relation?: "current" | "ancestor" | "descendant" | "unknown";
 };
 
 export type BotGitHistoryData = {
@@ -2670,6 +2679,8 @@ export type UpdateNetworkProbeResult = {
   ok: boolean;
   elapsed_ms: number;
   error?: string;
+  failure_kind?: "rate_limited" | "http_error" | "network_error";
+  http_status?: number;
 };
 
 export type GitMirrorInfo = {

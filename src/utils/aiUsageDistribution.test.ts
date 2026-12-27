@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { LlmTaskStatsHistoryRow, LlmTokenMetricsSlice } from "@/api/pallasTypes";
-import { aggregateGroupUsage, aggregateOverviewCosts, aggregateUsageCost, aggregateUsageRequests, groupUsageByTaskPurpose } from "./aiUsageDistribution";
+import { aggregateGroupUsage, aggregateOverviewCosts, aggregateUsageCost, aggregateUsageRequests, groupUsageByTaskPurpose, historyForBillingCurrency } from "./aiUsageDistribution";
 
 const day = (date: string, tokens: Partial<LlmTokenMetricsSlice>): LlmTaskStatsHistoryRow => ({
   date,
@@ -150,4 +150,29 @@ describe("group usage", () => {
       { key: "turn_decision", value: 0.7 },
     ]);
   });
+});
+
+it("partitions same-day charges and token denominators by actual model currency", () => {
+  const cny = { cost_total: 1.5, total_tokens: 12, prompt_tokens: 8, completion_tokens: 4 };
+  const usd = { cost_total: 2, total_tokens: 8, prompt_tokens: 6, completion_tokens: 2 };
+  const parts = { CNY: cny, USD: usd };
+  const rows = [day(start, {
+    by_currency: parts,
+    by_model: { a: { by_currency: { CNY: cny } }, b: { by_currency: { USD: usd } } },
+    by_group: { "42": { by_currency: parts } },
+    by_group_task: { "42": { llm_chat: { by_currency: parts } } },
+  })];
+  expect(aggregateOverviewCosts(rows, start, end)).toEqual([{ key: "USD", value: 2 }, { key: "CNY", value: 1.5 }]);
+  expect(aggregateUsageCost(rows, start, end, "by_model").currencies).toEqual([
+    { currency: "CNY", rows: [{ key: "a", value: 1.5 }] },
+    { currency: "USD", rows: [{ key: "b", value: 2 }] },
+  ]);
+  const selected = historyForBillingCurrency(rows, "USD")?.[0]?.ai?.tokens;
+  expect(selected?.total_tokens).toBe(8);
+  expect(selected?.by_model).not.toHaveProperty("a");
+  expect(selected?.by_model?.b?.cost_total).toBe(2);
+  expect(aggregateGroupUsage(rows, start, end, "cost").buckets.map(({ currency, groups }) => ({ currency, groups }))).toEqual([
+    { currency: "CNY", groups: [{ key: "42", value: 1.5 }] },
+    { currency: "USD", groups: [{ key: "42", value: 2 }] },
+  ]);
 });

@@ -5,7 +5,7 @@ import ProviderModelLibrary from "./ProviderModelLibrary";
 import ProviderTaskRoutingPanel, { type TasksViewMode, type ProviderModelSlotOptions } from "./ProviderTaskRoutingPanel";
 import ProviderWorkspaceDirectory from "./ProviderWorkspaceDirectory";
 import { summarizeTaskRouting } from "@/utils/llmRoutingOverview";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { axiosErrorDetail } from "@/api/http";
@@ -296,7 +296,22 @@ function llmSaveNotice(
   return { message: label + suffix, failed: false };
 }
 
+const PROVIDER_DIRECTORY_WIDE = "(min-width: 1180px)";
+
+function subscribeProviderDirectoryWidth(onChange: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const media = window.matchMedia(PROVIDER_DIRECTORY_WIDE);
+  if (typeof media.addEventListener !== "function") return () => {};
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+function isWideProviderDirectory() {
+  return typeof window.matchMedia === "function" && window.matchMedia(PROVIDER_DIRECTORY_WIDE).matches;
+}
+
 export default function LlmProvidersForm({ workspaceNavigation = false }: { workspaceNavigation?: boolean }) {
+  const wideDirectory = useSyncExternalStore(subscribeProviderDirectoryWidth, isWideProviderDirectory);
   const qc = useQueryClient();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [providerSearch, setProviderSearch] = useState("");
@@ -429,11 +444,9 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           setProviderEditor(blankProvider(), null, "", [], false, false);
         } else {
           const requestedIndex = next.providers.findIndex((provider) => provider.id === requested?.llmProviderId);
-          const enabledIndex = next.providers.findIndex((provider) => provider.enabled);
-          const index = requestedIndex >= 0 ? requestedIndex : Math.max(0, enabledIndex);
-          const row = next.providers[index];
+          const row = next.providers[requestedIndex];
           if (row) {
-            populateProviderEditor(row, index);
+            populateProviderEditor(row, requestedIndex);
             setProviderView("library");
           }
         }
@@ -475,9 +488,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     }
   }, [tab, doc.providers, providerModels]);
 
-  async function saveProviders() {
-    if (embeddingReferenceReviewRequired) return;
-    if (!dirty || saving) return;
+  async function saveProviders(): Promise<boolean> {
+    if (embeddingReferenceReviewRequired || !dirty || saving) return false;
     const snapshot = cloneDoc(docRef.current);
     const snapshotSignature = JSON.stringify(snapshot);
     setSaving(true);
@@ -501,17 +513,20 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         const notice = llmSaveNotice(label, llmRuntimeStatus(result));
         setSaveNotice(llmRuntimeStatus(result) === "reload_failed" ? notice : null);
         pushConsoleToast(notice.message, llmRuntimeStatus(result) === "reload_failed" ? "warn" : "ok");
+        return llmRuntimeStatus(result) !== "reload_failed";
       } catch {
         setSaveNotice({
           message: `${llmSaveNotice(label, llmRuntimeStatus(result)).message}；刷新配置失败，当前编辑内容已保留，请稍后刷新核对`,
           failed: true,
         });
         pushConsoleToast("配置已写入，但刷新核对失败", "warn");
+        return false;
       }
     } catch (e) {
       const notice = llmSaveFailureNotice(e);
       setSaveNotice(notice);
       pushConsoleToast(notice.message, "err");
+      return false;
     } finally {
       setSaving(false);
     }
@@ -705,6 +720,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         ? { price_per_request: 0 }
         : { price_in: 0, price_out: 0, cache_price_in: 0, cache_price_out: 0 }),
     };
+  }
+
+  function setRegisteredModelCurrency(modelName: string, currency: string) {
+    setDraft((d) => ({ ...d, models: (d.models || []).map((model) =>
+      model.name === modelName ? { ...model, pricing_currency: normalizeDrawCostCurrency(currency) } : model,
+    ) }));
   }
 
   function addPricingRule(modelName: string, kind: LlmProviderPricingRule["kind"]) {
@@ -1366,6 +1387,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         />
         <AiModelSelect
           value={opts.model}
+          ariaLabel={opts.providerAria.replace("服务商", "模型")}
           disabled={!opts.providerId}
           options={modelOptionsForProvider(opts.providerId)}
           presetOptions={providerCommonModels(opts.providerId, doc.providers)}
@@ -1388,12 +1410,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         className={className}
         hideHeader={hideHeader}
         // 后台任务未指定时沿用全局兜底，属正常状态，不标红
-        primaryInvalid={!slot.primary.providerId}
+        primaryInvalid={task !== "turn_decision" && !slot.primary.providerId}
         primary={renderProviderModelSlot({
           providerId: slot.primary.providerId,
           model: slot.primary.model,
           providerAria: `${meta.title}主服务商`,
-          modelPlaceholder: "任务模型（可空）",
+          modelPlaceholder: task === "turn_decision" ? "选择模型（未配置不调用）" : "任务模型（可空）",
           requiredCapability: meta.capability,
           onProviderChange: (providerId) => updateRoutableTaskSlot(task, "primary", { providerId }),
           onModelChange: (model) => updateRoutableTaskSlot(task, "primary", { model }),
@@ -1424,6 +1446,21 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
   const activeTabMeta = PROVIDER_TABS.find((t) => t.id === tab) || PROVIDER_TABS[0];
 
+  const currencyControl = useMemo(() => (
+    <CostCurrencySelect
+      defaultForModels
+      value={normalizeDrawCostCurrency(doc.routing.cost_currency)}
+      disabled={saving}
+      onValueChange={(v) => {
+        setDoc((prev) => {
+          const next = cloneDoc(prev);
+          next.routing = { ...next.routing, cost_currency: normalizeDrawCostCurrency(v) };
+          return next;
+        });
+      }}
+    />
+  ), [doc.routing.cost_currency, saving]);
+
   const chromeMiddle = useMemo(
     () => (
       <>
@@ -1447,27 +1484,13 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
             </SelectContent>
           </Select>
         </ChromeField> : null}
-        {tab === "upstream" ? (
-          <ChromeField label="费用币种">
-            <CostCurrencySelect
-              value={normalizeDrawCostCurrency(doc.routing.cost_currency)}
-              onValueChange={(v) => {
-                setDoc((prev) => {
-                  const next = cloneDoc(prev);
-                  next.routing = {
-                    ...next.routing,
-                    cost_currency: normalizeDrawCostCurrency(v),
-                  };
-                  return next;
-                });
-              }}
-            />
-          </ChromeField>
+        {tab === "upstream" && (!workspaceNavigation || wideDirectory) ? (
+          <ChromeField label="默认计费币种">{currencyControl}</ChromeField>
         ) : null}
 
       </>
     ),
-    [tab, doc.routing.cost_currency, saving, setTab, workspaceNavigation],
+    [tab, currencyControl, saving, setTab, workspaceNavigation, wideDirectory],
   );
 
   /** 标题旁的操作按当前接入分区标明保存或测试范围 */
@@ -1552,7 +1575,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
   }, [qc, saving, localSaving, dirty, localDirty, providerDraftDirty, confirm, closeEditor]);
 
   useRegisterAiConfigChrome({
-    middle: workspaceNavigation && tab !== "upstream" ? null : chromeMiddle,
+    middle: workspaceNavigation && (tab !== "upstream" || !wideDirectory) ? null : chromeMiddle,
     trailing: chromeTrailing,
     onRefresh: chromeRefresh,
   });
@@ -1575,6 +1598,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
         selectedIndex={tab === "upstream" && editing ? editIndex : null}
         creating={tab === "upstream" && editing && editIndex === null}
         busy={saving || localSaving}
+        currencyControl={tab === "upstream" && !wideDirectory ? currencyControl : undefined}
         onChoose={(index) => {
           if (tab === "upstream") void openEdit(index);
           else setTab("upstream", { llmProviderId: doc.providers[index]?.id });
@@ -1804,8 +1828,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
           {editing || doc.providers.length > 0 ? <Card className="llm-provider-workspace__editor">
             {!editing ? (
-              <CardContent className="flex min-h-60 items-center justify-center text-sm text-muted-foreground">
-                请选择服务商或点击添加
+              <CardContent className="flex min-h-24 items-center justify-center text-sm text-muted-foreground min-[1180px]:min-h-60">
+                选择服务商后显示模型与连接设置
               </CardContent>
             ) : (
               <>
@@ -2123,12 +2147,12 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                   ) : null}
                     </TabsContent>
                     <TabsContent value="library" className="space-y-4">
-                    <ProviderModelLibrary draft={draft} costCurrency={doc.routing.cost_currency} librarySearch={librarySearch}
+                    <ProviderModelLibrary draft={draft} costCurrency={doc.routing.cost_currency} pricingCurrencySupported={doc.supports_model_pricing_currency === true} librarySearch={librarySearch}
                       setLibrarySearch={setLibrarySearch} models={models} modelsBusy={modelsBusy} declaredInputs={declaredInputs}
                       discoveryHint={discoveryHint} registeredModelDraft={registeredModelDraft} onDiscover={() => void refreshModels()}
                       registerProviderModel={registerProviderModel} setDefaultModel={(name) => setDraft((d) => ({ ...d, default_model: name }))}
                       setRegisteredModelCapability={setRegisteredModelCapability} setRegisteredModelEffort={setRegisteredModelEffort}
-                      addPricingRule={addPricingRule} setPricingRuleKind={setPricingRuleKind} setPricingRuleValue={setPricingRuleValue}
+                      setRegisteredModelCurrency={setRegisteredModelCurrency} addPricingRule={addPricingRule} setPricingRuleKind={setPricingRuleKind} setPricingRuleValue={setPricingRuleValue}
                       setPricingRuleRanges={setPricingRuleRanges} removePricingRule={removePricingRule}
                       removeRegisteredProviderModel={removeRegisteredProviderModel} />
                   <div className="space-y-2">
@@ -2322,7 +2346,8 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
           {tab === "tasks" ? (
             <ProviderTaskRoutingPanel hasProviders={providerIds.length > 0} onManageProviders={() => setTab("upstream")}
               tasksViewMode={tasksViewMode} setTasksViewMode={setTasksViewMode} routingOverview={routingOverview}
-              draft={dirty || localDirty} taskTiers={taskTiers} renderRoutableTaskCard={renderRoutableTaskCard}
+              draft={dirty} saving={saving} canSave={dirty && !saving && !embeddingReferenceReviewRequired}
+              onSave={saveProviders} taskTiers={taskTiers} renderRoutableTaskCard={renderRoutableTaskCard}
               renderProviderModelSlot={renderProviderModelSlot} updateTaskSlot={updateTaskSlot} />
           ) : null}
 

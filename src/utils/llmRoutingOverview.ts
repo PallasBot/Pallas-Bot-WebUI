@@ -29,14 +29,17 @@ export function summarizeTaskRouting(
     };
     const assignedProvider = routing.tasks?.[task]?.trim() || "";
     add(assignedProvider, "任务主线路");
-    add(routing.task_backups?.[task], "任务备用", routing.task_backup_models?.[task]);
-    if (kind !== "vision" && routing.route_source !== "tasks") add(routing.tier_backups?.[kind], "档位备用", routing.tier_backup_models?.[kind]);
+    const optionalDecision = task === "turn_decision";
+    if (!optionalDecision || routing.task_backup_models?.[task]?.trim()) {
+      add(routing.task_backups?.[task], "任务备用", routing.task_backup_models?.[task]);
+    }
+    if (!optionalDecision && kind !== "vision" && routing.route_source !== "tasks") add(routing.tier_backups?.[kind], "档位备用", routing.tier_backup_models?.[kind]);
     // The editor-generated chain includes providers used by OTHER tasks.
     // Only legacy or unassigned routes may inherit that chain.
-    if (!assignedProvider || !["tasks", "tiers"].includes(routing.route_source || "")) {
+    if (!optionalDecision && (!assignedProvider || !["tasks", "tiers"].includes(routing.route_source || ""))) {
       for (const id of routing.chain_fallback ?? []) add(id, "全局备用");
     }
-    if (!candidateSlots.length) add(providers[0]?.id, "默认服务商");
+    if (!optionalDecision && !candidateSlots.length) add(providers[0]?.id, "默认服务商");
 
     const seen = new Set<string>();
     const candidates: RouteCandidate[] = [];
@@ -44,8 +47,8 @@ export function summarizeTaskRouting(
     for (const { providerId, override, source } of candidateSlots) {
       const provider = providersById.get(providerId);
       const isLocal = provider?.kind?.trim().toLowerCase() === "local";
-      let model = override || provider?.task_models?.[task]?.trim() || provider?.default_model?.trim() || "";
-      if (isLocal) {
+      let model = override || provider?.task_models?.[task]?.trim() || (optionalDecision ? "" : provider?.default_model?.trim()) || "";
+      if (isLocal && !optionalDecision) {
         const defaultLocal = local.llm_model?.trim() || "";
         const localModel = local.local_multi_model_enabled ? local.task_models?.[task]?.trim() || defaultLocal : defaultLocal;
         if ((local.local_multi_model_enabled && localModel) || !model) model = localModel;

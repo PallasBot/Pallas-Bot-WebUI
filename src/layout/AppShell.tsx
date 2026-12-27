@@ -19,7 +19,7 @@ import {
   activeAiWorkspaceItem, aiRouteUsesSharedGroup, aiScopeSearch, aiWorkspaceLink, AI_WORKSPACE_ITEMS, canonicalAiHref, isAiWorkspace,
 } from "@/config/aiWorkspaceNav";
 import { AiRememberedScope, useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
-import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice } from "@/utils/pluginStoreNotice";
+import { PLUGIN_STORE_SEEN_EVENT, summarizePluginStoreNotice, countAvailablePluginUpdates } from "@/utils/pluginStoreNotice";
 import {
   isNavigationNoticeUnseen,
   markNavigationNoticeSeen,
@@ -501,19 +501,13 @@ function AppShellContent() {
     const n =
       (updateCheckQ.data?.webui?.has_update ? 1 : 0) +
       (updateCheckQ.data?.bot?.has_update ? 1 : 0) +
-      (aiInstallQ.data?.can_update && aiInstallQ.data.has_update ? 1 : 0);
+      (aiInstallQ.data?.can_update && aiInstallQ.data.has_update ? 1 : 0) +
+      countAvailablePluginUpdates(officialStoreQ.data ?? [], communityStoreQ.data?.plugins ?? []);
     return n > 0 ? `有 ${n} 项可更新` : pendingAutoUpdateLabel(autoUpdateQ.data?.pending_notice);
-  }, [aiInstallQ.data, autoUpdateQ.data?.pending_notice, updateCheckQ.data]);
+  }, [aiInstallQ.data, autoUpdateQ.data?.pending_notice, updateCheckQ.data, officialStoreQ.data, communityStoreQ.data]);
   const pluginStoreNotice = useMemo(() => {
     const community = communityStoreQ.data?.plugins || [];
     const official = officialStoreQ.data || [];
-    const updateIds = [
-      ...community.filter((p) => p.has_update === true).map((p) => `community:${p.plugin_id}`),
-      ...official
-        .filter((p) => p.has_update === true)
-        .map((p) => `official:${String(p.package || "").trim()}`)
-        .filter((x) => x !== "official:"),
-    ];
     // 两侧目录都拉完再建「已见表」基线，避免先到一侧把另一侧整表标成上新
     if (!communityStoreQ.isFetched || !officialStoreQ.isFetched) {
       return summarizePluginStoreNotice({ catalogIds: [], updateIds: [] }).label;
@@ -522,7 +516,7 @@ function AppShellContent() {
       ...community.map((p) => `community:${p.plugin_id}`),
       ...official.map((p) => `official:${String(p.package || "").trim()}`).filter((x) => x !== "official:"),
     ];
-    return summarizePluginStoreNotice({ catalogIds, updateIds }).label;
+    return summarizePluginStoreNotice({ catalogIds, updateIds: [] }).label;
   }, [
     communityStoreQ.data,
     communityStoreQ.isFetched,

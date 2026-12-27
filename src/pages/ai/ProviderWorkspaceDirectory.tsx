@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import "@/styles/config-directory.css";
 import { Cloud, HardDrive, Plus } from "lucide-react";
 import type { LlmProviderRow } from "@/api/console";
@@ -13,6 +13,7 @@ export default function ProviderWorkspaceDirectory({
   selectedIndex,
   creating,
   busy,
+  currencyControl,
   onChoose,
   onAdd,
 }: {
@@ -20,6 +21,7 @@ export default function ProviderWorkspaceDirectory({
   selectedIndex: number | null;
   creating: boolean;
   busy: boolean;
+  currencyControl?: ReactNode;
   onChoose: (index: number) => void;
   onAdd: () => void;
 }) {
@@ -35,13 +37,13 @@ export default function ProviderWorkspaceDirectory({
     <Card className="llm-provider-workspace__list llm-provider-directory">
       {providers.length ? (
         <>
-          <div className="config-directory__compact">
+          <div className={currencyControl ? "config-directory__compact llm-provider-directory__compact--currency" : "config-directory__compact"}>
             <Select
               value={selected ? String(selectedIndex) : ""}
               disabled={busy}
               onValueChange={(value) => onChoose(Number(value))}
             >
-              <SelectTrigger aria-label="切换服务商" className="min-w-0">
+              <SelectTrigger aria-label="切换服务商" className="h-9 min-h-9 min-w-0">
                 <SelectValue placeholder={creating ? "新增服务商" : "选择服务商"} />
               </SelectTrigger>
               <SelectContent align="start">
@@ -52,9 +54,10 @@ export default function ProviderWorkspaceDirectory({
                 ))}
               </SelectContent>
             </Select>
-            <Button type="button" variant="secondary" size="sm" icon={Plus} disabled={busy} onClick={onAdd}>
-              添加服务商
+            <Button type="button" variant="secondary" size="sm" icon={Plus} disabled={busy} aria-label="添加服务商" onClick={onAdd}>
+              <span className="max-[360px]:hidden">添加服务商</span>
             </Button>
+            {currencyControl}
           </div>
           <CardContent className="config-directory__desktop">
             <div className="llm-provider-directory__head">
@@ -99,7 +102,10 @@ export default function ProviderWorkspaceDirectory({
       ) : (
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <p className="text-sm text-muted-foreground">添加服务商后，就可以登记模型并分配给任务</p>
-          <Button type="button" icon={Plus} disabled={busy} onClick={onAdd}>添加服务商</Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Button type="button" icon={Plus} size="sm" disabled={busy} onClick={onAdd}>添加服务商</Button>
+            {currencyControl}
+          </div>
         </CardContent>
       )}
     </Card>

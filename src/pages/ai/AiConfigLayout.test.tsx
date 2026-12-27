@@ -9,7 +9,7 @@ import DialogueStrategyForm from "./sections/DialogueStrategyForm";
 vi.mock("@/components/config/PluginConfigFieldShell", () => ({ default: () => null }));
 
 it("keeps unavailable routes and backups visible in the task list", () => {
-  render(<TaskRoutingOverview draft renderEditor={() => null} rows={[{
+  render(<TaskRoutingOverview draft saving={false} canSave={false} onSave={async () => true} renderEditor={() => null} rows={[{
     task: "turn_decision", assignedProvider: "ds", skippedPrimary: false,
     candidates: [{ providerId: "ds", model: "flash", source: "任务主线路" }],
   }, {
@@ -22,10 +22,12 @@ it("keeps unavailable routes and backups visible in the task list", () => {
   const list = within(screen.getByRole("list", { name: "常用任务" }));
   expect(list.queryAllByText(/^(已指定|沿用配置|高档|低档|独立配置)$/)).toHaveLength(0);
   expect(list.getByText("ds")).toBeTruthy();
-  expect(list.getByText("a · 任务备用")).toBeTruthy();
+  expect(list.getByText("a")).toBeTruthy();
+  expect(list.getByText("任务备用")).toBeTruthy();
   expect(list.getByText("主线路不可用")).toBeTruthy();
   expect(list.getByText("first")).toBeTruthy();
-  expect(list.getByText("备用 1 个")).toBeTruthy();
+  expect(list.getByText("second")).toBeTruthy();
+  expect(list.getByText("全局备用")).toBeTruthy();
 });
 
 it("renders 无备用 for a saved task after its backup has been cleared", () => {
@@ -39,12 +41,12 @@ it("renders 无备用 for a saved task after its backup has been cleared", () =>
       tier_backups: { high: "cpa" }, tier_backup_models: { high: "deepseek/deepseek-flash" },
     },
   }, {});
-  const { container } = render(<TaskRoutingOverview draft={false} renderEditor={() => null} rows={rows} />);
+  const { container } = render(<TaskRoutingOverview draft={false} saving={false} canSave={false} onSave={async () => true} renderEditor={() => null} rows={rows} />);
   const chat = within(container).getByText("对话回复").closest("li")!;
   expect(within(chat).getByText("无备用")).toBeTruthy();
   expect(within(chat).queryByText("deepseek/deepseek-flash")).toBeNull();
   const drunk = within(container).getByText("酒后聊天").closest("li")!;
-  expect(within(drunk).getByText("备用 1 个")).toBeTruthy();
+  expect(within(drunk).getByText("deepseek/deepseek-flash")).toBeTruthy();
 });
 
 it("keeps advanced dialogue settings reachable without a separate tab", () => {

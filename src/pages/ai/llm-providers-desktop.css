@@ -74,7 +74,7 @@
 
 .llm-task-view-tabs {
   display: inline-grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   max-width: 100%;
   height: auto;
   gap: 2px;
@@ -144,10 +144,11 @@
 
 .llm-assignment-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(13rem, 0.8fr);
-  align-items: center;
-  gap: 1rem;
-  padding: 0.75rem 1rem;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.55fr) auto;
+  grid-template-areas: "heading routes action";
+  align-items: start;
+  gap: .75rem 1rem;
+  padding: .875rem 1rem;
 }
 
 .llm-assignment-row + li,
@@ -155,38 +156,66 @@
   border-top: 1px solid var(--border);
 }
 
-.llm-assignment-row__heading,
-.llm-assignment-row__footer {
+.llm-assignment-row__heading {
+  grid-area: heading;
   display: flex;
   align-items: start;
-  gap: 0.625rem;
+  gap: .625rem;
 }
 
 .llm-assignment-row__icon {
-  margin-top: 0.15rem;
+  margin-top: .15rem;
   color: var(--primary);
 }
 
-.llm-assignment-row__footer {
-  flex-wrap: wrap;
-  justify-content: space-between;
-}
-
-.llm-assignment-row__footer > :first-child {
-  padding-top: 0.375rem;
-}
-
-.llm-assignment-row__fallback {
-  flex: 1 1 5rem;
+.llm-assignment-row__routes {
+  grid-area: routes;
+  display: grid;
   min-width: 0;
+  gap: .5rem;
+}
+
+.llm-assignment-row__route {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr);
+  align-items: baseline;
+  gap: .5rem;
+}
+
+.llm-assignment-row__model {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem .5rem;
+  min-width: 0;
+}
+
+.llm-assignment-row__model > span:first-child {
+  overflow-wrap: anywhere;
+}
+
+.llm-assignment-row__footer {
+  grid-area: action;
+  justify-self: end;
 }
 
 @container (width < 42rem) {
   .llm-assignment-row {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.5rem;
-    padding: 0.75rem;
+    grid-template-columns: 1rem minmax(0, 1fr) auto;
+    grid-template-areas: "icon title action" ". description description" ". routes routes";
+    gap: .25rem .625rem;
+    padding: .75rem;
   }
+
+  .llm-assignment-row__heading,
+  .llm-assignment-row__heading > div {
+    display: contents;
+  }
+
+  .llm-assignment-row__icon { grid-area: icon; margin-top: 0; align-self: center; }
+  .llm-assignment-row__title { grid-area: title; align-self: center; }
+  .llm-assignment-row__description { grid-area: description; margin-top: 0; }
+  .llm-assignment-row__routes { margin-top: .25rem; }
 }
 
 .llm-assignment-board__advanced-toggle {
@@ -673,14 +702,35 @@ summary.llm-provider-form-group__heading::after {
 .llm-model-price-control__currency {
   align-content: center;
   max-width: 40%;
-  padding-inline: 0.45rem;
+  padding-inline: .45rem;
   border-inline-start: 1px solid var(--llm-model-stroke, var(--border));
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: .6875rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.llm-model-library__dialog .llm-model-price-control__currency-select {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 3.5rem;
+  height: var(--console-compact-row-height, 36px);
+  min-height: var(--console-compact-row-height, 36px);
+  padding-inline: .375rem;
+  gap: .25rem;
+  border: 0;
+  border-inline-start: 1px solid var(--llm-model-stroke, var(--border));
+  border-radius: 0 var(--control-foundation-radius, 8px) var(--control-foundation-radius, 8px) 0;
+  color: var(--text-muted);
+  background: transparent;
+  font-size: .6875rem;
+}
+.llm-model-library__dialog .llm-model-price-control__currency-select:focus-visible {
+  outline: 2px solid var(--control-foundation-focus, var(--llm-control-focus));
+  outline-offset: 1px;
+}
+.llm-model-price-control__currency-select svg { width: .75rem; height: .75rem; }
 
 @media (forced-colors: active) {
   .llm-model-library__dialog .llm-model-price-control:has(> input:focus-visible) {
@@ -772,6 +822,15 @@ summary.llm-provider-form-group__heading::after {
   .llm-provider-workspace--directory .llm-provider-workspace__editor-actions > .llm-provider-workspace__library-test {
     display: inline-flex;
   }
+}
+
+.config-directory__compact.llm-provider-directory__compact--currency {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.llm-provider-directory__compact--currency > button[role="combobox"] {
+  height: var(--console-compact-row-height, 36px);
+  min-height: var(--console-compact-row-height, 36px);
 }
 
 .llm-provider-directory__head {

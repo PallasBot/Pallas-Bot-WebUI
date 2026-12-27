@@ -132,7 +132,8 @@ export default function BlacklistPage() {
   const greeting = useQuery({ queryKey: ["plugin-config", "greeting"], queryFn: () => fetchPluginConfig("greeting"), enabled: tab === "rules", retry: false });
   const kickField = greeting.data?.fields.find(field => field.name === "enable_kick_ban" && field.kind === "bool");
   const saveRule = useMutation({
-    mutationFn: (value: boolean) => putPluginConfig("greeting", { enable_kick_ban: value }),
+    mutationFn: (value: boolean) => putPluginConfig("greeting", { enable_kick_ban: value },
+      ...(greeting.data?.revision ? [greeting.data.revision] : [])),
     onSuccess: async result => {
       qc.setQueryData(["plugin-config", "greeting"], result);
       await qc.invalidateQueries({ queryKey: ["plugin-config-raw", "greeting"] });

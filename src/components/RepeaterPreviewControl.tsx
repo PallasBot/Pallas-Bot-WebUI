@@ -44,7 +44,8 @@ export default function RepeaterPreviewControl() {
   }
   const save = useMutation({
     mutationKey: previewMutationKey,
-    mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [fieldName]: enabled }),
+    mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [fieldName]: enabled },
+      ...(config.data?.revision ? [config.data.revision] : [])),
     onMutate: async enabled => { if (!enabled) await clearPreviews(); },
     onSuccess: async (response, enabled) => {
       // Cancel stale in-flight reads before changing the privacy-scoped query keys.
@@ -72,7 +73,8 @@ export default function RepeaterPreviewControl() {
   });
   const archiveSave = useMutation({
     mutationKey: archiveMutationKey,
-    mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [archiveFieldName]: enabled }),
+    mutationFn: (enabled: boolean) => putPluginConfig("repeater", { [archiveFieldName]: enabled },
+      ...(config.data?.revision ? [config.data.revision] : [])),
     onMutate: async enabled => {
       if (!enabled) {
         await client.cancelQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY });

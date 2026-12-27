@@ -679,18 +679,18 @@ export default function ChartsPage() {
               <MetricTile label="后台任务" value={ingressMetric(workAux.pending)} hint={`执行中 ${ingressMetric(workAux.leased)} · ${ingressMetric(workAux.consumers)} 路`} />
             </div>
             <div className="charts-page__ingress-board">
-              <Card className={CHART_PANEL}>
-                <CardHeader className={CHART_PANEL_HD}><CardTitle className="panel__title">延迟趋势</CardTitle></CardHeader>
-                <CardContent className={CHART_PANEL_BD}><ChartsNamedSeriesTrend series={ingressHistory.latency} busy={ingressHistoryQ.isFetching} chartUid="ingress-latency" showSummary={false} axisUnit=" ms" compact /></CardContent>
-              </Card>
-              <Card className={CHART_PANEL}>
-                <CardHeader className={CHART_PANEL_HD}><CardTitle className="panel__title">学习流水线</CardTitle></CardHeader>
-                <CardContent className={CHART_PANEL_BD}><ChartsNamedSeriesTrend series={ingressHistory.learning} busy={ingressHistoryQ.isFetching} chartUid="ingress-learning" showSummary={false} axisUnit=" 条" compact stacked /></CardContent>
-              </Card>
-              <Card className={cn(CHART_PANEL, "charts-page__ingress-pressure-panel")}>
-                <CardHeader className={CHART_PANEL_HD}><CardTitle className="panel__title">近期压力</CardTitle></CardHeader>
-                <CardContent className={CHART_PANEL_BD}><IngressPressureStrips points={ingressHistory.pressure} /></CardContent>
-              </Card>
+              <section className="charts-page__ingress-chart" aria-label="延迟趋势">
+                <CardTitle>延迟趋势</CardTitle>
+                <ChartsNamedSeriesTrend series={ingressHistory.latency} busy={ingressHistoryQ.isFetching} chartUid="ingress-latency" showSummary={false} axisUnit=" ms" compact />
+              </section>
+              <section className="charts-page__ingress-chart" aria-label="学习流水线">
+                <CardTitle>学习流水线</CardTitle>
+                <ChartsNamedSeriesTrend series={ingressHistory.learning} busy={ingressHistoryQ.isFetching} chartUid="ingress-learning" showSummary={false} axisUnit=" 条" compact stacked />
+              </section>
+              <section className="charts-page__ingress-chart charts-page__ingress-pressure-panel" aria-label="近期压力">
+                <CardTitle>近期压力</CardTitle>
+                <IngressPressureStrips points={ingressHistory.pressure} />
+              </section>
             </div>
             {ingressAlerts.length || ingressUnavailable ? (
               <div className={cn("charts-page__ingress-alert", ingressP95Critical && "charts-page__ingress-alert--critical")} role="status">

@@ -42,6 +42,7 @@ type Props = {
   onFieldsPatch: (patch: Record<string, string>) => void | Promise<void>;
   busy?: boolean;
   className?: string;
+  sectionHeading?: boolean;
   /** 缺省为画画 split 绑定；插件页由 schema ``ui_gateway`` 注入 */
   binding?: ProviderGatewayBinding;
 };
@@ -91,6 +92,7 @@ export default function ProviderGatewayPanel({
   onFieldsPatch,
   busy = false,
   className,
+  sectionHeading = false,
   binding = DRAW_PROVIDER_GATEWAY_BINDING,
 }: Props) {
   const { confirm, confirmDialog } = useConsoleConfirm();
@@ -430,6 +432,7 @@ export default function ProviderGatewayPanel({
   return (
     <PluginConfigFormSection
       className={className}
+      sectionHeading={sectionHeading}
       title={panelTitle}
       icon={ImageIcon}
       bodyClassName="!grid-cols-1 gap-4"

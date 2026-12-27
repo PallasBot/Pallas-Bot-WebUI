@@ -13,11 +13,11 @@ import {
 } from "../src/utils/llmTierRouting";
 
 describe("llmTierRouting task tiers", () => {
-  it("includes current-turn decision as a low-tier task", () => {
-    expect(LOW_TIER_TASKS).toContain("turn_decision");
+  it("keeps optional reply decision independent of batch tier changes", () => {
+    expect(LOW_TIER_TASKS).not.toContain("turn_decision");
     expect(ALL_ROUTABLE_TASKS).toContain("turn_decision");
     expect(TASK_ROUTE_META.turn_decision).toMatchObject({
-      title: "本轮动作决策",
+      title: "回复决策",
       kind: "low",
     });
   });
@@ -53,16 +53,14 @@ describe("llmTierRouting task tiers", () => {
       },
     });
     expect(next.routing.tasks.llm_chat).toBe("cloud");
-    expect(next.routing.tasks.turn_decision).toBe("local");
+    expect(next.routing.tasks.turn_decision).toBeUndefined();
     expect(next.routing.tasks.affect_refine).toBe("local");
     expect(next.routing.chain_fallback).toEqual(["cloud", "local"]);
     expect(next.providers.find((p) => p.id === "cloud")?.task_models.llm_chat).toBe("gpt-4o");
-    expect(next.providers.find((p) => p.id === "local")?.task_models.turn_decision).toBe("qwen7");
+    expect(next.providers.find((p) => p.id === "local")?.task_models.turn_decision).toBeUndefined();
     expect(next.providers.find((p) => p.id === "local")?.task_models.affect_refine).toBe("qwen7");
     expect(next.providers.find((p) => p.id === "local")?.task_models.llm_chat).toBe("qwen14");
-    expect(next.providers.find((p) => p.id === "cloud")?.task_models.turn_decision).toBe(
-      "gpt-mini",
-    );
+    expect(next.providers.find((p) => p.id === "cloud")?.task_models.turn_decision).toBeUndefined();
     expect(next.routing.route_source).toBe("tiers");
     // 低档现在覆盖记忆与后台任务，备用随低档一并同步
     expect(next.routing.task_backups).toEqual({
@@ -93,7 +91,7 @@ describe("llmTierRouting task tiers", () => {
     });
     const local = next.providers.find((p) => p.id === "local");
     expect(local?.task_models.llm_chat).toBe("qwen14");
-    expect(local?.task_models.turn_decision).toBe("qwen7");
+    expect(local?.task_models.turn_decision).toBeUndefined();
     const folded = foldTaskTiers(next);
     expect(folded.high.backup).toEqual({ providerId: "local", model: "qwen14" });
     expect(folded.low.primary).toEqual({ providerId: "local", model: "qwen7" });
@@ -242,7 +240,7 @@ describe("llmTierRouting task tiers", () => {
     expect(next.routing.tier_backup_models).toEqual({ high: "reasoner", low: "chat" });
     // 同服务商备用不得覆盖主配置 task_models
     expect(next.providers[0]?.task_models.llm_chat).toBe("flash");
-    expect(next.providers[0]?.task_models.turn_decision).toBe("flash");
+    expect(next.providers[0]?.task_models.turn_decision).toBeUndefined();
     const folded = foldTaskTiers(next);
     expect(folded.high.backup).toEqual({ providerId: "ds", model: "reasoner" });
     expect(folded.low.backup).toEqual({ providerId: "ds", model: "chat" });
@@ -267,7 +265,7 @@ describe("llmTierRouting local tiers", () => {
     });
     expect(next.llm_model).toBe("m7");
     expect(next.task_models?.llm_chat).toBe("c14");
-    expect(next.task_models?.turn_decision).toBe("m7");
+    expect(next.task_models?.turn_decision).toBeUndefined();
   });
 
   it("folds moe sibling slots when backup differs", () => {
@@ -370,7 +368,7 @@ describe("llmTierRouting per-task routes", () => {
       low: { primary: { providerId: "cheap", model: "cheap-small" }, backup: { providerId: "", model: "" } },
     });
 
-    // 低档写入即覆盖这些任务，与 affect_refine / turn_decision 行为一致
+    // 低档写入即覆盖这些任务，与 affect_refine 行为一致
     expect(next.routing.tasks.memory_episode).toBe("cheap");
     expect(next.routing.tasks["llm.relationship.affinity"]).toBe("cheap");
     expect(next.providers.find((p) => p.id === "cheap")?.task_models.memory_episode).toBe(

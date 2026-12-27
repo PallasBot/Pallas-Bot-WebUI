@@ -125,6 +125,7 @@ export default function AiLlmFieldPanel({
   fieldGroupLayout = "rows",
   fieldGroupHeading = "plain",
   gatewayGroupId,
+  flatGateway = false,
   showFieldsWhenMasterOff = false,
   saveTarget = "llm",
   panelId = "",
@@ -148,6 +149,7 @@ export default function AiLlmFieldPanel({
   fieldGroupLayout?: "rows" | "grid";
   fieldGroupHeading?: "plain" | "section";
   gatewayGroupId?: string;
+  flatGateway?: boolean;
   showFieldsWhenMasterOff?: boolean;
   saveTarget?: "llm" | "memory";
   panelId?: string;
@@ -419,7 +421,7 @@ export default function AiLlmFieldPanel({
   }
 
   const gateways = gatewayWidgets.map((widget) => (
-    <ProviderGatewayPanel key={widget.anchor} binding={widget.binding} fieldValues={fieldValues}
+    <ProviderGatewayPanel key={widget.anchor} sectionHeading={flatGateway} binding={widget.binding} fieldValues={fieldValues}
       onFieldsPatch={patchGatewayFields} busy={saveMut.isPending} />
   ));
 

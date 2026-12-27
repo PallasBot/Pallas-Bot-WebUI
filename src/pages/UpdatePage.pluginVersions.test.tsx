@@ -13,10 +13,15 @@ const api = vi.hoisted(() => ({
   updateCommunity: vi.fn(),
   confirm: vi.fn(),
   putConfig: vi.fn(),
+  fetchConfig: vi.fn(),
+  waitJob: vi.fn(),
 }));
 
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
+  fetchGitMirrorInfo: vi.fn(async () => ({
+    preferred_id: "github", available_mirrors: [{ id: "github", label: "GitHub", type: "default" }], targets: [], plugins: [],
+  })),
   fetchUpdateApplyJobActive: vi.fn(async () => null),
   fetchUpdateCheckAll: vi.fn(async () => ({ webui: {}, bot: {}, plugins: [] })),
   fetchWebuiAutoUpdateStatus: vi.fn(async () => ({})),
@@ -25,7 +30,7 @@ vi.mock("@/api/fullConsole", async (importOriginal) => ({
 vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
   fetchAiInstallStatus: vi.fn(async () => ({})),
-  fetchPluginConfig: vi.fn(async () => ({ fields: [] })),
+  fetchPluginConfig: api.fetchConfig,
   putPluginConfig: api.putConfig,
 }));
 vi.mock("@/api/consoleApi", async (importOriginal) => ({
@@ -48,7 +53,7 @@ vi.mock("@/components/PluginVersionDialog", () => ({
   ),
 }));
 vi.mock("@/utils/pluginStoreJobStream", () => ({
-  waitForPluginStoreJob: vi.fn(async () => ({ message: "成功" })),
+  waitForPluginStoreJob: api.waitJob,
 }));
 vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: vi.fn() }));
 
@@ -68,13 +73,15 @@ beforeEach(() => {
   api.updateOfficial.mockResolvedValue({ job_id: "official-job" });
   api.updateCommunity.mockResolvedValue({ job_id: "community-job" });
   api.confirm.mockResolvedValue(true);
-  api.putConfig.mockResolvedValue({});
+  api.putConfig.mockResolvedValue({ revision: "rev2" });
+  api.fetchConfig.mockResolvedValue({ revision: "rev1", fields: [{ name: "pallas_protocol_github_token", current: "old-fixture-secret" }] });
+  api.waitJob.mockResolvedValue({ type: "complete", message: "成功", result: { version: "2.0", needs_restart: true } });
 });
 afterEach(cleanup);
 
-function renderPage() {
+function renderPage(qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={["/update?tab=plugins"]}><UpdatePage /></MemoryRouter>
     </QueryClientProvider>,
   );
@@ -111,7 +118,8 @@ it("direct entry uses a unified installed list, filter, search, lock and version
 
 it("batch updates preserve confirmation and eligibility, independent of displayed filter", async () => {
   const user = userEvent.setup();
-  renderPage();
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  renderPage(qc);
   const batch = await screen.findByRole("button", { name: "全部更新（2）" });
   await user.click(screen.getByRole("tab", { name: "已锁定 1" }));
   await user.click(screen.getByRole("combobox", { name: "插件类型" }));
@@ -121,12 +129,58 @@ it("batch updates preserve confirmation and eligibility, independent of displaye
   await user.click(batch);
   expect(api.updateOfficial).not.toHaveBeenCalled();
   expect(api.updateCommunity).not.toHaveBeenCalled();
+  api.official.mockResolvedValueOnce([
+    { package: "official", display_name: "官方唱歌", pip_installed: true, installed_ref: "2.0", latest_ref: "2.0", has_update: false, can_update: true },
+    { package: "locked", display_name: "锁定功能", pip_installed: true, installed_ref: "1.0", latest_ref: "2.0", has_update: true, can_update: true, locked: true },
+  ]);
+  api.community.mockResolvedValueOnce({ plugins: [
+    { plugin_id: "community", name: "社区功能", local_installed: true, installed_version: "2.0", index_version: "2.0", has_update: false, can_update: true },
+  ] });
   await user.click(batch);
   await waitFor(() => expect(api.updateCommunity).toHaveBeenCalledTimes(1));
   expect(api.updateOfficial).toHaveBeenCalledExactlyOnceWith("official", { restart: false });
   expect(api.updateCommunity).toHaveBeenCalledExactlyOnceWith("community", {
     restart: false, backup: true, repositoryUrl: "https://example.invalid/project",
   });
+  expect(await screen.findByRole("button", { name: "全部更新（0）" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "有更新 1" })).toBeTruthy();
+  expect(qc.getQueryData(["plugins-official-extensions", "nav-notice"])).toEqual(expect.arrayContaining([
+    expect.objectContaining({ package: "official", installed_ref: "2.0", has_update: false }),
+  ]));
+  expect(qc.getQueryData(["plugins-community-store", "nav-notice"])).toEqual(expect.objectContaining({ plugins: [
+    expect.objectContaining({ plugin_id: "community", installed_version: "2.0", has_update: false }),
+  ] }));
+});
+
+it("single update distinguishes installed version from pending restart", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  const row = (await screen.findByText("官方唱歌")).closest("li")!;
+  api.official.mockResolvedValueOnce([
+    { package: "official", display_name: "官方唱歌", pip_installed: true, installed_ref: "2.0", latest_ref: "2.0", has_update: false, can_update: true },
+  ]);
+  await user.click(within(row).getByRole("button", { name: "更新：官方唱歌" }));
+  await within(row).findByText("已是最新");
+  expect(within(row).getByText("待重启")).toBeTruthy();
+  expect(within(row).getAllByText("2.0")).toHaveLength(2);
+  expect((within(row).getByRole("button", { name: "更新：官方唱歌" }) as HTMLButtonElement).disabled).toBe(true);
+});
+
+it("does not claim a version is installed when the refreshed server list stays stale", async () => {
+  const user = userEvent.setup();
+  renderPage();
+  const row = (await screen.findByText("官方唱歌")).closest("li")!;
+  await user.click(within(row).getByRole("button", { name: "更新：官方唱歌" }));
+  await within(row).findByText("版本待确认");
+  expect(within(row).getByText("1.0")).toBeTruthy();
+  expect((within(row).getByRole("button", { name: "更新：官方唱歌" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(await screen.findByRole("button", { name: "全部更新（1）" })).toBeTruthy();
+  api.official.mockResolvedValueOnce([
+    { package: "official", display_name: "官方唱歌", pip_installed: true, installed_ref: "2.0", latest_ref: "2.0", has_update: false, can_update: true },
+  ]);
+  await user.click(screen.getByRole("button", { name: "刷新插件版本" }));
+  await within(row).findByText("已是最新");
+  expect(within(row).queryByText("版本待确认")).toBeNull();
 });
 
 it("separates plugin search from GitHub credential editing and preserves deliberate submit", async () => {
@@ -138,26 +192,65 @@ it("separates plugin search from GitHub credential editing and preserves deliber
   expect(search.name).toBe("installed-plugin-search");
   expect(search.form?.getAttribute("autocomplete")).toBe("off");
 
-  const details = document.querySelector<HTMLDetailsElement>("details#console-update-github")!;
-  await user.click(details.querySelector("summary")!);
-  const token = screen.getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  expect(screen.queryByLabelText("GitHub 访问令牌")).toBeNull();
+  expect(api.fetchConfig).not.toHaveBeenCalled();
+  await user.type(search, "official{Enter}");
+  expect(api.putConfig).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "网络与镜像" }));
+  const section = await screen.findByRole("region", { name: "GitHub 令牌配置" });
+  expect(await within(section).findByText("已配置")).toBeTruthy();
+  expect(within(section).queryByLabelText("GitHub 访问令牌")).toBeNull();
+  await user.click(within(section).getByRole("button", { name: /GitHub 令牌/ }));
+  expect(within(section).getByRole("link", { name: "创建令牌" }).getAttribute("href")).toBe("https://github.com/settings/personal-access-tokens/new");
+  const token = within(section).getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  expect(token.value).toBe("");
+  expect(token.type).toBe("password");
   expect(token.autocomplete).toBe("new-password");
   expect(token.name).toBe("github-access-token");
   expect(token.form?.getAttribute("autocomplete")).toBe("off");
   expect(token.form).not.toBe(search.form);
-  await user.type(search, "official{Enter}");
-  expect(token.value).toBe("");
-  expect(api.putConfig).not.toHaveBeenCalled();
   await user.type(token, "ghp_test_fixture{Enter}");
   expect(search.value).toBe("official");
   expect(api.putConfig).not.toHaveBeenCalled();
-  await user.click(within(details).getByRole("button", { name: "显示内容" }));
+  await user.click(within(section).getByRole("button", { name: "显示内容" }));
   expect(token.type).toBe("text");
   expect(token.autocomplete).toBe("new-password");
-  await user.click(within(details).getByRole("button", { name: "保存" }));
+  await user.click(within(section).getByRole("button", { name: "保存令牌" }));
   await waitFor(() => expect(api.putConfig).toHaveBeenCalledExactlyOnceWith("pb_protocol", {
     pallas_protocol_github_token: "ghp_test_fixture",
-  }));
+  }, "rev1"));
   expect(search.value).toBe("official");
   await waitFor(() => expect(token.value).toBe(""));
+  expect(token.type).toBe("password");
+  api.confirm.mockResolvedValueOnce(false);
+  await user.click(within(section).getByRole("button", { name: "清除" }));
+  expect(api.putConfig).toHaveBeenCalledTimes(1);
+  await user.click(within(section).getByRole("button", { name: "清除" }));
+  await waitFor(() => expect(api.putConfig).toHaveBeenLastCalledWith("pb_protocol", { pallas_protocol_github_token: "" }, "rev2"));
+  expect(await within(section).findByText("未配置")).toBeTruthy();
+});
+
+
+it("keeps a new token draft on save failure and refreshes the revision before retry", async () => {
+  const user = userEvent.setup();
+  api.putConfig.mockRejectedValueOnce(new Error("fixture error must not expose a token"));
+  renderPage();
+  await screen.findByText("官方唱歌");
+  await user.click(screen.getByRole("button", { name: "网络与镜像" }));
+  const section = await screen.findByRole("region", { name: "GitHub 令牌配置" });
+  await within(section).findByText("已配置");
+  await user.click(within(section).getByRole("button", { name: /GitHub 令牌/ }));
+  const token = within(section).getByLabelText("GitHub 访问令牌") as HTMLInputElement;
+  await user.type(token, "fixture-next-token");
+  await user.click(within(section).getByRole("button", { name: "保存令牌" }));
+  expect((await within(section).findByRole("alert")).textContent).toContain("刷新配置后重试");
+  expect(within(section).queryByText(/fixture error/)).toBeNull();
+  expect(token.value).toBe("fixture-next-token");
+  expect((within(section).getByRole("button", { name: "保存令牌" }) as HTMLButtonElement).disabled).toBe(true);
+  api.fetchConfig.mockResolvedValueOnce({ revision: "rev2", fields: [{ name: "pallas_protocol_github_token", current: "another-token" }] });
+  await user.click(within(section).getByRole("button", { name: "刷新配置" }));
+  await within(section).findByText("已配置");
+  expect(token.value).toBe("fixture-next-token");
+  await user.click(within(section).getByRole("button", { name: "保存令牌" }));
+  await waitFor(() => expect(api.putConfig).toHaveBeenLastCalledWith("pb_protocol", { pallas_protocol_github_token: "fixture-next-token" }, "rev2"));
 });

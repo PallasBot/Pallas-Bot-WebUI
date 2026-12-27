@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import BotGitUpdatePanel from "./BotGitUpdatePanel";
@@ -62,7 +62,7 @@ it("uses release-only history and safe in-container update", async () => {
 it("retains historical rollback without automatic restart", async () => {
   const { apply, confirm } = panel();
   await screen.findByText("v4.5.0");
-  fireEvent.click(screen.getByText("查看全部 3 条版本记录"));
+  fireEvent.click(screen.getByRole("button", { name: "查看全部 3 条版本记录" }));
   fireEvent.click(screen.getByText("回退到此"));
   await waitFor(() => expect(apply).toHaveBeenCalledWith({
     mode: "release", branch: "", ref: "v4.4.8", strategy: "safe", restart: false,
@@ -95,8 +95,7 @@ it("preserves source deployment controls and force operations", async () => {
   expect(screen.getByText("正式版本")).toBeTruthy();
   const historyLimit = screen.getByRole("combobox", { name: "显示条数" });
   expect(historyLimit.textContent).toContain("近 10 条");
-  expect(historyLimit.classList.contains("min-w-[8rem]")).toBe(true);
-  expect(historyLimit.classList.contains("shrink-0")).toBe(true);
+  expect(historyLimit.getAttribute("title")).toBe("近 10 条");
 });
 
 it("waits for the new history before saying that the current commit is outside the limit", async () => {
@@ -125,4 +124,57 @@ it("waits for the new history before saying that the current commit is outside t
 
   await act(async () => finish({ mode: "release", items: entries.slice(0, 1), head }));
   expect(await screen.findByText(/不在近 50 条内/)).toBeTruthy();
+});
+
+it("puts actions beside commits and only labels proven ancestry as update or rollback", async () => {
+  mocks.status.mockResolvedValue({
+    deployment_mode: "dev_clone", git_available: true, update_track: "branch", update_branch: "dev",
+    current_branch: "dev", restart_available: true,
+  });
+  mocks.history.mockImplementation(({ mode }) => Promise.resolve(mode === "release"
+    ? { mode: "release", items: [] }
+    : { mode: "commit", branch: "dev", items: [
+      { kind: "commit", ref: "aaaaaaa", short_ref: "aaaaaaa", relation: "descendant", is_latest: true, message: "latest" },
+      { kind: "commit", ref: "bbbbbbb", short_ref: "bbbbbbb", relation: "descendant", message: "newer" },
+      { kind: "commit", ref: "ccccccc", short_ref: "ccccccc", relation: "current", is_head: true, message: "current" },
+      { kind: "commit", ref: "ddddddd", short_ref: "ddddddd", relation: "unknown", message: "other" },
+      { kind: "commit", ref: "eeeeeee", short_ref: "eeeeeee", relation: "ancestor", message: "older" },
+    ] }));
+  const { apply, confirm } = panel("dev_clone");
+  const timeline = await screen.findByRole("list", { name: "提交历史" });
+  const toggle = screen.getByRole("button", { name: "查看全部 5 条版本记录" });
+  expect(toggle.compareDocumentPosition(timeline) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  fireEvent.click(toggle);
+  expect(screen.getByRole("button", { name: "收起版本历史" })).toBe(toggle);
+  const row = (hash: string) => within(within(timeline).getByText(hash).closest("li")!);
+  expect(row("ccccccc").queryByRole("button")).toBeNull();
+  expect(row("bbbbbbb").getByRole("button", { name: "更新到此" })).toBeTruthy();
+  expect(row("ddddddd").getByRole("button", { name: "切换到此提交" })).toBeTruthy();
+  fireEvent.click(row("eeeeeee").getByRole("button", { name: "回退到此" }));
+  await waitFor(() => expect(apply).toHaveBeenCalledWith({
+    mode: "commit", branch: "dev", ref: "eeeeeee", strategy: "safe", restart: false,
+  }));
+  expect(confirm).toHaveBeenCalledWith(expect.objectContaining({ subtitle: expect.stringContaining("保留原有分支") }));
+  fireEvent.click(row("aaaaaaa").getByRole("button", { name: "更新并重启" }));
+  await waitFor(() => expect(apply).toHaveBeenCalledWith({
+    mode: "commit", branch: "dev", ref: "", strategy: "safe", restart: true,
+  }));
+});
+
+it("uses neutral actions when the backend does not know graph ancestry or a different branch is selected", async () => {
+  mocks.status.mockResolvedValue({
+    deployment_mode: "dev_clone", git_available: true, update_track: "branch", update_branch: "dev",
+    current_branch: "main", restart_available: true,
+  });
+  mocks.history.mockImplementation(({ mode }) => Promise.resolve(mode === "release"
+    ? { mode: "release", items: [] }
+    : { mode: "commit", branch: "dev", items: [
+      { kind: "commit", ref: "aaaaaaa", short_ref: "aaaaaaa", relation: "descendant", is_latest: true },
+      { kind: "commit", ref: "bbbbbbb", short_ref: "bbbbbbb" },
+    ] }));
+  panel("dev_clone");
+  await screen.findByText("aaaaaaa");
+  fireEvent.click(screen.getByRole("button", { name: "查看全部 2 条版本记录" }));
+  expect(screen.getAllByRole("button", { name: "切换到此提交" })).toHaveLength(2);
+  expect(screen.queryByRole("button", { name: "回退到此" })).toBeNull();
 });
