@@ -4407,13 +4407,15 @@ export async function postAiNcmLogout(): Promise<AiProxyResult> {
   );
 }
 
+// Backend checks may try several GitHub mirrors and fetch Bot refs.
+const UPDATE_CHECK_TIMEOUT_MS = 150_000;
 let updateCheckInflight: Promise<UpdateCheckData> | null = null;
 
 export async function fetchUpdateCheck(): Promise<UpdateCheckData> {
   if (!updateCheckInflight) {
     updateCheckInflight = (async () =>
       (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/check"]["get"]>(
-        "/update/check",
+        "/update/check", { timeout: UPDATE_CHECK_TIMEOUT_MS },
       )) as UpdateCheckData)().finally(() => {
       updateCheckInflight = null;
     });
@@ -4456,9 +4458,10 @@ export async function fetchUpdateCheckAll(mode: UpdateCheckMode = "normal"): Pro
   const request = (async () => {
     try {
       type Operation = ConsoleOpenapiPaths["/pallas/api/update/check-all"]["get"];
-      return (mode === "normal"
-        ? await consoleOpenapiGet<Operation>("/update/check-all")
-        : await consoleOpenapiGet<Operation>("/update/check-all", { params: { mode } })) as UpdateCheckAllData;
+      return (await consoleOpenapiGet<Operation>("/update/check-all", {
+        ...(mode !== "normal" && { params: { mode } }),
+        timeout: UPDATE_CHECK_TIMEOUT_MS,
+      })) as UpdateCheckAllData;
     } catch (err) {
       // Old Bot versions may only expose the two independent readers. Never mask auth or network errors.
       if (!isAxiosError(err) || (err.response?.status !== 404 && err.response?.status !== 405)) throw err;
@@ -4474,7 +4477,7 @@ export async function fetchBotUpdateCheck(): Promise<BotUpdateCheckData> {
   if (!botUpdateCheckInflight) {
     botUpdateCheckInflight = (async () =>
       (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/update/bot/check"]["get"]>(
-        "/update/bot/check",
+        "/update/bot/check", { timeout: UPDATE_CHECK_TIMEOUT_MS },
       )) as BotUpdateCheckData)().finally(() => {
       botUpdateCheckInflight = null;
     });

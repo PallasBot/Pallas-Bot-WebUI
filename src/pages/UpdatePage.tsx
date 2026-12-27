@@ -306,6 +306,7 @@ function releaseNotesFoldSummary(
 const RELEASE_STATES = {
   checking: { label: "检查中", tone: "secondary" },
   failed: { label: "检查失败", tone: "destructive" },
+  stale: { label: "上次结果", tone: "warn" },
   available: { label: "有新版本", tone: "warn" },
   current: { label: "已是最新", tone: "success" },
   development: { label: "开发版本", tone: "secondary" },
@@ -530,7 +531,7 @@ export default function UpdatePage() {
     : aiRuntime.state === "current" ? "current" : "unknown";
   const states = [webState, botState, runtimeState];
   const updates = ["WebUI", isDocker ? "Bot 正式版" : "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
-  const incomplete = states.includes("failed") || webState === "unknown" || botState === "unknown"
+  const incomplete = states.includes("failed") || states.includes("stale") || webState === "unknown" || botState === "unknown"
     || (runtimeState === "unknown" && aiRuntime.state !== "external");
   const updateMastheadLead = states.includes("checking") ? "正在检查版本…"
     : updates.length ? `${updates.join("、")} 有新版本${incomplete ? "，部分版本状态未确认" : ""}`
@@ -1337,7 +1338,7 @@ export default function UpdatePage() {
             ) : null}
 
             {web?.error ? (
-              <p className="alert alert--err update-page__release-inline-alert">
+              <p className={cn("alert update-page__release-inline-alert", web.using_cached_result ? "alert--warn" : "alert--err")}>
                 {web.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(web.checked_at)}）：` : "检查失败："}
                 {web.error}
               </p>
@@ -1466,7 +1467,7 @@ export default function UpdatePage() {
             )}
 
             {bot?.error ? (
-              <p className="alert alert--err update-page__release-inline-alert">
+              <p className={cn("alert update-page__release-inline-alert", bot.using_cached_result ? "alert--warn" : "alert--err")}>
                 {bot.using_cached_result ? `刷新失败，显示上次成功检查（${formatCheckedAt(bot.checked_at)}）：` : "检查失败："}
                 {bot.error}
               </p>

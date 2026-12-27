@@ -214,6 +214,8 @@ it("shows a prior check immediately, then checks fresh on demand and preserves a
   fireEvent.click(check);
   expect((await screen.findByText(/刷新失败，显示上次成功检查/)).textContent).toContain("网络不可用");
   expect(screen.getByText("v1.0.2")).toBeTruthy();
+  expect(screen.getByText("上次结果")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "应用 WebUI 更新" }) as HTMLButtonElement).disabled).toBe(true);
   expect(api.check).toHaveBeenLastCalledWith("fresh");
 });
 
