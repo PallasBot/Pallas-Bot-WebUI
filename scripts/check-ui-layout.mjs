@@ -682,6 +682,8 @@ try {
         await toggle.click();
         await history.getByRole("button", { name: "回退到此" }).waitFor();
         const collapse = page.getByRole("button", { name: "收起版本历史" });
+        await collapse.hover();
+        await page.waitForFunction(node => getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)", await collapse.elementHandle());
         assert.ok(await collapse.evaluate(node => node.compareDocumentPosition(document.querySelector(".bot-git-panel__timeline")) & Node.DOCUMENT_POSITION_FOLLOWING));
         await collapse.click();
         console.log(`update ${theme}/${surfaceStyle} ${width}px: centered versions, equal columns, full version accessible`);

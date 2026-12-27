@@ -10,7 +10,7 @@ const controlStyles = readFileSync(resolve(process.cwd(), "src/styles/console/co
 
 describe("入站调度看板布局", () => {
   it("让近期压力在趋势图下方独占整行", () => {
-    expect(chartsPage).toContain('className={cn(CHART_PANEL, "charts-page__ingress-pressure-panel")}');
+    expect(chartsPage).toMatch(/<section[^>]*className="[^"]*charts-page__ingress-pressure-panel[^"]*"[^>]*aria-label="近期压力"/);
     expect(appStyles).toContain(".charts-page__ingress-pressure-panel { grid-column: 1 / -1; }");
   });
 

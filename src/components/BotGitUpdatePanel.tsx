@@ -391,7 +391,7 @@ export default function BotGitUpdatePanel({
         <h4>{mode === "commit" ? "提交历史" : "版本历史"}</h4>
         <div className="bot-git-panel__history-tools">
           {items.length > previewItems.length ? (
-            <Button type="button" variant="ghost" size="sm" aria-expanded={expanded}
+            <Button type="button" variant="ghost" size="sm" className="hover:bg-transparent active:bg-transparent" aria-expanded={expanded}
               aria-label={expanded ? "收起版本历史" : `查看全部 ${items.length} 条版本记录`}
               onClick={() => {
                 if (expanded) historyHeader.current?.scrollIntoView?.({ block: "nearest" });

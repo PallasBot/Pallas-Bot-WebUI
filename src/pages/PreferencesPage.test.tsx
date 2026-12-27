@@ -17,11 +17,11 @@ vi.mock("@/hooks/useConsoleSetupStatus", () => ({
   isKnownSetupStatus: () => true,
 }));
 
-function show(overrides: Partial<typeof state> = {}) {
+function show(overrides: Partial<typeof state> = {}, initialEntry = "/preferences") {
   localStorage.clear();
   Object.assign(state, { mode: "server", busy: false, error: "", imageError: "", notice: "", customAccentSupported: true, fontPreferencesSupported: true }, overrides);
   return render(<QueryClientProvider client={new QueryClient()}>
-    <MemoryRouter initialEntries={["/preferences"]}><PreferencesPage /></MemoryRouter>
+    <MemoryRouter initialEntries={[initialEntry]}><PreferencesPage /></MemoryRouter>
   </QueryClientProvider>);
 }
 beforeEach(() => vi.stubGlobal("matchMedia", vi.fn(() => ({ matches: false }))));
@@ -35,10 +35,13 @@ it("removes redundant page headings and puts sync status beside reset in appeara
   const header = screen.getByRole("heading", { name: "外观" }).closest("header")!;
   expect(within(header).getByText("已同步").getAttribute("title")).toContain("共享偏好");
   expect(within(header).getByRole("button", { name: "恢复默认外观" })).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "密钥与安全" }));
+  expect(screen.queryByRole("navigation", { name: "偏好分区" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "布局与导航" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "控制台密钥" })).toBeTruthy();
+});
+it("keeps security deep links working without redundant header navigation", () => {
+  show({}, "/preferences#console-password");
   expect(document.activeElement?.id).toBe("console-password");
-  fireEvent.click(screen.getByRole("button", { name: "布局" }));
-  expect(document.activeElement?.id).toBe("console-layout");
 });
 it.each([
   [{ mode: "checking", busy: true }, "连接中"],
