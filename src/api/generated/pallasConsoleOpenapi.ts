@@ -5178,6 +5178,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/inbound-filter/terms/append": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Append Scrub Term */
+        post: operations["_append_scrub_term_pallas_api_inbound_filter_terms_append_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/bot-configs": {
         parameters: {
             query?: never;
@@ -6448,6 +6465,12 @@ export interface components {
         ChatTurnDetail: {
             /** Turn Id */
             turn_id: string;
+            /** Bot Id */
+            bot_id?: number | null;
+            /** Group Id */
+            group_id?: number | null;
+            /** User Id */
+            user_id?: number | null;
             /**
              * State
              * @enum {string}
@@ -6534,6 +6557,12 @@ export interface components {
         ChatTurnSummary: {
             /** Turn Id */
             turn_id: string;
+            /** Bot Id */
+            bot_id?: number | null;
+            /** Group Id */
+            group_id?: number | null;
+            /** User Id */
+            user_id?: number | null;
             /**
              * State
              * @enum {string}
@@ -6554,6 +6583,8 @@ export interface components {
             text: string;
             /** Expires At */
             expires_at: number;
+            /** Reply Text */
+            reply_text?: string | null;
         };
         /** CommonConfigApplyData */
         CommonConfigApplyData: {
@@ -8883,6 +8914,8 @@ export interface components {
             group_id: number;
             /** Bot Id */
             bot_id: number;
+            /** User Id */
+            user_id?: number | null;
             /** Message Id */
             message_id: number;
             /** At */
@@ -8926,6 +8959,27 @@ export interface components {
             text: string;
             /** Remaining Ms */
             remaining_ms: number;
+            /** Reply Text */
+            reply_text?: string | null;
+        };
+        /** ScrubTermAppendData */
+        ScrubTermAppendData: {
+            /** Added */
+            added: boolean;
+            /** Count */
+            count: number;
+        };
+        /** ScrubTermAppendRequest */
+        ScrubTermAppendRequest: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "bot" | "group";
+            /** Id */
+            id: number;
+            /** Word */
+            word: string;
         };
         /** SearchProbeRequest */
         SearchProbeRequest: {
@@ -10049,6 +10103,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["RepeaterTraceData"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[ScrubTermAppendData] */
+        _ApiOkResponse_ScrubTermAppendData_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["ScrubTermAppendData"];
             /** Error */
             error?: null;
         };
@@ -25874,6 +25940,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_InstancesData_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _append_scrub_term_pallas_api_inbound_filter_terms_append_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScrubTermAppendRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_ScrubTermAppendData_"];
                 };
             };
             /** @description Validation Error */

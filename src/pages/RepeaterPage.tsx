@@ -10,6 +10,7 @@ import { consoleOpenapiGet, consoleOpenapiPost, type ConsoleOpenapiPaths, type O
 import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import PageMasthead from "@/components/PageMasthead";
+import QuickFilterAction from "@/components/QuickFilterAction";
 import PluginConfigWorkspace from "@/components/PluginConfigWorkspace";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import RepeaterIngressMetrics from "@/components/RepeaterIngressMetrics";
@@ -23,14 +24,14 @@ import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users, Archive, Info, FileText } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users, Info, FileText } from "lucide-react";
 import "@/styles/management-pages.css";
 import { formatLogDisplayTime, formatLogDisplayDateTime } from "@/utils/logDisplay";
 import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 import { taskListStyles } from "@/pages/ai/taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordContextLine, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { Badge } from "@/components/ui/badge";
@@ -40,9 +41,9 @@ type MetricsRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics"]["get"]
 type ArchiveRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/search"]["post"];
 type TraceRequest = ConsoleOpenapiPaths["/pallas/api/repeater-metrics/trace"]["get"];
 type MetricsBase = OpenapiOkData<MetricsRequest>;
-type TriggerPreview = { text: string; remaining_ms: number; expiresAt?: number };
+type TriggerPreview = { text: string; reply_text?: string | null; remaining_ms: number; expiresAt?: number };
 type ArchiveSearch = { keyword?: string; message_id?: string; bot_id?: string; group_id?: string; offset: number; limit: number };
-type RecordRow = MetricsBase["recent"][number] & { trigger_preview?: TriggerPreview | null };
+type RecordRow = MetricsBase["recent"][number] & { trigger_preview?: TriggerPreview | null; user_id?: number | null };
 type Metrics = Omit<MetricsBase, "recent"> & { recent: RecordRow[] };
 const tabs = [
   { value: "overview", label: "概览" },
@@ -130,10 +131,10 @@ function recordHeading(row: RecordRow, previewEnabled: boolean) {
   const fallback = row.outcome === "sent" ? "复读投递完成"
     : row.outcome === "pending" ? reason || "等待处理结果"
     : reason || (row.outcome === "miss" ? "未匹配到回答" : row.outcome === "skipped" ? "未进入复读" : "复读处理结果");
-  const preview = row.trigger_preview;
-  const source = previewEnabled && preview && typeof preview.text === "string" && (preview.expiresAt ?? 0) > Date.now()
-    ? preview.text : "";
-  return { title: source || fallback, stage, reason: source && reason !== source ? reason : "" };
+  const preview = previewEnabled && (row.trigger_preview?.expiresAt ?? 0) > Date.now() ? row.trigger_preview : null;
+  const source = typeof preview?.text === "string" ? preview.text : "";
+  const reply = row.outcome === "sent" && typeof preview?.reply_text === "string" ? preview.reply_text : "";
+  return { title: source || fallback, stage, reply, reason: source && reason !== source && row.outcome !== "sent" ? reason : "" };
 }
 
 const recentKey = (row: RecordRow) => `${row.bot_id}:${row.group_id}:${row.message_id}:${row.at}`;
@@ -148,7 +149,8 @@ function RecordHeading({ row, previewEnabled }: { row: RecordRow; previewEnabled
         {outcomes[row.outcome] ?? "发送失败"}
       </Badge>
     </TaskRecordHeading>
-    {heading.reason && <p className="mt-1 line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{heading.reason}</p>}
+    {heading.reply ? <TaskRecordContextLine label="回复">{heading.reply}</TaskRecordContextLine>
+      : heading.reason && <TaskRecordContextLine label={row.outcome === "pending" ? "进度" : "原因"}>{heading.reason}</TaskRecordContextLine>}
   </>;
 }
 
@@ -157,6 +159,7 @@ function RecordMetadata({ row, archived }: { row: RecordRow; archived: boolean }
     <TaskRecordScopes>
       <TaskRecordScope kind="bot" id={row.bot_id} />
       <TaskRecordScope kind="group" id={row.group_id} />
+      {row.user_id != null && row.user_id > 0 && <TaskRecordScope kind="user" id={row.user_id} />}
     </TaskRecordScopes>
     <TaskRecordFacts>
       <TaskRecordFact kind="time"><time dateTime={new Date(row.at * 1000).toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time></TaskRecordFact>
@@ -166,11 +169,12 @@ function RecordMetadata({ row, archived }: { row: RecordRow; archived: boolean }
   </TaskRecordMeta>;
 }
 
-/** Same list/detail workspace as media tasks and chat turns. Retain only the selected identity, never a snapshot of message text. */
+/** Freeze navigation identities while reading a detail; message text always comes from the live, expiry-checked cache. */
 function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, header }: {
   rows: RecordRow[]; previewEnabled: boolean; archived?: boolean; footer?: ReactNode; empty?: ReactNode; header?: ReactNode;
 }) {
   const [selected, setSelected] = useState<{ key: string; fields: TraceFields } | null>(null);
+  const [frozenRows, setFrozenRows] = useState<RecordRow[]>([]);
   const [copied, setCopied] = useState<string | null>(null);
   function copyButton(row: RecordRow) {
     const key = recentKey(row);
@@ -179,14 +183,17 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
   }
   const returnButton = useRef<HTMLButtonElement>(null);
   const detailButtons = useRef(new Map<string, HTMLButtonElement>());
-  const origin = useRef<{ key: string; scrollTop: number } | null>(null);
+  const origin = useRef<{ key: string; scrollTop: number; buttonTop?: number } | null>(null);
   const restore = useRef(false);
   const focusDetail = useRef(false);
-  const selectedRow = rows.find(row => recentKey(row) === selected?.key);
+  const liveRows = new Map(rows.map(row => [recentKey(row), row]));
+  const navigationRows = frozenRows.map(row => liveRows.get(recentKey(row)) ?? row);
+  const selectedRow = selected ? navigationRows.find(row => recentKey(row) === selected.key) : undefined;
   function openRow(row: RecordRow) {
     const key = recentKey(row);
     if (!selected) {
-      origin.current = { key, scrollTop: readShellMainScrollTop() };
+      origin.current = { key, scrollTop: readShellMainScrollTop(), buttonTop: detailButtons.current.get(key)?.getBoundingClientRect().top };
+      setFrozenRows(rows.map(record => ({ ...record, trigger_preview: null })));
       focusDetail.current = true;
     }
     setSelected({ key, fields: fieldsFor(row) });
@@ -194,6 +201,7 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
   function returnToList() {
     restore.current = true;
     setSelected(null);
+    setFrozenRows([]);
   }
   useLayoutEffect(() => {
     if (selected && focusDetail.current) {
@@ -206,8 +214,12 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
       restore.current = false;
       const previous = origin.current;
       if (previous) {
-        if (Math.abs(readShellMainScrollTop() - previous.scrollTop) > 0.5) writeShellMainScrollTop(previous.scrollTop);
-        detailButtons.current.get(previous.key)?.focus({ preventScroll: true });
+        const button = detailButtons.current.get(previous.key);
+        const target = button && previous.buttonTop != null
+          ? readShellMainScrollTop() + button.getBoundingClientRect().top - previous.buttonTop
+          : previous.scrollTop;
+        if (Math.abs(readShellMainScrollTop() - target) > 0.5) writeShellMainScrollTop(target);
+        button?.focus({ preventScroll: true });
       }
     }
   }, [selected]);
@@ -216,8 +228,8 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty, 
     {!selected && header}
     <div className={taskListStyles.content}>
     {selected ? <div className={taskListStyles.detailWorkspace}>
-      {rows.length > 0 && <nav className={taskListStyles.navigation} aria-label="切换复读记录">
-        {rows.map(row => {
+      {navigationRows.length > 0 && <nav className={taskListStyles.navigation} aria-label="切换复读记录">
+        {navigationRows.map(row => {
           const key = recentKey(row);
           return <button key={key} type="button" className={taskListStyles.navigationItem}
             aria-current={key === selected.key ? "true" : undefined}
@@ -273,20 +285,16 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
   const visibleCount = 8;
   return <Card className="min-w-0">
     <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
-      header={<TaskBrowserHeader icon={Activity} title="最近复读" hint={rows.length + " 条"} action={
+      header={<TaskBrowserHeader icon={Activity} title="最近复读" hint={<span className="inline-flex flex-wrap items-center gap-1">实时 · {rows.length} 条
+        <ConfigHelpTrigger title="实时记录范围">近 2 分钟；成功最多 12 条，其余最多 20 条；正文仅记录开启后的新消息</ConfigHelpTrigger>
+      </span>} action={
       <Select value={filter} onValueChange={value => { setFilter(value); setShowAll(false); }}>
         <SelectTrigger aria-label="筛选复读结果" className="w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
         <SelectContent>
           {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
             <SelectItem key={key} value={key}>{label}</SelectItem>)}
         </SelectContent>
-      </Select>}>
-      <ConsoleMetaRow>
-        <ConsoleMetaItem icon={Clock} label="记录窗口">近 2 分钟</ConsoleMetaItem>
-        <ConsoleMetaItem icon={ListTree} label="记录上限">成功最多 12 条，其余最多 20 条</ConsoleMetaItem>
-        {previewEnabled && <ConsoleMetaItem icon={FileText} label="正文范围">正文仅记录开启后的新消息</ConsoleMetaItem>}
-      </ConsoleMetaRow>
-      </TaskBrowserHeader>}
+      </Select>} />}
       empty={<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
       </div>}
@@ -319,13 +327,16 @@ function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSe
     const timer = window.setTimeout(() => void client.invalidateQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY }), Math.max(0, nextExpiry - Date.now()) + 10);
     return () => window.clearTimeout(timer);
   }, [nextExpiry, client]);
+  const archiveHint = <span className="inline-flex flex-wrap items-center gap-1">本地归档
+        <ConfigHelpTrigger title="本地归档范围">近 24 小时；最多 5 万条或 128 MiB；正文仅记录开启后的新消息</ConfigHelpTrigger>
+      </span>;
   return <Card className="min-w-0">
-    {(!query.data?.archive_enabled) && <TaskBrowserHeader icon={Activity} title="最近复读" hint="本地归档 · 近 24 小时"
+    {(!query.data?.archive_enabled) && <TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
       action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />}
     <StateBlock loading={query.isLoading} error={query.error}>
       {query.data && (query.data.archive_enabled
         ? <RecordBrowser key={JSON.stringify(request)} rows={rows} previewEnabled archived
-          header={<TaskBrowserHeader icon={Activity} title="最近复读" hint="本地归档 · 近 24 小时"
+          header={<TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
             action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />}
           empty={<p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>}
           footer={<ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
@@ -454,17 +465,12 @@ function Overview({ data, recent, scoped, previewEnabled }: { data: Metrics; rec
   return (
     <div className="space-y-4">
       {scoped && <div><ConsoleMetaRow><ConsoleMetaItem icon={Info} label="统计范围">统计为全局汇总，Bot / 群聊筛选仅影响查询与最近复读</ConsoleMetaItem></ConsoleMetaRow></div>}
-      <Card className="repeater-summary">
-        {[
-          ["今日群消息", total?.toLocaleString("zh-CN")],
-          ["进入学习队列", c.learn_enqueued?.toLocaleString("zh-CN")],
-          ["候选查询次数", c.bundle_lookup_calls?.toLocaleString("zh-CN")],
-          ["首段延迟 P95", hasLatencySamples(data.latency?.total) ? chartTime(data.latency.total.p95) : undefined],
-        ].map(([label, value]) => <div className="min-w-0 px-4" key={label}>
-          <div className="text-xs text-muted-foreground">{label}</div>
-          <div className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg">{value ?? "—"}</div>
-        </div>)}
-      </Card>
+      <TaskRecordSummary label="复读统计" metrics={[
+        ["今日群消息", total?.toLocaleString("zh-CN")],
+        ["进入学习队列", c.learn_enqueued?.toLocaleString("zh-CN")],
+        ["候选查询次数", c.bundle_lookup_calls?.toLocaleString("zh-CN")],
+        ["首段延迟 P95", hasLatencySamples(data.latency?.total) ? chartTime(data.latency.total.p95) : undefined],
+      ]} />
       <Recent recent={recent} previewEnabled={previewEnabled} />
       <LatencyRanking latency={data.latency} />
       <RepeaterIngressMetrics />
@@ -507,16 +513,23 @@ type TraceFields = { bot_id: string; group_id: string; message_id: string };
 
 type TraceData = OpenapiOkData<TraceRequest>;
 
-function MessagePreview({ data, outcome, archived }: { data: NonNullable<TraceData["message_preview"]>; outcome?: string; archived?: boolean }) {
+function MessagePreview({ data, outcome, archived, fields, allowPrefill }: { data: NonNullable<TraceData["message_preview"]>; outcome?: string; archived?: boolean; fields: TraceFields; allowPrefill: boolean }) {
+  const botId = fields.bot_id;
+  const groupId = Number(fields.group_id) > 0 ? fields.group_id : null;
+  const delivered = data.delivered.filter((part): part is string => typeof part === "string" && Boolean(part.trim())).join("\n");
   return <section aria-label="消息正文" className="space-y-2">
     <h3 className="text-sm font-semibold">消息正文</h3>
     <dl className="grid gap-2 min-[768px]:grid-cols-2">
       <div className="min-w-0 rounded-pallas-md bg-muted/45 px-3 py-2">
-        <dt className="text-xs font-medium text-muted-foreground">触发消息</dt>
+        <dt className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-muted-foreground">触发消息
+          {allowPrefill && data.source && <QuickFilterAction sourceText={data.source} botId={botId} groupId={groupId} ariaLabel="将触发消息添加到过滤词" />}
+        </dt>
         <dd className="mt-1 whitespace-pre-wrap [overflow-wrap:anywhere]">{data.source ?? "无可展示的文本"}</dd>
       </div>
       <div className="min-w-0 rounded-pallas-md bg-muted/45 px-3 py-2">
-        <dt className="text-xs font-medium text-muted-foreground">实际发出的回复</dt>
+        <dt className="flex flex-wrap items-center justify-between gap-1 text-xs font-medium text-muted-foreground">实际发出的回复
+          {allowPrefill && delivered && <QuickFilterAction sourceText={delivered} botId={botId} groupId={groupId} ariaLabel="将实际回复添加到过滤词" />}
+        </dt>
         <dd className="mt-1">
           {data.delivered.length > 0
             ? <ol className="space-y-1.5 divide-y divide-[var(--surface-divider)]">
@@ -531,6 +544,7 @@ function MessagePreview({ data, outcome, archived }: { data: NonNullable<TraceDa
       <ConsoleMetaItem icon={Clock} label="保留时间">{archived ? "本地归档最长 24 小时" : "实时正文保留 2 分钟"}</ConsoleMetaItem>
       <ConsoleMetaItem icon={FileText} label="正文范围">长文截断，不含媒体</ConsoleMetaItem>
     </ConsoleMetaRow>
+    {(!allowPrefill || (!data.source && !delivered)) && <QuickFilterAction sourceText="" botId={botId} groupId={groupId} />}
   </section>;
 }
 
@@ -574,11 +588,13 @@ function MessageDetails({ fields, row }: { fields: TraceFields; row?: RecordRow 
     return () => window.clearTimeout(timeout);
   }, [queryClient, bot_id, group_id, message_id, includeContent, preview, updatedAt]);
 
-  const timeline = row ?? query.data?.timeline;
+  const timeline = query.data?.timeline ?? row;
   const stages = { ...(timeline?.learn ? { learn: timeline.learn } : {}), ...query.data?.stages };
   return <div className="min-w-0 space-y-3 text-sm">
-    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} archived={query.data?.archived} /> : includeContent && timeline && !query.isPlaceholderData && query.data?.preview_enabled === true &&
+    {preview ? <MessagePreview data={preview} outcome={timeline?.outcome} archived={query.data?.archived} fields={fields} allowPrefill={previewEnabled === true} /> : includeContent && timeline && !query.isPlaceholderData && query.data?.preview_enabled === true &&
       <p className="text-xs text-muted-foreground">暂无正文，可能已过期或未通过审查</p>}
+    {!preview && query.isSuccess && timeline && <QuickFilterAction sourceText="" botId={bot_id} groupId={Number(group_id) > 0 ? group_id : null} />}
+
     {timeline && <Timeline row={timeline} />}
     {query.isLoading && <ConsoleBlockSkeleton lines={timeline ? 1 : 3} label={timeline ? "补充环节结果" : "查询处理记录"} />}
     {query.error && <p role="alert">查询失败，重试或检查 Bot 在线状态</p>}
@@ -791,11 +807,7 @@ export default function RepeaterPage() {
               </div>
               <div id={searchId} className="repeater-tools__hint flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                 {archiveEnabled ? <>
-                  <ConsoleMetaRow>
-                    <ConsoleMetaItem icon={Clock} label="归档窗口">近 24 小时</ConsoleMetaItem>
-                    <ConsoleMetaItem icon={Archive} label="归档上限">最多 5 万条或 128 MiB</ConsoleMetaItem>
-                  </ConsoleMetaRow>
-                  <span>纯数字按消息 ID 查询</span><ConfigHelpTrigger title="查询方式">留空可浏览归档；消息 ID 保留负号</ConfigHelpTrigger>
+                  <span>纯数字按消息 ID 查询</span><ConfigHelpTrigger title="查询方式">留空可浏览本地归档；消息 ID 保留负号</ConfigHelpTrigger>
                 </> : <ConsoleMetaRow><ConsoleMetaItem icon={Info} label="查询范围">开启归档后支持关键词；否则仅支持<Link className="underline" to="/logs">消息 ID</Link>（保留负号）</ConsoleMetaItem></ConsoleMetaRow>}
               </div>
             </Card>

@@ -15,6 +15,11 @@
 
   .ai-task-detail-navigation:has(> *) {
     display: block;
+    position: sticky;
+    inset-block-start: 0;
+    max-height: min(70dvh, 680px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .ai-task-detail {
@@ -85,5 +90,26 @@
 @container (max-width: 560px) {
   .task-record-scopes + .task-record-facts {
     flex-basis: 100%;
+  }
+}
+
+.task-record-summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  padding-block: 16px;
+}
+
+.task-record-summary > div + div {
+  border-inline-start: 1px solid var(--surface-divider);
+}
+
+@media (max-width: 600px) {
+  .task-record-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+
+  .task-record-summary > div:nth-child(odd) {
+    border: 0;
   }
 }

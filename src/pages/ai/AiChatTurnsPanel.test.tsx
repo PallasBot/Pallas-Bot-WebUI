@@ -52,7 +52,7 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
     decision: "skipped", reason: "noise", metrics: {} };
   api.getTurns.mockResolvedValue({ total: 1, truncated: true, items: [{ turn_id: id, state: "skip",
     event_count: 1, updated_at: event.ts, last_event: event,
-    trigger_preview: { text: "不得展示的旧列表正文", expires_at: Date.now() / 1000 + 60 } }] });
+    trigger_preview: { text: "不得展示的旧列表正文", reply_text: "不得展示的旧回复", expires_at: Date.now() / 1000 + 60 } }] });
   api.getTurn.mockResolvedValue({ turn_id: id, state: "skip", truncated: true, events: [event],
     body: { input_text: "不得展示的旧缓存", expires_at: Date.now() / 1000 + 60 } });
   api.copyTextToClipboard.mockResolvedValue(true);
@@ -66,6 +66,7 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   expect(within(list).getByText("决策")).toBeTruthy();
   expect(within(list).getByText("消息过短或无实质内容")).toBeTruthy();
   expect(within(list).queryByText("不得展示的旧列表正文")).toBeNull();
+  expect(within(list).queryByText("不得展示的旧回复")).toBeNull();
   expect(list.querySelector("[data-task-scope]")).toBeNull();
   expect(list.querySelector(".task-record-facts svg.lucide-calendar-clock")).toBeTruthy();
   expect(within(list).getByText(id.slice(0, 8))).toBeTruthy();
@@ -138,8 +139,23 @@ it("switches sibling details using the existing list and displays only reported 
   const body = screen.getByRole("region", { name: "消息正文" });
   expect(within(body).getByText("触发语句")).toBeTruthy();
   expect(within(body).getByText("实际发出的第一泡")).toBeTruthy();
+  await user.click(within(body).getByRole("button", { name: "将实际回复添加到过滤词" }));
+  const filterDialog = await screen.findByRole("dialog", { name: "添加过滤词" });
+  expect((within(filterDialog).getByLabelText("屏蔽词") as HTMLTextAreaElement).value).toBe("实际发出的第一泡");
+  expect(within(filterDialog).getByText("10001")).toBeTruthy();
+  expect(within(filterDialog).getByText("20001")).toBeTruthy();
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "添加过滤词" })).toBeNull());
+
   const delivery = within(screen.getByRole("region", { name: "回合时间线" })).getByText("投递").closest("li");
   expect(delivery?.getAttribute("data-tone")).toBe("error");
+  const timeline = screen.getByRole("region", { name: "回合时间线" });
+  expect(within(timeline).getByText("最早 → 最新")).toBeTruthy();
+  expect(within(timeline).queryByText("reply_gate")).toBeNull();
+  await user.click(within(timeline).getByRole("button", { name: "显示诊断代码" }));
+  expect(within(timeline).getByText("reply_gate")).toBeTruthy();
+  await user.click(within(timeline).getByRole("button", { name: "隐藏诊断代码" }));
+
   const routing = screen.getByRole("region", { name: "模型调用" });
   expect(within(routing).getByText("primary · model-a")).toBeTruthy();
   expect(within(routing).getByText("backup · model-b")).toBeTruthy();
@@ -203,4 +219,22 @@ it("applies reason-code filtering as typed and clears the filter", async () => {
   await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "queue_merged" })));
   await user.click(screen.getByRole("button", { name: "清除筛选" }));
   await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: undefined })));
+});
+
+it("renders window-wide counts and actual reply only for unexpired delivered turns", async () => {
+  api.bodyEnabled = true;
+  const event = { ts: "2026-12-21T01:58:31Z", layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", metrics: {} };
+  const summary = (turn_id: string, state: string) => ({ turn_id, state, last_event: event, updated_at: event.ts, event_count: 1 });
+  api.getTurns.mockResolvedValue({ total: 2, counts: { sent: 20, partial: 2, silent: 2, skip: 12, failed: 1, incomplete: 3 },
+    items: [
+      { ...summary("a".repeat(32), "sent"), trigger_preview: { text: "触发内容", reply_text: "实际回复", expires_at: Date.now() / 1000 + 60 } },
+      { ...summary("b".repeat(32), "sent"), trigger_preview: { text: "", reply_text: "过期回复不可见", expires_at: Date.now() / 1000 - 1 } },
+    ] });
+  renderTasks();
+  const stats = await screen.findByRole("region", { name: /聊天回合统计/ });
+  for (const count of ["40", "22", "14", "1"]) expect(within(stats).getByText(count)).toBeTruthy();
+  const list = await screen.findByRole("list", { name: "最近回合列表" });
+  expect(list.textContent).toContain("回复：实际回复");
+  expect(list.textContent).not.toContain("过期回复不可见");
+  expect(screen.getByRole("searchbox", { name: "原因代码" }).compareDocumentPosition(screen.getByRole("combobox", { name: "状态" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });

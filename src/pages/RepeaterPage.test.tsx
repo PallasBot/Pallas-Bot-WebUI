@@ -248,6 +248,13 @@ it("首屏精简记录，键盘进入独立详情、切换和返回列表，按�
   fireEvent.click(second);
   expect(second.getAttribute("aria-current")).toBe("true");
   expect(within(workspace).getAllByRole("region", { name: "耗时明细" })).toHaveLength(1);
+  const before = within(navigation).getAllByRole("button", { hidden: true }).map(button => button.getAttribute("aria-label"));
+  recent.unshift(recent.pop()!);
+  const reads = get.mock.calls.filter(([path]) => path === "/repeater-metrics").length;
+  await userEvent.click(screen.getByRole("button", { name: "刷新" }));
+  await waitFor(() => expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics").length).toBeGreaterThan(reads));
+  expect(within(navigation).getAllByRole("button", { hidden: true }).map(button => button.getAttribute("aria-label"))).toEqual(before);
+
   await userEvent.click(screen.getByRole("button", { name: "返回列表" }));
   const returned = screen.getByRole("list", { name: "最近复读记录" });
   expect(document.activeElement).toBe(within(returned).getByRole("button", { name: /消息 ID 100/ }));
@@ -407,6 +414,7 @@ it("仅在明确开启时请求有时限的触发标题，过期或关闭后退�
   expect(row.contains(title)).toBeTruthy();
   expect(within(row).getByText("未命中")).toBeTruthy();
   expect(within(row).getByText("候选筛选")).toBeTruthy();
+  expect(row.textContent).toContain("原因：无候选");
   await waitFor(() => expect(within(list).queryByText("限时触发标题")).toBeNull(), { timeout: 3000 });
   expect(within(row).getByText("无候选")).toBeTruthy();
   expect(within(list).getByText("关闭即隐藏")).toBeTruthy();
@@ -451,4 +459,23 @@ it("本地归档可按关键词和消息 ID 跨页查询，关闭立即移除正
   await userEvent.click(screen.getByRole("checkbox", { name: "本地归档" }));
   await waitFor(() => expect(screen.queryByText("归档关键词正文")).toBeNull());
   expect(saveConfig).toHaveBeenCalledWith("repeater", { diagnostic_message_archive: false });
+});
+
+it("成功时以真实已投递正文作为第二行，过期预览不展示", async () => {
+  fetchConfig.mockResolvedValue(config(true));
+  get.mockImplementation(async path => path === "/repeater-metrics" ? {
+    counters: {}, timings: {}, lanes: {},
+    recent: [
+      { group_id: 222, bot_id: 111, message_id: 150, at: 100, outcome: "sent", total_ms: 25,
+        steps: [{ stage: "repeater_delivery", reason: "sent", ms: 25, end_ms: 25 }],
+        trigger_preview: { text: "触发消息", reply_text: "实际发出的复读", remaining_ms: 60000 } },
+      { group_id: 222, bot_id: 111, message_id: 151, at: 101, outcome: "sent", total_ms: 25, steps: [],
+        trigger_preview: { text: "", reply_text: "过期回复不可见", remaining_ms: 0 } },
+    ],
+  } : { stages: {} });
+  openPage();
+  const list = await screen.findByRole("list", { name: "最近复读记录" });
+  expect(list.textContent).toContain("回复：实际发出的复读");
+  expect(list.textContent).not.toContain("原因：发送成功");
+  expect(list.textContent).not.toContain("过期回复不可见");
 });

@@ -4,8 +4,8 @@ import { http } from "./http";
 type Schema = components["schemas"];
 export type TurnEvent = Schema["ChatTurnEvent"];
 export type TurnState = Schema["ChatTurnSummary"]["state"];
-export type TurnTriggerPreview = { text: string; expires_at: number };
-export type TurnSummary = Schema["ChatTurnSummary"] & { trigger_preview?: TurnTriggerPreview | null };
+export type TurnTriggerPreview = { text: string; reply_text?: string | null; expires_at: number };
+export type TurnSummary = Schema["ChatTurnSummary"] & { trigger_preview?: TurnTriggerPreview | null; bot_id?: number | null; group_id?: number | null; user_id?: number | null };
 export type TurnPage = Omit<Schema["ChatTurnPage"], "items"> & { items: TurnSummary[] };
 type Scope = { bot_id: number | null; group_id: number | null };
 
@@ -22,5 +22,5 @@ export function getTurns(params: Scope & {
 }
 
 export function getTurn(id: string, scope: Scope) {
-  return read<Schema["ChatTurnDetail"]>(`/llm/chat-turns/${encodeURIComponent(id)}`, scope);
+  return read<Schema["ChatTurnDetail"] & Pick<TurnSummary, "bot_id" | "group_id" | "user_id">>(`/llm/chat-turns/${encodeURIComponent(id)}`, scope);
 }

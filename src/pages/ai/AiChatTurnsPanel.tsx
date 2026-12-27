@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowLeft, Copy, ListTree, MessagesSquare } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { getTurn, getTurns, type TurnEvent, type TurnPage, type TurnState, type TurnTriggerPreview } from "@/api/chatTurnsApi";
+import { getTurn, getTurns, type TurnEvent, type TurnPage, type TurnState, type TurnSummary, type TurnTriggerPreview } from "@/api/chatTurnsApi";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import { parseScopeBotId, parseScopeGroupId, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
@@ -12,8 +12,9 @@ import TaskBodySection from "@/components/TaskBodySection";
 import { isTaskBodyVisible, useTaskBodySetting } from "@/api/taskBodyApi";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
+import { readShellMainScrollTop, writeShellMainScrollTop } from "@/utils/preserveShellScroll";
 import { taskListStyles } from "./taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordContextLine, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,10 +30,16 @@ const layers: Record<TurnEvent["layer"], string> = {
   perception: "感知", cognition: "认知", motivation: "动机", decision: "决策",
   expression: "表达", execution: "执行", feedback: "反馈",
 };
+const stageTitles: Record<string, string> = {
+  ingress: "消息进入", speak: "接话筛选", cognition: "会话理解", necessity: "参与意愿",
+  reply_gate: "回复检查", decision: "回复决策", expression: "表达策略", submit: "提交任务",
+  provider: "模型调用", output: "输出检查", delivery: "投递", feedback: "回复反馈",
+};
 const labels: Record<string, string> = {
   ...states, ...layers, ingress: "消息进入", speak: "接话筛选", reply_gate: "回复检查", necessity: "参与意愿",
   submit: "提交", provider: "模型调用", output: "输出检查", delivery: "投递",
-  accepted: "已接收", proceed: "继续", success: "完成", called: "已调用", skipped: "已跳过",
+  accepted: "已接收", proceed: "通过", success: "完成", called: "已调用", skipped: "已跳过",
+  ok: "通过", group_threading: "串联群聊上下文", addressed: "明确指向 Bot",
   handler_entered: "收到消息", to_me: "直接对话", ambient: "主动接话", mention: "被提及", followup: "续聊",
   queued: "排队等待", queue_merged: "已合并到其他回合", queue_overflow: "队列已满", queue_expired: "排队过期",
   noise: "消息过短或无实质内容", bystander: "对他人说话", addressed_elsewhere: "消息指向他人",
@@ -150,12 +157,11 @@ function turnReason(event: TurnEvent | undefined, state: TurnState) {
   return event.reason ? label(event.reason) : decision === states[state] ? label(event.stage) : decision;
 }
 
-function triggerText(preview: TurnTriggerPreview | null | undefined, enabled: boolean): string {
-  if (!preview || !enabled || typeof preview.text !== "string" || !Number.isFinite(preview.expires_at) || preview.expires_at <= Date.now() / 1000) return "";
-  return preview.text;
+function visibleTurnPreview(preview: TurnTriggerPreview | null | undefined, enabled: boolean) {
+  return preview && enabled && typeof preview.text === "string" && Number.isFinite(preview.expires_at) && preview.expires_at > Date.now() / 1000 ? preview : null;
 }
 
-function TurnHeading({ state, event, trigger }: { state: TurnState; event?: TurnEvent; trigger?: string }) {
+function TurnHeading({ state, event, trigger, reply }: { state: TurnState; event?: TurnEvent; trigger?: string; reply?: string | null }) {
   const reason = turnReason(event, state);
   return <div className="min-w-0 space-y-1">
     <TaskRecordHeading>
@@ -163,8 +169,17 @@ function TurnHeading({ state, event, trigger }: { state: TurnState; event?: Turn
       {event && <Badge size="compact" variant="outline">{layers[event.layer]}</Badge>}
       <TurnBadge state={state} />
     </TaskRecordHeading>
-    {trigger && reason !== states[state] && reason !== trigger && <p className="line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{reason}</p>}
+    {typeof reply === "string" && reply && (state === "sent" || state === "partial") ? <TaskRecordContextLine label="回复">{reply}</TaskRecordContextLine>
+      : trigger && state !== "sent" && reason !== states[state] && reason !== trigger && <TaskRecordContextLine label={state === "incomplete" || state === "defer" ? "进度" : "原因"}>{reason}</TaskRecordContextLine>}
   </div>;
+}
+
+function TurnScopes({ record }: { record: Pick<TurnSummary, "bot_id" | "group_id" | "user_id"> }) {
+  const scopes = [["bot", record.bot_id], ["group", record.group_id], ["user", record.user_id]] as const;
+  if (!scopes.some(([, account]) => account != null && account > 0)) return null;
+  return <TaskRecordScopes>
+    {scopes.map(([kind, account]) => account != null && account > 0 ? <TaskRecordScope key={kind} kind={kind} id={account} /> : null)}
+  </TaskRecordScopes>;
 }
 
 function Filter({ title, value, options, change }: {
@@ -180,39 +195,65 @@ function Filter({ title, value, options, change }: {
 }
 
 function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) => void }) {
-  return <ol className="event-timeline text-sm">
+  const [showCodes, setShowCodes] = useState(false);
+  return <>
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-sm font-semibold">回合时间线</h4>
+        <span className="text-xs text-muted-foreground">最早 → 最新</span>
+      </div>
+      <Button variant="ghost" size="sm" aria-expanded={showCodes} onClick={() => setShowCodes(value => !value)}>
+        {showCodes ? "隐藏诊断代码" : "显示诊断代码"}
+      </Button>
+    </div>
+    <ol className="event-timeline text-sm">
     {events.map((event, index) => {
       const { decision, reason, score, stage, layer } = event;
       const tags = [...new Set([event.speak_trigger, event.failure_class, event.output_filter_action,
-        ...event.signals ?? [], ...event.factors ?? []])];
-      const deliveryStatus = event.delivery_status;
-      const effectiveStatus = deliveryStatus || decision;
-      return <li key={index} data-tone={effectiveStatus === "failed" ? "error" : effectiveStatus === "sent" ? "success" : "info"}>
+        ...event.signals ?? [], ...event.factors ?? []])].filter((tag): tag is string => Boolean(tag));
+      const effectiveStatus = event.delivery_status || decision;
+      const statusText = effectiveStatus === "proceed"
+        ? stage === "decision" && reason === "reply" ? "选择回复"
+          : stage === "expression" ? "已选策略"
+            : stage === "cognition" ? "已分析"
+              : "已通过"
+        : label(effectiveStatus);
+      const isFailure = ["failed", "skip", "skipped", "silent", "defer", "partial"].includes(effectiveStatus);
+      const reasonText = reason ? label(reason) : "";
+      const showReason = Boolean(reason && reason !== decision && reason !== effectiveStatus &&
+        !(reason === "ok" && decision === "proceed") && !(stage === "decision" && reason === "reply" && decision === "proceed"));
+      const knownTags = tags.filter(tag => tag !== reason && Object.hasOwn(labels, tag));
+      const rawTags = tags.filter(tag => !Object.hasOwn(labels, tag));
+      return <li key={index} data-tone={effectiveStatus === "failed" ? "error" : effectiveStatus === "sent" ? "success" : isFailure ? "neutral" : "info"}>
         <div className="flex flex-wrap items-center gap-2">
           <span className="event-tag">{layers[layer]}</span>
-          {stage !== layer && <strong>{label(stage)}</strong>}
-          <span>{label(decision)}</span>
-          {deliveryStatus && deliveryStatus !== decision && <span className="event-tag" data-tone={deliveryStatus === "failed" ? "error" : deliveryStatus === "sent" ? "success" : "neutral"}>{label(deliveryStatus)}</span>}
-          <time dateTime={event.ts} className="text-xs tabular-nums text-muted-foreground sm:ml-auto">{time(event.ts)}</time>
+          <strong className="font-medium">{stageTitles[stage] ?? label(stage)}</strong>
+          <Badge size="compact" variant={effectiveStatus === "failed" ? "danger" : effectiveStatus === "sent" ? "success" : effectiveStatus === "partial" ? "warn" : "outline"}>{statusText}</Badge>
+          <time dateTime={event.ts} className="text-xs tabular-nums text-muted-foreground">{time(event.ts)}</time>
         </div>
-        {reason && <p className="mt-1 break-all"><span>{label(reason)}</span>
-          {label(reason) !== reason && <code className="ml-2 text-xs text-muted-foreground">{reason}</code>}</p>}
+        {showReason && <p className="mt-1 break-words text-sm"><span className="text-muted-foreground">{isFailure ? "原因：" : "依据："}</span>{reasonText}</p>}
         {stage === "provider" && (event.provider || event.model || event.reported_model || event.requested_model || event.requested_provider) &&
           <div className="mt-1 space-y-1 text-xs [overflow-wrap:anywhere]">
             {(event.requested_model || event.requested_provider) && <p className="text-muted-foreground">请求主路由 · {routeLabel(event.requested_provider, event.requested_model)}</p>}
             <p>实际尝试 · {routeLabel(event.provider, event.model)}</p>
             {decision === "success" && <p className="text-muted-foreground">服务端报告模型 · {event.reported_model || "未知"}</p>}
           </div>}
-        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 break-all text-xs text-muted-foreground">
-          {score != null && <span>分数 {score}</span>}
-          {tags.map(tag => tag && tag !== reason && <span key={tag}>{label(tag)}</span>)}
+        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 break-words text-xs text-muted-foreground">
+          {score != null && <span>参与分数 {score}</span>}
+          {knownTags.map(tag => <span key={tag}>{label(tag)}</span>)}
           {Object.entries(event.metrics).map(([k, v]) => <span key={k}>{label(k)} {v}{k.endsWith("_ms") && " ms"}</span>)}
         </div>
+        {showCodes && <div className="mt-1 flex flex-wrap gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+          <code>{stage}</code><code>{decision}</code>{reason && <code>{reason}</code>}
+          {event.delivery_status && event.delivery_status !== decision && <code>{event.delivery_status}</code>}
+          {rawTags.map(tag => <code key={tag}>{tag}</code>)}
+        </div>}
         {event.merged_into && <Button variant="outline" size="sm" className="mt-2"
           onClick={() => open(event.merged_into!)}>跟踪合并后的回合</Button>}
       </li>;
     })}
-  </ol>;
+    </ol>
+  </>;
 }
 
 export default function AiChatTurnsPanel() {
@@ -239,24 +280,34 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     return () => window.clearTimeout(timeout);
   }, [draft]);
   const [id, open] = useState("");
+  const [frozenRows, setFrozenRows] = useState<TurnSummary[]>([]);
   const [copyResult, setCopyResult] = useState<{ id: string; ok: boolean } | null>(null);
   const returnButton = useRef<HTMLButtonElement>(null);
-  const originId = useRef("");
+  const origin = useRef<{ id: string; scrollTop: number; buttonTop?: number } | null>(null);
   const restoreFocus = useRef(false);
   const focusDetail = useRef(false);
   const detailButtons = useRef(new Map<string, HTMLButtonElement>());
   useLayoutEffect(() => {
     if (id && focusDetail.current) {
-      returnButton.current?.focus();
+      returnButton.current?.focus({ preventScroll: true });
       focusDetail.current = false;
     } else if (!id && restoreFocus.current) {
-      detailButtons.current.get(originId.current)?.focus();
+      const previous = origin.current;
+      if (previous) {
+        const button = detailButtons.current.get(previous.id);
+        const target = button && previous.buttonTop != null
+          ? readShellMainScrollTop() + button.getBoundingClientRect().top - previous.buttonTop
+          : previous.scrollTop;
+        if (Math.abs(readShellMainScrollTop() - target) > 0.5) writeShellMainScrollTop(target);
+        button?.focus({ preventScroll: true });
+      }
       restoreFocus.current = false;
     }
   }, [id]);
 
   function openRow(value: string) {
-    originId.current = value;
+    origin.current = { id: value, scrollTop: readShellMainScrollTop(), buttonTop: detailButtons.current.get(value)?.getBoundingClientRect().top };
+    setFrozenRows((page?.items ?? []).map(row => ({ ...row, trigger_preview: null })));
     showDetail(value);
   }
 
@@ -280,6 +331,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   const detail = useQuery({ queryKey: ["chat-turn", scope, id], queryFn: () => getTurn(id, scope), enabled: !!id, retry: false, gcTime: 0 });
   const query = id ? detail : list;
   const page = list.data;
+  const liveRows = new Map((page?.items ?? []).map(row => [row.turn_id, row]));
+  const navigationRows = frozenRows.map(row => liveRows.get(row.turn_id) ?? row);
   const turn = detail.data;
   // One timer for the visible page and selected detail. Expired titles fall back to the diagnostic reason.
   const expiries = [...(page?.items.map(row => row.trigger_preview?.expires_at) ?? []), turn?.body?.expires_at]
@@ -289,8 +342,8 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
     if (!bodyEnabled) return;
     function expire() {
       client.setQueryData<TurnPage>(["chat-turns", filters], previous => {
-        if (!previous?.items.some(row => row.trigger_preview && !triggerText(row.trigger_preview, true))) return previous;
-        return { ...previous, items: previous.items.map(row => row.trigger_preview && !triggerText(row.trigger_preview, true)
+        if (!previous?.items.some(row => row.trigger_preview && !visibleTurnPreview(row.trigger_preview, true))) return previous;
+        return { ...previous, items: previous.items.map(row => row.trigger_preview && !visibleTurnPreview(row.trigger_preview, true)
           ? { ...row, trigger_preview: null } : row) };
       });
       refreshClock(value => value + 1);
@@ -309,14 +362,22 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
   function reset() {
     setState("all"); setLayer("all"); setDraft(""); setReason(""); setOffset(0);
   }
-  return <Card className="min-w-0">
+  const counts = page?.counts;
+  return <>
+    {!id && counts && <TaskRecordSummary label="聊天回合统计（当前读取窗口，按账号、会话、阶段和原因筛选；状态和分页不改变统计）" metrics={[
+      ["近期回合", Object.values(counts).reduce((sum, value) => sum + value, 0).toLocaleString("zh-CN")],
+      ["送达（含部分）", ((counts.sent ?? 0) + (counts.partial ?? 0)).toLocaleString("zh-CN")],
+      ["未发送 / 跳过", ((counts.silent ?? 0) + (counts.skip ?? 0)).toLocaleString("zh-CN")],
+      ["失败", (counts.failed ?? 0).toLocaleString("zh-CN")],
+    ]} />}
+    <Card className="min-w-0">
     <span className="sr-only" role="status">{copyResult?.ok ? "已复制回合 ID" : ""}</span>
     {!id && <TaskBrowserHeader icon={MessagesSquare} title="最近回合"
       hint={page?.truncated ? <TurnTruncationHint /> : undefined}
       action={page && <span className="text-xs tabular-nums text-muted-foreground">共 {page.total} 条</span>}>
       <form className={taskBrowserToolbar}
         onSubmit={e => { e.preventDefault(); if (/^[a-z0-9_-]*$/.test(draft.trim())) { setReason(draft.trim()); setOffset(0); } }}>
-        <SearchInput aria-label="原因代码" className="col-span-2 min-w-0 lg:order-last lg:flex-1" value={draft} maxLength={64}
+        <SearchInput aria-label="原因代码" className="col-span-2 min-w-0 lg:flex-1" value={draft} maxLength={64}
           placeholder="筛选原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={setDraft} />
         <Filter title="状态" options={states} value={state} change={v => { setState(v as typeof state); setOffset(0); }} />
         <Filter title="阶段" options={layers} value={layer} change={v => { setLayer(v as typeof layer); setOffset(0); }} />
@@ -328,11 +389,11 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
       {!id && query.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合列表" />}
       {!id && query.isError && <p role="alert">{missing ? "当前 Bot 版本不支持聊天回合" : "加载失败，刷新后重试"}</p>}
       {id && <div className={taskListStyles.detailWorkspace}>
-        {page?.items.length ? <nav aria-label="切换聊天回合" className={taskListStyles.navigation}>
-          {page.items.map(row => <button key={row.turn_id} type="button"
+        {navigationRows.length ? <nav aria-label="切换聊天回合" className={taskListStyles.navigation}>
+          {navigationRows.map(row => <button key={row.turn_id} type="button"
             aria-current={row.turn_id === id ? "true" : undefined}
             className={taskListStyles.navigationItem} onClick={() => open(row.turn_id)}>
-            <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
+            <TurnHeading state={row.state} event={row.last_event} trigger={visibleTurnPreview(row.trigger_preview, bodyEnabled)?.text} reply={visibleTurnPreview(row.trigger_preview, bodyEnabled)?.reply_text} />
             <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
               <TaskRecordId id={row.turn_id} />
               <time dateTime={row.updated_at} className="text-xs tabular-nums text-muted-foreground">{time(row.updated_at)}</time>
@@ -346,14 +407,14 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
               {turn?.turn_id === id && turn.truncated && <TurnTruncationHint />}
             </div>
             <Button ref={returnButton} className="shrink-0" variant="outline" size="sm" icon={ArrowLeft}
-              onClick={() => { restoreFocus.current = true; open(""); }}>返回列表</Button>
+              onClick={() => { restoreFocus.current = true; open(""); setFrozenRows([]); }}>返回列表</Button>
           </div>
           <div className="space-y-4 p-3 sm:p-4">
             {detail.isLoading && <ConsoleBlockSkeleton lines={4} label="加载回合详情" />}
             {detail.isError && <p role="alert">{missing ? "该回合已不在最近记录中" : turn ? "详情刷新失败，仍显示上次记录" : "加载失败，刷新后重试"}</p>}
             {turn?.turn_id === id && <>
               <TurnHeading state={turn.state} event={turn.last_event ?? turn.events.at(-1)} trigger={detailTitle} />
-              <TaskRecordMeta><TaskRecordFacts>
+              <TaskRecordMeta><TurnScopes record={turn} /><TaskRecordFacts>
                 <TaskRecordFact kind="events">{turn.events.length} 条事件</TaskRecordFact>
                 {turn.updated_at && <TaskRecordFact kind="time"><time dateTime={turn.updated_at}>{time(turn.updated_at)}</time></TaskRecordFact>}
               </TaskRecordFacts></TaskRecordMeta>
@@ -362,11 +423,10 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                 <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
                   onClick={() => void copyId(id)}>{copyResult?.id === id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
               </div>
-              <TaskBodySection body={turn.body} />
+              <TaskBodySection body={turn.body} filterScope={{ botId: turn.bot_id ?? bot, groupId: turn.group_id ?? group }} />
               <TurnModelRouting events={turn.events} />
               <TurnTimings events={turn.events} state={turn.state} />
               <section aria-label="回合时间线" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
-                <h4 className="text-xs font-medium text-muted-foreground">回合时间线</h4>
                 <Timeline events={turn.events} open={showDetail} />
               </section>
             </>}
@@ -387,8 +447,9 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
               <Button variant="ghost" size="sm" className="px-2 text-xs" icon={Copy}
                 onClick={() => void copyId(row.turn_id)}>{copyResult?.id === row.turn_id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
             </>}>
-              <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
+              <TurnHeading state={row.state} event={row.last_event} trigger={visibleTurnPreview(row.trigger_preview, bodyEnabled)?.text} reply={visibleTurnPreview(row.trigger_preview, bodyEnabled)?.reply_text} />
               <TaskRecordMeta>
+                <TurnScopes record={row} />
                 <TaskRecordFacts>
                   <TaskRecordFact kind="events">{row.event_count} 条事件</TaskRecordFact>
                   <TaskRecordFact kind="time"><time dateTime={row.updated_at}>{time(row.updated_at)}</time></TaskRecordFact>
@@ -401,5 +462,5 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
           busy={query.isFetching} onPageChange={next => setOffset((next - 1) * pageSize)} />
       </>}
     </CardContent>
-  </Card>;
+  </Card></>;
 }

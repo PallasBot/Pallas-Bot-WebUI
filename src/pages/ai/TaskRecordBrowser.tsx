@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Bot, Users, UserRound, MessageCircle, CalendarClock, Timer, ListTree, Hash, type LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
-import { CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardHeader, CardTitle } from "@/components/ui/card";
 import { taskListStyles } from "./taskListStyles";
 
 export function TaskBrowserHeader({ icon, title, hint, action, children }: {
@@ -23,6 +23,21 @@ export function TaskBrowserHeader({ icon, title, hint, action, children }: {
 export function TaskRecordHeading({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{children}</div>;
 }
+export function TaskRecordContextLine({ label, children }: { label: "原因" | "回复" | "进度"; children: ReactNode }) {
+  return <p className="mt-1 line-clamp-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+    <span className="font-medium">{label}：</span>{children}
+  </p>;
+}
+
+export function TaskRecordSummary({ label, metrics }: { label: string; metrics: Array<[ReactNode, ReactNode]> }) {
+  return <Card role="region" aria-label={label} className="task-record-summary">
+    {metrics.map(([name, value], index) => <div className="min-w-0 px-4" key={index}>
+      <div className="text-xs text-muted-foreground">{name}</div>
+      <div className="mt-1 text-base font-semibold tabular-nums [overflow-wrap:anywhere] sm:text-lg">{value ?? "—"}</div>
+    </div>)}
+  </Card>;
+}
+
 export function TaskRecordMeta({ children }: { children: ReactNode }) {
   return <div className="task-record-meta">{children}</div>;
 }

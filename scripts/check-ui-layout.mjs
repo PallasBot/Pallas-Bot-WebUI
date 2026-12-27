@@ -87,7 +87,7 @@ const blacklistFixture = [
   { id: 3, target_type: "group_user", target_id: 123456789, group_id: 876543210, action: "ban", reason: "持续辱骂", operator: "system:rage", created_at: now - 900 },
 ];
 const repeaterArchiveRow = {
-  group_id: 20002, bot_id: 10001, message_id: -456, at: now - 3600, total_ms: 504.46, complete_origin: true,
+  group_id: 20002, bot_id: 10001, user_id: 30003, message_id: -456, at: now - 3600, total_ms: 504.46, complete_origin: true,
   outcome: "miss", learn: "enqueued", learn_ms: 505.88,
   steps: [
     { stage: "ingress", ms: 80.79, end_ms: 80.79, reason: "" },
@@ -100,7 +100,7 @@ const repeaterArchiveRow = {
 };
 const repeaterArchiveRows = [repeaterArchiveRow, {
   ...repeaterArchiveRow, message_id: -457, at: now - 3700, outcome: "sent",
-  trigger_preview: { text: "归档关键词：另一条模拟消息", remaining_ms: 82700000 },
+  trigger_preview: { text: "归档关键词：另一条模拟消息", reply_text: "已投递的复读正文", remaining_ms: 82700000 },
 }, {
   ...repeaterArchiveRow, message_id: -458, at: now - 3800, outcome: "miss",
   trigger_preview: { text: "归档关键词：第三条模拟消息", remaining_ms: 82600000 },
@@ -198,6 +198,26 @@ const fixtures = {
     group_metrics: { dag: 2, mag: 4, dag_mag_ratio: 0.5, mag_days: 30 },
   },
   "/llm/task-body-setting": { enabled: true, retention_hours: 24 },
+  "/llm/chat-turns": {
+    total: 2, count: 2, offset: 0, truncated: false, counts: { sent: 20, partial: 2, skip: 12, silent: 2, failed: 1, incomplete: 3 },
+    items: [
+      { turn_id: "a".repeat(32), state: "sent", bot_id: 10001, group_id: 20002, user_id: 30003, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
+        event_count: 2, last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
+        trigger_preview: { text: "聊天请求示例", reply_text: "实际聊天回复", expires_at: now + 3600 } },
+      { turn_id: "b".repeat(32), state: "skip", started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
+        event_count: 1, last_event: { layer: "perception", stage: "speak", decision: "skip", reason: "back_and_forth", ts: new Date(now * 1000).toISOString(), metrics: {} },
+        trigger_preview: { text: "触发内容示例", expires_at: now + 3600 } },
+    ],
+  },
+  ["/llm/chat-turns/" + "a".repeat(32)]: {
+    turn_id: "a".repeat(32), state: "sent", bot_id: 10001, group_id: 20002, user_id: 30003,
+    event_count: 2, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
+    last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
+    events: [
+      { layer: "perception", stage: "ingress", decision: "accepted", reason: "handler_entered", ts: new Date(now * 1000).toISOString(), metrics: {} },
+      { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
+    ], truncated: false, body: { input_text: "聊天请求示例", output_text: "实际聊天回复", expires_at: now + 3600 },
+  },
   "/llm/media-tasks": { scope: { bot_id: null, group_id: null }, state: "all", counts: { all: 1, failed: 1, active: 0 }, items: [failedDraw], total: 1, count: 1, offset: 0, limit: 20 },
   "/llm/media-tasks/fixture-failed-draw": { ...failedDraw, body: { input_text: "测试绘图需求：白色山茶花", expires_at: now + 3600 } },
   "/logs": { entries: [{ id: 1, time: "2026-12-23 12:00:00", level: "info", scope: "hub", message: "unrelated current log" }], lines: [], max: 200, log_sources: ["hub", "work"], sharded_logs: false },
@@ -448,6 +468,44 @@ try {
       await networkDialog.getByText("令牌验证通过").waitFor();
       await networkDialog.getByText(/API 剩余 4921/).waitFor();
       console.log(`proxy diagnostic ${theme}: legacy 403, rate limit, transport failure, success distinguished`);
+      for (const width of theme === "light" ? [1440, 390, 320] : [390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.goto(origin + "/pallas/ai/tasks?tab=turns", { waitUntil: "domcontentloaded" });
+        const summary = page.getByRole("region", { name: /聊天回合统计/ });
+        await summary.getByText("40", { exact: true }).waitFor();
+        await summary.getByText("22", { exact: true }).waitFor();
+        const turns = page.getByRole("list", { name: "最近回合列表" });
+        await turns.getByText("实际聊天回复").waitFor();
+        assert.ok((await turns.textContent()).includes("原因：群友正在交谈"));
+        const newTurn = turns.locator("li").first();
+        for (const kind of ["bot", "group", "user"]) assert.ok(await newTurn.locator(`[data-task-scope="${kind}"]`).isVisible());
+        assert.equal(await turns.locator("li").nth(1).locator("[data-task-scope]").count(), 0, "old anonymized rows cannot fabricate scope");
+        const [search, state, layer] = await Promise.all([
+          page.getByRole("searchbox", { name: "原因代码" }).boundingBox(),
+          page.getByRole("combobox", { name: "状态" }).boundingBox(),
+          page.getByRole("combobox", { name: "阶段" }).boundingBox(),
+        ]);
+        assert.ok(width > 1024 ? search.x < state.x && state.x < layer.x : search.y < state.y && search.y < layer.y,
+          "chat turn search follows shared left/top layout");
+        assert.ok(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "chat turn metrics fit");
+        assert.ok(await turns.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "chat turn list fits");
+        await turns.getByRole("button", { name: "查看回合详情：aaaaaaaa" }).click();
+        const detail = page.getByRole("region", { name: "回合详情" });
+        await detail.getByText("实际聊天回复", { exact: true }).waitFor();
+        await detail.getByRole("button", { name: "将实际回复添加到过滤词" }).click();
+        const modal = page.getByRole("dialog", { name: "添加过滤词" });
+        await modal.waitFor();
+        assert.equal(await modal.getByRole("textbox", { name: "屏蔽词" }).inputValue(), "实际聊天回复");
+        await modal.getByText("10001", { exact: true }).waitFor();
+        await modal.getByText("20002", { exact: true }).waitFor();
+        assert.ok(await modal.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "filter modal fits");
+        await page.keyboard.press("Escape");
+        await modal.waitFor({ state: "hidden" });
+        await detail.getByText("最早 → 最新").waitFor();
+        await detail.getByRole("button", { name: "显示诊断代码" }).click();
+        await detail.getByText("handler_entered", { exact: true }).waitFor();
+        console.log(`chat turn summaries, identities, reply and filter dialog ${theme} ${width}px`);
+      }
       // Repeater archive: use the actual production shell, including the shared task detail workspace.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
@@ -458,7 +516,10 @@ try {
         const archiveList = page.getByRole("list", { name: "归档记录" });
         await archiveList.locator('[data-task-scope="bot"] svg.lucide-bot').first().waitFor();
         assert.ok(await archiveList.locator('[data-task-scope="group"] svg.lucide-users').first().isVisible(), "repeater group icon");
+        assert.ok(await archiveList.locator('[data-task-scope="user"]').first().isVisible(), "repeater user icon");
         assert.ok(await archiveList.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "repeater metadata fits");
+        assert.ok((await archiveList.textContent()).includes("原因：无候选"));
+        assert.ok((await archiveList.textContent()).includes("回复：已投递的复读正文"));
         await page.getByRole("button", { name: /消息 ID -456/ }).click();
         const detail = page.getByRole("region", { name: "复读详情" });
         await detail.waitFor();
