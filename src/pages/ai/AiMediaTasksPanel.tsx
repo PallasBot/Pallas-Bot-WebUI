@@ -1,6 +1,6 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import "@/styles/event-timeline.css";
 import "@/styles/status-pending.css";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -638,13 +638,17 @@ export default function AiMediaTasksPanel() {
                           </Badge>
                         </span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                        <span>Bot {selected.bot_id}</span>
-                        <span>{selected.group_id === 0 ? "私聊" : `群 ${selected.group_id}`}</span>
-                        {selected.user_id != null ? <span>用户 {selected.user_id}</span> : null}
-                        <span>提交 {formatTime(selected.submitted_at)}</span>
-                        {formatDuration(selected.duration_ms) ? <span>耗时 {formatDuration(selected.duration_ms)}</span> : null}
-                      </div>
+                      <TaskRecordMeta>
+                        <TaskRecordScopes>
+                          <TaskRecordScope kind="bot" id={selected.bot_id} />
+                          <TaskRecordScope kind="group" id={selected.group_id} />
+                          {selected.user_id != null && <TaskRecordScope kind="user" id={selected.user_id} />}
+                        </TaskRecordScopes>
+                        <TaskRecordFacts>
+                          <TaskRecordFact kind="time">提交 {formatTime(selected.submitted_at)}</TaskRecordFact>
+                          {formatDuration(selected.duration_ms) && <TaskRecordFact kind="duration">耗时 {formatDuration(selected.duration_ms)}</TaskRecordFact>}
+                        </TaskRecordFacts>
+                      </TaskRecordMeta>
                       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                         <TaskRecordId id={selected.request_id} full />
                         <div className="flex flex-wrap items-center gap-1">
@@ -760,12 +764,16 @@ export default function AiMediaTasksPanel() {
                             <Badge variant={meta.variant} size="compact">{meta.label}</Badge>
                           </TaskRecordHeading>
                           <TaskRecordMeta>
-                            <span>Bot {task.bot_id}</span>
-                            <span>{task.group_id === 0 ? "私聊" : `群 ${task.group_id}`}</span>
-                            {task.user_id != null ? <span>用户 {task.user_id}</span> : null}
-                            <span className="tabular-nums">{formatTime(task.submitted_at)}</span>
-                            {duration ? <span>耗时 {duration}</span> : null}
-                            <TaskRecordId id={task.request_id} />
+                            <TaskRecordScopes>
+                              <TaskRecordScope kind="bot" id={task.bot_id} />
+                              <TaskRecordScope kind="group" id={task.group_id} />
+                              {task.user_id != null && <TaskRecordScope kind="user" id={task.user_id} />}
+                            </TaskRecordScopes>
+                            <TaskRecordFacts>
+                              <TaskRecordFact kind="time">{formatTime(task.submitted_at)}</TaskRecordFact>
+                              {duration && <TaskRecordFact kind="duration">耗时 {duration}</TaskRecordFact>}
+                              <TaskRecordId id={task.request_id} />
+                            </TaskRecordFacts>
                           </TaskRecordMeta>
                           {latestProgress(task) ? <p className="mt-1 text-xs text-muted-foreground">{latestProgress(task)}</p> : null}
                           {DIAGNOSIS_STATES.has(task.state) ? <FailureDiagnosis task={task} /> : null}

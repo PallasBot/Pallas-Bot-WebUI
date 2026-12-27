@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
+import { Bot, Users, UserRound, MessageCircle, CalendarClock, Timer, ListTree, Hash, type LucideIcon } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { CardHeader, CardTitle } from "@/components/ui/card";
 import { taskListStyles } from "./taskListStyles";
@@ -24,12 +24,48 @@ export function TaskRecordHeading({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{children}</div>;
 }
 export function TaskRecordMeta({ children }: { children: ReactNode }) {
-  return <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs tabular-nums text-muted-foreground">{children}</div>;
+  return <div className="task-record-meta">{children}</div>;
 }
+
+/** Identity tags are read-only metadata, not filter controls. */
+const scopeKinds = {
+  bot: { icon: Bot, label: "Bot" },
+  group: { icon: Users, label: "群" },
+  user: { icon: UserRound, label: "用户" },
+  private: { icon: MessageCircle, label: "私聊" },
+} as const;
+
+export function TaskRecordScope({ kind, id }: { kind: "bot" | "group" | "user"; id: string | number }) {
+  const privateChat = kind === "group" && String(id) === "0";
+  const type = privateChat ? "private" : kind;
+  const { icon: Icon, label } = scopeKinds[type];
+  return <span className="task-record-scope" data-task-scope={type} title={privateChat ? label : `${label} ${id}`}>
+    <Icon aria-hidden="true" />
+    {privateChat ? <span>私聊</span> : <><span className="sr-only">{label} </span><span>{id}</span></>}
+  </span>;
+}
+
+export function TaskRecordScopes({ children }: { children: ReactNode }) {
+  return <div className="task-record-scopes">{children}</div>;
+}
+
+const factIcons = { time: CalendarClock, duration: Timer, events: ListTree } as const;
+
+export function TaskRecordFact({ kind, children }: { kind: keyof typeof factIcons; children: ReactNode }) {
+  const Icon = factIcons[kind];
+  return <span className="task-record-fact"><Icon aria-hidden="true" /><span>{children}</span></span>;
+}
+
+export function TaskRecordFacts({ children }: { children: ReactNode }) {
+  return <div className="task-record-facts">{children}</div>;
+}
+
 export function TaskRecordId({ id, full = false, label }: { id: string | number; full?: boolean; label?: string }) {
   const value = String(id);
   const compact = full || value.length <= 12 ? value : /^[a-f0-9]+$/i.test(value) ? value.slice(0, 8) : value.slice(0,4) + "…" + value.slice(-4);
-  return <span className="min-w-0 font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]" title={value}>{label ? label + " " : ""}{compact}</span>;
+  return <span className="task-record-fact task-record-id" title={value}>
+    <Hash aria-hidden="true" /><span className="min-w-0 font-mono [overflow-wrap:anywhere]">{label ? label + " " : ""}{compact}</span>
+  </span>;
 }
 export function TaskRecordRow({ children, actions, onOpen }: { children: ReactNode; actions: ReactNode; onOpen: () => void }) {
   return <li className={"rounded-sm hover:bg-muted/50 " + taskListStyles.adaptiveRow}>

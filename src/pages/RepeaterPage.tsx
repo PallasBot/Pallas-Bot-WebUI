@@ -28,7 +28,7 @@ import "@/styles/repeater-records.css";
 import { TabsContent } from "@/components/ui/tabs";
 import { INGRESS_DISPATCH_QUERY_KEY } from "@/hooks/useIngressDispatch";
 import { taskListStyles } from "@/pages/ai/taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow } from "@/pages/ai/TaskRecordBrowser";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { Badge } from "@/components/ui/badge";
@@ -153,9 +153,15 @@ function RecordHeading({ row, previewEnabled }: { row: RecordRow; previewEnabled
 
 function RecordMetadata({ row, archived }: { row: RecordRow; archived: boolean }) {
   return <TaskRecordMeta>
-    <time dateTime={new Date(row.at * 1000).toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time>
-    <span>Bot {row.bot_id}</span><span>群 {row.group_id}</span><TaskRecordId id={row.message_id} label="消息 ID" />
-    <span>{elapsedLabel(row.outcome)} {chartTime(row.total_ms)}</span>
+    <TaskRecordScopes>
+      <TaskRecordScope kind="bot" id={row.bot_id} />
+      <TaskRecordScope kind="group" id={row.group_id} />
+    </TaskRecordScopes>
+    <TaskRecordFacts>
+      <TaskRecordFact kind="time"><time dateTime={new Date(row.at * 1000).toISOString()}>{archived ? formatLogDisplayDateTime(row.at) : formatLogDisplayTime(row.at)}</time></TaskRecordFact>
+      <TaskRecordFact kind="duration">{elapsedLabel(row.outcome)} {chartTime(row.total_ms)}</TaskRecordFact>
+      <TaskRecordId id={row.message_id} label="消息 ID" />
+    </TaskRecordFacts>
   </TaskRecordMeta>;
 }
 

@@ -398,6 +398,10 @@ try {
         const search = page.getByRole("searchbox", { name: "消息 ID 或关键词" });
         await search.fill("归档关键词");
         await page.getByRole("button", { name: "查询", exact: true }).click();
+        const archiveList = page.getByRole("list", { name: "归档记录" });
+        await archiveList.locator('[data-task-scope="bot"] svg.lucide-bot').first().waitFor();
+        assert.ok(await archiveList.locator('[data-task-scope="group"] svg.lucide-users').first().isVisible(), "repeater group icon");
+        assert.ok(await archiveList.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "repeater metadata fits");
         await page.getByRole("button", { name: /消息 ID -456/ }).click();
         const detail = page.getByRole("region", { name: "复读详情" });
         await detail.waitFor();
@@ -762,6 +766,11 @@ try {
           const list = page.getByRole("list", { name: "媒体任务列表" });
           const listLink = list.getByRole("link", { name: "查看报错日志" });
           await listLink.waitFor();
+          for (const scope of ["bot", "group", "user"]) {
+            const tag = list.locator(`[data-task-scope="${scope}"]`).first();
+            assert.ok(await tag.locator("svg").isVisible() && (await tag.boundingBox()).height >= 24, `media ${scope} tag`);
+          }
+          assert.ok(await list.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "media metadata fits");
           // Hold a real refresh request and verify that existing rows remain stationary.
           if (width === 1280) {
             const y = (await list.boundingBox()).y;

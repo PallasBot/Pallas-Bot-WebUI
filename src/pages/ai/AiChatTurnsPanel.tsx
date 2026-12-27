@@ -13,7 +13,7 @@ import { isTaskBodyVisible, useTaskBodySetting } from "@/api/taskBodyApi";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import { formatLogDisplayDateTime } from "@/utils/logDisplay";
 import { taskListStyles } from "./taskListStyles";
-import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
+import { TaskBrowserHeader, TaskRecordHeading, TaskRecordMeta, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -353,10 +353,10 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
             {detail.isError && <p role="alert">{missing ? "该回合已不在最近记录中" : turn ? "详情刷新失败，仍显示上次记录" : "加载失败，刷新后重试"}</p>}
             {turn?.turn_id === id && <>
               <TurnHeading state={turn.state} event={turn.last_event ?? turn.events.at(-1)} trigger={detailTitle} />
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-                <span>{turn.events.length} 条事件</span>
-                {turn.updated_at && <time dateTime={turn.updated_at}>{time(turn.updated_at)}</time>}
-              </div>
+              <TaskRecordMeta><TaskRecordFacts>
+                <TaskRecordFact kind="events">{turn.events.length} 条事件</TaskRecordFact>
+                {turn.updated_at && <TaskRecordFact kind="time"><time dateTime={turn.updated_at}>{time(turn.updated_at)}</time></TaskRecordFact>}
+              </TaskRecordFacts></TaskRecordMeta>
               <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                 <TaskRecordId id={id} full />
                 <Button variant="ghost" size="sm" className="ml-auto px-2 text-xs" icon={Copy}
@@ -388,7 +388,13 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
                 onClick={() => void copyId(row.turn_id)}>{copyResult?.id === row.turn_id && copyResult.ok ? "已复制" : "复制 ID"}</Button>
             </>}>
               <TurnHeading state={row.state} event={row.last_event} trigger={triggerText(row.trigger_preview, bodyEnabled)} />
-              <TaskRecordMeta><span>{row.event_count} 条事件</span><time dateTime={row.updated_at}>{time(row.updated_at)}</time><TaskRecordId id={row.turn_id} /></TaskRecordMeta>
+              <TaskRecordMeta>
+                <TaskRecordFacts>
+                  <TaskRecordFact kind="events">{row.event_count} 条事件</TaskRecordFact>
+                  <TaskRecordFact kind="time"><time dateTime={row.updated_at}>{time(row.updated_at)}</time></TaskRecordFact>
+                  <TaskRecordId id={row.turn_id} />
+                </TaskRecordFacts>
+              </TaskRecordMeta>
           </TaskRecordRow>)}
         </ul>
         <ConsolePagerBar embedded total={page.total} page={offset / pageSize + 1} pageSize={pageSize}

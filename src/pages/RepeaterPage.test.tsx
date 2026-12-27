@@ -222,6 +222,9 @@ it("首屏精简记录，键盘进入独立详情、切换和返回列表，按�
     : { stages: {} });
   openPage();
   const list = await screen.findByRole("list", { name: "最近复读记录" });
+  expect(list.querySelector('[data-task-scope="bot"] svg.lucide-bot')).toBeTruthy();
+  expect(list.querySelector('[data-task-scope="group"] svg.lucide-users')).toBeTruthy();
+  expect(list.querySelector('[data-task-scope="user"]')).toBeNull();
   expect(within(list).getAllByRole("button", { name: /查看详情/ })).toHaveLength(8);
   expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
 

@@ -66,6 +66,8 @@ it("opens the timeline, copies the full ID without navigating, refreshes the act
   expect(within(list).getByText("决策")).toBeTruthy();
   expect(within(list).getByText("消息过短或无实质内容")).toBeTruthy();
   expect(within(list).queryByText("不得展示的旧列表正文")).toBeNull();
+  expect(list.querySelector("[data-task-scope]")).toBeNull();
+  expect(list.querySelector(".task-record-facts svg.lucide-calendar-clock")).toBeTruthy();
   expect(within(list).getByText(id.slice(0, 8))).toBeTruthy();
   await user.click(within(list).getByRole("button", { name: "复制 ID" }));
   expect(api.copyTextToClipboard).toHaveBeenLastCalledWith(id);

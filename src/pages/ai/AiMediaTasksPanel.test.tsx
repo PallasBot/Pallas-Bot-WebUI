@@ -721,6 +721,9 @@ it("uses the shared divider-only task list and separates detail timing and stage
   const user = userEvent.setup();
   renderPage("/ai/tasks?tab=media&bot=10001&group=0");
   const list = await screen.findByRole("list", { name: "媒体任务列表" });
+  expect(list.querySelector('[data-task-scope="bot"] svg.lucide-bot')).toBeTruthy();
+  expect(list.querySelector('[data-task-scope="private"]')?.textContent).toBe("私聊");
+  expect(list.querySelector('[data-task-scope="user"] svg.lucide-user-round')).toBeTruthy();
   expect(list.className).toContain("divide-[var(--surface-divider)]");
   expect(list.className).toContain("ai-task-list-plain");
   expect(list.parentElement?.className).toContain("has-[>.ai-task-list-plain:first-child]:pt-0");

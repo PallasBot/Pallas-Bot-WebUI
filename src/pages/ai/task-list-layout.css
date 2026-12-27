@@ -22,3 +22,68 @@
     border-radius: var(--radius-control, 10px);
   }
 }
+
+/* Identity metadata has the same type icons as the scope selectors, without resembling an action. */
+.task-record-meta,
+.task-record-scopes,
+.task-record-facts {
+  display: flex;
+  flex-wrap: wrap;
+  min-width: 0;
+  align-items: center;
+  gap: 5px 8px;
+}
+.task-record-meta {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.task-record-scopes {
+  gap: 4px;
+}
+.task-record-scope {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 24px;
+  padding: 2px 7px;
+  border: 1px solid var(--surface-divider);
+  border-radius: min(6px, var(--radius-control, 8px));
+  color: var(--text);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+}
+.task-record-scope > svg,
+.task-record-fact > svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+.task-record-scope > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.task-record-fact {
+  display: inline-flex;
+  min-width: 0;
+  max-width: 100%;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  line-height: 1.4;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+.task-record-id > span {
+  min-width: 0;
+}
+@container (max-width: 560px) {
+  .task-record-scopes + .task-record-facts {
+    flex-basis: 100%;
+  }
+}
