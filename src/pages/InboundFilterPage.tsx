@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Bot, Users, History, Save, ShieldCheck } from "lucide-react";
 import {
   fetchBotConfigs, fetchBotConfigById, fetchGroupConfigs, fetchGroupConfigById, putBotConfig, putGroupConfig, fetchInstances, fetchGroupList,
@@ -23,6 +23,38 @@ import { Textarea } from "@/components/ui/textarea";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import "@/styles/management-pages.css";
 
+const GROUP_CONFIG_LIMIT = 10_000;
+const GROUP_LIST_CONCURRENCY = 4;
+const GROUP_LIST_STALE_MS = 5 * 60_000;
+const groupCollator = new Intl.Collator("zh-CN");
+
+// Share the existing per-Bot query cache, but avoid a simultaneous request to every Bot.
+let activeGroupLists = 0;
+const waitingGroupLists: Array<() => void> = [];
+async function fetchInboundGroupList(id: string, signal: AbortSignal) {
+  if (activeGroupLists >= GROUP_LIST_CONCURRENCY) {
+    await new Promise<void>(resolve => waitingGroupLists.push(resolve));
+  } else {
+    activeGroupLists += 1;
+  }
+  try {
+    if (signal.aborted) throw signal.reason;
+    return await fetchGroupList(Number(id));
+  } finally {
+    const next = waitingGroupLists.shift();
+    if (next) next();
+    else activeGroupLists -= 1;
+  }
+}
+
+function combineGroupLists(results: UseQueryResult<GroupListData>[]) {
+  return {
+    lists: results.flatMap(result => result.data ? [result.data] : []),
+    loading: results.some(result => result.isFetching),
+    incomplete: results.some(result => result.isError || result.data?.error || result.data?.truncated),
+  };
+}
+
 const scopes = {
   bot: {
     label: "Bot", hint: "仅适用于所选 Bot 的群聊和私聊", icon: Bot,
@@ -30,8 +62,8 @@ const scopes = {
     read: fetchBotConfigById, write: putBotConfig,
   },
   group: {
-    label: "群", hint: "词表适用于该群所有 Bot；可按 Bot 查看群名，或直接输入群号", icon: Users,
-    list: async () => (await fetchGroupConfigs(1000)).map(row => row.group_id),
+    label: "群", hint: "词表适用于该群所有 Bot；可直接输入群号", icon: Users,
+    list: async () => (await fetchGroupConfigs(GROUP_CONFIG_LIMIT)).map(row => row.group_id),
     read: fetchGroupConfigById, write: putGroupConfig,
   },
 };
@@ -162,21 +194,21 @@ function ScopedWords({ scope }: { scope: Scope }) {
     const ids = new Set([
       ...(scope === "bot" ? targets.data ?? [] : []).map(String),
       ...(data?.db_bot_configs ?? []).map(row => String(row.account)),
-      ...(data?.nonebot_bots ?? []).map(row => row.self_id),
+      ...(data?.nonebot_bots ?? []).map(row => String(row.self_id)),
     ]);
     return [...ids].map(id => ({ id, nickname: data?.bot_profiles?.[id]?.nickname?.trim()
-      || data?.nonebot_bots?.find(row => row.self_id === id)?.nickname?.trim() || "" }));
+      || data?.nonebot_bots?.find(row => String(row.self_id) === id)?.nickname?.trim() || "" }));
   }, [instances.data, targets.data, scope]);
   const connectedBotIds = [...new Set((instances.data?.nonebot_bots ?? [])
-    .filter(row => row.online !== false && /^[1-9]\d*$/.test(row.self_id))
-    .map(row => row.self_id))];
-  const [groupSource, setGroupSource] = useState("");
-  const sourceId = connectedBotIds.includes(groupSource) ? groupSource : connectedBotIds[0] ?? "";
-  const joinedGroups = useQuery({
-    queryKey: ["group-list", sourceId],
-    queryFn: () => fetchGroupList(Number(sourceId)),
-    enabled: scope === "group" && Boolean(sourceId),
-    staleTime: 60_000, retry: false,
+    .filter(row => row.online !== false && /^[1-9]\d*$/.test(String(row.self_id)) && Number.isSafeInteger(Number(row.self_id)))
+    .map(row => String(row.self_id)))];
+  const joinedGroups = useQueries({
+    queries: scope === "group" ? connectedBotIds.map(id => ({
+      queryKey: ["group-list", id],
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchInboundGroupList(id, signal),
+      staleTime: GROUP_LIST_STALE_MS, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+    })) : [],
+    combine: combineGroupLists,
   });
   const [selected, setSelected] = useState("");
   const [locked, setLocked] = useState(false);
@@ -192,40 +224,45 @@ function ScopedWords({ scope }: { scope: Scope }) {
         if (groups.has(id) && row.group_name?.trim()) groups.set(id, row.group_name.trim());
       }
     }
-    for (const row of joinedGroups.data?.groups ?? []) {
-      const id = String(row.group_id);
-      groups.set(id, row.group_name?.trim() || groups.get(id) || "");
+    for (const list of joinedGroups.lists) {
+      for (const row of list.groups ?? []) {
+        const id = String(row.group_id);
+        groups.set(id, row.group_name?.trim() || groups.get(id) || "");
+      }
     }
     if (selected && !groups.has(selected)) groups.set(selected, "");
-    return [...groups].map(([value, name]) => ({
+    return [...groups].sort(([idA, nameA], [idB, nameB]) =>
+      Number(Boolean(nameB)) - Number(Boolean(nameA)) || groupCollator.compare(nameA, nameB) || Number(idA) - Number(idB),
+    ).map(([value, name]) => ({
       value, label: name ? `${name}（${value}）` : value,
       triggerLabel: name || value, keywords: `${name} ${value}`,
     }));
-  }, [client, scope, targets.data, joinedGroups.data, selected]);
+  }, [client, scope, targets.data, joinedGroups.lists, selected]);
   const selectedGroupLabel = groupOptions.find(option => option.value === selected)?.label;
   const valid = /^[1-9]\d*$/.test(selected) && Number.isSafeInteger(Number(selected));
+  const groupListStatus = instances.isLoading || joinedGroups.loading || targets.isLoading
+    ? "群名单加载中，已载入群仍可选择"
+    : instances.error || joinedGroups.incomplete || (targets.data?.length ?? 0) >= GROUP_CONFIG_LIMIT
+      ? "部分群名单未完整载入，可按群号选择"
+      : connectedBotIds.length === 0 ? "暂无在线 Bot，仅显示已知群" : "";
   return <Card className="min-w-0">
     <CardHeader>
       <div className="inbound-scope-header console-control-row console-control-row--compact">
         <CardTitle className="flex min-w-0 items-center gap-2"><Icon className="size-5 shrink-0" />{label} 词表</CardTitle>
         {scope === "bot" ? (
-          <BotAccountCombobox ariaLabel="选择Bot" value={selected} disabled={locked} loading={targets.isLoading}
+          <BotAccountCombobox ariaLabel="选择Bot" value={selected} disabled={locked} loading={targets.isLoading || instances.isLoading}
             bots={botOptions}
             searchThreshold={0} placeholder="选择Bot" onValueChange={setSelected} />
         ) : (
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            {connectedBotIds.length > 1 && <BotAccountCombobox ariaLabel="群名单来源 Bot" value={sourceId} disabled={locked}
-              bots={botOptions.filter(bot => connectedBotIds.includes(bot.id))} searchThreshold={0}
-              title="切换 Bot 查看其群名单（词表仍适用于该群所有 Bot）" onValueChange={setGroupSource} />}
-            <Combobox ariaLabel="选择群" value={selected} disabled={locked} loading={targets.isLoading}
+          <Combobox ariaLabel="选择群" value={selected} disabled={locked}
               options={groupOptions}
-              leadingIcon={Users} allowCustom searchThreshold={0} placeholder="选择群"
+              leadingIcon={Users} allowCustom searchThreshold={0} maxVisibleOptions={200} placeholder="选择群"
               searchPlaceholder="搜索群名或输入群号" title={typeof selectedGroupLabel === "string" ? selectedGroupLabel : selected || undefined}
               triggerClassName={CHROME_SELECT_TRIGGER} onValueChange={setSelected} />
-          </div>
         )}
       </div>
       <p className="text-sm text-muted-foreground">{hint}</p>
+      {scope === "group" && groupListStatus && <p role="status" className="text-xs text-muted-foreground">{groupListStatus}</p>}
     </CardHeader>
     <CardContent className="space-y-3">
       {targets.error && <p role="alert">列表读取失败 <Button variant="outline" size="sm" onClick={() => void targets.refetch()}>重试</Button></p>}

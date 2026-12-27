@@ -74,6 +74,8 @@ export default function BotAccountCombobox({
       if (fa !== fb) return fb - fa;
       const na = String(a.nickname || "").trim();
       const nb = String(b.nickname || "").trim();
+      // Unknown/offline nicknames must not fill the first screen ahead of known names.
+      if (Boolean(na) !== Boolean(nb)) return na ? -1 : 1;
       const cmp = na.localeCompare(nb, "zh-CN");
       if (cmp !== 0) return cmp;
       return String(a.id).localeCompare(String(b.id), "zh-CN", { numeric: true });

@@ -4,6 +4,14 @@
 
 <!-- entries -->
 
+## [Unreleased]
+
+最低要求：Bot v4.8.0。使用开发版时，请确认已包含提交 [`32b93dde` · perf(webui): 按需分段下载 MiSans 可变字体](https://github.com/PallasBot/Pallas-Bot/commit/32b93ddeef24fb3a2c18277bce05f6293f87411b)。
+
+### Fixed
+
+- 入站过滤的 Bot 词表优先展示真实昵称；群词表统一按群选择，不再限定 Bot。
+
 ## [1.2.0] - 2026-12-27
 
 最低要求：Bot v4.8.0。使用开发版时，请确认已包含提交 [`32b93dde` · perf(webui): 按需分段下载 MiSans 可变字体](https://github.com/PallasBot/Pallas-Bot/commit/32b93ddeef24fb3a2c18277bce05f6293f87411b)。

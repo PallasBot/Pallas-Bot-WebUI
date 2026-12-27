@@ -3,15 +3,23 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import InboundFilterPage from "./InboundFilterPage";
 
-const api = vi.hoisted(() => ({ bot: vi.fn(), group: vi.fn(), global: vi.fn(), groupList: vi.fn(async (id: number) => ({ groups: [{ group_id: 123456, group_name: id === 123456 ? "星海群" : "另一群" }] })) }));
+const api = vi.hoisted(() => ({ bot: vi.fn(), group: vi.fn(), global: vi.fn(), groupList: vi.fn(), instances: vi.fn() }));
+const defaultInstances = () => ({
+  nonebot_bots: [{ self_id: "123456", online: true }, { self_id: "333333", online: true }, { self_id: "999999", online: false }],
+  db_bot_configs: [], bot_profiles: { 123456: { nickname: "牛牛" }, 333333: { nickname: "另一只" } },
+});
+const defaultGroupList = async (id: number) => ({ groups: [
+  { group_id: 123456, group_name: "星海群" },
+  ...(id === 333333 ? [{ group_id: 222222, group_name: "另一群" }] : []),
+] });
 vi.mock("@/api/consoleOpenapiClient", async original => ({ ...await original<typeof import("@/api/consoleOpenapiClient")>(), consoleOpenapiGet: vi.fn(async () => []) }));
 vi.mock("@/api/http", () => ({ axiosErrorDetail: () => "", http: { get: vi.fn(), put: vi.fn() } }));
 vi.mock("@/api/fullConsole", () => ({
-  fetchBotConfigs: async () => [{ account: 123456 }, { account: 987654 }],
-  fetchInstances: async () => ({ nonebot_bots: [{ self_id: "123456", online: true }, { self_id: "333333", online: true }], db_bot_configs: [], bot_profiles: { 123456: { nickname: "牛牛" }, 333333: { nickname: "另一只" } } }),
+  fetchBotConfigs: async () => [{ account: 123456 }, { account: 987654 }, { account: 10000 }],
+  fetchInstances: api.instances,
   fetchGroupList: api.groupList,
   fetchPlugins: async () => [],
   fetchGroupConfigs: async () => [{ group_id: 123456 }, { group_id: 987654 }],
@@ -30,7 +38,8 @@ vi.mock("@/api/console", () => ({
   }),
   putPluginConfig: api.global, fetchPluginConfigRawSnapshot: vi.fn(), putPluginConfigRaw: vi.fn(),
 }));
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+beforeEach(() => { api.instances.mockResolvedValue(defaultInstances()); api.groupList.mockImplementation(defaultGroupList); });
+afterEach(() => { cleanup(); vi.resetAllMocks(); });
 async function selectScope(scope: "Bot" | "群") {
   await userEvent.click(screen.getByRole("tab", { name: scope === "Bot" ? "Bot 词表" : "群词表" }));
   const selector = await screen.findByRole("combobox", { name: "选择" + scope });
@@ -93,14 +102,73 @@ it("rejects oversized batch without writing config", async () => {
   expect(api.group).not.toHaveBeenCalled();
 });
 
-it("uses real names, keeps offline IDs, and requests one group list at a time", async () => {
+it("shows known Bot names before bare IDs and does not fetch groups on the Bot tab", async () => {
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><InboundFilterPage /></QueryClientProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole("tab", { name: "Bot 词表" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "选择Bot" }));
+  await screen.findByRole("option", { name: /牛牛.*123456/ });
+  const options = screen.getAllByRole("option");
+  expect(options.slice(0, 2).map(option => option.textContent)).toEqual(expect.arrayContaining([expect.stringMatching(/牛牛.*123456/), expect.stringMatching(/另一只.*333333/)]));
+  expect(options[2].textContent).toBe("10000");
+  expect(api.groupList).not.toHaveBeenCalled();
+});
+
+it("unifies named groups from every connected Bot, deduplicates, and keeps configured offline IDs", async () => {
+  const client = new QueryClient();
+  client.setQueryData(["group-list", "888888"], { groups: [{ group_id: 987654, group_name: "离线群" }] });
+  render(<MemoryRouter><QueryClientProvider client={client}><InboundFilterPage /></QueryClientProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole("tab", { name: "群词表" }));
+  expect(screen.queryByRole("combobox", { name: "群名单来源 Bot" })).toBeNull();
+  fireEvent.click(screen.getByRole("combobox", { name: "选择群" }));
+  expect(await screen.findByRole("option", { name: "星海群（123456）" })).toBeTruthy();
+  expect(await screen.findByRole("option", { name: "另一群（222222）" })).toBeTruthy();
+  expect(screen.getAllByRole("option", { name: "星海群（123456）" })).toHaveLength(1);
+  expect(screen.getByRole("option", { name: "离线群（987654）" })).toBeTruthy();
+  expect(api.groupList).toHaveBeenCalledWith(123456);
+  expect(api.groupList).toHaveBeenCalledWith(333333);
+  expect(api.groupList).toHaveBeenCalledTimes(2);
+  fireEvent.click(screen.getByRole("option", { name: "另一群（222222）" }));
+  await screen.findByRole("button", { name: "移除 group" });
+  expect(api.groupList).toHaveBeenCalledTimes(2);
+});
+
+it("bounds group lookups, reuses cached lists, and permits manual group numbers during loading", async () => {
+  const client = new QueryClient();
+  const ids = Array.from({ length: 52 }, (_, i) => 700000 + i);
+  api.instances.mockResolvedValue({ ...defaultInstances(), nonebot_bots: ids.map(id => ({ self_id: String(id), online: true })) });
+  client.setQueryData(["group-list", String(ids[0])], { groups: [{ group_id: 87654321, group_name: "缓存群" }] });
+  let active = 0;
+  let maxActive = 0;
+  api.groupList.mockImplementation(async () => {
+    active += 1;
+    maxActive = Math.max(maxActive, active);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    active -= 1;
+    return { groups: [] };
+  });
+  render(<MemoryRouter><QueryClientProvider client={client}><InboundFilterPage /></QueryClientProvider></MemoryRouter>);
+  await userEvent.click(screen.getByRole("tab", { name: "群词表" }));
+  fireEvent.click(screen.getByRole("combobox", { name: "选择群" }));
+  expect(await screen.findByRole("option", { name: "缓存群（87654321）" })).toBeTruthy();
+  const search = screen.getByPlaceholderText("搜索群名或输入群号");
+  await userEvent.type(search, "1234567890{Enter}");
+  await screen.findByRole("button", { name: "移除 group" });
+  await waitFor(() => expect(api.groupList).toHaveBeenCalledTimes(51));
+  await waitFor(() => expect(active).toBe(0));
+  expect(maxActive).toBeLessThanOrEqual(4);
+  expect(api.groupList).not.toHaveBeenCalledWith(ids[0]);
+});
+
+it("keeps manually entered and successfully loaded groups when one Bot's directory fails", async () => {
+  api.groupList.mockImplementation(async (id: number) => id === 333333 ? { groups: [], error: "unavailable" } : defaultGroupList(id));
   render(<MemoryRouter><QueryClientProvider client={new QueryClient()}><InboundFilterPage /></QueryClientProvider></MemoryRouter>);
   await userEvent.click(screen.getByRole("tab", { name: "群词表" }));
-  await waitFor(() => expect(api.groupList).toHaveBeenCalledWith(123456));
+  await screen.findByText("部分群名单未完整载入，可按群号选择");
   fireEvent.click(screen.getByRole("combobox", { name: "选择群" }));
   expect(await screen.findByRole("option", { name: "星海群（123456）" })).toBeTruthy();
   expect(screen.getByRole("option", { name: "987654" })).toBeTruthy();
-  expect(api.groupList).toHaveBeenCalledTimes(1);
+  await userEvent.type(screen.getByPlaceholderText("搜索群名或输入群号"), "1234567890{Enter}");
+  expect(await screen.findByRole("button", { name: "移除 group" })).toBeTruthy();
 });
 
 it("keeps the base settings form free of scrub fields and routes global search to the dedicated page", async () => {

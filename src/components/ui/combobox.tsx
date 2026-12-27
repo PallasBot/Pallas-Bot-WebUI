@@ -41,6 +41,8 @@ export type ComboboxProps = {
   searchThreshold?: number;
   /** 参与阈值判断的数量；默认 `options.length`（Bot 选择可传账号数，不含「全部」等前置项） */
   searchCount?: number;
+  /** 大型目录初始渲染上限；搜索始终覆盖全部选项。 */
+  maxVisibleOptions?: number;
   /** 允许在搜索框 Enter 提交不在列表中的值（群号等） */
   allowCustom?: boolean;
   /** 列表加载中（打开后显示转圈，与镜像选择一致） */
@@ -75,6 +77,7 @@ export function Combobox({
   searchPlaceholder = "搜索…",
   searchThreshold = 8,
   searchCount,
+  maxVisibleOptions,
   allowCustom = false,
   loading = false,
   loadingText = "正在加载…",
@@ -90,7 +93,8 @@ export function Combobox({
   const fieldLabel = useChromeFieldLabel();
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
-  const showSearch = allowCustom || (searchCount ?? options.length) >= searchThreshold;
+  const showSearch = allowCustom || (searchCount ?? options.length) >= searchThreshold
+    || (maxVisibleOptions !== undefined && options.length > maxVisibleOptions);
   const selected = options.find((o) => o.value === value);
   const triggerBody = selected
     ? (selected.triggerLabel ?? selected.label)
@@ -200,7 +204,7 @@ export function Combobox({
                     : emptyText}
                 </CommandEmpty>
                 <CommandGroup>
-                  {filtered.map((opt) => {
+                  {(maxVisibleOptions === undefined ? filtered : filtered.slice(0, maxVisibleOptions)).map((opt) => {
                     const selectedNow = opt.value === value;
                     return (
                       <CommandItem
@@ -223,6 +227,9 @@ export function Combobox({
                     );
                   })}
                 </CommandGroup>
+                {maxVisibleOptions !== undefined && filtered.length > maxVisibleOptions && (
+                  <p className="px-3 py-2 text-xs text-muted-foreground" role="status">显示前 {maxVisibleOptions} 项，可继续搜索</p>
+                )}
               </>
             )}
           </CommandList>
