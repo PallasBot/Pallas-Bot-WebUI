@@ -209,15 +209,15 @@ export default function InboundFilterPage() {
     setSection(next);
     setVisited(previous => previous.includes(next) ? previous : [...previous, next]);
   }
-  return <div className="management-page inbound-filter-page page-viewport-chain">
+  return <div className="inbound-filter-page page-fill page-viewport-chain">
     <PageMasthead title="入站过滤" />
-    <SegTabs ariaLabel="入站过滤分区" tone="accent" fullOnNarrow className="management-tabs page-viewport"
+    <SegTabs ariaLabel="入站过滤分区" tone="accent" fullOnNarrow className="page-fill page-viewport"
       listClassName="self-start" value={section} options={TABS} onValueChange={switchSection}>
-      <div className="page-viewport__body space-y-4">
+      <div className="page-viewport__body">
         <p className="text-sm text-muted-foreground">三层词表独立保存，任一命中即拦截；复读与主动发言发送前也检查词表；群消息先记录后过滤，拦截内容仍可能留在聊天历史</p>
-        {visited.includes("global") && <TabsContent forceMount value="global" hidden={section !== "global"}><GlobalConfig /></TabsContent>}
-        {visited.includes("bot") && <TabsContent forceMount value="bot" hidden={section !== "bot"}><ScopedWords scope="bot" /></TabsContent>}
-        {visited.includes("group") && <TabsContent forceMount value="group" hidden={section !== "group"}><ScopedWords scope="group" /></TabsContent>}
+        {visited.includes("global") && <TabsContent className="mt-0" forceMount value="global" hidden={section !== "global"}><GlobalConfig /></TabsContent>}
+        {visited.includes("bot") && <TabsContent className="mt-0" forceMount value="bot" hidden={section !== "bot"}><ScopedWords scope="bot" /></TabsContent>}
+        {visited.includes("group") && <TabsContent className="mt-0" forceMount value="group" hidden={section !== "group"}><ScopedWords scope="group" /></TabsContent>}
       </div>
     </SegTabs>
   </div>;

@@ -264,6 +264,11 @@
   min-width: 0;
 }
 
+/* Match the shared page chrome gap even in the compact short-landscape layout. */
+.inbound-filter-page .page-viewport__body {
+  gap: var(--console-page-masthead-gap, 18px);
+}
+
 .inbound-filter-page [role="tabpanel"][hidden] {
   display: none;
 }

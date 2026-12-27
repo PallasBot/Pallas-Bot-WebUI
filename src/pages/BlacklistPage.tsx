@@ -244,11 +244,11 @@ export default function BlacklistPage() {
   const auditRows = audit.data?.rows ?? [];
 
   return (
-    <div ref={configRoot} className="blacklist-page page-viewport min-w-0">
+    <div ref={configRoot} className="blacklist-page page-fill page-viewport min-w-0">
       <PageMasthead title="黑名单" responsiveActions actions={
         <RefreshIconButton busy={busy} label="刷新" showLabel onClick={refresh} />
       } />
-      <SegTabs ariaLabel="黑名单分区" tone="accent" fullOnNarrow value={tab} options={TABS}
+      <SegTabs ariaLabel="黑名单分区" tone="accent" fullOnNarrow className="page-pinned" listClassName="self-start" value={tab} options={TABS}
         onValueChange={next => filter({ tab: next === "active" ? "" : next, q: "" })} />
 
       {tab === "active" ? (

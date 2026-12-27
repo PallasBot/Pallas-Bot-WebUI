@@ -1,5 +1,4 @@
 .blacklist-page {
-  gap: var(--hub-page-gap, 18px);
   --blacklist-divider: color-mix(in srgb, var(--text) 11%, transparent);
 }
 .blacklist-table-region {

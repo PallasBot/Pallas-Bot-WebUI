@@ -1107,6 +1107,51 @@ try {
         }
         console.log(`blacklist ${theme} ${width}px: readable columns and compact narrow rows`);
       }
+      // Governance pages share the same masthead, Tabs, toolbar and body spacing; no stacked margins.
+      for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        for (const [route, rootSelector, tabName] of [
+          ["/blacklist", ".blacklist-page", "黑名单分区"],
+          ["/inbound-filter", ".inbound-filter-page", "入站过滤分区"],
+        ]) {
+          await page.goto(origin + "/pallas" + route, { waitUntil: "domcontentloaded" });
+          const root = page.locator(rootSelector);
+          await root.getByRole("tablist", { name: tabName }).waitFor();
+          if (route === "/blacklist") {
+            await root.getByRole("table", { name: "现行封禁" }).waitFor();
+          } else {
+            await root.getByText("全局消息审查", { exact: true }).waitFor();
+          }
+          const geometry = await root.evaluate(el => {
+            const rect = selector => el.querySelector(selector).getBoundingClientRect();
+            const masthead = rect(".page-masthead");
+            const tabs = rect('[role="tablist"]');
+            const bodyElement = el.querySelector(".page-viewport__body");
+            const body = bodyElement.getBoundingClientRect();
+            const sharedGap = parseFloat(getComputedStyle(el).getPropertyValue("--console-page-masthead-gap"));
+            const leading = el.querySelector(".chrome-tools");
+            const toolbar = leading?.getBoundingClientRect();
+            const lead = el.querySelector(".page-viewport__body > p")?.getBoundingClientRect();
+            const panel = el.querySelector('[role="tabpanel"]:not([hidden])')?.getBoundingClientRect();
+            return {
+              sharedGap,
+              titleInset: masthead.top - el.getBoundingClientRect().top,
+              titleToTabs: tabs.top - masthead.bottom,
+              tabsToToolbarOrBody: (toolbar ?? body).top - tabs.bottom,
+              toolbarToBody: toolbar ? body.top - toolbar.bottom : null,
+              leadToPanel: lead && panel ? panel.top - lead.bottom : null,
+              overflow: document.documentElement.scrollWidth - innerWidth,
+              bodyOverflow: bodyElement.scrollWidth - bodyElement.clientWidth,
+            };
+          });
+          assert.ok(Math.abs(geometry.titleInset) <= 1, route + " page title top alignment");
+          for (const gap of [geometry.titleToTabs, geometry.tabsToToolbarOrBody, geometry.toolbarToBody, geometry.leadToPanel]) {
+            if (gap != null) assert.ok(Math.abs(gap - geometry.sharedGap) <= 1, `${route} ${width}x${height} gap mismatch: ${JSON.stringify(geometry)}`);
+          }
+          assert.ok(geometry.overflow <= 1 && geometry.bodyOverflow <= 1, route + " page has horizontal overflow");
+          console.log(`governance chrome ${theme} ${width}x${height} ${route}: ${geometry.sharedGap}px shared spacing`);
+        }
+      }
       // Removed community submissions: old bookmarks still open the four-way workspace.
       for (const width of theme === "light" ? [1440, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: 844 });
