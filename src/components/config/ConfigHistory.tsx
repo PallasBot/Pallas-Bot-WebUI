@@ -15,8 +15,8 @@ import { pushConsoleToast } from "@/utils/consoleToast";
 type Request = ConsoleOpenapiPaths["/pallas/api/plugins/{plugin_name}/config/history"]["get"];
 type Target = { id: string; field?: string; group?: string };
 
-export default function ConfigHistory({ plugin, blocked, revision, version, trailing }: {
-  plugin: string; blocked: boolean; revision: number; version?: string | null; trailing?: ReactNode;
+export default function ConfigHistory({ plugin, blocked, revision, version, trailing, fieldNames }: {
+  plugin: string; blocked: boolean; revision: number; version?: string | null; trailing?: ReactNode; fieldNames?: ReadonlySet<string>;
 }) {
   const [open, setOpen] = useState(false);
   const historyId = useId();
@@ -49,7 +49,10 @@ export default function ConfigHistory({ plugin, blocked, revision, version, trai
       ]);
     },
   });
-  const rows = history.data ?? [];
+  const rows = (history.data ?? []).flatMap(row => {
+    const changes = fieldNames ? row.changes.filter(c => fieldNames.has(c.field)) : row.changes;
+    return changes.length ? [{ ...row, changes, partial: changes.length !== row.changes.length }] : [];
+  });
   const groups = [...new Set(rows.flatMap(row => row.changes.flatMap(c => c.groups ?? [])))];
   const filtered = rows.filter(row => !group || row.changes.some(c => c.groups?.includes(group)));
   function action(target: Target, label: string) {
@@ -97,7 +100,7 @@ export default function ConfigHistory({ plugin, blocked, revision, version, trai
             {group && !isolated && <span>覆盖来源已改变，清除筛选后可恢复完整字段</span>}
           </div>;
         })}
-        {!group && row.changes.length > 1 && !row.changes.some(c => c.hidden) && action({ id: row.id }, "整次回滚")}
+        {!group && !row.partial && row.changes.length > 1 && !row.changes.some(c => c.hidden) && action({ id: row.id }, "整次回滚")}
       </section>)}
     </div>}
   </div>;

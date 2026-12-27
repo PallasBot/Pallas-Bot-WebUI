@@ -1,3 +1,4 @@
+import { isInboundFilterField } from "@/config/inboundFilterFields";
 import { MAIN_NAV_ITEMS } from "@/config/mainNav";
 import { AI_WORKSPACE_ITEMS, isAiWorkspace } from "@/config/aiWorkspaceNav";
 import { AI_CONFIG_ROUTE_ITEMS } from "@/config/aiConfigSections";
@@ -90,7 +91,7 @@ function withField(path: string, field: string, anchor?: string): string {
   return `${pathname}?${params}${anchor ? "#" + encodeURIComponent(anchor) : ""}`;
 }
 export function configDestination(item: ConfigSearchField): string | null {
-  if (item.scope === "core") return withField("/settings", item.name);
+  if (item.scope === "core") return withField(item.group === "消息审查" || isInboundFilterField(item.name) ? "/inbound-filter" : "/settings", item.name);
   if (item.scope === "log_level") return withField("/logs", item.name);
   if (item.scope === "arknights_kb") return withField("/ai/config/knowledge", item.name);
   if (item.scope === "llm") {
@@ -104,6 +105,7 @@ export function configDestination(item: ConfigSearchField): string | null {
   return withField(`/plugins/${encodeURIComponent(item.source)}`, item.name);
 }
 function locationLabel(item: ConfigSearchField) {
+  if (item.scope === "core" && (item.group === "消息审查" || isInboundFilterField(item.name))) return "入站过滤 › 全局配置";
   if (item.source === "greeting" && item.name === "enable_kick_ban") return "黑名单 › 自动规则";
   if (item.scope === "llm") {
     const labels: Record<string, string> = {strategy:"对话", session:"会话", memory:"记忆", budget:"限额", search:"联网搜索", tools:"工具", sticker:"表情", advanced:"高级", media:"媒体"};
@@ -114,7 +116,7 @@ function locationLabel(item: ConfigSearchField) {
 export function searchConfigFields(index: ConfigSearchIndex | undefined, query: string, excludeSource?: string): ConfigHit[] {
   if (!query.trim() || !index) return [];
   return index.fields.flatMap(item => {
-    if (item.source === excludeSource) return [];
+    if (item.source === excludeSource && !(item.scope === "core" && (item.group === "消息审查" || isInboundFilterField(item.name)))) return [];
     const to = configDestination(item);
     if (!to) return [];
     const rank = configFieldScore(query, item.name, item.label, item.env_key, item.group, item.source_label, item.source,

@@ -130,6 +130,7 @@ const fixtures = {
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
   "/group-configs": [{ group_id: 876543210, blocked_user_ids: [123456789] }],
+  "/group-list": { self_id: "10001", connection_key: "mock:bot", adapter: "OneBot V11", groups: [{ group_id: 876543210, group_name: "模拟测试群", member_count: 30, max_member_count: 100 }], limit: 1000, truncated: false, error: null },
   "/bot-configs": instances.db_bot_configs,
   "/bot-configs/10001": { account: 10001, message_scrub_extra: ["示例"] },
   "/group-configs/876543210": { group_id: 876543210, message_scrub_extra: [] },
@@ -167,10 +168,12 @@ const fixtures = {
     fields: [
       configField("command_start", "命令前缀", "json", ["/"], { ui_tier: "common" }),
       configField("smtp_server", "邮件服务器", "string", ""),
+      configField("scrub_lexicon_extra", "追加敏感词", "str", "示例全局词", { ui_tier: "common" }),
     ],
     field_groups: [
       { id: "command_start", title: "命令前缀", field_names: ["command_start"] },
       { id: "mail", title: "邮件通知", field_names: ["smtp_server"] },
+      { id: "message_scrub__keywords", area: "message_scrub", area_title: "消息审查", title: "关键词与本地词表", field_names: ["scrub_lexicon_extra"] },
     ],
   },
   "/plugins/repeater/config": {
@@ -459,7 +462,7 @@ try {
           assert.ok(box.width <= 193, `${name} selector stays compact at ${width}px`);
           if (!(await page.getByRole("textbox", { name: name + "屏蔽词" }).isVisible())) {
             await selector.click();
-            await page.getByRole("option", { name: name === "Bot" ? "10001" : "876543210", exact: true }).click();
+            await page.getByRole("option", { name: name === "Bot" ? /模拟测试账号.*10001/ : "模拟测试群（876543210）" }).click();
           }
           const editor = page.getByRole("textbox", { name: name + "屏蔽词" });
           await editor.waitFor();

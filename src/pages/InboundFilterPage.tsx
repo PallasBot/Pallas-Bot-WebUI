@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bot, Users, History, Save, ShieldCheck } from "lucide-react";
 import {
-  fetchBotConfigs, fetchBotConfigById, fetchGroupConfigs, fetchGroupConfigById, putBotConfig, putGroupConfig,
+  fetchBotConfigs, fetchBotConfigById, fetchGroupConfigs, fetchGroupConfigById, putBotConfig, putGroupConfig, fetchInstances, fetchGroupList,
 } from "@/api/fullConsole";
 import { axiosErrorDetail } from "@/api/http";
 import { CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
-import CommonConfigForm from "@/components/CommonConfigForm";
-import { type AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
+import PluginConfigWorkspace, { type PluginConfigWorkspaceHandle, type PluginConfigWorkspaceStatus } from "@/components/PluginConfigWorkspace";
+import type { GroupListData } from "@/api/pallasTypes";
+import { useLocation } from "react-router-dom";
 import { useDraftProtection } from "@/components/DraftProtection";
 import PageMasthead from "@/components/PageMasthead";
 import SegTabs from "@/components/SegTabs";
@@ -16,7 +17,7 @@ import StateBlock from "@/components/StateBlock";
 import TagsInput, { type TagsInputHandle } from "@/components/config/TagsInput";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Combobox } from "@/components/ui/combobox";
+import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -29,7 +30,7 @@ const scopes = {
     read: fetchBotConfigById, write: putBotConfig,
   },
   group: {
-    label: "群", hint: "适用于该群的所有 Bot，可搜索或输入群号", icon: Users,
+    label: "群", hint: "词表适用于该群所有 Bot；可按 Bot 查看群名，或直接输入群号", icon: Users,
     list: async () => (await fetchGroupConfigs(1000)).map(row => row.group_id),
     read: fetchGroupConfigById, write: putGroupConfig,
   },
@@ -154,8 +155,54 @@ function WordEditor({ scope, id, lock }: { scope: Scope; id: number; lock: (lock
 function ScopedWords({ scope }: { scope: Scope }) {
   const { label, hint, list, icon: Icon } = scopes[scope];
   const targets = useQuery({ queryKey: ["inbound-targets", scope], queryFn: list });
+  const client = useQueryClient();
+  const instances = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances(), retry: false });
+  const botOptions = useMemo(() => {
+    const data = instances.data;
+    const ids = new Set([
+      ...(scope === "bot" ? targets.data ?? [] : []).map(String),
+      ...(data?.db_bot_configs ?? []).map(row => String(row.account)),
+      ...(data?.nonebot_bots ?? []).map(row => row.self_id),
+    ]);
+    return [...ids].map(id => ({ id, nickname: data?.bot_profiles?.[id]?.nickname?.trim()
+      || data?.nonebot_bots?.find(row => row.self_id === id)?.nickname?.trim() || "" }));
+  }, [instances.data, targets.data, scope]);
+  const connectedBotIds = [...new Set((instances.data?.nonebot_bots ?? [])
+    .filter(row => row.online !== false && /^[1-9]\d*$/.test(row.self_id))
+    .map(row => row.self_id))];
+  const [groupSource, setGroupSource] = useState("");
+  const sourceId = connectedBotIds.includes(groupSource) ? groupSource : connectedBotIds[0] ?? "";
+  const joinedGroups = useQuery({
+    queryKey: ["group-list", sourceId],
+    queryFn: () => fetchGroupList(Number(sourceId)),
+    enabled: scope === "group" && Boolean(sourceId),
+    staleTime: 60_000, retry: false,
+  });
   const [selected, setSelected] = useState("");
   const [locked, setLocked] = useState(false);
+  const groupOptions = useMemo<ComboboxOption[]>(() => {
+    if (scope !== "group") return [];
+    const groups = new Map<string, string>();
+    for (const id of targets.data ?? []) groups.set(String(id), "");
+    // Reuse any recently loaded group-list metadata without requesting each account.
+    const cached = client.getQueriesData<GroupListData>({ queryKey: ["group-list"] });
+    for (const [, data] of cached) {
+      for (const row of data?.groups ?? []) {
+        const id = String(row.group_id);
+        if (groups.has(id) && row.group_name?.trim()) groups.set(id, row.group_name.trim());
+      }
+    }
+    for (const row of joinedGroups.data?.groups ?? []) {
+      const id = String(row.group_id);
+      groups.set(id, row.group_name?.trim() || groups.get(id) || "");
+    }
+    if (selected && !groups.has(selected)) groups.set(selected, "");
+    return [...groups].map(([value, name]) => ({
+      value, label: name ? `${name}（${value}）` : value,
+      triggerLabel: name || value, keywords: `${name} ${value}`,
+    }));
+  }, [client, scope, targets.data, joinedGroups.data, selected]);
+  const selectedGroupLabel = groupOptions.find(option => option.value === selected)?.label;
   const valid = /^[1-9]\d*$/.test(selected) && Number.isSafeInteger(Number(selected));
   return <Card className="min-w-0">
     <CardHeader>
@@ -163,14 +210,19 @@ function ScopedWords({ scope }: { scope: Scope }) {
         <CardTitle className="flex min-w-0 items-center gap-2"><Icon className="size-5 shrink-0" />{label} 词表</CardTitle>
         {scope === "bot" ? (
           <BotAccountCombobox ariaLabel="选择Bot" value={selected} disabled={locked} loading={targets.isLoading}
-            bots={(targets.data ?? []).map(id => ({ id: String(id) }))}
+            bots={botOptions}
             searchThreshold={0} placeholder="选择Bot" onValueChange={setSelected} />
         ) : (
-          <Combobox ariaLabel="选择群" value={selected} disabled={locked} loading={targets.isLoading}
-            options={(targets.data ?? []).map(id => ({ value: String(id), label: String(id) }))}
-            leadingIcon={Users} allowCustom searchThreshold={0} placeholder="选择群"
-            searchPlaceholder="搜索或输入群号" title={selected || undefined}
-            triggerClassName={CHROME_SELECT_TRIGGER} onValueChange={setSelected} />
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            {connectedBotIds.length > 1 && <BotAccountCombobox ariaLabel="群名单来源 Bot" value={sourceId} disabled={locked}
+              bots={botOptions.filter(bot => connectedBotIds.includes(bot.id))} searchThreshold={0}
+              title="切换 Bot 查看其群名单（词表仍适用于该群所有 Bot）" onValueChange={setGroupSource} />}
+            <Combobox ariaLabel="选择群" value={selected} disabled={locked} loading={targets.isLoading}
+              options={groupOptions}
+              leadingIcon={Users} allowCustom searchThreshold={0} placeholder="选择群"
+              searchPlaceholder="搜索群名或输入群号" title={typeof selectedGroupLabel === "string" ? selectedGroupLabel : selected || undefined}
+              triggerClassName={CHROME_SELECT_TRIGGER} onValueChange={setSelected} />
+          </div>
         )}
       </div>
       <p className="text-sm text-muted-foreground">{hint}</p>
@@ -186,23 +238,26 @@ function ScopedWords({ scope }: { scope: Scope }) {
 }
 
 function GlobalConfig() {
-  const [saveState, setSaveState] = useState<AiConfigSaveState | null>(null);
+  const [saveState, setSaveState] = useState<PluginConfigWorkspaceStatus | null>(null);
+  const workspace = useRef<PluginConfigWorkspaceHandle>(null);
   return <Card className="min-w-0">
     <CardHeader>
       <div className="inbound-scope-header">
         <CardTitle className="flex items-center gap-2"><ShieldCheck className="size-5 shrink-0" />全局消息审查</CardTitle>
-        <Button size="sm" disabled={!saveState?.dirty || saveState.saving} onClick={() => saveState?.save()}>
+        <Button size="sm" disabled={!saveState?.saveDirty || saveState.saving} onClick={() => void workspace.current?.save()}>
           <Save className="size-4" />{saveState?.saving ? "保存中…" : "保存"}
         </Button>
       </div>
       <p className="text-sm text-muted-foreground">本地词表与内置词表合并匹配；在线审查仅用于复读链路</p>
     </CardHeader>
-    <CardContent><CommonConfigForm sectionId="message_scrub" inlineSave={false} onSaveState={setSaveState} /></CardContent>
+    <CardContent><PluginConfigWorkspace ref={workspace} pluginName="pb_core" compact coreSection="message_scrub" onStatusChange={setSaveState} /></CardContent>
   </Card>;
 }
 
 export default function InboundFilterPage() {
+  const location = useLocation();
   const [section, setSection] = useState<Section>("global");
+  useEffect(() => { if (new URLSearchParams(location.search).has("field")) setSection("global"); }, [location.key, location.search]);
   const [visited, setVisited] = useState<Section[]>(["global"]);
   function switchSection(value: string) {
     const next = value as Section;

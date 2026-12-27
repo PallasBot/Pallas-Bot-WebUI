@@ -1,4 +1,5 @@
-import { Link } from "react-router-dom";
+import { isInboundFilterField } from "@/config/inboundFilterFields";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { ArrowUpRight, ChevronDown } from "lucide-react";
 import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import PageMasthead from "@/components/PageMasthead";
@@ -28,6 +29,13 @@ function RelatedPages() {
 }
 
 export default function SettingsPage() {
+  const { search } = useLocation();
+  const params = new URLSearchParams(search);
+  const field = params.get("field");
+  if (params.get("section") === "message_scrub" || (field && isInboundFilterField(field))) {
+    const target = field ? `?field=${encodeURIComponent(field)}` : "";
+    return <Navigate to={`/inbound-filter${target}`} replace />;
+  }
   return <div className="management-page page-viewport">
     <PageMasthead title={<span className="inline-flex items-center gap-1.5">基础配置<ConfigHelpTrigger title="配置保存与启动参数">仅保存修改项；启动参数和数据库连接在 <code>config/pallas.toml</code> 中修改，重启 Bot 后生效</ConfigHelpTrigger></span>} actions={<RelatedPages />} />
     <div className="page-viewport__body settings-config">

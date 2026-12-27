@@ -1,3 +1,4 @@
+import { isInboundFilterField } from "@/config/inboundFilterFields";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import {
   forwardRef,
@@ -219,6 +220,8 @@ type Props = {
   includeGateways?: boolean;
   /** 紧凑嵌入：只保留配置表单，隐藏治理 / README / 模式切换 */
   compact?: boolean;
+  /** 独立治理页面与基础配置复用同一份核心配置表单，但各自只展示并写入所属字段。 */
+  coreSection?: "message_scrub";
   /** group.id 或 group.title → 分组标题覆盖 */
   groupTitles?: Record<string, string>;
   /** group.id → 副文案覆盖 */
@@ -285,6 +288,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     includeFields,
     includeGateways,
     compact = false,
+    coreSection,
     groupTitles,
     groupSubtitles: groupSubtitlesProp,
     hideGroupHeaders = false,
@@ -303,7 +307,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     () => (includeFields ? new Set(includeFields) : null),
     [includeFields],
   );
-  const showGateways = includeGateways ?? fieldAllowSet == null;
+  const embeddedCoreSection = name === "pb_core" && coreSection === "message_scrub";
+  const showGateways = includeGateways ?? (!embeddedCoreSection && fieldAllowSet == null);
 
   const [mode, setMode] = useState<"form" | "raw">("form");
   const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
@@ -401,6 +406,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const showReadmeTab = isDialog && !compact;
 
   const fields = cfgQ.data?.fields || [];
+  function ownsCoreField(field: string) {
+    return name !== "pb_core" || isInboundFilterField(field, cfgQ.data?.field_groups) === embeddedCoreSection;
+  }
 
   useEffect(() => {
     setMode("form");
@@ -532,7 +540,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
 
   const saveForm = useMutation({
     mutationFn: (snapshot: Record<string, string>) => {
-      const fields = (cfgQ.data?.fields || []).filter(field => name !== "greeting" || field.name !== "enable_kick_ban");
+      const fields = (cfgQ.data?.fields || []).filter(field => (name !== "greeting" || field.name !== "enable_kick_ban") && ownsCoreField(field.name));
       if (name === "pb_core" || name === "repeater") {
         const original: Record<string, string> = JSON.parse(formBaselineRef.current);
         const inherit = fields.filter(f => (!fieldAllowSet || fieldAllowSet.has(f.name)) &&
@@ -582,6 +590,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["plugin-config", name] }),
         qc.invalidateQueries({ queryKey: ["plugin-config-raw", name] }),
+        ...(embeddedCoreSection ? [qc.invalidateQueries({ queryKey: ["common-config", "message_scrub"] })] : []),
         invalidatePluginCatalogQueries(qc),
       ]);
       formSaveRefreshAtRef.current = qc.getQueryState(["plugin-config", name])?.dataUpdatedAt ?? 0;
@@ -692,6 +701,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     }
     if (usesHelpTagOverridesPanel) list = list.filter((f) => !HELP_TAG_OVERRIDE_FIELD_SET.has(f.name));
     if (name === "greeting") list = list.filter(field => field.name !== "enable_kick_ban");
+    if (name === "pb_core") list = list.filter(field => ownsCoreField(field.name));
     if (fieldAllowSet) list = list.filter((f) => fieldAllowSet.has(f.name));
     return list;
   })();
@@ -828,9 +838,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     />
   ) : null;
   const inConfigDialog = workspaceSlot !== undefined && !compact;
-  const standaloneConfig = compact && (name === "repeater" || name === "pb_core") && !isDialog;
+  const standaloneConfig = compact && (name === "repeater" || name === "pb_core") && !isDialog && !embeddedCoreSection;
   const showSearch = (inConfigDialog || standaloneConfig) && activeEditor && editorMode === "form" && formFields.length > 0;
-  const target = showSearch && requestedField && formFields.some(f => f.name === requestedField) ? requestedField : undefined;
+  const target = (showSearch || embeddedCoreSection) && requestedField && formFields.some(f => f.name === requestedField) ? requestedField : undefined;
   const query = showSearch && !target && !gatewayHiddenFieldSet.has(fieldSearch) ? fieldSearch.trim().toLowerCase() : "";
   const core = name === "pb_core";
   const sections = settingsSections(standaloneConfig ? formFields : [], standaloneConfig ? cfgQ.data?.field_groups ?? [] : [], core);
@@ -860,7 +870,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     });
   }
   useConfigTargetReveal(configRoot, { ...locationTarget, field: target ?? "" }, Boolean(target) && !loading);
-  const baseline = standaloneConfig && formDirty ? JSON.parse(formBaseline) : null;
+  const baseline = (standaloneConfig || embeddedCoreSection) && formDirty ? JSON.parse(formBaseline) : null;
   const modified = baseline ? formFields.filter(f => fieldValues[`inherit:${f.name}`] || fieldValues[f.name] !== baseline[f.name]) : [];
 
   const ConfigSurface = standaloneConfig ? ConfigFieldsCard : Fragment;
@@ -905,6 +915,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       <ConfigSurface>
       {activeEditor && hasConfigFields && <ConfigHistory key={name} plugin={name} blocked={dirty || saving || checking}
         revision={cfgQ.dataUpdatedAt} version={cfgQ.data?.revision}
+        fieldNames={embeddedCoreSection ? new Set(formFields.map(f => f.name)) : undefined}
         trailing={modified.length > 0 && <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-2 gap-y-1" role="status">
           <span className="text-xs font-medium">未保存 {modified.length} 项</span>
           <Button type="button" size="sm" variant="ghost" disabled={saving}
@@ -1024,6 +1035,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       <Link to="/blacklist?tab=rules">被踢时自动拉黑规则</Link>
                     </Button>
                   ) : null}
+                  {embeddedCoreSection && !displayedFields.length ? <p role="alert" className="text-sm text-muted-foreground">消息审查配置不可用，请检查 PALLAS_MESSAGE_SCRUB_ENABLED</p> : null}
                   {displayedFields.length ? (
                     <TargetGroup.Provider value={target === "repeater_group_overrides" ? params.get("group") ?? "" : ""}>
                     <DynamicConfigPanel
@@ -1033,7 +1045,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                       searchSource={({ pb_core: "pb_core 基础配置", repeater: "repeater 牛牛复读" })[name] ?? name}
                       fields={displayedFields}
                       dependencyFields={formFields}
-                      guided={standaloneConfig}
+                      guided={standaloneConfig || embeddedCoreSection}
                       fieldGroups={cfgQ.data?.field_groups}
                       fieldValues={fieldValues}
                       onFieldChange={(key, value) => {
@@ -1060,7 +1072,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                     />
                     </TargetGroup.Provider>
                   ) : null}
-                  {!isDialog && !(standaloneConfig && showSearch) ? (
+                  {!isDialog && !embeddedCoreSection && !(standaloneConfig && showSearch) ? (
                     <div className="mt-4">
                       <UiButton variant="primary" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
                         {saving ? "保存中…" : "保存配置"}
@@ -1126,10 +1138,11 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       className={cn(
         "plugin-config-page plugin-config-workspace",
         standaloneConfig && "config-editor",
+        embeddedCoreSection && "plugin-config-workspace--embedded-core",
         isDialog && "plugin-config-workspace--dialog",
       )}
     >
-      <div className={shellClass}>{body}</div>
+      {embeddedCoreSection ? body : <div className={shellClass}>{body}</div>}
     </div>
   );
   return editor;

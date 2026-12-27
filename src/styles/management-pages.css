@@ -279,3 +279,8 @@
 .inbound-scope-header [role="combobox"].bot-acct-sel {
   max-width: min(9rem, 100%);
 }
+
+/* The global scrub editor is inside the page's existing single card. */
+.inbound-filter-page .plugin-config-workspace--embedded-core .plugin-config-page__card-bd {
+  padding: 0;
+}
