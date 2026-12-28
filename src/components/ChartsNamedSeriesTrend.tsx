@@ -1,3 +1,4 @@
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import { useCallback, useEffect, useId, useMemo, useRef } from "react";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useChartTooltipPin } from "@/hooks/useChartTooltipPin";
@@ -33,7 +34,11 @@ type Props = {
 };
 
 /** 多序列折线趋势：视觉跟 GsDualAxisTrendChart / 区间趋势一致。 */
-export default function ChartsNamedSeriesTrend({
+export default function ChartsNamedSeriesTrend(props: Props) {
+  return <SectionErrorBoundary><SeriesTrend {...props} /></SectionErrorBoundary>;
+}
+
+function SeriesTrend({
   series,
   emptyText = "暂无时序数据",
   busy = false,

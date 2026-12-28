@@ -1,3 +1,4 @@
+import { useDraftProtection } from "@/components/DraftProtection";
 import { useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { changeConsoleLogin } from "@/api/fullConsole";
@@ -18,6 +19,7 @@ export default function SetupWizardPage() {
   const [savedNeedsCheck, setSavedNeedsCheck] = useState(false);
   const [p1, setP1] = useState("");
   const [p2, setP2] = useState("");
+  useDraftProtection(Boolean(p1 || p2));
   const [pwdBusy, setPwdBusy] = useState(false);
 
   const pending = useRef(false);

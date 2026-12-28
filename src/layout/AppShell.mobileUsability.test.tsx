@@ -29,7 +29,7 @@ vi.mock("@/api/http", async (importOriginal) => {
 });
 vi.mock("@/api/uiPreferences", () => ({ fetchUiPreferences: async () => { throw Object.assign(new Error("unsupported"), { isAxiosError: true, response: { status: 404 } }); } }));
 vi.mock("@/api/health", () => ({ fetchHealth: api.fetchHealth }));
-vi.mock("@/api/console", () => ({ fetchAiInstallStatus: api.fetchAiInstallStatus }));
+vi.mock("@/api/console", () => ({ fetchPlugins: async () => [], fetchAiInstallStatus: api.fetchAiInstallStatus }));
 vi.mock("@/api/fullConsole", () => ({
   fetchCommunityPluginStore: api.fetchCommunityPluginStore,
   fetchOfficialExtensions: api.fetchOfficialExtensions,
@@ -772,4 +772,41 @@ it("searches installed configuration metadata and routes to the relocated automa
   await user.click(option);
   await waitFor(() => expect(router.state.location.pathname).toBe("/blacklist"));
   expect(router.state.location.search).toBe("?tab=rules&field=enable_kick_ban");
+});
+
+it("switches theme without navigating and opens live logs from quick actions", async () => {
+  writePrefs({ theme: "light" });
+  const { router } = renderShell();
+  fireEvent.keyDown(window, { key: "k", metaKey: true });
+  fireEvent.click(await screen.findByText("切换到深色主题"));
+  expect(document.documentElement.dataset.theme).toBe("dark");
+  expect(router.state.location.pathname).toBe("/plugins");
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  fireEvent.click(await screen.findByText("打开实时日志"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/logs"));
+});
+
+it("finds cached installed plugins by display name and opens the plugin route", async () => {
+  const { queryClient, router } = renderShell("/");
+  queryClient.setQueryData(["plugins"], [{ name: "weather", metadata: { name: "天气预报" } }]);
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "天气" } });
+  fireEvent.click(await screen.findByText("天气预报"));
+  await waitFor(() => expect(router.state.location.pathname).toBe("/plugins/weather"));
+});
+
+it("shows the full config match count and suggests narrowing capped results", async () => {
+  const { queryClient } = renderShell();
+  queryClient.setQueryData(["config-search-index"], {
+    complete: true,
+    fields: Array.from({ length: 81 }, (_, index) => ({
+      scope: "core", source: "core", source_label: "核心", name: "field_" + index, label: "匹配字段" + index,
+      description: "", env_key: "", group: "", surface: "",
+    })),
+  });
+  fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+  fireEvent.change(await screen.findByRole("combobox"), { target: { value: "匹配字段" } });
+  expect(await screen.findByText("配置 · 81")).toBeTruthy();
+  expect(screen.getAllByRole("option")).toHaveLength(80);
+  expect(screen.getByText(/继续输入关键词缩小范围/)).toBeTruthy();
 });

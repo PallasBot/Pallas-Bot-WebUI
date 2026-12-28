@@ -91,6 +91,7 @@ import { MEMORY_GRAPH_PANELS, MEMORY_MAINTENANCE_PANELS, memoryPanelFromSearch, 
 
 import { type ReadableRecord, episodeRecord, relativeTimeAgo, formatTs, memorySourceLabel } from "./memoryRecordPresentation";
 import MemoryRecordReader from "./MemoryRecordReader";
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import MemoryGraphPanel from "./MemoryGraphPanel";
 import { MemoryScopeSummary, MemorySearchHit, MemorySearchField, MemoryRecordSelect, type MemoryRecordType } from "./MemoryQueryControls";
 import MemoryConversationReview from "./MemoryConversationReview";
@@ -850,7 +851,9 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
         </MemoryPanelContent>
 
         <MemoryPanelContent active={activePanel} value="graph" aria-label="图谱视图" className="memory-map-panel">
-          <MemoryGraphPanel bot={bot} group={group} scopeName={scopeName} graphScopeName={graphScopeName} settingsHref={graphSettingsHref} />
+          <SectionErrorBoundary key={`${bot}:${group ?? "all"}`}>
+            <MemoryGraphPanel bot={bot} group={group} scopeName={scopeName} graphScopeName={graphScopeName} settingsHref={graphSettingsHref} />
+          </SectionErrorBoundary>
         </MemoryPanelContent>
 
         {recordsOpen && <section data-state="active" aria-label="记忆查询" tabIndex={-1} className="ai-memory-workbench">

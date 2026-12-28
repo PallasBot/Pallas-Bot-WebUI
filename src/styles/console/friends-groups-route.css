@@ -226,7 +226,8 @@
 
 @media (max-width: 560px) {
   .friends-req-actions {
-    justify-content: flex-start;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     max-width: 100%;
   }
 

@@ -192,6 +192,11 @@ export function CostDetailTable({
   );
 }
 
+function drawSuccessRate(row: ImageRow) {
+  const attempts = row.okCount + row.failCount;
+  return attempts > 0 ? Math.round((1000 * row.okCount) / attempts) / 10 : null;
+}
+
 export function DrawBreakdownTable({
   title,
   rows,
@@ -214,7 +219,26 @@ export function DrawBreakdownTable({
       </CardHeader>
       <CardContent className="p-3 sm:p-6">
         {rows.length ? (
-          <div className="overflow-x-auto">
+          <>
+          <ul className="divide-y divide-[var(--surface-divider)] sm:hidden">
+            {rows.map(row => {
+              const rate = drawSuccessRate(row);
+              return (
+                <li key={row.key} className="space-y-1.5 py-2.5 first:pt-0 last:pb-0">
+                  <div className="flex items-baseline justify-between gap-3 text-sm">
+                    <span className="min-w-0 break-all font-medium">{row.key}</span>
+                    <span className="shrink-0 tabular-nums">{row.imageCount} 张</span>
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
+                    <span>成功 {row.okCount} · 失败 {row.failCount}</span>
+                    {rate != null && <span>成功率 {rate.toFixed(1)}%</span>}
+                  </div>
+                  {rate != null && <AiProgressBar value={rate} fillClassName={okRateBarClass(rate)} ariaLabel={`${row.key} 成功率`} />}
+                </li>
+              );
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[16rem] table-fixed text-sm">
               <colgroup>
                 <col className="w-[40%]" />
@@ -232,11 +256,7 @@ export function DrawBreakdownTable({
               </thead>
               <tbody>
                 {rows.map((row) => {
-                  const attempts = row.okCount + row.failCount;
-                  const okRate =
-                    attempts > 0
-                      ? Math.round((1000 * row.okCount) / attempts) / 10
-                      : null;
+                  const okRate = drawSuccessRate(row);
                   return (
                     <tr key={row.key} className="border-t border-pallas-border/60">
                       <td className="max-w-0 py-2 pr-2">
@@ -281,6 +301,7 @@ export function DrawBreakdownTable({
               </tbody>
             </table>
           </div>
+          </>
         ) : (
           <p className="text-sm text-muted-foreground">{emptyText}</p>
         )}

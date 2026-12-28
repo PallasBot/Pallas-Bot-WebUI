@@ -1,4 +1,5 @@
 import { queryKeys } from "@/api/queryKeys";
+import { useDraftProtection } from "@/components/DraftProtection";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -212,7 +213,9 @@ export default function DatabasePage() {
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [deleteErr, setDeleteErr] = useState("");
   const [collection, setCollection] = useState("");
-  const [pipelineText, setPipelineText] = useState('[\n  { "$limit": 20 }\n]');
+  const [appliedPipeline, setAppliedPipeline] = useState('[\n  { "$limit": 20 }\n]');
+  const [pipelineText, setPipelineText] = useState(appliedPipeline);
+  useDraftProtection(pipelineText !== appliedPipeline);
   const [aggResult, setAggResult] = useState("");
   const [aggLoading, setAggLoading] = useState(false);
   const [browseTable, setBrowseTable] = useState(() => location.hash === "#db-user-configs" || new URLSearchParams(location.search).get("table") === "user_config" ? "user_config" : "");
@@ -446,6 +449,7 @@ export default function DatabasePage() {
     try {
       const pipeline = JSON.parse(pipelineText) as unknown[];
       const r = await postMongoAggregate({ collection: collection.trim(), pipeline });
+      setAppliedPipeline(pipelineText);
       setAggResult(JSON.stringify(r, null, 2));
     } catch (e) {
       setErr(axiosErrorDetail(e));
@@ -887,10 +891,11 @@ export default function DatabasePage() {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table className="data console-data-table">
+                  <table className="data console-data-table console-card-table">
                     <thead>
                       <tr>
                         <th className="database-social-select-col" aria-label="选择">
+                          <span className="hidden">全选本页</span>
                           <input
                             type="checkbox"
                             checked={groupPageAllSelected}
@@ -908,7 +913,7 @@ export default function DatabasePage() {
                     <tbody>
                       {pagedGroupConfigs.map((g: GroupConfigPublic) => (
                         <tr key={g.group_id}>
-                          <td className="database-social-select-col">
+                          <td data-label="选择" className="database-social-select-col">
                             <input
                               type="checkbox"
                               checked={selectedGroupIds.has(g.group_id)}
@@ -917,10 +922,10 @@ export default function DatabasePage() {
                               onChange={(e) => setGroupSelected(g.group_id, e.target.checked)}
                             />
                           </td>
-                          <td>{g.group_id}</td>
-                          <td>{rouletteModeLabel(g.roulette_mode)}</td>
-                          <td className="muted">{formatDisabledPluginIds(g.disabled_plugins, plugins) || "—"}</td>
-                          <td>
+                          <td data-label="群号">{g.group_id}</td>
+                          <td data-label="轮盘">{rouletteModeLabel(g.roulette_mode)}</td>
+                          <td data-label="禁用插件" className="muted">{formatDisabledPluginIds(g.disabled_plugins, plugins) || "—"}</td>
+                          <td data-label="操作">
                             <div className="console-table-actions">
                               <ConsoleTableEdit onClick={() => setGroupModalId(g.group_id)} />
                               <ConsoleTableEdit

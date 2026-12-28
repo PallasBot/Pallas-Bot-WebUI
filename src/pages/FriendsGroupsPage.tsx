@@ -659,7 +659,7 @@ export default function FriendsGroupsPage() {
               ) : fgListsSkeleton ? (
                 <div className="fg-table-skel" aria-busy="true" aria-label="好友列表加载中">
                   <div className="table-wrap">
-                    <table className="data console-data-table">
+                    <table className="data console-data-table console-card-table">
                       <thead>
                         <tr>
                           <th>QQ</th>
@@ -671,16 +671,16 @@ export default function FriendsGroupsPage() {
                       <tbody>
                         {Array.from({ length: FG_LIST_SKEL_ROWS }, (_, i) => (
                           <tr key={`fs-${i}`}>
-                            <td>
+                            <td data-label="QQ">
                               <div className="fg-table-skel__bar skel-pulse" />
                             </td>
-                            <td>
+                            <td data-label="昵称">
                               <div className="fg-table-skel__bar fg-table-skel__bar--mid skel-pulse" />
                             </td>
-                            <td>
+                            <td data-label="备注">
                               <div className="fg-table-skel__bar fg-table-skel__bar--short skel-pulse" />
                             </td>
-                            <td>
+                            <td data-label="操作">
                               <div className="fg-table-skel__bar fg-table-skel__bar--tiny skel-pulse" />
                             </td>
                           </tr>
@@ -697,7 +697,7 @@ export default function FriendsGroupsPage() {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table className="data console-data-table">
+                  <table className="data console-data-table console-card-table">
                     <thead>
                       <tr>
                         <th>QQ</th>
@@ -709,10 +709,10 @@ export default function FriendsGroupsPage() {
                     <tbody>
                       {pagedFriends.map((f) => (
                         <tr key={f.user_id}>
-                          <td>{f.user_id}</td>
-                          <td>{f.nickname}</td>
-                          <td className="muted">{f.remark}</td>
-                          <td>
+                          <td data-label="QQ">{f.user_id}</td>
+                          <td data-label="昵称">{f.nickname}</td>
+                          <td data-label="备注" className="muted">{f.remark}</td>
+                          <td data-label="操作">
                             <ConsoleTableEdit label="黑名单"
                               onClick={() => navigate(`/blacklist?scope=user&q=${f.user_id}`)} />
                           </td>
@@ -763,10 +763,11 @@ export default function FriendsGroupsPage() {
                     已选 {pickedFriendKeys.size} 条 · 全选包含当前 Bot 所有分页的好友申请，不受好友搜索影响
                   </p>
                   <div className="table-wrap">
-                    <table className="data console-data-table">
+                    <table className="data console-data-table console-card-table">
                       <thead>
                         <tr>
                           <th style={{ width: 44 }}>
+                            <span className="hidden">全选全部申请</span>
                             <input
                               type="checkbox"
                               aria-label="全选当前 Bot 全部好友申请"
@@ -792,7 +793,7 @@ export default function FriendsGroupsPage() {
                       <tbody>
                         {pagedRequestRows.map((row) => (
                           <tr key={friendReqKey(row)}>
-                            <td>
+                            <td data-label="选择">
                               <input
                                 type="checkbox"
                                 aria-label={`选择${friendSourceLabel(row.source)}好友申请 ${row.user_id}`}
@@ -809,10 +810,10 @@ export default function FriendsGroupsPage() {
                                 }}
                               />
                             </td>
-                            <td>{row.user_id}</td>
-                            <td>{displayFriendReqNickname(row)}</td>
-                            <td>{friendSourceLabel(row.source)}</td>
-                            <td>
+                            <td data-label="用户 QQ">{row.user_id}</td>
+                            <td data-label="用户昵称">{displayFriendReqNickname(row)}</td>
+                            <td data-label="来源">{friendSourceLabel(row.source)}</td>
+                            <td data-label="操作">
                               <div className="friends-req-actions">
                                 <Button
                                   type="button"
@@ -878,7 +879,7 @@ export default function FriendsGroupsPage() {
               ) : fgListsSkeleton ? (
                 <div className="fg-table-skel" aria-busy="true" aria-label="群聊列表加载中">
                   <div className="table-wrap">
-                    <table className="data console-data-table">
+                    <table className="data console-data-table console-card-table">
                       <thead>
                         <tr>
                           <th>群号</th>
@@ -890,16 +891,16 @@ export default function FriendsGroupsPage() {
                       <tbody>
                         {Array.from({ length: FG_LIST_SKEL_ROWS }, (_, i) => (
                           <tr key={`gs-${i}`}>
-                            <td>
+                            <td data-label="群号">
                               <div className="fg-table-skel__bar fg-table-skel__bar--narrow skel-pulse" />
                             </td>
-                            <td>
+                            <td data-label="群名">
                               <div className="fg-table-skel__bar fg-table-skel__bar--mid skel-pulse" />
                             </td>
-                            <td>
+                            <td data-label="成员">
                               <div className="fg-table-skel__bar fg-table-skel__bar--tiny skel-pulse" />
                             </td>
-                            <td>
+                            <td data-label="操作">
                               <div className="fg-table-skel__bar fg-table-skel__bar--tiny skel-pulse" />
                             </td>
                           </tr>
@@ -916,7 +917,7 @@ export default function FriendsGroupsPage() {
                 </p>
               ) : (
                 <div className="table-wrap">
-                  <table className="data console-data-table">
+                  <table className="data console-data-table console-card-table">
                     <thead>
                       <tr>
                         <th>群号</th>
@@ -928,10 +929,10 @@ export default function FriendsGroupsPage() {
                     <tbody>
                       {pagedGroups.map((g) => (
                         <tr key={g.group_id}>
-                          <td>{g.group_id}</td>
-                          <td>{g.group_name}</td>
-                          <td>{g.member_count}</td>
-                          <td>
+                          <td data-label="群号">{g.group_id}</td>
+                          <td data-label="群名">{g.group_name}</td>
+                          <td data-label="成员">{g.member_count}</td>
+                          <td data-label="操作">
                             <ConsoleTableEdit
                               onClick={() => {
                                 setGroupModal({ id: g.group_id, name: g.group_name || "" });
@@ -981,10 +982,11 @@ export default function FriendsGroupsPage() {
                     已选 {pickedGroupKeys.size} 条 · 全选包含当前 Bot 所有分页的入群请求，不受群聊搜索影响
                   </p>
                   <div className="table-wrap">
-                    <table className="data console-data-table">
+                    <table className="data console-data-table console-card-table">
                       <thead>
                         <tr>
                           <th style={{ width: 44 }}>
+                            <span className="hidden">全选全部请求</span>
                             <input
                               type="checkbox"
                               aria-label="全选当前 Bot 全部入群请求"
@@ -1009,7 +1011,7 @@ export default function FriendsGroupsPage() {
                       <tbody>
                         {pagedGroupRequestRows.map((row) => (
                           <tr key={groupReqKey(row)}>
-                            <td>
+                            <td data-label="选择">
                               <input
                                 type="checkbox"
                                 aria-label={`选择入群请求 ${row.group_id} / ${row.user_id}`}
@@ -1026,11 +1028,11 @@ export default function FriendsGroupsPage() {
                                 }}
                               />
                             </td>
-                            <td>{row.group_id}</td>
-                            <td>{row.user_id}</td>
-                            <td className="muted">{groupRequestSubTypeLabel(row.sub_type)}</td>
-                            <td className="muted">{row.comment}</td>
-                            <td>
+                            <td data-label="群号">{row.group_id}</td>
+                            <td data-label="用户 QQ">{row.user_id}</td>
+                            <td data-label="类型" className="muted">{groupRequestSubTypeLabel(row.sub_type)}</td>
+                            <td data-label="备注" className="muted">{row.comment}</td>
+                            <td data-label="操作">
                               <div className="friends-req-actions">
                                 <Button
                                   type="button"
