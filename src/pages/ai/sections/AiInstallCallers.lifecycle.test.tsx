@@ -120,6 +120,42 @@ it("browses server folders and waits for confirmation before switching", async (
   expect(refresh).toHaveBeenCalled();
 });
 
+it("keeps a running service in place, but allows same-directory management", async () => {
+  const user = userEvent.setup();
+  const status = { ai_root: "/old", can_select_root: true, management_options: [{ path: "/old", installed: true }] };
+  render(<MediaDirectory status={status} busy={false} running refresh={vi.fn()} />);
+  await user.click(screen.getByRole("button", { name: "选择目录" }));
+  const path = screen.getByLabelText("服务器绝对路径");
+  await user.clear(path);
+  await user.type(path, "/new");
+  expect((screen.getByRole("button", { name: "核对目录" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(screen.getByText("媒体服务仍在运行，请先停止后再切换目录")).toBeTruthy();
+  await user.clear(path);
+  await user.type(path, "/old");
+  await user.click(screen.getByRole("button", { name: "核对目录" }));
+  expect(api.register).not.toHaveBeenCalled();
+  await user.click(await screen.findByRole("button", { name: /^取消$/ }));
+  expect(api.manage).not.toHaveBeenCalled();
+});
+
+it("rejects a stale directory draft without submitting", async () => {
+  const user = userEvent.setup();
+  const refresh = vi.fn();
+  const { rerender } = render(<MediaDirectory status={{ ai_root: "/old", can_select_root: true }} busy={false} refresh={refresh} />);
+  await user.click(screen.getByRole("button", { name: "选择目录" }));
+  rerender(<MediaDirectory status={{ ai_root: "/changed", can_select_root: true }} busy={false} refresh={refresh} />);
+  expect(screen.getByText("当前目录已变化，请关闭后重新选择")).toBeTruthy();
+  expect((screen.getByRole("button", { name: "核对目录" }) as HTMLButtonElement).disabled).toBe(true);
+  expect(api.manage).not.toHaveBeenCalled();
+});
+
+it("keeps external deployment paths visible without management actions", () => {
+  render(<MediaDirectory status={{ ai_root: "/container/runtime", layout: "docker", can_select_root: true }} busy={false} refresh={vi.fn()} />);
+  expect(screen.getByText("/container/runtime")).toBeTruthy();
+  expect(screen.getByText("外部管理")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "选择目录" })).toBeNull();
+});
+
 it.each([
   ["connection", "/connection", <AiConfigConnectionSection />],
   ["media", "/media?panel=service", <AiConfigMediaSection />],

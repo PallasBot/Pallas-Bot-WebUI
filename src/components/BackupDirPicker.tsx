@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { CornerLeftUp, FolderCheck, Home, X } from "lucide-react";
+import { CornerLeftUp, Folder, FolderCheck, Home, X } from "lucide-react";
 
 /** 备份目录选择：shadcn Dialog，标题左对齐。 */
 export default function BackupDirPicker({
@@ -22,6 +22,7 @@ export default function BackupDirPicker({
   description = "在允许的目录范围内浏览并选择输出位置",
   onClose,
   onSelect,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   initialPath?: string;
@@ -30,6 +31,7 @@ export default function BackupDirPicker({
   description?: string;
   onClose: () => void;
   onSelect: (path: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
@@ -62,7 +64,7 @@ export default function BackupDirPicker({
 
   const pathTail = browse?.current
     ? browse.current.split(/[/\\]/).filter(Boolean).pop() || browse.current
-    : "加载中…";
+    : busy ? "加载中…" : "未取得目录";
 
   return (
     <Dialog
@@ -73,6 +75,7 @@ export default function BackupDirPicker({
     >
       <DialogContent
         className="backup-dir-picker__dialog flex max-h-[min(92vh,640px)] w-[min(480px,96vw)] max-w-[min(480px,96vw)] gap-0 overflow-hidden bg-card p-0"
+        onCloseAutoFocus={onCloseAutoFocus}
         onEscapeKeyDown={(e) => {
           if (busy) e.preventDefault();
         }}
@@ -81,17 +84,17 @@ export default function BackupDirPicker({
         }}
       >
         <DialogHeader className="border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left">
-          <DialogTitle id="backup-dir-picker-title">{title}</DialogTitle>
+          <DialogTitle>{title}</DialogTitle>
           <DialogDescription className="muted">{description}</DialogDescription>
         </DialogHeader>
 
         <div className="backup-dir-picker__bd min-h-0 flex-1 space-y-3 overflow-auto px-4 py-3">
-          {err ? <div className="alert alert--err backup-dir-picker__alert">{err}</div> : null}
+          {err ? <div role="alert" className="backup-dir-picker__alert text-sm text-destructive break-all">{err}</div> : null}
           <div
-            className="backup-dir-picker__path muted backup-dir-picker__path-hover"
+            className={`backup-dir-picker__path muted ${browseDirectory === fetchDbBackupBrowse ? "backup-dir-picker__path-hover" : "whitespace-normal"}`}
             title={browse?.current || ""}
           >
-            {browseDirectory === fetchDbBackupBrowse ? pathTail : <span className="break-all">{browse?.current || pathTail}</span>}
+            {browseDirectory === fetchDbBackupBrowse ? pathTail : <span className="[overflow-wrap:anywhere]">{browse?.current || pathTail}</span>}
           </div>
           <div className="backup-dir-picker__toolbar row-actions">
             <Button
@@ -120,7 +123,7 @@ export default function BackupDirPicker({
             {busy && !browse?.entries?.length ? (
               <li className="backup-dir-picker__empty muted">正在读取目录…</li>
             ) : !browse?.entries?.length ? (
-              <li className="backup-dir-picker__empty muted">当前目录下没有可进入的子文件夹</li>
+              <li className="backup-dir-picker__empty muted">{err ? "请选择默认目录重试" : "当前目录下没有可进入的子文件夹"}</li>
             ) : (
               browse.entries.map((entry) => (
                 <li key={entry.path}>
@@ -131,9 +134,7 @@ export default function BackupDirPicker({
                     title={entry.path}
                     onClick={() => void loadBrowse(entry.path)}
                   >
-                    <span className="backup-dir-picker__item-ico" aria-hidden="true">
-                      📁
-                    </span>
+                    <Folder className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                     <span className="backup-dir-picker__item-name">{entry.name}</span>
                   </button>
                 </li>

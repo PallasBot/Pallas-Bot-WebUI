@@ -615,8 +615,9 @@ export default function UpdatePage() {
   const states = [webState, botState, runtimeState];
   const updates = ["WebUI", isDocker ? "Bot 正式版" : "Bot 本体", "媒体服务"].filter((_, index) => states[index] === "available");
   const incomplete = states.includes("failed") || states.includes("stale") || webState === "unknown" || botState === "unknown"
-    || (runtimeState === "unknown" && aiRuntime.state !== "external");
+    || (runtimeState === "unknown" && aiRuntime.state !== "external" && aiRuntime.state !== "different");
   const checkingVersions = states.includes("checking");
+  const runtimeDifferent = !runtimeFailed && !aiInstallQ.isFetching && aiRuntime.state === "different";
   const webApplyDisabled = busy || checkingWeb || webState !== "available" || !web?.latest_tag;
   const autoReady = Boolean(autoQ.data) && !autoQ.isError;
   const autoTargets = [
@@ -1206,7 +1207,8 @@ export default function UpdatePage() {
         meta={pageTab === "system" && <>
           {checkingVersions ? <Badge variant="secondary" size="compact">检查中</Badge> : <>
             {updates.length ? <Badge variant="warn" size="compact">{updates.join("、")} 有新版本</Badge> : null}
-            {incomplete ? <Badge variant="warn" size="compact">部分版本未确认</Badge> : !updates.length ?
+            {runtimeDifferent ? <Badge variant="outline" size="compact">媒体服务提交不同</Badge> : null}
+            {incomplete ? <Badge variant="warn" size="compact">部分版本未确认</Badge> : !updates.length && !runtimeDifferent ?
               <Badge variant="success" size="compact">没有发现新版本</Badge> : null}
           </>}
           {checkedAtDisplay !== "—" && <ConsoleMetaRow>
@@ -1532,7 +1534,9 @@ export default function UpdatePage() {
                 媒体服务（AI Runtime）
                 {!runtimeFailed && !aiInstallQ.isFetching && aiRuntime.state === "external"
                   ? <span className="text-xs font-normal text-muted-foreground">外部管理</span>
-                  : <ReleaseStatus state={runtimeState} />}
+                  : runtimeDifferent
+                    ? <Badge className={UPDATE_STATUS_PILL} variant="outline">{aiRuntime.label}</Badge>
+                    : <ReleaseStatus state={runtimeState} labelOverride={runtimeState === "current" && aiInstallQ.data?.deployment === "source" && !aiInstallQ.data.is_managed ? "与上游一致" : undefined} />}
               </CardTitle>
               {aiRuntime.state === "external" ? (
                 <p className="update-page__panel-hd-meta muted">Docker / 远端服务由部署环境更新</p>
@@ -1545,11 +1549,13 @@ export default function UpdatePage() {
             </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
-            <VersionPair current={aiRuntime.current} latest={aiRuntime.remote} />
+            <VersionPair current={aiRuntime.current} latest={aiRuntime.remote}
+              currentLabel={aiInstallQ.data?.deployment === "source" ? "当前提交" : undefined}
+              latestLabel={aiInstallQ.data?.deployment === "source" ? "上游提交" : undefined} />
             {aiInstallQ.data?.update_check_error ? (
               <p className="update-page__release-foot muted">检查失败：{aiInstallQ.data.update_check_error}</p>
             ) : aiInstallQ.data?.deployment === "source" && !aiInstallQ.data.is_managed ? (
-              <p className="update-page__release-foot muted">独立管理{aiRuntime.state === "update_available" ? "，请在源码仓库中更新" : ""}</p>
+              <p className="update-page__release-foot muted">独立管理{aiRuntime.state === "different" ? " · 本地与上游提交不同，请在源码仓库中核对" : ""}</p>
             ) : aiRuntime.state === "update_available" ? (
               <p className="update-page__release-foot muted">更新会重新安装依赖并启动运行时</p>
             ) : null}

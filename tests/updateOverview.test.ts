@@ -5,7 +5,7 @@ describe("aiRuntimeUpdateOverview", () => {
   it("compares independent source checkouts without granting update permission", () => {
     const source = { layout: "sibling", can_update: false, installed_ref: "abc", latest_ref: "abc" };
     expect(aiRuntimeUpdateOverview({ ...source, has_update: false }).state).toBe("current");
-    expect(aiRuntimeUpdateOverview({ ...source, latest_ref: "def", has_update: true }).state).toBe("update_available");
+    expect(aiRuntimeUpdateOverview({ ...source, latest_ref: "def", has_update: true }).state).toBe("different");
     expect(aiRuntimeUpdateOverview(source).state).toBe("unknown");
   });
   it("marks a managed runtime behind its upstream as updateable", () => {

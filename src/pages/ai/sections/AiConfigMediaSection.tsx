@@ -889,7 +889,8 @@ export default function AiConfigMediaSection() {
   });
   const installBusy = installMut.isPending || isActiveInstall(installJob.job);
   const installStatusUnknown = installJob.lookingUp || installJob.unknown || recoverConfigMut.isPending || Boolean(installJob.job?.recovery_blocked) || installJob.job?.allowed_actions?.includes("recover_config");
-  const busy = previewPending || recoverConfigMut.isPending || jobRecheckMut.isPending || tokenAlignMut.isPending || installBusy || saveMut.isPending || testMut.isPending || startMut.isPending || stopMut.isPending || restartMut.isPending || installMut.isPending ||
+  const [directoryPending, setDirectoryPending] = useState(false);
+  const busy = directoryPending || previewPending || recoverConfigMut.isPending || jobRecheckMut.isPending || tokenAlignMut.isPending || installBusy || saveMut.isPending || testMut.isPending || startMut.isPending || stopMut.isPending || restartMut.isPending || installMut.isPending ||
     callbackMut.isPending ||
     downloadMut.isPending || assetDlActive || deleteMut.isPending || singMut.isPending || ttsMut.isPending ||
     ttsTranslatorMut.isPending ||
@@ -1356,7 +1357,7 @@ export default function AiConfigMediaSection() {
             }
             bodyClassName="!grid-cols-1 gap-3"
           >
-            {installQ.data && <MediaDirectory status={installQ.data} busy={busy || Boolean(installStatusUnknown)} refresh={invalidate} />}
+            {installQ.data && <MediaDirectory status={installQ.data} busy={busy || Boolean(installStatusUnknown) || installQ.isFetching} running={Boolean(runtimeQ.data?.running || runtimeQ.data?.health?.ok)} refresh={invalidate} onPendingChange={setDirectoryPending} />}
             {localInstallUi ? (
               <>
                 <div className="min-w-0 divide-y divide-[var(--surface-divider)]">

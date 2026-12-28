@@ -326,6 +326,11 @@ try {
       let holdMediaRefresh = false;
       let mediaRefreshStarted = false;
       let releaseMediaRefresh;
+      let directoryFixtureActive = false;
+      const directoryRoot = "/srv/pallas/Pallas-Bot-AI";
+      const directoryTarget = "/srv/pallas/new-runtime";
+      let directoryStatus;
+      const directoryWrites = [];
       const ollamaWrites = [];
       const ollamaProviders = ["ollama-a", "ollama-b"].map((id, index) => ({
         id, kind: "local", enabled: true, base_url: `http://127.0.0.1:${11434 + index}`, default_model: id + "-model",
@@ -361,6 +366,29 @@ try {
           }
           if (key === "/group-configs/876543210" && route.request().method() === "PUT") {
             return route.fulfill({ json: { ok: true, data: { ...fixtures[key], ...route.request().postDataJSON() } } });
+          }
+          if (directoryFixtureActive) {
+            const directoryFixtures = {
+              "/ai-extension/install/status": directoryStatus,
+              "/ai-extension/runtime/status": { ai_root: directoryStatus.ai_root, running: false, can_manage: true, layout: "custom", health: { ok: false } },
+              "/ai-extension/config": { base_url: "http://127.0.0.1:9099", api_prefix: "/api", timeout_sec: 30 },
+              "/ai-extension/install/jobs/latest": null,
+              "/common-config/llm/media-assets/download/jobs/active": null,
+              "/ai-extension/readiness": { mode: "local", capability_preparation_supported: true, capabilities: [], preflight: [] },
+              "/ai-extension/redis": { source: "file", editable: true, revision: "one", connection_ok: true, consumers_ok: false, endpoint: { scheme: "redis", host: "127.0.0.1", port: 6379, db: 0 }, conflict_sources: [] },
+            };
+            if (key === "/ai-extension/directory") {
+              const body = route.request().postDataJSON();
+              if (body.action === "browse") return route.fulfill({ json: { ok: true, data: {
+                current: body.path || "/srv/pallas", parent: "/srv", default_path: "/srv/pallas",
+                entries: [{ name: "Pallas-Bot-AI", path: directoryRoot, kind: "dir" }, { name: "data", path: "/srv/pallas/data", kind: "dir" }],
+              } } });
+              if (body.action === "register") return route.fulfill({ json: { ok: true, data: { path: body.path, installed: false } } });
+              directoryWrites.push(body);
+              directoryStatus = { ...directoryStatus, ai_root: null, clone_target: body.path, is_managed: true, can_clone: true, can_bootstrap: false, can_update: false };
+              return route.fulfill({ json: { ok: true, data: { path: body.path } } });
+            }
+            if (Object.hasOwn(directoryFixtures, key)) return route.fulfill({ json: { ok: true, data: directoryFixtures[key] } });
           }
           const ollamaId = url.searchParams.get("provider_id");
           if (key === "/common-config/llm/providers" && route.request().method() === "GET") {
@@ -433,6 +461,38 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      directoryFixtureActive = true;
+      for (const [width, height] of [[320, 700], [390, 844], [1440, 900]]) {
+        directoryStatus = { ai_root: directoryRoot, deployment: "source", layout: "custom", detected: true, is_managed: true,
+          can_select_root: true, can_clone: false, can_bootstrap: true, can_update: true, has_update: false,
+          management_options: [{ path: directoryRoot, installed: true }, { path: "/home/bot/data/runtimes/pallas-bot-ai", installed: false }] };
+        directoryWrites.length = 0;
+        await page.setViewportSize({ width, height });
+        await page.goto(origin + "/pallas/media?panel=service#media-install-runtime", { waitUntil: "domcontentloaded" });
+        await page.reload({ waitUntil: "domcontentloaded" });
+        await page.getByRole("region", { name: "安装目录" }).getByText(directoryRoot, { exact: true }).waitFor();
+        await page.getByRole("button", { name: "选择目录", exact: true }).click();
+        const dialog = page.getByRole("dialog", { name: "选择媒体服务目录" });
+        await dialog.waitFor();
+        const box = await dialog.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 1 && box.y >= 0 && box.y + box.height <= height + 1, "directory dialog fits viewport");
+        assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "directory dialog does not overflow horizontally");
+        await dialog.getByRole("button", { name: "浏览服务器" }).click();
+        const picker = page.getByRole("dialog", { name: "选择服务器目录" });
+        await picker.getByRole("button", { name: "选择此目录" }).click();
+        await dialog.getByLabel("服务器绝对路径").fill(directoryTarget);
+        await dialog.getByRole("button", { name: "核对目录" }).click();
+        const confirmDirectory = page.getByRole("alertdialog");
+        await confirmDirectory.waitFor();
+        assert.equal(directoryWrites.length, 0, "no directory mutation before confirmation");
+        await confirmDirectory.getByRole("button", { name: "设置安装目录" }).click();
+        await page.locator(".console-toast__msg").filter({ hasText: "已设置安装目录" }).waitFor();
+        assert.deepEqual(directoryWrites, [{ action: "manage", path: directoryTarget, expected: directoryRoot, installed: false, confirm: true }]);
+        await page.getByRole("region", { name: "安装目录" }).getByText(directoryTarget, { exact: true }).waitFor();
+        await page.locator(".console-toast").filter({ hasText: "已设置安装目录" }).getByRole("button", { name: "关闭提示" }).click();
+        console.log(`media directory ${theme} ${width}px: scoped confirmation, no overflow, refreshed live directory`);
+      }
+      directoryFixtureActive = false;
       for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1440, 900]]) {
         await page.setViewportSize({ width, height });
         await page.goto(origin + "/pallas/friends-groups?self_id=10001#fg-groups", { waitUntil: "domcontentloaded" });

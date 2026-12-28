@@ -1,4 +1,4 @@
-export type AiRuntimeUpdateOverviewState = "update_available" | "current" | "external" | "unknown";
+export type AiRuntimeUpdateOverviewState = "update_available" | "different" | "current" | "external" | "unknown";
 
 type AiRuntimeUpdateInput = {
   can_update?: boolean;
@@ -22,9 +22,9 @@ export function aiRuntimeUpdateOverview(input: AiRuntimeUpdateInput): {
     return { state: "external", label: "外部管理", current, remote };
   }
   if (input.update_check_error) return { state: "unknown", label: "待检查", current, remote };
-  const comparable = input.can_update || (current !== "—" && remote !== "—");
-  if (comparable && input.has_update === true) {
-    return { state: "update_available", label: "有更新", current, remote };
+  if (input.has_update === true) {
+    if (input.can_update) return { state: "update_available", label: "有更新", current, remote };
+    if (current !== "—" && remote !== "—") return { state: "different", label: "提交不同", current, remote };
   }
   if (input.has_update === false && current !== "—" && remote !== "—") {
     return { state: "current", label: "已是最新", current, remote };
