@@ -21,10 +21,12 @@ export function normalizeFontFamily(value: unknown): string | null {
 function cssFamily(value: string): string {
   return `"${value.replace(/[\\"]/g, "\\$&")}"`;
 }
-type FontState = { mode: FontMode; family: string; status: "checking" | "web" | "local" | "system" | "missing" | "unknown"; actual: string };
+type FontState = { mode: FontMode; family: string; status: "checking" | "web" | "local" | "system" | "missing" | "unknown" | "deferred"; actual: string };
 let state: FontState = { mode: "misans", family: "", status: "checking", actual: "" };
 let selectedKey = "";
 let generation = 0;
+let deferredGeneration = -1;
+let stylesRequest: Promise<void> | null = null;
 let installedFace: FontFace | null = null;
 const listeners = new Set<() => void>();
 export const readFontState = () => state;
@@ -42,17 +44,50 @@ function clearAlias() {
   installedFace = null;
 }
 
-async function loadBotStyles() {
+function loadBotStyles(retry: boolean): Promise<void> {
   const href = document.querySelector<HTMLMetaElement>('meta[name="pallas-font-css"]')?.content;
-  if (!href) return;
-  document.getElementById("pallas-font-css")?.remove();
+  if (!href) return Promise.resolve();
+  if (stylesRequest) return stylesRequest;
+  const previous = document.getElementById("pallas-font-css") as HTMLLinkElement | null;
+  if (previous && !retry) return Promise.resolve();
   const link = document.createElement("link");
-  link.id = "pallas-font-css";
   link.rel = "stylesheet";
   link.href = href;
-  await new Promise<void>((resolve) => {
-    link.onload = link.onerror = () => resolve();
+  // Keep the current face alive during a retry after installation or failure.
+  if (!previous) link.id = "pallas-font-css";
+  stylesRequest = new Promise<void>((resolve) => {
+    link.onload = () => {
+      previous?.remove();
+      link.id = "pallas-font-css";
+      resolve();
+    };
+    link.onerror = () => {
+      link.remove();
+      resolve();
+    };
     document.head.append(link);
+  }).finally(() => { stylesRequest = null; });
+  return stylesRequest;
+}
+
+/** Allow a hot cache to resolve before first render, without blocking a cold connection.
+ * A slow initial probe is cached for the next refresh, not swapped into visible text. */
+export function waitForInitialFont(maxWaitMs = 600): Promise<void> {
+  if (state.status !== "checking") return Promise.resolve();
+  const request = generation;
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); listeners.delete(onState); resolve(); };
+    const onState = () => {
+      if (request !== generation || state.status !== "checking") done();
+    };
+    const timer = setTimeout(() => {
+      if (request === generation && state.status === "checking") {
+        deferredGeneration = request;
+        publish({ ...state, actual: "系统后备" }, SYSTEM_FONT_STACK);
+      }
+      done();
+    }, maxWaitMs);
+    listeners.add(onState);
   });
 }
 
@@ -61,27 +96,39 @@ export function applyFontPreference(mode: FontMode, family: string, force = fals
   const safeFamily = normalizeFontFamily(family) ?? "";
   mode = normalizeFontMode(mode);
   const key = mode + "\0" + safeFamily;
-  if (key === selectedKey && !force) return;
+  const sameSelection = key === selectedKey;
+  if (sameSelection && (!force || state.status === "web" || state.status === "checking")) return;
+  const retryStyles = force && sameSelection && state.status !== "deferred";
   selectedKey = key;
   const request = ++generation;
-  clearAlias();
+  if (!sameSelection) clearAlias();
   if (mode === "system") {
     publish({ mode, family: safeFamily, status: "system", actual: "系统默认" }, SYSTEM_FONT_STACK);
     return;
   }
   // Keep one stack from first paint: self-hosted MiSans first, native faces as fallback.
   const preferred = mode === "misans" ? MISANS_STACK : SYSTEM_FONT_STACK;
-  publish({ mode, family: safeFamily, status: "checking", actual: mode === "misans" ? "MiSans 优先" : "系统后备" }, preferred);
+  const preserveStack = sameSelection && force;
+  const checkingStack = preserveStack
+    ? document.documentElement.style.getPropertyValue("--font-sans") || preferred : preferred;
+  publish({ mode, family: safeFamily, status: "checking", actual: preserveStack ? state.actual : mode === "misans" ? "MiSans 优先" : "系统后备" }, checkingStack);
   const finish = (status: FontState["status"], actual: string, stack: string) => {
-    if (request === generation) publish({ mode, family: safeFamily, status, actual }, stack);
+    if (request !== generation) return;
+    if (deferredGeneration === request) {
+      publish({ mode, family: safeFamily, status: status === "web" || status === "local" ? "deferred" : status,
+        actual: "系统后备" }, SYSTEM_FONT_STACK);
+      return;
+    }
+    publish({ mode, family: safeFamily, status, actual }, stack);
   };
   void (async () => {
     if (mode === "misans") {
       try {
-        await loadBotStyles();
+        await loadBotStyles(retryStyles);
         if (request !== generation) return;
         const faces = await document.fonts?.load('500 14px "Pallas MiSans"', "界面字体 Aa");
         if (faces?.length) {
+          clearAlias();
           finish("web", "MiSans", preferred);
           return;
         }
@@ -94,6 +141,8 @@ export function applyFontPreference(mode: FontMode, family: string, force = fals
       try {
         const face = await new FontFace(LOCAL_ALIAS, source, { weight }).load();
         if (request !== generation) return;
+        // Do not remove the existing local face until its replacement is ready.
+        clearAlias();
         document.fonts.add(face);
         installedFace = face;
         finish("local", mode === "misans" ? "MiSans" : safeFamily,

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
-import { applyFontPreference, normalizeFontFamily, readFontState, SYSTEM_FONT_STACK } from "./fontPreferences";
+import { applyFontPreference, normalizeFontFamily, readFontState, SYSTEM_FONT_STACK, waitForInitialFont } from "./fontPreferences";
 
 const fontSet = { load: vi.fn(), add: vi.fn(), delete: vi.fn() };
 function setup(deployed: boolean, installed: boolean) {
@@ -121,4 +121,84 @@ it("checks the Bot stylesheet before probing the hosted face", async () => {
     meta.remove();
     document.getElementById("pallas-font-css")?.remove();
   }
+});
+
+
+it("reuses a ready stylesheet even on a forced recheck and switching back to MiSans", async () => {
+  setup(true, false);
+  const meta = document.createElement("meta");
+  meta.name = "pallas-font-css";
+  meta.content = "/pallas/fonts/misans/font.css";
+  document.head.append(meta);
+  try {
+    applyFontPreference("misans", "", true);
+    const link = document.getElementById("pallas-font-css")!;
+    link.dispatchEvent(new Event("load"));
+    await waitFor(() => expect(readFontState().status).toBe("web"));
+    const stack = document.documentElement.style.getPropertyValue("--font-sans");
+    applyFontPreference("misans", "", true);
+    expect(document.getElementById("pallas-font-css")).toBe(link);
+    expect(readFontState().status).toBe("web");
+    expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(stack);
+    applyFontPreference("system", "");
+    applyFontPreference("misans", "");
+    await waitFor(() => expect(readFontState().status).toBe("web"));
+    expect(document.getElementById("pallas-font-css")).toBe(link);
+  } finally {
+    meta.remove();
+    document.getElementById("pallas-font-css")?.remove();
+  }
+});
+
+it("keeps the existing stylesheet attached while refreshing after installation", async () => {
+  setup(false, false);
+  const meta = document.createElement("meta");
+  meta.name = "pallas-font-css";
+  meta.content = "/pallas/fonts/misans/font.css";
+  document.head.append(meta);
+  try {
+    applyFontPreference("misans", "", true);
+    const old = document.getElementById("pallas-font-css")!;
+    old.dispatchEvent(new Event("load"));
+    await waitFor(() => expect(readFontState().status).toBe("missing"));
+    fontSet.load.mockResolvedValue([{}]);
+    applyFontPreference("misans", "", true);
+    const replacement = Array.from(document.head.querySelectorAll('link[rel="stylesheet"]')).find(link => link !== old)!;
+    expect(old.isConnected).toBe(true);
+    replacement.dispatchEvent(new Event("load"));
+    await waitFor(() => expect(readFontState().status).toBe("web"));
+    expect(old.isConnected).toBe(false);
+    expect(document.getElementById("pallas-font-css")).toBe(replacement);
+  } finally {
+    meta.remove();
+    document.getElementById("pallas-font-css")?.remove();
+  }
+});
+
+it("waits for a cached face before the first render", async () => {
+  setup(true, false);
+  let resolve!: (faces: unknown[]) => void;
+  fontSet.load.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  applyFontPreference("misans", "", true);
+  const ready = waitForInitialFont();
+  await waitFor(() => expect(fontSet.load).toHaveBeenCalledTimes(1));
+  resolve([{}]);
+  await ready;
+  expect(readFontState().status).toBe("web");
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toContain('"Pallas MiSans"');
+});
+
+it("keeps a slow initial font from swapping visible text until explicitly applied", async () => {
+  setup(true, false);
+  let resolve!: (faces: unknown[]) => void;
+  fontSet.load.mockReturnValueOnce(new Promise(done => { resolve = done; }));
+  applyFontPreference("misans", "", true);
+  await waitForInitialFont(10);
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(SYSTEM_FONT_STACK);
+  resolve([{}]);
+  await waitFor(() => expect(readFontState().status).toBe("deferred"));
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toBe(SYSTEM_FONT_STACK);
+  applyFontPreference("misans", "", true);
+  await waitFor(() => expect(readFontState().status).toBe("web"));
+  expect(document.documentElement.style.getPropertyValue("--font-sans")).toContain('"Pallas MiSans"');
 });

@@ -23,6 +23,7 @@ import "./styles/console/motion.css";
 import App from "./App";
 import RouteRecoveryPage from "./components/RouteRecoveryPage";
 import { applyShellTheme, installSystemThemeWatcher } from "./theme/applyShellTheme";
+import { waitForInitialFont } from "./theme/fontPreferences";
 import { installFocusModality } from "./utils/installFocusModality";
 import { installOverflowHints } from "./utils/installOverflowHints";
 
@@ -46,10 +47,10 @@ const router = createBrowserRouter(
   { basename: import.meta.env.BASE_URL.replace(/\/$/, "") || "/pallas" },
 );
 
-createRoot(document.getElementById("root")!).render(
+void waitForInitialFont().then(() => createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>
   </StrictMode>,
-);
+));

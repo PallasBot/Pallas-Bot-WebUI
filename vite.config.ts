@@ -40,6 +40,10 @@ function optionalMiSans() {
   if (!font) return {
     name: "pallas-misans",
     transformIndexHtml: () => [{
+      tag: "link",
+      injectTo: "head-prepend" as const,
+      attrs: { rel: "preload", as: "style", href: BASE + "fonts/misans/font.css" },
+    }, {
       tag: "meta",
       injectTo: "head" as const,
       attrs: { name: "pallas-font-css", content: BASE + "fonts/misans/font.css" },

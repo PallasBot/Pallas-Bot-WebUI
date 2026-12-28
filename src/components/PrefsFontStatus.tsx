@@ -111,7 +111,7 @@ export default function PrefsFontStatus({ mode, family, enabled, upgradeRequired
   const checking = font.status === "checking";
   const status = {
     checking: "检测中", web: "WebUI 已加载", local: "本机已加载", system: "系统默认",
-    missing: "未检测到", unknown: "无法检测",
+    missing: "未检测到", unknown: "无法检测", deferred: "已就绪，刷新后应用",
   }[font.status];
   return (
     <fieldset className="prefs-appearance__field">
@@ -152,9 +152,9 @@ export default function PrefsFontStatus({ mode, family, enabled, upgradeRequired
           {upgradeRequired ? <p className="muted prefs-appearance__hint">升级 Bot 后支持同步字体偏好</p> : null}
         </div>
         <div className="prefs-font-actions">
-          {mode === "misans" && !editing && font.status !== "web" ? <MiSansInstall enabled={enabled} /> : null}
+          {mode === "misans" && !editing && font.status !== "web" && font.status !== "deferred" ? <MiSansInstall enabled={enabled} /> : null}
           {mode !== "system" ? <Button type="button" size="sm" variant="outline" disabled={checking}
-            onClick={() => applyFontPreference(mode, family, true)}>重新检测</Button> : null}
+            onClick={() => applyFontPreference(mode, family, true)}>{font.status === "deferred" ? "立即应用" : "重新检测"}</Button> : null}
         </div>
       </div>
     </fieldset>
