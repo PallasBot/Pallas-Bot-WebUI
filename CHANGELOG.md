@@ -4,7 +4,7 @@
 
 <!-- entries -->
 
-## [Unreleased]
+## [1.2.1] - 2026-12-28
 
 最低要求：Bot v4.8.0。使用开发版时，请确认已包含提交 [`32b93dde` · perf(webui): 按需分段下载 MiSans 可变字体](https://github.com/PallasBot/Pallas-Bot/commit/32b93ddeef24fb3a2c18277bce05f6293f87411b)。
 
@@ -21,6 +21,28 @@
 - 入站过滤的 Bot 词表优先展示真实昵称；群词表统一按群选择，不再限定 Bot。
 - 修复备份管理卡片间距叠加。
 - 复读诊断明确区分无有效纯文本与文本过短，提示非文本内容不记录（细分原因需 Bot v4.8.1）。
+
+### 提交明细
+
+### Added
+
+* feat(webui): 仪表盘直达当前 Bot 的管理员配置 ([2b133b40](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2b133b403d900e20c41c80dccfd9e622bc72d705))
+
+### Fixed
+
+* fix(webui): 明确复读正文与筛选诊断 ([c1a518e6](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c1a518e601cfdc513033428135c22864e6b06f5e))
+* fix(webui): 修正备份管理卡片间距 ([625919eb](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/625919eb911df3bc616b6d5e1ff20c99b81449b7))
+* fix(webui): 统一入站过滤账号与群选择器 ([2542944e](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/2542944efbc880e0a401737120d26bd71ad5124f))
+
+### Changed
+
+* test(webui): 隔离内置 MiSans 对字体下载布局测试的影响 ([cec9e855](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/cec9e8553ffbf41a29b83ae987e80df7d6fd3099))
+* style(webui): 仪表盘心跳改为绿点扫描描线 ([029d0197](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/029d0197b5a88611c814e7ea5dffead42490444e))
+* style(webui): 移除仪表盘管理员标签的箭头 ([171eb3bd](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/171eb3bd2b7dde3b4991d6a329065ecc7b2bfe4c))
+* style(webui): 优化仪表盘 Bot 心跳波形与动效 ([43c625ea](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/43c625ea576a181201634b34713c05ddb619026b))
+
+**完整变更**: [`v1.2.0...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.2.0...HEAD)
+
 
 ## [1.2.0] - 2026-12-27
 
@@ -230,7 +252,6 @@
 * test(media): 覆盖绘图归档切换与未保存配置保护 ([c1324ad3](https://github.com/PallasBot/Pallas-Bot-WebUI/commit/c1324ad35d25f38a6094bae3dac49ab57f96e822))
 
 **完整变更**: [`v1.1.2...HEAD`](https://github.com/PallasBot/Pallas-Bot-WebUI/compare/v1.1.2...HEAD)
-
 
 ## [1.1.2] - 2026-12-23
 
