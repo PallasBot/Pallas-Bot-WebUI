@@ -1,28 +1,13 @@
 name: Release
 
 on:
-  pull_request:
-    types: [closed]
-    branches: [main]
   push:
     tags: ["v*"]
   workflow_dispatch:
     inputs:
-      expected_tag:
-        description: '联合发版预期版本（如 v1.2.3），不匹配时停止；重建请直接选择已有 tag'
-        type: string
       bot_tag:
         description: '联合发版时校验的 Bot 标签'
         type: string
-      bump:
-        description: "Semver 递增（更新 package.json / package-lock 并打 v* tag）"
-        type: choice
-        required: true
-        default: patch
-        options:
-          - patch
-          - minor
-          - major
       prerelease:
         description: "GitHub Release 标记为预发布"
         type: boolean
@@ -33,17 +18,16 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
+  actions: read
   contents: write
 
 jobs:
   checks:
     permissions:
       contents: write
+      actions: read
     uses: ./.github/workflows/ci.yml
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.merged && github.event.pull_request.head.repo.full_name == github.repository) ||
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && !contains(github.ref_name, '-dev.'))
+    if: github.ref_type == 'tag' && !contains(github.ref_name, '-dev.')
 
   release:
     needs: checks
@@ -54,7 +38,6 @@ jobs:
         with:
           fetch-depth: 0
           fetch-tags: true
-          ref: ${{ github.sha }}
 
       - uses: actions/setup-node@v6
         with:
@@ -96,78 +79,11 @@ jobs:
             echo "version=${FIRST_TAG:+$FIRST_TAG 已包含此提交。}"
           } >> "$GITHUB_OUTPUT"
 
-      - name: Bump version and push tag（合并 PR / Actions 手动发版）
-        if: >-
-          (github.event_name == 'workflow_dispatch' && github.ref_type == 'branch') ||
-          github.event_name == 'pull_request'
-        env:
-          EXPECTED_TAG: ${{ inputs.expected_tag }}
-          # workflow_dispatch 用输入；PR 合并可读 bump:minor / bump:major 标签；否则 patch
-          BUMP: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.bump || (github.event_name == 'pull_request' && contains(join(github.event.pull_request.labels.*.name, ','), 'bump:major') && 'major') || (github.event_name == 'pull_request' && contains(join(github.event.pull_request.labels.*.name, ','), 'bump:minor') && 'minor') || 'patch' }}
-          INCLUDE_REFACTOR: "1"
-        run: |
-          set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          PREVIOUS=$(git tag -l 'v*' --sort=-version:refname | head -n1 || true)
-          npm version "${BUMP}" --no-git-tag-version
-          VERSION="v$(node -p "require('./package.json').version")"
-          i=0
-          while git rev-parse "refs/tags/${VERSION}" >/dev/null 2>&1; do
-            i=$((i + 1))
-            if [ "$i" -gt 256 ]; then
-              echo "::error::连续 patch 后仍无法得到未占用 tag（上限 256）。请删除冲突远端 tag，或先把 package.json 的 version 对齐当前发版线后再发版。最后尝试: ${VERSION}"
-              exit 1
-            fi
-            echo "::notice::Tag ${VERSION} 在已 fetch 的 refs/tags 中已存在，自动再执行一次 patch 以对齐全局发版线"
-            npm version patch --no-git-tag-version
-            VERSION="v$(node -p "require('./package.json').version")"
-          done
-          if [[ -n "$EXPECTED_TAG" && "$VERSION" != "$EXPECTED_TAG" ]]; then
-            echo "::error::Expected $EXPECTED_TAG but bump produced $VERSION"
-            exit 1
-          fi
-          NOTES="release-notes/${VERSION}.md"
-          if [ ! -f "$NOTES" ] || ! grep -q '[^[:space:]]' "$NOTES"; then
-            echo "::error::Missing or empty release notes: $NOTES"
-            exit 1
-          fi
-          chmod +x tools/generate_release_changelog.sh tools/prepend_changelog_section.sh
-          SECTION_FILE="$(mktemp)"
-          ./tools/generate_release_changelog.sh "${PREVIOUS}" "HEAD" "${{ github.repository }}" >"${SECTION_FILE}"
-          ./tools/prepend_changelog_section.sh "${VERSION}" "${SECTION_FILE}"
-          rm -f "${SECTION_FILE}"
-          git add package.json package-lock.json CHANGELOG.md
-          git commit -m "chore(release): ${VERSION}"
-          git tag -a "${VERSION}" -m "Release ${VERSION}"
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            git push origin "HEAD:${{ github.event.pull_request.base.ref }}"
-          else
-            git push origin "HEAD:${GITHUB_REF_NAME}"
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${GITHUB_REF_NAME}" = "dev" ]; then
-              git push origin "HEAD:main"
-            fi
-          fi
-          git push origin "${VERSION}"
-
-      - name: Resolve release tag
+      - name: Verify signed tag, main and dev CI
         id: ver
         env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF: ${{ github.ref }}
-          EXPECTED_TAG: ${{ inputs.expected_tag }}
-        run: |
-          set -euo pipefail
-          if [[ "$REF" == refs/tags/v* ]]; then
-            T="${REF#refs/tags/}"
-          elif [ "$EVENT_NAME" = "workflow_dispatch" ] || [ "$EVENT_NAME" = "pull_request" ]; then
-            T="v$(node -p "require('./package.json').version")"
-          else
-            echo "::error::无法解析发版 tag（event=${EVENT_NAME} ref=${REF}）"
-            exit 1
-          fi
-          [[ -z "$EXPECTED_TAG" || "$T" == "$EXPECTED_TAG" ]]
-          echo "tag=${T}" >> "$GITHUB_OUTPUT"
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/release_tag.py
 
       - name: Resolve HEAD SHA
         id: gitmeta
@@ -199,27 +115,17 @@ jobs:
         run: |
           set -euo pipefail
           chmod +x tools/generate_release_changelog.sh
-          PREVIOUS=""
-          if git rev-parse "${VERSION}^{commit}" >/dev/null 2>&1; then
-            PREVIOUS=$(git describe --tags --match 'v*' --abbrev=0 "${VERSION}^" 2>/dev/null || true)
-          fi
-          if [ -z "${PREVIOUS}" ]; then
-            PREVIOUS=$(git tag -l 'v*' --sort=-version:refname | grep -Fxv "${VERSION}" | head -n1 || true)
-          fi
+          PREVIOUS="${{ steps.ver.outputs.previous }}"
           GIT_LOG=$(./tools/generate_release_changelog.sh "${PREVIOUS}" "${VERSION}" "${REPOSITORY}")
-          NOTES="release-notes/${VERSION}.md"
-          if [ ! -f "$NOTES" ] || ! grep -q '[^[:space:]]' "$NOTES"; then
-            echo "::error::Missing or empty release notes: $NOTES"
-            exit 1
-          fi
-          ANNOUNCE=$(cat "$NOTES")
+          ANNOUNCE=$(cat "$RUNNER_TEMP/announcement.md")
+          delimiter="END_$(openssl rand -hex 16)"
           {
-            echo 'changelog<<EOF'
+            echo "changelog<<$delimiter"
             printf '%s\n' "${ANNOUNCE}"
-            echo EOF
-            echo 'commits<<EOF'
+            echo "$delimiter"
+            echo "commits<<$delimiter"
             printf '%s\n' "${GIT_LOG}"
-            echo EOF
+            echo "$delimiter"
           } >> "$GITHUB_OUTPUT"
 
       - name: Create GitHub Release
@@ -239,7 +145,7 @@ jobs:
 
             ${{ steps.changelog.outputs.changelog }}
 
-            完整变更与修复细节见[本版 CHANGELOG](https://github.com/${{ github.repository }}/blob/${{ steps.ver.outputs.tag }}/CHANGELOG.md)。
+            完整变更见下方提交明细。<!-- release:${{ github.ref_name }} -->
 
             ## 下载与安装
 

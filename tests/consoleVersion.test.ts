@@ -55,6 +55,14 @@ describe("downloadable development builds", () => {
     cmd === "rev-parse" ? commit : cmd === "status" ? status : "v0.6.49"
   );
 
+  it("rejects a stable tag absent from HEAD", async () => {
+    await expect(resolveConsoleVersionMetadata({
+      packageVersion: "0.0.0",
+      env: { CONSOLE_VERSION: "v2.0.0" },
+      runGit: runGit(),
+    })).rejects.toThrow("matching clean source commit");
+  });
+
   it("keeps the exact development tag even when HEAD also has a stable tag", async () => {
     await expect(resolveConsoleVersionMetadata({
       packageVersion: "0.6.49",

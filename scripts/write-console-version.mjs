@@ -45,8 +45,12 @@ export async function resolveConsoleVersionMetadata({
       build_time: env.BUILD_TIME?.trim() || new Date().toISOString(),
     };
   }
+  if (/^v\d+\.\d+\.\d+$/.test(explicitVersion) && (!tag || dirty || (configuredCommit && head !== configuredCommit))) {
+    throw new Error("Release WebUI builds require the matching clean source commit");
+  }
   const channel = dirty ? "modified" : !known ? "unknown" : tag ? "release" : "development";
-  const base = explicitVersion || tag || packageVersion || "0.0.0";
+  const latest = !explicitVersion && !tag && head ? await git(["describe", "--tags", "--abbrev=0", "--match", "v[0-9]*.[0-9]*.[0-9]*"]) : "";
+  const base = explicitVersion || tag || (/^v\d+\.\d+\.\d+$/.test(latest) && latest) || packageVersion || "0.0.0";
   const version = channel === "release" ? base : `${base}-dev${known ? `+${commit.slice(0, 7)}` : ""}`;
   return { version, commit, channel, build_time: env.BUILD_TIME?.trim() || new Date().toISOString() };
 }

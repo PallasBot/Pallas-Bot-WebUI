@@ -145,7 +145,7 @@ docs/            控件规范和界面截图
 
 贡献前阅读 [AGENTS.md](AGENTS.md) 和 [控件约定](docs/ui-conventions.md)。CI 校验测试、类型、API 契约和构建。
 
-正式版本由 GitHub Actions 发布，产出 `dist.zip`。同仓 PR 合入 `main` 或推送正式 `v*` tag 可触发发版，默认 patch 递增；PR 标签 `bump:minor`、`bump:major` 用于调整递增方式。请勿手动改版本号。历史 Vue 实现保留在 [archive/vue](https://github.com/PallasBot/Pallas-Bot-WebUI/tree/archive/vue)。
+正式版本由 GitHub Actions 发布，产出 `dist.zip`。在 Bot 仓使用 `python3 tools/release.py --webui vX.Y.Z /path/web.md` 预检；确认后加 `--publish <预检确认码>`，由签名标签提供版本号和公告。历史 Vue 实现保留在 [archive/vue](https://github.com/PallasBot/Pallas-Bot-WebUI/tree/archive/vue)。
 
 ## 相关项目
 

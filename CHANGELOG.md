@@ -1,6 +1,6 @@
 # Changelog
 
-更早版本见 [GitHub Releases](https://github.com/PallasBot/Pallas-Bot-WebUI/releases)。
+本文件保留历史记录，后续版本公告与提交明细见 [GitHub Releases](https://github.com/PallasBot/Pallas-Bot-WebUI/releases)。
 
 <!-- entries -->
 
@@ -2391,7 +2391,7 @@ Pallas 控制台正式进入 1.0。现在可以在多台设备上使用同一套
 ### 更新公告
 
 - 仍需 Bot ≥ 4.1.22；请勿只升控制台
-- 修正 0.8.15 变更说明重复段，并在 AGENTS 中写明须先写 `## [Unreleased]` 再发版
+- 修正 0.8.15 变更说明重复段，并在 AGENTS 中写明须先写 `## 迁移至签名标签前的待发布记录` 再发版
 
 ### Fixed
 

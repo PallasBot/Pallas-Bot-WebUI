@@ -26,10 +26,6 @@ function webuiVersionForDefine(raw: string): string {
   return s;
 }
 
-const webuiVersion = webuiVersionForDefine(
-  (process.env.CONSOLE_VERSION || "").trim() || pkg.version,
-);
-
 /** 与现有控件一致 */
 const BASE = "/pallas/";
 
@@ -88,7 +84,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
   return {
     base: BASE,
     define: {
-      __WEBUI_VERSION__: JSON.stringify(webuiVersion),
+      __WEBUI_VERSION__: JSON.stringify(webuiVersionForDefine(metadata.version)),
       __WEBUI_BUILD__: JSON.stringify({ ...metadata, serving: command === "serve" }),
     },
     plugins: [
