@@ -15461,3 +15461,113 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
     overflow-wrap: anywhere;
   }
 }
+
+/* Bot 账号配置：页签和操作固定，仅滚动当前分区。 */
+.bot-config-dialog {
+  --bot-config-dialog-gutter: 16px;
+}
+
+.bot-config-dialog .bot-config-dialog__head,
+.bot-config-dialog .bot-config-dialog__tab-frame,
+.bot-config-dialog .bot-config-dialog__foot {
+  padding: 12px var(--bot-config-dialog-gutter);
+}
+
+.bot-config-dialog .bot-config-dialog__bd {
+  padding: 14px var(--bot-config-dialog-gutter) 16px;
+  overscroll-behavior: contain;
+}
+
+.bot-config-dialog .bot-config-dialog__error {
+  padding: 8px var(--bot-config-dialog-gutter) 0;
+  max-height: 25dvh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.bot-config-dialog__panel[data-state="active"] {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bot-config-dialog .bot-config-edit__grid {
+  margin-bottom: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.bot-config-dialog .bot-config-edit__grid--switches {
+  gap: 6px 20px;
+}
+
+.bot-config-dialog .form-bool-switch-field {
+  padding: 6px 0;
+  border: 0;
+  background: none;
+}
+
+.bot-config-dialog .form-bool-switch-field__label-text {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.bot-config-dialog .form-bool-switch-field__row {
+  gap: 8px;
+  min-height: var(--console-compact-row-height);
+}
+
+.bot-config-dialog__switch-controls {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.bot-config-dialog__persona-mode {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.bot-config-dialog .bot-config-persona-axes {
+  margin-top: 10px;
+}
+
+.bot-config-dialog .plugin-check-grid--bot-modal {
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.bot-config-dialog .plugin-check-grid--bot-modal .plugin-check-grid__item {
+  min-height: var(--console-compact-row-height);
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.bot-config-dialog .plugin-check-grid--bot-modal .plugin-check-grid__item > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 560px) {
+  .bot-config-dialog {
+    --bot-config-dialog-gutter: 12px;
+  }
+
+  .bot-config-dialog .bot-config-edit__grid,
+  .bot-config-dialog .plugin-check-grid--bot-modal {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bot-config-dialog .form-bool-switch-field {
+    padding: 2px 0;
+  }
+}

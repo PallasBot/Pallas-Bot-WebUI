@@ -377,7 +377,7 @@ it("BotConfigModal save reloads the real instances query with the saved config",
     drunk: {},
     disabled_plugins: [],
     community_roster_show_qq: true,
-    persona: null,
+    persona: { seed: { prefs: ["warm"] }, seed_override: { prefs: ["chaotic"] } },
     account_profile_effective: {
       energy: 0,
       warmth: 0,
@@ -406,7 +406,7 @@ it("BotConfigModal save reloads the real instances query with the saved config",
   await user.keyboard("{Enter}");
   expect(card.getAttribute("aria-pressed")).toBe("false");
   const dialog = await screen.findByRole("dialog");
-  await user.click(within(dialog).getByRole("checkbox", { name: /安全模式/ }));
+  await user.click(within(dialog).getByRole("checkbox", { name: /复读发送失败后屏蔽/ }));
   await user.click(screen.getByRole("button", { name: "保存" }));
 
   await screen.findByText("开启");
@@ -415,6 +415,7 @@ it("BotConfigModal save reloads the real instances query with the saved config",
     "/bot-configs/123456",
     expect.objectContaining({ security: true }),
   );
+  expect(network.openapiPut.mock.calls.at(-1)?.[1]).not.toHaveProperty("persona");
   expect(queryClient.getQueryData(["instances"])).toEqual(instanceData);
 });
 

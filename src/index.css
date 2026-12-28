@@ -593,6 +593,10 @@ html[data-theme="dark"] .ui-surface-dialog-overlay {
     padding: 0;
   }
 
+  .ui-surface-dialog[role="dialog"].bot-config-dialog {
+    height: min(680px, calc(var(--visual-viewport-height, 100dvh) - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom))));
+  }
+
   .ui-surface-dialog[role="dialog"].plugin-config-dialog .ui-surface-dialog__close,
   .ui-surface-dialog[role="dialog"].bot-config-dialog .ui-surface-dialog__close {
     position: absolute;

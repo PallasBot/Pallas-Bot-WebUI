@@ -14,7 +14,7 @@ const health = { ok: true, nonebot2: "2.5.0", pallas_bot: "v4.7.1-2-ge1144a9", c
 const bots = [{ connection_key: "mock:bot", self_id: "10001", adapter: "OneBot V11", nickname: "模拟测试账号", online: true }];
 const instances = {
   nonebot_bots: bots,
-  db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [], auto_accept_friend: false, auto_accept_group: false, security: true, taken_name: {}, drunk: {}, community_roster_show_qq: true }],
+  db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [], auto_accept_friend: false, auto_accept_group: false, security: true, taken_name: {}, drunk: {}, community_roster_show_qq: true, account_profile_effective: { energy: -0.14, warmth: 0.16, mischief: 0.16, restraint: 0.15, source: "derived" } }],
   pallas_protocol: null,
   protocol_extension: { installed: false, package: "pallas-protocol", uv_extra: null, install_cli: null, activation_policy: null, repository_url: null },
   bot_profiles: { 10001: { nickname: "模拟测试账号" } },
@@ -582,6 +582,9 @@ try {
       // Provider tools and task routing share the compact mobile layout without an empty third tab.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: 900 });
+        // The legacy Ollama redirect deliberately preserves selected provider in history state.
+        // Enter from a different route so this assertion observes a genuinely fresh provider page.
+        await page.goto(origin + "/pallas", { waitUntil: "domcontentloaded" });
         await page.goto(origin + "/pallas/ai/config/provider", { waitUntil: "domcontentloaded" });
         const currency = page.getByRole("combobox", { name: "默认计费币种" });
         await currency.waitFor();
@@ -949,6 +952,52 @@ try {
       assert.ok(await adminSection.evaluate(el => el === document.activeElement));
       await page.keyboard.press("Escape");
       await adminSection.waitFor({ state: "hidden" });
+      // Bot configuration uses a single pane scroller with pinned tabs and actions.
+      for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(origin + "/pallas/instances?admins=10001", { waitUntil: "domcontentloaded" });
+        const dialog = page.getByRole("dialog");
+        await dialog.waitFor();
+        await dialog.getByRole("group", { name: "管理员 QQ" }).waitFor();
+        assert.ok(await dialog.getByRole("group", { name: "管理员 QQ" }).evaluate(el => el === document.activeElement));
+        const measure = async () => dialog.evaluate(el => {
+          const d = el.getBoundingClientRect();
+          const tabs = el.querySelector('[role="tablist"]').getBoundingClientRect();
+          const head = el.querySelector(".bot-config-dialog__head").getBoundingClientRect();
+          const foot = el.querySelector(".bot-config-dialog__foot").getBoundingClientRect();
+          const body = el.querySelector(".bot-config-dialog__bd");
+          return { left: d.left, right: d.right, top: d.top, bottom: d.bottom, head: head.top, tabs: tabs.top,
+            foot: foot.top, bodyHeight: body.clientHeight, bodyScroll: body.scrollHeight,
+            overflow: body.scrollWidth - body.clientWidth };
+        });
+        const basic = await measure();
+        assert.ok(basic.left >= -1 && basic.right <= width + 1 && basic.top >= -1 && basic.bottom <= height + 1 && basic.overflow <= 1,
+          "Bot settings modal fits viewport: " + JSON.stringify(basic));
+        if (process.env.UI_TEST_BOT_CONFIG_SHOTS && (width === 390 || width === 1440)) await page.screenshot({ path: `/tmp/bot-config-${theme}-${width}-basic.png` });
+        await dialog.getByRole("tab", { name: "账号人格" }).click();
+        await dialog.getByRole("slider", { name: "活力" }).waitFor();
+        assert.equal(await dialog.locator('input[type="range"]:disabled').count(), 4);
+        const before = await measure();
+        assert.ok(Math.abs(basic.head - before.head) <= 1 && Math.abs(basic.tabs - before.tabs) <= 1 && Math.abs(basic.foot - before.foot) <= 1, "Tab changes must not jump the dialog");
+        assert.ok(before.bodyScroll > before.bodyHeight && before.bodyHeight > 50 && before.overflow <= 1,
+          "Only the form content scrolls: " + JSON.stringify(before));
+        await dialog.locator(".bot-config-dialog__bd").evaluate(el => { el.scrollTop = el.scrollHeight; });
+        const after = await measure();
+        for (const key of ["head", "tabs", "foot"]) assert.ok(Math.abs(before[key] - after[key]) <= 1, key + " must stay pinned");
+        await dialog.locator(".bot-config-dialog__bd").evaluate(el => { el.scrollTop = 0; });
+        await dialog.getByRole("button", { name: "手动调整" }).click();
+        assert.equal(await dialog.locator('input[type="range"]:disabled').count(), 2);
+        await dialog.getByRole("button", { name: "恢复自动" }).click();
+        assert.equal(await dialog.locator('input[type="range"]:disabled').count(), 4);
+        if (process.env.UI_TEST_BOT_CONFIG_SHOTS && (width === 390 || width === 1440)) await page.screenshot({ path: `/tmp/bot-config-${theme}-${width}-persona.png` });
+        await dialog.getByRole("tab", { name: "插件" }).click();
+        await dialog.getByText("禁用插件", { exact: true }).waitFor();
+        if (process.env.UI_TEST_BOT_CONFIG_SHOTS && width === 390) await page.screenshot({ path: `/tmp/bot-config-${theme}-${width}-plugins.png` });
+        await page.keyboard.press("Escape");
+        await dialog.waitFor({ state: "hidden" });
+        console.log(`Bot configuration ${theme} ${width}x${height}: pinned, automatic, manual, reset, tabs`);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.evaluate(saved => localStorage.setItem("pallas_console_prefs_v1", saved), savedHomePrefs);
       await page.goto(origin + "/pallas/charts", { waitUntil: "domcontentloaded" });
       await page.getByRole("heading", { name: "数据看板" }).waitFor();

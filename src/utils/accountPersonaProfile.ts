@@ -4,8 +4,6 @@ import {
   type PersonaDispositionDraft,
 } from "@/utils/personaDisposition";
 
-export type PersonaSeedPref = "chaotic" | "restrained" | "warm";
-
 export const ACCOUNT_PERSONA_AXES: AccountPersonaAxis[] = ["energy", "warmth", "mischief", "restraint"];
 
 export const EMPTY_ACCOUNT_PERSONA_PROFILE: AccountPersonaProfile = {
@@ -16,11 +14,17 @@ export const EMPTY_ACCOUNT_PERSONA_PROFILE: AccountPersonaProfile = {
   source: "manual",
 };
 
-export const PERSONA_SEED_PREF_OPTIONS: { id: PersonaSeedPref; label: string }[] = [
-  { id: "chaotic", label: "偏跳" },
-  { id: "restrained", label: "偏克制" },
-  { id: "warm", label: "偏暖" },
-];
+/** 从自动气质转入手动时，仅保留最明显的两个倾向，按轴顺序处理同权重。 */
+export function manualAccountPersonaProfile(profile: AccountPersonaProfile | null): AccountPersonaProfile {
+  if (!profile) return { ...EMPTY_ACCOUNT_PERSONA_PROFILE };
+  const axes = [...ACCOUNT_PERSONA_AXES].sort((a, b) => Math.abs(profile[b]) - Math.abs(profile[a]));
+  const next = { ...EMPTY_ACCOUNT_PERSONA_PROFILE };
+  for (const axis of axes.slice(0, 2)) {
+    const rounded = Math.round(Math.max(-1, Math.min(1, profile[axis])) * 10) / 10;
+    next[axis] = rounded || 0;
+  }
+  return next;
+}
 
 export function updateAccountPersonaAxis(
   profile: AccountPersonaProfile,
@@ -35,50 +39,21 @@ export function updateAccountPersonaAxis(
   return { ...profile, [axis]: value, source: "manual" };
 }
 
-export type BotPersonaDraftSeed = {
-  prefs: PersonaSeedPref[];
-  manual: boolean;
-};
-
-export function readBotPersonaSeedPrefs(
-  persona: Record<string, unknown> | null | undefined,
-): BotPersonaDraftSeed {
-  const readPrefs = (raw: unknown): PersonaSeedPref[] => {
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return [];
-    const prefs = (raw as { prefs?: unknown }).prefs;
-    if (!Array.isArray(prefs)) return [];
-    return prefs
-      .map((item) => String(item ?? "").trim().toLowerCase())
-      .filter((item): item is PersonaSeedPref =>
-        PERSONA_SEED_PREF_OPTIONS.some((opt) => opt.id === item),
-      )
-      .slice(0, 2);
-  };
-
-  const override = persona?.seed_override;
-  const overridePrefs = readPrefs(override);
-  if (overridePrefs.length) return { prefs: overridePrefs, manual: true };
-
-  const seed = persona?.seed;
-  const seedPrefs = readPrefs(seed);
-  if (seedPrefs.length) return { prefs: seedPrefs, manual: false };
-
-  return { prefs: [], manual: false };
-}
-
+/** 只写实际调整的字段。旧 seed / seed_override 由 Bot 兼容读取，不在 WebUI 重写。 */
 export function accountPersonaPayload(
-  profile: AccountPersonaProfile,
+  profile: AccountPersonaProfile | null,
   manual: boolean,
-  seed: BotPersonaDraftSeed,
+  profileEdited: boolean,
   disposition: PersonaDispositionDraft,
+  originalDisposition: PersonaDispositionDraft,
 ): {
-  account_profile: AccountPersonaProfile | null;
-  seed_override: { prefs: string[] } | null;
-  disposition: Record<string, unknown>;
+  account_profile?: AccountPersonaProfile | null;
+  disposition?: Record<string, unknown>;
 } {
+  const next = serializePersonaDisposition(disposition);
+  const previous = serializePersonaDisposition(originalDisposition);
   return {
-    account_profile: manual ? profile : null,
-    seed_override: seed.manual ? { prefs: seed.prefs } : null,
-    disposition: serializePersonaDisposition(disposition),
+    ...(profileEdited ? { account_profile: manual ? profile : null } : {}),
+    ...(JSON.stringify(next) !== JSON.stringify(previous) ? { disposition: next } : {}),
   };
 }

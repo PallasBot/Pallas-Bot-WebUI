@@ -1,28 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   accountPersonaPayload,
-  readBotPersonaSeedPrefs,
+  manualAccountPersonaProfile,
   updateAccountPersonaAxis,
-  type BotPersonaDraftSeed,
 } from "@/utils/accountPersonaProfile";
 import type { PersonaDispositionDraft } from "@/utils/personaDisposition";
 
-const empty = {
-  energy: 0,
-  warmth: 0,
-  mischief: 0,
-  restraint: 0,
-  source: "manual" as const,
-};
-
-const emptySeed: BotPersonaDraftSeed = { prefs: [], manual: false };
-const emptyDisposition: PersonaDispositionDraft = {
-  approach: "",
-  initiative: "",
-  conflict: "",
-  do: "",
-  dont: "",
-};
+const empty = { energy: 0, warmth: 0, mischief: 0, restraint: 0, source: "manual" as const };
+const emptyDisposition: PersonaDispositionDraft = { approach: "", initiative: "", conflict: "", do: "", dont: "" };
 
 describe("accountPersonaProfile", () => {
   it("最多保留两个非零倾向", () => {
@@ -31,57 +16,27 @@ describe("accountPersonaProfile", () => {
       "warmth",
       -0.4,
     );
-
     expect(updateAccountPersonaAxis(two, "mischief", 0.8)).toEqual(two);
     expect(updateAccountPersonaAxis(two, "energy", 0)).toEqual({ ...two, energy: 0 });
   });
 
-  it("恢复自动时发送 account_profile null", () => {
-    expect(accountPersonaPayload(empty, false, emptySeed, emptyDisposition)).toEqual({
-      account_profile: null,
-      seed_override: null,
-      disposition: {
-        version: 1,
-        approach: "",
-        initiative: "",
-        conflict: "",
-        do: [],
-        dont: [],
-      },
-    });
-    expect(
-      accountPersonaPayload(
-        { ...empty, warmth: 0.7 },
-        true,
-        { prefs: ["warm"], manual: true },
-        { ...emptyDisposition, approach: "先接住再判断" },
-      ),
-    ).toEqual({
-      account_profile: { ...empty, warmth: 0.7 },
-      seed_override: { prefs: ["warm"] },
-      disposition: {
-        version: 1,
-        approach: "先接住再判断",
-        initiative: "",
-        conflict: "",
-        do: [],
-        dont: [],
-      },
-    });
+  it("从四轴自动气质进入手动，按强度与轴顺序截取两个可编辑轴", () => {
+    const automatic = { energy: -0.14, warmth: 0.16, mischief: 0.16, restraint: 0.15, source: "derived" as const };
+    expect(manualAccountPersonaProfile(automatic)).toEqual({ ...empty, warmth: 0.2, mischief: 0.2 });
+    expect(automatic.energy).toBe(-0.14);
+    expect(manualAccountPersonaProfile(null)).toEqual(empty);
   });
 
-  it("读取 seed 时优先取手改覆盖，其次自动派生", () => {
-    expect(
-      readBotPersonaSeedPrefs({ seed_override: { prefs: ["chaotic"] }, seed: { prefs: ["warm"] } }),
-    ).toEqual({ prefs: ["chaotic"], manual: true });
-    expect(readBotPersonaSeedPrefs({ seed: { prefs: ["restrained"] } })).toEqual({
-      prefs: ["restrained"],
-      manual: false,
+  it("普通保存不覆写旧种子或未修改的人格，显式恢复自动仅清除手动四轴", () => {
+    expect(accountPersonaPayload(empty, false, false, emptyDisposition, emptyDisposition)).toEqual({});
+    expect(accountPersonaPayload(null, false, true, emptyDisposition, emptyDisposition)).toEqual({
+      account_profile: null,
     });
-    expect(readBotPersonaSeedPrefs({ seed_override: { prefs: ["unknown", "warm"] } })).toEqual({
-      prefs: ["warm"],
-      manual: true,
+    expect(accountPersonaPayload(empty, true, true, emptyDisposition, emptyDisposition)).toEqual({
+      account_profile: empty,
     });
-    expect(readBotPersonaSeedPrefs(null)).toEqual({ prefs: [], manual: false });
+    expect(accountPersonaPayload(empty, true, false, { ...emptyDisposition, approach: "先接住再判断" }, emptyDisposition)).toEqual({
+      disposition: { version: 1, approach: "先接住再判断", initiative: "", conflict: "", do: [], dont: [] },
+    });
   });
 });

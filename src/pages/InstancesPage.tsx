@@ -586,7 +586,7 @@ export default function InstancesPage() {
                         </div>
                         <div className="data-summary-card__body">
                           <div className="data-summary-card__row">
-                            <span className="data-summary-card__label">安全模式</span>
+                            <span className="data-summary-card__label">复读失败屏蔽</span>
                             <span className="data-summary-card__val">
                               {c.security ? "开启" : "关闭"}
                             </span>

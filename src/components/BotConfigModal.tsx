@@ -1,8 +1,11 @@
-import { useEffect, useId, useMemo, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { axiosErrorDetail } from "@/api/http";
 import { putBotConfig } from "@/api/fullConsole";
 import ConfigFieldHelp from "@/components/config/ConfigFieldHelp";
-import FormSectionDivider from "@/components/config/FormSectionDivider";
+import ConfigSectionHeading from "@/components/config/ConfigSectionHeading";
+import SegTabs from "@/components/SegTabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import IdChipsInput from "@/components/config/IdChipsInput";
 import SettingsFormField from "@/components/config/SettingsFormField";
 import { Button } from "@/components/ui/button";
@@ -24,12 +27,8 @@ import { cn } from "@/lib/utils";
 import {
   ACCOUNT_PERSONA_AXES,
   accountPersonaPayload,
-  EMPTY_ACCOUNT_PERSONA_PROFILE,
-  PERSONA_SEED_PREF_OPTIONS,
-  readBotPersonaSeedPrefs,
+  manualAccountPersonaProfile,
   updateAccountPersonaAxis,
-  type BotPersonaDraftSeed,
-  type PersonaSeedPref,
 } from "@/utils/accountPersonaProfile";
 import QQAccountAvatar from "@/components/QQAccountAvatar";
 import { pluginPickListFromRows } from "@/utils/pluginDisplay";
@@ -37,6 +36,12 @@ import {
   readPersonaDisposition,
   type PersonaDispositionDraft,
 } from "@/utils/personaDisposition";
+
+const BOT_CONFIG_TABS = [
+  { value: "basic", label: "基础与权限" },
+  { value: "persona", label: "账号人格" },
+  { value: "plugins", label: "插件" },
+] as const;
 
 const ACCOUNT_PERSONA_AXIS_META: Array<{
   axis: AccountPersonaAxis;
@@ -57,12 +62,14 @@ type Draft = {
   community_roster_show_qq: boolean;
   disabled_plugins: string[];
   admins: number[];
-  accountProfile: AccountPersonaProfile;
+  accountProfile: AccountPersonaProfile | null;
   accountProfileManual: boolean;
-  /** 恢复自动时的兜底派生值（保存不写入，仅界面回显）。 */
-  effectiveAccountProfile: AccountPersonaProfile;
-  seed: BotPersonaDraftSeed;
+  accountProfileEdited: boolean;
+  initialAccountProfileManual: boolean;
+  /** 后端已返回的自动/兼容派生值；原先手动时需保存后回读。 */
+  automaticAccountProfile: AccountPersonaProfile | null;
   disposition: PersonaDispositionDraft;
+  originalDisposition: PersonaDispositionDraft;
 };
 
 type Props = {
@@ -84,20 +91,20 @@ function defaultDraft(): Draft {
     community_roster_show_qq: true,
     disabled_plugins: [],
     admins: [],
-    accountProfile: { ...EMPTY_ACCOUNT_PERSONA_PROFILE },
+    accountProfile: null,
     accountProfileManual: false,
-    effectiveAccountProfile: { ...EMPTY_ACCOUNT_PERSONA_PROFILE },
-    seed: { prefs: [], manual: false },
+    accountProfileEdited: false,
+    initialAccountProfileManual: false,
+    automaticAccountProfile: null,
     disposition: readPersonaDisposition(null),
+    originalDisposition: readPersonaDisposition(null),
   };
 }
 
 function draftFromConfig(c: BotConfigPublic): Draft {
   const manualProfile = readManualAccountPersonaProfile(c.persona ?? null);
-  const effectiveProfile = manualProfile ?? (c.account_profile_effective ?? null);
-  const accountProfile: AccountPersonaProfile = effectiveProfile
-    ? { ...effectiveProfile, source: "manual" }
-    : { ...EMPTY_ACCOUNT_PERSONA_PROFILE };
+  const automaticProfile = c.account_profile_effective?.source !== "manual" ? c.account_profile_effective ?? null : null;
+  const accountProfile = manualProfile ?? automaticProfile;
   return {
     security: c.security,
     auto_accept_friend: c.auto_accept_friend,
@@ -107,9 +114,11 @@ function draftFromConfig(c: BotConfigPublic): Draft {
     admins: [...(c.admins ?? [])],
     accountProfile,
     accountProfileManual: manualProfile != null,
-    effectiveAccountProfile: c.account_profile_effective ?? { ...EMPTY_ACCOUNT_PERSONA_PROFILE },
-    seed: readBotPersonaSeedPrefs(c.persona ?? null),
+    accountProfileEdited: false,
+    initialAccountProfileManual: manualProfile != null,
+    automaticAccountProfile: automaticProfile,
     disposition: readPersonaDisposition(c.persona ?? null),
+    originalDisposition: readPersonaDisposition(c.persona ?? null),
   };
 }
 
@@ -130,17 +139,14 @@ function BoolSwitchField({
       <div className="form-bool-switch-field__row">
         <span className="form-bool-switch-field__label" id={labelId}>
           <span className="form-bool-switch-field__label-text">{label}</span>
-          {hint ? <ConfigFieldHelp title={label} description={hint} /> : null}
         </span>
-        <div className="prefs-switch-row__control">
+        <div className="bot-config-dialog__switch-controls">
+          {hint ? <ConfigFieldHelp title={label} description={hint} /> : null}
           <Switch
             checked={checked}
             onCheckedChange={onChange}
             aria-labelledby={labelId}
           />
-          <span className="prefs-switch-row__state" aria-hidden="true">
-            {checked ? "开" : "关"}
-          </span>
         </div>
       </div>
     </div>
@@ -166,6 +172,8 @@ export default function BotConfigModal({
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saveBusy, setSaveBusy] = useState(false);
   const [saveErr, setSaveErr] = useState("");
+  const [tab, setTab] = useState("basic");
+  const scrollRef = useRef<HTMLDivElement>(null);
 
   const pluginPickList = useMemo(() => pluginPickListFromRows(plugins), [plugins]);
   const displayName = botNickname?.trim() || "BOT";
@@ -174,6 +182,7 @@ export default function BotConfigModal({
   useEffect(() => {
     if (!open) {
       setDraft(null);
+      setTab("basic");
       setSaveErr("");
       return;
     }
@@ -182,6 +191,11 @@ export default function BotConfigModal({
     else setDraft(defaultDraft());
     setSaveErr("");
   }, [open, isInit, initialConfig, account]);
+
+  function changeTab(next: string) {
+    setTab(next);
+    if (scrollRef.current) scrollRef.current.scrollTop = 0;
+  }
 
   function setDraftBool(
     field: "security" | "auto_accept_friend" | "auto_accept_group" | "community_roster_show_qq",
@@ -200,40 +214,33 @@ export default function BotConfigModal({
     });
   }
 
+  function beginManualProfile() {
+    setDraft((prev) => prev ? {
+      ...prev,
+      accountProfile: manualAccountPersonaProfile(prev.accountProfile),
+      accountProfileManual: true,
+      accountProfileEdited: true,
+    } : prev);
+  }
+
   function setAccountPersonaAxis(axis: AccountPersonaAxis, value: number) {
     setDraft((prev) => {
-      if (!prev) return prev;
-      const accountProfile = updateAccountPersonaAxis(prev.accountProfile, axis, value);
-      const accountProfileManual = ACCOUNT_PERSONA_AXES.some((key) => accountProfile[key] !== 0);
-      return { ...prev, accountProfile, accountProfileManual };
+      if (!prev?.accountProfileManual || !prev.accountProfile) return prev;
+      return {
+        ...prev,
+        accountProfile: updateAccountPersonaAxis(prev.accountProfile, axis, value),
+        accountProfileEdited: true,
+      };
     });
   }
 
   function clearAccountProfile() {
     setDraft((prev) => prev ? {
       ...prev,
-      accountProfile: { ...prev.effectiveAccountProfile, source: "manual" },
+      accountProfile: prev.automaticAccountProfile,
       accountProfileManual: false,
+      accountProfileEdited: prev.initialAccountProfileManual,
     } : prev);
-  }
-
-  function toggleSeedPref(pref: PersonaSeedPref, checked: boolean) {
-    setDraft((prev) => {
-      if (!prev) return prev;
-      const set = new Set(prev.seed.prefs);
-      if (checked) {
-        if (set.size >= 2 && !set.has(pref)) return prev;
-        set.add(pref);
-      } else {
-        set.delete(pref);
-      }
-      const prefs = PERSONA_SEED_PREF_OPTIONS.map((opt) => opt.id).filter((id) => set.has(id));
-      return { ...prev, seed: { prefs, manual: prefs.length > 0 } };
-    });
-  }
-
-  function clearSeedOverride() {
-    setDraft((prev) => (prev ? { ...prev, seed: { prefs: [], manual: false } } : prev));
   }
 
   function setDisposition(field: keyof PersonaDispositionDraft, value: string) {
@@ -243,15 +250,17 @@ export default function BotConfigModal({
   async function saveBotConfig() {
     if (account == null || !draft || saveBusy) return;
     if (isInit && !draft.admins.length) {
+      changeTab("basic");
       setSaveErr("请至少添加一名号主 QQ");
       return;
     }
     setSaveBusy(true);
     setSaveErr("");
     try {
-      const { accountProfile, accountProfileManual, seed, disposition, ...rest } = draft;
+      const { accountProfile, accountProfileManual, accountProfileEdited, initialAccountProfileManual, automaticAccountProfile, disposition, originalDisposition, ...rest } = draft;
       const body: Parameters<typeof putBotConfig>[1] = { ...rest };
-      body.persona = accountPersonaPayload(accountProfile, accountProfileManual, seed, disposition);
+      const persona = accountPersonaPayload(accountProfile, accountProfileManual, accountProfileEdited, disposition, originalDisposition);
+      if (Object.keys(persona).length) body.persona = persona;
       await putBotConfig(account, body);
       onSaved();
       onClose();
@@ -275,7 +284,7 @@ export default function BotConfigModal({
       }}
     >
       <DialogContent
-        className="plugin-config-dialog bot-config-dialog flex max-h-[min(800px,calc(100dvh-32px))] w-[min(720px,calc(100vw-32px))] max-w-[min(720px,calc(100vw-32px))] gap-0 overflow-hidden bg-card p-0"
+        className="bot-config-dialog flex h-[min(680px,calc(100dvh-32px))] max-h-[calc(100dvh-32px)] gap-0 overflow-hidden bg-card p-0"
         onEscapeKeyDown={(e) => {
           if (saveBusy) e.preventDefault();
         }}
@@ -283,7 +292,7 @@ export default function BotConfigModal({
           if (saveBusy) e.preventDefault();
         }}
       >
-        <DialogHeader className="plugin-config-dialog__head border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left sm:text-left">
+        <DialogHeader className="bot-config-dialog__head shrink-0 border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] text-left">
           <div className="protocol-account-config-dialog__identity-main pr-6">
             {qq ? (
               <QQAccountAvatar
@@ -295,7 +304,7 @@ export default function BotConfigModal({
               />
             ) : null}
             <div className="plugin-config-dialog__head-text min-w-0 flex-1 space-y-1 text-left">
-              <DialogTitle id="bot-config-modal-title" className="text-left">
+              <DialogTitle className="text-left">
                 {displayName}
               </DialogTitle>
               <p className="protocol-account-config-dialog__sub muted">
@@ -311,10 +320,22 @@ export default function BotConfigModal({
           </div>
         </DialogHeader>
 
-        <div className="plugin-config-dialog__bd bot-config-dialog__bd min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-3">
-          {draft ? (
-            <div className="bot-config-edit--modal bot-config-edit--modal-sections">
-              {saveErr ? <p className="alert alert--err mb-0">{saveErr}</p> : null}
+        <SegTabs
+          value={tab}
+          onValueChange={changeTab}
+          options={BOT_CONFIG_TABS}
+          ariaLabel="Bot 配置分区"
+          fullOnNarrow
+          tone="accent"
+          size="toolbar"
+          disabled={saveBusy}
+          className="min-h-0 min-w-0 flex flex-1 flex-col gap-0"
+          listFrameClassName="bot-config-dialog__tab-frame shrink-0 border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)]"
+        >
+          {saveErr ? <div className="bot-config-dialog__error shrink-0"><p role="alert" className="alert alert--err mb-0">{saveErr}</p></div> : null}
+          <div ref={scrollRef} className="bot-config-dialog__bd min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+            {draft ? <>
+            <TabsContent value="basic" className="bot-config-dialog__panel mt-0">
               {isInit ? (
                 <p className="bot-config-dialog__init-note muted">
                   首次写入数据库配置，至少添加一名号主 QQ
@@ -322,11 +343,11 @@ export default function BotConfigModal({
               ) : null}
 
               <div className="bot-config-dialog__block">
-                <FormSectionDivider title="行为与安全" />
+                <ConfigSectionHeading title="行为与安全" />
                 <div className="bot-config-edit__grid bot-config-edit__grid--pair bot-config-edit__grid--switches">
                   <BoolSwitchField
-                    label="安全模式"
-                    hint="发送失败时直接 ban 掉这句话"
+                    label="复读发送失败后屏蔽"
+                    hint="普通复读消息发送动作失败时，将相关候选词与回复词加入屏蔽库；风控限发、媒体下载失败等情况另行处理"
                     checked={draft.security}
                     onChange={(v) => setDraftBool("security", v)}
                   />
@@ -338,13 +359,13 @@ export default function BotConfigModal({
                   />
                   <BoolSwitchField
                     label="自动同意入群"
-                    hint="自动通过入群邀请或加群申请"
+                    hint="自动通过入群邀请；本 Bot 管理员发出的邀请不受此开关限制"
                     checked={draft.auto_accept_group}
                     onChange={(v) => setDraftBool("auto_accept_group", v)}
                   />
                   <BoolSwitchField
                     label="社区名册公开"
-                    hint="关闭后不上报社区名册"
+                    hint="社区全局名册公开时，允许公开该账号；关闭后该账号不进入公开名册"
                     checked={draft.community_roster_show_qq}
                     onChange={(v) => setDraftBool("community_roster_show_qq", v)}
                   />
@@ -358,7 +379,7 @@ export default function BotConfigModal({
                 tabIndex={-1}
                 ref={focusAdmins ? focusAdminSection : undefined}
               >
-                <FormSectionDivider title="权限" />
+                <ConfigSectionHeading title="权限" />
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField
                     label="管理员 QQ"
@@ -374,33 +395,48 @@ export default function BotConfigModal({
                 </div>
               </div>
 
+            </TabsContent>
+            <TabsContent value="persona" className="bot-config-dialog__panel mt-0">
               <div className="bot-config-dialog__block">
-                <FormSectionDivider title="牛牛稳定气质" />
+                <ConfigSectionHeading title="牛牛稳定气质" />
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField
                     label="四轴气质"
-                    hint="范围 -1 到 1，最多 2 个非零轴；恢复自动后按账号派生"
+                    hint="影响复读候选权重，并作为 AI 未配置处事风格时的默认倾向；手动最多设置两个非零轴，恢复自动后按账号派生"
                   >
+                    <div className="bot-config-dialog__persona-mode">
+                      <Badge variant="outline">{draft.accountProfileManual ? "手动" : draft.accountProfile?.source === "legacy_migrated" ? "兼容派生" : "自动派生"}</Badge>
+                      {draft.accountProfileManual ? (
+                        <Button type="button" variant="outline" size="sm" icon={Undo2} iconMotion="undo" onClick={clearAccountProfile}>
+                          恢复自动
+                        </Button>
+                      ) : (
+                        <Button type="button" variant="outline" size="sm" onClick={beginManualProfile}>手动调整</Button>
+                      )}
+                    </div>
+                    {draft.accountProfile ? <>
+                    {!draft.accountProfileManual ? <p className="text-xs text-muted-foreground">手动调整将保留最明显的两项倾向</p> : <p className="text-xs text-muted-foreground">最多两个非零轴，归零后可调整其他轴</p>}
                     <div className="bot-config-persona-axes" role="group" aria-label="账号稳定气质四轴">
                       {ACCOUNT_PERSONA_AXIS_META.map((meta) => {
                         const inputId = `account-profile-${account}-${meta.axis}`;
+                        const profile = draft.accountProfile!;
                         const activeCount = ACCOUNT_PERSONA_AXES.filter(
-                          (axis) => draft.accountProfile[axis] !== 0,
+                          (axis) => profile[axis] !== 0,
                         ).length;
-                        const locked = draft.accountProfile[meta.axis] === 0 && activeCount >= 2;
+                        const locked = !draft.accountProfileManual || (profile[meta.axis] === 0 && activeCount >= 2);
                         return (
                           <div key={meta.axis} className="bot-config-persona-axis">
                             <div className="bot-config-persona-axis__head">
                               <label htmlFor={inputId}>{meta.label}</label>
-                              <output htmlFor={inputId}>{draft.accountProfile[meta.axis].toFixed(1)}</output>
+                              <output htmlFor={inputId}>{profile[meta.axis].toFixed(draft.accountProfileManual ? 1 : 3)}</output>
                             </div>
                             <input
                               id={inputId}
                               type="range"
                               min="-1"
                               max="1"
-                              step="0.1"
-                              value={draft.accountProfile[meta.axis]}
+                              step={draft.accountProfileManual ? 0.1 : 0.001}
+                              value={profile[meta.axis]}
                               disabled={locked}
                               aria-describedby={`${inputId}-ends`}
                               onChange={(event) => setAccountPersonaAxis(meta.axis, Number(event.target.value))}
@@ -413,22 +449,13 @@ export default function BotConfigModal({
                         );
                       })}
                     </div>
-                    <div className="bot-config-seed-status">
-                      <span className="muted">
-                        来源：{draft.accountProfileManual ? "手动" : "账号自动派生"}
-                      </span>
-                      {draft.accountProfileManual ? (
-                        <Button type="button" variant="outline" size="sm" icon={Undo2} iconMotion="undo" onClick={clearAccountProfile}>
-                          恢复自动
-                        </Button>
-                      ) : null}
-                    </div>
+                    </> : <p className="text-xs text-muted-foreground" role="status">保存后由 Bot 派生并回读气质</p>}
                   </SettingsFormField>
                 </div>
               </div>
 
               <div className="bot-config-dialog__block">
-                <FormSectionDivider title="账号处事风格" />
+                <ConfigSectionHeading title="账号处事风格" />
                 <div className="bot-config-dialog__section-body">
                   <div className="bot-config-edit__grid bot-config-edit__grid--pair">
                     <SettingsFormField
@@ -485,45 +512,14 @@ export default function BotConfigModal({
                       />
                     </SettingsFormField>
                   </div>
-                  <SettingsFormField
-                    label="表达基调"
-                    hint="最多 2 项；清空恢复自动派生"
-                  >
-                    <div className="bot-config-seed-tiles" role="group" aria-label="表达基调偏好">
-                      {PERSONA_SEED_PREF_OPTIONS.map((opt) => {
-                        const on = draft.seed.prefs.includes(opt.id);
-                        const locked = !on && draft.seed.prefs.length >= 2;
-                        return (
-                          <button
-                            key={`seed-${account}-${opt.id}`}
-                            type="button"
-                            className={cn(
-                              "bot-config-seed-tiles__btn",
-                              on && "bot-config-seed-tiles__btn--on",
-                            )}
-                            aria-pressed={on}
-                            disabled={locked}
-                            onClick={() => toggleSeedPref(opt.id, !on)}
-                          >
-                            {opt.label}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {draft.seed.manual ? (
-                      <div className="bot-config-seed-status">
-                        <span className="muted">当前：手改覆盖</span>
-                        <Button type="button" variant="outline" size="sm" icon={Undo2} iconMotion="undo" onClick={clearSeedOverride}>
-                          恢复自动
-                        </Button>
-                      </div>
-                    ) : null}
-                  </SettingsFormField>
+
                 </div>
               </div>
 
+            </TabsContent>
+            <TabsContent value="plugins" className="bot-config-dialog__panel mt-0">
               <div className="bot-config-dialog__block">
-                <FormSectionDivider title="插件" />
+                <ConfigSectionHeading title="插件" />
                 <div className="bot-config-dialog__section-body">
                   <SettingsFormField
                     label="禁用插件"
@@ -554,18 +550,18 @@ export default function BotConfigModal({
                   </SettingsFormField>
                 </div>
               </div>
-            </div>
-          ) : null}
-        </div>
+            </TabsContent>
+            </> : null}
+          </div>
+        </SegTabs>
 
-        <DialogFooter className="plugin-config-dialog__foot border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 sm:justify-end">
+        <DialogFooter className="bot-config-dialog__foot shrink-0 border-t border-[color-mix(in_srgb,var(--border)_70%,transparent)] flex-row justify-end">
           <Button
             type="button"
             size="sm"
             icon={Save}
             iconMotion="scale"
             disabled={saveBusy}
-            title="Ctrl+S"
             onClick={() => void saveBotConfig()}
           >
             {saveBusy ? "保存中…" : isInit ? "初始化" : "保存"}
