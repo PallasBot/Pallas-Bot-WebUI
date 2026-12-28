@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Users } from "lucide-react";
@@ -17,7 +18,7 @@ function isPositiveInteger(value: string): boolean {
 
 export function useBotGroupOptions(botId: string, groupId: string) {
   const { favorites } = useBotFavorites();
-  const instancesQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const instancesQ = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances() });
   const botReady = isPositiveInteger(botId);
   const botNumber = Number(botId);
   const groupsQ = useQuery({

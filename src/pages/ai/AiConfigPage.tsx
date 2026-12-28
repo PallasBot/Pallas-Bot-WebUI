@@ -1,10 +1,8 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bot,
-  ListChecks,
-  Server,
   Save,
 } from "lucide-react";
 import {
@@ -12,18 +10,15 @@ import {
   putCommonConfig,
   type PluginConfigField,
 } from "@/api/console";
-import { AiConfigChromeProvider, useAiConfigChromeSlots } from "@/components/ai/AiConfigChromeContext";
+import { AiConfigChromeProvider } from "@/components/ai/AiConfigChromeContext";
 import PageMasthead from "@/components/PageMasthead";
-import SegTabs from "@/components/SegTabs";
 import AiSectionNav from "@/components/ai/AiSectionNav";
 import { AiConfigPageActions } from "@/components/ai/AiConfigChromeTools";
 import { Button } from "@/components/ui/button";
 import type { AiConfigSaveState } from "@/components/ai/aiConfigSaveState";
 import { Switch } from "@/components/ui/switch";
 import ConfigSectionBody from "@/pages/ai/sections/ConfigSectionBody";
-import AiConfigProviderSection from "@/pages/ai/sections/AiConfigProviderSection";
 import { AI_TOOL_PANELS, aiToolPanel } from "@/config/aiToolPanels";
-import { aiProviderPanel } from "@/config/aiWorkspaceNav";
 import { AI_CONFIG_ROUTE_ITEMS, AI_CONFIG_ROUTE_REDIRECTS, resolveConfigSection } from "@/config/aiConfigSections";
 import { configRefreshKeys } from "@/config/aiConfigRefresh";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
@@ -143,45 +138,10 @@ export default function AiConfigPage() {
           {aiEnabled === false && (
             <p className="text-sm text-muted-foreground">AI 服务已关闭，仍可编辑配置，开启后生效</p>
           )}
-          <ConfigSectionBody key={activeId} activeId={activeId} onSaveState={onSaveState} models={<ModelsConfigSection />} />
+          <ConfigSectionBody key={activeId} activeId={activeId} onSaveState={onSaveState} />
         </div>
       </div>
       </ConfigTargetContext.Provider>
     </AiConfigChromeProvider>
-  );
-}
-
-const PROVIDER_PANELS = [
-  { id: "upstream", label: "模型与服务商", icon: Server, path: "/ai/config/provider" },
-  { id: "tasks", label: "任务编排", icon: ListChecks, path: "/ai/config/provider?panel=tasks" },
-] as const;
-
-function ModelsConfigSection() {
-  const [params] = useSearchParams();
-  const navigate = useNavigate();
-  const panel = aiProviderPanel(params);
-  const slots = useAiConfigChromeSlots();
-  return (
-    <>
-      <div className="ai-model-toolbar console-control-row console-control-row--compact mb-4 flex flex-wrap items-center justify-between gap-2">
-        <SegTabs
-          ariaLabel="模型配置分区"
-          size="toolbar"
-          tone="inset"
-          className="min-w-0 max-w-full"
-          listClassName="flex-wrap"
-          value={panel === "tasks" ? "tasks" : "upstream"}
-          options={PROVIDER_PANELS.map(({ id, label, icon: Icon }) => ({
-            value: id, label, icon: <Icon className="size-4 max-[360px]:hidden" aria-hidden />,
-          }))}
-          onValueChange={(value) => {
-            const item = PROVIDER_PANELS.find(({ id }) => id === value);
-            if (item) navigate(item.path);
-          }}
-        />
-        {slots.middle ? <div className="ml-auto flex flex-wrap items-center justify-end gap-2">{slots.middle}</div> : null}
-      </div>
-      <div className="page-viewport__body"><AiConfigProviderSection /></div>
-    </>
   );
 }

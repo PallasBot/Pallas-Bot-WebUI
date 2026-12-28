@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -120,7 +121,7 @@ export default function BlacklistPage() {
 
   const users = useQuery({ queryKey: ["user-configs"], queryFn: () => fetchUserConfigs(LIMIT), enabled: tab === "active" });
   const groups = useQuery({ queryKey: ["group-configs"], queryFn: () => fetchGroupConfigs(LIMIT), enabled: tab === "active" });
-  const pluginList = useQuery({ queryKey: ["plugins-catalog"], queryFn: () => fetchPlugins(), enabled: tab === "plugins" });
+  const pluginList = useQuery({ queryKey: queryKeys.pluginsCatalog, queryFn: () => fetchPlugins(), enabled: tab === "plugins" });
   const governance = useQuery({ queryKey: ["plugin-governance", plugin], queryFn: () => fetchPluginGovernance(plugin), enabled: tab === "plugins" && !!plugin });
   const support = useQuery({
     queryKey: ["blacklist-audit-support"],

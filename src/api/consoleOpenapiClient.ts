@@ -1,3 +1,5 @@
+import { unwrapConsoleData } from "./envelope";
+import type { ApiOk as ApiOkEnvelope } from "./pallasTypes";
 import type { AxiosRequestConfig } from "axios";
 import type { paths as ConsoleOpenapiPaths } from "./generated/pallasConsoleOpenapi";
 import { http } from "./http";
@@ -11,18 +13,6 @@ type OpenapiJson200<TOperation> = TOperation extends {
   : never;
 
 export type OpenapiOkData<TOperation> = OpenapiJson200<TOperation> extends { data: infer TData } ? TData : never;
-
-interface ApiOkEnvelope<T> {
-  ok: boolean;
-  data: T;
-}
-
-function unwrapConsoleData<T>(body: ApiOkEnvelope<T> | null | undefined, path: string): T {
-  if (!body || typeof body !== "object" || !("ok" in body) || !body.ok) {
-    throw new Error(`${path}: 响应异常`);
-  }
-  return body.data;
-}
 
 export async function consoleOpenapiGet<TOperation>(
   url: string,

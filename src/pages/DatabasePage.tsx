@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -230,7 +231,7 @@ export default function DatabasePage() {
     refetchInterval: 15_000,
   });
   const tablesQ = useQuery({ queryKey: ["db-tables"], queryFn: fetchDbTables });
-  const pluginsQ = useQuery({ queryKey: ["plugins-catalog"], queryFn: () => fetchPlugins(), enabled: section === "group" });
+  const pluginsQ = useQuery({ queryKey: queryKeys.pluginsCatalog, queryFn: () => fetchPlugins(), enabled: section === "group" });
   const groupQ = useQuery({
     queryKey: ["group-configs"],
     queryFn: () => fetchGroupConfigs(CONFIG_LIST_LIMIT),

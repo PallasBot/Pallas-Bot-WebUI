@@ -1,4 +1,5 @@
 import "@/styles/console/friends-groups-route.css";
+import { queryKeys } from "@/api/queryKeys";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -133,7 +134,7 @@ export default function FriendsGroupsPage() {
   const [groupModal, setGroupModal] = useState<{ id: number; name: string } | null>(null);
 
   const { favorites } = useBotFavorites();
-  const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const instQ = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances() });
   const instances = instQ.data ?? null;
   const botsVisible = useMemo(
     () => botPickerRowsFromInstances(instances, favorites),

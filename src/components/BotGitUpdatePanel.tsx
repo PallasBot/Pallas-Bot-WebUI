@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUpToLine, ChevronRight, GitBranch, ListOrdered, RotateCcw, Tag, Undo2, Zap, ArrowLeftRight, GitCommit, Clock } from "lucide-react";
@@ -194,8 +195,8 @@ export default function BotGitUpdatePanel({
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
         qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-        qc.invalidateQueries({ queryKey: ["update-check-all"] }),
-        qc.invalidateQueries({ queryKey: ["webui-auto-update-status"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
+        qc.invalidateQueries({ queryKey: queryKeys.autoUpdate }),
         invalidatePluginCatalogQueries(qc),
       ]);
     } catch (e) {
@@ -277,7 +278,7 @@ export default function BotGitUpdatePanel({
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
       qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-      qc.invalidateQueries({ queryKey: ["update-check-all"] }),
+      qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
     ]);
   }
 

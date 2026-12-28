@@ -1,3 +1,5 @@
+import { unwrapConsoleData } from "./envelope";
+import type { ApiOk } from "./pallasTypes";
 import { http } from "./http";
 
 export type Observation = {
@@ -27,12 +29,8 @@ export function reviewObservation(body: {
   return unwrapData(http.post(observations, body));
 }
 
-async function unwrapData<T>(promise: Promise<{ data: { ok?: boolean; data?: T; detail?: string } }>): Promise<T> {
-  const { data: body } = await promise;
-  if (!body?.ok) {
-    throw new Error(String(body?.detail || "request failed"));
-  }
-  return body.data as T;
+async function unwrapData<T>(promise: Promise<{ data: ApiOk<T> }>): Promise<T> {
+  return unwrapConsoleData((await promise).data);
 }
 
 export async function fetchAgentPlatformOverview(params?: { botId?: number | null; groupId?: number | null }) {

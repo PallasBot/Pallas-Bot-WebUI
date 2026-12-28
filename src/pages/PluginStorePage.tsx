@@ -1,3 +1,5 @@
+import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
+import { queryKeys } from "@/api/queryKeys";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
@@ -271,13 +273,13 @@ export default function PluginStorePage() {
   }, []);
 
   const communityNavQ = useQuery({
-    queryKey: ["plugins-community-store", "nav-notice"],
+    queryKey: queryKeys.navNotice.communityStore,
     queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
     staleTime: 120_000,
     retry: 1,
   });
   const officialNavQ = useQuery({
-    queryKey: ["plugins-official-extensions", "nav-notice"],
+    queryKey: queryKeys.navNotice.officialExtensions,
     queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
     staleTime: 120_000,
     retry: 1,
@@ -469,6 +471,7 @@ export default function PluginStorePage() {
       signal?: AbortSignal,
     ) => {
       if (!mountedRef.current || signal?.aborted) return;
+      await invalidatePluginCatalogQueries(qc, "none");
       await ensureRestartContext();
       if (!mountedRef.current || signal?.aborted) return;
       const needsRestart = resultNeedsRestart(result);
@@ -498,11 +501,11 @@ export default function PluginStorePage() {
       }
       installUpdateQueueDeferredRestartRef.current = false;
     },
-    [ensureRestartContext, trackRestartFromPluginResult],
+    [ensureRestartContext, qc, trackRestartFromPluginResult],
   );
 
   const refreshOfficialStore = useCallback(async () => {
-    const queryKey = ["plugins-official-extensions", "nav-notice"];
+    const queryKey = queryKeys.navNotice.officialExtensions;
     await qc.cancelQueries({ queryKey, exact: true });
     await qc.fetchQuery({
       queryKey,
@@ -512,7 +515,7 @@ export default function PluginStorePage() {
   }, [qc]);
 
   const refreshCommunityStore = useCallback(async (force = false) => {
-    const queryKey = ["plugins-community-store", "nav-notice"];
+    const queryKey = queryKeys.navNotice.communityStore;
     await qc.cancelQueries({ queryKey, exact: true });
     await qc.fetchQuery({
       queryKey,
@@ -1937,9 +1940,10 @@ export default function PluginStorePage() {
             versionTarget.official?.restart_available ?? versionTarget.community?.restart_available ?? true,
           )}
           onDone={async () => {
+            await invalidatePluginCatalogQueries(qc, "none");
             if (versionTarget.kind === "official") await refreshOfficialStore();
             else await refreshCommunityStore(true);
-            await qc.invalidateQueries({ queryKey: ["plugin-version-catalog"] });
+            await qc.invalidateQueries({ queryKey: queryKeys.pluginVersions });
           }}
         />
       ) : null}

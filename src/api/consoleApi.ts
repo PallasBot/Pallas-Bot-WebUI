@@ -16,13 +16,9 @@ import type {
   LlmProviderRow,
   LlmProvidersConfig,
   LlmProvidersSaveResult,
-} from "./console";
-import type {
   PluginConfigData as PluginFormConfigData,
   PluginConfigField,
   PluginConfigFieldGroup,
-} from "./console";
-import type {
   UpdateCheckData,
   UpdateCheckAllData,
   UpdateApplyJobStartData,

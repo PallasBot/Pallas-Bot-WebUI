@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import "@/styles/git-mirror-dialog.css";
 import { axiosErrorDetail } from "@/api/http";
@@ -257,7 +258,7 @@ export default function GitMirrorDialog({ open, onClose }: Props) {
       setInfo((current) => current ? { ...current, update_network: saved } : current);
       setNetwork(saved);
       pushConsoleToast("更新网络配置已保存", "ok");
-      void qc.invalidateQueries({ queryKey: ["update-check-all"] });
+      void qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll });
       void qc.invalidateQueries({ queryKey: ["webui-release-versions"] });
     } catch (e) {
       pushConsoleToast(axiosErrorDetail(e) || "保存网络配置失败", "err");

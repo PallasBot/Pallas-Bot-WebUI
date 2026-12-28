@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useState } from "react";
@@ -86,7 +87,7 @@ export default function PluginVersionDialog({
   const [changelogError, setChangelogError] = useState("");
 
   const catalogQ = useQuery({
-    queryKey: ["plugin-version-catalog", kind, id, repositoryUrl || "", refreshNonce],
+    queryKey: queryKeys.pluginVersion(kind, id, repositoryUrl || "", refreshNonce),
     queryFn: () => fetchPluginVersions(kind, id, { repositoryUrl, refresh: refreshNonce > 0 }),
     enabled: open,
     staleTime: 30_000,

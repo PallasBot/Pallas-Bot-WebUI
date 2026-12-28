@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useId, useState, type MouseEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Ellipsis, LockKeyhole, Settings2, Star } from "lucide-react";
@@ -112,7 +113,7 @@ export default function PluginCatalogCard({
       notifyOk(globallyDisabled ? "已启用插件" : "已禁用插件");
       await Promise.all([
         invalidatePluginCatalogQueries(qc),
-        qc.invalidateQueries({ queryKey: ["plugins-global-disable"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.globalDisable }),
       ]);
     },
     onError: (e) => notifyErr(axiosErrorDetail(e)),

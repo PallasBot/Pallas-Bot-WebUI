@@ -1,3 +1,5 @@
+import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation";
+import { queryKeys } from "@/api/queryKeys";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -130,12 +132,12 @@ export default function PluginVersionPanel({ refreshHost }: { refreshHost: HTMLE
   }, []);
 
   const officialQ = useQuery({
-    queryKey: ["plugins-official-extensions", "nav-notice"],
+    queryKey: queryKeys.navNotice.officialExtensions,
     queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
     staleTime: 30_000,
   });
   const communityQ = useQuery({
-    queryKey: ["plugins-community-store", "nav-notice"],
+    queryKey: queryKeys.navNotice.communityStore,
     queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
     staleTime: 30_000,
   });
@@ -179,15 +181,16 @@ export default function PluginVersionPanel({ refreshHost }: { refreshHost: HTMLE
     setRefreshError("");
     try {
       // 与商店和导航使用相同 query keys，先取消在更新前开始的读取再重新请求安装状态。
+      await invalidatePluginCatalogQueries(qc, "none");
       const queries = [
-        ["plugins-official-extensions", "nav-notice"],
-        ["plugins-community-store", "nav-notice"],
+        queryKeys.navNotice.officialExtensions,
+        queryKeys.navNotice.communityStore,
       ];
       await Promise.all(queries.map((queryKey) => qc.cancelQueries({ queryKey, exact: true })));
       const [official, community] = await Promise.all([
         qc.fetchQuery({ queryKey: queries[0], queryFn: () => fetchOfficialExtensions({ skipAssets: true }), staleTime: 0 }),
         qc.fetchQuery({ queryKey: queries[1], queryFn: () => fetchCommunityPluginStore({ skipAssets: true }), staleTime: 0 }),
-        qc.invalidateQueries({ queryKey: ["plugin-version-catalog"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.pluginVersions }),
       ]);
       const fresh = buildRows(official, community.plugins ?? []);
       setUnverified((previous) => Object.fromEntries(Object.entries(previous).filter(([key, pending]) =>

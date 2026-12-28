@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { fetchMessageStats, fetchPluginRunStats, fetchPlugins, peekPluginsCache } from "@/api/fullConsole";
@@ -7,7 +8,7 @@ import { chartMessageCounters, chartPluginCounters } from "@/utils/chartsAggrega
 export function useAccountPluginCharts(selectedAccount: number | null) {
   const scope = selectedAccount ?? "all";
   const pluginsQ = useQuery({
-    queryKey: ["charts-plugin-catalog"],
+    queryKey: queryKeys.chartsPluginCatalog,
     queryFn: () => fetchPlugins(),
     initialData: () => peekPluginsCache() ?? undefined,
   });

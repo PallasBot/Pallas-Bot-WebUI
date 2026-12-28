@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import "@/styles/console/log-errors-route.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -90,7 +91,7 @@ export default function LogErrorsPage() {
   }
 
   const query = useQuery({
-    queryKey: ["log-errors", logSource, queryText],
+    queryKey: queryKeys.logs.errors(logSource, queryText),
     queryFn: () => fetchLogErrors(logSource, { tbLimit: 0, bypassCache: true, q: queryText }),
     placeholderData: keepPreviousData,
     gcTime: 60_000,
@@ -179,8 +180,8 @@ export default function LogErrorsPage() {
     try {
       await postLogErrorsCleanup();
       pushConsoleToast("已清理日志报错记录", "ok");
-      queryClient.removeQueries({ queryKey: ["log-errors"], type: "inactive" });
-      await queryClient.invalidateQueries({ queryKey: ["log-errors"] });
+      queryClient.removeQueries({ queryKey: queryKeys.logs.allErrors, type: "inactive" });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.logs.allErrors });
     } catch (e) {
       setErr(axiosErrorDetail(e));
       pushConsoleToast("清理失败", "err");

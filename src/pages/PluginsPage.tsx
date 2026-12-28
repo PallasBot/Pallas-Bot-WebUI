@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -64,19 +65,19 @@ export default function PluginsPage() {
   const [uninstallRow, setUninstallRow] = useState<PluginRow | null>(null);
 
   const pluginsQ = useQuery<PluginRow[]>({
-    queryKey: ["plugins"],
+    queryKey: queryKeys.plugins,
     queryFn: () => fetchPlugins({ bypassCache: forcePluginFetch.current }),
   });
   const officialQ = useQuery<OfficialExtensionRow[]>({
-    queryKey: ["official-extensions"],
+    queryKey: queryKeys.officialExtensions,
     queryFn: () => fetchOfficialExtensions(),
   });
   const communityQ = useQuery({
-    queryKey: ["community-store"],
+    queryKey: queryKeys.communityStore,
     queryFn: () => fetchCommunityPluginStore().catch(() => ({ plugins: [] })),
   });
   const globalDisableQ = useQuery({
-    queryKey: ["plugins-global-disable"],
+    queryKey: queryKeys.globalDisable,
     queryFn: fetchPluginsGlobalDisable,
   });
 
@@ -222,10 +223,10 @@ export default function PluginsPage() {
     try {
       const result = await pluginsQ.refetch();
       if (result.data) {
-        queryClient.setQueryData(["plugins-catalog"], result.data);
+        queryClient.setQueryData(queryKeys.pluginsCatalog, result.data);
         await Promise.all([
-          queryClient.invalidateQueries({ queryKey: ["plugin-row"] }),
-          queryClient.invalidateQueries({ queryKey: ["home-overview"] }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.pluginRows }),
+          queryClient.invalidateQueries({ queryKey: queryKeys.homeOverview }),
         ]);
       }
     } finally {

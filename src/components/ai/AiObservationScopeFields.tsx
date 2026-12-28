@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useMemo, useRef, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot, Users } from "lucide-react";
@@ -37,7 +38,7 @@ export default function AiObservationScopeFields({
   const botEditing = useRef(false);
   const groupEditing = useRef(false);
   const { favorites } = useBotFavorites();
-  const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const instQ = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances() });
 
   const botOptions = useMemo(() => {
     const data = instQ.data;

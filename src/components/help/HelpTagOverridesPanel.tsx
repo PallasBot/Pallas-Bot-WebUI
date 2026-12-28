@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 /**
  * 帮助图分组覆盖：插件名 → help_tag。
  */
@@ -40,7 +41,7 @@ export default function HelpTagOverridesPanel({ fieldValues, onFieldChange, clas
   );
 
   const pluginsQ = useQuery({
-    queryKey: ["plugins"],
+    queryKey: queryKeys.plugins,
     queryFn: async () => fetchPlugins(),
   });
   const pluginOptions = useMemo(() => {

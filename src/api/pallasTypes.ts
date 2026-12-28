@@ -846,14 +846,16 @@ export interface GroupFleetWhitelistData {
 
 export interface PluginConfigField {
   name: string;
+  kind: string;
+  required?: boolean;
+  description?: string;
+  env_key?: string;
+  default?: unknown;
+  current?: unknown;
   /** 展示用中文名；缺省时用 name */
   label?: string;
-  kind: "bool" | "int" | "float" | "json" | "string" | "enum";
-  required: boolean;
-  description: string;
-  env_key: string;
-  default: unknown;
-  current: unknown;
+  /** 兼容旧前端 options；优先用 choices */
+  options?: Array<{ value: string; label?: string } | string>;
   /** kind 为 enum 时由后端 Literal 推导 */
   choices?: string[];
   /** 枚举选项展示文案；键为内部值，缺省时前端本地映射 */
@@ -872,10 +874,18 @@ export interface PluginConfigField {
   ui_order?: unknown;
   /** 进阶项，默认折叠 */
   ui_hidden?: unknown;
+  ui_tier?: unknown;
+  ui_surface?: unknown;
+  ui_depends_on?: Record<string, string> | null;
   /** 专用控件，如 provider_gateway */
   ui_widget?: unknown;
   /** provider_gateway 绑定声明 */
   ui_gateway?: Record<string, unknown> | null;
+  value_source?: string | null;
+  can_inherit?: boolean;
+  inherit_preview?: { source: string; value?: unknown; invalid?: boolean; redacted?: boolean };
+  restart_required?: boolean;
+  impact?: string | null;
   [key: string]: unknown;
 }
 
@@ -935,6 +945,10 @@ export interface CommandLimitsUiData {
 }
 
 export interface PluginConfigFieldGroup {
+  description?: string;
+  area?: string;
+  tier?: string;
+  anchor_id?: string;
   id: string;
   title: string;
   field_names: string[];
@@ -945,26 +959,69 @@ export interface PluginConfigFieldGroup {
   [key: string]: unknown;
 }
 
+export type LlmUiDependency = {
+  field: string;
+  depends_on?: Record<string, string>;
+  effect: "disable" | "hide";
+};
+
+export type LlmUiPanel = {
+  id: string;
+  title: string;
+  lead?: string;
+  master_field?: string;
+  master_label?: string;
+  disabled_hint?: string;
+  save_only_changed?: boolean;
+  show_application_feedback?: boolean;
+  show_fields_when_master_off?: boolean;
+  gateway_group_id?: string;
+  field_names?: string[];
+  groups?: PluginConfigFieldGroup[];
+};
+
+export type LlmUiPreset = {
+  id: string;
+  panel?: string;
+  group?: string;
+  label: string;
+  description?: string;
+  values?: Record<string, string>;
+};
+
+export type LlmUiData = {
+  strategy_areas?: Array<{ id: string; label: string }>;
+  strategy_groups?: PluginConfigFieldGroup[];
+  panels?: LlmUiPanel[];
+  media_fields?: string[];
+  tools_fields?: string[];
+  hidden_fields?: string[];
+  field_dependencies?: LlmUiDependency[];
+  presets?: LlmUiPreset[];
+};
+
 export interface PluginConfigData {
   plugin: string;
-  module: string;
+  revision?: string | null;
+  module?: string;
   fields: PluginConfigField[];
-  command_perm_ui?: CommandPermUiData;
-  command_limits_ui?: CommandLimitsUiData;
   /** 通用配置 service_gateways：分组展示与跳转插件页 */
   field_groups?: PluginConfigFieldGroup[];
-  /** 使用 PallasImageGatewaysEditor 编辑画画网关 */
-  gateway_editor?: boolean;
-  /** 可调用全链路连通检测 API */
-  supports_connectivity_check?: boolean;
-  /** 智能对话分区：展示模型切换面板 */
-  llm_model_admin?: boolean;
-  /** 控制台 dev_mode 等可热重载（保存后立即生效） */
-  dev_mode_hot_reload?: boolean;
-  /** 保存后无需重启即可生效（语料联邦等） */
-  hot_reload?: boolean;
+  llm_ui?: LlmUiData | null;
   /** webui.json 中存在但 schema 未声明的键 */
   unexpected_keys?: PluginConfigUnexpectedKey[];
+  /** 保存后无需重启即可生效（语料联邦等） */
+  hot_reload?: boolean | null;
+  /** 使用 PallasImageGatewaysEditor 编辑画画网关 */
+  gateway_editor?: boolean | null;
+  /** 可调用全链路连通检测 API */
+  supports_connectivity_check?: boolean | null;
+  /** 智能对话分区：展示模型切换面板 */
+  llm_model_admin?: boolean | null;
+  /** 控制台 dev_mode 等可热重载（保存后立即生效） */
+  dev_mode_hot_reload?: boolean | null;
+  command_perm_ui?: CommandPermUiData | null;
+  command_limits_ui?: CommandLimitsUiData | null;
   [key: string]: unknown;
 }
 
@@ -1006,45 +1063,108 @@ type GeneratedLlmProvidersConfig =
 
 type GeneratedLlmProvidersRouting = NonNullable<GeneratedLlmProvidersConfig["routing"]>;
 
-export interface LlmProviderConfigRow {
+export type LlmProviderCapability = "text" | "image" | "audio" | "video";
+
+export type LlmProviderModelEffort =
+  | ""
+  | "enable"
+  | "disable"
+  | "minimal"
+  | "low"
+  | "medium"
+  | "high"
+  | "xhigh";
+
+export type LlmProviderRequestMethod = "chat_completions" | "responses" | "anthropic_messages" | "ollama_chat";
+
+export type LlmModelPricingRow = {
+  price_in?: number;
+  price_out?: number;
+  cache_price_in?: number;
+  cache_price_out?: number;
+};
+
+export type LlmProviderRegisteredModel = {
+  model_id: string;
+  name: string;
+  capabilities?: LlmProviderCapability[];
+  model_effort?: LlmProviderModelEffort | string;
+  pricing_rules?: LlmProviderPricingRule[];
+  /** 空值继承全局币种；仅影响该模型全部价格规则。 */
+  pricing_currency?: string;
+};
+
+export type LlmProviderPricingRule = {
+  id: string;
+  kind: "token" | "per_request";
+  priority?: number;
+  daily_start?: string;
+  daily_end?: string;
+  /** 每日时段区间列表（可多条、可跨零点）；缺失/空 = 全天兜底。优先于 daily_start/end。 */
+  daily_ranges?: [string, string][];
+  /** 单次请求输入 Token 闭区间。 */
+  input_tokens_min?: number;
+  input_tokens_max?: number;
+  price_in?: number;
+  price_out?: number;
+  cache_price_in?: number;
+  cache_price_out?: number;
+  price_per_request?: number;
+};
+
+export type LlmProviderRow = {
   id: string;
   kind: string;
   base_url: string;
   /** 保存时填写；GET 不返回明文，留空表示不修改。 */
   api_key?: string;
+  api_keys?: string[];
   /** GET：已保存 inline 密钥的不可逆尾号提示。 */
   api_key_hints?: string[];
   api_key_env: string;
   /** GET：是否已配置可用密钥（inline 或环境变量）。 */
   api_key_set?: boolean;
+  api_keys_count?: number;
   default_model: string;
+  models?: LlmProviderRegisteredModel[];
   enabled: boolean;
   task_models: Record<string, string>;
-  /** chat_completions | responses | anthropic_messages */
-  request_method?: string;
-  model_pricing?: Record<
-    string,
-    { price_in?: number; price_out?: number; cache_price_in?: number; cache_price_out?: number }
-  >;
-}
+  capabilities?: LlmProviderCapability[];
+  model_effort?: LlmProviderModelEffort | string;
+  request_method?: LlmProviderRequestMethod | string;
+  /** 模型单价（每百万 tokens）；币种见 routing.cost_currency */
+  model_pricing?: Record<string, LlmModelPricingRow>;
+};
 
-export type LlmProvidersConfig = Omit<GeneratedLlmProvidersConfig, "providers" | "routing"> & {
+export type LlmProviderConfigRow = LlmProviderRow;
+
+export type LlmProvidersConfig = Partial<Omit<GeneratedLlmProvidersConfig, "providers" | "routing">> & {
+  supports_model_pricing_currency?: boolean;
   providers: LlmProviderConfigRow[];
-  routing: Omit<GeneratedLlmProvidersRouting, "chain_fallback" | "tasks"> & {
+  routing: Partial<Omit<GeneratedLlmProvidersRouting, "chain_fallback" | "tasks" | "route_source" | "tier_backups" | "tier_backup_models">> & {
+    tier_backups?: { high?: string; low?: string };
+    tier_backup_models?: { high?: string; low?: string };
+    route_source?: "tiers" | "tasks";
     chain_fallback: NonNullable<GeneratedLlmProvidersRouting["chain_fallback"]>;
     tasks: NonNullable<GeneratedLlmProvidersRouting["tasks"]>;
     cost_currency?: string;
   };
 };
 
-export interface LlmProvidersSaveResult {
-  providers_file: string;
-  provider_status?: LlmProviderStatusRow[];
+export type LlmProvidersSaveResult = {
+  application?: {
+    saved: true;
+    runtime_status: "unknown" | "reload_failed";
+    message: string;
+  };
+  providers_file?: string;
+  provider_status?: Array<Pick<LlmProviderStatusRow, "id"> & Partial<LlmProviderStatusRow>>;
   task_routing?: Record<string, string>;
-}
+};
 
 /** Provider 在线模型发现结果（Bot 直连上游 /v1/models）。 */
 export interface LlmProviderModelsResult {
+  capabilities?: Record<string, LlmProviderCapability[]>;
   provider_id: string;
   ok: boolean;
   models: string[];
@@ -1057,6 +1177,7 @@ export type LlmProviderTestResult =
   OpenapiOkData<ConsoleOpenapiPaths["/pallas/api/common-config/llm/providers/{provider_id}/test"]["post"]>;
 
 export interface LlmModelAdminStatus {
+  ollama_host?: string;
   provider_id?: string | null;
   shared_endpoint?: boolean;
   num_gpu_supported?: boolean;
@@ -1136,16 +1257,19 @@ export interface LlmLocalRoutingTaskModels {
   turn_decision: string;
 }
 
-export interface LlmLocalRoutingConfig {
+export type LlmLocalRoutingConfig = {
   provider_id?: string | null;
-  llm_model: string;
-  local_multi_model_enabled: boolean;
-  moe_models: LlmLocalRoutingModels;
-  task_models: LlmLocalRoutingTaskModels;
-  env_file: string;
-}
+  application?: LlmProvidersSaveResult["application"];
+  llm_model?: string;
+  local_multi_model_enabled?: boolean;
+  moe_models?: Record<string, string>;
+  task_models?: Record<string, string>;
+  env_file?: string;
+};
 
 export interface LlmModelAdminModelResult {
+  status?: string;
+  message?: string;
   provider_id?: string | null;
   shared_endpoint?: boolean;
   num_gpu_supported?: boolean;
@@ -2085,6 +2209,10 @@ export type DbBackupJobStatus = "queued" | "running" | "completed" | "failed";
 export type DbBackupJobKind = "backup" | "restore";
 
 export interface DbBackupJobData {
+  phase?: string;
+  message?: string;
+  progress?: number;
+  path?: string;
   job_id: string;
   job_kind?: DbBackupJobKind;
   status: DbBackupJobStatus;

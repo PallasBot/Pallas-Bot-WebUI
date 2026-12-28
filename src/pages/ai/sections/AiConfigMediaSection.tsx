@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useCallback, useEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -296,7 +297,7 @@ export default function AiConfigMediaSection() {
       return running ? 15_000 : 6_000;
     },
   });
-  const installQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
+  const installQ = useQuery({ queryKey: queryKeys.aiInstall, queryFn: fetchAiInstallStatus });
   const readinessQ = useQuery({
     queryKey: ["media-readiness"],
     queryFn: fetchMediaReadiness,
@@ -488,7 +489,7 @@ export default function AiConfigMediaSection() {
   const invalidate = async () => Promise.all([
     qc.invalidateQueries({ queryKey: ["ai-extension-config"] }),
     qc.invalidateQueries({ queryKey: ["ai-runtime"] }),
-    qc.invalidateQueries({ queryKey: ["ai-install"] }),
+    qc.invalidateQueries({ queryKey: queryKeys.aiInstall }),
     qc.invalidateQueries({ queryKey: ["media-redis-settings"] }),
     qc.invalidateQueries({ queryKey: ["media-assets"] }),
     qc.invalidateQueries({ queryKey: ["media-readiness"] }),

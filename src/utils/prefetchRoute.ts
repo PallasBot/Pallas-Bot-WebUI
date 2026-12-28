@@ -6,6 +6,10 @@ type RouteLoader = () => Promise<unknown>;
 const ROUTE_CHUNKS: Record<string, RouteLoader[]> = {
   "/": [() => import("@/pages/HomePage")],
   "/charts": [() => import("@/pages/ChartsPage")],
+  "/repeater": [() => import("@/pages/RepeaterPage")],
+  "/settings": [() => import("@/pages/SettingsPage")],
+  "/blacklist": [() => import("@/pages/BlacklistPage")],
+  "/inbound-filter": [() => import("@/pages/InboundFilterPage")],
   "/logs": [() => import("@/pages/LogsPage")],
   "/log-errors": [() => import("@/pages/LogErrorsPage")],
   "/instances": [() => import("@/pages/InstancesPage")],

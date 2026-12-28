@@ -1,7 +1,33 @@
+import { envelopeData } from "./envelope";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import { isAxiosError } from "axios";
 import type { AiExtensionLogKind } from "@/config/aiConstants";
 import type {
+  SystemData,
+  MessageStatsData,
+  PluginRunStatsData,
+  DbOverviewData,
+  DbBackupInfo,
+  DbBackupJobData,
+  CommunityStatsData,
+  AiExtensionConfig,
+  UpdateCheckData,
+  ConsoleDailyStatsData,
+  LlmProvidersSaveResult,
+  LlmProviderTestResult,
+  LlmProviderModelsResult,
+  LlmLocalRoutingConfig,
+  AiExtensionTestData,
+  AiExtensionLogsData,
+  AiProxyResult,
+  LlmModelAdminStatus,
+  LlmModelAdminModelResult,
+  ConversationKernelStatus,
+  ConversationKernelTracesData,
+  ConversationKernelMemoryData,
+  ConversationKernelRelationshipNotesData,
+  ConversationKernelKnowledgeSourcesData,
+  LlmToolCatalogData,
   DbBackupBrowseData,
   CommunityPluginRow,
   OfficialExtensionRow,
@@ -38,26 +64,56 @@ export {
 } from "./consoleApi";
 
 export type {
+  LlmProviderCapability,
+  LlmProviderModelEffort,
+  LlmProviderRequestMethod,
+  LlmModelPricingRow,
+  LlmProviderRegisteredModel,
+  LlmProviderPricingRule,
+  LlmProviderRow,
+  LlmUiDependency,
+  LlmUiPanel,
+  LlmUiPreset,
+  LlmUiData,
+  SystemData,
+  InstancesData,
+  MessageStatsData,
+  PluginRunStatsData,
+  DbOverviewData,
+  DbBackupInfo,
+  PluginConfigField,
+  PluginConfigFieldGroup,
+  PluginConfigData,
+  DbBackupJobData,
+  CommunityStatsData,
+  AiExtensionConfig,
+  UpdateCheckData,
+  ConsoleDailyStatsData,
+  LlmProvidersConfig,
+  LlmProvidersSaveResult,
+  LlmProviderTestResult,
+  LlmProviderModelsResult,
+  LlmLocalRoutingConfig,
+  AiExtensionTestData,
+  AiExtensionLogsData,
+  AiProxyResult,
+  LlmModelAdminStatus,
+  LlmModelAdminModelResult,
+  ConversationKernelStatus,
+  ConversationKernelTracesData,
+  ConversationKernelMemoryData,
+  ConversationKernelRelationshipNotesData,
+  ConversationKernelKnowledgeSourcesData,
+  LlmToolCatalogData,
+} from "@/api/pallasTypes";
+
+export type {
   CommunityPluginRow,
   OfficialExtensionRow,
   PluginRow,
   KnowledgeSourceDetail,
   KnowledgeSourceRetrieveData,
   LlmToolIntentPreview,
-};
-
-export type SystemData = {
-  plugin_count: number;
-  bot_count: number;
-  server_time: number;
-  runtime?: {
-    hostname?: string | null;
-    cpu_model?: string | null;
-    cpu_percent?: number | null;
-    memory?: { percent?: number | null; used?: number | null; total?: number | null };
-    python?: string;
-  };
-  console?: { version?: string; frontend?: string; pallas_webui_dev_mode?: boolean; static_root?: string };
 };
 
 export type NonebotBotRow = {
@@ -86,41 +142,6 @@ export type ProtocolSnap = {
   webui_path?: string;
   console_auth_configured?: boolean;
   accounts?: ProtocolAccount[];
-};
-
-export type InstancesData = {
-  nonebot_bots?: NonebotBotRow[];
-  db_bot_configs?: unknown[];
-  pallas_protocol?: ProtocolSnap;
-};
-
-export type MessageStatsData = {
-  total_sent: number;
-  total_received: number;
-  today_sent: number;
-  today_received: number;
-  bots?: Array<{
-    self_id: string;
-    sent: number;
-    received: number;
-    today_sent: number;
-    today_received: number;
-  }>;
-};
-
-export type PluginRunStatsData = {
-  total_runs: number;
-  total_errors: number;
-  total_runs_today: number;
-  total_errors_today: number;
-  bots?: Array<{
-    self_id: string;
-    runs: number;
-    errors: number;
-    runs_today: number;
-    errors_today: number;
-    plugins?: Array<{ name: string; runs: number; errors: number; avg_duration_ms?: number }>;
-  }>;
 };
 
 export type LogErrorItem = {
@@ -154,20 +175,6 @@ export type RequestOverviewBot = {
   }>;
 };
 
-export type DbOverviewData = {
-  backend: string;
-  tables: Array<{ table: string; count: number; count_estimated?: boolean }>;
-};
-
-export type DbBackupInfo = {
-  backend?: string;
-  default_output_parent?: string;
-  tool_name?: string;
-  tool_available?: boolean;
-  restore_tool_available?: boolean;
-  tool_install_hint?: string;
-};
-
 export type DbBackupRun = {
   id?: string;
   path?: string;
@@ -178,140 +185,13 @@ export type DbBackupRun = {
   status?: string;
 };
 
-export type PluginConfigField = {
-  name: string;
-  kind: string;
-  required?: boolean;
-  description?: string;
-  env_key?: string;
-  default?: unknown;
-  current?: unknown;
-  label?: string;
-  /** 兼容旧前端 options；优先用 choices */
-  options?: Array<{ value: string; label?: string } | string>;
-  choices?: string[];
-  choice_labels?: Record<string, string>;
-  secret?: boolean;
-  multiline?: boolean;
-  min_value?: number;
-  max_value?: number;
-  ui_group?: unknown;
-  ui_order?: unknown;
-  ui_hidden?: unknown;
-  ui_tier?: unknown;
-  ui_surface?: unknown;
-  ui_depends_on?: Record<string, string> | null;
-  ui_widget?: unknown;
-  ui_gateway?: Record<string, unknown> | null;
-  value_source?: string | null;
-  can_inherit?: boolean;
-  inherit_preview?: { source: string; value?: unknown; invalid?: boolean; redacted?: boolean };
-  restart_required?: boolean;
-  impact?: string | null;
-  [key: string]: unknown;
-};
-
-export type PluginConfigFieldGroup = {
-  id: string;
-  title: string;
-  field_names: string[];
-  description?: string;
-  area?: string;
-  tier?: string;
-  anchor_id?: string;
-  plugin_config_path?: string;
-  advanced?: boolean;
-  [key: string]: unknown;
-};
-
-export type LlmUiDependency = {
-  field: string;
-  depends_on?: Record<string, string>;
-  effect: "disable" | "hide";
-};
-
-export type LlmUiPanel = {
-  id: string;
-  title: string;
-  lead?: string;
-  master_field?: string;
-  master_label?: string;
-  disabled_hint?: string;
-  save_only_changed?: boolean;
-  show_application_feedback?: boolean;
-  show_fields_when_master_off?: boolean;
-  gateway_group_id?: string;
-  field_names?: string[];
-  groups?: PluginConfigFieldGroup[];
-};
-
-export type LlmUiPreset = {
-  id: string;
-  panel?: string;
-  group?: string;
-  label: string;
-  description?: string;
-  values?: Record<string, string>;
-};
-
-export type LlmUiData = {
-  strategy_areas?: Array<{ id: string; label: string }>;
-  strategy_groups?: PluginConfigFieldGroup[];
-  panels?: LlmUiPanel[];
-  media_fields?: string[];
-  tools_fields?: string[];
-  hidden_fields?: string[];
-  field_dependencies?: LlmUiDependency[];
-  presets?: LlmUiPreset[];
-};
-
-export type PluginConfigData = {
-  plugin: string;
-  revision?: string | null;
-  module?: string;
-  fields: PluginConfigField[];
-  field_groups?: PluginConfigFieldGroup[];
-  llm_ui?: LlmUiData | null;
-  unexpected_keys?: unknown[];
-  hot_reload?: boolean | null;
-  gateway_editor?: boolean | null;
-  supports_connectivity_check?: boolean | null;
-  llm_model_admin?: boolean | null;
-  dev_mode_hot_reload?: boolean | null;
-  command_perm_ui?: Record<string, unknown> | null;
-  command_limits_ui?: Record<string, unknown> | null;
-  [key: string]: unknown;
-};
-
 export type ExtensionInstallJob = { job_id: string; package?: string; plugin_id?: string; target?: string };
-
-export type DbBackupJobData = {
-  job_id?: string;
-  status?: string;
-  phase?: string;
-  message?: string;
-  error?: string | null;
-  progress?: number;
-  path?: string;
-};
 
 export type CommunityStoreData = {
   source?: string;
   error?: string | null;
   plugins?: CommunityPluginRow[];
   webui_install?: boolean;
-};
-
-export type CommunityStatsData = {
-  deployments_total?: number;
-  deployments_online?: number;
-  bots_online_sum?: number;
-  stats_url?: string;
-  as_of?: string;
-  active_recent_24h?: number;
-  corpus_enabled?: boolean;
-  corpus?: Record<string, number>;
-  online_versions?: Array<{ version: string; count: number }>;
 };
 
 export type LlmRuntimeOverview = {
@@ -416,56 +296,12 @@ export type AiRuntimeStatus = {
   callback?: AiRuntimeCallbackStatus;
 };
 
-export type AiExtensionConfig = {
-  base_url?: string;
-  api_prefix?: string;
-  token?: string;
-  timeout_sec?: number;
-  health_paths?: string[];
-  uvicorn_log_file?: string;
-  celery_log_file?: string;
-  celery_media_log_file?: string;
-  celery_fast_log_file?: string;
-};
-
 export type AuthSetupStatus = {
   auth_configured?: boolean;
   setup_completed?: boolean;
   default_password_active?: boolean;
   requires_setup?: boolean;
 };
-
-export type UpdateCheckData = {
-  current_tag?: string;
-  latest_tag?: string;
-  has_update?: boolean;
-  release_url?: string;
-  release_notes?: string;
-  error?: string | null;
-  checked_at?: number;
-};
-
-export type ConsoleDailyStatsData = {
-  start?: string;
-  end?: string;
-  rows?: Array<{
-    date: string;
-    self_id: string;
-    received: number;
-    sent: number;
-    matcher_runs: number;
-    api_calls: number;
-  }>;
-  live_today?: Record<string, unknown>;
-};
-
-/** 控制台 API 统一 { ok, data } 信封 */
-function envelopeData<T>(body: unknown): T {
-  if (body && typeof body === "object" && "data" in body) {
-    return (body as { data: T }).data;
-  }
-  return body as T;
-}
 
 export async function fetchSystem(): Promise<SystemData> {
   const { data: body } = await http.get("/system");
@@ -566,146 +402,6 @@ export async function fetchLlmHistorySessions(limit = 50): Promise<LlmHistorySes
   const data = envelopeData<{ items?: LlmHistorySession[] }>(body);
   return Array.isArray(data?.items) ? data.items : [];
 }
-
-export type LlmProviderCapability = "text" | "image" | "audio" | "video";
-
-export type LlmProviderModelEffort =
-  | ""
-  | "enable"
-  | "disable"
-  | "minimal"
-  | "low"
-  | "medium"
-  | "high"
-  | "xhigh";
-
-export type LlmProviderRequestMethod = "chat_completions" | "responses" | "anthropic_messages" | "ollama_chat";
-
-export type LlmModelPricingRow = {
-  price_in?: number;
-  price_out?: number;
-  cache_price_in?: number;
-  cache_price_out?: number;
-};
-
-export type LlmProviderRegisteredModel = {
-  model_id: string;
-  name: string;
-  capabilities?: LlmProviderCapability[];
-  model_effort?: LlmProviderModelEffort | string;
-  pricing_rules?: LlmProviderPricingRule[];
-  /** 空值继承全局币种；仅影响该模型全部价格规则。 */
-  pricing_currency?: string;
-};
-
-export type LlmProviderPricingRule = {
-  id: string;
-  kind: "token" | "per_request";
-  priority?: number;
-  daily_start?: string;
-  daily_end?: string;
-  /** 每日时段区间列表（可多条、可跨零点）；缺失/空 = 全天兜底。优先于 daily_start/end。 */
-  daily_ranges?: [string, string][];
-  /** 单次请求输入 Token 闭区间。 */
-  input_tokens_min?: number;
-  input_tokens_max?: number;
-  price_in?: number;
-  price_out?: number;
-  cache_price_in?: number;
-  cache_price_out?: number;
-  price_per_request?: number;
-};
-
-export type LlmProviderRow = {
-  id: string;
-  kind: string;
-  base_url: string;
-  api_key?: string;
-  api_keys?: string[];
-  api_key_hints?: string[];
-  api_key_env: string;
-  api_key_set?: boolean;
-  api_keys_count?: number;
-  default_model: string;
-  models?: LlmProviderRegisteredModel[];
-  enabled: boolean;
-  task_models: Record<string, string>;
-  capabilities?: LlmProviderCapability[];
-  model_effort?: LlmProviderModelEffort | string;
-  request_method?: LlmProviderRequestMethod | string;
-  /** 模型单价（每百万 tokens）；币种见 routing.cost_currency */
-  model_pricing?: Record<string, LlmModelPricingRow>;
-};
-
-export type LlmProvidersConfig = {
-  supports_model_pricing_currency?: boolean;
-  providers: LlmProviderRow[];
-  routing: {
-    chain_fallback: string[];
-    tasks: Record<string, string>;
-    tier_backups?: { high?: string; low?: string };
-    tier_backup_models?: { high?: string; low?: string };
-    task_backups?: Record<string, string>;
-    task_backup_models?: Record<string, string>;
-    /** 最近一次编排写入来源；逐任务模式不继承档位摘要 */
-    route_source?: "tiers" | "tasks";
-    /** 与画画统计共用语义：费用币种（如 CNY） */
-    cost_currency?: string;
-  };
-  providers_file?: string;
-  file_exists?: boolean;
-};
-
-export type LlmProvidersSaveResult = {
-  application?: {
-    saved: true;
-    runtime_status: "unknown" | "reload_failed";
-    message: string;
-  };
-  providers_file?: string;
-  provider_status?: Array<{
-    id: string;
-    kind?: string;
-    enabled?: boolean;
-    configured?: boolean;
-    reachable?: boolean | null;
-    default_model?: string;
-    base_url?: string;
-  }>;
-  task_routing?: Record<string, string>;
-};
-
-export type LlmProviderTestResult = {
-  provider_id?: string;
-  reachable?: boolean;
-  latency_ms?: number | null;
-  error?: string;
-  status?: number | null;
-  enabled?: boolean | null;
-};
-
-export type LlmProviderModelsResult = {
-  capabilities?: Record<string, LlmProviderCapability[]>;
-  provider_id?: string;
-  ok?: boolean;
-  models?: string[];
-  source?: string;
-  error?: string;
-};
-
-export type LlmLocalRoutingConfig = {
-  provider_id?: string | null;
-  application?: {
-    saved: true;
-    runtime_status: "unknown" | "reload_failed";
-    message: string;
-  };
-  llm_model?: string;
-  local_multi_model_enabled?: boolean;
-  moe_models?: Record<string, string>;
-  task_models?: Record<string, string>;
-  env_file?: string;
-};
 
 /** 改服务商 ID：后端同步更新该行与 routing / 主配置里的引用。 */
 export async function renameLlmProvider(oldId: string, newId: string): Promise<LlmProvidersSaveResult> {
@@ -1032,7 +728,7 @@ export async function fetchLlmHistorySession(params: {
   return envelopeData(body) || {};
 }
 
-export async function putAiExtensionConfig(values: AiExtensionConfig): Promise<AiExtensionConfig> {
+export async function putAiExtensionConfig(values: Partial<AiExtensionConfig>): Promise<Partial<AiExtensionConfig>> {
   const { data: body } = await http.put("/ai-extension/config", values);
   return envelopeData<AiExtensionConfig>(body) || values;
 }
@@ -1040,58 +736,10 @@ export async function putAiExtensionConfig(values: AiExtensionConfig): Promise<A
 function unwrapNestedEnvelope<T>(body: unknown): T {
   const first = envelopeData<unknown>(body);
   if (first && typeof first === "object" && "data" in first && (first as { data?: unknown }).data != null) {
-    return (first as { data: T }).data;
+    return envelopeData<T>(first);
   }
   return first as T;
 }
-
-export type AiExtensionTestData = {
-  ok?: boolean;
-  status_code?: number | null;
-  health_url?: string;
-  tried_urls?: string[];
-  error?: string | null;
-};
-
-export type AiExtensionLogsData = {
-  lines?: string[];
-  path?: string;
-  source?: string;
-  kind?: string;
-  error?: string | null;
-  code?: string | null;
-  retryable?: boolean | null;
-};
-
-export type AiProxyResult = {
-  ok?: boolean;
-  status_code?: number;
-  error?: string;
-  data?: Record<string, unknown>;
-};
-
-export type LlmModelAdminStatus = {
-  provider_id?: string | null;
-  shared_endpoint?: boolean;
-  num_gpu_supported?: boolean;
-  num_gpu_applied?: boolean;
-  ai_reachable?: boolean;
-  model?: string;
-  num_gpu?: number | null;
-  provider_mode?: string;
-  ollama_host?: string;
-};
-
-export type LlmModelAdminModelResult = {
-  provider_id?: string | null;
-  shared_endpoint?: boolean;
-  num_gpu_supported?: boolean;
-  num_gpu_applied?: boolean;
-  model?: string;
-  num_gpu?: number;
-  status?: string;
-  message?: string;
-};
 
 export type MediaAssetsStatus = {
   ok?: boolean;
@@ -1544,28 +1192,6 @@ export async function clearGroupPersonaOverride(params: {
     throw error;
   }
 }
-
-export type ConversationKernelStatus = Record<string, unknown>;
-export type ConversationKernelTracesData = { items?: Array<Record<string, unknown>> };
-export type ConversationKernelMemoryData = { items?: Array<Record<string, unknown>> };
-export type ConversationKernelRelationshipNotesData = { items?: Array<Record<string, unknown>> };
-export type ConversationKernelKnowledgeSourcesData = {
-  items?: Array<Record<string, unknown>>;
-  count?: number;
-};
-
-export type LlmToolCatalogData = {
-  items?: Array<Record<string, unknown>>;
-  count?: number;
-  policy?: {
-    tools_enabled?: boolean;
-    selective_enabled?: boolean;
-    max_rounds?: number;
-    blacklist?: string[];
-    arknights_kb_enabled?: boolean;
-    desc_max_len?: number;
-  };
-};
 
 export async function fetchConversationKernelStatus(): Promise<ConversationKernelStatus> {
   const { data: body } = await http.get("/llm/conversation-kernel/status");

@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { axiosErrorDetail } from "@/api/http";
@@ -38,7 +39,7 @@ export default function HelpImagePreview({ embedded = false, defaultPlugin = "he
   const [previewLoading, setPreviewLoading] = useState(false);
   const [previewErr, setPreviewErr] = useState("");
 
-  const pluginsQ = useQuery({ queryKey: ["plugins"], queryFn: () => fetchPlugins() });
+  const pluginsQ = useQuery({ queryKey: queryKeys.plugins, queryFn: () => fetchPlugins() });
   const pluginRows = pluginsQ.data || [];
 
   const pluginOptions = useMemo(() => listHelpPreviewPluginOptions(pluginRows), [pluginRows]);

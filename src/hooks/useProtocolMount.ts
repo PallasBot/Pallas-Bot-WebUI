@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchInstances, fetchSystem, refreshInstancesCatalogGlobal } from "@/api/fullConsole";
@@ -8,8 +9,8 @@ import { resolveProtocolMountUrl } from "@/utils/protocolMount";
 export function useProtocolMount() {
   const queryClient = useQueryClient();
   const [reloadError, setReloadError] = useState<unknown>(null);
-  const systemQ = useQuery({ queryKey: ["system"], queryFn: fetchSystem });
-  const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const systemQ = useQuery({ queryKey: queryKeys.system, queryFn: fetchSystem });
+  const instQ = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances() });
 
   const instances = (instQ.data ?? null) as InstancesData | null;
   const system = (systemQ.data ?? null) as SystemData | null;
@@ -35,9 +36,9 @@ export function useProtocolMount() {
         systemQ.refetch(),
         refreshInstancesCatalogGlobal(),
       ]);
-      queryClient.setQueryData(["instances"], refreshedInstances);
+      queryClient.setQueryData(queryKeys.instances, refreshedInstances);
       if (systemResult.isError) throw systemResult.error;
-      await queryClient.invalidateQueries({ queryKey: ["home-overview"] });
+      await queryClient.invalidateQueries({ queryKey: queryKeys.homeOverview });
     } catch (error) {
       setReloadError(error);
     }

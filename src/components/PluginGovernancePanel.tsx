@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { Link } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -139,7 +140,7 @@ export default function PluginGovernancePanel({ pluginName, presentation = "page
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["plugin-governance", pluginName] }),
         invalidatePluginCatalogQueries(qc),
-        qc.invalidateQueries({ queryKey: ["plugins-global-disable"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.globalDisable }),
         qc.invalidateQueries({ queryKey: ["plugins-help-menu-visibility"] }),
       ]);
     },

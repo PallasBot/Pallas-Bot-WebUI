@@ -3,11 +3,11 @@ import { Navigate, Route, Routes, useLocation, useParams, useSearchParams } from
 import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import RouteRecoveryPage from "@/components/RouteRecoveryPage";
 import ConsoleSetupGuard from "@/components/ConsoleSetupGuard";
-import LoginPage from "@/pages/LoginPage";
 import { commonConfigLegacyRedirectPath } from "@/utils/commonConfigRedirects";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { canonicalSessionSearch } from "@/config/aiWorkspaceNav";
 
+const LoginPage = lazy(() => import("@/pages/LoginPage"));
 const AppShell = lazy(() => import("@/layout/AppShell"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const ChartsPage = lazy(() => import("@/pages/ChartsPage"));

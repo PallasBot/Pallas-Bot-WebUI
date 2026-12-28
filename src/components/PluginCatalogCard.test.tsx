@@ -32,7 +32,7 @@ function renderCard(description?: string, overrides?: Partial<PluginRow>, onSele
 }
 
 const repair = vi.hoisted(() => vi.fn());
-vi.mock("@/api/consoleApi", () => ({ repairPluginDependencies: repair }));
+vi.mock("@/api/consoleApi", () => ({ repairPluginDependencies: repair, invalidatePluginsCache: vi.fn() }));
 
 it("repairs only after confirmation and sends the displayed requirements", async () => {
   api.confirm.mockResolvedValueOnce(false).mockResolvedValueOnce(true);
