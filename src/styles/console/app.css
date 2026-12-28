@@ -97,16 +97,6 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   margin: 0;
 }
 
-/* Reserve the full header width for version labels, not just the title column
-   left over after the avatar and sidebar toggle. */
-.shell__brand--expanded {
-  flex-wrap: wrap;
-}
-
-.shell__brand--expanded > .shell__brand-versions {
-  flex: 0 0 100%;
-}
-
 .shell__brand-mark-wrap {
   flex-shrink: 0;
   display: flex;
@@ -143,10 +133,7 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
 }
 
 .shell__brand-collapse--edge {
-  /* Keep the toggle alongside the title without subtracting from version width. */
-  position: absolute;
-  top: 8px;
-  right: 2px;
+  align-self: center;
   margin: 0;
 }
 
@@ -178,10 +165,6 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   align-items: center;
   gap: 6px;
   min-width: 0;
-}
-
-.shell__brand-main > .shell__brand-title-row {
-  padding-inline-end: 34px;
 }
 
 .shell__brand-meta {

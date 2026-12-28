@@ -77,20 +77,17 @@ function preventCurrentWorkspaceNavigation(event: MouseEvent<HTMLAnchorElement>,
   }
 }
 
-function ShellVersionBadges({ webui, bot, webuiCommit, botCommit, mobileTopbar = false }: {
-  webui: string; bot?: string; webuiCommit?: string; botCommit?: string; mobileTopbar?: boolean;
+function MobileVersionBadge({ webui, bot, webuiCommit, botCommit }: {
+  webui: string; bot?: string; webuiCommit?: string; botCommit?: string;
 }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <button type="button" className={cn("shell__brand-versions", mobileTopbar && "shell__brand-versions--topbar")}
+        <button type="button" className="shell__brand-versions shell__brand-versions--topbar"
           aria-label="查看版本信息" title={`WebUI ${webui}\nBot ${bot ?? "未确认"}`}>
           <span className="badge badge--version badge--compact shell__brand-version-label">
-            {!mobileTopbar && "WebUI "}{compactShellVersion(webui)}
+            {compactShellVersion(webui)}
           </span>
-          {!mobileTopbar && <span className="badge badge--version badge--compact shell__brand-version-label">
-            Bot {compactShellVersion(bot)}
-          </span>}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="max-w-[calc(100vw-32px)] space-y-3 p-3" aria-label="版本信息">
@@ -794,7 +791,7 @@ function AppShellContent() {
             <img className="shell__mobile-topbar-mark" src={brandMarkUrl} alt="" width={28} height={28} />
             <div className="shell__brand-title-row shell__mobile-topbar-title-row">
               <span className="shell__mobile-topbar-title">Pallas-Bot</span>
-              <ShellVersionBadges {...versionInfo} mobileTopbar />
+              <MobileVersionBadge {...versionInfo} />
             </div>
           </div>
           <button type="button" className="shell__mobile-topbar-btn" aria-label="全局搜索" onClick={(event) => openQuickNav(event.currentTarget)}>
@@ -805,7 +802,7 @@ function AppShellContent() {
 
       <aside className="shell__sidebar" aria-hidden={isNarrow || undefined}>
         <div className={cn("shell__sidebar-top", collapsed && !isNarrow && "shell__sidebar-top--collapsed")}>
-          <div className={cn("shell__brand", !(collapsed && !isNarrow) && "shell__brand--expanded")}>
+          <div className="shell__brand">
             {collapsed && !isNarrow ? (
               <div className="shell__brand-slot shell__brand-slot--avatar">
                 <div className="shell__brand-mark-wrap" title={connText}>
@@ -835,7 +832,6 @@ function AppShellContent() {
                     />
                   </div>
                 </div>
-                <ShellVersionBadges {...versionInfo} />
               </>
             )}
             {!isNarrow ? (
@@ -994,7 +990,6 @@ function AppShellContent() {
                       offLabel={connText}
                     />
                   </div>
-                  <ShellVersionBadges {...versionInfo} />
                 </div>
               </div>
               <DialogPrimitive.Close asChild>

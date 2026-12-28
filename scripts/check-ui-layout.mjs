@@ -619,25 +619,18 @@ try {
         if (width < 768) {
           const topbar = page.locator(".shell__mobile-topbar .shell__brand-versions");
           assert.equal(await topbar.locator(".shell__brand-version-label").count(), 1);
+          await topbar.click();
+          const versionDetails = page.getByRole("dialog", { name: "版本信息" });
+          await versionDetails.getByText("v4.7.1-2-ge1144a9", { exact: true }).waitFor();
+          await page.keyboard.press("Escape");
+          await versionDetails.waitFor({ state: "hidden" });
           await page.getByRole("button", { name: "打开菜单" }).click();
         }
-        const versions = page.locator(width < 768 ? ".shell-mobile-nav__panel .shell__brand-versions" : ".shell__sidebar .shell__brand-versions");
-        await versions.getByText("Bot v4.7.1-dev", { exact: true }).waitFor();
-        assert.equal(await versions.locator(".shell__brand-version-label").count(), 2);
-        const versionWidths = await versions.locator(".shell__brand-version-label").evaluateAll(nodes => nodes.map(node => ({
-          text: node.textContent, scroll: node.scrollWidth, client: node.clientWidth,
-          singleLine: node.getBoundingClientRect().height <= parseFloat(getComputedStyle(node).lineHeight) + 6,
-        })));
-        assert.ok(versionWidths.every(item => item.scroll <= item.client + 1 && item.singleLine), `sidebar versions must fit: ${JSON.stringify(versionWidths)}`);
-        if (width >= 768) {
-          const usable = await versions.evaluate(node => ({ width: node.clientWidth, parent: node.parentElement.clientWidth }));
-          assert.ok(usable.width >= usable.parent - 12, `desktop version rows use the full header width: ${JSON.stringify(usable)}`);
-        }
-        await versions.click();
-        const versionDetails = page.getByRole("dialog", { name: "版本信息" });
-        await versionDetails.getByText("v4.7.1-2-ge1144a9", { exact: true }).waitFor();
-        await page.keyboard.press("Escape");
-        await versionDetails.waitFor({ state: "hidden" });
+        const brand = page.locator(width < 768 ? ".shell-mobile-nav__brand-block" : ".shell__sidebar .shell__brand");
+        await brand.getByText("PBWebUI", { exact: true }).waitFor();
+        await brand.getByText("已连接", { exact: true }).waitFor();
+        assert.equal(await brand.locator(".shell__brand-versions").count(), 0, "sidebar version labels are absent");
+        assert.ok(await brand.evaluate(node => node.scrollWidth <= node.clientWidth + 1), "sidebar brand fits");
         const tools = page.locator(width < 768 ? ".shell-mobile-nav__tools" : ".shell__sidebar-tools");
         await tools.locator(".shell__sidebar-restart").first().waitFor();
         const actions = await tools.locator(".shell__quick-nav-trigger, .shell__sidebar-restart, .shell__sidebar-exit").evaluateAll(nodes => nodes.map(node => {
