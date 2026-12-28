@@ -22,10 +22,11 @@ export function aiRuntimeUpdateOverview(input: AiRuntimeUpdateInput): {
     return { state: "external", label: "外部管理", current, remote };
   }
   if (input.update_check_error) return { state: "unknown", label: "待检查", current, remote };
-  if (input.can_update && input.has_update === true) {
+  const comparable = input.can_update || (current !== "—" && remote !== "—");
+  if (comparable && input.has_update === true) {
     return { state: "update_available", label: "有更新", current, remote };
   }
-  if (input.can_update && input.has_update === false && current !== "—" && remote !== "—") {
+  if (input.has_update === false && current !== "—" && remote !== "—") {
     return { state: "current", label: "已是最新", current, remote };
   }
   return { state: "unknown", label: "待检查", current, remote };

@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { aiRuntimeUpdateOverview, releaseCheckState } from "@/utils/updateOverview";
 
 describe("aiRuntimeUpdateOverview", () => {
+  it("compares independent source checkouts without granting update permission", () => {
+    const source = { layout: "sibling", can_update: false, installed_ref: "abc", latest_ref: "abc" };
+    expect(aiRuntimeUpdateOverview({ ...source, has_update: false }).state).toBe("current");
+    expect(aiRuntimeUpdateOverview({ ...source, latest_ref: "def", has_update: true }).state).toBe("update_available");
+    expect(aiRuntimeUpdateOverview(source).state).toBe("unknown");
+  });
   it("marks a managed runtime behind its upstream as updateable", () => {
     expect(
       aiRuntimeUpdateOverview({

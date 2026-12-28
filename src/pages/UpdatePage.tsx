@@ -1548,6 +1548,8 @@ export default function UpdatePage() {
             <VersionPair current={aiRuntime.current} latest={aiRuntime.remote} />
             {aiInstallQ.data?.update_check_error ? (
               <p className="update-page__release-foot muted">检查失败：{aiInstallQ.data.update_check_error}</p>
+            ) : aiInstallQ.data?.deployment === "source" && !aiInstallQ.data.is_managed ? (
+              <p className="update-page__release-foot muted">独立管理{aiRuntime.state === "update_available" ? "，请在源码仓库中更新" : ""}</p>
             ) : aiRuntime.state === "update_available" ? (
               <p className="update-page__release-foot muted">更新会重新安装依赖并启动运行时</p>
             ) : null}

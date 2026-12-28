@@ -9,8 +9,12 @@ import { DraftProtectionProvider } from "@/components/DraftProtection";
 import { getActiveJob } from "@/utils/activeJobSession";
 import AiConfigConnectionSection from "@/pages/ai/sections/AiConfigConnectionSection";
 import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
+import MediaDirectory from "@/pages/media/MediaDirectory";
 
 const api = vi.hoisted(() => ({
+  browse: vi.fn(),
+  register: vi.fn(),
+  manage: vi.fn(),
   config: vi.fn(),
   installStatus: vi.fn(),
   runtime: vi.fn(),
@@ -32,6 +36,9 @@ const api = vi.hoisted(() => ({
 
 vi.mock("@/api/console", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/console")>()),
+  browseAiDirectory: api.browse,
+  registerAiDirectory: api.register,
+  setAiManagement: api.manage,
   fetchAiExtensionConfig: api.config,
   fetchAiInstallStatus: api.installStatus,
   fetchAiRuntimeStatus: api.runtime,
@@ -94,6 +101,24 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+it("browses server folders and waits for confirmation before switching", async () => {
+  const user = userEvent.setup();
+  api.browse.mockResolvedValue({ current: "/srv", entries: [] });
+  api.register.mockResolvedValue({ path: "/srv/new", installed: false });
+  const refresh = vi.fn().mockResolvedValue(undefined);
+  render(<MediaDirectory status={{ ai_root: "/old", can_select_root: true }} busy={false} refresh={refresh} />);
+  await user.click(screen.getByRole("button", { name: "选择目录" }));
+  await user.click(screen.getByRole("button", { name: "浏览服务器" }));
+  await user.click(await screen.findByRole("button", { name: "选择此目录" }));
+  await user.type(screen.getByLabelText("服务器绝对路径"), "/new");
+  await user.click(screen.getByRole("button", { name: "核对目录" }));
+  expect(api.register).toHaveBeenCalledWith("/srv/new");
+  expect(api.manage).not.toHaveBeenCalled();
+  await user.click(await screen.findByRole("button", { name: "设置安装目录" }));
+  expect(api.manage).toHaveBeenCalledWith({ path: "/srv/new", installed: false }, "/old", true);
+  expect(refresh).toHaveBeenCalled();
+});
 
 it.each([
   ["connection", "/connection", <AiConfigConnectionSection />],

@@ -50,6 +50,7 @@ export const AI_EXTENSION_DOCKER_LOG_MOUNT = "/ai-logs";
 /** Runtime layout 徽章文案（后端返回英文键）。 */
 export const AI_RUNTIME_LAYOUT_LABELS: Record<string, string> = {
   sibling: "同级源码",
+  custom: "自定义目录",
   managed: "托管安装",
   env: "环境变量路径",
   docker: "Docker",

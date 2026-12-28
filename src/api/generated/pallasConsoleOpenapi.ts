@@ -5372,6 +5372,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/ai-extension/directory": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ai Directory */
+        post: operations["_ai_directory_pallas_api_ai_extension_directory_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/ai-extension/install/status": {
         parameters: {
             query?: never;
@@ -9356,6 +9373,28 @@ export interface components {
             bot_id?: number | null;
             /** Note */
             note?: string | null;
+        };
+        /** _AiDirectoryBody */
+        _AiDirectoryBody: {
+            /**
+             * Action
+             * @enum {string}
+             */
+            action: "browse" | "register" | "manage" | "unmanage";
+            /** Path */
+            path: string;
+            /**
+             * Expected
+             * @default
+             */
+            expected: string;
+            /** Installed */
+            installed?: boolean | null;
+            /**
+             * Confirm
+             * @default false
+             */
+            confirm: boolean;
         };
         /** _AiExtensionConfigBody */
         _AiExtensionConfigBody: {
@@ -25917,6 +25956,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_RedisProbeResult_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _ai_directory_pallas_api_ai_extension_directory_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_AiDirectoryBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

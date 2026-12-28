@@ -2,6 +2,7 @@ import { formatLocalDateTime } from "@/utils/localDateTime";
 import { isAxiosError } from "axios";
 import type { AiExtensionLogKind } from "@/config/aiConstants";
 import type {
+  DbBackupBrowseData,
   CommunityPluginRow,
   OfficialExtensionRow,
   PluginRow,
@@ -343,7 +344,32 @@ export type LlmHistorySession = {
   last_content?: string;
 };
 
+export type AiDirectory = { path: string; installed: boolean };
+
+export async function browseAiDirectory(path: string | null) {
+  const { data } = await http.post("/ai-extension/directory", { action: "browse", path: path || "" });
+  const result = envelopeData<DbBackupBrowseData>(data);
+  if (!result) throw new Error("无法读取服务器目录");
+  return result;
+}
+
+export async function registerAiDirectory(path: string) {
+  const { data } = await http.post("/ai-extension/directory", { action: "register", path });
+  const result = envelopeData<AiDirectory>(data);
+  if (!result?.path) throw new Error("未能登记目录");
+  return result;
+}
+
+export async function setAiManagement(directory: AiDirectory, expected: string, managed: boolean) {
+  await http.post("/ai-extension/directory", {
+    ...directory, expected, action: managed ? "manage" : "unmanage", confirm: true,
+  });
+}
+
 export type AiInstallStatus = {
+  management_options?: AiDirectory[];
+  can_select_root?: boolean;
+  clone_target?: string;
   detected?: boolean;
   ai_root?: string | null;
   layout?: string;
@@ -353,7 +379,7 @@ export type AiInstallStatus = {
   can_clone?: boolean;
   can_bootstrap?: boolean;
   can_update?: boolean;
-  /** 托管仓相对远端是否有更新；null 表示探测失败/未查 */
+  /** 源码仓与上游的比较结果；null 表示探测失败/未查 */
   has_update?: boolean | null;
   installed_ref?: string | null;
   latest_ref?: string | null;

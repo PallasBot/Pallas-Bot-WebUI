@@ -25,6 +25,7 @@ import { axiosErrorDetail } from "@/api/http";
 import { isAxiosError } from "axios";
 import { alignMediaToken, fetchMediaReadiness, probeMediaReadiness } from "@/api/mediaReadinessApi";
 import MediaRedisSettings from "@/pages/media/MediaRedisSettings";
+import MediaDirectory from "@/pages/media/MediaDirectory";
 import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
 import { installConflict, planBlockers, planSummary, redisSummary, planHasRedisBlocker, MEDIA_REDIS_HREF } from "@/pages/media/mediaInstallPlan";
 import { isActiveInstall, useMediaInstallJob } from "@/pages/media/useMediaInstallJob";
@@ -488,6 +489,7 @@ export default function AiConfigMediaSection() {
     qc.invalidateQueries({ queryKey: ["ai-extension-config"] }),
     qc.invalidateQueries({ queryKey: ["ai-runtime"] }),
     qc.invalidateQueries({ queryKey: ["ai-install"] }),
+    qc.invalidateQueries({ queryKey: ["media-redis-settings"] }),
     qc.invalidateQueries({ queryKey: ["media-assets"] }),
     qc.invalidateQueries({ queryKey: ["media-readiness"] }),
     qc.invalidateQueries({ queryKey: ["sing-models"] }),
@@ -1354,7 +1356,7 @@ export default function AiConfigMediaSection() {
             }
             bodyClassName="!grid-cols-1 gap-3"
           >
-            {aiRootPath && <p className="break-all text-xs text-muted-foreground">安装目录：<code>{aiRootPath}</code></p>}
+            {installQ.data && <MediaDirectory status={installQ.data} busy={busy || Boolean(installStatusUnknown)} refresh={invalidate} />}
             {localInstallUi ? (
               <>
                 <div className="min-w-0 divide-y divide-[var(--surface-divider)]">

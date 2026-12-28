@@ -17,11 +17,17 @@ import { CornerLeftUp, FolderCheck, Home, X } from "lucide-react";
 export default function BackupDirPicker({
   open,
   initialPath,
+  browseDirectory = fetchDbBackupBrowse,
+  title = "选择备份父目录",
+  description = "在允许的目录范围内浏览并选择输出位置",
   onClose,
   onSelect,
 }: {
   open: boolean;
   initialPath?: string;
+  browseDirectory?: (path: string | null) => Promise<DbBackupBrowseData>;
+  title?: string;
+  description?: string;
   onClose: () => void;
   onSelect: (path: string) => void;
 }) {
@@ -33,7 +39,7 @@ export default function BackupDirPicker({
     setBusy(true);
     setErr("");
     try {
-      setBrowse(await fetchDbBackupBrowse(path?.trim() || null));
+      setBrowse(await browseDirectory(path?.trim() || null));
     } catch (e) {
       setErr(axiosErrorDetail(e));
       setBrowse(null);
@@ -75,8 +81,8 @@ export default function BackupDirPicker({
         }}
       >
         <DialogHeader className="border-b border-[color-mix(in_srgb,var(--border)_70%,transparent)] px-4 py-3 text-left">
-          <DialogTitle id="backup-dir-picker-title">选择备份父目录</DialogTitle>
-          <DialogDescription className="muted">在允许的目录范围内浏览并选择输出位置</DialogDescription>
+          <DialogTitle id="backup-dir-picker-title">{title}</DialogTitle>
+          <DialogDescription className="muted">{description}</DialogDescription>
         </DialogHeader>
 
         <div className="backup-dir-picker__bd min-h-0 flex-1 space-y-3 overflow-auto px-4 py-3">
@@ -85,7 +91,7 @@ export default function BackupDirPicker({
             className="backup-dir-picker__path muted backup-dir-picker__path-hover"
             title={browse?.current || ""}
           >
-            {pathTail}
+            {browseDirectory === fetchDbBackupBrowse ? pathTail : <span className="break-all">{browse?.current || pathTail}</span>}
           </div>
           <div className="backup-dir-picker__toolbar row-actions">
             <Button
@@ -104,7 +110,7 @@ export default function BackupDirPicker({
               variant="outline"
               size="sm"
               icon={Home}
-              disabled={busy || !browse?.default_path}
+              disabled={busy}
               onClick={() => void loadBrowse(browse?.default_path || "")}
             >
               默认目录
