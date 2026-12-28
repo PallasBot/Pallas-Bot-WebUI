@@ -787,7 +787,7 @@ function AppShellContent() {
 
       <aside className="shell__sidebar" aria-hidden={isNarrow || undefined}>
         <div className={cn("shell__sidebar-top", collapsed && !isNarrow && "shell__sidebar-top--collapsed")}>
-          <div className="shell__brand">
+          <div className={cn("shell__brand", !(collapsed && !isNarrow) && "shell__brand--expanded")}>
             {collapsed && !isNarrow ? (
               <div className="shell__brand-slot shell__brand-slot--avatar">
                 <div className="shell__brand-mark-wrap" title={connText}>
@@ -816,8 +816,8 @@ function AppShellContent() {
                       offLabel={connText}
                     />
                   </div>
-                  <ShellVersionBadges {...versionInfo} />
                 </div>
+                <ShellVersionBadges {...versionInfo} />
               </>
             )}
             {!isNarrow ? (

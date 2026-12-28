@@ -97,6 +97,16 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
   margin: 0;
 }
 
+/* Reserve the full header width for version labels, not just the title column
+   left over after the avatar and sidebar toggle. */
+.shell__brand--expanded {
+  flex-wrap: wrap;
+}
+
+.shell__brand--expanded > .shell__brand-versions {
+  flex: 0 0 100%;
+}
+
 .shell__brand-mark-wrap {
   flex-shrink: 0;
   display: flex;
@@ -133,7 +143,7 @@ html[data-theme="light"][data-ui-preset="shadcn"][data-surface="glass"] .shell__
 }
 
 .shell__brand-collapse--edge {
-  /* Only the title row shares space with the collapse control. Versions use the full text column. */
+  /* Keep the toggle alongside the title without subtracting from version width. */
   position: absolute;
   top: 8px;
   right: 2px;
@@ -208,8 +218,8 @@ button.shell__brand-versions .badge.shell__brand-version-label {
   font-size: 0.6875rem;
   font-variant-numeric: tabular-nums;
   line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .shell__brand-versions:hover .shell__brand-version-label {
@@ -223,6 +233,8 @@ button.shell__brand-versions .badge.shell__brand-version-label {
 button.shell__brand-versions--topbar .badge.shell__brand-version-label {
   font-size: 0.75rem;
   padding-inline: 6px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .shell__brand-sub {
