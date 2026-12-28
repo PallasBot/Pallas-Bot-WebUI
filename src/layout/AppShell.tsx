@@ -490,11 +490,17 @@ function AppShellContent() {
   }, []);
   // Update and store badges only appear in regular navigation, not the AI workspace.
   const showRegularNavNotices = !aiActive;
-  const healthQ = useQuery({ queryKey: ["health"], queryFn: () => fetchHealth(), refetchInterval: 15_000 });
+  const healthQ = useQuery({
+    queryKey: ["health"],
+    queryFn: () => fetchHealth(),
+    refetchIntervalInBackground: false,
+    refetchInterval: 15_000,
+  });
   const autoUpdateQ = useQuery({
     queryKey: ["webui-auto-update-status"],
     queryFn: fetchWebuiAutoUpdateStatus,
     enabled: showRegularNavNotices,
+    refetchIntervalInBackground: false,
     refetchInterval: 60_000,
   });
   const updateCheckQ = useQuery({
@@ -513,6 +519,7 @@ function AppShellContent() {
   const communityStoreQ = useQuery({
     queryKey: ["plugins-community-store", "nav-notice"],
     queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
+    refetchIntervalInBackground: false,
     refetchInterval: 180_000,
     staleTime: 120_000,
     retry: 1,
@@ -521,6 +528,7 @@ function AppShellContent() {
   const officialStoreQ = useQuery({
     queryKey: ["plugins-official-extensions", "nav-notice"],
     queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
+    refetchIntervalInBackground: false,
     refetchInterval: 180_000,
     staleTime: 120_000,
     retry: 1,

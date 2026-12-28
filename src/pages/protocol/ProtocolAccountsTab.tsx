@@ -250,6 +250,7 @@ export default function ProtocolAccountsTab() {
     queryKey: ["protocol-accounts", mountUrl],
     queryFn: () => protocolListAccounts(mountUrl!),
     enabled: Boolean(mountUrl),
+    refetchIntervalInBackground: false,
     refetchInterval: 8000,
   });
 
@@ -257,6 +258,7 @@ export default function ProtocolAccountsTab() {
     queryKey: ["protocol-snowluma-runtimes", mountUrl, "lite"],
     queryFn: () => protocolListSnowlumaRuntimes(mountUrl!, { lite: true }),
     enabled: Boolean(mountUrl),
+    refetchIntervalInBackground: false,
     refetchInterval: 8000,
   });
 

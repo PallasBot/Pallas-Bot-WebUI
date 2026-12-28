@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -118,6 +119,23 @@ it("keeps a pinned log updated when its continuation is appended", async () => {
   expect(view.container.querySelector(".log-line--virtual-pinned")).not.toBeNull();
 });
 
+it("loads history once and polls only while SSE is offline", async () => {
+  vi.useFakeTimers();
+  api.fetchLogs.mockResolvedValue(logs("hub"));
+  await act(async () => { render(<StrictMode><MemoryRouter><LogsPage /></MemoryRouter></StrictMode>); });
+  expect(api.fetchLogs).toHaveBeenCalledTimes(1);
+  const stream = StubEventSource.instances.at(-1)!;
+  act(() => stream.onopen?.());
+  await act(() => vi.advanceTimersByTimeAsync(16_000));
+  expect(api.fetchLogs).toHaveBeenCalledTimes(1);
+  await act(async () => stream.onerror?.());
+  await act(() => vi.advanceTimersByTimeAsync(8000));
+  expect(api.fetchLogs).toHaveBeenCalledTimes(2);
+  act(() => StubEventSource.instances.at(-1)?.onopen?.());
+  await act(() => vi.advanceTimersByTimeAsync(8000));
+  expect(api.fetchLogs).toHaveBeenCalledTimes(2);
+});
+
 it("keeps the selected source when an older HTTP response arrives late", async () => {
   const user = userEvent.setup();
   const oldHub = deferred<ReturnType<typeof logs>>();
@@ -125,12 +143,14 @@ it("keeps the selected source when an older HTTP response arrives late", async (
   api.fetchLogs.mockImplementation((_n: number, _scope: string, source: string) => {
     if (source === "work") return Promise.resolve(logs("work"));
     hubCalls += 1;
-    return hubCalls === 1 ? oldHub.promise : Promise.resolve(logs("hub"));
+    return hubCalls === 2 ? oldHub.promise : Promise.resolve(logs("hub"));
   });
 
   render(<MemoryRouter><LogsPage /></MemoryRouter>);
   await screen.findByText("hub response");
   await user.click(screen.getByRole("button", { name: /筛选/ }));
+  fireEvent.change(screen.getByLabelText("拉取条数"), { target: { value: "300" } });
+  await waitFor(() => expect(hubCalls).toBe(2));
   await user.click(screen.getByRole("combobox", { name: "日志来源" }));
   await user.click(screen.getByRole("option", { name: "work aux" }));
   await screen.findByText("work response");

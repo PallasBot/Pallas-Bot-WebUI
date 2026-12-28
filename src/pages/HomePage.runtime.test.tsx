@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,8 @@ import type { BotRow, HomeOverviewData } from "@/api/pallasTypes";
 import { fetchPluginRunStats } from "@/api/fullConsole";
 
 const api = vi.hoisted(() => ({
+  favorites: vi.fn(),
+  community: vi.fn(async () => ({})),
   runtime: vi.fn(),
   overview: vi.fn(),
   system: vi.fn(),
@@ -17,7 +19,7 @@ vi.mock("@/api/fullConsole", () => ({
   fetchSystemRuntime: api.runtime,
   fetchHomeOverview: api.overview,
   fetchSystem: api.system,
-  fetchCommunityStats: vi.fn(async () => ({})),
+  fetchCommunityStats: api.community,
   fetchFriendList: vi.fn(),
   fetchGroupList: vi.fn(),
   fetchMessageStats: vi.fn(async () => null),
@@ -30,7 +32,10 @@ vi.mock("@/api/fullConsole", () => ({
   peekPluginsCache: () => null,
 }));
 vi.mock("@/hooks/useBotFavorites", () => ({
-  useBotFavorites: () => ({ favorites: new Set<number>(), toggleFavorite: vi.fn() }),
+  useBotFavorites: () => {
+    api.favorites();
+    return { favorites: new Set<number>(), toggleFavorite: vi.fn() };
+  },
 }));
 
 const system = {
@@ -89,9 +94,11 @@ describe("dashboard independent performance sampling", () => {
     expect(screen.getByText("Bot 账号")).toBeTruthy();
     expect(api.system).not.toHaveBeenCalled();
     expect(api.overview).toHaveBeenCalledTimes(1);
+    const renders = api.favorites.mock.calls.length;
     const first = api.runtime.mock.calls.length;
     await waitFor(() => expect(view.container.querySelector(".home-sys-card__value")?.textContent).toMatch(/^67/), { timeout: 4500 });
     expect(api.runtime.mock.calls.length).toBeGreaterThan(first);
+    expect(api.favorites).toHaveBeenCalledTimes(renders);
     expect(api.overview).toHaveBeenCalledTimes(1);
     expect(api.system).not.toHaveBeenCalled();
     finishOverview(overview);
@@ -103,6 +110,21 @@ describe("dashboard independent performance sampling", () => {
     await new Promise(resolve => setTimeout(resolve, 3300));
     expect(api.runtime).toHaveBeenCalledTimes(count);
   }, 12_000);
+
+  it("refreshes the independent cards together on manual refresh", async () => {
+    api.overview.mockResolvedValue(overview);
+    api.runtime.mockResolvedValueOnce({ cpu_percent: 12 }).mockResolvedValue({ cpu_percent: 34 });
+    api.community.mockResolvedValueOnce({ deployments_online: 42 }).mockResolvedValue({ deployments_online: 43 });
+    const view = mount();
+    await screen.findByText("42");
+    await waitFor(() => expect(view.container.querySelector(".home-sys-card__value")?.textContent).toMatch(/^12/));
+    fireEvent.click(screen.getByRole("button", { name: "刷新账号信息与头像" }));
+    await screen.findByText("43");
+    await waitFor(() => expect(view.container.querySelector(".home-sys-card__value")?.textContent).toMatch(/^34/));
+    expect(api.runtime).toHaveBeenCalledTimes(2);
+    expect(api.update).toHaveBeenCalledTimes(2);
+    expect(api.overview).toHaveBeenLastCalledWith({ bypassCache: true });
+  });
 
   it("retains the old Bot system data and does not poll a missing endpoint", async () => {
     api.overview.mockResolvedValue(overview);
