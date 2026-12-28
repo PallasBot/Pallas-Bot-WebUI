@@ -20,7 +20,7 @@
 
 ### 路由私有样式
 
-`home-route.css`、`charts-route.css`、`community-route.css`、
+`home-route.css`、`charts-route.css`、`community-route.css`、`friends-groups-route.css`、
 `plugin-store-route.css`、`logs-route.css` 与 `log-errors-route.css`
 由相应的懒加载页面导入，不进 `main.tsx` 的入口样式。仅把能由页面选择器限定的规则放进这些文件；
 若选择器还服务别页、弹层或共用工具栏，留在共用文件。拆分或调整顺序时，检查宽屏和窄屏的级联结果。

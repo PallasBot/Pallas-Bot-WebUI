@@ -10,9 +10,9 @@ import PersonaOutputFirewallField from "@/components/config/PersonaOutputFirewal
 import TagsInput from "@/components/config/TagsInput";
 import { ChromeOptionLabel } from "@/components/ChromeField";
 import { ChipSelectGroup } from "@/components/ui/chip-select-group";
-import UiInput from "@/components/ui/UiInput";
 import { Combobox, type ComboboxOption } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
+import PasswordInput from "@/components/ui/password-input";
 import { NativeTextarea } from "@/components/ui/textarea";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { cn } from "@/lib/utils";
@@ -355,18 +355,18 @@ export default function ConfigFieldRenderer({
       ) : null}
 
       {usesSecretInput ? (
-        <UiInput
+        <PasswordInput
           id={controlId}
           name={`config-${field.name}`}
           spellCheck={false}
           autoCapitalize="off"
           aria-describedby={describedBy}
           className="form-field__control"
-          type="password"
-          revealable
+          variant="config"
+          fieldLabel="内容"
           autoComplete="new-password"
           value={modelValue}
-          onValueChange={onValueChange}
+          onChange={(e) => onValueChange(e.target.value)}
         />
       ) : null}
 

@@ -1,11 +1,9 @@
 // @vitest-environment jsdom
-import type { ReactElement } from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "@/components/ui/button";
-import UiButton from "@/components/ui/UiButton";
-import UiBadge, { type UiBadgeVariant } from "@/components/ui/UiBadge";
+import { Badge, type BadgeProps } from "@/components/ui/badge";
 
 afterEach(cleanup);
 
@@ -31,18 +29,12 @@ describe("Button hierarchy", () => {
   });
 });
 
-describe("UiButton adapter", () => {
-  it("keeps the legacy native type default of button", () => {
-    render(<UiButton>Default type</UiButton>);
-
-    expect((screen.getByRole("button", { name: "Default type" }) as HTMLButtonElement).type).toBe("button");
-  });
-
+describe("Button native behavior", () => {
   it("forwards an explicit type and native props", () => {
     render(
-      <UiButton type="submit" aria-label="Submit form" data-field="save">
+      <Button type="submit" aria-label="Submit form" data-field="save">
         Save
-      </UiButton>,
+      </Button>,
     );
 
     const button = screen.getByRole("button", { name: "Submit form" }) as HTMLButtonElement;
@@ -50,82 +42,19 @@ describe("UiButton adapter", () => {
     expect(button.getAttribute("data-field")).toBe("save");
   });
 
-  /** 适配层只做 API 映射：产出的变体类应与 shadcn Button 对应变体完全一致。 */
-  function classesFor(ui: ReactElement, expected: ReactElement): [string, string] {
-    const uiView = render(ui);
-    const uiClass = screen.getByRole("button").className;
-    uiView.unmount();
-    cleanup();
-    render(expected);
-    const expectedClass = screen.getByRole("button").className;
-    cleanup();
-    return [uiClass, expectedClass];
-  }
-
-  it("maps primary to the accent variant", () => {
-    const [uiClass, expectedClass] = classesFor(
-      <UiButton variant="primary">Primary</UiButton>,
-      <Button variant="default">Primary</Button>,
-    );
-    expect(uiClass).toBe(expectedClass);
-    expect(uiClass).toContain("bg-[var(--accent)]");
-  });
-
-  it("maps default to the neutral control variant", () => {
-    const [uiClass, expectedClass] = classesFor(
-      <UiButton variant="default">Neutral</UiButton>,
-      <Button variant="secondary">Neutral</Button>,
-    );
-    expect(uiClass).toBe(expectedClass);
-    expect(uiClass).not.toContain("bg-[var(--accent)]");
-  });
-
-  it("keeps destructive, outline, and ghost variant classes", () => {
-    for (const variant of ["destructive", "outline", "ghost"] as const) {
-      const [uiClass, expectedClass] = classesFor(
-        <UiButton variant={variant}>{variant}</UiButton>,
-        <Button variant={variant}>{variant}</Button>,
-      );
-      expect(uiClass).toBe(expectedClass);
-    }
-  });
-
-  it("maps sm, md, and lg sizes to the shared size scale", () => {
-    const sizeMap = { sm: "sm", md: "default", lg: "lg" } as const;
-    for (const size of ["sm", "md", "lg"] as const) {
-      const [uiClass, expectedClass] = classesFor(
-        <UiButton size={size}>{size}</UiButton>,
-        <Button variant="secondary" size={sizeMap[size]}>{size}</Button>,
-      );
-      expect(uiClass).toBe(expectedClass);
-    }
-  });
-
-  it("applies block width and merges caller classes", () => {
-    render(
-      <UiButton block className="custom-button">
-        Full width
-      </UiButton>,
-    );
-
-    const className = screen.getByRole("button", { name: "Full width" }).className;
-    expect(className).toContain("w-full");
-    expect(className).toContain("custom-button");
-  });
-
   it("preserves native click semantics and the disabled guard", async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
-    const { unmount } = render(<UiButton onClick={onClick}>Activate</UiButton>);
+    const { unmount } = render(<Button onClick={onClick}>Activate</Button>);
 
     await user.click(screen.getByRole("button", { name: "Activate" }));
     expect(onClick).toHaveBeenCalledTimes(1);
 
     unmount();
     render(
-      <UiButton disabled onClick={onClick}>
+      <Button disabled onClick={onClick}>
         Blocked
-      </UiButton>,
+      </Button>,
     );
     const disabled = screen.getByRole("button", { name: "Blocked" }) as HTMLButtonElement;
     expect(disabled.disabled).toBe(true);
@@ -134,13 +63,13 @@ describe("UiButton adapter", () => {
   });
 });
 
-describe("UiBadge adapter", () => {
-  it("keeps the ok to success variant mapping and other legacy variants", () => {
-    const cases: Array<[UiBadgeVariant, string]> = [
+describe("Badge", () => {
+  it("uses the expected semantic classes", () => {
+    const cases: Array<[BadgeProps["variant"], string]> = [
       ["default", "badge--info"],
       ["secondary", "badge--neutral"],
       ["outline", "badge--outline"],
-      ["ok", "badge--success"],
+      ["success", "badge--success"],
       ["warn", "badge--warning"],
       ["muted", "badge--muted"],
       ["destructive", "badge--danger"],
@@ -149,9 +78,9 @@ describe("UiBadge adapter", () => {
     for (const [variant, expectedClass] of cases) {
       const label = `${variant}-badge`;
       const view = render(
-        <UiBadge variant={variant} title={label}>
+        <Badge variant={variant} title={label}>
           {label}
-        </UiBadge>,
+        </Badge>,
       );
       expect(screen.getByText(label)).toBeTruthy();
       expect(screen.getByTitle(label).className).toContain(expectedClass);
@@ -159,11 +88,11 @@ describe("UiBadge adapter", () => {
     }
   });
 
-  it("defaults to the secondary variant and forwards attributes and caller classes", () => {
+  it("forwards attributes and caller classes on secondary badges", () => {
     render(
-      <UiBadge title="Status" data-kind="federation" className="custom-badge">
+      <Badge variant="secondary" title="Status" data-kind="federation" className="custom-badge">
         Enabled
-      </UiBadge>,
+      </Badge>,
     );
 
     const badge = screen.getByTitle("Status");

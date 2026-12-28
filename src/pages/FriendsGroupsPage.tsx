@@ -1,3 +1,4 @@
+import "@/styles/console/friends-groups-route.css";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
