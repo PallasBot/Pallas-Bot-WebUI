@@ -144,6 +144,7 @@ export default defineConfig(async ({ mode, command }): Promise<UserConfig> => {
             ) {
               return "vendor-react";
             }
+            if (id.includes("@radix-ui/") || id.includes("node_modules/cmdk/")) return "vendor-ui";
             if (id.includes("react-router")) return "vendor-router";
             if (id.includes("@tanstack")) return "vendor-query";
             if (id.includes("lucide-react")) return "vendor-lucide";

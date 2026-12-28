@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/community-route.css";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -207,13 +208,13 @@ function CommunityWorkspace() {
   const statsSeed = useMemo(() => {
     const peek = peekCommunityStatsCache();
     if (peek) return peek;
-    const home = qc.getQueryState<HomeOverviewData>(["home-overview"]);
+    const home = qc.getQueryState<HomeOverviewData>(queryKeys.homeOverview);
     if (home?.data?.community_stats) return { data: home.data.community_stats, ts: home.dataUpdatedAt };
     return { data: peekHomeOverviewCache()?.community_stats ?? undefined, ts: 0 };
   }, [qc]);
 
   const statsQ = useQuery({
-    queryKey: ["community-stats"],
+    queryKey: queryKeys.communityStats,
     queryFn: () => fetchCommunityStats({}),
     enabled: needsStats,
     initialData: statsSeed.data,
@@ -372,7 +373,7 @@ function CommunityWorkspace() {
         return;
       }
       await Promise.all([
-        qc.fetchQuery({ queryKey: ["community-stats"], queryFn: () => fetchCommunityStats({ bypassCache: true }), staleTime: 0 }),
+        qc.fetchQuery({ queryKey: queryKeys.communityStats, queryFn: () => fetchCommunityStats({ bypassCache: true }), staleTime: 0 }),
         corpusStatusQ.refetch(),
         ...(needsSetup ? [federationQ.refetch()] : []),
       ]);

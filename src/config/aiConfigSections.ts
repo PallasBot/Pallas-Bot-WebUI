@@ -167,9 +167,9 @@ export const AI_CONFIG_ROUTE_ITEMS = [
   { id: "sticker", label: "表情", icon: Smile, path: "/ai/config/sticker" },
   { id: "budget", label: "限额", icon: Gauge, path: "/ai/config/budget" },
   { id: "advanced", label: "高级", icon: Settings2, path: "/ai/config/advanced" },
-];
+] as const;
 
-const ROUTE_SECTION_IDS = new Set(AI_CONFIG_ROUTE_ITEMS.map((item) => item.id));
+type ConfigRouteId = (typeof AI_CONFIG_ROUTE_ITEMS)[number]["id"];
 
 export const AI_CONFIG_ROUTE_REDIRECTS: Record<string, string> = {
   search: "/ai/config/tools?panel=search",
@@ -178,7 +178,7 @@ export const AI_CONFIG_ROUTE_REDIRECTS: Record<string, string> = {
   media: "/ai/config/advanced#adv-drink",
 };
 
-export function resolveConfigSection(rawSection: string | undefined, search: string): string | null {
+export function resolveConfigSection(rawSection: string | undefined, search: string): ConfigRouteId | null {
   const raw = String(rawSection || "").trim().toLowerCase();
   const panel = new URLSearchParams(search).get("panel");
   if (raw === "logs") return null;
@@ -195,6 +195,5 @@ export function resolveConfigSection(rawSection: string | undefined, search: str
   if (raw === "search") return "tools";
   if (raw === "learning") return "budget";
   if (raw === "diagnostics" || raw === "media") return "advanced";
-  if (ROUTE_SECTION_IDS.has(raw)) return raw;
-  return "models";
+  return AI_CONFIG_ROUTE_ITEMS.find((item) => item.id === raw)?.id ?? "models";
 }

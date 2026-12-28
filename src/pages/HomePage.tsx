@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/home-route.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -360,7 +361,7 @@ type DashboardProps = {
 };
 
 const runtimeQuery = queryOptions({
-  queryKey: ["home-runtime"],
+  queryKey: queryKeys.homeRuntime,
   queryFn: ({ signal }) => fetchSystemRuntime(signal),
 });
 
@@ -378,7 +379,7 @@ function DashboardContent({ hasOverview, children }: { hasOverview: boolean; chi
 
 function CommunityLink({ overview, overviewSettled }: DashboardProps) {
   const communityQ = useQuery({
-    queryKey: ["community-stats"],
+    queryKey: queryKeys.communityStats,
     queryFn: () => fetchCommunityStats(),
     enabled: overviewSettled,
     refetchInterval: HOME_SYSTEM_POLL_MS,
@@ -418,7 +419,7 @@ function ThroughputMetrics({ overview, overviewSettled }: DashboardProps) {
   const stats = overview?.message_stats;
   const pluginRunStats = overview?.plugin_run_stats;
   const throughputQ = useQuery({
-    queryKey: ["home-throughput"],
+    queryKey: queryKeys.homeThroughput,
     initialData: stats ?? undefined,
     queryFn: () => fetchMessageStats(undefined, { includeHistory: false }),
     enabled: overviewSettled,
@@ -481,7 +482,7 @@ function AccountMetrics({ selectedAccount, stats, fetching }: {
   stats: HomeOverviewData["message_stats"] | undefined;
   fetching: boolean;
 }) {
-  const throughputQ = useQuery<HomeOverviewData["message_stats"]>({ queryKey: ["home-throughput"], enabled: false });
+  const throughputQ = useQuery<HomeOverviewData["message_stats"]>({ queryKey: queryKeys.homeThroughput, enabled: false });
   const clusterStats = throughputQ.data ?? stats;
 
   const scopedBotStatsRow = useMemo(() => {
@@ -529,7 +530,7 @@ function AccountMetrics({ selectedAccount, stats, fetching }: {
 
 function PluginMetric({ overview }: { overview?: HomeOverviewData }) {
   const { data: pluginCount } = useQuery({
-    queryKey: ["home-system"],
+    queryKey: queryKeys.homeSystem,
     queryFn: fetchSystem,
     enabled: false,
     select: (system) => system.plugin_count,
@@ -552,11 +553,11 @@ export default function HomePage() {
   const forceOverviewFetch = useRef(false);
   const overviewPeek = peekHomeOverviewCache();
   const overviewQ = useQuery({
-    queryKey: ["home-overview"],
+    queryKey: queryKeys.homeOverview,
     queryFn: async () => {
       const overview = await fetchHomeOverview({ bypassCache: forceOverviewFetch.current });
-      if (overview.system) queryClient.setQueryData(["home-system"], overview.system);
-      if (overview.message_stats) queryClient.setQueryData(["home-throughput"], overview.message_stats);
+      if (overview.system) queryClient.setQueryData(queryKeys.homeSystem, overview.system);
+      if (overview.message_stats) queryClient.setQueryData(queryKeys.homeThroughput, overview.message_stats);
       return overview;
     },
     initialData: overviewPeek ?? undefined,
@@ -586,7 +587,7 @@ export default function HomePage() {
   const instances = (overviewQ.data?.instances ?? undefined) as InstancesData | undefined;
   const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
   const socialQ = useQuery({
-    queryKey: ["home-social", selectedAccount, HOME_SOCIAL_LIST_LIMIT],
+    queryKey: queryKeys.homeSocial(selectedAccount, HOME_SOCIAL_LIST_LIMIT),
     queryFn: async () => {
       const acc = selectedAccount!;
       const [fl, gl, ov] = await Promise.all([
@@ -728,24 +729,24 @@ export default function HomePage() {
         overviewQ.refetch(),
         queryClient.getQueryData(runtimeQuery.queryKey) !== null &&
           queryClient.refetchQueries({ queryKey: runtimeQuery.queryKey, exact: true }),
-        queryClient.refetchQueries({ queryKey: ["update-check-all"], exact: true }),
-        queryClient.refetchQueries({ queryKey: ["community-stats"], exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.updateCheckAll, exact: true }),
+        queryClient.refetchQueries({ queryKey: queryKeys.communityStats, exact: true }),
         selectedConnected && socialQ.refetch(),
       ]);
       if (force && overviewResult.isSuccess) {
         if (overviewResult.data.compact) {
-          await Promise.all(["instances", "plugins", "plugins-catalog", "plugin-row"].map(
-            (key) => queryClient.invalidateQueries({ queryKey: [key] }),
+          await Promise.all([queryKeys.instances, queryKeys.plugins, queryKeys.pluginsCatalog, queryKeys.pluginRows].map(
+            (queryKey) => queryClient.invalidateQueries({ queryKey }),
           ));
           return;
         }
         const refreshedInstances = overviewResult.data.instances ? peekInstancesCache() : null;
         const refreshedPlugins = peekPluginsCache();
-        if (refreshedInstances) queryClient.setQueryData(["instances"], refreshedInstances);
+        if (refreshedInstances) queryClient.setQueryData(queryKeys.instances, refreshedInstances);
         if (refreshedPlugins) {
-          queryClient.setQueryData(["plugins"], refreshedPlugins);
-          queryClient.setQueryData(["plugins-catalog"], refreshedPlugins);
-          await queryClient.invalidateQueries({ queryKey: ["plugin-row"] });
+          queryClient.setQueryData(queryKeys.plugins, refreshedPlugins);
+          queryClient.setQueryData(queryKeys.pluginsCatalog, refreshedPlugins);
+          await queryClient.invalidateQueries({ queryKey: queryKeys.pluginRows });
         }
       }
     } finally {
@@ -1360,13 +1361,13 @@ function PerformanceCard({ system, dockerDeployment }: {
 
 function EnvironmentCards({ overview, overviewSettled }: DashboardProps) {
   const versionsQ = useQuery({
-    queryKey: ["update-check-all"],
+    queryKey: queryKeys.updateCheckAll,
     queryFn: () => fetchUpdateCheckAll(),
     enabled: overviewSettled,
     staleTime: HOME_UPDATE_STALE_MS,
   });
   const autoUpdateQ = useQuery({
-    queryKey: ["webui-auto-update-status"],
+    queryKey: queryKeys.autoUpdate,
     queryFn: fetchWebuiAutoUpdateStatus,
     enabled: overviewSettled,
     staleTime: HOME_UPDATE_STALE_MS,
@@ -1374,7 +1375,7 @@ function EnvironmentCards({ overview, overviewSettled }: DashboardProps) {
     refetchIntervalInBackground: false,
   });
   const systemQ = useQuery({
-    queryKey: ["home-system"],
+    queryKey: queryKeys.homeSystem,
     queryFn: fetchSystem,
     initialData: overview?.system ?? undefined,
     enabled: overviewSettled,
@@ -1383,7 +1384,7 @@ function EnvironmentCards({ overview, overviewSettled }: DashboardProps) {
     staleTime: HOME_SYSTEM_POLL_MS,
   });
   const health = overview?.health;
-  const currentHealth = useQuery<HealthResponse>({ queryKey: ["health"], enabled: false });
+  const currentHealth = useQuery<HealthResponse>({ queryKey: queryKeys.health, enabled: false });
   const system = systemQ.data ?? overview?.system;
   const botUpdate = versionsQ.data?.bot;
   const webUpdate = versionsQ.data?.webui;

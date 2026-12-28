@@ -42,7 +42,7 @@ describe("AI provider expert layout", () => {
 
   it("keeps model capabilities and effort attached to registered models", () => {
     const form = readSource("src/pages/ai/LlmProvidersForm.tsx");
-    const api = readSource("src/api/console.ts");
+    const api = readSource("src/api/pallasTypes.ts");
 
     expect(api).toContain("model_effort?: LlmProviderModelEffort | string;");
     expect(form).toContain("setRegisteredModelCapability");

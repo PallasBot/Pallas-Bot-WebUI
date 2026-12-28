@@ -1,16 +1,6 @@
+import { unwrapConsoleData as unwrap } from "./envelope";
+import type { ApiOk as ApiOkEnvelope } from "./pallasTypes";
 import { http } from "@/api/http";
-
-interface ApiOkEnvelope<T> {
-  ok: boolean;
-  data: T;
-}
-
-function unwrap<T>(body: ApiOkEnvelope<T> | null | undefined, path: string): T {
-  if (!body || typeof body !== "object" || !body.ok) {
-    throw new Error(`${path}: 响应异常`);
-  }
-  return body.data;
-}
 
 const BASE = "/llm/conversation-kernel/memory/graph";
 

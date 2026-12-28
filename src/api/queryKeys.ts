@@ -1,0 +1,33 @@
+export const queryKeys = {
+  plugins: ["plugins"],
+  pluginsCatalog: ["plugins-catalog"],
+  chartsPluginCatalog: ["charts-plugin-catalog"],
+  pluginRows: ["plugin-row"],
+  pluginVersions: ["plugin-version-catalog"],
+  globalDisable: ["plugins-global-disable"],
+  officialExtensions: ["official-extensions"],
+  communityStore: ["community-store"],
+  homeOverview: ["home-overview"],
+  homeSystem: ["home-system"],
+  homeThroughput: ["home-throughput"],
+  homeRuntime: ["home-runtime"],
+  homeSocial: (account: number | null, limit: number) => ["home-social", account, limit] as const,
+  communityStats: ["community-stats"],
+  health: ["health"],
+  system: ["system"],
+  instances: ["instances"],
+  autoUpdate: ["webui-auto-update-status"],
+  updateCheckAll: ["update-check-all"],
+  aiInstall: ["ai-install"],
+  pluginRow: (name: string) => ["plugin-row", name] as const,
+  pluginVersion: (kind: string, id: string, repository: string, nonce: number) =>
+    ["plugin-version-catalog", kind, id, repository, nonce] as const,
+  navNotice: {
+    officialExtensions: ["plugins-official-extensions", "nav-notice"],
+    communityStore: ["plugins-community-store", "nav-notice"],
+  },
+  logs: {
+    allErrors: ["log-errors"],
+    errors: (source: string, query: string) => ["log-errors", source, query] as const,
+  },
+} as const;

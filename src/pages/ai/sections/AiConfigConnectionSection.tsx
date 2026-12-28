@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { axiosErrorDetail } from "@/api/http";
@@ -75,7 +76,7 @@ export default function AiConfigConnectionSection() {
 
   const aiCfgQ = useQuery({ queryKey: ["ai-extension-config"], queryFn: fetchAiExtensionConfig });
   const runtimeQ = useQuery({ queryKey: ["ai-runtime"], queryFn: fetchAiRuntimeStatus });
-  const installQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
+  const installQ = useQuery({ queryKey: queryKeys.aiInstall, queryFn: fetchAiInstallStatus });
 
   useEffect(() => {
     if (!aiCfgQ.data) return;
@@ -87,7 +88,7 @@ export default function AiConfigConnectionSection() {
     await Promise.all([
       qc.invalidateQueries({ queryKey: ["ai-extension-config"] }),
       qc.invalidateQueries({ queryKey: ["ai-runtime"] }),
-      qc.invalidateQueries({ queryKey: ["ai-install"] }),
+      qc.invalidateQueries({ queryKey: queryKeys.aiInstall }),
     ]);
   };
 

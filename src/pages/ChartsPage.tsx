@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import "@/styles/console/charts-route.css";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -111,7 +112,7 @@ export default function ChartsPage() {
   }
 
   const { favorites } = useBotFavorites();
-  const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const instQ = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances() });
   const ingressQ = useIngressDispatch();
   const ingressHistoryQ = useQuery({
     queryKey: ["ingress-dispatch-history", ingressHistoryWindowSec],

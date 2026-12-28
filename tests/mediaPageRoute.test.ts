@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const app = readFileSync(resolve(process.cwd(), "src/App.tsx"), "utf8");
-const config = readFileSync(resolve(process.cwd(), "src/pages/ai/sections/ConfigSectionBody.tsx"), "utf8");
+const config = readFileSync(resolve(process.cwd(), "src/pages/ai/sections/AdvancedConfigSection.tsx"), "utf8");
 const configSections = readFileSync(resolve(process.cwd(), "src/config/aiConfigSections.ts"), "utf8");
 const nav = readFileSync(resolve(process.cwd(), "src/config/mainNav.ts"), "utf8");
 const page = readFileSync(resolve(process.cwd(), "src/pages/media/MediaPage.tsx"), "utf8");

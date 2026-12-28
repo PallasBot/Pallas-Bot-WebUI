@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useId, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bot } from "lucide-react";
@@ -95,7 +96,7 @@ export default function ConfigFieldRenderer({
 
   const { favorites } = useBotFavorites();
   const instQ = useQuery({
-    queryKey: ["instances"],
+    queryKey: queryKeys.instances,
     queryFn: () => fetchInstances(),
     enabled: usesBotId,
     staleTime: 30_000,

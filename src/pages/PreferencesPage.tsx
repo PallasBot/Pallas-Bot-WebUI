@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { ChevronDown, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -130,7 +131,7 @@ export default function PreferencesPage() {
   const setupKnown = setupQ.isSuccess && isKnownSetupStatus(setupQ.data);
   const checkingSetup = setupQ.isFetching || setupQ.isPending;
   const canSavePassword = setupKnown && !checkingSetup && !pwdBusy;
-  const healthQ = useQuery({ queryKey: ["health"], queryFn: () => fetchHealth() });
+  const healthQ = useQuery({ queryKey: queryKeys.health, queryFn: () => fetchHealth() });
   const devMode = healthQ.data?.console?.pallas_webui_dev_mode;
   const appearanceChanged = Object.entries(APPEARANCE_DEFAULTS).some(
     ([key, value]) => prefs[key as keyof typeof APPEARANCE_DEFAULTS] !== value,
@@ -159,7 +160,7 @@ export default function PreferencesPage() {
   }
 
   function onWebuiDevModeUpdated(active: boolean) {
-    qc.setQueryData(["health"], (prev: Awaited<ReturnType<typeof fetchHealth>> | undefined) =>
+    qc.setQueryData(queryKeys.health, (prev: Awaited<ReturnType<typeof fetchHealth>> | undefined) =>
       prev ? { ...prev, console: { ...prev.console, pallas_webui_dev_mode: active } } : prev,
     );
   }

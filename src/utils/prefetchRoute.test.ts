@@ -49,3 +49,14 @@ describe("AI route preloading", () => {
     await vi.waitFor(() => expect(loaded.timeline).toHaveBeenCalledTimes(1));
   });
 });
+
+const warmed = vi.hoisted(() => vi.fn());
+vi.mock("@/pages/RepeaterPage", () => { warmed("repeater"); return {}; });
+vi.mock("@/pages/SettingsPage", () => { warmed("settings"); return {}; });
+vi.mock("@/pages/BlacklistPage", () => { warmed("blacklist"); return {}; });
+vi.mock("@/pages/InboundFilterPage", () => { warmed("inbound-filter"); return {}; });
+
+it.each(["repeater", "settings", "blacklist", "inbound-filter"])("warms /%s", async (route) => {
+  prefetchRouteChunk(`/${route}/?tab=1#anchor`);
+  await vi.waitFor(() => expect(warmed).toHaveBeenCalledWith(route));
+});

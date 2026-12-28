@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -87,11 +88,11 @@ export default function InstancesPage() {
   const [focusAdmins, setFocusAdmins] = useState(false);
 
   const q = useQuery({
-    queryKey: ["instances"],
+    queryKey: queryKeys.instances,
     queryFn: () => fetchInstances({ bypassCache: forceInstancesFetch.current }),
   });
   const pluginsQ = useQuery({
-    queryKey: ["plugins"],
+    queryKey: queryKeys.plugins,
     queryFn: () => fetchPlugins({ bypassCache: forcePluginsFetch.current }),
   });
 
@@ -252,11 +253,11 @@ export default function InstancesPage() {
       if (instancesResult.isError) throw instancesResult.error;
       if (pluginsResult.isError) throw pluginsResult.error;
       if (pluginsResult.data) {
-        queryClient.setQueryData(["plugins-catalog"], pluginsResult.data);
+        queryClient.setQueryData(queryKeys.pluginsCatalog, pluginsResult.data);
       }
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ["plugin-row"] }),
-        queryClient.invalidateQueries({ queryKey: ["home-overview"] }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.pluginRows }),
+        queryClient.invalidateQueries({ queryKey: queryKeys.homeOverview }),
       ]);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));

@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
@@ -491,33 +492,33 @@ function AppShellContent() {
   // Update and store badges only appear in regular navigation, not the AI workspace.
   const showRegularNavNotices = !aiActive;
   const healthQ = useQuery({
-    queryKey: ["health"],
+    queryKey: queryKeys.health,
     queryFn: () => fetchHealth(),
     refetchIntervalInBackground: false,
     refetchInterval: 15_000,
   });
   const autoUpdateQ = useQuery({
-    queryKey: ["webui-auto-update-status"],
+    queryKey: queryKeys.autoUpdate,
     queryFn: fetchWebuiAutoUpdateStatus,
     enabled: showRegularNavNotices,
     refetchIntervalInBackground: false,
     refetchInterval: 60_000,
   });
   const updateCheckQ = useQuery({
-    queryKey: ["update-check-all"],
+    queryKey: queryKeys.updateCheckAll,
     queryFn: () => fetchUpdateCheckAll(),
     staleTime: 60_000,
     // The update page owns this query there so its cache-first read can render first.
     enabled: deferred && showRegularNavNotices && !isNavActive(location.pathname, "/update"),
   });
   const aiInstallQ = useQuery({
-    queryKey: ["ai-install"],
+    queryKey: queryKeys.aiInstall,
     queryFn: fetchAiInstallStatus,
     enabled: showRegularNavNotices,
     staleTime: 60_000,
   });
   const communityStoreQ = useQuery({
-    queryKey: ["plugins-community-store", "nav-notice"],
+    queryKey: queryKeys.navNotice.communityStore,
     queryFn: () => fetchCommunityPluginStore({ skipAssets: true }),
     refetchIntervalInBackground: false,
     refetchInterval: 180_000,
@@ -526,7 +527,7 @@ function AppShellContent() {
     enabled: deferred && showRegularNavNotices,
   });
   const officialStoreQ = useQuery({
-    queryKey: ["plugins-official-extensions", "nav-notice"],
+    queryKey: queryKeys.navNotice.officialExtensions,
     queryFn: () => fetchOfficialExtensions({ skipAssets: true }),
     refetchIntervalInBackground: false,
     refetchInterval: 180_000,

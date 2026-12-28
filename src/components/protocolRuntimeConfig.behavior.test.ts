@@ -38,9 +38,9 @@ describe("SnowLuma Runtime 配置即时回显", () => {
   it("协议刷新与 Runtime 保存都会刷新全局实例快照", () => {
     expect(protocolPageSource).toContain("await reload()");
     expect(protocolMountSource).toContain("refreshInstancesCatalogGlobal()");
-    expect(protocolMountSource).toContain('queryClient.setQueryData(["instances"]');
+    expect(protocolMountSource).toContain('queryClient.setQueryData(queryKeys.instances');
     expect(protocolMountSource).toContain("setReloadError(error)");
-    expect(catalogInvalidationSource).toContain('queryClient.invalidateQueries({ queryKey: ["instances"] })');
+    expect(catalogInvalidationSource).toContain('queryClient.invalidateQueries({ queryKey: queryKeys.instances })');
     expect(catalogInvalidationSource).toContain("invalidateInstancesCache()");
     expect(accountWorkspaceSource).toContain(
       'qc.invalidateQueries({ queryKey: ["protocol-accounts", mountUrl] })',

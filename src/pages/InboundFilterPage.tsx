@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { Bot, Users, History, Save, ShieldCheck } from "lucide-react";
@@ -188,7 +189,7 @@ function ScopedWords({ scope }: { scope: Scope }) {
   const { label, hint, list, icon: Icon } = scopes[scope];
   const targets = useQuery({ queryKey: ["inbound-targets", scope], queryFn: list });
   const client = useQueryClient();
-  const instances = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances(), retry: false });
+  const instances = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances(), retry: false });
   const botOptions = useMemo(() => {
     const data = instances.data;
     const ids = new Set([

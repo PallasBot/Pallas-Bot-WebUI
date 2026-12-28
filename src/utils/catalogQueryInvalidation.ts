@@ -1,19 +1,28 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { invalidateInstancesCache } from "@/api/consoleApi";
+import { invalidateInstancesCache, invalidatePluginsCache } from "@/api/consoleApi";
+import { queryKeys } from "@/api/queryKeys";
 
-export function invalidatePluginCatalogQueries(queryClient: QueryClient) {
-  return Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["plugins"] }),
-    queryClient.invalidateQueries({ queryKey: ["plugins-catalog"] }),
-    queryClient.invalidateQueries({ queryKey: ["plugin-row"] }),
-    queryClient.invalidateQueries({ queryKey: ["home-overview"] }),
-  ]);
+const pluginCatalogKeys = [
+  queryKeys.plugins,
+  queryKeys.pluginsCatalog,
+  queryKeys.chartsPluginCatalog,
+  queryKeys.pluginRows,
+  queryKeys.homeOverview,
+  queryKeys.officialExtensions,
+  queryKeys.communityStore,
+  queryKeys.navNotice.officialExtensions,
+  queryKeys.navNotice.communityStore,
+];
+
+export function invalidatePluginCatalogQueries(queryClient: QueryClient, refetchType: "active" | "none" = "active") {
+  invalidatePluginsCache();
+  return Promise.all(pluginCatalogKeys.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType })));
 }
 
 export function invalidateInstanceCatalogQueries(queryClient: QueryClient) {
   invalidateInstancesCache();
   return Promise.all([
-    queryClient.invalidateQueries({ queryKey: ["instances"] }),
-    queryClient.invalidateQueries({ queryKey: ["home-overview"] }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.instances }),
+    queryClient.invalidateQueries({ queryKey: queryKeys.homeOverview }),
   ]);
 }

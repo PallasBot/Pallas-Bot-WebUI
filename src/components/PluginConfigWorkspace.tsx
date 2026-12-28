@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { isInboundFilterField } from "@/config/inboundFilterFields";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import {
@@ -384,7 +385,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     enabled: Boolean(name) && canUseRaw && mode === "raw",
   });
   const pluginRowQ = useQuery({
-    queryKey: ["plugin-row", name],
+    queryKey: queryKeys.pluginRow(name),
     queryFn: async () => {
       const rows = await fetchPlugins();
       return rows.find((r) => (r.resolved_plugin_id || r.name) === name) ?? null;

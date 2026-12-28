@@ -1,3 +1,4 @@
+import { queryKeys } from "@/api/queryKeys";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -497,7 +498,7 @@ export default function UpdatePage() {
   });
   const forceNextCheck = useRef(false);
   const q = useQuery({
-    queryKey: ["update-check-all"],
+    queryKey: queryKeys.updateCheckAll,
     queryFn: async ({ queryKey, signal }) => {
       const fresh = forceNextCheck.current;
       forceNextCheck.current = false;
@@ -535,13 +536,13 @@ export default function UpdatePage() {
     },
     retry: false,
   });
-  const aiInstallQ = useQuery({ queryKey: ["ai-install"], queryFn: fetchAiInstallStatus });
+  const aiInstallQ = useQuery({ queryKey: queryKeys.aiInstall, queryFn: fetchAiInstallStatus });
   const autoQ = useQuery({
-    queryKey: ["webui-auto-update-status"],
+    queryKey: queryKeys.autoUpdate,
     queryFn: fetchWebuiAutoUpdateStatus,
     refetchInterval: 60_000,
   });
-  const instQ = useQuery({ queryKey: ["instances"], queryFn: () => fetchInstances() });
+  const instQ = useQuery({ queryKey: queryKeys.instances, queryFn: () => fetchInstances() });
   const web = q.data?.webui;
   const bot = q.data?.bot;
   const aiRuntime = aiRuntimeUpdateOverview(aiInstallQ.data || {});
@@ -591,7 +592,7 @@ export default function UpdatePage() {
   const isDocker = bot?.deployment_mode === "docker";
   const botTrack = !isDocker && (bot?.update_track || autoDraft.bot_update_track || "release") === "branch" ? "branch" : "release";
   // Observe data already fetched by AppShell and the version list.
-  const health = useQuery<HealthResponse>({ queryKey: ["health"], enabled: false });
+  const health = useQuery<HealthResponse>({ queryKey: queryKeys.health, enabled: false });
   const localGit = useQuery<BotGitStatusData>({ queryKey: ["bot-git-status"], enabled: false });
   const bootVersion = botStartupVersion(health.data);
   const selectedBranch = bot?.update_branch?.trim() || bot?.upstream_ref?.replace(/^origin\//, "") || bot?.current_branch;
@@ -731,8 +732,8 @@ export default function UpdatePage() {
         if (cancelled || watcher.signal.aborted) return;
         setApplyPercent(100);
         await Promise.all([
-          qc.invalidateQueries({ queryKey: ["webui-auto-update-status"] }),
-          qc.invalidateQueries({ queryKey: ["update-check-all"] }),
+          qc.invalidateQueries({ queryKey: queryKeys.autoUpdate }),
+          qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
         ]);
         if (cancelled || watcher.signal.aborted) return;
         const resultMsg = done.result?.message || done.message || "更新完成";
@@ -817,7 +818,7 @@ export default function UpdatePage() {
     void (async () => {
       try {
         await postWebuiAutoUpdateAck();
-        await qc.invalidateQueries({ queryKey: ["webui-auto-update-status"] });
+        await qc.invalidateQueries({ queryKey: queryKeys.autoUpdate });
       } catch {
         /* ignore */
       }
@@ -935,8 +936,8 @@ export default function UpdatePage() {
       await putPluginConfig(PB_WEBUI_PLUGIN, Object.fromEntries(keys.map((key) => [fields[key], next[key]])));
       setAutoDraft(next);
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["webui-auto-update-status"] }),
-        qc.invalidateQueries({ queryKey: ["update-check-all"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.autoUpdate }),
+        qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
         invalidatePluginCatalogQueries(qc),
       ]);
       const anyOn = next.webui_enabled || next.bot_enabled || next.plugins_enabled;
@@ -985,8 +986,8 @@ export default function UpdatePage() {
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyPercent(100);
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["webui-auto-update-status"] }),
-        qc.invalidateQueries({ queryKey: ["update-check-all"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.autoUpdate }),
+        qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
       ]);
       if (watcher.signal.aborted || !mountedRef.current) return;
       const { result, reload } = autoUpdateFeedback(done);
@@ -1133,10 +1134,10 @@ export default function UpdatePage() {
         showBotResult(done);
       }
       await Promise.all([
-        qc.invalidateQueries({ queryKey: ["update-check-all"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
         qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
         qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-        qc.invalidateQueries({ queryKey: ["health"] }),
+        qc.invalidateQueries({ queryKey: queryKeys.health }),
       ]);
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyKind(null);
@@ -1245,8 +1246,8 @@ export default function UpdatePage() {
                   aiInstallQ.refetch(),
                   qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
                   qc.invalidateQueries({ queryKey: ["bot-git-history"] }),
-                  qc.invalidateQueries({ queryKey: ["plugins-official-extensions", "nav-notice"] }),
-                  qc.invalidateQueries({ queryKey: ["plugins-community-store", "nav-notice"] }),
+                  qc.invalidateQueries({ queryKey: queryKeys.navNotice.officialExtensions }),
+                  qc.invalidateQueries({ queryKey: queryKeys.navNotice.communityStore }),
                   qc.invalidateQueries({ queryKey: ["webui-release-versions"] }),
                 ]);
               }}

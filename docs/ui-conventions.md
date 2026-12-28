@@ -52,8 +52,7 @@
 
 - 组件：`Select` / `Popover` / `DropdownMenu` Content → `ui-surface-popover`；`Dialog` / `AlertDialog` → `ui-surface-dialog`（居中实心底）
 - **标题 / 副标题一律左对齐**（`DialogHeader` / `AlertDialogHeader` / Title / Description 默认 `text-left`；勿用居中标题）
-- **配置类弹窗**用 shadcn `Dialog`，勿再用 `ConsoleModal` / 右侧 `Sheet`
-- 存量 `ConsoleModal` 仅兼容未迁移弹窗；新配置类弹窗一律 shadcn `Dialog`
+- **配置类弹窗**用 shadcn `Dialog`，勿再用右侧 `Sheet`
 - 菜单：**近实心底** + 轻阴影；glass 模式只轻 blur（高不透明），避免半透 + 强阴影叠出脏边
 - `SelectItem`：悬停用弱灰底，勾选色走 `--accent`（勿用重 accent 铺底）
 - **配置弹窗一律实心底**（`--bg-card`），不随「毛玻璃」半透
