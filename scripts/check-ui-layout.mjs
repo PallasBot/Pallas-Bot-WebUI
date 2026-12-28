@@ -326,6 +326,11 @@ try {
       let holdMediaRefresh = false;
       let mediaRefreshStarted = false;
       let releaseMediaRefresh;
+      const ollamaWrites = [];
+      const ollamaProviders = ["ollama-a", "ollama-b"].map((id, index) => ({
+        id, kind: "local", enabled: true, base_url: `http://127.0.0.1:${11434 + index}`, default_model: id + "-model",
+        api_key_env: "", request_method: "ollama_chat", task_models: {}, models: [],
+      }));
       await context.route("**/*", async route => {
         const url = new URL(route.request().url());
         if (url.origin !== origin) return route.abort();
@@ -356,6 +361,27 @@ try {
           }
           if (key === "/group-configs/876543210" && route.request().method() === "PUT") {
             return route.fulfill({ json: { ok: true, data: { ...fixtures[key], ...route.request().postDataJSON() } } });
+          }
+          const ollamaId = url.searchParams.get("provider_id");
+          if (key === "/common-config/llm/providers" && route.request().method() === "GET") {
+            const data = fixtures[key];
+            return route.fulfill({ json: { ok: true, data: { ...data, providers: [...data.providers, ...ollamaProviders] } } });
+          }
+          if (/^\/common-config\/llm\/providers\/ollama-[ab]\/models$/.test(key)) {
+            const id = key.split("/").at(-2);
+            return route.fulfill({ json: { ok: true, data: { ok: true, models: [id + "-model"] } } });
+          }
+          if (key.startsWith("/common-config/llm/model-admin") && ollamaId) {
+            assert.ok(ollamaProviders.some(provider => provider.id === ollamaId));
+            if (route.request().method() === "POST") ollamaWrites.push({ provider: ollamaId, key });
+            return route.fulfill({ json: { ok: true, data: { provider_id: ollamaId, model: ollamaId + "-model", ai_reachable: true, num_gpu: ollamaId === "ollama-a" ? 2 : 8, num_gpu_supported: true } } });
+          }
+          if (key === "/common-config/llm/local-routing" && ollamaId) {
+            if (route.request().method() === "PUT") {
+              ollamaWrites.push({ provider: ollamaId, key });
+              return route.fulfill({ json: { ok: true, data: { ...route.request().postDataJSON(), provider_id: ollamaId } } });
+            }
+            return route.fulfill({ json: { ok: true, data: { provider_id: ollamaId, llm_model: ollamaId + "-model" } } });
           }
           if (route.request().method() !== "GET") return route.abort();
           if (key === "/repeater-metrics/trace") {
@@ -520,6 +546,38 @@ try {
           if (name === "Bot") await page.getByRole("button", { name: "移除 示例" }).waitFor();
         }
         assert.ok(await page.locator(".page-viewport__body").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+      }
+      // Each saved local provider owns its runtime and tier tabs, no duplicate directory entry.
+      for (const [width, height] of [[1440, 900], [1280, 720], [1024, 768], [768, 844], [390, 844], [320, 700], [844, 390]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(origin + "/pallas/ai/config/provider?panel=runtime", { waitUntil: "domcontentloaded" });
+        const view = page.getByRole("tablist", { name: "服务商配置视图" });
+        await view.getByRole("tab", { name: "运行管理" }).waitFor();
+        assert.equal(await view.getByRole("tab", { name: "运行管理" }).getAttribute("aria-selected"), "true");
+        await page.getByText("配置模型：ollama-a-model", { exact: true }).waitFor();
+        assert.equal(await page.getByLabel("GPU 层数", { exact: true }).inputValue(), "2");
+        const tabs = await view.evaluate(el => ({ width: el.clientWidth, scroll: el.scrollWidth,
+          labels: [...el.querySelectorAll(".seg-tabs__label")].map(t => ({ client: t.clientWidth, scroll: t.scrollWidth })) }));
+        assert.ok(tabs.scroll <= tabs.width + 1 && tabs.labels.every(label => label.scroll <= label.client + 1), "Ollama tab labels must fit " + JSON.stringify(tabs));
+        if (width < 1180) {
+          await page.getByRole("combobox", { name: "切换服务商" }).click();
+          await page.getByRole("option", { name: "ollama-b", exact: true }).click();
+        } else {
+          await page.getByRole("list", { name: "服务商列表" }).getByRole("button", { name: /ollama-b/ }).click();
+        }
+        await view.getByRole("tab", { name: "运行管理" }).click();
+        await page.getByText("配置模型：ollama-b-model", { exact: true }).waitFor();
+        assert.equal(await page.getByLabel("GPU 层数", { exact: true }).inputValue(), "8");
+        assert.equal(await page.getByText("配置模型：ollama-a-model", { exact: true }).count(), 0);
+        await page.getByRole("button", { name: "重载模型", exact: true }).click();
+        await page.getByRole("button", { name: "重载模型", exact: true }).waitFor();
+        await view.getByRole("tab", { name: "模型分档" }).click();
+        const toggle = page.getByRole("checkbox", { name: "启用 Ollama 多模型" });
+        await toggle.waitFor();
+        assert.equal(await toggle.isChecked(), false);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), "Ollama config document overflow");
+        assert.deepEqual(ollamaWrites.at(-1), { provider: "ollama-b", key: "/common-config/llm/model-admin/reload" });
+        console.log(`Ollama instances ${width}×${height} ${theme}: scoped status, actions, tier tabs fit`);
       }
       // Provider tools and task routing share the compact mobile layout without an empty third tab.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {

@@ -117,3 +117,33 @@ it("enables decision only for explicitly selected models, preserves it through b
   cleared.turn_decision.backup.model = "";
   expect(row(applyTaskRoutes(configured, cleared))?.candidates).toEqual([]);
 });
+
+it("uses each local instance's own default or tier and preserves explicitly assigned models", () => {
+  const doc: LlmProvidersConfig = {
+    providers: [
+      provider("ollamaA", { kind: "local", base_url: "http://a:11434", task_models: { drunk: "a-explicit" } }),
+      provider("ollamaB", { kind: "local", base_url: "http://b:11434" }),
+    ],
+    routing: { chain_fallback: [], route_source: "tasks", tasks: { llm_chat: "ollamaA", drunk: "ollamaA", affect_refine: "ollamaB", turn_decision: "ollamaA" },
+      task_backups: { llm_chat: "ollamaB" }, task_backup_models: { llm_chat: "b-explicit" } },
+  };
+  const rows = summarizeTaskRouting(doc, { llm_model: "legacy-global" }, {
+    ollamaA: { llm_model: "a-default", local_multi_model_enabled: true, task_models: { llm_chat: "a-tier", drunk: "a-tier-drunk" } },
+    ollamaB: { llm_model: "b-default", local_multi_model_enabled: false, task_models: { affect_refine: "b-ignored-tier" } },
+  });
+  expect(rows.find(row => row.task === "llm_chat")?.candidates.map(c => c.model)).toEqual(["a-tier", "b-explicit"]);
+  expect(rows.find(row => row.task === "drunk")?.candidates.map(c => c.model)).toEqual(["a-explicit"]);
+  expect(rows.find(row => row.task === "affect_refine")?.candidates.map(c => c.model)).toEqual(["b-default"]);
+  expect(rows.find(row => row.task === "turn_decision")?.candidates).toEqual([]);
+});
+
+it("does not leak legacy or another scoped default when a local instance is not yet confirmed", () => {
+  const doc: LlmProvidersConfig = {
+    providers: [provider("A", { kind: "local" }), provider("B", { kind: "local" })],
+    routing: { chain_fallback: [], tasks: { llm_chat: "B" } },
+  };
+  const row = summarizeTaskRouting(doc, { llm_model: "legacy-global", local_multi_model_enabled: true }, {
+    A: { llm_model: "A-runtime" },
+  }).find(item => item.task === "llm_chat");
+  expect(row?.candidates.map(c => c.model)).toEqual(["B-default"]);
+});

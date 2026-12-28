@@ -19,6 +19,7 @@ export type TaskRoutingOverviewRow = {
 export function summarizeTaskRouting(
   { routing, providers }: LlmProvidersConfig,
   local: LlmLocalRoutingConfig,
+  localByProvider?: Readonly<Record<string, LlmLocalRoutingConfig>>,
 ): TaskRoutingOverviewRow[] {
   const providersById = new Map(providers.map((provider) => [provider.id.trim(), provider]));
   return ALL_ROUTABLE_TASKS.map((task) => {
@@ -49,9 +50,18 @@ export function summarizeTaskRouting(
       const isLocal = provider?.kind?.trim().toLowerCase() === "local";
       let model = override || provider?.task_models?.[task]?.trim() || (optionalDecision ? "" : provider?.default_model?.trim()) || "";
       if (isLocal && !optionalDecision) {
-        const defaultLocal = local.llm_model?.trim() || "";
-        const localModel = local.local_multi_model_enabled ? local.task_models?.[task]?.trim() || defaultLocal : defaultLocal;
-        if ((local.local_multi_model_enabled && localModel) || !model) model = localModel;
+        if (localByProvider === undefined) {
+          // Compatibility preview for the legacy single, unscoped runtime.
+          const defaultLocal = local.llm_model?.trim() || "";
+          const localModel = local.local_multi_model_enabled ? local.task_models?.[task]?.trim() || defaultLocal : defaultLocal;
+          if ((local.local_multi_model_enabled && localModel) || !model) model = localModel;
+        } else {
+          // A scoped instance may override its own provider default, never another instance.
+          const scoped = Object.hasOwn(localByProvider, providerId) ? localByProvider[providerId] : undefined;
+          const defaultLocal = scoped?.llm_model?.trim() || "";
+          const scopedModel = scoped?.local_multi_model_enabled ? scoped.task_models?.[task]?.trim() || defaultLocal : defaultLocal;
+          model = override || provider?.task_models?.[task]?.trim() || scopedModel || provider?.default_model?.trim() || "";
+        }
       }
       if (!provider || provider.enabled === false || (!isLocal && providerId.toLowerCase() !== "local" && !provider.base_url?.trim()) || !model) {
         if (source === "任务主线路") skippedPrimary = true;

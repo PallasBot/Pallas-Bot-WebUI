@@ -16,6 +16,7 @@ import type {
   LlmStickerLabelOverviewData,
 } from "@/api/pallasTypes";
 import { http } from "./http";
+import { ollamaScopeParams, requireOllamaScope } from "./ollamaScope";
 import { fetchInstances } from "./consoleApi";
 
 export {
@@ -667,6 +668,7 @@ export type LlmProviderModelsResult = {
 };
 
 export type LlmLocalRoutingConfig = {
+  provider_id?: string | null;
   application?: {
     saved: true;
     runtime_status: "unknown" | "reload_failed";
@@ -740,16 +742,18 @@ export async function fetchLlmProviderModels(
   return envelopeData<LlmProviderModelsResult>(body) || {};
 }
 
-export async function fetchLlmLocalRoutingConfig(): Promise<LlmLocalRoutingConfig> {
-  const { data: body } = await http.get("/common-config/llm/local-routing");
-  return envelopeData<LlmLocalRoutingConfig>(body) || {};
+export async function fetchLlmLocalRoutingConfig(providerId?: string): Promise<LlmLocalRoutingConfig> {
+  const { data: body } = await http.get("/common-config/llm/local-routing", ollamaScopeParams(providerId));
+  return requireOllamaScope(envelopeData<LlmLocalRoutingConfig>(body) || {}, providerId);
 }
 
 export async function putLlmLocalRoutingConfig(
-  body: LlmLocalRoutingConfig,
+  body: LlmLocalRoutingConfig, providerId?: string,
 ): Promise<LlmLocalRoutingConfig> {
-  const { data: res } = await http.put("/common-config/llm/local-routing", body, { timeout: 60_000 });
-  return envelopeData<LlmLocalRoutingConfig>(res) || body;
+  if (providerId !== undefined) await fetchLlmLocalRoutingConfig(providerId);
+  const { provider_id: _, application: __, ...payload } = body;
+  const { data: res } = await http.put("/common-config/llm/local-routing", payload, { timeout: 60_000, ...ollamaScopeParams(providerId) });
+  return requireOllamaScope(envelopeData<LlmLocalRoutingConfig>(res) || (providerId === undefined ? body : {}), providerId);
 }
 
 export async function fetchAiExtensionConfig(): Promise<AiExtensionConfig> {
@@ -1041,6 +1045,10 @@ export type AiProxyResult = {
 };
 
 export type LlmModelAdminStatus = {
+  provider_id?: string | null;
+  shared_endpoint?: boolean;
+  num_gpu_supported?: boolean;
+  num_gpu_applied?: boolean;
   ai_reachable?: boolean;
   model?: string;
   num_gpu?: number | null;
@@ -1049,6 +1057,10 @@ export type LlmModelAdminStatus = {
 };
 
 export type LlmModelAdminModelResult = {
+  provider_id?: string | null;
+  shared_endpoint?: boolean;
+  num_gpu_supported?: boolean;
+  num_gpu_applied?: boolean;
   model?: string;
   num_gpu?: number;
   status?: string;
@@ -1231,13 +1243,18 @@ export function openAiInstallJobEventSource(jobId: string): EventSource {
   });
 }
 
-export async function fetchLlmModelAdminStatus(): Promise<LlmModelAdminStatus> {
-  const { data: body } = await http.get("/common-config/llm/model-admin");
-  return envelopeData<LlmModelAdminStatus>(body) || {};
+export async function fetchLlmModelAdminStatus(providerId?: string): Promise<LlmModelAdminStatus> {
+  const { data: body } = await http.get("/common-config/llm/model-admin", ollamaScopeParams(providerId));
+  return requireOllamaScope(envelopeData<LlmModelAdminStatus>(body) || {}, providerId);
 }
 
-export async function postLlmModelAdminSwitch(model: string, pull = true): Promise<LlmModelAdminModelResult> {
+export async function postLlmModelAdminSwitch(model: string, pull = true, providerId?: string): Promise<LlmModelAdminModelResult> {
   const payload = { model, pull };
+  if (providerId !== undefined) {
+    await fetchLlmModelAdminStatus(providerId);
+    const { data: body } = await http.post("/common-config/llm/model-admin/switch", payload, { timeout: 300_000, ...ollamaScopeParams(providerId) });
+    return requireOllamaScope(envelopeData<LlmModelAdminModelResult>(body) || {}, providerId);
+  }
   const paths = ["/common-config/llm/model-admin/switch", "/common-config/llm/model-admin"];
   for (const path of paths) {
     try {
@@ -1256,19 +1273,22 @@ export async function putLlmModelAdminModel(model: string, pull = true): Promise
   return postLlmModelAdminSwitch(model, pull);
 }
 
-export async function postLlmModelAdminReload(): Promise<LlmModelAdminModelResult> {
-  const { data: body } = await http.post("/common-config/llm/model-admin/reload", {}, { timeout: 120_000 });
-  return envelopeData<LlmModelAdminModelResult>(body) || {};
+export async function postLlmModelAdminReload(providerId?: string): Promise<LlmModelAdminModelResult> {
+  if (providerId !== undefined) await fetchLlmModelAdminStatus(providerId);
+  const { data: body } = await http.post("/common-config/llm/model-admin/reload", {}, { timeout: 120_000, ...ollamaScopeParams(providerId) });
+  return requireOllamaScope(envelopeData<LlmModelAdminModelResult>(body) || {}, providerId);
 }
 
-export async function postLlmModelAdminUnload(): Promise<{ status?: string }> {
-  const { data: body } = await http.post("/common-config/llm/model-admin/unload", {}, { timeout: 120_000 });
-  return envelopeData(body) || body;
+export async function postLlmModelAdminUnload(providerId?: string): Promise<{ status?: string; provider_id?: string | null }> {
+  if (providerId !== undefined) await fetchLlmModelAdminStatus(providerId);
+  const { data: body } = await http.post("/common-config/llm/model-admin/unload", {}, { timeout: 120_000, ...ollamaScopeParams(providerId) });
+  return requireOllamaScope(envelopeData<{ status?: string; provider_id?: string | null }>(body) || (providerId === undefined ? body : {}), providerId);
 }
 
-export async function postLlmModelAdminNumGpu(numGpu: number): Promise<LlmModelAdminModelResult> {
-  const { data: body } = await http.post("/common-config/llm/model-admin/num-gpu", { num_gpu: numGpu }, { timeout: 120_000 });
-  return envelopeData<LlmModelAdminModelResult>(body) || {};
+export async function postLlmModelAdminNumGpu(numGpu: number, providerId?: string): Promise<LlmModelAdminModelResult> {
+  if (providerId !== undefined) await fetchLlmModelAdminStatus(providerId);
+  const { data: body } = await http.post("/common-config/llm/model-admin/num-gpu", { num_gpu: numGpu }, { timeout: 120_000, ...ollamaScopeParams(providerId) });
+  return requireOllamaScope(envelopeData<LlmModelAdminModelResult>(body) || {}, providerId);
 }
 
 export async function fetchAiNcmStatus(): Promise<AiProxyResult> {

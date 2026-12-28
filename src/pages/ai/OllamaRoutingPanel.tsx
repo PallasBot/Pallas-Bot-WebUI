@@ -8,7 +8,7 @@ import type { LocalTierState } from "@/utils/llmTierRouting";
 
 export default function OllamaRoutingPanel({
   localDoc, localTiers, ollamaModels, ollamaPane, workspaceNavigation, localDirty, localSaving, onSave,
-  onDefaultModelChange, patchLocalTiers,
+  onDefaultModelChange, patchLocalTiers, saveDisabled = false,
 }: {
   localDoc: LlmLocalRoutingConfig;
   localTiers: LocalTierState;
@@ -17,6 +17,7 @@ export default function OllamaRoutingPanel({
   workspaceNavigation: boolean;
   localDirty: boolean;
   localSaving: boolean;
+  saveDisabled?: boolean;
   onSave: () => void;
   onDefaultModelChange: (value: string) => void;
   patchLocalTiers: (patch: (prev: LocalTierState) => LocalTierState) => void;
@@ -112,7 +113,7 @@ export default function OllamaRoutingPanel({
       {workspaceNavigation ? (
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-t-[var(--surface-divider)] pt-3">
           {localDirty ? <Badge variant="warn" className="mr-auto">未保存</Badge> : null}
-          <Button type="button" size="sm" icon={Save} iconMotion="scale" disabled={!localDirty || localSaving}
+          <Button type="button" size="sm" icon={Save} iconMotion="scale" disabled={!localDirty || localSaving || saveDisabled}
             aria-label="保存 Ollama 分档" onClick={onSave}>
             {localSaving ? "保存中…" : "保存"}
           </Button>

@@ -6,6 +6,12 @@
 
 ## [Unreleased]
 
+最低 Bot 提交：[`52731ee` · feat(llm): 支持多个 Ollama 实例独立管理](https://github.com/PallasBot/Pallas-Bot/commit/52731ee227197140e97069ab2ef5ced01b2978d9)。
+
+### Added
+
+- 本地 Ollama 服务商整合模型列表、连接配置、运行管理与模型分档，按实例独立读写并确认归属；旧版 Bot 不执行未确认实例的操作。
+
 ### Fixed
 
 - 好友与群聊、数据库、备份及插件商店的常规操作反馈复用全局通知；保留需要重启、诊断与错误等就近状态。

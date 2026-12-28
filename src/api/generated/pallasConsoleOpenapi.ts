@@ -11178,6 +11178,8 @@ export interface components {
              * @default
              */
             env_file: string;
+            /** Provider Id */
+            provider_id?: string | null;
             application: components["schemas"]["_LlmConfigSaveApplication"];
         };
         /** _LlmLocalRoutingModelsBody */
@@ -20261,6 +20263,7 @@ export interface operations {
     _llm_model_admin_get_pallas_api_common_config_llm_model_admin_get: {
         parameters: {
             query?: {
+                provider_id?: string | null;
                 token?: string | null;
             };
             header?: {
@@ -20296,6 +20299,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;
@@ -20334,6 +20338,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;
@@ -20618,6 +20623,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;
@@ -20656,6 +20662,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;
@@ -20690,6 +20697,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;
@@ -20728,6 +20736,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;
@@ -20842,6 +20851,7 @@ export interface operations {
     _llm_local_routing_get_pallas_api_common_config_llm_local_routing_get: {
         parameters: {
             query?: {
+                provider_id?: string | null;
                 token?: string | null;
             };
             header?: {
@@ -20877,6 +20887,7 @@ export interface operations {
         parameters: {
             query?: {
                 token?: string | null;
+                provider_id?: string | null;
             };
             header?: {
                 "X-Pallas-Token"?: string | null;

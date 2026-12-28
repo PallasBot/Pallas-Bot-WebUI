@@ -1057,6 +1057,10 @@ export type LlmProviderTestResult =
   OpenapiOkData<ConsoleOpenapiPaths["/pallas/api/common-config/llm/providers/{provider_id}/test"]["post"]>;
 
 export interface LlmModelAdminStatus {
+  provider_id?: string | null;
+  shared_endpoint?: boolean;
+  num_gpu_supported?: boolean;
+  num_gpu_applied?: boolean;
   model: string;
   num_gpu?: number | null;
   ai_reachable: boolean;
@@ -1133,6 +1137,7 @@ export interface LlmLocalRoutingTaskModels {
 }
 
 export interface LlmLocalRoutingConfig {
+  provider_id?: string | null;
   llm_model: string;
   local_multi_model_enabled: boolean;
   moe_models: LlmLocalRoutingModels;
@@ -1141,6 +1146,10 @@ export interface LlmLocalRoutingConfig {
 }
 
 export interface LlmModelAdminModelResult {
+  provider_id?: string | null;
+  shared_endpoint?: boolean;
+  num_gpu_supported?: boolean;
+  num_gpu_applied?: boolean;
   model: string;
   num_gpu?: number | null;
 }

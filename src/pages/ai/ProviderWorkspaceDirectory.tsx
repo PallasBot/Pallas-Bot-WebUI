@@ -16,6 +16,9 @@ export default function ProviderWorkspaceDirectory({
   currencyControl,
   onChoose,
   onAdd,
+  legacyOllama = false,
+  legacySelected = false,
+  onLegacy,
 }: {
   providers: LlmProviderRow[];
   selectedIndex: number | null;
@@ -24,6 +27,9 @@ export default function ProviderWorkspaceDirectory({
   currencyControl?: ReactNode;
   onChoose: (index: number) => void;
   onAdd: () => void;
+  legacyOllama?: boolean;
+  legacySelected?: boolean;
+  onLegacy?: () => void;
 }) {
   const [search, setSearch] = useState("");
   const query = search.trim().toLocaleLowerCase();
@@ -31,22 +37,24 @@ export default function ProviderWorkspaceDirectory({
     .map((provider, index) => ({ provider, index }))
     .filter(({ provider }) => [provider.id, provider.default_model, provider.base_url]
       .some((value) => String(value || "").toLocaleLowerCase().includes(query)));
+  const legacyMatches = legacyOllama && ["ollama", "兼容", "本地"].some((name) => name.includes(query));
   const selected = selectedIndex == null ? undefined : providers[selectedIndex];
 
   return (
     <Card className="llm-provider-workspace__list llm-provider-directory">
-      {providers.length ? (
+      {providers.length || legacyOllama ? (
         <>
           <div className={currencyControl ? "config-directory__compact llm-provider-directory__compact--currency" : "config-directory__compact"}>
             <Select
-              value={selected ? String(selectedIndex) : ""}
+              value={legacySelected ? "legacy" : selected ? String(selectedIndex) : ""}
               disabled={busy}
-              onValueChange={(value) => onChoose(Number(value))}
+              onValueChange={(value) => value === "legacy" ? onLegacy?.() : onChoose(Number(value))}
             >
               <SelectTrigger aria-label="切换服务商" className="h-9 min-h-9 min-w-0">
                 <SelectValue placeholder={creating ? "新增服务商" : "选择服务商"} />
               </SelectTrigger>
               <SelectContent align="start">
+                {legacyOllama ? <SelectItem value="legacy">Ollama（兼容）</SelectItem> : null}
                 {providers.map((provider, index) => (
                   <SelectItem key={provider.id} value={String(index)}>
                     {provider.id}{provider.enabled ? "" : "（已停用）"}
@@ -70,6 +78,17 @@ export default function ProviderWorkspaceDirectory({
             <AiSearchInput className="w-full" aria-label="搜索服务商" placeholder="搜索服务商或模型"
               value={search} onValueChange={setSearch} />
             <ul aria-label="服务商列表" className="llm-provider-directory__rows">
+              {legacyMatches ? (
+                <li>
+                  <button type="button" className="llm-provider-directory__row" aria-pressed={legacySelected} disabled={busy} onClick={onLegacy}>
+                    <HardDrive size={16} aria-hidden />
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">Ollama（兼容）</span>
+                      <span className="block truncate text-xs text-muted-foreground">旧版全局运行配置</span>
+                    </span>
+                  </button>
+                </li>
+              ) : null}
               {entries.map(({ provider, index }) => {
                 const Icon = provider.kind === "local" ? HardDrive : Cloud;
                 const selected = selectedIndex === index;
@@ -96,7 +115,7 @@ export default function ProviderWorkspaceDirectory({
                 );
               })}
             </ul>
-            {!entries.length ? <p role="status" className="text-xs text-muted-foreground">没有匹配的服务商</p> : null}
+            {!entries.length && !legacyMatches ? <p role="status" className="text-xs text-muted-foreground">没有匹配的服务商</p> : null}
           </CardContent>
         </>
       ) : (

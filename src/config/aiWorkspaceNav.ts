@@ -30,8 +30,6 @@ export function aiProviderPanel(search: string | URLSearchParams): AiProviderPan
 
 const PROVIDER_NAV: ReadonlyArray<{ id: AiProviderPanel; label: string }> = [
   { id: "upstream", label: "模型与服务商" },
-  { id: "runtime", label: "Ollama 运行" },
-  { id: "routing", label: "Ollama 分档" },
 ];
 const DIALOGUE_NAV: ReadonlyArray<{ id: AiDialoguePanel; label: string }> = [
   { id: "form", label: "接话策略" },
@@ -47,7 +45,7 @@ export function aiConfigPanelNav(section: string, search: string) {
     const panel = aiProviderPanel(search);
     if (panel === "tasks") return [];
     return PROVIDER_NAV.map(({ id, label }) => ({
-      label, to: aiConfigSectionPath(section, id === "upstream" ? undefined : id), active: id === panel,
+      label, to: aiConfigSectionPath(section, id === "upstream" ? undefined : id), active: id === "upstream" || id === panel,
     }));
   }
   if (section !== "dialogue") return [];

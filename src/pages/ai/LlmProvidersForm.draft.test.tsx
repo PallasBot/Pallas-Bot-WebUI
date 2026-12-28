@@ -89,9 +89,9 @@ function TestRoot({ workspace = false }: { workspace?: boolean }) {
   );
 }
 
-function renderPage(workspace = false) {
+function renderPage(workspace = false, initial = "/edit") {
   const router = createMemoryRouter([{ path: "*", element: <TestRoot workspace={workspace} /> }], {
-    initialEntries: ["/edit"],
+    initialEntries: [initial],
   });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -587,33 +587,64 @@ it("keeps the draft when a provider switch is cancelled and discards it when con
   expect(api.putLlmProvider).not.toHaveBeenCalled();
 });
 
-it("places Ollama in the provider rail and groups the running and routing views", async () => {
+function localProvider(id: string, enabled = true): LlmProviderRow {
+  return { ...initialConfig().providers[0], id, kind: "local", enabled, default_model: id + "-model", base_url: "http://" + id + ":11434", api_key_set: false, api_key_hints: [] };
+}
+
+it("keeps legacy global Ollama in the directory if no local provider exists", async () => {
   const user = userEvent.setup();
   const router = renderPage(true);
-  await screen.findByRole("list", { name: "服务商列表" });
-  const rail = screen.getByRole("complementary", { name: "服务商与本地运行" });
-  const ollama = within(rail).getByRole("button", { name: /Ollama 运行/ });
-  expect(ollama.getAttribute("aria-pressed")).toBe("false");
-  await user.click(ollama);
+  const rail = await screen.findByRole("complementary", { name: "服务商与本地运行" });
+  await user.click(within(rail).getByRole("button", { name: /Ollama（兼容）/ }));
   expect(router.state.location.search).toContain("panel=runtime");
   const tabs = await screen.findByRole("tablist", { name: "Ollama 配置视图" });
-  expect(within(tabs).getByRole("tab", { name: "运行状态" }).getAttribute("aria-selected")).toBe("true");
   await user.click(within(tabs).getByRole("tab", { name: "模型分档" }));
   expect(router.state.location.search).toContain("panel=routing");
   expect(screen.getByRole("checkbox", { name: "启用 Ollama 多模型" })).toBeTruthy();
-  const save = screen.getByRole("button", { name: "保存 Ollama 分档" });
-  expect(save.closest(".llm-provider-workspace")).toBeTruthy();
-  const entry = () => screen.getByRole("button", { name: "Ollama 运行" });
-  await user.click(entry());
-  expect(router.state.location.search).not.toContain("panel=");
-  expect(entry().getAttribute("aria-pressed")).toBe("false");
-  expect(screen.queryByRole("tablist", { name: "Ollama 配置视图" })).toBeNull();
-  await user.click(entry());
-  expect(router.state.location.search).toContain("panel=runtime");
-  await user.click(entry());
-  expect(router.state.location.search).not.toContain("panel=");
   expect(api.putLlmLocalRoutingConfig).not.toHaveBeenCalled();
-  expect(api.putLlmProvidersConfig).not.toHaveBeenCalled();
+});
+
+it("integrates runtime and routing only for saved local providers, and preserves separate drafts", async () => {
+  const user = userEvent.setup();
+  serverConfig.providers.push(localProvider("local-a"), localProvider("local-b"), localProvider("offline", false));
+  api.fetchLlmLocalRoutingConfig.mockImplementation(async (id?: string) => id ? { provider_id: id, llm_model: id + "-model" } : { llm_model: "legacy" });
+  api.putLlmLocalRoutingConfig.mockImplementation(async (value, id) => ({ ...value, provider_id: id }));
+  renderPage(true);
+  const list = await screen.findByRole("list", { name: "服务商列表" });
+  expect(within(list).queryByRole("button", { name: /Ollama（兼容）/ })).toBeNull();
+  await user.click(within(list).getByRole("button", { name: /local-a/ }));
+  const tabs = await screen.findByRole("tablist", { name: "服务商配置视图" });
+  expect(within(tabs).getByRole("tab", { name: "运行管理" })).toBeTruthy();
+  await user.click(within(tabs).getByRole("tab", { name: "模型分档" }));
+  const toggle = await screen.findByRole("checkbox", { name: "启用 Ollama 多模型" });
+  expect(api.fetchLlmLocalRoutingConfig).toHaveBeenCalledWith("local-a");
+  await user.click(toggle);
+  await user.click(within(list).getByRole("button", { name: /local-b/ }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "取消" }));
+  expect((toggle as HTMLInputElement).checked).toBe(true);
+  await user.click(within(list).getByRole("button", { name: /local-b/ }));
+  await user.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "放弃草稿" }));
+  await user.click(within(await screen.findByRole("tablist", { name: "服务商配置视图" })).getByRole("tab", { name: "模型分档" }));
+  expect(((await screen.findByRole("checkbox", { name: "启用 Ollama 多模型" })) as HTMLInputElement).checked).toBe(false);
+  await user.click(screen.getByRole("checkbox", { name: "启用 Ollama 多模型" }));
+  await user.click(screen.getByRole("button", { name: "保存 Ollama 分档" }));
+  await waitFor(() => expect(api.putLlmLocalRoutingConfig).toHaveBeenCalledWith(expect.objectContaining({ llm_model: "local-b-model" }), "local-b"));
+  await user.click(within(list).getByRole("button", { name: /offline/ }));
+  await user.click(within(await screen.findByRole("tablist", { name: "服务商配置视图" })).getByRole("tab", { name: "运行管理" }));
+  expect(await screen.findByText(/先启用并保存服务商/)).toBeTruthy();
+  await user.click(within(list).getByRole("button", { name: /openai/ }));
+  expect(within(await screen.findByRole("tablist", { name: "服务商配置视图" })).queryByRole("tab", { name: "运行管理" })).toBeNull();
+});
+
+it("maps legacy deep links to the first enabled local provider; rejects old unscoped routing responses", async () => {
+  serverConfig.providers.push(localProvider("off", false), localProvider("active"));
+  const router = renderPage(true, "/edit?panel=routing");
+  const tabs = await screen.findByRole("tablist", { name: "服务商配置视图" });
+  await waitFor(() => expect(router.state.location.search).not.toContain("panel=routing"));
+  expect(within(tabs).getByRole("tab", { name: "模型分档" }).getAttribute("aria-selected")).toBe("true");
+  expect(await screen.findByText(/当前 Bot 未确认所选 Ollama 实例/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "保存 Ollama 分档" })).toBeNull();
+  expect(api.putLlmLocalRoutingConfig).not.toHaveBeenCalled();
 });
 
 it("saves the task in its dialog and preserves the open editor after a failed save", async () => {

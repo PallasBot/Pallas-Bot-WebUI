@@ -1,4 +1,5 @@
 import { isAxiosError } from "axios";
+import { ollamaScopeParams, requireOllamaScope } from "./ollamaScope";
 import { DB_BACKUP_TIMEOUT_MS, DB_HEAVY_READ_TIMEOUT_MS, http } from "./http";
 import {
   consoleOpenapiDelete,
@@ -1581,19 +1582,20 @@ export async function fetchLlmProvidersConfig(): Promise<LlmProvidersConfig> {
   return parseLlmProvidersConfig(data);
 }
 
-export async function fetchLlmLocalRoutingConfig(): Promise<LlmLocalRoutingConfig> {
-  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/common-config/llm/local-routing"]["get"]>(
-    "/common-config/llm/local-routing",
-  )) as LlmLocalRoutingConfig;
+export async function fetchLlmLocalRoutingConfig(providerId?: string): Promise<LlmLocalRoutingConfig> {
+  return requireOllamaScope((await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/common-config/llm/local-routing"]["get"]>(
+    "/common-config/llm/local-routing", ollamaScopeParams(providerId),
+  )) as LlmLocalRoutingConfig, providerId);
 }
 
 export async function putLlmLocalRoutingConfig(
-  body: LlmLocalRoutingConfig,
+  body: LlmLocalRoutingConfig, providerId?: string,
 ): Promise<LlmLocalRoutingConfig> {
-  return (await consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/common-config/llm/local-routing"]["put"]>(
-    "/common-config/llm/local-routing",
-    body,
-  )) as LlmLocalRoutingConfig;
+  if (providerId !== undefined) await fetchLlmLocalRoutingConfig(providerId);
+  const { provider_id: _, ...payload } = body;
+  return requireOllamaScope((await consoleOpenapiPut<ConsoleOpenapiPaths["/pallas/api/common-config/llm/local-routing"]["put"]>(
+    "/common-config/llm/local-routing", payload, ollamaScopeParams(providerId),
+  )) as LlmLocalRoutingConfig, providerId);
 }
 
 export async function putLlmProvidersConfig(
@@ -2429,10 +2431,10 @@ export async function fetchLlmPersonaObserve(params?: {
   };
 }
 
-export async function fetchLlmModelAdminStatus(): Promise<LlmModelAdminStatus> {
-  return (await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin"]["get"]>(
-    "/common-config/llm/model-admin",
-  )) as LlmModelAdminStatus;
+export async function fetchLlmModelAdminStatus(providerId?: string): Promise<LlmModelAdminStatus> {
+  return requireOllamaScope((await consoleOpenapiGet<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin"]["get"]>(
+    "/common-config/llm/model-admin", ollamaScopeParams(providerId),
+  )) as LlmModelAdminStatus, providerId);
 }
 
 export async function fetchLlmChatBudgetUsage() {
@@ -2481,9 +2483,15 @@ export async function postLlmEmbeddingBackfill(body: {
 
 export async function postLlmModelAdminSwitch(
   model: string,
-  pull = true,
+  pull = true, providerId?: string,
 ): Promise<LlmModelAdminModelResult> {
   const body = { model, pull };
+  if (providerId !== undefined) {
+    await fetchLlmModelAdminStatus(providerId);
+    return requireOllamaScope((await consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/switch"]["post"]>(
+      "/common-config/llm/model-admin/switch", body, ollamaScopeParams(providerId),
+    )) as LlmModelAdminModelResult, providerId);
+  }
   const postPaths = [
     "/common-config/llm/model-admin/switch",
     "/common-config/llm/model-admin",
@@ -2519,27 +2527,25 @@ export async function putLlmModelAdminModel(
   return postLlmModelAdminSwitch(model, pull);
 }
 
-export async function postLlmModelAdminReload(): Promise<LlmModelAdminModelResult> {
-  return consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/reload"]["post"]>(
-    "/common-config/llm/model-admin/reload",
-    {},
-  );
+export async function postLlmModelAdminReload(providerId?: string): Promise<LlmModelAdminModelResult> {
+  if (providerId !== undefined) await fetchLlmModelAdminStatus(providerId);
+  return requireOllamaScope((await consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/reload"]["post"]>(
+    "/common-config/llm/model-admin/reload", {}, ollamaScopeParams(providerId),
+  )) as LlmModelAdminModelResult, providerId);
 }
 
-export async function postLlmModelAdminUnload(): Promise<{ status: string }> {
-  return consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/unload"]["post"]>(
-    "/common-config/llm/model-admin/unload",
-    {},
-  );
+export async function postLlmModelAdminUnload(providerId?: string): Promise<{ status: string; provider_id?: string | null }> {
+  if (providerId !== undefined) await fetchLlmModelAdminStatus(providerId);
+  return requireOllamaScope((await consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/unload"]["post"]>(
+    "/common-config/llm/model-admin/unload", {}, ollamaScopeParams(providerId),
+  )) as { status: string; provider_id?: string | null }, providerId);
 }
 
-export async function postLlmModelAdminNumGpu(
-  numGpu: number,
-): Promise<LlmModelAdminModelResult> {
-  return consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/num-gpu"]["post"]>(
-    "/common-config/llm/model-admin/num-gpu",
-    { num_gpu: numGpu },
-  );
+export async function postLlmModelAdminNumGpu(numGpu: number, providerId?: string): Promise<LlmModelAdminModelResult> {
+  if (providerId !== undefined) await fetchLlmModelAdminStatus(providerId);
+  return requireOllamaScope((await consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/common-config/llm/model-admin/num-gpu"]["post"]>(
+    "/common-config/llm/model-admin/num-gpu", { num_gpu: numGpu }, ollamaScopeParams(providerId),
+  )) as LlmModelAdminModelResult, providerId);
 }
 
 export async function changeConsoleLogin(newPassword: string): Promise<ConsoleLoginChangeResult> {
