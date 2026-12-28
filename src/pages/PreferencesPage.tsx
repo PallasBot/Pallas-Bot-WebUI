@@ -1,4 +1,5 @@
 import { queryKeys } from "@/api/queryKeys";
+import { useDraftProtection } from "@/components/DraftProtection";
 import { ChevronDown, RotateCcw } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -123,6 +124,7 @@ export default function PreferencesPage() {
   const [appearanceFeedback, setAppearanceFeedback] = useState("");
   const [pwd, setPwd] = useState("");
   const [pwd2, setPwd2] = useState("");
+  useDraftProtection(Boolean(pwd || pwd2) || normalizedDraft !== prefs.customAccent);
   const [pwdErr, setPwdErr] = useState("");
   const [pwdBusy, setPwdBusy] = useState(false);
 

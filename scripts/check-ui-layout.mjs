@@ -132,6 +132,9 @@ const fixtures = {
   "/corpus-status": { deployment: { community_stats_enabled: true }, sources: {}, control_plane: { enabled: true } },
   "/bots": bots,
   "/group-configs": [{ group_id: 876543210, blocked_user_ids: [123456789] }],
+  "/friend-list": { self_id: "10001", friends: [{ user_id: 123456789, nickname: "好友", remark: "long".repeat(24) }] },
+  "/request-overview": { bots: [{ ...bots[0], pending_friend_requests: [{ user_id: 123456789, nickname: "申请人" }],
+    doubt_friend_requests: [], pending_group_requests: [{ group_id: 876543210, user_id: 123456789, sub_type: "add", comment: "long".repeat(24) }] }] },
   "/group-list": { self_id: "10001", connection_key: "mock:bot", adapter: "OneBot V11", groups: [{ group_id: 876543210, group_name: "模拟测试群", member_count: 30, max_member_count: 100 }], limit: 1000, truncated: false, error: null },
   "/bot-configs": instances.db_bot_configs,
   "/bot-configs/10001": { account: 10001, message_scrub_extra: ["示例"] },
@@ -461,6 +464,31 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      for (const width of [320, 390, 560, 768]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const [route, count] of [
+          ["friends-groups?self_id=10001#fg-friends", 2], ["friends-groups?self_id=10001#fg-groups", 2],
+          ["database#db-group-configs", 1], ["instances", 1],
+        ]) {
+          await page.goto(origin + "/pallas/" + route, { waitUntil: "domcontentloaded" });
+          const tables = page.locator(".table-wrap .console-card-table");
+          await tables.nth(count - 1).locator("tbody tr").first().waitFor();
+          for (const table of await tables.all()) {
+            const row = table.locator("tbody tr").first();
+            assert.equal(await row.evaluate(el => getComputedStyle(el).display), width <= 560 ? "grid" : "table-row");
+            if (width > 560) continue;
+            assert.ok(await table.evaluate(el => el.parentElement.scrollWidth <= el.parentElement.clientWidth + 1), route);
+            assert.ok(await row.locator("td").evaluateAll(cells => cells.every(cell => cell.dataset.label)));
+            const selectAll = table.locator("thead input");
+            if (await selectAll.count()) {
+              await selectAll.check();
+              assert.ok(await row.locator("input").isChecked());
+              await selectAll.uncheck();
+            }
+          }
+        }
+        console.log(`responsive tables ${theme} ${width}px: rows, long values and selection fit`);
+      }
       directoryFixtureActive = true;
       for (const [width, height] of [[320, 700], [390, 844], [1440, 900]]) {
         directoryStatus = { ai_root: directoryRoot, deployment: "source", layout: "custom", detected: true, is_managed: true,

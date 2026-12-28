@@ -12,7 +12,7 @@ import {
   fetchUpdateCheckAll,
   fetchWebuiAutoUpdateStatus,
 } from "@/api/fullConsole";
-import { fetchAiInstallStatus } from "@/api/console";
+import { fetchAiInstallStatus, fetchPlugins } from "@/api/console";
 import { pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
 import { MAIN_NAV_ITEMS, buildNavEntries, isLogErrorsPath, isNavActive, mainNavItemForPath, sectionIcon } from "@/config/mainNav";
 import type { MainNavItem } from "@/config/mainNav";
@@ -46,13 +46,13 @@ import {
   subscribeBotRestartSession,
 } from "@/state/botRestartSession";
 import { startUiPreferencesSync, stopUiPreferencesSync } from "@/theme/uiPreferencesSync";
-import { readPrefs, subscribeSidebarCollapsed, writeSidebarCollapsed, type WorkspaceSwitchMode } from "@/theme/applyShellTheme";
+import { readPrefs, writePrefs, subscribeSidebarCollapsed, writeSidebarCollapsed, type WorkspaceSwitchMode } from "@/theme/applyShellTheme";
 import { PALLAS_SHELL_EXTERNAL_LINKS } from "@/utils/pallasExternalLinks";
 import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 import { querySettled } from "@/utils/querySettled";
 import { botStartupVersion, compactShellVersion, consoleResourceVersionLabel } from "@/utils/versionDisplay";
-import { searchPages, searchConfigFields } from "@/config/globalSearch";
+import { CONFIG_RESULT_LIMIT, searchPages, searchConfigFields, searchInstalledPlugins, searchQuickActions } from "@/config/globalSearch";
 import { useConfigSearchIndex } from "@/hooks/useConfigSearchIndex";
 import {
   Command,
@@ -440,6 +440,15 @@ function AppShellContent() {
   const [quickNavOpen, setQuickNavOpen] = useState(false);
   const [quickNavQuery, setQuickNavQuery] = useState("");
   const quickNavIndex = useConfigSearchIndex(quickNavOpen && !!quickNavQuery.trim());
+  const pluginCatalog = useQuery({
+    queryKey: queryKeys.plugins,
+    queryFn: () => fetchPlugins(),
+    enabled: quickNavOpen && !!quickNavQuery.trim(),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const quickPlugins = useMemo(() => searchInstalledPlugins(pluginCatalog.data, quickNavQuery), [pluginCatalog.data, quickNavQuery]);
+  const quickActions = searchQuickActions(quickNavQuery, document.documentElement.dataset.theme === "dark");
   const quickPages = useMemo(() => searchPages(quickNavQuery), [quickNavQuery]);
   const quickConfigs = useMemo(() => searchConfigFields(quickNavIndex.data ?? undefined, quickNavQuery), [quickNavIndex.data, quickNavQuery]);
   const quickNavCloseRef = useRef<HTMLButtonElement>(null);
@@ -1112,10 +1121,10 @@ function AppShellContent() {
           }}
         >
           <DialogPrimitive.Title className="sr-only">全局搜索</DialogPrimitive.Title>
-          <DialogPrimitive.Description className="sr-only">搜索页面或配置项并跳转到对应位置</DialogPrimitive.Description>
+          <DialogPrimitive.Description className="sr-only">执行快捷操作，搜索页面、插件或配置项</DialogPrimitive.Description>
           <Command label="全局搜索" shouldFilter={false}>
             <div className="shell-command-nav__search-row">
-              <CommandInput className="shell-command-nav__search-field" placeholder="搜索页面、配置或关键词…" autoFocus={!isNarrow || quickNavKeyboard.current}
+              <CommandInput className="shell-command-nav__search-field" placeholder="搜索操作、页面、插件或配置…" autoFocus={!isNarrow || quickNavKeyboard.current}
                 value={quickNavQuery} onValueChange={setQuickNavQuery} />
               <DialogPrimitive.Close asChild>
                 <button ref={quickNavCloseRef} type="button" aria-label="关闭全局搜索" className="shell__mobile-topbar-btn">
@@ -1124,6 +1133,17 @@ function AppShellContent() {
               </DialogPrimitive.Close>
             </div>
             <CommandList className="shell-command-nav__list">
+              {quickActions.length > 0 && <CommandGroup heading="快捷操作">
+                {quickActions.map(action => (
+                  <CommandItem key={action.label} value={`action:${action.label}`} onSelect={() => {
+                    if ("to" in action) return selectQuickNavItem(action.to);
+                    writePrefs({ theme: action.theme });
+                    setQuickNavOpen(false);
+                  }}>
+                    {action.label}
+                  </CommandItem>
+                ))}
+              </CommandGroup>}
               {quickPages.length > 0 && <CommandGroup heading="页面">
                 {quickPages.map((item) => {
                   const Icon = item.icon;
@@ -1136,8 +1156,22 @@ function AppShellContent() {
                   );
                 })}
               </CommandGroup>}
+              {quickPlugins.length > 0 && <CommandGroup heading="已安装插件">
+                {quickPlugins.map(item => (
+                  <CommandItem key={item.name} value={`plugin:${item.name}`} onSelect={() => selectQuickNavItem(item.to)}>
+                    <span className="min-w-0 break-all">{item.label}</span>
+                    {item.name !== item.label && <span className="shell-command-nav__item-section max-w-[45%] break-all">{item.name}</span>}
+                  </CommandItem>
+                ))}
+              </CommandGroup>}
+              {quickNavQuery.trim() && (pluginCatalog.isPending || pluginCatalog.isError) && (
+                <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+                  {pluginCatalog.isPending ? "正在读取插件…" : "插件列表暂不可用"}
+                </p>
+              )}
               {quickConfigs.length > 0 && <CommandGroup heading={`配置 · ${quickConfigs.length}`}>
-                {quickConfigs.slice(0, 80).map((item) => <CommandItem key={`${item.source}:${item.name}`} value={`config:${item.source}:${item.name}`} onSelect={() => selectQuickNavItem(item.to)}>
+                {quickConfigs.length > CONFIG_RESULT_LIMIT && <p role="status" className="px-3 py-2 text-xs text-muted-foreground">仅显示前 {CONFIG_RESULT_LIMIT} 项，继续输入关键词缩小范围</p>}
+                {quickConfigs.slice(0, CONFIG_RESULT_LIMIT).map((item) => <CommandItem key={`${item.source}:${item.name}`} value={`config:${item.source}:${item.name}`} onSelect={() => selectQuickNavItem(item.to)}>
                   <Settings2 className="shell-command-nav__item-icon" aria-hidden />
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate">{item.label}</span>
@@ -1145,12 +1179,11 @@ function AppShellContent() {
                   </span>
                 </CommandItem>)}
               </CommandGroup>}
-              {quickConfigs.length > 80 && <p className="px-3 py-2 text-xs text-muted-foreground">仅显示前 80 项，输入更具体的关键词</p>}
               {quickNavQuery.trim() && (quickNavIndex.isPending || quickNavIndex.isError || quickNavIndex.data === null || quickNavIndex.data?.complete === false) ?
                 <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-                  {quickNavIndex.isPending ? "正在读取配置…" : quickNavIndex.isError ? "配置索引暂不可用" : quickNavIndex.data === null ? "当前 Bot 仅支持页面搜索" : "部分插件配置暂未纳入索引"}
+                  {quickNavIndex.isPending ? "正在读取配置…" : quickNavIndex.isError ? "配置索引暂不可用" : quickNavIndex.data === null ? "当前 Bot 不支持配置搜索" : "部分插件配置暂未纳入索引"}
                 </p> : null}
-              {!quickPages.length && !quickConfigs.length && !quickNavIndex.isPending && <CommandEmpty>没有匹配的页面或配置</CommandEmpty>}
+              {!quickActions.length && !quickPages.length && !quickPlugins.length && !quickConfigs.length && !quickNavIndex.isPending && !pluginCatalog.isPending && <CommandEmpty>没有匹配结果</CommandEmpty>}
             </CommandList>
             <div className="shell-command-nav__foot" aria-hidden>
               <span><kbd>↑</kbd><kbd>↓</kbd> 选择</span>

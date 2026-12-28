@@ -665,7 +665,7 @@ export default function InstancesPage() {
                 ) : null}
                 {!sortedNonebotBots.length ? <p className="muted" role="status">暂无在线连接</p> : (
                 <div className="table-wrap">
-                  <table className="data console-data-table inst-connections">
+                  <table className="data console-data-table console-card-table">
                     <thead>
                       <tr>
                         <th>昵称</th>

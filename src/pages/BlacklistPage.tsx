@@ -1,4 +1,5 @@
 import { queryKeys } from "@/api/queryKeys";
+import { useDraftProtection } from "@/components/DraftProtection";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -103,6 +104,16 @@ export default function BlacklistPage() {
   const [pageSize, setPageSize] = useState(prefs.tablePageSize);
   const [auditQuery, setAuditQuery] = useState(q.trim());
   const [editing, setEditing] = useState<Edit | null>(null);
+  const [initialEdit, setInitialEdit] = useState<Edit | null>(null);
+  useDraftProtection(editing != null && (
+    editing.id !== initialEdit?.id || editing.group !== initialEdit?.group ||
+    editing.scope !== initialEdit?.scope || editing.reason !== initialEdit?.reason
+  ));
+
+  function startEdit(edit: Edit) {
+    setInitialEdit(edit);
+    setEditing(edit);
+  }
 
   function filter(next: Record<string, string>) {
     setPage(1);
@@ -221,13 +232,13 @@ export default function BlacklistPage() {
     change.reset();
     const target = (scope === "user" || scope === "group" || tab === "plugins") && validAccountId(q) != null ? q : "";
     const groupContext = params.get("group") ?? "";
-    setEditing({ ...NEW_EDIT, id: target,
+    startEdit({ ...NEW_EDIT, id: target,
       scope: tab === "plugins" ? "plugin" : scope === "all" ? groupContext ? "group_user" : "user" : scope,
       group: groupContext, plugin });
   }
   function openRemove(row: ActiveBan | { scope: "plugin"; id: number }) {
     change.reset();
-    setEditing({ ...NEW_EDIT, action: "unban", scope: row.scope, id: String(row.id), group: "groupId" in row ? String(row.groupId ?? "") : "", plugin });
+    startEdit({ ...NEW_EDIT, action: "unban", scope: row.scope, id: String(row.id), group: "groupId" in row ? String(row.groupId ?? "") : "", plugin });
   }
   function refresh() {
     if (tab === "active") { void users.refetch(); void groups.refetch(); void support.refetch(); if (canRecordReason && visibleTargets.length) void latest.refetch(); }

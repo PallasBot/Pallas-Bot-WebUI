@@ -9577,31 +9577,41 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
 }
 
 @media (max-width: 560px) {
-  table.inst-connections thead {
-    position: absolute;
-    clip-path: inset(50%);
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
+  .console-card-table thead:not(:has(input)),
+  .console-card-table thead th:not(:has(input)) {
+    display: none;
   }
 
-  table.inst-connections, .inst-connections tbody {
+  .console-card-table thead,
+  .console-card-table thead th > span {
     display: block;
   }
 
-  .inst-connections tr {
+  table.data.console-card-table thead th:has(input) {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: auto !important;
+  }
+
+  table.console-card-table, .console-card-table tbody, .console-card-table thead tr {
+    display: block;
+  }
+
+  .console-card-table tbody tr {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding: 8px 12px;
   }
 
-  .inst-connections tr + tr {
+  .console-card-table tbody tr + tr {
     border-top: 1px solid var(--border);
   }
 
-  table.data.console-data-table.inst-connections tbody td {
+  table.data.console-data-table.console-card-table tbody td {
     display: grid;
     grid-template-columns: 5em minmax(0, 1fr);
+    width: auto;
     align-items: center;
     justify-items: end;
     padding: 4px 0;
@@ -9611,7 +9621,7 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
     text-align: right;
   }
 
-  .inst-connections td::before {
+  .console-card-table td::before {
     content: attr(data-label);
     justify-self: start;
     color: var(--text-muted);

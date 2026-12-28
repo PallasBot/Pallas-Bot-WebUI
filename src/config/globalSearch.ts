@@ -1,3 +1,5 @@
+import type { PluginRow } from "@/api/console";
+import { pluginDisplayTitle, pluginResolvedId } from "@/utils/pluginDisplayMeta";
 import { isInboundFilterField } from "@/config/inboundFilterFields";
 import { MAIN_NAV_ITEMS } from "@/config/mainNav";
 import { AI_WORKSPACE_ITEMS, isAiWorkspace } from "@/config/aiWorkspaceNav";
@@ -65,6 +67,28 @@ function score(q: string, name: string, ...keywords: string[]): number {
 }
 export function configFieldScore(query: string, name: string, label: string, ...metadata: string[]) {
   return score(query, label, name, ...(KEY_ALIASES[name] ?? []), ...metadata);
+}
+
+export const CONFIG_RESULT_LIMIT = 80;
+
+export function searchQuickActions(query: string, dark: boolean) {
+  const actions = [
+    { label: "打开实时日志", to: "/logs" },
+    { label: "打开插件管理", to: "/plugins" },
+    { label: "打开系统更新", to: "/update" },
+    { label: dark ? "切换到浅色主题" : "切换到深色主题", theme: dark ? "light" : "dark" },
+  ] as const;
+  return actions.filter(action => !query.trim() || score(query, action.label) >= 0);
+}
+
+export function searchInstalledPlugins(plugins: PluginRow[] | undefined, query: string) {
+  if (!query.trim() || !plugins) return [];
+  return plugins.flatMap(plugin => {
+    const label = pluginDisplayTitle(plugin);
+    const rank = score(query, label, plugin.name, pluginResolvedId(plugin), plugin.module ?? "");
+    if (!plugin.name || rank < 0) return [];
+    return [{ label, name: plugin.name, to: `/plugins/${encodeURIComponent(plugin.name)}`, rank }];
+  }).sort((a, b) => b.rank - a.rank);
 }
 
 export function searchPages(query: string) {

@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { Activity, Boxes, ChartColumn, CheckCircle2, Cloud, Gauge, Filter, LineChart, MessageCircle } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import { SectionErrorBoundary } from "@/components/SectionErrorBoundary";
 import AiRuntimeTrend, { formatRuntimeLatency } from "@/components/ai/AiRuntimeTrend";
 import ToolReliability from "@/components/ai/ToolReliability";
 import ShareDistribution from "@/components/ai/ShareDistribution";
@@ -110,7 +111,11 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                       : "与 Token 账本分开统计"}
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0"><AiRuntimeTrend key={rangeLabel} buckets={runtime.buckets} metric="results" /></CardContent>
+                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
+                  <SectionErrorBoundary key={rangeLabel}>
+                    <AiRuntimeTrend buckets={runtime.buckets} metric="results" />
+                  </SectionErrorBoundary>
+                </CardContent>
               </Card>
               <Card className="lg:row-span-2 lg:grid lg:grid-rows-subgrid">
                 <CardHeader className="p-3 sm:p-5">
@@ -125,7 +130,11 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                     {runtimeGranularity} · 含失败与重试，非首字延迟
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0"><AiRuntimeTrend key={rangeLabel} buckets={runtime.buckets} metric="latency" /></CardContent>
+                <CardContent className="p-3 pt-0 sm:p-5 sm:pt-0">
+                  <SectionErrorBoundary key={rangeLabel}>
+                    <AiRuntimeTrend buckets={runtime.buckets} metric="latency" />
+                  </SectionErrorBoundary>
+                </CardContent>
               </Card>
             </div>
 
