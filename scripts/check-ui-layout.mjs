@@ -320,6 +320,8 @@ try {
         }).observe(document, { childList: true, subtree: true });
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      let setupRequired = false;
+      let setupWrites = 0;
       let fontDownload = { status: "running", received: 217 * 1048576, percent: null };
       let fontInstallRequests = 0;
       let simulateMissingFont = true;
@@ -350,6 +352,13 @@ try {
           const key = url.pathname.slice("/pallas/api".length);
           if (key === "/community-gallery" || key.startsWith("/community-gallery/")) galleryRequests += 1;
           // Keep theme preferences local to this test; never send writes.
+          if (key === "/auth/setup-status") return route.fulfill({ json: { ok: true, data: { requires_setup: setupRequired, default_password_active: setupRequired } } });
+          if (key === "/security/console-login" && route.request().method() === "POST") {
+            assert.equal(route.request().postDataJSON().new_password, "fixture-secure-key");
+            setupWrites += 1;
+            setupRequired = false;
+            return route.fulfill({ json: { ok: true, data: { message: "已保存" } } });
+          }
           if (key === "/preferences/ui") return route.fulfill({ status: 404, json: { detail: "fixture" } });
           if (key === "/preferences/misans") {
             if (route.request().method() === "POST") {
@@ -464,6 +473,42 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1024, 768], [1280, 720], [1440, 900]]) {
+        setupRequired = true;
+        await page.setViewportSize({ width, height });
+        await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+        await page.getByRole("heading", { name: "首次设置" }).waitFor();
+        const setup = page.locator(".setup-wizard-page");
+        const overflow = await setup.evaluate(node => [...node.querySelectorAll(".ui-surface-card, .setup-wizard-page__field, .setup-wizard-page__card-head")].filter(element => element.scrollWidth > element.clientWidth + 1).map(element => ({ class: element.className, scroll: element.scrollWidth, width: element.clientWidth })));
+        assert.equal(overflow.length, 0, `setup cards fit viewport: ${JSON.stringify(overflow)}`);
+        assert.ok(await setup.evaluate(node => [...node.querySelectorAll(".ui-surface-card")].every(element => {
+          const rect = element.getBoundingClientRect();
+          return rect.left >= 0 && rect.right <= window.innerWidth + 1;
+        }) && document.documentElement.scrollWidth <= window.innerWidth + 1), "setup does not overflow horizontally");
+        const continueButton = setup.getByRole("button", { name: "继续到 仪表盘" });
+        assert.ok(await continueButton.isDisabled(), "unconfirmed setup blocks continuation");
+        assert.ok(await setup.getByRole("button", { name: "更换密钥后可查看实例" }).isDisabled());
+        if (process.env.UI_TEST_SCREENSHOT_DIR && (width === 390 || width === 1440)) {
+          await page.screenshot({ path: path.join(process.env.UI_TEST_SCREENSHOT_DIR, `setup-${theme}-${width}-pending.png`) });
+        }
+        await setup.getByLabel("新密钥", { exact: true }).fill("fixture-secure-key");
+        await setup.getByLabel("确认密钥", { exact: true }).fill("not-matching");
+        await setup.getByRole("button", { name: "保存密钥" }).click();
+        await setup.getByRole("alert").filter({ hasText: "两次输入不一致" }).waitFor();
+        const before = setupWrites;
+        await setup.getByLabel("确认密钥", { exact: true }).fill("fixture-secure-key");
+        await setup.getByRole("button", { name: "保存密钥" }).click();
+        await setup.getByText("已更换控制台密钥", { exact: true }).waitFor();
+        assert.equal(setupWrites, before + 1);
+        assert.ok(await continueButton.isEnabled());
+        assert.equal(await setup.getByRole("link", { name: "查看实例与连接" }).getAttribute("href"), "/pallas/instances");
+        if (process.env.UI_TEST_SCREENSHOT_DIR && (width === 390 || width === 1440)) {
+          await page.screenshot({ path: path.join(process.env.UI_TEST_SCREENSHOT_DIR, `setup-${theme}-${width}-ready.png`) });
+        }
+        await continueButton.click();
+        await page.waitForURL(url => /^\/pallas\/?$/.test(url.pathname));
+        console.log(`setup ${theme} ${width}×${height}: required gate, validation, successful recheck, continuation`);
+      }
       for (const width of [320, 390, 560, 768]) {
         await page.setViewportSize({ width, height: 844 });
         for (const [route, count] of [
