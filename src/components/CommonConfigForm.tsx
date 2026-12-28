@@ -18,7 +18,7 @@ import {
   configApplicationMessage,
 } from "@/components/configApplicationFeedback";
 import StateBlock from "@/components/StateBlock";
-import UiButton from "@/components/ui/UiButton";
+import { Button } from "@/components/ui/button";
 import { NativeTextarea } from "@/components/ui/textarea";
 import { aiDialoguePanelFromSearch } from "@/config/aiConfigSections";
 import ArknightsKnowledgeForm from "@/pages/ai/sections/ArknightsKnowledgeForm";
@@ -333,9 +333,9 @@ export default function CommonConfigForm({
           {inlineSave ? (
             <div className="mt-4">
               {modeDirty && !saving && <span className="muted text-sm">未保存</span>}
-              <UiButton variant="primary" size="sm" disabled={saving || !modeDirty} onClick={save}>
+              <Button type="button" size="sm" disabled={saving || !modeDirty} onClick={save}>
                 {saving ? "保存中…" : "保存"}
-              </UiButton>
+              </Button>
             </div>
           ) : null}
         </StateBlock>
@@ -350,7 +350,7 @@ export default function CommonConfigForm({
           {sectionId === "llm" && rawDirty && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
               <span>保存会提交整个 llm 段，修改期间请勿同时保存其他表单</span>
-              <UiButton variant="outline" size="sm" disabled={saving || rawQ.isFetching}
+              <Button type="button" variant="outline" size="sm" disabled={saving || rawQ.isFetching}
                 onClick={() => void confirm({
                   title: "重新读取 TOML",
                   subtitle: "将丢弃原始配置的未保存草稿；如有需要请先复制草稿",
@@ -365,7 +365,7 @@ export default function CommonConfigForm({
                   setRawBaseline(result.data);
                   setSaveError(null);
                   setSaveFeedback(null);
-                })}>重新读取</UiButton>
+                })}>重新读取</Button>
             </div>
           )}
           <div className="plugin-config-page__raw-toml-wrap">
@@ -380,9 +380,9 @@ export default function CommonConfigForm({
           {inlineSave ? (
             <div className="mt-3">
               {modeDirty && !saving && <span className="muted text-sm">未保存</span>}
-              <UiButton variant="primary" size="sm" disabled={saving || !modeDirty} onClick={save}>
+              <Button type="button" size="sm" disabled={saving || !modeDirty} onClick={save}>
                 {saving ? "保存中…" : "保存 TOML"}
-              </UiButton>
+              </Button>
             </div>
           ) : null}
         </StateBlock>

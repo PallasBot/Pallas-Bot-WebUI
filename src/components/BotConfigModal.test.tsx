@@ -47,10 +47,11 @@ it("allows explicit neutral manual profile and never sends seed_override", async
   await user.click(screen.getByRole("button", { name: "手动调整" }));
   fireEvent.change(screen.getByRole("slider", { name: "亲和" }), { target: { value: "0" } });
   fireEvent.change(screen.getByRole("slider", { name: "调皮" }), { target: { value: "0" } });
-  expect(await save(user)).toMatchObject({ persona: { account_profile: {
+  const body = await save(user);
+  expect(body).toMatchObject({ persona: { account_profile: {
     energy: 0, warmth: 0, mischief: 0, restraint: 0, source: "manual",
   } } });
-  expect((put.mock.calls[0]?.[1] as { persona: object }).persona).not.toHaveProperty("seed_override");
+  expect(body).not.toHaveProperty("persona.seed_override");
 });
 it("clears only manual profile when restoring automatic from persisted manual", async () => {
   const manual = { energy: 0.5, warmth: 0.2, mischief: 0, restraint: 0, source: "manual" as const };
@@ -58,6 +59,5 @@ it("clears only manual profile when restoring automatic from persisted manual", 
   await user.click(screen.getByRole("tab", { name: "账号人格" }));
   await user.click(screen.getByRole("button", { name: "恢复自动" }));
   expect(screen.getByText("保存后由 Bot 派生并回读气质")).toBeTruthy();
-  expect(await save(user)).toMatchObject({ persona: { account_profile: null } });
-  expect((put.mock.calls[0]?.[1] as { persona: object }).persona).toEqual({ account_profile: null });
+  expect(await save(user)).toHaveProperty("persona", { account_profile: null });
 });

@@ -28,13 +28,13 @@
 
 | 用途 | 用 | 不要用 |
 | --- | --- | --- |
-| 按钮 | `@/components/ui/button` → `Button` | 新增 `UiButton` 调用（兼容层仅存量） |
-| 输入 | `@/components/ui/input` → `Input` | 新代码堆 `.inp` / 新 UiInput |
-| 下拉 | Radix `Select`（弹层随 `data-surface` 玻璃/纯色） | 原生 `<select>` / 新 `UiSelect`（系统菜单无法玻璃化） |
+| 按钮 | `@/components/ui/button` → `Button` | 新写 `.btn` 调用 |
+| 输入 | `@/components/ui/input` → `Input` | 新写 `.inp` 调用 |
+| 下拉 | Radix `Select`（弹层随 `data-surface` 玻璃/纯色） | 原生 `<select>`（系统菜单无法玻璃化） |
 | 开关 | `Switch` | 自写 checkbox 冒充 |
 | 字段标签 | `Label` + 布局；存量 `UiField` 可暂留 | 新写 `ui-field` 专用 CSS |
 
-`Ui*` 已标 `@deprecated`，内部转发到 shadcn。**禁止新增 Ui* 文件或扩大其 API。**
+存量 `UiField` 已标 `@deprecated`。**禁止新增 Ui* 文件或扩大其 API。**
 
 ### 按钮层级（控制台主色）
 

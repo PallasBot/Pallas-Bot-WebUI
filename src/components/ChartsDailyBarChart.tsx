@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef } from "react";
+import { useMemo, useRef } from "react";
 import { useChartTooltipPin } from "@/hooks/useChartTooltipPin";
 import { cn } from "@/lib/utils";
 
@@ -92,35 +92,18 @@ export default function ChartsDailyBarChart({
   const chart = pack;
   const hoverBar = pin.index != null ? chart.bars[pin.index] : null;
 
-  const resolveIndex = useCallback(
-    (clientX: number, clientY: number) => {
-      const svg = svgRef.current;
-      if (!svg || !chart.bars.length) return 0;
-      const ctm = svg.getScreenCTM();
-      if (!ctm) return 0;
-      const pt = svg.createSVGPoint();
-      pt.x = clientX;
-      pt.y = clientY;
-      const svgPt = pt.matrixTransform(ctm.inverse());
-      const idx = Math.floor((svgPt.x - chart.left) / (chart.barW + chart.gap));
-      return Math.max(0, Math.min(chart.bars.length - 1, idx));
-    },
-    [chart],
-  );
-
-  const onPlotMove = useCallback(
-    (ev: React.PointerEvent) => {
-      pin.handlePointerMove(ev, resolveIndex, plotRef.current);
-    },
-    [pin, resolveIndex],
-  );
-
-  const onPlotClick = useCallback(
-    (ev: React.MouseEvent) => {
-      pin.handleClick(ev, resolveIndex, plotRef.current);
-    },
-    [pin, resolveIndex],
-  );
+  const resolveIndex = (clientX: number, clientY: number) => {
+    const svg = svgRef.current;
+    if (!svg || !chart.bars.length) return 0;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return 0;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const svgPt = pt.matrixTransform(ctm.inverse());
+    const idx = Math.floor((svgPt.x - chart.left) / (chart.barW + chart.gap));
+    return Math.max(0, Math.min(chart.bars.length - 1, idx));
+  };
 
   return (
     <div className="charts-daily-bar">
@@ -135,9 +118,9 @@ export default function ChartsDailyBarChart({
           pin.attachWrap(node);
         }}
         className={cn("charts-daily-bar__viz charts-daily-bar__viz--interactive", pin.pinned && "charts-daily-bar__viz--pinned")}
-        onPointerMove={onPlotMove}
+        onPointerMove={(ev) => pin.handlePointerMove(ev, resolveIndex, plotRef.current)}
         onPointerLeave={pin.handlePointerLeave}
-        onClick={onPlotClick}
+        onClick={(ev) => pin.handleClick(ev, resolveIndex, plotRef.current)}
       >
         <svg ref={svgRef} viewBox={`0 0 ${chart.W} ${chart.H}`} className="charts-daily-bar__svg" role="img">
           {chart.yTicks.map((t) => (

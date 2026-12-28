@@ -3,7 +3,7 @@ import * as React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import UiInput from "@/components/ui/UiInput";
+import PasswordInput from "@/components/ui/password-input";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -103,38 +103,17 @@ describe("Input adapter", () => {
   });
 });
 
-describe("UiInput compatibility adapter", () => {
-  it("keeps controlled value and emits string values through onValueChange", async () => {
+describe("PasswordInput", () => {
+  it("keeps configuration secrets masked until toggled and retains the autocomplete hint", async () => {
     const user = userEvent.setup();
-    const onValueChange = vi.fn();
-    function Controlled() {
-      const [value, setValue] = React.useState("");
-      return <UiInput aria-label="Speaker" value={value} onValueChange={(next) => { onValueChange(next); setValue(next); }} />;
-    }
-    render(<Controlled />);
-
-    const input = screen.getByLabelText("Speaker") as HTMLInputElement;
-    await user.type(input, "abc");
-    expect(input.value).toBe("abc");
-    expect(onValueChange).toHaveBeenLastCalledWith("abc");
-  });
-
-  it("marks invalid state with aria-invalid and the destructive border", () => {
-    render(<UiInput aria-label="Invalid" invalid value="" onValueChange={() => {}} />);
-
-    const input = screen.getByLabelText("Invalid");
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(input.classList).toContain("border-destructive");
-  });
-
-  it("toggles password visibility when revealable", async () => {
-    const user = userEvent.setup();
-    render(<UiInput aria-label="Token" type="password" revealable value="secret" onValueChange={() => {}} />);
+    render(<PasswordInput aria-label="Token" fieldLabel="内容" variant="config" autoComplete="new-password" defaultValue="secret" />);
 
     const input = screen.getByLabelText("Token") as HTMLInputElement;
     expect(input.type).toBe("password");
     expect(input.autocomplete).toBe("new-password");
     const toggle = screen.getByRole("button", { name: "显示内容" });
+    expect(toggle.getAttribute("type")).toBe("button");
+    expect(toggle.getAttribute("data-control-size")).toBe("icon-sm");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
 
     await user.click(toggle);
@@ -147,44 +126,16 @@ describe("UiInput compatibility adapter", () => {
   });
 
   it("keeps a plain password field masked without a reveal control", () => {
-    render(<UiInput aria-label="Plain password" type="password" value="secret" onValueChange={() => {}} />);
+    render(<Input aria-label="Plain password" type="password" defaultValue="secret" />);
 
     expect((screen.getByLabelText("Plain password") as HTMLInputElement).type).toBe("password");
     expect(screen.queryByRole("button")).toBeNull();
   });
 
   it("disables both the field and the reveal control", () => {
-    render(<UiInput aria-label="Disabled token" type="password" revealable disabled value="secret" onValueChange={() => {}} />);
+    render(<PasswordInput aria-label="Disabled token" fieldLabel="内容" variant="config" disabled defaultValue="secret" />);
 
     expect((screen.getByLabelText("Disabled token") as HTMLInputElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "显示内容" }) as HTMLButtonElement).disabled).toBe(true);
-  });
-
-  it("forwards native events and the wrapper className/style", async () => {
-    const user = userEvent.setup();
-    const onBlur = vi.fn();
-    const onKeyDown = vi.fn();
-    const { container } = render(
-      <UiInput
-        aria-label="Wrapped"
-        wrapClassName="plugin-governance-panel__cmd-control"
-        wrapStyle={{ maxWidth: 120 }}
-        value=""
-        onValueChange={() => {}}
-        onBlur={onBlur}
-        onKeyDown={onKeyDown}
-      />,
-    );
-
-    const wrapper = container.querySelector(".plugin-governance-panel__cmd-control") as HTMLElement;
-    expect(wrapper).toBeTruthy();
-    expect(wrapper.style.maxWidth).toBe("120px");
-
-    const input = screen.getByLabelText("Wrapped");
-    input.focus();
-    await user.keyboard("{Enter}");
-    input.blur();
-    expect(onKeyDown).toHaveBeenCalled();
-    expect(onBlur).toHaveBeenCalled();
   });
 });

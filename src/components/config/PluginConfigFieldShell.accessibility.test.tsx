@@ -25,7 +25,7 @@ function field(overrides: Partial<PluginConfigField>): PluginConfigField {
   } as PluginConfigField;
 }
 
-function renderFields(fields: Array<{ field: PluginConfigField; value?: string }>) {
+function renderFields(fields: Array<{ field: PluginConfigField; value?: string }>, onValueChange = vi.fn()) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -34,7 +34,7 @@ function renderFields(fields: Array<{ field: PluginConfigField; value?: string }
           key={`${configField.name}-${index}`}
           field={configField}
           modelValue={value ?? String(configField.current ?? "")}
-          onValueChange={vi.fn()}
+          onValueChange={onValueChange}
         />
       ))}
     </QueryClientProvider>,
@@ -166,10 +166,12 @@ it("associates renderer descriptions with simple and composite controls without 
 });
 
 it("gives ordinary configuration and replacement secrets independent autocomplete hints", async () => {
+  const user = userEvent.setup();
+  const onValueChange = vi.fn();
   renderFields([
     { field: field({ name: "provider_id", label: "服务商 ID" }), value: "example" },
     { field: field({ name: "api_key", label: "第三方密钥", secret: true }), value: "" },
-  ]);
+  ], onValueChange);
   const name = screen.getByLabelText("服务商 ID") as HTMLInputElement;
   const secret = screen.getByLabelText("第三方密钥") as HTMLInputElement;
   expect(name.autocomplete).toBe("off");
@@ -177,7 +179,12 @@ it("gives ordinary configuration and replacement secrets independent autocomplet
   expect(secret.autocomplete).toBe("new-password");
   expect(secret.name).toBe("config-api_key");
   expect(secret.type).toBe("password");
-  await userEvent.setup().click(screen.getByRole("button", { name: "显示内容" }));
+  await user.type(secret, "x");
+  expect(onValueChange).toHaveBeenCalledWith("x");
+  await user.tab();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "显示内容" }));
+  await user.keyboard("{Enter}");
+  expect(onValueChange).toHaveBeenCalledTimes(1);
   expect(secret.type).toBe("text");
   expect(secret.autocomplete).toBe("new-password");
 });

@@ -59,7 +59,6 @@ import {
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
-import UiButton from "@/components/ui/UiButton";
 import { Button } from "@/components/ui/button";
 import { NativeTextarea } from "@/components/ui/textarea";
 import {
@@ -1074,9 +1073,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   ) : null}
                   {!isDialog && !embeddedCoreSection && !(standaloneConfig && showSearch) ? (
                     <div className="mt-4">
-                      <UiButton variant="primary" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
+                      <Button type="button" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
                         {saving ? "保存中…" : "保存配置"}
-                      </UiButton>
+                      </Button>
                     </div>
                   ) : null}
                 </StateBlock>
@@ -1098,9 +1097,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
               />
               {!isDialog ? (
                 <div className="mt-3">
-                  <UiButton variant="primary" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
+                  <Button type="button" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
                     {saving ? "保存中…" : "保存 TOML"}
-                  </UiButton>
+                  </Button>
                 </div>
               ) : null}
             </StateBlock>
