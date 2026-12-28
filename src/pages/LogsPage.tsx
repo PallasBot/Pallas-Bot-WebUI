@@ -121,13 +121,14 @@ export default function LogsPage() {
 
 function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<typeof readLogDiagnostic>; initialQuery: string }) {
   const [err, setErr] = useState("");
-  const [pageReady, setPageReady] = useState(false);
+  const [snapshot] = useState(() => diagnostic || initialQuery ? null : logsSnapshotCache);
+  const [pageReady, setPageReady] = useState(Boolean(snapshot));
   const [loading, setLoading] = useState(false);
-  const [scope, setScope] = useState<LogScope>("all");
-  const [logSource, setLogSource] = useState(diagnostic || initialQuery ? "all" : "hub");
-  const [logSources, setLogSources] = useState<string[]>([]);
-  const [n, setN] = useState(200);
-  const [payload, setPayload] = useState<LogsData | null>(null);
+  const [scope, setScope] = useState<LogScope>(snapshot?.scope ?? "all");
+  const [logSource, setLogSource] = useState(snapshot?.logSource ?? (diagnostic || initialQuery ? "all" : "hub"));
+  const [logSources, setLogSources] = useState<string[]>(snapshot?.payload.log_sources ?? []);
+  const [n, setN] = useState(snapshot?.n ?? 200);
+  const [payload, setPayload] = useState<LogsData | null>(snapshot?.payload ?? null);
   const [view, setView] = useState<"feed" | "raw">("feed");
   const [q, setQ] = useState(initialQuery);
   const location = useLocation();
@@ -173,7 +174,6 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
   const [runLevelFeedback, setRunLevelFeedback] = useState<{ message: string; failed: boolean } | null>(null);
   const [runLevelError, setRunLevelError] = useState("");
 
-  const logPollTimerRef = useRef<number | null>(null);
   const logEsRef = useRef<EventSource | null>(null);
   const streamReconnectTimerRef = useRef<number | null>(null);
   const streamGenerationRef = useRef(0);
@@ -350,22 +350,13 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
     [diagnostic, initialQuery, logSource, n, scheduleEnterLogScroll, scope],
   );
 
-  const loadRef = useRef(load);
-  loadRef.current = load;
-
-  const stopLogPolling = useCallback(() => {
-    if (logPollTimerRef.current == null) return;
-    window.clearInterval(logPollTimerRef.current);
-    logPollTimerRef.current = null;
-  }, []);
-
-  const startLogPolling = useCallback(() => {
-    if (logPollTimerRef.current != null) return;
-    logPollTimerRef.current = window.setInterval(() => {
-      if (document.visibilityState === "hidden") return;
-      void loadRef.current({ silent: true });
+  useEffect(() => {
+    if (!pageReady || streamLive) return;
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "hidden") void load({ silent: true });
     }, LOG_POLL_MS);
-  }, []);
+    return () => window.clearInterval(timer);
+  }, [load, pageReady, streamLive]);
 
   const stopLogStreamConnection = useCallback((expected?: EventSource) => {
     if (expected && logEsRef.current !== expected) return;
@@ -448,34 +439,15 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
         });
       };
     } catch {
+      setStreamLive(false);
       stopLogStreamConnection();
     }
   }, [logSource, scope, stopLogStreamConnection]);
 
-  const bootLogsPage = useCallback(async () => {
-    if (document.visibilityState === "hidden") return;
-    await load({ silent: pageReady });
-    // silent 刷新不会在 load.finally 里滚底；数据落地后再强制一次
-    scheduleEnterLogScroll();
-    startLogPolling();
-    // SSE 由下方 scope/source 专用 effect 拉起，避免 boot 回调身份变化反复拆线
-  }, [load, pageReady, scheduleEnterLogScroll, startLogPolling]);
-
   useEffect(() => {
     mountedRef.current = true;
-    if (!diagnostic && !initialQuery && logsSnapshotCache) {
-      setScope(logsSnapshotCache.scope);
-      setLogSource(logsSnapshotCache.logSource);
-      setN(logsSnapshotCache.n);
-      setPayload(logsSnapshotCache.payload);
-      if (logsSnapshotCache.payload.log_sources?.length) {
-        setLogSources(logsSnapshotCache.payload.log_sources);
-      }
-      setPageReady(true);
-    }
     // 进页：先锁跟尾并滚底，再拉历史
     scheduleEnterLogScroll();
-    void bootLogsPage();
     return () => {
       mountedRef.current = false;
       loadGenerationRef.current += 1;
@@ -486,16 +458,19 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
         logScrollBottomRafRef.current = 0;
       }
       logScrollBottomForceRef.current = false;
-      stopLogPolling();
       closeLogStream();
     };
-    // mount-only：scope/n/source 变更由独立 effect 处理；勿依赖 bootLogsPage 身份
     // eslint-disable-next-line react-hooks/exhaustive-deps -- page boot once
   }, []);
 
   useEffect(() => {
-    void load();
-  }, [scope, n, logSource, load]);
+    // StrictMode 会立即清理并重跑挂载 effect，只发出仍有效的请求
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (!cancelled) void load();
+    });
+    return () => { cancelled = true; };
+  }, [load]);
 
   useEffect(() => {
     lastStreamEventIdRef.current = loadLogsLastEventId(scope, logSource);
@@ -564,17 +539,19 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
     [runLevel],
   );
 
-  const baseEntries = payload?.entries ?? [];
+  const base = useMemo(
+    () => (payload?.entries ?? []).filter((e) => logEntryMatchesSource(e, logSource)),
+    [payload, logSource],
+  );
   const entries = useMemo(() => {
     void liveTick;
-    const base = baseEntries.filter((e) => logEntryMatchesSource(e, logSource));
     if (!liveEntries.length) return base;
     const seen = new Set(base.map((e) => `${e.time}|${e.scope}|${e.message}`));
     const extra = liveEntries.filter(
       (e) => logEntryMatchesSource(e, logSource) && !seen.has(`${e.time}|${e.scope}|${e.message}`),
     );
     return [...base, ...extra];
-  }, [baseEntries, liveEntries, liveTick, logSource]);
+  }, [base, liveEntries, liveTick, logSource]);
 
   const lines = payload?.lines ?? [];
   const displayLines = useMemo(() => {
@@ -628,19 +605,8 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
     return rows.filter((line) => line.toLowerCase().includes(needle));
   }, [displayLines, enabledLevels, q]);
 
-  const historyEntryCount = useMemo(
-    () => baseEntries.filter((e) => logEntryMatchesSource(e, logSource)).length,
-    [baseEntries, logSource],
-  );
-  const liveExtraCount = useMemo(() => {
-    void liveTick;
-    if (!liveEntries.length) return 0;
-    const base = baseEntries.filter((e) => logEntryMatchesSource(e, logSource));
-    const seen = new Set(base.map((e) => `${e.time}|${e.scope}|${e.message}`));
-    return liveEntries.filter(
-      (e) => logEntryMatchesSource(e, logSource) && !seen.has(`${e.time}|${e.scope}|${e.message}`),
-    ).length;
-  }, [baseEntries, liveEntries, liveTick, logSource]);
+  const historyEntryCount = base.length;
+  const liveExtraCount = entries.length - historyEntryCount;
 
   const visibleCount = view === "feed" ? filtered.length : filteredRawLines.length;
 

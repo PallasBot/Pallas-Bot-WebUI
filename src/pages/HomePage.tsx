@@ -1,7 +1,7 @@
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import "@/styles/console/home-route.css";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import type { LucideIcon } from "lucide-react";
 import { Bot, MessagesSquare, Puzzle, Zap, Activity, Package, Server, Timer, CalendarClock } from "lucide-react";
@@ -24,7 +24,7 @@ import {
   peekPluginsCache,
 } from "@/api/fullConsole";
 import { pendingAutoUpdateItems, pendingAutoUpdateLabel } from "@/utils/autoUpdateNotice";
-import type { BotConfigPublic, InstancesData } from "@/api/pallasTypes";
+import type { BotConfigPublic, HomeOverviewData, InstancesData, SystemData } from "@/api/pallasTypes";
 import { accountHasNonebotBot } from "@/utils/botConnection";
 import QQAccountAvatar from "@/components/QQAccountAvatar";
 import { qqAvatarCache } from "@/utils/qqAvatarCache";
@@ -354,6 +354,199 @@ function gpuNameShort(name: string, maxLen = 28): string {
   return `${t.slice(0, maxLen - 1)}…`;
 }
 
+type DashboardProps = {
+  overview?: HomeOverviewData;
+  overviewSettled: boolean;
+};
+
+const runtimeQuery = queryOptions({
+  queryKey: ["home-runtime"],
+  queryFn: ({ signal }) => fetchSystemRuntime(signal),
+});
+
+function DashboardContent({ hasOverview, children }: { hasOverview: boolean; children: ReactNode }) {
+  const runtimeQ = useQuery({
+    ...runtimeQuery,
+    refetchInterval: (query) => query.state.data === null ? false : HOME_RUNTIME_POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: (query) => query.state.data === null ? HOME_SYSTEM_POLL_MS : HOME_RUNTIME_POLL_MS,
+    refetchOnWindowFocus: true,
+    select: Boolean,
+  });
+  return hasOverview || runtimeQ.data ? children : <ConsolePageSkeleton panels={3} />;
+}
+
+function CommunityLink({ overview, overviewSettled }: DashboardProps) {
+  const communityQ = useQuery({
+    queryKey: ["community-stats"],
+    queryFn: () => fetchCommunityStats(),
+    enabled: overviewSettled,
+    refetchInterval: HOME_SYSTEM_POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: HOME_SYSTEM_POLL_MS,
+  });
+  const communityStats = communityQ.data ?? overview?.community_stats;
+  return (
+    <Link className="home-kpi-community" to="/community" title="社区统计与语料">
+      社区
+      <span className="home-kpi-community__val">
+        {communityStats?.deployments_online != null ? (
+          communityStats.deployments_online.toLocaleString()
+        ) : !querySettled(communityQ) ? (
+          <PendingValue pending />
+        ) : (
+          "—"
+        )}
+      </span>
+      <span className="home-kpi-community__hint muted">安装</span>
+      <span className="home-kpi-community__sep muted">·</span>
+      <span className="home-kpi-community__val">
+        {communityStats?.bots_online_sum != null ? (
+          communityStats.bots_online_sum.toLocaleString()
+        ) : !querySettled(communityQ) ? (
+          <PendingValue pending />
+        ) : (
+          "—"
+        )}
+      </span>
+      <span className="home-kpi-community__hint muted">牛牛</span>
+    </Link>
+  );
+}
+
+function ThroughputMetrics({ overview, overviewSettled }: DashboardProps) {
+  const stats = overview?.message_stats;
+  const pluginRunStats = overview?.plugin_run_stats;
+  const throughputQ = useQuery({
+    queryKey: ["home-throughput"],
+    initialData: stats ?? undefined,
+    queryFn: () => fetchMessageStats(undefined, { includeHistory: false }),
+    enabled: overviewSettled,
+    refetchInterval: HOME_THROUGHPUT_POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: HOME_THROUGHPUT_POLL_MS,
+  });
+  const clusterStats = throughputQ.data ?? stats;
+
+  const clusterTodayApiCalls = useMemo(() => {
+    const rows = clusterStats?.bots;
+    if (!rows?.length) return null;
+    let sum = 0;
+    let any = false;
+    for (const b of rows) {
+      const n = b.today_api_calls;
+      if (n == null || !Number.isFinite(Number(n))) continue;
+      sum += Number(n);
+      any = true;
+    }
+    return any ? sum : null;
+  }, [clusterStats]);
+
+  const clusterTodayPluginRuns = useMemo(() => {
+    const rows = pluginRunStats?.bots;
+    if (!rows?.length) return null;
+    let sum = 0;
+    let any = false;
+    for (const b of rows) {
+      const n = b.runs_today;
+      if (n == null || !Number.isFinite(Number(n))) continue;
+      sum += Number(n);
+      any = true;
+    }
+    return any ? sum : null;
+  }, [pluginRunStats]);
+
+  return (
+    <>
+      <MetricTile icon={MessagesSquare} label="消息 收 / 发">
+        <span className="metric-tile__value metric-tile__value--inline">
+          {clusterStats ? String(clusterStats.total_received) : "—"}
+          <span className="metric-tile__sep"> / </span>
+          {clusterStats ? String(clusterStats.total_sent) : "—"}
+        </span>
+      </MetricTile>
+      <MetricTile icon={Zap} label="API 调用 / 插件执行">
+        <span className="metric-tile__value metric-tile__value--inline">
+          {clusterTodayApiCalls == null ? "—" : String(Math.floor(clusterTodayApiCalls))}
+          <span className="metric-tile__sep"> / </span>
+          {clusterTodayPluginRuns == null ? "—" : String(Math.floor(clusterTodayPluginRuns))}
+        </span>
+      </MetricTile>
+    </>
+  );
+}
+
+function AccountMetrics({ selectedAccount, stats, fetching }: {
+  selectedAccount: number;
+  stats: HomeOverviewData["message_stats"] | undefined;
+  fetching: boolean;
+}) {
+  const throughputQ = useQuery<HomeOverviewData["message_stats"]>({ queryKey: ["home-throughput"], enabled: false });
+  const clusterStats = throughputQ.data ?? stats;
+
+  const scopedBotStatsRow = useMemo(() => {
+    if (selectedAccount == null) return null;
+    const st = clusterStats;
+    if (!st?.bots?.length) return null;
+    return st.bots.find((b) => b.self_id === String(selectedAccount)) ?? null;
+  }, [selectedAccount, clusterStats]);
+  const accountStatsBusy = fetching || throughputQ.isFetching;
+  const accountTodayApiCallsDisplay = (() => {
+    const n = scopedBotStatsRow?.today_api_calls;
+    if (n == null || !Number.isFinite(Number(n))) {
+      return accountStatsBusy ? <PendingValue pending /> : "—";
+    }
+    return String(Math.floor(Number(n)));
+  })();
+  const accountTodayRxDisplay = scopedBotStatsRow
+    ? String(scopedBotStatsRow.today_received ?? "—")
+    : accountStatsBusy
+      ? <PendingValue pending />
+      : "—";
+  const accountTodayTxDisplay = scopedBotStatsRow
+    ? String(scopedBotStatsRow.today_sent ?? "—")
+    : accountStatsBusy
+      ? <PendingValue pending />
+      : "—";
+
+  return (
+    <>
+      <div className="home-acct-tile home-acct-tile--sub">
+        <span className="home-acct-tile__label">今日 API 调用</span>
+        <span className="home-acct-tile__value">{accountTodayApiCallsDisplay}</span>
+      </div>
+      <div className="home-acct-tile home-acct-tile--sub">
+        <span className="home-acct-tile__label">今日消息收发</span>
+        <span className="home-acct-tile__value home-acct-tile__value--duo">
+          <span>{accountTodayRxDisplay}</span>
+          <span className="home-acct-tile__sep">/</span>
+          <span>{accountTodayTxDisplay}</span>
+        </span>
+      </div>
+    </>
+  );
+}
+
+function PluginMetric({ overview }: { overview?: HomeOverviewData }) {
+  const { data: pluginCount } = useQuery({
+    queryKey: ["home-system"],
+    queryFn: fetchSystem,
+    enabled: false,
+    select: (system) => system.plugin_count,
+  });
+  const plugins = overview?.plugins ?? [];
+  const count = pluginCount ?? overview?.system?.plugin_count ?? "—";
+  return (
+    <MetricTile icon={Puzzle} label="已加载插件">
+      <span className="metric-tile__value metric-tile__value--inline">
+        {plugins.length ? plugins.filter(pluginCountsAsLoadedInCatalog).length : count}
+        <span className="metric-tile__sep"> / </span>
+        {plugins.length || count}
+      </span>
+    </MetricTile>
+  );
+}
+
 export default function HomePage() {
   const queryClient = useQueryClient();
   const forceOverviewFetch = useRef(false);
@@ -370,45 +563,6 @@ export default function HomePage() {
     initialDataUpdatedAt: overviewPeek ? Date.now() - 1_000 : undefined,
   });
   const overviewSettled = querySettled(overviewQ);
-
-  const versionsQ = useQuery({
-    queryKey: ["update-check-all"],
-    queryFn: () => fetchUpdateCheckAll(),
-    enabled: overviewSettled,
-    staleTime: HOME_UPDATE_STALE_MS,
-  });
-  const autoUpdateQ = useQuery({
-    queryKey: ["webui-auto-update-status"],
-    queryFn: fetchWebuiAutoUpdateStatus,
-    enabled: overviewSettled,
-    staleTime: HOME_UPDATE_STALE_MS,
-    refetchInterval: 60_000,
-  });
-  const systemQ = useQuery({
-    queryKey: ["home-system"],
-    queryFn: fetchSystem,
-    initialData: overviewPeek?.system ?? undefined,
-    enabled: overviewSettled,
-    refetchInterval: HOME_SYSTEM_POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: HOME_SYSTEM_POLL_MS,
-  });
-  const runtimeQ = useQuery({
-    queryKey: ["home-runtime"],
-    queryFn: ({ signal }) => fetchSystemRuntime(signal),
-    refetchInterval: (query) => query.state.data === null ? false : HOME_RUNTIME_POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: (query) => query.state.data === null ? HOME_SYSTEM_POLL_MS : HOME_RUNTIME_POLL_MS,
-    refetchOnWindowFocus: true,
-  });
-  const communityQ = useQuery({
-    queryKey: ["community-stats"],
-    queryFn: () => fetchCommunityStats(),
-    enabled: overviewSettled,
-    refetchInterval: HOME_SYSTEM_POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: HOME_SYSTEM_POLL_MS,
-  });
 
   const [selectedAccount, setSelectedAccount] = useState<number | null>(() => readSavedHomeAccount());
   const [accountPickerOpen, setAccountPickerOpen] = useState(false);
@@ -428,29 +582,8 @@ export default function HomePage() {
     return () => document.removeEventListener("mousedown", onDocDown, true);
   }, [accountPickerOpen]);
 
-  const health = overviewQ.data?.health;
-  const currentHealth = useQuery<HealthResponse>({ queryKey: ["health"], enabled: false });
-  const system = systemQ.data ?? overviewQ.data?.system;
   const bots = overviewQ.data?.bots ?? [];
-  const plugins = overviewQ.data?.plugins ?? [];
   const instances = (overviewQ.data?.instances ?? undefined) as InstancesData | undefined;
-  const stats = overviewQ.data?.message_stats;
-  const pluginRunStats = overviewQ.data?.plugin_run_stats;
-  const communityStats = communityQ.data ?? overviewQ.data?.community_stats;
-  const botUpdate = versionsQ.data?.bot;
-  const webUpdate = versionsQ.data?.webui;
-  const autoUpdateNotice = pendingAutoUpdateLabel(autoUpdateQ.data?.pending_notice);
-
-  const throughputQ = useQuery({
-    queryKey: ["home-throughput"],
-    initialData: stats ?? undefined,
-    queryFn: () => fetchMessageStats(undefined, { includeHistory: false }),
-    enabled: overviewSettled,
-    refetchInterval: HOME_THROUGHPUT_POLL_MS,
-    refetchIntervalInBackground: false,
-    staleTime: HOME_THROUGHPUT_POLL_MS,
-  });
-
   const selectedConnected = selectedAccount != null && accountHasNonebotBot(bots, selectedAccount);
   const socialQ = useQuery({
     queryKey: ["home-social", selectedAccount, HOME_SOCIAL_LIST_LIMIT],
@@ -526,36 +659,6 @@ export default function HomePage() {
         ? `管理员 · ${selectedAdmins.join(" · ")}`
         : "未配置管理员";
 
-  const clusterStats = throughputQ.data ?? stats;
-
-  const scopedBotStatsRow = useMemo(() => {
-    if (selectedAccount == null) return null;
-    const st = clusterStats;
-    if (!st?.bots?.length) return null;
-    return st.bots.find((b) => b.self_id === String(selectedAccount)) ?? null;
-  }, [selectedAccount, clusterStats]);
-
-  const runtime = runtimeQ.data ? { ...system?.runtime, ...runtimeQ.data } : system?.runtime;
-  const dockerMetrics = runtime?.docker;
-  const isDocker = dockerMetrics !== undefined
-    ? dockerMetrics !== null
-    : botUpdate?.deployment_mode === "docker" && Boolean(botUpdate.image_version);
-  const environmentClass = cn("home-card--ver overflow-hidden", isDocker && "home-card--docker");
-  const dockerImageVersion = dockerMetrics?.image_version ?? botUpdate?.image_version;
-  const dockerRuntimeVersion = dockerMetrics?.runtime_version ?? botUpdate?.runtime_version;
-  const displayCpuPercent = isDocker ? dockerMetrics?.cpu_percent : runtime?.cpu_percent;
-  const displayMemoryPercent = isDocker ? dockerMetrics?.memory_percent : runtime?.memory?.percent;
-  const displayBootTime = runtime?.boot_time;
-  const botStartedAt = runtime?.bot?.started_at;
-  const containerStartedAt = botStartedAt == null && isDocker ? dockerMetrics?.started_at : null;
-  const cpuDockerHint = isDocker
-    ? [
-        dockerMetrics?.cpu_used_cores != null ? `已用 ${dockerMetrics.cpu_used_cores} 核` : "用量未知",
-        dockerMetrics?.cpu_limit_cores != null ? `限额 ${dockerMetrics.cpu_limit_cores} 核`
-          : dockerMetrics?.cpu_unlimited ? "未设限额" : "限额未知",
-      ].join(" · ")
-    : undefined;
-
   const selectedNonebotRuntimeBot = useMemo(() => {
     if (selectedAccount == null) return null;
     const sid = String(selectedAccount);
@@ -599,64 +702,6 @@ export default function HomePage() {
     return "—";
   })();
 
-  const clusterTodayApiCalls = useMemo(() => {
-    const rows = clusterStats?.bots;
-    if (!rows?.length) return null;
-    let sum = 0;
-    let any = false;
-    for (const b of rows) {
-      const n = b.today_api_calls;
-      if (n == null || !Number.isFinite(Number(n))) continue;
-      sum += Number(n);
-      any = true;
-    }
-    return any ? sum : null;
-  }, [clusterStats]);
-
-  const clusterTodayPluginRuns = useMemo(() => {
-    const rows = pluginRunStats?.bots;
-    if (!rows?.length) return null;
-    let sum = 0;
-    let any = false;
-    for (const b of rows) {
-      const n = b.runs_today;
-      if (n == null || !Number.isFinite(Number(n))) continue;
-      sum += Number(n);
-      any = true;
-    }
-    return any ? sum : null;
-  }, [pluginRunStats]);
-
-  const kpiPluginLoadedDisplay = plugins.length
-    ? String(plugins.filter(pluginCountsAsLoadedInCatalog).length)
-    : system?.plugin_count == null
-      ? "—"
-      : String(system.plugin_count);
-  const kpiPluginTotalDisplay = plugins.length
-    ? String(plugins.length)
-    : system?.plugin_count == null
-      ? "—"
-      : String(system.plugin_count);
-
-  const accountStatsBusy = overviewQ.isFetching || throughputQ.isFetching;
-  const accountTodayApiCallsDisplay = (() => {
-    const n = scopedBotStatsRow?.today_api_calls;
-    if (n == null || !Number.isFinite(Number(n))) {
-      return accountStatsBusy ? <PendingValue pending /> : "—";
-    }
-    return String(Math.floor(Number(n)));
-  })();
-  const accountTodayRxDisplay = scopedBotStatsRow
-    ? String(scopedBotStatsRow.today_received ?? "—")
-    : accountStatsBusy
-      ? <PendingValue pending />
-      : "—";
-  const accountTodayTxDisplay = scopedBotStatsRow
-    ? String(scopedBotStatsRow.today_sent ?? "—")
-    : accountStatsBusy
-      ? <PendingValue pending />
-      : "—";
-
   const accountSocialPending =
     selectedConnected && (!overviewSettled || socialQ.isPending || socialQ.isFetching);
 
@@ -676,119 +721,15 @@ export default function HomePage() {
     ? `${scopedReqRow.pending_group_requests?.length ?? 0}条待同意`
     : "—";
 
-  const perfSampled = (() => {
-    const r = runtime;
-    if (isDocker) return true;
-    if (!r) return false;
-    const gpuOk = Boolean(r.gpu?.available && (r.gpu.devices?.length ?? 0) > 0);
-    return (
-      Boolean(r.cpu_model) ||
-      r.cpu_percent != null ||
-      (Array.isArray(r.cpu_per_core) && r.cpu_per_core.length > 0) ||
-      (Array.isArray(r.cpu_load_avg) && r.cpu_load_avg.length >= 3) ||
-      r.memory?.percent != null ||
-      (r.memory?.available != null && r.memory?.available >= 0) ||
-      (r.memory?.used != null && r.memory?.total != null) ||
-      r.disk?.percent != null ||
-      (r.disk?.used != null && r.disk?.total != null) ||
-      r.boot_time != null ||
-      r.bot?.started_at != null ||
-      r.bot?.memory_uss != null ||
-      r.bot?.disk?.bytes != null ||
-      gpuOk
-    );
-  })();
-
-  const cpuPerCorePercents = (() => {
-    const raw = isDocker ? undefined : runtime?.cpu_per_core;
-    if (!Array.isArray(raw) || raw.length === 0) return [] as number[];
-    return raw.map((x) => {
-      const n = typeof x === "number" ? x : Number(x);
-      if (!Number.isFinite(n)) return 0;
-      return Math.min(100, Math.max(0, n));
-    });
-  })();
-
-  const memHint = (() => {
-    if (isDocker) return [
-      dockerMetrics?.memory_used != null ? `占用 ${fmtBytes(dockerMetrics.memory_used)}` : "用量未知",
-      dockerMetrics?.memory_limit != null ? `限额 ${fmtBytes(dockerMetrics.memory_limit)}`
-        : dockerMetrics?.memory_unlimited ? "未设限额" : "限额未知",
-    ].join(" / ");
-    const m = runtime?.memory;
-    if (!m) return undefined;
-    const parts: string[] = [];
-    if (m.used != null && m.total != null && m.total > 0) {
-      parts.push(`已用 ${fmtBytes(m.used)} / 共 ${fmtBytes(m.total)}`);
-    } else if (m.total != null && m.total > 0) {
-      parts.push(`共 ${fmtBytes(m.total)}`);
-    }
-    if (m.available != null) parts.push(`可用 ${fmtBytes(m.available)}`);
-    else if (m.free != null && m.free > 0) parts.push(`空闲 ${fmtBytes(m.free)}`);
-    return parts.length ? parts.join(" · ") : undefined;
-  })();
-
-  const diskHint = runtime?.disk
-    ? `${fmtBytes(runtime.disk.used)} / ${fmtBytes(runtime.disk.total)} · 可用 ${fmtBytes(runtime.disk.free)}`
-    : undefined;
-
-  const uptimeNowSec =
-    typeof runtime?.sampled_at === "number" && Number.isFinite(runtime.sampled_at)
-      ? runtime.sampled_at
-      : typeof system?.server_time === "number" && Number.isFinite(system.server_time)
-      ? system.server_time
-      : Date.now() / 1000;
-  const uptimeParts = uptimeDisplayParts(
-    displayBootTime ?? null,
-    uptimeNowSec,
-    cpuPerCorePercents.length || 7,
-  );
-  const uptimeHint = (() => {
-    const boot = displayBootTime;
-    if (boot == null) return undefined;
-    const parts: string[] = [];
-    if (uptimeParts?.remainder) parts.push(uptimeParts.remainder);
-    parts.push(`启动于 ${formatBootAt(boot)}`);
-    return parts.join(" · ");
-  })();
-
-  const cpuBarPct = barPct(displayCpuPercent ?? null, null, null);
-  const memBarPct = barPct(displayMemoryPercent ?? null, isDocker ? dockerMetrics?.memory_used ?? null : runtime?.memory?.used ?? null, isDocker ? dockerMetrics?.memory_limit ?? null : runtime?.memory?.total ?? null);
-  const diskBarPct = barPct(runtime?.disk?.percent ?? null, runtime?.disk?.used ?? null, runtime?.disk?.total ?? null);
-  // The child segment is a percentage of the existing used fill, not a
-  // second independent percentage of total capacity.
-  const botMemory = runtime?.bot?.memory_uss;
-  const botDisk = runtime?.bot?.disk;
-  const botMemoryShare = !isDocker ? usedBarShare(botMemory, runtime?.memory?.total, memBarPct) : null;
-  const botDiskShare = !isDocker && botDisk?.allocated && botDisk.same_disk && botDisk.complete
-    ? usedBarShare(botDisk.bytes, runtime?.disk?.total, diskBarPct) : null;
-  const memResourceWarn = (memBarPct ?? 0) >= RESOURCE_WARN_PCT;
-  const diskResourceWarn = (diskBarPct ?? 0) >= RESOURCE_WARN_PCT;
-  const sysResourceWarn = diskResourceWarn || memResourceWarn;
-
-  const gpuDevices = runtime?.gpu?.available ? runtime.gpu.devices ?? [] : [];
-
-  const runningBotVersion = botStartupVersion(currentHealth.data) ?? botStartupVersion(health);
-  const knownCheckoutVersion = botUpdate?.current_tag?.trim() || botUpdate?.current_commit?.slice(0, 7);
-  const botVersion = runningBotVersion
-    ? dashboardVersionDisplay(runningBotVersion)
-    : dashboardVersionDisplay(knownCheckoutVersion, {
-      commit: botUpdate?.current_commit,
-      development: botUpdate?.development_build,
-      dirty: botUpdate?.dirty,
-    });
-  const autoUpdateDetails = pendingAutoUpdateItems(autoUpdateQ.data?.pending_notice)
-    .map(item => pendingAutoUpdateLabel(item)).filter(Boolean).join("；");
-  const bothUpdates = Boolean(botUpdate?.has_update && webUpdate?.has_update);
-
   async function refreshAll(force = false) {
     forceOverviewFetch.current = force;
     try {
       const [overviewResult] = await Promise.all([
         overviewQ.refetch(),
-        runtimeQ.data !== null && runtimeQ.refetch(),
-        versionsQ.refetch(),
-        communityQ.refetch(),
+        queryClient.getQueryData(runtimeQuery.queryKey) !== null &&
+          queryClient.refetchQueries({ queryKey: runtimeQuery.queryKey, exact: true }),
+        queryClient.refetchQueries({ queryKey: ["update-check-all"], exact: true }),
+        queryClient.refetchQueries({ queryKey: ["community-stats"], exact: true }),
         selectedConnected && socialQ.refetch(),
       ]);
       if (force && overviewResult.isSuccess) {
@@ -812,9 +753,7 @@ export default function HomePage() {
     }
   }
 
-  const pageReady = Boolean(overviewQ.data || runtimeQ.data);
   const overviewRefreshing = overviewQ.isFetching && Boolean(overviewQ.data);
-  const versionMetaPending = versionsQ.isFetching;
 
   return (
     <div className="home-page console-hub-page" aria-busy={overviewQ.isFetching && !overviewQ.data || undefined}>
@@ -822,9 +761,7 @@ export default function HomePage() {
         <div className="alert alert--err">{overviewQ.error instanceof Error ? overviewQ.error.message : String(overviewQ.error)}</div>
       ) : null}
 
-      {!pageReady ? (
-        <ConsolePageSkeleton panels={3} />
-      ) : (
+      <DashboardContent hasOverview={Boolean(overviewQ.data)}>
         <div className={overviewRefreshing ? "home-body home-page__body--syncing" : "home-body"}>
           {overviewRefreshing ? (
             <p className="home-sync visually-hidden" role="status" aria-live="polite">
@@ -840,53 +777,11 @@ export default function HomePage() {
                   {overviewQ.data ? String(sortedDbBots.length || bots.length) : "—"}
                 </span>
               </MetricTile>
-              <MetricTile icon={MessagesSquare} label="消息 收 / 发">
-                <span className="metric-tile__value metric-tile__value--inline">
-                  {clusterStats ? String(clusterStats.total_received) : "—"}
-                  <span className="metric-tile__sep"> / </span>
-                  {clusterStats ? String(clusterStats.total_sent) : "—"}
-                </span>
-              </MetricTile>
-              <MetricTile icon={Zap} label="API 调用 / 插件执行">
-                <span className="metric-tile__value metric-tile__value--inline">
-                  {clusterTodayApiCalls == null ? "—" : String(Math.floor(clusterTodayApiCalls))}
-                  <span className="metric-tile__sep"> / </span>
-                  {clusterTodayPluginRuns == null ? "—" : String(Math.floor(clusterTodayPluginRuns))}
-                </span>
-              </MetricTile>
-              <MetricTile icon={Puzzle} label="已加载插件">
-                <span className="metric-tile__value metric-tile__value--inline">
-                  {kpiPluginLoadedDisplay}
-                  <span className="metric-tile__sep"> / </span>
-                  {kpiPluginTotalDisplay}
-                </span>
-              </MetricTile>
+              <ThroughputMetrics overview={overviewQ.data} overviewSettled={overviewSettled} />
+              <PluginMetric overview={overviewQ.data} />
             </div>
             <div className="home-kpi-head__side">
-              <Link className="home-kpi-community" to="/community" title="社区统计与语料">
-                社区
-                <span className="home-kpi-community__val">
-                  {communityStats?.deployments_online != null ? (
-                    communityStats.deployments_online.toLocaleString()
-                  ) : !querySettled(communityQ) ? (
-                    <PendingValue pending />
-                  ) : (
-                    "—"
-                  )}
-                </span>
-                <span className="home-kpi-community__hint muted">安装</span>
-                <span className="home-kpi-community__sep muted">·</span>
-                <span className="home-kpi-community__val">
-                  {communityStats?.bots_online_sum != null ? (
-                    communityStats.bots_online_sum.toLocaleString()
-                  ) : !querySettled(communityQ) ? (
-                    <PendingValue pending />
-                  ) : (
-                    "—"
-                  )}
-                </span>
-                <span className="home-kpi-community__hint muted">牛牛</span>
-              </Link>
+              <CommunityLink overview={overviewQ.data} overviewSettled={overviewSettled} />
               <Link
                 className="home-kpi-community home-kpi-quick"
                 to={selectedAccount != null ? `/charts?self_id=${selectedAccount}` : "/charts"}
@@ -1063,18 +958,7 @@ export default function HomePage() {
                           )}
                         </span>
                       </div>
-                      <div className="home-acct-tile home-acct-tile--sub">
-                        <span className="home-acct-tile__label">今日 API 调用</span>
-                        <span className="home-acct-tile__value">{accountTodayApiCallsDisplay}</span>
-                      </div>
-                      <div className="home-acct-tile home-acct-tile--sub">
-                        <span className="home-acct-tile__label">今日消息收发</span>
-                        <span className="home-acct-tile__value home-acct-tile__value--duo">
-                          <span>{accountTodayRxDisplay}</span>
-                          <span className="home-acct-tile__sep">/</span>
-                          <span>{accountTodayTxDisplay}</span>
-                        </span>
-                      </div>
+                      <AccountMetrics selectedAccount={selectedAccount} stats={overviewQ.data?.message_stats} fetching={overviewQ.isFetching} />
                     </div>
                     {accountSocialPending || friendPendingLine !== "—" || groupPendingLine !== "—" ? (
                       <div className="home-acct-pending-row">
@@ -1139,425 +1023,617 @@ export default function HomePage() {
             </Card>
             )}
 
-            <Card
-              className={cn(
-                HOME_PANEL,
-                "home-card--sys overflow-hidden",
-                isDocker && "home-card--docker",
-                sysResourceWarn && "home-card--resource-warn",
-              )}
-              style={{ gridArea: "sys" }}
-            >
-              <CardHeader className={HOME_PANEL_HD}>
-                <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
-                  <PanelTitleIcon icon={Activity} />
-                  {isDocker ? "容器性能" : "系统性能"}
-                </CardTitle>
-                <span className={HOME_PANEL_TAG}>{runtimeQ.isError ? "采样异常" : isDocker ? "Docker" : "节点采样"}</span>
-              </CardHeader>
-              <CardContent className={HOME_PANEL_BD}>
-                {!perfSampled ? (
-                  <p className="muted" style={{ margin: 0 }}>
-                    {runtimeQ.isPending ? "正在采样" : "当前未上报 CPU/内存/磁盘/GPU 等指标"}
-                  </p>
+            <EnvironmentCards overview={overviewQ.data} overviewSettled={overviewSettled} />
+          </div>
+        </div>
+      </DashboardContent>
+    </div>
+  );
+}
+
+function PerformanceCard({ system, dockerDeployment }: {
+  system?: SystemData | null;
+  dockerDeployment: boolean;
+}) {
+  const runtimeQ = useQuery({ ...runtimeQuery, enabled: false });
+  const runtime = runtimeQ.data ? { ...system?.runtime, ...runtimeQ.data } : system?.runtime;
+  const dockerMetrics = runtime?.docker;
+  const isDocker = dockerMetrics !== undefined
+    ? dockerMetrics !== null
+    : dockerDeployment;
+  const displayCpuPercent = isDocker ? dockerMetrics?.cpu_percent : runtime?.cpu_percent;
+  const displayMemoryPercent = isDocker ? dockerMetrics?.memory_percent : runtime?.memory?.percent;
+  const displayBootTime = runtime?.boot_time;
+  const botStartedAt = runtime?.bot?.started_at;
+  const containerStartedAt = botStartedAt == null && isDocker ? dockerMetrics?.started_at : null;
+  const cpuDockerHint = isDocker
+    ? [
+        dockerMetrics?.cpu_used_cores != null ? `已用 ${dockerMetrics.cpu_used_cores} 核` : "用量未知",
+        dockerMetrics?.cpu_limit_cores != null ? `限额 ${dockerMetrics.cpu_limit_cores} 核`
+          : dockerMetrics?.cpu_unlimited ? "未设限额" : "限额未知",
+      ].join(" · ")
+    : undefined;
+
+  const perfSampled = (() => {
+    const r = runtime;
+    if (isDocker) return true;
+    if (!r) return false;
+    const gpuOk = Boolean(r.gpu?.available && (r.gpu.devices?.length ?? 0) > 0);
+    return (
+      Boolean(r.cpu_model) ||
+      r.cpu_percent != null ||
+      (Array.isArray(r.cpu_per_core) && r.cpu_per_core.length > 0) ||
+      (Array.isArray(r.cpu_load_avg) && r.cpu_load_avg.length >= 3) ||
+      r.memory?.percent != null ||
+      (r.memory?.available != null && r.memory?.available >= 0) ||
+      (r.memory?.used != null && r.memory?.total != null) ||
+      r.disk?.percent != null ||
+      (r.disk?.used != null && r.disk?.total != null) ||
+      r.boot_time != null ||
+      r.bot?.started_at != null ||
+      r.bot?.memory_uss != null ||
+      r.bot?.disk?.bytes != null ||
+      gpuOk
+    );
+  })();
+
+  const cpuPerCorePercents = (() => {
+    const raw = isDocker ? undefined : runtime?.cpu_per_core;
+    if (!Array.isArray(raw) || raw.length === 0) return [] as number[];
+    return raw.map((x) => {
+      const n = typeof x === "number" ? x : Number(x);
+      if (!Number.isFinite(n)) return 0;
+      return Math.min(100, Math.max(0, n));
+    });
+  })();
+
+  const memHint = (() => {
+    if (isDocker) return [
+      dockerMetrics?.memory_used != null ? `占用 ${fmtBytes(dockerMetrics.memory_used)}` : "用量未知",
+      dockerMetrics?.memory_limit != null ? `限额 ${fmtBytes(dockerMetrics.memory_limit)}`
+        : dockerMetrics?.memory_unlimited ? "未设限额" : "限额未知",
+    ].join(" / ");
+    const m = runtime?.memory;
+    if (!m) return undefined;
+    const parts: string[] = [];
+    if (m.used != null && m.total != null && m.total > 0) {
+      parts.push(`已用 ${fmtBytes(m.used)} / 共 ${fmtBytes(m.total)}`);
+    } else if (m.total != null && m.total > 0) {
+      parts.push(`共 ${fmtBytes(m.total)}`);
+    }
+    if (m.available != null) parts.push(`可用 ${fmtBytes(m.available)}`);
+    else if (m.free != null && m.free > 0) parts.push(`空闲 ${fmtBytes(m.free)}`);
+    return parts.length ? parts.join(" · ") : undefined;
+  })();
+
+  const diskHint = runtime?.disk
+    ? `${fmtBytes(runtime.disk.used)} / ${fmtBytes(runtime.disk.total)} · 可用 ${fmtBytes(runtime.disk.free)}`
+    : undefined;
+
+  const uptimeNowSec =
+    typeof runtime?.sampled_at === "number" && Number.isFinite(runtime.sampled_at)
+      ? runtime.sampled_at
+      : typeof system?.server_time === "number" && Number.isFinite(system.server_time)
+      ? system.server_time
+      : Date.now() / 1000;
+  const uptimeParts = uptimeDisplayParts(
+    displayBootTime ?? null,
+    uptimeNowSec,
+    cpuPerCorePercents.length || 7,
+  );
+  const uptimeHint = (() => {
+    const boot = displayBootTime;
+    if (boot == null) return undefined;
+    const parts: string[] = [];
+    if (uptimeParts?.remainder) parts.push(uptimeParts.remainder);
+    parts.push(`启动于 ${formatBootAt(boot)}`);
+    return parts.join(" · ");
+  })();
+
+  const cpuBarPct = barPct(displayCpuPercent ?? null, null, null);
+  const memBarPct = barPct(displayMemoryPercent ?? null, isDocker ? dockerMetrics?.memory_used ?? null : runtime?.memory?.used ?? null, isDocker ? dockerMetrics?.memory_limit ?? null : runtime?.memory?.total ?? null);
+  const diskBarPct = barPct(runtime?.disk?.percent ?? null, runtime?.disk?.used ?? null, runtime?.disk?.total ?? null);
+  // The child segment is a percentage of the existing used fill, not a
+  // second independent percentage of total capacity.
+  const botMemory = runtime?.bot?.memory_uss;
+  const botDisk = runtime?.bot?.disk;
+  const botMemoryShare = !isDocker ? usedBarShare(botMemory, runtime?.memory?.total, memBarPct) : null;
+  const botDiskShare = !isDocker && botDisk?.allocated && botDisk.same_disk && botDisk.complete
+    ? usedBarShare(botDisk.bytes, runtime?.disk?.total, diskBarPct) : null;
+  const memResourceWarn = (memBarPct ?? 0) >= RESOURCE_WARN_PCT;
+  const diskResourceWarn = (diskBarPct ?? 0) >= RESOURCE_WARN_PCT;
+  const sysResourceWarn = diskResourceWarn || memResourceWarn;
+
+  const gpuDevices = runtime?.gpu?.available ? runtime.gpu.devices ?? [] : [];
+
+  return (
+    <Card
+      className={cn(
+        HOME_PANEL,
+        "home-card--sys overflow-hidden",
+        isDocker && "home-card--docker",
+        sysResourceWarn && "home-card--resource-warn",
+      )}
+      style={{ gridArea: "sys" }}
+    >
+      <CardHeader className={HOME_PANEL_HD}>
+        <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
+          <PanelTitleIcon icon={Activity} />
+          {isDocker ? "容器性能" : "系统性能"}
+        </CardTitle>
+        <span className={HOME_PANEL_TAG}>{runtimeQ.isError ? "采样异常" : isDocker ? "Docker" : "节点采样"}</span>
+      </CardHeader>
+      <CardContent className={HOME_PANEL_BD}>
+        {!perfSampled ? (
+          <p className="muted" style={{ margin: 0 }}>
+            {runtimeQ.isPending ? "正在采样" : "当前未上报 CPU/内存/磁盘/GPU 等指标"}
+          </p>
+        ) : (
+          <div className="home-sys-grid">
+            <div className="home-sys-card">
+              <div className="home-sys-card__head">
+                <span className="home-sys-card__label">CPU</span>
+                <span className="home-sys-card__value">{pct(displayCpuPercent ?? null)}</span>
+              </div>
+              <div className="home-sys-card__viz">
+                {cpuPerCorePercents.length ? (
+                  <div className="home-sys-card__cores" role="img" aria-label={`${cpuPerCorePercents.length} 核心`}>
+                    {cpuPerCorePercents.map((p, i) => (
+                      <div key={i} className="home-sys-card__core" title={`核心 ${i}：${p.toFixed(1)}%`}>
+                        <span className="home-sys-card__core-fill" style={{ height: `${Math.min(100, Math.max(0, p))}%` }} />
+                      </div>
+                    ))}
+                  </div>
+                ) : cpuBarPct != null ? (
+                  <div className="home-sys-card__bar">
+                    <span style={{ width: `${cpuBarPct}%` }} />
+                  </div>
+                ) : null}
+              </div>
+              {isDocker ? (
+                <p className="home-sys-card__hint">{cpuDockerHint}</p>
+              ) : runtime?.cpu_model ? (
+                <p className="home-sys-card__hint" title={runtime.cpu_model}>
+                  {runtime.cpu_model}
+                </p>
+              ) : null}
+            </div>
+            <div className="home-sys-card home-sys-card--uptime">
+              <div className="home-sys-card__head">
+                <span className="home-sys-card__label">系统运行时长</span>
+                {uptimeParts ? (
+                  <span className="home-sys-card__value home-uptime-value">
+                    <span className="home-uptime-value__num">{uptimeParts.value}</span>
+                    <span className="home-uptime-value__unit">{uptimeParts.unit}</span>
+                  </span>
                 ) : (
-                  <div className="home-sys-grid">
-                    <div className="home-sys-card">
-                      <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">CPU</span>
-                        <span className="home-sys-card__value">{pct(displayCpuPercent ?? null)}</span>
-                      </div>
-                      <div className="home-sys-card__viz">
-                        {cpuPerCorePercents.length ? (
-                          <div className="home-sys-card__cores" role="img" aria-label={`${cpuPerCorePercents.length} 核心`}>
-                            {cpuPerCorePercents.map((p, i) => (
-                              <div key={i} className="home-sys-card__core" title={`核心 ${i}：${p.toFixed(1)}%`}>
-                                <span className="home-sys-card__core-fill" style={{ height: `${Math.min(100, Math.max(0, p))}%` }} />
-                              </div>
-                            ))}
-                          </div>
-                        ) : cpuBarPct != null ? (
-                          <div className="home-sys-card__bar">
-                            <span style={{ width: `${cpuBarPct}%` }} />
-                          </div>
-                        ) : null}
-                      </div>
-                      {isDocker ? (
-                        <p className="home-sys-card__hint">{cpuDockerHint}</p>
-                      ) : runtime?.cpu_model ? (
-                        <p className="home-sys-card__hint" title={runtime.cpu_model}>
-                          {runtime.cpu_model}
-                        </p>
-                      ) : null}
-                    </div>
-                    <div className="home-sys-card home-sys-card--uptime">
-                      <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">系统运行时长</span>
-                        {uptimeParts ? (
-                          <span className="home-sys-card__value home-uptime-value">
-                            <span className="home-uptime-value__num">{uptimeParts.value}</span>
-                            <span className="home-uptime-value__unit">{uptimeParts.unit}</span>
-                          </span>
-                        ) : (
-                          <span className="home-sys-card__value">—</span>
-                        )}
-                      </div>
-                      <div className="home-sys-card__viz">
-                        {uptimeParts?.dayHourFills.length ? (
-                          <div className="home-uptime-hours" role="img" aria-label={`已运行 ${uptimeParts.value} ${uptimeParts.unit}`}>
-                            {uptimeParts.dayHourFills.map((fill, i) => {
-                              const n = uptimeParts.dayHourFills.length;
-                              const startH = (i * 24) / n;
-                              const endH = ((i + 1) * 24) / n;
-                              const fmt = (h: number) => {
-                                const whole = Math.floor(h);
-                                const mins = Math.round((h - whole) * 60);
-                                return mins ? `${whole}:${String(mins).padStart(2, "0")}` : `${whole}`;
-                              };
-                              return (
-                                <div
-                                  key={i}
-                                  className="home-uptime-hours__slot"
-                                  title={`今日 ${fmt(startH)}–${fmt(endH)}`}
-                                >
-                                  <span className="home-uptime-hours__fill" style={{ height: `${fill}%` }} />
-                                </div>
-                              );
-                            })}
-                          </div>
-                        ) : null}
-                      </div>
-                      {uptimeHint ? (
-                        <p className="home-sys-card__hint" title={uptimeHint}>
-                          {uptimeHint}
-                        </p>
-                      ) : null}
-                      <p className="home-sys-card__bot-detail"
-                        title={botStartedAt != null ? `Bot 主进程启动于 ${formatBootAt(botStartedAt)}` : containerStartedAt != null ? `容器启动于 ${formatBootAt(containerStartedAt)}` : "Bot 主进程启动时间未上报"}>
-                        {containerStartedAt != null ? "容器运行" : "Bot 运行"} <strong>{botStartedAt != null ? formatZhConnDuration(uptimeNowSec - botStartedAt) : containerStartedAt != null ? formatZhConnDuration(uptimeNowSec - containerStartedAt) : "—"}</strong>
-                      </p>
-                    </div>
-                    <div className={`home-sys-card${memResourceWarn ? " home-sys-card--warn" : ""}`}>
-                      <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">内存</span>
-                        <span className="home-sys-card__value">{pct(displayMemoryPercent ?? null, 2)}</span>
-                      </div>
-                      <div className="home-sys-card__viz">
-                        {memBarPct != null ? (
-                          <div className="home-sys-card__bar" role="img"
-                            aria-label={`内存已用 ${memBarPct.toFixed(2)}%${botMemoryShare != null ? `，其中 Bot 主进程占 ${pct(botMemoryShare * memBarPct / 100, 2)} 总内存` : ""}`}>
-                            <span style={{ width: `${memBarPct}%` }}>
-                              {botMemoryShare != null ? <span className="home-sys-card__bot-fill" style={{ width: `${botMemoryShare}%` }} /> : null}
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
-                      {memHint ? (
-                        <p className="home-sys-card__hint" title={memHint}>
-                          {memHint}
-                        </p>
-                      ) : null}
-                      <p className="home-sys-card__bot-detail"
-                        title="Bot 主进程独占物理内存（USS），不含共享页及独立 AI、Redis、协议端等进程">
-                        {botMemoryShare != null ? <span className="home-sys-card__bot-key" aria-hidden="true" /> : null}
-                        Bot 独占 <strong>{botMemory != null ? fmtBytes(botMemory) : "—"}</strong>
-                      </p>
-                    </div>
-                    <div className={`home-sys-card${diskResourceWarn ? " home-sys-card--warn" : ""}`}>
-                      <div className="home-sys-card__head">
-                        <span className="home-sys-card__label">{isDocker ? "可见文件系统" : "磁盘"}</span>
-                        <span className="home-sys-card__value">{pct(runtime?.disk?.percent ?? null)}</span>
-                      </div>
-                      <div className="home-sys-card__viz">
-                        {diskBarPct != null ? (
-                          <div className="home-sys-card__bar" role="img"
-                            aria-label={`磁盘已用 ${diskBarPct.toFixed(2)}%${botDiskShare != null ? `，其中 Bot 数据占 ${pct(botDiskShare * diskBarPct / 100, 2)} 总容量` : ""}`}>
-                            <span style={{ width: `${diskBarPct}%` }}>
-                              {botDiskShare != null ? <span className="home-sys-card__bot-fill" style={{ width: `${botDiskShare}%` }} /> : null}
-                            </span>
-                          </div>
-                        ) : null}
-                      </div>
-                      {diskHint ? (
-                        <p className="home-sys-card__hint" title={diskHint}>
-                          {diskHint}
-                        </p>
-                      ) : null}
-                      <p className="home-sys-card__bot-detail"
-                        title={`Bot 本地 data 目录的文件占用估算，不含远端数据库及安装依赖；不跟随链接或跨挂载设备${botDisk?.sampled_at ? `；采样于 ${formatBootAt(botDisk.sampled_at)}` : ""}`}>
-                        {botDiskShare != null ? <span className="home-sys-card__bot-key" aria-hidden="true" /> : null}
-                        Bot 数据 <strong>{botDisk?.bytes != null ? fmtBytes(botDisk.bytes) : botDisk?.pending ? "采样中" : "—"}</strong>
-                        {botDisk?.bytes != null && !botDisk.allocated ? " · 文件大小" : ""}
-                        {botDisk?.bytes != null && !botDisk.complete ? " · 部分" : ""}
-                      </p>
-                    </div>
-                    {gpuDevices.map((dev) => {
-                      const utilPct = gpuUtilBarPct(dev.utilization_gpu);
-                      const memPct =
-                        gpuMemBarPct(dev.memory_used, dev.memory_total)
-                        ?? barPct(dev.utilization_memory ?? null, null, null);
-                      const memLabel =
-                        dev.memory_total > 0
-                          ? pct((dev.memory_used / dev.memory_total) * 100)
-                          : pct(dev.utilization_memory);
-                      const gpuFoot = `${fmtBytes(dev.memory_used)} / ${fmtBytes(dev.memory_total)}${
-                        dev.temperature != null ? ` · ${tempDisplay(dev.temperature)}` : ""
-                      }`;
+                  <span className="home-sys-card__value">—</span>
+                )}
+              </div>
+              <div className="home-sys-card__viz">
+                {uptimeParts?.dayHourFills.length ? (
+                  <div className="home-uptime-hours" role="img" aria-label={`已运行 ${uptimeParts.value} ${uptimeParts.unit}`}>
+                    {uptimeParts.dayHourFills.map((fill, i) => {
+                      const n = uptimeParts.dayHourFills.length;
+                      const startH = (i * 24) / n;
+                      const endH = ((i + 1) * 24) / n;
+                      const fmt = (h: number) => {
+                        const whole = Math.floor(h);
+                        const mins = Math.round((h - whole) * 60);
+                        return mins ? `${whole}:${String(mins).padStart(2, "0")}` : `${whole}`;
+                      };
                       return (
-                        <div key={dev.index} className="home-sys-card home-sys-card--gpu">
-                          <div className="home-sys-card__head">
-                            <span className="home-sys-card__label">{isDocker ? "可见 GPU" : "GPU"} {dev.index}</span>
-                          </div>
-                          <p className="home-sys-card__hint" title={dev.name || undefined}>
-                            {gpuNameShort(dev.name || "", 36)}
-                          </p>
-                          <div className="home-sys-card__gpu-metrics">
-                            <div className="home-sys-card__gpu-metric">
-                              <div className="home-sys-card__row home-sys-card__row--sub">
-                                <span className="home-sys-card__label">利用率</span>
-                                <span className="home-sys-card__value home-sys-card__value--sm">
-                                  {pct(dev.utilization_gpu)}
-                                </span>
-                              </div>
-                              {utilPct != null ? (
-                                <div className="home-sys-card__bar">
-                                  <span style={{ width: `${utilPct}%` }} />
-                                </div>
-                              ) : null}
-                            </div>
-                            <div className="home-sys-card__gpu-metric">
-                              <div className="home-sys-card__row home-sys-card__row--sub">
-                                <span className="home-sys-card__label">显存</span>
-                                <span className="home-sys-card__value home-sys-card__value--sm">{memLabel}</span>
-                              </div>
-                              {memPct != null ? (
-                                <div className="home-sys-card__bar">
-                                  <span style={{ width: `${memPct}%` }} />
-                                </div>
-                              ) : null}
-                            </div>
-                          </div>
-                          <p className="home-sys-card__hint" title={gpuFoot}>
-                            {gpuFoot}
-                          </p>
+                        <div
+                          key={i}
+                          className="home-uptime-hours__slot"
+                          title={`今日 ${fmt(startH)}–${fmt(endH)}`}
+                        >
+                          <span className="home-uptime-hours__fill" style={{ height: `${fill}%` }} />
                         </div>
                       );
                     })}
                   </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className={cn(HOME_PANEL, environmentClass, "home-card--versions")} style={{ gridArea: "verL" }}>
-              <CardHeader className={HOME_PANEL_HD}>
-                <CardTitle className={cn(HOME_PANEL_TITLE, "flex shrink-0 items-center gap-1.5")}>
-                  <PanelTitleIcon icon={Package} />
-                  版本
-                </CardTitle>
-                <div className="home-ver-dl__statuses">
-                  {autoUpdateNotice && (
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <button type="button" className="badge badge--ok home-ver-dl__status-trigger"
-                          title={autoUpdateDetails || autoUpdateNotice} aria-label={autoUpdateDetails || autoUpdateNotice}>
-                          已自动更新
-                        </button>
-                      </PopoverTrigger>
-                      <PopoverContent align="end" className="max-w-[calc(100vw-2rem)]">
-                        <p className="break-all text-sm">{autoUpdateDetails || autoUpdateNotice}</p>
-                        <Link className="mt-3 inline-block text-sm underline underline-offset-4" to="/update#console-update-auto">
-                          自动更新详情
-                        </Link>
-                      </PopoverContent>
-                    </Popover>
-                  )}
-                  {botUpdate?.has_update && (
-                    <Link className="home-ver-dl__link" to="/update#console-update-bot"
-                      title="Pallas-Bot 有更新" aria-label="Pallas-Bot 有更新">
-                      <span className="badge badge--warn">{bothUpdates ? "Bot 有更新" : "有更新"}</span>
-                    </Link>
-                  )}
-                  {webUpdate?.has_update && (
-                    <Link className="home-ver-dl__link" to="/update#console-update-webui"
-                      title="控制台资源有更新" aria-label="控制台资源有更新">
-                      <span className="badge badge--warn">{bothUpdates ? "控制台有更新" : "有更新"}</span>
-                    </Link>
-                  )}
-                </div>
-              </CardHeader>
-              <CardContent className={HOME_PANEL_BD}>
-                  <dl className="home-ver-dl">
-                    <div className="home-ver-dl__row">
-                      <dt>消息框架</dt>
-                      <dd>
-                        {(() => {
-                          const s = (health?.nonebot2 ?? "").trim();
-                          const x = displayVersionWithoutSha(s);
-                          const label = x || s || "—";
-                          return (
-                            <span className="home-ver-dl__val" title={label === "—" ? undefined : label}>
-                              {label}
-                            </span>
-                          );
-                        })()}
-                        <span className="home-ver-dl__meta">
-                          <Badge variant="outline" size="compact">Nonebot</Badge>
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="home-ver-dl__row">
-                      <dt>Pallas-Bot</dt>
-                      <dd>
-                        {versionMetaPending && !botUpdate && botVersion.raw === "—" ? (
-                          <PendingValue pending />
-                        ) : (
-                          <DashboardVersionValue label="Pallas-Bot" value={botVersion.raw}
-                            display={botVersion.version}
-                            suffix={[botVersion.hash, botVersion.dirty ? "修改" : botVersion.development ? "开发" : ""].filter(Boolean).join(" · ")}
-                            detail={runningBotVersion ? (botVersion.dirty ? "启动时工作区有修改" : "Bot 启动时上报") : knownCheckoutVersion ? "未取得启动版本，显示本地工作区" : undefined}
-                            commit={runningBotVersion ? undefined : botUpdate?.current_commit}
-                          />
-                        )}
-                      </dd>
-                    </div>
-                    <div className="home-ver-dl__row">
-                      <dt>控制台资源</dt>
-                      <dd>
-                        <ConsoleVersion server={health?.console} />
-                      </dd>
-                    </div>
-                    <div className="home-ver-dl__row">
-                      <dt>Python</dt>
-                      <dd>
-                        {(() => {
-                          const label = runtime?.python?.trim() || "—";
-                          return (
-                            <span
-                              className="home-ver-dl__val"
-                              title={label === "—" ? undefined : label}
-                            >
-                              {label}
-                            </span>
-                          );
-                        })()}
-                      </dd>
-                    </div>
-                  {isDocker && (
-                    <>
-                      {([
-                        ["镜像版本", dockerImageVersion],
-                        ["容器内已安装", dockerRuntimeVersion],
-                      ] as const).map(([label, value]) => {
-                        const formatted = label === "容器内已安装" ? dashboardVersionDisplay(value) : null;
-                        return (
-                          <div key={label} className="home-ver-dl__row">
-                            <dt>{label}</dt>
-                            <dd><DashboardVersionValue label={label} value={value || "—"}
-                              display={formatted?.version}
-                              suffix={formatted ? [formatted.hash, formatted.dirty ? "修改" : formatted.development ? "开发" : ""].filter(Boolean).join(" · ") : undefined}
-                            /></dd>
-                          </div>
-                        );
-                      })}
-                    </>
-                  )}
-                  </dl>
-              </CardContent>
-            </Card>
-
-            <Card className={cn(HOME_PANEL, environmentClass)} style={{ gridArea: "verR" }}>
-              <CardHeader className={HOME_PANEL_HD}>
-                <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
-                  <PanelTitleIcon icon={Server} />
-                  {isDocker ? "容器环境" : "环境"}
-                </CardTitle>
-                {health?.ok ? (
-                  <StatusTone presentation="outline" ok okLabel="API 已连接" />
                 ) : null}
-              </CardHeader>
-              <CardContent className={HOME_PANEL_BD}>
-                  <dl className="home-ver-dl">
-                    <div className="home-ver-dl__row">
-                      <dt>服务时间</dt>
-                      <dd>
-                        <span className="home-ver-dl__val home-ver-dl__val--mono">
-                          {system?.server_time != null ? (
-                            formatLocalDateTime(new Date(system.server_time * 1000))
-                          ) : systemQ.isFetching && !system ? (
-                            <PendingValue pending narrow={false} />
-                          ) : (
-                            "—"
-                          )}
+              </div>
+              {uptimeHint ? (
+                <p className="home-sys-card__hint" title={uptimeHint}>
+                  {uptimeHint}
+                </p>
+              ) : null}
+              <p className="home-sys-card__bot-detail"
+                title={botStartedAt != null ? `Bot 主进程启动于 ${formatBootAt(botStartedAt)}` : containerStartedAt != null ? `容器启动于 ${formatBootAt(containerStartedAt)}` : "Bot 主进程启动时间未上报"}>
+                {containerStartedAt != null ? "容器运行" : "Bot 运行"} <strong>{botStartedAt != null ? formatZhConnDuration(uptimeNowSec - botStartedAt) : containerStartedAt != null ? formatZhConnDuration(uptimeNowSec - containerStartedAt) : "—"}</strong>
+              </p>
+            </div>
+            <div className={`home-sys-card${memResourceWarn ? " home-sys-card--warn" : ""}`}>
+              <div className="home-sys-card__head">
+                <span className="home-sys-card__label">内存</span>
+                <span className="home-sys-card__value">{pct(displayMemoryPercent ?? null, 2)}</span>
+              </div>
+              <div className="home-sys-card__viz">
+                {memBarPct != null ? (
+                  <div className="home-sys-card__bar" role="img"
+                    aria-label={`内存已用 ${memBarPct.toFixed(2)}%${botMemoryShare != null ? `，其中 Bot 主进程占 ${pct(botMemoryShare * memBarPct / 100, 2)} 总内存` : ""}`}>
+                    <span style={{ width: `${memBarPct}%` }}>
+                      {botMemoryShare != null ? <span className="home-sys-card__bot-fill" style={{ width: `${botMemoryShare}%` }} /> : null}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {memHint ? (
+                <p className="home-sys-card__hint" title={memHint}>
+                  {memHint}
+                </p>
+              ) : null}
+              <p className="home-sys-card__bot-detail"
+                title="Bot 主进程独占物理内存（USS），不含共享页及独立 AI、Redis、协议端等进程">
+                {botMemoryShare != null ? <span className="home-sys-card__bot-key" aria-hidden="true" /> : null}
+                Bot 独占 <strong>{botMemory != null ? fmtBytes(botMemory) : "—"}</strong>
+              </p>
+            </div>
+            <div className={`home-sys-card${diskResourceWarn ? " home-sys-card--warn" : ""}`}>
+              <div className="home-sys-card__head">
+                <span className="home-sys-card__label">{isDocker ? "可见文件系统" : "磁盘"}</span>
+                <span className="home-sys-card__value">{pct(runtime?.disk?.percent ?? null)}</span>
+              </div>
+              <div className="home-sys-card__viz">
+                {diskBarPct != null ? (
+                  <div className="home-sys-card__bar" role="img"
+                    aria-label={`磁盘已用 ${diskBarPct.toFixed(2)}%${botDiskShare != null ? `，其中 Bot 数据占 ${pct(botDiskShare * diskBarPct / 100, 2)} 总容量` : ""}`}>
+                    <span style={{ width: `${diskBarPct}%` }}>
+                      {botDiskShare != null ? <span className="home-sys-card__bot-fill" style={{ width: `${botDiskShare}%` }} /> : null}
+                    </span>
+                  </div>
+                ) : null}
+              </div>
+              {diskHint ? (
+                <p className="home-sys-card__hint" title={diskHint}>
+                  {diskHint}
+                </p>
+              ) : null}
+              <p className="home-sys-card__bot-detail"
+                title={`Bot 本地 data 目录的文件占用估算，不含远端数据库及安装依赖；不跟随链接或跨挂载设备${botDisk?.sampled_at ? `；采样于 ${formatBootAt(botDisk.sampled_at)}` : ""}`}>
+                {botDiskShare != null ? <span className="home-sys-card__bot-key" aria-hidden="true" /> : null}
+                Bot 数据 <strong>{botDisk?.bytes != null ? fmtBytes(botDisk.bytes) : botDisk?.pending ? "采样中" : "—"}</strong>
+                {botDisk?.bytes != null && !botDisk.allocated ? " · 文件大小" : ""}
+                {botDisk?.bytes != null && !botDisk.complete ? " · 部分" : ""}
+              </p>
+            </div>
+            {gpuDevices.map((dev) => {
+              const utilPct = gpuUtilBarPct(dev.utilization_gpu);
+              const memPct =
+                gpuMemBarPct(dev.memory_used, dev.memory_total)
+                ?? barPct(dev.utilization_memory ?? null, null, null);
+              const memLabel =
+                dev.memory_total > 0
+                  ? pct((dev.memory_used / dev.memory_total) * 100)
+                  : pct(dev.utilization_memory);
+              const gpuFoot = `${fmtBytes(dev.memory_used)} / ${fmtBytes(dev.memory_total)}${
+                dev.temperature != null ? ` · ${tempDisplay(dev.temperature)}` : ""
+              }`;
+              return (
+                <div key={dev.index} className="home-sys-card home-sys-card--gpu">
+                  <div className="home-sys-card__head">
+                    <span className="home-sys-card__label">{isDocker ? "可见 GPU" : "GPU"} {dev.index}</span>
+                  </div>
+                  <p className="home-sys-card__hint" title={dev.name || undefined}>
+                    {gpuNameShort(dev.name || "", 36)}
+                  </p>
+                  <div className="home-sys-card__gpu-metrics">
+                    <div className="home-sys-card__gpu-metric">
+                      <div className="home-sys-card__row home-sys-card__row--sub">
+                        <span className="home-sys-card__label">利用率</span>
+                        <span className="home-sys-card__value home-sys-card__value--sm">
+                          {pct(dev.utilization_gpu)}
                         </span>
-                      </dd>
-                    </div>
-                    <div className="home-ver-dl__row">
-                      <dt>{isDocker ? "容器内监听" : "监听地址"}</dt>
-                      <dd>
-                        <span className="home-ver-dl__val home-ver-dl__val--mono">
-                          {(() => {
-                            const d = system?.nonebot2_driver;
-                            if (!d?.host && d?.port == null) {
-                              return systemQ.isFetching && !system ? (
-                                <PendingValue pending narrow={false} />
-                              ) : (
-                                "—"
-                              );
-                            }
-                            const host = (d.host ?? "0.0.0.0").trim() || "0.0.0.0";
-                            return `${host}:${d.port ?? "—"}`;
-                          })()}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="home-ver-dl__row">
-                      <dt>系统</dt>
-                      <dd>
-                        <span className="home-ver-dl__val">
-                          {dockerMetrics?.os ? (
-                            dockerMetrics.os
-                          ) : runtime?.platform ? (
-                            osFamilyLabel(runtime.platform)
-                          ) : systemQ.isFetching && !system ? (
-                            <PendingValue pending narrow={false} />
-                          ) : (
-                            osFamilyLabel(undefined)
-                          )}
-                        </span>
-                      </dd>
-                    </div>
-                    <div className="home-ver-dl__row">
-                      <dt>{isDocker ? "容器主机名" : "主机"}</dt>
-                      <dd>
-                        <span className="home-ver-dl__val">
-                          {runtime?.hostname?.trim() ? (
-                            runtime.hostname.trim()
-                          ) : systemQ.isFetching && !system ? (
-                            <PendingValue pending narrow={false} />
-                          ) : (
-                            "—"
-                          )}
-                        </span>
-                      </dd>
-                    </div>
-                  {isDocker && (
-                    <>
-                      {[
-                        ["架构", dockerMetrics?.architecture],
-                      ].map(([label, value]) => (
-                        <div key={label} className="home-ver-dl__row">
-                          <dt>{label}</dt>
-                          <dd><span className="home-ver-dl__val" title={value ?? undefined}>{value || "—"}</span></dd>
+                      </div>
+                      {utilPct != null ? (
+                        <div className="home-sys-card__bar">
+                          <span style={{ width: `${utilPct}%` }} />
                         </div>
-                      ))}
-                    </>
-                  )}
-                  </dl>
-              </CardContent>
-            </Card>
+                      ) : null}
+                    </div>
+                    <div className="home-sys-card__gpu-metric">
+                      <div className="home-sys-card__row home-sys-card__row--sub">
+                        <span className="home-sys-card__label">显存</span>
+                        <span className="home-sys-card__value home-sys-card__value--sm">{memLabel}</span>
+                      </div>
+                      {memPct != null ? (
+                        <div className="home-sys-card__bar">
+                          <span style={{ width: `${memPct}%` }} />
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                  <p className="home-sys-card__hint" title={gpuFoot}>
+                    {gpuFoot}
+                  </p>
+                </div>
+              );
+            })}
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function EnvironmentCards({ overview, overviewSettled }: DashboardProps) {
+  const versionsQ = useQuery({
+    queryKey: ["update-check-all"],
+    queryFn: () => fetchUpdateCheckAll(),
+    enabled: overviewSettled,
+    staleTime: HOME_UPDATE_STALE_MS,
+  });
+  const autoUpdateQ = useQuery({
+    queryKey: ["webui-auto-update-status"],
+    queryFn: fetchWebuiAutoUpdateStatus,
+    enabled: overviewSettled,
+    staleTime: HOME_UPDATE_STALE_MS,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
+  const systemQ = useQuery({
+    queryKey: ["home-system"],
+    queryFn: fetchSystem,
+    initialData: overview?.system ?? undefined,
+    enabled: overviewSettled,
+    refetchInterval: HOME_SYSTEM_POLL_MS,
+    refetchIntervalInBackground: false,
+    staleTime: HOME_SYSTEM_POLL_MS,
+  });
+  const health = overview?.health;
+  const currentHealth = useQuery<HealthResponse>({ queryKey: ["health"], enabled: false });
+  const system = systemQ.data ?? overview?.system;
+  const botUpdate = versionsQ.data?.bot;
+  const webUpdate = versionsQ.data?.webui;
+  const autoUpdateNotice = pendingAutoUpdateLabel(autoUpdateQ.data?.pending_notice);
+  const dockerDeployment = botUpdate?.deployment_mode === "docker" && Boolean(botUpdate.image_version);
+  const { data: environment } = useQuery({
+    ...runtimeQuery,
+    enabled: false,
+    select: (sample) => {
+      const runtime = sample ? { ...system?.runtime, ...sample } : system?.runtime;
+      const docker = runtime?.docker;
+      return {
+        python: runtime?.python, platform: runtime?.platform, hostname: runtime?.hostname,
+        docker: docker && {
+          image_version: docker.image_version, runtime_version: docker.runtime_version,
+          os: docker.os, architecture: docker.architecture,
+        },
+      };
+    },
+  });
+  const runtime = environment ?? system?.runtime;
+  const dockerMetrics = runtime?.docker;
+  const isDocker = dockerMetrics !== undefined ? dockerMetrics !== null : dockerDeployment;
+  const environmentClass = cn("home-card--ver overflow-hidden", isDocker && "home-card--docker");
+  const dockerImageVersion = dockerMetrics?.image_version ?? botUpdate?.image_version;
+  const dockerRuntimeVersion = dockerMetrics?.runtime_version ?? botUpdate?.runtime_version;
+  const runningBotVersion = botStartupVersion(currentHealth.data) ?? botStartupVersion(health);
+  const knownCheckoutVersion = botUpdate?.current_tag?.trim() || botUpdate?.current_commit?.slice(0, 7);
+  const botVersion = runningBotVersion
+    ? dashboardVersionDisplay(runningBotVersion)
+    : dashboardVersionDisplay(knownCheckoutVersion, {
+      commit: botUpdate?.current_commit,
+      development: botUpdate?.development_build,
+      dirty: botUpdate?.dirty,
+    });
+  const autoUpdateDetails = pendingAutoUpdateItems(autoUpdateQ.data?.pending_notice)
+    .map(item => pendingAutoUpdateLabel(item)).filter(Boolean).join("；");
+  const bothUpdates = Boolean(botUpdate?.has_update && webUpdate?.has_update);
+
+  const versionMetaPending = versionsQ.isFetching;
+  return (
+    <>
+      <PerformanceCard system={system} dockerDeployment={dockerDeployment} />
+      <Card className={cn(HOME_PANEL, environmentClass, "home-card--versions")} style={{ gridArea: "verL" }}>
+        <CardHeader className={HOME_PANEL_HD}>
+          <CardTitle className={cn(HOME_PANEL_TITLE, "flex shrink-0 items-center gap-1.5")}>
+            <PanelTitleIcon icon={Package} />
+            版本
+          </CardTitle>
+          <div className="home-ver-dl__statuses">
+            {autoUpdateNotice && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button type="button" className="badge badge--ok home-ver-dl__status-trigger"
+                    title={autoUpdateDetails || autoUpdateNotice} aria-label={autoUpdateDetails || autoUpdateNotice}>
+                    已自动更新
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="max-w-[calc(100vw-2rem)]">
+                  <p className="break-all text-sm">{autoUpdateDetails || autoUpdateNotice}</p>
+                  <Link className="mt-3 inline-block text-sm underline underline-offset-4" to="/update#console-update-auto">
+                    自动更新详情
+                  </Link>
+                </PopoverContent>
+              </Popover>
+            )}
+            {botUpdate?.has_update && (
+              <Link className="home-ver-dl__link" to="/update#console-update-bot"
+                title="Pallas-Bot 有更新" aria-label="Pallas-Bot 有更新">
+                <span className="badge badge--warn">{bothUpdates ? "Bot 有更新" : "有更新"}</span>
+              </Link>
+            )}
+            {webUpdate?.has_update && (
+              <Link className="home-ver-dl__link" to="/update#console-update-webui"
+                title="控制台资源有更新" aria-label="控制台资源有更新">
+                <span className="badge badge--warn">{bothUpdates ? "控制台有更新" : "有更新"}</span>
+              </Link>
+            )}
+          </div>
+        </CardHeader>
+        <CardContent className={HOME_PANEL_BD}>
+            <dl className="home-ver-dl">
+              <div className="home-ver-dl__row">
+                <dt>消息框架</dt>
+                <dd>
+                  {(() => {
+                    const s = (health?.nonebot2 ?? "").trim();
+                    const x = displayVersionWithoutSha(s);
+                    const label = x || s || "—";
+                    return (
+                      <span className="home-ver-dl__val" title={label === "—" ? undefined : label}>
+                        {label}
+                      </span>
+                    );
+                  })()}
+                  <span className="home-ver-dl__meta">
+                    <Badge variant="outline" size="compact">Nonebot</Badge>
+                  </span>
+                </dd>
+              </div>
+              <div className="home-ver-dl__row">
+                <dt>Pallas-Bot</dt>
+                <dd>
+                  {versionMetaPending && !botUpdate && botVersion.raw === "—" ? (
+                    <PendingValue pending />
+                  ) : (
+                    <DashboardVersionValue label="Pallas-Bot" value={botVersion.raw}
+                      display={botVersion.version}
+                      suffix={[botVersion.hash, botVersion.dirty ? "修改" : botVersion.development ? "开发" : ""].filter(Boolean).join(" · ")}
+                      detail={runningBotVersion ? (botVersion.dirty ? "启动时工作区有修改" : "Bot 启动时上报") : knownCheckoutVersion ? "未取得启动版本，显示本地工作区" : undefined}
+                      commit={runningBotVersion ? undefined : botUpdate?.current_commit}
+                    />
+                  )}
+                </dd>
+              </div>
+              <div className="home-ver-dl__row">
+                <dt>控制台资源</dt>
+                <dd>
+                  <ConsoleVersion server={health?.console} />
+                </dd>
+              </div>
+              <div className="home-ver-dl__row">
+                <dt>Python</dt>
+                <dd>
+                  {(() => {
+                    const label = runtime?.python?.trim() || "—";
+                    return (
+                      <span
+                        className="home-ver-dl__val"
+                        title={label === "—" ? undefined : label}
+                      >
+                        {label}
+                      </span>
+                    );
+                  })()}
+                </dd>
+              </div>
+            {isDocker && (
+              <>
+                {([
+                  ["镜像版本", dockerImageVersion],
+                  ["容器内已安装", dockerRuntimeVersion],
+                ] as const).map(([label, value]) => {
+                  const formatted = label === "容器内已安装" ? dashboardVersionDisplay(value) : null;
+                  return (
+                    <div key={label} className="home-ver-dl__row">
+                      <dt>{label}</dt>
+                      <dd><DashboardVersionValue label={label} value={value || "—"}
+                        display={formatted?.version}
+                        suffix={formatted ? [formatted.hash, formatted.dirty ? "修改" : formatted.development ? "开发" : ""].filter(Boolean).join(" · ") : undefined}
+                      /></dd>
+                    </div>
+                  );
+                })}
+              </>
+            )}
+            </dl>
+        </CardContent>
+      </Card>
+
+      <Card className={cn(HOME_PANEL, environmentClass)} style={{ gridArea: "verR" }}>
+        <CardHeader className={HOME_PANEL_HD}>
+          <CardTitle className={cn(HOME_PANEL_TITLE, "flex items-center gap-1.5")}>
+            <PanelTitleIcon icon={Server} />
+            {isDocker ? "容器环境" : "环境"}
+          </CardTitle>
+          {health?.ok ? (
+            <StatusTone presentation="outline" ok okLabel="API 已连接" />
+          ) : null}
+        </CardHeader>
+        <CardContent className={HOME_PANEL_BD}>
+            <dl className="home-ver-dl">
+              <div className="home-ver-dl__row">
+                <dt>服务时间</dt>
+                <dd>
+                  <span className="home-ver-dl__val home-ver-dl__val--mono">
+                    {system?.server_time != null ? (
+                      formatLocalDateTime(new Date(system.server_time * 1000))
+                    ) : systemQ.isFetching && !system ? (
+                      <PendingValue pending narrow={false} />
+                    ) : (
+                      "—"
+                    )}
+                  </span>
+                </dd>
+              </div>
+              <div className="home-ver-dl__row">
+                <dt>{isDocker ? "容器内监听" : "监听地址"}</dt>
+                <dd>
+                  <span className="home-ver-dl__val home-ver-dl__val--mono">
+                    {(() => {
+                      const d = system?.nonebot2_driver;
+                      if (!d?.host && d?.port == null) {
+                        return systemQ.isFetching && !system ? (
+                          <PendingValue pending narrow={false} />
+                        ) : (
+                          "—"
+                        );
+                      }
+                      const host = (d.host ?? "0.0.0.0").trim() || "0.0.0.0";
+                      return `${host}:${d.port ?? "—"}`;
+                    })()}
+                  </span>
+                </dd>
+              </div>
+              <div className="home-ver-dl__row">
+                <dt>系统</dt>
+                <dd>
+                  <span className="home-ver-dl__val">
+                    {dockerMetrics?.os ? (
+                      dockerMetrics.os
+                    ) : runtime?.platform ? (
+                      osFamilyLabel(runtime.platform)
+                    ) : systemQ.isFetching && !system ? (
+                      <PendingValue pending narrow={false} />
+                    ) : (
+                      osFamilyLabel(undefined)
+                    )}
+                  </span>
+                </dd>
+              </div>
+              <div className="home-ver-dl__row">
+                <dt>{isDocker ? "容器主机名" : "主机"}</dt>
+                <dd>
+                  <span className="home-ver-dl__val">
+                    {runtime?.hostname?.trim() ? (
+                      runtime.hostname.trim()
+                    ) : systemQ.isFetching && !system ? (
+                      <PendingValue pending narrow={false} />
+                    ) : (
+                      "—"
+                    )}
+                  </span>
+                </dd>
+              </div>
+            {isDocker && (
+              <>
+                {[
+                  ["架构", dockerMetrics?.architecture],
+                ].map(([label, value]) => (
+                  <div key={label} className="home-ver-dl__row">
+                    <dt>{label}</dt>
+                    <dd><span className="home-ver-dl__val" title={value ?? undefined}>{value || "—"}</span></dd>
+                  </div>
+                ))}
+              </>
+            )}
+            </dl>
+        </CardContent>
+      </Card>
+    </>
   );
 }

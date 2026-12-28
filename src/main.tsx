@@ -38,6 +38,7 @@ const queryClient = new QueryClient({
       staleTime: 10_000,
       retry: 1,
       refetchOnWindowFocus: false,
+      refetchIntervalInBackground: false,
     },
   },
 });

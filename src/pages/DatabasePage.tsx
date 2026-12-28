@@ -226,6 +226,7 @@ export default function DatabasePage() {
   const healthQ = useQuery({
     queryKey: ["db-health"],
     queryFn: fetchDbHealth,
+    refetchIntervalInBackground: false,
     refetchInterval: 15_000,
   });
   const tablesQ = useQuery({ queryKey: ["db-tables"], queryFn: fetchDbTables });
