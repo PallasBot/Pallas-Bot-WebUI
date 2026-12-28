@@ -9924,6 +9924,7 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
 }
 
 .console-toast-host {
+  --console-toast-offset-y: -4px;
   position: fixed;
   inset-inline-start: 50%;
   top: max(16px, calc(env(safe-area-inset-top, 0px) + 8px));
@@ -9934,6 +9935,16 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
   gap: 8px;
   width: min(444px, calc(100% - 32px));
   pointer-events: none;
+}
+
+/* 手机竖屏及窄横屏：通知浮于底栏上方，避开系统安全区。 */
+@media (width < 48rem), (width < 64rem) and (height < 540px) {
+  .console-toast-host {
+    --console-toast-offset-y: 4px;
+    top: auto;
+    bottom: calc(max(var(--shell-mobile-tabbar-h, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
+    width: min(444px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+  }
 }
 
 .console-toast {
@@ -10017,7 +10028,7 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
 @keyframes console-toast-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(var(--console-toast-offset-y));
   }
   to {
     opacity: 1;

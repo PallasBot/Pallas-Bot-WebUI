@@ -407,8 +407,8 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
-      for (const width of [320, 390, 1440]) {
-        await page.setViewportSize({ width, height: 844 });
+      for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
         await page.goto(origin + "/pallas/friends-groups?self_id=10001#fg-groups", { waitUntil: "domcontentloaded" });
         const heading = page.getByRole("heading", { name: "好友与群聊" });
         await page.getByRole("row", { name: /876543210.*模拟测试群/ }).getByRole("button", { name: "配置" }).waitFor();
@@ -423,10 +423,18 @@ try {
         assert.equal(await page.locator(".friends-groups-page .alert--ok").count(), 0, "no inline success banner");
         const box = await toast.boundingBox();
         assert.ok(box.x >= 0 && box.x + box.width <= width + 1, "toast fits viewport");
+        const mobile = width < 768 || (width < 1024 && height < 540);
+        const tabbar = page.locator(".shell-mobile-tabbar");
+        if (mobile) {
+          const bottom = await tabbar.isVisible() ? (await tabbar.boundingBox()).y : height;
+          assert.ok(Math.abs(bottom - (box.y + box.height) - 12) <= 2, "phone toast stays above the navigation or viewport bottom");
+        } else {
+          assert.ok(Math.abs(box.y - 16) <= 1, "desktop and tablet toast remains at top");
+        }
         assert.ok(Math.abs((await heading.boundingBox()).y - before) <= 1, "toast does not shift the page title");
         await toast.getByRole("button", { name: "关闭提示" }).click();
         await toast.waitFor({ state: "hidden" });
-        console.log(`group save toast ${theme} ${width}px: one notification, no layout shift, dismissible`);
+        console.log(`group save toast ${theme} ${width}×${height}: placement, no layout shift, dismissible`);
       }
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
