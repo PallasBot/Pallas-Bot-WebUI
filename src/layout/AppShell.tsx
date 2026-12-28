@@ -31,9 +31,9 @@ import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
 import PageRouteErrorBoundary from "@/components/PageRouteErrorBoundary";
 import ConsoleToastHost from "@/components/ConsoleToastHost";
 import StatusTone from "@/components/StatusTone";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import MobileTabBar from "@/layout/MobileTabBar";
 import ConsoleWallpaper from "@/layout/ConsoleWallpaper";
@@ -50,7 +50,7 @@ import { PALLAS_SHELL_EXTERNAL_LINKS } from "@/utils/pallasExternalLinks";
 import { prefetchConsoleShell } from "@/utils/prefetchConsoleShell";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 import { querySettled } from "@/utils/querySettled";
-import { consoleResourceVersionLabel } from "@/utils/versionDisplay";
+import { botStartupVersion, compactShellVersion, consoleResourceVersionLabel } from "@/utils/versionDisplay";
 import { searchPages, searchConfigFields } from "@/config/globalSearch";
 import { useConfigSearchIndex } from "@/hooks/useConfigSearchIndex";
 import {
@@ -74,6 +74,35 @@ function preventCurrentWorkspaceNavigation(event: MouseEvent<HTMLAnchorElement>,
   if (current && event.button === 0 && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
     event.preventDefault();
   }
+}
+
+function ShellVersionBadges({ webui, bot, webuiCommit, botCommit, mobileTopbar = false }: {
+  webui: string; bot?: string; webuiCommit?: string; botCommit?: string; mobileTopbar?: boolean;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" className={cn("shell__brand-versions", mobileTopbar && "shell__brand-versions--topbar")}
+          aria-label="查看版本信息" title={`WebUI ${webui}\nBot ${bot ?? "未确认"}`}>
+          <span className="badge badge--version badge--compact shell__brand-version-label">
+            {!mobileTopbar && "WebUI "}{compactShellVersion(webui)}
+          </span>
+          {!mobileTopbar && <span className="badge badge--version badge--compact shell__brand-version-label">
+            Bot {compactShellVersion(bot)}
+          </span>}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="max-w-[calc(100vw-32px)] space-y-3 p-3" aria-label="版本信息">
+        {[{ label: "WebUI", value: webui, commit: webuiCommit }, { label: "Bot 启动版本", value: bot, commit: botCommit }].map(row => (
+          <div key={row.label} className="min-w-0">
+            <div className="text-xs text-muted-foreground">{row.label}</div>
+            <div className="break-all text-sm font-medium">{row.value || "未确认"}</div>
+            {row.commit && <div className="break-all font-mono text-xs text-muted-foreground">{row.commit}</div>}
+          </div>
+        ))}
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function WorkspaceSwitch({
@@ -649,6 +678,10 @@ function AppShellContent() {
     [healthQ.data],
   );
 
+  const build = typeof __WEBUI_BUILD__ === "undefined" ? undefined : __WEBUI_BUILD__;
+  const versionInfo = { webui: build?.version || brandVersionDisplay, bot: botStartupVersion(healthQ.data),
+    webuiCommit: build?.commit, botCommit: healthQ.data?.pallas_commit };
+
   function toggleCollapsed() {
     const next = !collapsed;
     setSidebarPrefs((prev) => ({ ...prev, sidebarCollapsed: next }));
@@ -743,9 +776,7 @@ function AppShellContent() {
             <img className="shell__mobile-topbar-mark" src={brandMarkUrl} alt="" width={28} height={28} />
             <div className="shell__brand-title-row shell__mobile-topbar-title-row">
               <span className="shell__mobile-topbar-title">Pallas-Bot</span>
-              <Badge variant="version" size="compact" className="shell__brand-badge shell__mobile-topbar-version" title="控制台前端版本">
-                {brandVersionDisplay}
-              </Badge>
+              <ShellVersionBadges {...versionInfo} mobileTopbar />
             </div>
           </div>
           <button type="button" className="shell__mobile-topbar-btn" aria-label="全局搜索" onClick={(event) => openQuickNav(event.currentTarget)}>
@@ -784,10 +815,8 @@ function AppShellContent() {
                       ok={connOk}
                       offLabel={connText}
                     />
-                    <Badge variant="version" size="compact" className="shell__brand-badge" title="控制台前端版本">
-                      {brandVersionDisplay}
-                    </Badge>
                   </div>
+                  <ShellVersionBadges {...versionInfo} />
                 </div>
               </>
             )}
@@ -937,9 +966,6 @@ function AppShellContent() {
                 <div className="shell-mobile-nav__brand-text">
                   <div className="shell__brand-title-row">
                     <span className="shell-mobile-nav__brand">PBWebUI</span>
-                    <Badge variant="version" size="compact" className="shell__brand-badge" title="控制台前端版本">
-                      {brandVersionDisplay}
-                    </Badge>
                   </div>
                   <div className="shell__brand-meta shell__brand-meta--mobile">
                     <StatusTone
@@ -950,6 +976,7 @@ function AppShellContent() {
                       offLabel={connText}
                     />
                   </div>
+                  <ShellVersionBadges {...versionInfo} />
                 </div>
               </div>
               <DialogPrimitive.Close asChild>

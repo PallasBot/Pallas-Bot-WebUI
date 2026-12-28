@@ -524,6 +524,11 @@ try {
       }
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
+        const previousPrefs = width >= 768 ? await page.evaluate(() => {
+          const value = localStorage.getItem("pallas_console_prefs_v1");
+          localStorage.setItem("pallas_console_prefs_v1", JSON.stringify({ ...JSON.parse(value || "{}"), sidebarWidth: "compact" }));
+          return value;
+        }) : null;
         fontDownload = { status: "running", received: 217 * 1048576, percent: null };
         await page.goto(origin + "/pallas/preferences", { waitUntil: "domcontentloaded" });
         const font = page.locator(".prefs-font-status");
@@ -538,7 +543,20 @@ try {
         fontDownload = { status: "ready", received: 0, percent: 100 };
         await font.getByText("Bot 已安装").waitFor();
         console.log(`font download ${theme}/${surfaceStyle} ${width}px: bytes, progress and installed states fit`);
-        if (width < 768) await page.getByRole("button", { name: "打开菜单" }).click();
+        if (width < 768) {
+          const topbar = page.locator(".shell__mobile-topbar .shell__brand-versions");
+          assert.equal(await topbar.locator(".shell__brand-version-label").count(), 1);
+          await page.getByRole("button", { name: "打开菜单" }).click();
+        }
+        const versions = page.locator(width < 768 ? ".shell-mobile-nav__panel .shell__brand-versions" : ".shell__sidebar .shell__brand-versions");
+        await versions.getByText("Bot v4.7.1-dev", { exact: true }).waitFor();
+        assert.equal(await versions.locator(".shell__brand-version-label").count(), 2);
+        assert.ok(await versions.locator(".shell__brand-version-label").evaluateAll(nodes => nodes.every(node => node.scrollWidth <= node.clientWidth + 1)), "sidebar versions must fit");
+        await versions.click();
+        const versionDetails = page.getByRole("dialog", { name: "版本信息" });
+        await versionDetails.getByText("v4.7.1-2-ge1144a9", { exact: true }).waitFor();
+        await page.keyboard.press("Escape");
+        await versionDetails.waitFor({ state: "hidden" });
         const tools = page.locator(width < 768 ? ".shell-mobile-nav__tools" : ".shell__sidebar-tools");
         await tools.locator(".shell__sidebar-restart").first().waitFor();
         const actions = await tools.locator(".shell__quick-nav-trigger, .shell__sidebar-restart, .shell__sidebar-exit").evaluateAll(nodes => nodes.map(node => {
@@ -560,6 +578,7 @@ try {
         assert.equal(await selected.evaluate(node => getComputedStyle(node).fontWeight), "500", "selected nav labels should use medium weight");
 
         if (width < 768) await page.keyboard.press("Escape");
+        else if (previousPrefs !== null) await page.evaluate(value => localStorage.setItem("pallas_console_prefs_v1", value), previousPrefs);
 
       }
       simulateMissingFont = false;

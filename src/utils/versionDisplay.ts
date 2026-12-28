@@ -68,6 +68,14 @@ export function consoleResourceVersionLabel(
   return "—";
 }
 
+/** Brand chrome only: retain the release/development distinction without the long Git suffix. */
+export function compactShellVersion(raw: string | undefined): string {
+  if (!raw?.trim()) return "—";
+  const version = withVersionVPrefix(shortenWebuiDevTag(raw.trim()));
+  return version.replace(/^(v\d+\.\d+\.\d+)-dev(?:\+[0-9a-f]+)?$/i, "$1-dev")
+    .replace(/^(v\d+\.\d+\.\d+)-\d+-g[0-9a-f]+(?:-dirty)?$/i, "$1-dev");
+}
+
 /** 统计与语料「在线版本分布」：统一 v 前缀并合并同版本套数 */
 export function mergeCommunityVersionRows(
   rows: readonly CommunityVersionCountData[] | null | undefined,
