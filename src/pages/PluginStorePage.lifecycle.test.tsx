@@ -228,10 +228,24 @@ it.each([false, true])("reports a required restart independently of whether WebU
       stream.emit({ type: "complete", result: { message: "安装完成", needs_restart: true } });
     });
     await screen.findByText(/安装完成.*还需重启 Bot/);
+    expect(api.toast).not.toHaveBeenCalledWith("安装完成");
     expect(Boolean(screen.queryByRole("button", { name: "立即重启 Bot" }))).toBe(canRestart);
   } finally {
     api.restart.restartAvailable = false;
   }
+});
+
+it("announces a successful installation without an inline banner", async () => {
+  const stream = new StubEventSource();
+  api.open.mockReturnValue(stream);
+  setActiveJob("plugin-store", "no-restart", { kind: "official", target: "fixture", action: "install" });
+  const view = renderPage();
+  await waitFor(() => expect(api.open).toHaveBeenCalledWith("no-restart"));
+  await act(async () => {
+    stream.emit({ type: "complete", result: { message: "安装完成", needs_restart: false } });
+  });
+  await waitFor(() => expect(api.toast).toHaveBeenCalledWith("安装完成"));
+  expect(view.container.querySelector(".plugin-store-page__action-hint")).toBeNull();
 });
 
 it("shows one repository link beside the primary install action", async () => {

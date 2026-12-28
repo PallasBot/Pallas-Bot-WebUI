@@ -174,7 +174,7 @@
 
 ## Toast
 
-暂用 `ConsoleToastHost`；sonner 后置。
+操作结果统一调用 `pushConsoleToast`，由唯一的 `ConsoleToastHost` 浮层展示，避免成功横幅挤动页头和正文。成功自动消失，可手动关闭；真实阻塞、部分失败、需重启、诊断结果与流程进度保留就近提示，不另建通知系统。
 
 
 ### 响应式外壳

@@ -1,3 +1,4 @@
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -115,7 +116,6 @@ export default function FriendsGroupsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [err, setErr] = useState("");
-  const [ok, setOk] = useState("");
   const [busy, setBusy] = useState(false);
   const [section, setSection] = useState<FgSectionId>(
     () => sectionFromHash(location.hash) ?? "friends",
@@ -342,7 +342,7 @@ export default function FriendsGroupsPage() {
     setBusy(true);
     setErr("");
     try {
-      await postRequestAction({ self_id: sid, kind: "friend", action, source, user_id: userId });
+      const result = await postRequestAction({ self_id: sid, kind: "friend", action, source, user_id: userId });
       const k = friendReqKey({ self_id: targetSelf, source, user_id: userId });
       setPickedFriendKeys((prev) => {
         const ns = new Set(prev);
@@ -350,6 +350,8 @@ export default function FriendsGroupsPage() {
         return ns;
       });
       await reqQ.refetch();
+      if (result.handled) pushConsoleToast(action === "approve" ? "已同意好友申请" : "已拒绝好友申请");
+      else pushConsoleToast("好友申请处理未确认", "warn");
     } catch (e) {
       setErr(axiosErrorDetail(e));
     } finally {
@@ -368,7 +370,7 @@ export default function FriendsGroupsPage() {
     setBusy(true);
     setErr("");
     try {
-      await postRequestAction({
+      const result = await postRequestAction({
         self_id: sid,
         kind: "group",
         action,
@@ -383,6 +385,8 @@ export default function FriendsGroupsPage() {
         return ns;
       });
       await reqQ.refetch();
+      if (result.handled) pushConsoleToast(action === "approve" ? "已同意入群请求" : "已拒绝入群请求");
+      else pushConsoleToast("入群请求处理未确认", "warn");
     } catch (e) {
       setErr(axiosErrorDetail(e));
     } finally {
@@ -411,6 +415,8 @@ export default function FriendsGroupsPage() {
       await reqQ.refetch();
       if (r.friends_fail > 0) {
         setErr(`好友申请 部分失败（成功 ${r.friends_ok} / 失败 ${r.friends_fail}）`);
+      } else if (r.friends_ok > 0) {
+        pushConsoleToast(`已处理 ${r.friends_ok} 条好友申请`);
       }
     } catch (e) {
       setErr(axiosErrorDetail(e));
@@ -440,6 +446,8 @@ export default function FriendsGroupsPage() {
       await reqQ.refetch();
       if (r.groups_fail > 0) {
         setErr(`入群请求 部分失败（成功 ${r.groups_ok} / 失败 ${r.groups_fail}）`);
+      } else if (r.groups_ok > 0) {
+        pushConsoleToast(`已处理 ${r.groups_ok} 条入群请求`);
       }
     } catch (e) {
       setErr(axiosErrorDetail(e));
@@ -517,7 +525,6 @@ export default function FriendsGroupsPage() {
   return (
     <div className="friends-groups-page console-hub-page flex min-w-0 flex-col page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
-      {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
       <PageMasthead
         title="好友与群聊"
@@ -925,7 +932,6 @@ export default function FriendsGroupsPage() {
                           <td>
                             <ConsoleTableEdit
                               onClick={() => {
-                                setOk("");
                                 setGroupModal({ id: g.group_id, name: g.group_name || "" });
                               }}
                             />
@@ -1076,11 +1082,7 @@ export default function FriendsGroupsPage() {
         onOpenChange={(o) => {
           if (!o) setGroupModal(null);
         }}
-        onSaved={() => setOk("群颗粒配置已保存")}
         onDeleted={() => {
-          setOk(
-            groupModal?.id != null ? `已删除群配置 ${groupModal.id}` : "已删除群配置",
-          );
           setGroupModal(null);
         }}
       />

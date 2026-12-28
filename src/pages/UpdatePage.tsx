@@ -469,7 +469,7 @@ export default function UpdatePage() {
   const [applyHint, setApplyHint] = useState("");
   const [botProgress, setBotProgress] = useState<BotUpdateProgress | null>(null);
   const busy = applyKind != null;
-  const [msg, setMsg] = useState("");
+  const [restartNotice, setRestartNotice] = useState("");
   const [webActionResult, setWebActionResult] = useState<UpdateActionResult | null>(null);
   const [autoActionResult, setAutoActionResult] = useState<UpdateActionResult | null>(null);
   const [err, setErr] = useState("");
@@ -888,7 +888,12 @@ export default function UpdatePage() {
       setErr("文件已更新，但未能安排重启；请检查进程日志后手动重启");
       return;
     }
-    setMsg(result?.message || done.message || "文件已更新，请手动重启 Bot");
+    if (result?.activation === "online") {
+      setRestartNotice("");
+      pushConsoleToast(result.message || done.message || "已确认新版上线");
+    } else {
+      setRestartNotice(result?.message || done.message || "文件已更新，请手动重启 Bot");
+    }
   }
 
   function reportBotProgressError(e: unknown) {
@@ -966,7 +971,7 @@ export default function UpdatePage() {
     setApplyPercent(1);
     setApplyHint("排队中…");
     setErr("");
-    setMsg("");
+    setRestartNotice("");
     setAutoActionResult(null);
     try {
       const started = await postWebuiAutoUpdateRunOnce();
@@ -1059,7 +1064,7 @@ export default function UpdatePage() {
     setApplyPercent(1);
     setApplyHint("排队中…");
     setErr("");
-    setMsg("");
+    setRestartNotice("");
     setWebActionResult(null);
     try {
       const started = await postUpdateApply();
@@ -1107,7 +1112,7 @@ export default function UpdatePage() {
     setApplyHint("排队中…");
     setErr("");
     setBotLogAt(null);
-    setMsg("");
+    setRestartNotice("");
     try {
       const started = await postBotGitApply(opts);
       if (!started.job_id) throw new Error("未返回更新任务 ID");
@@ -1193,7 +1198,7 @@ export default function UpdatePage() {
         <p role="alert">{err}</p>
         {botLogAt && botLogAt.message === err ? <DiagnosticLogLink topic="bot" at={botLogAt.at} /> : null}
       </div> : null}
-      {msg ? <div className="alert alert--ok">{msg}</div> : null}
+      {restartNotice ? <div className="alert alert--warn" role="status">{restartNotice}</div> : null}
 
       <PageMasthead
         title="更新"

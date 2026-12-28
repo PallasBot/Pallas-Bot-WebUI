@@ -4,6 +4,12 @@
 
 <!-- entries -->
 
+## [Unreleased]
+
+### Fixed
+
+- 好友与群聊、数据库、备份及插件商店的常规操作反馈复用全局通知；保留需要重启、诊断与错误等就近状态。
+
 ## [1.2.1] - 2026-12-28
 
 最低要求：Bot v4.8.0。使用开发版时，请确认已包含提交 [`32b93dde` · perf(webui): 按需分段下载 MiSans 可变字体](https://github.com/PallasBot/Pallas-Bot/commit/32b93ddeef24fb3a2c18277bce05f6293f87411b)。

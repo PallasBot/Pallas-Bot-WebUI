@@ -135,7 +135,7 @@ const fixtures = {
   "/group-list": { self_id: "10001", connection_key: "mock:bot", adapter: "OneBot V11", groups: [{ group_id: 876543210, group_name: "模拟测试群", member_count: 30, max_member_count: 100 }], limit: 1000, truncated: false, error: null },
   "/bot-configs": instances.db_bot_configs,
   "/bot-configs/10001": { account: 10001, message_scrub_extra: ["示例"] },
-  "/group-configs/876543210": { group_id: 876543210, message_scrub_extra: [] },
+  "/group-configs/876543210": { group_id: 876543210, roulette_mode: 0, disabled_plugins: [], message_scrub_extra: [] },
   "/common-config/message_scrub": {
     plugin: "message_scrub", module: "message_scrub",
     fields: [{ name: "scrub_lexicon_extra", label: "追加敏感词", kind: "str", required: false,
@@ -354,6 +354,9 @@ try {
           if (key === "/git-mirror/network/probe" && route.request().method() === "POST") {
             return route.fulfill({ json: { ok: true, data: probeResponse } });
           }
+          if (key === "/group-configs/876543210" && route.request().method() === "PUT") {
+            return route.fulfill({ json: { ok: true, data: { ...fixtures[key], ...route.request().postDataJSON() } } });
+          }
           if (route.request().method() !== "GET") return route.abort();
           if (key === "/repeater-metrics/trace") {
             const row = repeaterArchiveRows.find(item => String(item.message_id) === url.searchParams.get("message_id"));
@@ -404,6 +407,27 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      for (const width of [320, 390, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.goto(origin + "/pallas/friends-groups?self_id=10001#fg-groups", { waitUntil: "domcontentloaded" });
+        const heading = page.getByRole("heading", { name: "好友与群聊" });
+        await page.getByRole("row", { name: /876543210.*模拟测试群/ }).getByRole("button", { name: "配置" }).waitFor();
+        const before = (await heading.boundingBox()).y;
+        await page.getByRole("row", { name: /876543210.*模拟测试群/ }).getByRole("button", { name: "配置" }).click();
+        await page.getByRole("textbox", { name: "添加本群屏蔽词" }).fill("通知回归");
+        await page.getByRole("button", { name: "保存", exact: true }).click();
+        const toast = page.locator(".console-toast").filter({ hasText: "群配置已保存" });
+        await toast.waitFor();
+        await page.getByRole("dialog").waitFor({ state: "hidden" });
+        assert.equal(await toast.count(), 1, "one global success toast");
+        assert.equal(await page.locator(".friends-groups-page .alert--ok").count(), 0, "no inline success banner");
+        const box = await toast.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= width + 1, "toast fits viewport");
+        assert.ok(Math.abs((await heading.boundingBox()).y - before) <= 1, "toast does not shift the page title");
+        await toast.getByRole("button", { name: "关闭提示" }).click();
+        await toast.waitFor({ state: "hidden" });
+        console.log(`group save toast ${theme} ${width}px: one notification, no layout shift, dismissible`);
+      }
       for (const width of [320, 390, 1440]) {
         await page.setViewportSize({ width, height: 900 });
         fontDownload = { status: "running", received: 217 * 1048576, percent: null };

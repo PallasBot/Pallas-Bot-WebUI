@@ -3,6 +3,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { dismissConsoleToast, getConsoleToastItems } from "@/utils/consoleToast";
 import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
 
 const api = vi.hoisted(() => ({ fetch: vi.fn(), plugins: vi.fn(), put: vi.fn(), remove: vi.fn() }));
@@ -35,7 +36,10 @@ beforeEach(() => {
   api.put.mockResolvedValue(group());
 });
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  for (const item of getConsoleToastItems()) dismissConsoleToast(item.id);
+});
 
 it("shows a busy skeleton until the group configuration is ready", async () => {
   let resolveConfig!: (value: ReturnType<typeof group>) => void;
@@ -59,6 +63,7 @@ it("loads legacy configs without the field and saves added words with other grou
     message_scrub_extra: ["Spoiler"],
     roulette_mode: 0,
   })));
+  expect(getConsoleToastItems().map(({ message, level }) => ({ message, level }))).toEqual([{ message: "群配置已保存", level: "ok" }]);
   expect(api.put.mock.calls[0][1]).not.toHaveProperty("banned");
   expect(api.put.mock.calls[0][1]).not.toHaveProperty("blocked_user_ids");
   expect(screen.getByRole("link", { name: "管理本群黑名单" }).getAttribute("href")).toBe("/blacklist?q=733000001&group=733000001");
@@ -82,6 +87,7 @@ it("cancels without persisting edits", async () => {
   await user.click(screen.getByRole("button", { name: "取消" }));
 
   expect(api.put).not.toHaveBeenCalled();
+  expect(getConsoleToastItems()).toHaveLength(0);
   expect(onOpenChange).toHaveBeenCalledWith(false);
 });
 
@@ -162,4 +168,15 @@ it("keeps the scrub draft after save failure and allows retry", async () => {
   expect(api.put).toHaveBeenLastCalledWith(733000001, expect.objectContaining({
     message_scrub_extra: ["draft term"],
   }));
+});
+
+it("keeps the failed save in the modal and does not announce success", async () => {
+  const user = userEvent.setup();
+  api.put.mockRejectedValue(new Error("模拟保存失败"));
+  const { onOpenChange } = renderModal();
+  await user.type(await screen.findByRole("textbox", { name: "添加本群屏蔽词" }), "test");
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await screen.findByText("模拟保存失败");
+  expect(onOpenChange).not.toHaveBeenCalled();
+  expect(getConsoleToastItems()).toHaveLength(0);
 });

@@ -1,3 +1,4 @@
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { Link } from "react-router-dom";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -169,6 +170,7 @@ export default function GroupSocialConfigModal({
         disabled_plugins: draft.disabled_plugins,
         message_scrub_extra: terms,
       });
+      pushConsoleToast("群配置已保存");
       onSaved?.();
       onOpenChange(false);
     } catch (e) {
@@ -185,6 +187,7 @@ export default function GroupSocialConfigModal({
     try {
       await deleteGroupConfig(loadedId);
       setConfirmDelete(false);
+      pushConsoleToast(`已删除群配置 ${loadedId}`);
       onDeleted?.();
       onOpenChange(false);
     } catch (e) {

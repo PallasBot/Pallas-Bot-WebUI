@@ -1,3 +1,4 @@
+import { pushConsoleToast } from "@/utils/consoleToast";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
 import { slicePage } from "@/utils/paginate";
@@ -40,7 +41,6 @@ import { copyTextToClipboard } from "@/utils/clipboard";
 import { readmeMarkdownToSafeHtml } from "@/utils/pluginReadme";
 import {
   formatPluginStoreActiveHint,
-  formatPluginStoreBatchCompleteHint,
   formatPluginStoreEnqueuedHint,
   isPluginStoreTaskQueued,
   pluginStoreQueuePendingAfterActive,
@@ -205,7 +205,6 @@ export default function PluginStorePage() {
   const [storeSection, setStoreSection] = useState<StoreSection>("official");
   const [localPlugins, setLocalPlugins] = useState<PluginRow[]>([]);
   const [storeErr, setStoreErr] = useState("");
-  const [storeCopyHint, setStoreCopyHint] = useState("");
   const [storeActionHint, setStoreActionHint] = useState("");
   const [storeActionNeedsRestart, setStoreActionNeedsRestart] = useState(false);
   const [storeBusyPackage, setStoreBusyPackage] = useState("");
@@ -477,7 +476,10 @@ export default function PluginStorePage() {
         setStoreActionHint(message);
         setStoreActionNeedsRestart(false);
         const ok = await trackRestartFromPluginResult(result);
-        if (ok) setStoreActionHint("Bot 已恢复在线");
+        if (ok) {
+          setStoreActionHint("");
+          pushConsoleToast("Bot 已恢复在线");
+        }
         return;
       }
       // Active task stays in the queue until finished; only defer when others remain.
@@ -486,8 +488,14 @@ export default function PluginStorePage() {
           installUpdateQueueDeferredRestartRef.current || needsRestart;
         return;
       }
-      setStoreActionHint(message);
-      setStoreActionNeedsRestart(needsRestart || installUpdateQueueDeferredRestartRef.current);
+      const pendingRestart = needsRestart || installUpdateQueueDeferredRestartRef.current;
+      setStoreActionNeedsRestart(pendingRestart);
+      if (pendingRestart) {
+        setStoreActionHint(message);
+      } else {
+        setStoreActionHint("");
+        pushConsoleToast(message);
+      }
       installUpdateQueueDeferredRestartRef.current = false;
     },
     [ensureRestartContext, trackRestartFromPluginResult],
@@ -541,7 +549,7 @@ export default function PluginStorePage() {
           if (storeSection === "official") await refreshOfficialStore();
           else await refreshCommunityStore(false);
           const n = (out.store_assets.community_count ?? 0) + (out.store_assets.official_count ?? 0);
-          setStoreActionHint(n ? `已同步 ${n} 个插件的商店资源` : "已完成插件商店刷新");
+          pushConsoleToast(n ? `已同步 ${n} 个插件的商店资源` : "已完成插件商店刷新");
         } else if (storeSection === "official") {
           await refreshOfficialStore();
         } else if (storeSection === "community") {
@@ -820,7 +828,6 @@ export default function PluginStorePage() {
       installUpdateQueueRunningRef.current = true;
       setInstallUpdateQueueRunning(true);
       installUpdateQueueDeferredRestartRef.current = false;
-      let processedCount = 0;
       let batchHadUpdate = false;
       try {
         while (installUpdateQueueRef.current.length > 0) {
@@ -840,7 +847,6 @@ export default function PluginStorePage() {
           }
           if (!mountedRef.current) return;
           if (current.action === "update") batchHadUpdate = true;
-          processedCount += 1;
           // Drop the finished task; keep any tasks enqueued while this one ran.
           const done = queueTaskDescriptor(current);
           const beforeLen = installUpdateQueueRef.current.length;
@@ -858,14 +864,6 @@ export default function PluginStorePage() {
         }
         if (batchHadUpdate && !storeErr) {
           await refreshUpdateSnapshotAfterUpdate();
-          if (!storeErr) {
-            const base =
-              processedCount > 1 ? `已完成 ${processedCount} 项安装/更新` : "更新完成，已刷新版本状态";
-            setStoreActionHint(base);
-          }
-        } else {
-          const batchHint = formatPluginStoreBatchCompleteHint(processedCount);
-          if (batchHint && !storeErr) setStoreActionHint(batchHint);
         }
       } finally {
         installUpdateQueueRunningRef.current = false;
@@ -1170,7 +1168,7 @@ export default function PluginStorePage() {
       if (storeSection === "official") await refreshOfficialStore();
       else if (storeSection === "community") await refreshCommunityStore(true);
       const n = (out.community_count ?? 0) + (out.official_count ?? 0);
-      setStoreActionHint(n ? `已检查 ${n} 个插件的版本` : "已完成版本检查");
+      pushConsoleToast(n ? `已检查 ${n} 个插件的版本` : "已完成版本检查");
     } catch (e) {
       setStoreErr(axiosErrorDetail(e));
     } finally {
@@ -1183,7 +1181,8 @@ export default function PluginStorePage() {
     const ok = await restartBot(workersOnly);
     if (ok) {
       setStoreActionNeedsRestart(false);
-      setStoreActionHint(restartProgressLabel || "Bot 已恢复在线");
+      setStoreActionHint("");
+      pushConsoleToast("Bot 已恢复在线");
     } else if (restartErr) {
       setStoreErr(restartErr);
     }
@@ -1257,8 +1256,7 @@ export default function PluginStorePage() {
     const cmd = (row.install_cli || "").trim();
     if (!cmd) return;
     if (await copyTextToClipboard(cmd)) {
-      setStoreCopyHint(`已复制安装命令：${row.package}`);
-      window.setTimeout(() => setStoreCopyHint(""), 2500);
+      pushConsoleToast(`已复制安装命令：${row.package}`);
     }
   }
 
@@ -1522,7 +1520,7 @@ export default function PluginStorePage() {
           )}
           role="status"
         >
-          <p className="plugin-store-page__hint plugin-store-page__hint--ok plugin-store-page__action-hint-text">
+          <p className="plugin-store-page__hint plugin-store-page__action-hint-text">
             {restartInProgress ? restartProgressLabel || storeActionHint : storeActionHint}
             {storeActionNeedsRestart && !restartInProgress && !storeActionHint.includes("重启")
               ? " 还需重启 Bot"
@@ -1538,13 +1536,6 @@ export default function PluginStorePage() {
               {restartInProgress ? "重启中…" : "立即重启 Bot"}
             </button>
           ) : null}
-        </div>
-      ) : null}
-      {storeCopyHint ? (
-        <div className="plugin-store-page__action-hint" role="status">
-          <p className="plugin-store-page__hint plugin-store-page__hint--ok plugin-store-page__action-hint-text">
-            {storeCopyHint}
-          </p>
         </div>
       ) : null}
       {storeErr || catalogError ? <div className="alert alert--err plugin-store-page__hint">{storeErr || axiosErrorDetail(catalogError)}</div> : null}

@@ -1,3 +1,4 @@
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { axiosErrorDetail } from "@/api/http";
 import {
@@ -26,10 +27,10 @@ export function useDbBackup(options?: { onCompleted?: () => void | Promise<void>
   const [jobSizeBytes, setJobSizeBytes] = useState(0);
   const [elapsedSec, setElapsedSec] = useState(0);
   const [err, setErr] = useState("");
-  const [ok, setOk] = useState("");
 
   const elapsedTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastCompletedJobRef = useRef<string | null>(null);
 
   const toolReady = backupInfo?.tool_available === true;
   const progressComplete = job?.status === "completed";
@@ -83,7 +84,10 @@ export function useDbBackup(options?: { onCompleted?: () => void | Promise<void>
       setJobSizeBytes(next.size_bytes ?? 0);
       if (next.status === "completed" && next.result) {
         setResult(next.result);
-        setOk(next.result.message || "备份已完成");
+        if (lastCompletedJobRef.current !== jobId) {
+          lastCompletedJobRef.current = jobId;
+          pushConsoleToast(next.result.message || "备份已完成");
+        }
         setBusy(false);
         cleanupTimers();
         await options?.onCompleted?.();
@@ -152,7 +156,6 @@ export function useDbBackup(options?: { onCompleted?: () => void | Promise<void>
     setJob(null);
     setJobSizeBytes(0);
     setErr("");
-    setOk("");
     startProgressTimer();
     try {
       const parent = outputParent.trim();
@@ -218,8 +221,6 @@ export function useDbBackup(options?: { onCompleted?: () => void | Promise<void>
     elapsedSec,
     err,
     setErr,
-    ok,
-    setOk,
     toolReady,
     scopeOptions,
     progressComplete,

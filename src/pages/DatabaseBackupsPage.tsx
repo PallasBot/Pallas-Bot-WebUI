@@ -1,3 +1,4 @@
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { useConsoleLocalPager } from "@/hooks/useConsoleLocalPager";
@@ -79,7 +80,6 @@ export default function DatabaseBackupsPage() {
   };
   const { confirm, confirmDialog } = useConsoleConfirm();
   const [pageErr, setPageErr] = useState("");
-  const [pageOk, setPageOk] = useState("");
   const [pageReady, setPageReady] = useState(false);
   const [createOpen, setCreateOpen] = useState(false);
   const [listBusy, setListBusy] = useState(false);
@@ -93,6 +93,7 @@ export default function DatabaseBackupsPage() {
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [restoreFailedPaths, setRestoreFailedPaths] = useState<Record<string, string>>({});
   const restorePollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastCompletedRestoreRef = useRef<string | null>(null);
 
   const backup = useDbBackup({
     onCompleted: async () => {
@@ -101,7 +102,6 @@ export default function DatabaseBackupsPage() {
   });
 
   const err = pageErr || backup.err;
-  const ok = pageOk || backup.ok;
 
   const totalBytes = useMemo(() => runs.reduce((s, r) => s + (r.size_bytes ?? 0), 0), [runs]);
   const runsPager = useConsoleLocalPager(runs.length, "backup-history");
@@ -207,7 +207,10 @@ export default function DatabaseBackupsPage() {
     if (next.status === "completed") {
       setRestoreBusy(false);
       stopRestorePollTimer();
-      setPageOk(next.result?.message || "数据库恢复已完成");
+      if (lastCompletedRestoreRef.current !== jobId) {
+        lastCompletedRestoreRef.current = jobId;
+        pushConsoleToast(next.result?.message || "数据库恢复已完成");
+      }
       setRestoreFailedPaths((prev) => {
         const failed = { ...prev };
         delete failed[next.output_dir];
@@ -302,7 +305,6 @@ export default function DatabaseBackupsPage() {
   }
 
   async function applyDirectoryAndRefresh() {
-    setPageOk("");
     await loadRuns();
   }
 
@@ -329,11 +331,10 @@ export default function DatabaseBackupsPage() {
       return;
     setDeleting(true);
     setPageErr("");
-    setPageOk("");
     try {
       const parent = backup.outputParent.trim();
       const result = await postDbBackupRunsDelete({ paths, output_parent: parent || null });
-      setPageOk(`已删除 ${result.count} 个备份目录`);
+      pushConsoleToast(`已删除 ${result.count} 个备份目录`);
       setSelected(new Set());
       await loadRuns();
     } catch (e) {
@@ -364,7 +365,7 @@ export default function DatabaseBackupsPage() {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
       setDownloadStates((s) => ({ ...s, [row.path]: { status: "done", progress: 100 } }));
-      setPageOk(`已开始下载 ${row.name}.zip`);
+      pushConsoleToast(`已开始下载 ${row.name}.zip`);
     } catch (e) {
       const message = axiosErrorDetail(e);
       setDownloadStates((s) => ({ ...s, [row.path]: { status: "failed", progress: 0, error: message } }));
@@ -390,7 +391,6 @@ export default function DatabaseBackupsPage() {
     setRestoreBusy(true);
     setRestoreJob(null);
     setPageErr("");
-    setPageOk("");
     setRestoreFailedPaths((prev) => {
       const failed = { ...prev };
       delete failed[row.path];
@@ -412,7 +412,6 @@ export default function DatabaseBackupsPage() {
   return (
     <div className="database-backups-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
-      {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
       <PageMasthead
         title="备份管理"

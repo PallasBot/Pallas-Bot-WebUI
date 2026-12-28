@@ -1,3 +1,4 @@
+import { pushConsoleToast } from "@/utils/consoleToast";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -198,7 +199,6 @@ export default function DatabasePage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [err, setErr] = useState("");
-  const [ok, setOk] = useState("");
   const [dbRefreshBusy, setDbRefreshBusy] = useState(false);
   const [section, setSection] = useState<DbSectionId>(() => sectionFromHash(location.hash) ?? "tables");
   const [groupListQ, setGroupListQ] = useState("");
@@ -453,12 +453,10 @@ export default function DatabasePage() {
   }
 
   function onSocialConfigSaved() {
-    setOk("群配置已保存");
     void loadSocialConfigs();
   }
 
   function onSocialConfigDeleted(id: number) {
-    setOk(`已删除群配置 ${id}`);
     setErr("");
     setSelectedGroupIds(prev => {
       const next = new Set(prev);
@@ -494,7 +492,7 @@ export default function DatabasePage() {
         for (const id of ids) next.delete(id);
         return next;
       });
-      setOk(ids.length === 1 ? `已删除群配置 ${ids[0]}` : `已删除 ${ids.length} 条群配置`);
+      pushConsoleToast(ids.length === 1 ? `已删除群配置 ${ids[0]}` : `已删除 ${ids.length} 条群配置`);
       setErr("");
       setDeleteTarget(null);
       void loadSocialConfigs();
@@ -591,7 +589,6 @@ export default function DatabasePage() {
   return (
     <div className="database-page console-hub-page page-viewport">
       {err ? <div className="alert alert--err">{err}</div> : null}
-      {ok ? <div className="alert alert--ok">{ok}</div> : null}
 
       <PageMasthead
         title="数据库"
@@ -827,11 +824,10 @@ export default function DatabasePage() {
                 <DatabaseBackendPanel
                   onMessage={(kind, text) => {
                     if (kind === "ok") {
-                      setOk(text);
+                      if (text.trim()) pushConsoleToast(text);
                       setErr("");
                     } else {
                       setErr(text);
-                      setOk("");
                     }
                   }}
                 />
@@ -852,11 +848,10 @@ export default function DatabasePage() {
                   <DatabaseMigratePanel
                     onMessage={(kind, text) => {
                       if (kind === "ok") {
-                        setOk(text);
+                        if (text.trim()) pushConsoleToast(text);
                         setErr("");
                       } else {
                         setErr(text);
-                        setOk("");
                       }
                     }}
                   />
