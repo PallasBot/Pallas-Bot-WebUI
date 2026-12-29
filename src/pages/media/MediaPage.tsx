@@ -54,7 +54,7 @@ export default function MediaPage() {
                   </Link>
                 </Button>
                 <Button asChild variant="outline">
-                  <Link to={`/ai/tasks?tab=media${capability ? `&capability=${capability}` : ""}`}>
+                  <Link to={`/tasks?tab=media${capability ? `&capability=${capability}` : ""}`}>
                     <ListTodo className="size-4" aria-hidden />
                     媒体任务
                   </Link>

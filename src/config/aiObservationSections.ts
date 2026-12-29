@@ -42,7 +42,7 @@ export const AI_OBSERVATION_SECTIONS: readonly AiObservationSectionMeta[] = [
     id: "tasks",
     label: "任务",
     lead: "",
-    path: "/ai/tasks",
+    path: "/tasks",
     scope: { bot: true, group: true },
   },
   {
@@ -62,6 +62,7 @@ export function aiObservationSectionFromPath(pathname: string): AiObservationSec
   const matches = (base: string) => p === base || p.startsWith(`${base}/`);
   if (p === "/ai" || matches("/ai/home") || matches("/ai/wizard")) return "overview";
   if (matches("/ai/history")) return "session";
+  if (matches("/ai/tasks")) return "tasks";
   return AI_OBSERVATION_SECTIONS.find(({ path }) => matches(path))?.id ?? null;
 }
 
@@ -72,6 +73,7 @@ export function aiObservationMeta(id: AiObservationSectionId): AiObservationSect
 export const AI_TASK_TABS = [
   { value: "media", label: "媒体任务" },
   { value: "turns", label: "聊天回合" },
+  { value: "repeater", label: "复读记录" },
   { value: "reminders", label: "AI 提醒" },
 ] as const;
 

@@ -3,11 +3,17 @@ import { AI_OBSERVATION_DEFAULT_PATH, AI_OBSERVATION_SECTIONS } from "@/config/a
 import { MAIN_NAV_ITEMS, isNavActive, mainNavItemForPath } from "@/config/mainNav";
 
 describe("AI observation sidebar matching", () => {
-  it.each(AI_OBSERVATION_SECTIONS)("matches configured section $id and its nested paths", ({ path }) => {
+  it.each(AI_OBSERVATION_SECTIONS.filter(({ id }) => id !== "tasks"))("matches configured section $id and its nested paths", ({ path }) => {
     expect(isNavActive(path, AI_OBSERVATION_DEFAULT_PATH)).toBe(true);
     expect(mainNavItemForPath(`${path}/`)?.label).toBe("AI 观测");
     expect(mainNavItemForPath(`${path}/details`)?.label).toBe("AI 观测");
     expect(isNavActive(`${path}-different`, AI_OBSERVATION_DEFAULT_PATH)).toBe(false);
+  });
+
+  it("maps /tasks to the standalone Tasks entry instead of AI observation", () => {
+    expect(isNavActive("/tasks", AI_OBSERVATION_DEFAULT_PATH)).toBe(false);
+    expect(mainNavItemForPath("/tasks")?.label).toBe("任务");
+    expect(mainNavItemForPath("/tasks/")?.label).toBe("任务");
   });
 
   it.each(["/ai", "/ai/home", "/ai/history", "/ai/wizard"])("preserves the legacy match for %s", (path) => {
@@ -39,8 +45,8 @@ describe("社区投稿子页", () => {
   });
 });
 
-it("复读和基础配置在接入与社交分组前，仍是独立入口", () => {
+it("复读、任务和基础配置在接入与社交分组前，仍是独立入口", () => {
   const group = MAIN_NAV_ITEMS.findIndex(item => item.section === "接入与社交");
-  expect(MAIN_NAV_ITEMS.slice(group - 2, group).map(({ to, section }) => [to, section]))
-    .toEqual([["/repeater", ""], ["/settings", ""]]);
+  expect(MAIN_NAV_ITEMS.slice(group - 3, group).map(({ to, section }) => [to, section]))
+    .toEqual([["/repeater", ""], ["/tasks", ""], ["/settings", ""]]);
 });

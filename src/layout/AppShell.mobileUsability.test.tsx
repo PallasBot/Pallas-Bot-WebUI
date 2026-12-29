@@ -86,6 +86,7 @@ function renderShell(path = "/plugins") {
         { path: "database", element: <h1>Database route</h1> },
         { path: "logs", element: <h1>Logs route</h1> },
         { path: "repeater", element: <h1>Repeater route</h1> },
+        { path: "tasks", element: <h1>Tasks route</h1> },
         { path: "log-errors", element: <h1>Log errors route</h1> },
         { index: true, element: <h1>Dashboard route</h1> },
         { path: "ai/:section", element: <h1>AI observation route</h1> },
@@ -412,7 +413,7 @@ it("offers four direct mobile shortcuts and More for other pages", async () => {
   expect(nav.queryByRole("link", { name: "插件列表" })).toBeNull();
   expect(nav.queryByRole("link", { name: "日志" })).toBeNull();
 
-  for (const [label, path] of [["复读", "/repeater"], ["任务", "/ai/tasks"], ["AI 观测", "/ai/overview"], ["仪表盘", "/"]]) {
+  for (const [label, path] of [["复读", "/repeater"], ["任务", "/tasks"], ["AI 观测", "/ai/overview"], ["仪表盘", "/"]]) {
     const link = nav.getByRole("link", { name: label });
     await user.click(link);
     await waitFor(() => expect(router.state.location.pathname).toBe(path));
@@ -423,7 +424,7 @@ it("offers four direct mobile shortcuts and More for other pages", async () => {
 
 it("selects AI observation without also selecting the independent Tasks shortcut", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-  const { router } = renderShell("/ai/tasks?bot=10001&group=20002&scene=group_chat");
+  const { router } = renderShell("/tasks?bot=10001&group=20002&scene=group_chat");
   const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
   const task = nav.getByRole("link", { name: "任务" });
   const observation = nav.getByRole("link", { name: "AI 观测" });
@@ -497,7 +498,7 @@ it("keeps the current AI scope on the Tasks shortcut", async () => {
   const { router } = renderShell("/ai/learning?bot=10001&group=20002&scene=group_chat");
   const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
   await user.click(nav.getByRole("link", { name: "任务" }));
-  expect(router.state.location.pathname).toBe("/ai/tasks");
+  expect(router.state.location.pathname).toBe("/tasks");
   expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
   expect(nav.getByRole("link", { name: "任务" }).getAttribute("aria-current")).toBe("page");
 });
@@ -514,7 +515,7 @@ it("updates document.title to follow the current navigation entry", async () => 
   await waitFor(() => expect(document.title).toBe("插件列表 · 控制台"));
 });
 
-it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in the drawer and on desktop", async ({ id, label, path }) => {
+it.each(AI_OBSERVATION_SECTIONS.filter(({ id }) => id !== "tasks"))("reuses the AI workspace navigation for $id in the drawer and on desktop", async ({ id, label, path }) => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell(path);
   const linkLabel = id === "session" ? "会话记录" : id === "logs" ? "运行概览" : label;
@@ -532,14 +533,13 @@ it.each(AI_OBSERVATION_SECTIONS)("reuses the AI workspace navigation for $id in 
   }).getAttribute("aria-current")).toBe("page");
 });
 
-it("opens the independent Tasks entry with the current Bot/group scope", async () => {
+it("opens the independent Tasks entry in the regular workspace menu", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
-  const { router } = renderShell("/ai/learning?bot=10001&group=20002&scene=group_chat");
+  const { router } = renderShell("/repeater");
   await user.click(screen.getByRole("button", { name: "打开菜单" }));
   const drawer = within(await screen.findByRole("dialog", { name: "主导航" }));
   await user.click(drawer.getByRole("link", { name: "任务" }));
-  expect(router.state.location.pathname).toBe("/ai/tasks");
-  expect(router.state.location.search).toBe("?bot=10001&group=20002&scene=group_chat");
+  await waitFor(() => expect(router.state.location.pathname).toBe("/tasks"));
 });
 
 it("switches AI workspace sections and returns to the normal menu", async () => {

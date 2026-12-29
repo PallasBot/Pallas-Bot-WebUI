@@ -18,7 +18,7 @@ interface MobileTabBarProps {
 const PRIMARY_SHORTCUTS = [
   { to: "/", label: "仪表盘" },
   { to: "/repeater", label: "复读" },
-  { to: "/ai/tasks", label: "任务" },
+  { to: "/tasks", label: "任务" },
   { to: AI_OBSERVATION_DEFAULT_PATH, label: "AI 观测" },
 ] as const;
 
@@ -32,9 +32,8 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
   const workspaceLink = useAiWorkspaceLink();
   const currentAi = activeAiWorkspaceItem(pathname, search);
   const isActive = (to: string) => {
-    // Tasks has its own shortcut; all other observation pages share AI 观测.
-    if (to === AI_OBSERVATION_DEFAULT_PATH) return currentAi?.section === "AI 观测" && currentAi.to !== "/ai/tasks";
-    return isAiWorkspace(to) ? currentAi?.to === to : isNavActive(pathname, to);
+    if (to === AI_OBSERVATION_DEFAULT_PATH) return currentAi?.section === "AI 观测";
+    return isNavActive(pathname, to);
   };
   const moreActive = !PRIMARY_TABS.some((item) => isActive(item.to));
   const moreHasNotice = Object.entries(navNotices).some(
@@ -47,7 +46,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
         const active = isActive(item.to);
         const notice = navNotices[item.to];
         const Icon = item.icon;
-        const to = isAiWorkspace(item.to) ? workspaceLink(item.to) : item.to;
+        const to = isAiWorkspace(item.to) || item.to === "/tasks" ? workspaceLink(item.to) : item.to;
         return (
           <Link
             key={item.to}

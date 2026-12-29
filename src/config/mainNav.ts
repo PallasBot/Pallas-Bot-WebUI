@@ -10,6 +10,7 @@ import {
   LayoutDashboard,
   Layers,
   LineChart,
+  ListTodo,
   Palette,
   Radio,
   Repeat2,
@@ -47,6 +48,7 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
   { to: "/charts", label: "数据看板", section: "", icon: LineChart },
   { to: "/logs", label: "运行日志", section: "", icon: ScrollText },
   { to: "/repeater", label: "复读与接话", section: "", icon: Repeat2 },
+  { to: "/tasks", label: "任务", section: "", icon: ListTodo },
   { to: "/settings", label: "基础配置", section: "", icon: Settings },
   { to: "/instances", label: "数据库实例", section: "接入与社交", icon: Server },
   { to: "/protocol", label: "协议连接", section: "接入与社交", icon: Radio },
@@ -113,7 +115,8 @@ export function isNavActive(pathname: string, to: string): boolean {
   if (to === "/logs" && isLogErrorsPath(pathname)) return true;
   if (to === "/community" && (pathname === "/community-gallery" || pathname === "/community-gallery/")) return true;
   if (to === AI_OBSERVATION_DEFAULT_PATH) {
-    return aiObservationSectionFromPath(pathname) !== null;
+    const obsSection = aiObservationSectionFromPath(pathname);
+    return obsSection !== null && obsSection !== "tasks";
   }
   if (to === "/ai/config/provider" || to.startsWith("/ai/config/")) {
     return pathname.startsWith("/ai/config");
