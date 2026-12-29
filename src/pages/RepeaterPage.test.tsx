@@ -161,6 +161,39 @@ it("按群校准需确认，保留其他设置并按新版本撤销", async () =
   expect(screen.queryByRole("button", { name: "应用建议" })).toBeNull();
 });
 
+it("离线回放建议与在线实际接话率背离时给出提示", async () => {
+  const presets = [
+    { label: "安静", threshold: 4, weights: [5, 15, 80] },
+    { label: "适中", threshold: 3, weights: [7, 23, 70] },
+    { label: "活跃", threshold: 3, weights: [35, 45, 20] },
+  ];
+  const fields = [
+    { name: "repeater_group_overrides", kind: "json", current: {}, can_inherit: true },
+    { name: "repeater_answer_enabled", kind: "bool", current: true },
+    { name: "answer_threshold", kind: "int", current: 3, ui_widget: { kind: "answer_frequency", presets } },
+    { name: "answer_threshold_weights", kind: "json", current: presets[1].weights },
+  ];
+  const zero = [0, 0, 0, 0];
+  get.mockResolvedValue({
+    messages: 1961,
+    branches: 1961,
+    answers: 106,
+    reasons: {},
+    retained: zero,
+    duplicates: zero,
+    references: zero,
+    replay: zero,
+    offline: { messages: 256, hits: 30, repeats: 7, limited: true, replay: [30, 10, 0, 0] },
+  });
+  const client = new QueryClient();
+  render(<QueryClientProvider client={client}><MemoryRouter>
+    <GroupDiagnostics group="948099992" fields={fields} revision="v1" />
+  </MemoryRouter></QueryClientProvider>);
+  await userEvent.click(await screen.findByRole("button", { name: "离线回放" }));
+  expect(await screen.findByText(/在线实际接话率 5\.4%/)).toBeTruthy();
+  expect(screen.getByText(/调高档位可能导致偏吵/)).toBeTruthy();
+});
+
 it("处理与主动等待分别按 P95 排序，刻度互不影响", async () => {
   get.mockResolvedValue({ counters: {}, timings: {}, lanes: {}, recent: [], latency: {
     total: { count: 91, p50: 4277, p95: 6340, p99: 7028 },

@@ -14,7 +14,8 @@ type Props = {
   group: string;
   revision?: string | null;
   fields: PluginConfigField[];
-  sample: { messages: number; hits: number; replay: number[] };
+  sample: { messages: number; hits: number; replay: number[]; limited?: boolean };
+  online?: { answers: number; branches: number };
   estimates: Estimate[];
   current: number;
   enabled: boolean;
@@ -61,11 +62,14 @@ function useCalibrationSave() {
   return { save, confirm, setConfirm, undo, setUndo };
 }
 
-export default function GroupCalibration({ group, revision, fields, sample, estimates, enabled, current }: Props) {
+export default function GroupCalibration({ group, revision, fields, sample, online, estimates, enabled, current }: Props) {
   const [target, setTarget] = useState(5);
   const { save, confirm, setConfirm, undo, setUndo } = useCalibrationSave();
   const field = fields.find(f => f.name === "repeater_group_overrides");
   const best = recommend(estimates, current, target);
+  const onlineRate = online && online.branches >= 100 ? (100 * online.answers) / online.branches : NaN;
+  const conflictHigher = Boolean(best && Number.isFinite(onlineRate) && best.percent > current && onlineRate >= target);
+  const conflictLower = Boolean(best && Number.isFinite(onlineRate) && best.percent < current && onlineRate <= target * 0.5);
   const ready = enabled && sample.messages >= 100 && sample.hits >= 20 && Number.isFinite(current)
     && estimates.some(p => Number.isFinite(p.percent));
   const writable = field && !field.readonly && typeof field.can_inherit === "boolean"
@@ -86,7 +90,14 @@ export default function GroupCalibration({ group, revision, fields, sample, esti
         </div>
         <p aria-live="polite">{best
           ? `建议${best.label} · 本群回放 ${current.toFixed(1)}% → ${best.percent.toFixed(1)}%`
-          : "建议保留当前档位，其他档位与目标的差距未缩小 1 个百分点"}</p>
+          : "建议保留当前档位，其他档位与目标的差距未缩小 1 个百分点"}
+          {Number.isFinite(onlineRate) && ` · 在线实际接话率 ${onlineRate.toFixed(1)}%`}</p>
+        {conflictHigher && <p className="text-xs text-amber-600 dark:text-amber-400">
+          注意：在线实际接话率已达 {onlineRate.toFixed(1)}%（高于或接近目标 {target}%），离线回放{sample.limited ? "已达 256 条上限且" : ""}不含历史与跨群语料，调高档位可能导致偏吵，请结合群内体感谨慎应用
+        </p>}
+        {conflictLower && <p className="text-xs text-amber-600 dark:text-amber-400">
+          注意：在线实际接话率仅 {onlineRate.toFixed(1)}%（低于目标 {target}%），离线回放可能因短窗局部重复偏高，请结合群内体感核对后再调低
+        </p>}
         <p className="text-xs text-muted-foreground">按本群消息命中并通过次数门槛的比例选最接近目标的档位；不代表实际发送率</p>
         {best && !action && <p>仅供参考，需可写的群配置和有效版本</p>}
       </>}
