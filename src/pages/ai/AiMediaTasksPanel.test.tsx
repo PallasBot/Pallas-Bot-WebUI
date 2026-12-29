@@ -39,7 +39,7 @@ vi.mock("@/components/ai/AiObservationChromeContext", () => ({
 
 function LocationProbe() {
   const location = useLocation();
-  return <output data-testid="location">{`${location.pathname}${location.search}`}</output>;
+  return <output data-testid="location">{`${location.pathname}${location.search}${location.hash}`}</output>;
 }
 
 function ScopeProbe() {
@@ -260,6 +260,14 @@ it("switches between AI reminders and media tasks while keeping scope", async ()
     groupId: 0,
   }));
   expect(screen.getByTestId("location").textContent).toBe("/ai/tasks?bot=10001&group=0&tab=reminders");
+});
+
+it("falls back to media for an unknown tab and keeps the task URL context when switching", async () => {
+  renderPage("/tasks?tab=unknown&bot=10001&group=0#tasks");
+  expect(screen.getByRole("tab", { name: "媒体任务" }).getAttribute("aria-selected")).toBe("true");
+  expect(await screen.findByText("歌曲 42")).toBeTruthy();
+  await userEvent.click(screen.getByRole("tab", { name: "AI 提醒" }));
+  expect(screen.getByTestId("location").textContent).toBe("/tasks?tab=reminders&bot=10001&group=0#tasks");
 });
 
 it("keeps Task navigation usable when an older media response does not confirm its scope", async () => {

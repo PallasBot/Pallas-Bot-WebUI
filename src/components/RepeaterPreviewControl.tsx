@@ -6,6 +6,8 @@ import { Switch } from "@/components/ui/switch";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { fieldModel } from "@/utils/pluginConfigFieldModel";
 
+export type RepeaterArchiveLimits = { max_records?: number; max_bytes?: number };
+
 const fieldName = "diagnostic_message_preview";
 const archiveFieldName = "diagnostic_message_archive";
 const configKey = ["plugin-config", "repeater"] as const;
@@ -30,7 +32,13 @@ export function useRepeaterPreviewSetting() {
   return { config, field, enabled, archiveField, archiveEnabled };
 }
 
-export default function RepeaterPreviewControl() {
+export function archiveLimitLabel(limits?: RepeaterArchiveLimits) {
+  const records = Number.isFinite(limits?.max_records) ? `${limits!.max_records!.toLocaleString("zh-CN")} 条` : "服务端返回的条数上限";
+  const bytes = Number.isFinite(limits?.max_bytes) ? `${(limits!.max_bytes! / 1024 / 1024).toLocaleString("zh-CN", { maximumFractionDigits: 1 })} MiB` : "服务端返回的容量上限";
+  return `保留开启后的新记录，最多 24 小时、${records} 或 ${bytes} 内容；关闭清除归档`;
+}
+
+export default function RepeaterPreviewControl({ archiveLimits }: { archiveLimits?: RepeaterArchiveLimits }) {
   const id = useId();
   const client = useQueryClient();
   const { config, field, archiveField, archiveEnabled } = useRepeaterPreviewSetting();
@@ -116,7 +124,7 @@ export default function RepeaterPreviewControl() {
         <Switch id={`${id}-archive`} checked={archiveEnabled}
           aria-describedby={`${id}-archive-hint`} disabled={config.isError || save.isPending || archiveSave.isPending}
           onCheckedChange={enabled => archiveSave.mutate(enabled)} />
-        <span id={`${id}-archive-hint`} className="sr-only">保留开启后的新记录，最多 24 小时、5 万条或 128 MiB 内容；关闭清除归档</span>
+        <span id={`${id}-archive-hint`} className="sr-only">{archiveLimitLabel(archiveLimits)}；旧版 Bot 未返回上限时以服务端实际结果为准</span>
       </>}
       {archiveSave.isError && <span role="alert" className="text-destructive">未能确认归档设置，请重试</span>}
       {save.isError || config.isError

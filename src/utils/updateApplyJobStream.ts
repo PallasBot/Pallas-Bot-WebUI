@@ -2,6 +2,7 @@
 
 import { fetchUpdateApplyJob } from "@/api/consoleApi";
 import { fetchHealth } from "@/api/health";
+import type { UpdateApplyJobSnapshot } from "@/api/pallasTypes";
 
 import { clearActiveJob, setActiveJob } from "@/utils/activeJobSession";
 import {
@@ -10,30 +11,12 @@ import {
   InstallJobStreamInterruptedError,
 } from "@/utils/installJobStream";
 
-export type UpdateApplyProgressEvent = {
+export type UpdateApplyProgressEvent = Pick<UpdateApplyJobSnapshot, "result" | "previous_version" | "target"> & {
   type?: string;
   phase?: string;
   message?: string;
   error?: string;
   progress_percent?: number;
-  result?: {
-    tag?: string;
-    version?: string;
-    message?: string;
-    restart_scheduled?: boolean;
-    previous_boot_id?: string;
-    target_commit?: string;
-    restart_at?: number;
-    activation?: string;
-    recovery_ref?: string;
-    tick?: {
-      result?: string;
-      reason?: string;
-      error?: string;
-      targets?: Record<string, { result?: string; error?: string; reason?: string; tag?: string }>;
-    };
-    last_error?: string | null;
-  } | null;
 };
 
 export type UpdateApplyCompletePayload = UpdateApplyProgressEvent & {
@@ -89,6 +72,7 @@ export function waitForUpdateApplyJob(
       closeStream();
       const result = payload.result;
       if (!result?.restart_scheduled) {
+        if (result?.activation === "online") result.activation = "unconfirmed";
         endTask(payload);
         return;
       }
@@ -97,8 +81,12 @@ export function waitForUpdateApplyJob(
         endTask(payload, "已安排重启，当前后端未提供启动标识，请手动确认版本");
         return;
       }
+      const bot = (result.tick?.targets ?? result.targets)?.bot;
+      const targetCommit = result.target_commit || bot?.target_commit;
+      const targetTag = result.tag || bot?.tag;
+      const target = targetCommit || targetTag;
       if (result.activation === "online") {
-        result.message = `Bot 已确认上线${result.tag ? ` · ${result.tag}` : ""}`;
+        result.message = target ? `Bot 已确认新版上线 · ${targetTag || target}` : "Bot 已确认重新上线";
         endTask(payload);
         return;
       }
@@ -119,15 +107,14 @@ export function waitForUpdateApplyJob(
           return endTask(payload, "重启失败，请检查进程日志");
         }
         if (health?.ok && !health.restarting && health.boot_id && health.boot_id !== result.previous_boot_id) {
-          onProgress?.({ percent: 0, phase: "verifying", message: "Bot 已上线，正在核对运行版本…" });
-          const actual = result.target_commit ? health.pallas_commit : health.pallas_bot;
-          const target = result.target_commit || result.tag;
+          if (target) onProgress?.({ percent: 0, phase: "verifying", message: "Bot 已上线，正在核对运行版本…" });
+          const actual = targetCommit ? health.pallas_commit : health.pallas_bot;
           if (target && actual !== target) {
             result.activation = "mismatch";
             return endTask(payload, `重启后版本不符，目标 ${target}，实际 ${actual || "未知"}`);
           }
           result.activation = "online";
-          result.message = `Bot 已上线，已确认运行版本 ${health.pallas_bot}`;
+          result.message = target ? `Bot 已上线，已确认运行版本 ${health.pallas_bot || target}` : "Bot 已确认重新上线";
           return endTask(payload);
         }
         pollTimer = setTimeout(() => void probe(), 1500);

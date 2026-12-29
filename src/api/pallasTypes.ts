@@ -2587,6 +2587,33 @@ export interface UpdateApplyJobStartData {
   restart?: boolean;
 }
 
+export type UpdateApplyTargetResult = {
+  result?: string;
+  error?: string;
+  reason?: string;
+  tag?: string;
+  from_tag?: string;
+  target_commit?: string;
+  recovery_ref?: string;
+  error_code?: string;
+  stash_sha?: string;
+  conflict_files?: string[];
+};
+
+type UpdateApplyTargets = Record<string, UpdateApplyTargetResult>;
+
+export type UpdateApplyJobResult = UpdateApplyTargetResult & {
+  version?: string;
+  message?: string;
+  restart_scheduled?: boolean;
+  restart_at?: number;
+  previous_boot_id?: string;
+  activation?: string;
+  tick?: Pick<UpdateApplyTargetResult, "result" | "reason" | "error"> & { targets?: UpdateApplyTargets };
+  targets?: UpdateApplyTargets;
+  last_error?: string | null;
+};
+
 export interface UpdateApplyJobSnapshot {
   created_at?: number;
   updated_at?: number;
@@ -2599,31 +2626,7 @@ export interface UpdateApplyJobSnapshot {
   phase: "queued" | "running" | "done" | "failed";
   message: string;
   progress_percent: number;
-  result?: {
-    tag?: string;
-    version?: string;
-    message?: string;
-    restart_scheduled?: boolean;
-    restart_at?: number;
-    previous_boot_id?: string;
-    activation?: string;
-    target_commit?: string;
-    recovery_ref?: string;
-    tick?: {
-      result?: string;
-      reason?: string;
-      error?: string;
-      targets?: Record<
-        string,
-        {
-          result?: string;
-          error?: string;
-          reason?: string;
-        }
-      >;
-    };
-    last_error?: string | null;
-  } | null;
+  result?: UpdateApplyJobResult | null;
   error?: string;
   restart?: boolean;
 }

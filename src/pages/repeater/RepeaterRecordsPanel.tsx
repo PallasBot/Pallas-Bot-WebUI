@@ -11,7 +11,7 @@ import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import QuickFilterAction from "@/components/QuickFilterAction";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import RepeaterIngressMetrics from "@/components/RepeaterIngressMetrics";
-import RepeaterPreviewControl, { REPEATER_METRICS_QUERY_KEY, REPEATER_TRACE_QUERY_KEY, REPEATER_ARCHIVE_QUERY_KEY, useRepeaterPreviewSetting } from "@/components/RepeaterPreviewControl";
+import RepeaterPreviewControl, { archiveLimitLabel, REPEATER_METRICS_QUERY_KEY, REPEATER_TRACE_QUERY_KEY, REPEATER_ARCHIVE_QUERY_KEY, useRepeaterPreviewSetting, type RepeaterArchiveLimits } from "@/components/RepeaterPreviewControl";
 import RepeaterOverviewDetails from "@/components/RepeaterOverviewDetails";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import StateBlock from "@/components/StateBlock";
@@ -306,7 +306,7 @@ function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnable
   </Card>;
 }
 
-function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSearch; onPageChange: (offset: number) => void; onClear: () => void }) {
+function ArchiveResults({ request, onPageChange, onClear, onLimits }: { request: ArchiveSearch; onPageChange: (offset: number) => void; onClear: () => void; onLimits: (limits: RepeaterArchiveLimits) => void }) {
   const client = useQueryClient();
   const key = [...REPEATER_ARCHIVE_QUERY_KEY, request] as const;
   const query = useQuery({
@@ -323,6 +323,9 @@ function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSe
     gcTime: 0, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
   const rows: RecordRow[] = query.data?.recent ?? [];
+  useEffect(() => {
+    if (query.data) onLimits({ max_records: query.data.max_records, max_bytes: query.data.max_bytes });
+  }, [query.data, onLimits]);
   const nextExpiry = Math.min(...rows.map(row => row.trigger_preview?.expiresAt ?? Infinity));
   useEffect(() => {
     if (!Number.isFinite(nextExpiry)) return;
@@ -330,7 +333,7 @@ function ArchiveResults({ request, onPageChange, onClear }: { request: ArchiveSe
     return () => window.clearTimeout(timer);
   }, [nextExpiry, client]);
   const archiveHint = <span className="inline-flex flex-wrap items-center gap-1">本地归档
-        <ConfigHelpTrigger title="本地归档范围">近 24 小时；最多 5 万条或 128 MiB；正文仅记录开启后的新消息</ConfigHelpTrigger>
+        <ConfigHelpTrigger title="本地归档范围">{archiveLimitLabel(query.data)}；正文仅记录开启后的新消息</ConfigHelpTrigger>
       </span>;
   return <Card className="min-w-0">
     <TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
@@ -701,6 +704,7 @@ export default function RepeaterRecordsPanel() {
   const searchId = useId();
   const [selection, setSelection] = useState<TraceSelection | null>(null);
   const [attempt, setAttempt] = useState(0);
+  const [archiveLimits, setArchiveLimits] = useState<RepeaterArchiveLimits>();
   const [archiveSearch, setArchiveSearch] = useState<ArchiveSearch | null>(null);
   const { enabled: previewEnabled, archiveEnabled } = useRepeaterPreviewSetting();
   useEffect(() => { if (!archiveEnabled) setArchiveSearch(null); }, [archiveEnabled]);
@@ -774,11 +778,11 @@ export default function RepeaterRecordsPanel() {
           value={messageId} onValueChange={value => { setMessageId(value); setSelection(null); setArchiveSearch(null); }} />
         <Button type="submit" disabled={!canSearch}>查询</Button>
       </form>
-      <div className="repeater-tools__actions"><RepeaterPreviewControl /><RefreshIconButton showLabel busy={query.isFetching} onClick={() => Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" })])} /></div>
+      <div className="repeater-tools__actions"><RepeaterPreviewControl archiveLimits={archiveLimits} /><RefreshIconButton showLabel busy={query.isFetching} onClick={() => Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" })])} /></div>
       <div id={searchId} className="repeater-tools__hint flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{archiveEnabled ? <><span>纯数字按消息 ID 查询</span><ConfigHelpTrigger title="查询方式">留空可浏览本地归档；消息 ID 保留负号</ConfigHelpTrigger></> : <ConsoleMetaRow><ConsoleMetaItem icon={Info} label="查询范围">开启归档后支持关键词；否则仅支持消息 ID（保留负号）</ConsoleMetaItem></ConsoleMetaRow>}</div>
     </Card>
     {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }} onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
-    {archiveEnabled && archiveSearch ? <ArchiveResults request={archiveSearch} onPageChange={offset => setArchiveSearch(previous => previous ? { ...previous, offset } : null)} onClear={() => { setArchiveSearch(null); setMessageId(""); }} /> : <StateBlock loading={query.isLoading} error={query.error}>{query.data && <Recent recent={recent} previewEnabled={includeContent} />}</StateBlock>}
+    {archiveEnabled && archiveSearch ? <ArchiveResults request={archiveSearch} onPageChange={offset => setArchiveSearch(previous => previous ? { ...previous, offset } : null)} onLimits={setArchiveLimits} onClear={() => { setArchiveSearch(null); setMessageId(""); }} /> : <StateBlock loading={query.isLoading} error={query.error}>{query.data && <Recent recent={recent} previewEnabled={includeContent} />}</StateBlock>}
   </div>;
 }
 

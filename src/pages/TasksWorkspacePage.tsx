@@ -1,10 +1,11 @@
 import { useCallback, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import PageMasthead from "@/components/PageMasthead";
 import AiObservationChromeTools, { AiObservationRefresh } from "@/components/ai/AiObservationChromeTools";
 import { AiObservationChromeProvider } from "@/components/ai/AiObservationChromeContext";
 import { AiObservationScopeProvider } from "@/components/ai/AiObservationScopeContext";
+import { readAiTaskTab } from "@/config/aiObservationSections";
 import AiTaskTabs from "@/pages/ai/AiTaskTabs";
 import AiTasksPage from "@/pages/ai/AiTasksPage";
 import RepeaterRecordsPanel from "@/pages/repeater/RepeaterRecordsPanel";
@@ -15,7 +16,7 @@ const TASK_REFRESH_KEYS = [
 ] as const;
 
 export default function TasksWorkspacePage() {
-  const location = useLocation();
+  const [params] = useSearchParams();
   const queryClient = useQueryClient();
   const [refreshing, setRefreshing] = useState(false);
   const refresh = useCallback(async () => {
@@ -26,7 +27,7 @@ export default function TasksWorkspacePage() {
       setRefreshing(false);
     }
   }, [queryClient]);
-  const tab = new URLSearchParams(location.search).get("tab") || "media";
+  const tab = readAiTaskTab(params);
   return (
     <AiObservationScopeProvider>
       <AiObservationChromeProvider>

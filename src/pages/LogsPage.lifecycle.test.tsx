@@ -454,10 +454,10 @@ it("returns from a task-linked error archive to the exact selected task after cl
   api.fetchLogErrors.mockResolvedValue({ log_error_log: [{ at: 1797403440, plugin: "task/media", exc_type: "TaskError", message: "task req-42", traceback: "" }] });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <MemoryRouter initialEntries={[{ pathname: "/log-errors", search: "?q=req-42", state: { returnToTask: "/ai/tasks?tab=media&bot=42&request=req-42" } }]}>
+      <MemoryRouter initialEntries={[{ pathname: "/log-errors", search: "?q=req-42", state: { returnToTask: "/tasks/?tab=media&bot=42&request=req-42#detail" } }]}>
         <Routes>
           <Route path="/log-errors" element={<LogErrorsPage />} />
-          <Route path="/ai/tasks" element={<h1>任务已返回</h1>} />
+          <Route path="/tasks" element={<h1>任务已返回</h1>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -465,7 +465,7 @@ it("returns from a task-linked error archive to the exact selected task after cl
   expect(await screen.findByText("task req-42")).toBeTruthy();
   await user.click(screen.getByRole("button", { name: "清除搜索" }));
   const back = screen.getByRole("link", { name: "返回任务" });
-  expect(back.getAttribute("href")).toBe("/ai/tasks?tab=media&bot=42&request=req-42");
+  expect(back.getAttribute("href")).toBe("/tasks/?tab=media&bot=42&request=req-42#detail");
   expect(screen.queryByRole("link", { name: "运行日志" })).toBeNull();
   await user.click(back);
   expect(await screen.findByText("任务已返回")).toBeTruthy();

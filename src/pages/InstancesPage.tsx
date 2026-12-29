@@ -17,6 +17,7 @@ import ChromeStatusFilter, {
 } from "@/components/ChromeStatusFilter";
 import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
+import OneBotAccessGuidance from "@/components/OneBotAccessGuidance";
 import PanelHdCollapseCaret from "@/components/PanelHdCollapseCaret";
 import PendingValue from "@/components/PendingValue";
 import RefreshIconButton from "@/components/RefreshIconButton";
@@ -35,7 +36,8 @@ import SearchInput from "@/components/SearchInput";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { ChevronDown, Database, Cable, Settings2 } from "lucide-react";
+import { PALLAS_BOT_DOC } from "@/utils/pallasExternalLinks";
+import { ChevronDown, Database, Cable, ExternalLink, Settings2 } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
 
@@ -656,7 +658,17 @@ export default function InstancesPage() {
                     {nonebotBotsNeedingInit.length} 个已连接账号尚未入库，初始化时可添加号主
                   </p>
                 ) : null}
-                {!sortedNonebotBots.length ? <p className="muted" role="status">暂无在线连接</p> : (
+                {!sortedNonebotBots.length ? (
+                  <div className="space-y-2">
+                    <p className="muted" role="status">暂无在线连接</p>
+                    <OneBotAccessGuidance />
+                    <Button asChild variant="outline" size="sm">
+                      <a href={PALLAS_BOT_DOC.connectQq} target="_blank" rel="noopener noreferrer">
+                        连接指南 <ExternalLink aria-hidden />
+                      </a>
+                    </Button>
+                  </div>
+                ) : (
                 <div className="table-wrap">
                   <table className="data console-data-table console-card-table">
                     <thead>

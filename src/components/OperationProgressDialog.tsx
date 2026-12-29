@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Activity, AlertCircle, Check, Circle, LoaderCircle } from "lucide-react";
 import brandAvatarUrl from "@/assets/brand-avatar.png?url";
 import TaskProgressTrack, { taskProgressPercent } from "@/components/TaskProgressTrack";
@@ -10,9 +11,9 @@ export type OperationStepState = "pending" | "active" | "done" | "uncertain" | "
 export type OperationStep = { label: string; state: OperationStepState };
 const stateLabels = { pending: "待处理", active: "进行中", done: "已完成", uncertain: "待确认", failed: "未完成" } as const;
 
-export default function OperationProgressDialog({ open, active, title, description, steps, percent, error, showBotOrbit = false, onClose }: {
+export default function OperationProgressDialog({ open, active, title, description, steps, percent, error, details, showBotOrbit = false, onClose }: {
   open: boolean; active: boolean; title: string; description: string; steps: OperationStep[];
-  percent?: number; error?: string; showBotOrbit?: boolean; onClose: () => void;
+  percent?: number; error?: string; details?: ReactNode; showBotOrbit?: boolean; onClose: () => void;
 }) {
   const progress = taskProgressPercent(percent);
   return (
@@ -45,6 +46,7 @@ export default function OperationProgressDialog({ open, active, title, descripti
               </li>;
             })}
           </ol>
+          {details}
           {error && <p role="alert" className="text-sm text-muted-foreground break-words">{error}</p>}
         </div>
         {!active && <div className="flex justify-end border-t px-5 py-3"><Button type="button" size="sm" onClick={onClose}>关闭</Button></div>}

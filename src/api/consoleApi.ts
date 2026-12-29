@@ -4181,13 +4181,7 @@ export async function fetchUpdateHistory(): Promise<UpdateApplyJobSnapshot[]> {
   return Array.isArray(rows) ? rows : [];
 }
 
-export async function fetchUpdateApplyJobActive(): Promise<{
-  job_id: string;
-  kind?: string;
-  phase?: string;
-  message?: string;
-  progress_percent?: number;
-} | null> {
+export async function fetchUpdateApplyJobActive(): Promise<UpdateApplyJobSnapshot | null> {
   return (await consoleOpenapiGet("/update/jobs/active")) as UpdateApplyJobSnapshot | null;
 }
 

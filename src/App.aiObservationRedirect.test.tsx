@@ -32,6 +32,10 @@ vi.mock("@/pages/ai/AiConfigPage", () => ({
   default: () => <div data-testid="config-location">{useLocation().search + useLocation().hash}</div>,
 }));
 
+vi.mock("@/pages/TasksWorkspacePage", () => ({
+  default: () => <h1>任务工作区</h1>,
+}));
+
 const App = lazy(() => import("@/App"));
 afterEach(cleanup);
 
@@ -90,6 +94,14 @@ it("keeps a bookmarked group persona URL intact", async () => {
   const screenLocation = await screen.findByTestId("config-location");
   expect(screenLocation.textContent).toBe("?bot=10001&group=20002&scene=group_chat");
   expect(router.state.historyAction).toBe("POP");
+});
+
+it("replaces the legacy task URL and keeps its original query and hash", async () => {
+  const search = "?tab=media&bot=42&group=0&request=req%20old&q=a%20b&q=c";
+  const router = renderApp(`/ai/tasks${search}#detail`);
+  expect(await screen.findByRole("heading", { name: "任务工作区" })).toBeTruthy();
+  expect(router.state.location).toMatchObject({ pathname: "/tasks", search, hash: "#detail" });
+  expect(router.state.historyAction).toBe("REPLACE");
 });
 
 it.each([

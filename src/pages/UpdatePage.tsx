@@ -25,9 +25,10 @@ import {
   type UpdateChangelogTarget,
   type WebuiAutoUpdateStatusData,
 } from "@/api/fullConsole";
+import { botGitUpdateFailure, BotGitUpdateFailureDetails, type BotGitUpdateFailure } from "@/components/BotGitUpdateFailure";
 import BotGitUpdatePanel, { type BotBranchSnapshot } from "@/components/BotGitUpdatePanel";
 import DockerImageUpdateGuide, { DOCKER_IMAGE_GUIDE_ID } from "@/components/DockerImageUpdateGuide";
-import type { BotGitStatusData, UpdateCheckAllData } from "@/api/pallasTypes";
+import type { BotGitStatusData, UpdateApplyJobResult, UpdateApplyJobSnapshot, UpdateApplyTargetResult, UpdateCheckAllData } from "@/api/pallasTypes";
 import type { HealthResponse } from "@/api/health";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import PluginVersionPanel from "@/components/PluginVersionPanel";
@@ -217,7 +218,7 @@ function autoUpdateFeedback(done: UpdateApplyCompletePayload): { result: UpdateA
   if (done.result?.activation === "not_scheduled") {
     return { result: { tone: "warn", text: "更新已应用，未安排自动重启；请检查结果后手动重启" }, reload: false };
   }
-  const tick = done.result?.tick;
+  const tick = done.result?.tick ?? done.result;
   const state = tick?.result;
   const targets = Object.entries(tick?.targets ?? {});
   const updated = targets.filter(([, target]) => target.result === "applied" || target.result === "partial");
@@ -250,6 +251,50 @@ const activationLabels: Record<string, string> = {
   failed: "重启失败", timeout: "重启超时", mismatch: "版本不符",
 };
 
+type UpdateResultFactsProps = Pick<UpdateApplyJobSnapshot, "kind" | "previous_version" | "target" | "result">;
+
+function UpdateTargetFacts({ result, previous, target, label, showRecoveryRef }: {
+  result?: UpdateApplyTargetResult | null;
+  previous?: string;
+  target?: string;
+  label: string;
+  showRecoveryRef?: boolean;
+}) {
+  const version = result?.tag || target || result?.target_commit;
+  const from = result?.from_tag || previous;
+  const commit = result?.target_commit;
+  const recoveryRef = showRecoveryRef === false ? undefined : result?.recovery_ref;
+  if (!version && !recoveryRef) return null;
+  return (
+    <ConsoleMetaRow>
+      {version ? <ConsoleMetaItem icon={Tag} label={label} showLabel>
+        <code>{from && from !== version ? `${from} → ${version}` : version}</code>
+      </ConsoleMetaItem> : null}
+      {commit && commit !== version ? <ConsoleMetaItem icon={GitBranch} label="目标提交" showLabel><code>{commit}</code></ConsoleMetaItem> : null}
+      {recoveryRef ? <ConsoleMetaItem icon={GitBranch} label="Git 恢复点" showLabel><code>{recoveryRef}</code></ConsoleMetaItem> : null}
+    </ConsoleMetaRow>
+  );
+}
+
+function UpdateResultFacts({ kind, previous_version, target, result, showRecoveryRef }: UpdateResultFactsProps & { showRecoveryRef?: boolean }) {
+  if (kind !== "auto") return (
+    <UpdateTargetFacts result={result} previous={previous_version} target={target} label={kind === "bot" ? "Bot" : "WebUI"} showRecoveryRef={showRecoveryRef} />
+  );
+
+  const targets = result?.tick?.targets ?? result?.targets;
+  const bot = targets?.bot;
+  const botResult = {
+    tag: bot?.tag || result?.tag,
+    from_tag: bot?.from_tag || result?.from_tag,
+    target_commit: bot?.target_commit || result?.target_commit,
+    recovery_ref: bot?.recovery_ref || result?.recovery_ref,
+  };
+  return <>
+    <UpdateTargetFacts result={targets?.webui} label="WebUI" />
+    <UpdateTargetFacts result={botResult} previous={previous_version} target={target} label="Bot" showRecoveryRef={showRecoveryRef} />
+  </>;
+}
+
 function UpdateHistory() {
   const [expanded, setExpanded] = useState(false);
   const history = useQuery({
@@ -266,17 +311,18 @@ function UpdateHistory() {
         {history.data?.map(row => {
           const status = { queued: "排队中", running: "执行中", failed: "失败", done: "已完成" }[row.phase];
           const activation = activationLabels[row.activation || ""];
-          const version = row.target || row.result?.target_commit;
+          const failure = botGitUpdateFailure(row.result);
           return (
             <li className="grid min-w-0 gap-1 py-3" key={row.job_id}>
               <div className="flex flex-wrap justify-between gap-1">
-                <strong>{{ bot: "Bot", webui: "WebUI", auto: "批量更新" }[row.kind]} · {row.phase === "failed" ? status : activation || status}</strong>
+                <strong>{{ bot: "Bot", webui: "WebUI", auto: "批量更新" }[row.kind]} · {failure?.title ?? (row.phase === "failed" ? status : activation || status)}</strong>
                 <span className="muted">{formatCheckedAt(row.created_at)}</span>
               </div>
-              {version ? <div>{row.previous_version ? `${row.previous_version} → ` : ""}{version}</div> : null}
-              {row.error || !activation ? <div>{row.error || row.message}</div> : null}
-              {row.result?.target_commit && row.result.target_commit !== version ? <div>目标提交：<code>{row.result.target_commit}</code></div> : null}
-              {row.result?.recovery_ref ? <div>Git 恢复点：<code>{row.result.recovery_ref}</code></div> : null}
+              <UpdateResultFacts {...row} showRecoveryRef={!failure} />
+              {failure ? <>
+                <div>{failure.guidance}</div>
+                <BotGitUpdateFailureDetails failure={failure} />
+              </> : row.error || !activation ? <div>{row.error || row.message}</div> : null}
             </li>
           );
         })}
@@ -453,6 +499,8 @@ export default function UpdatePage() {
     if (!applyKind) void qc.invalidateQueries({ queryKey: ["update-job-history"] });
   }, [applyKind, qc]);
   const [applyHint, setApplyHint] = useState("");
+  const [resumedResult, setResumedResult] = useState<UpdateResultFactsProps | null>(null);
+  const [gitFailure, setGitFailure] = useState<BotGitUpdateFailure>();
   const [botProgress, setBotProgress] = useState<BotUpdateProgress | null>(null);
   const busy = applyKind != null;
   const [restartNotice, setRestartNotice] = useState("");
@@ -672,33 +720,30 @@ export default function UpdatePage() {
       return "auto";
     };
     const resume = async () => {
-      let jobId = "";
-      let kind: ApplyKind = "auto";
-      try {
-        const active = await fetchUpdateApplyJobActive();
-        if (cancelled) return;
-        if (active?.job_id && (active.phase === "queued" || active.phase === "running")) {
-          jobId = active.job_id;
-          kind = mapKind(active.kind);
-          setApplyKind(kind);
-          setApplyPercent(Math.max(1, Number(active.progress_percent) || 1));
-          setApplyHint(active.message || "正在恢复更新进度…");
-        }
-      } catch {
-        /* ignore */
-      }
-      if (!jobId) {
-        const saved = getActiveJob("update-apply");
-        if (!saved?.jobId) return;
-        jobId = saved.jobId;
-        kind = mapKind(saved.meta?.kind);
-        setApplyKind(kind);
-        setApplyPercent(1);
-        setApplyHint("正在恢复更新进度…");
-      }
-      const savedJob = getActiveJob("update-apply");
-      const restart = savedJob?.jobId === jobId && savedJob.meta?.restart !== undefined ? savedJob.meta.restart === "true" : undefined;
-      if (kind === "bot") setBotProgress({ stage: "installing", restart, message: "正在恢复更新进度…" });
+      const snapshot = await fetchUpdateApplyJobActive().catch(() => null);
+      if (cancelled) return;
+      const active = snapshot?.job_id && (snapshot.phase === "queued" || snapshot.phase === "running") ? snapshot : null;
+      const saved = getActiveJob("update-apply");
+      const jobId = active?.job_id || saved?.jobId;
+      if (!jobId) return;
+
+      const savedMeta = saved?.jobId === jobId ? saved.meta : undefined;
+      const kind = mapKind(active?.kind ?? savedMeta?.kind);
+      const savedRestart = savedMeta?.restart;
+      const restart = active?.restart ?? (savedRestart === undefined ? undefined : savedRestart === "true");
+      const hint = active?.message || "正在恢复更新进度…";
+      setApplyKind(kind);
+      setApplyPercent(Math.max(1, Number(active?.progress_percent) || 1));
+      setApplyHint(hint);
+      if (kind === "bot") setBotProgress({ stage: "installing", restart, message: hint });
+      const recordResult = (result: UpdateApplyJobResult, snapshot?: UpdateApplyCompletePayload) => {
+        setResumedResult({
+          kind: kind === "web" ? "webui" : kind,
+          previous_version: snapshot?.previous_version || active?.previous_version,
+          target: snapshot?.target || active?.target,
+          result,
+        });
+      };
       watcher = new AbortController();
       jobWatchersRef.current.add(watcher);
       try {
@@ -721,6 +766,7 @@ export default function UpdatePage() {
           qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
         ]);
         if (cancelled || watcher.signal.aborted) return;
+        if (done.result) recordResult(done.result, done);
         const resultMsg = done.result?.message || done.message || "更新完成";
         if (kind === "web") {
           if (done.result?.tag) queueChangelogAfterUpdate("web", done.result.tag);
@@ -737,7 +783,7 @@ export default function UpdatePage() {
             return;
           }
         } else {
-          showBotResult(done);
+          showBotResult(done, restart);
         }
         setApplyKind(null);
         setApplyPercent(0);
@@ -746,15 +792,17 @@ export default function UpdatePage() {
         if (cancelled || e instanceof InstallJobStreamCancelledError) return;
         if (e instanceof InstallJobStreamInterruptedError) {
           setApplyHint("暂时无法读取进度；更新可能仍在后台进行；重新进入本页可恢复查看");
-        setApplyPercent(0);
+          setApplyPercent(0);
           if (kind === "bot") reportBotProgressError(e);
           return;
         }
+        if (e instanceof InstallJobFailedError && e.result) recordResult(e.result as UpdateApplyJobResult);
+        const failure = captureGitUpdateFailure(e);
+        if (kind === "bot") reportBotProgressError(e, failure);
         const detail = e instanceof Error ? e.message : (e == null ? "" : axiosErrorDetail(e)) || "更新失败，请重试";
         if (kind === "web") setWebActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
-        else if (kind === "auto") setAutoActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
-        else {
-          reportBotProgressError(e);
+        else if (kind === "auto" && !failure) setAutoActionResult({ tone: "err", text: detail, occurredAt: Date.now() });
+        else if (kind === "bot" && !failure) {
           setErr(detail);
           setBotLogAt({ at: Date.now(), message: detail });
           pushConsoleToast(detail, "err");
@@ -863,19 +911,23 @@ export default function UpdatePage() {
   }
 
   function queueAutoChangelog(done: UpdateApplyCompletePayload) {
-    const targets = done.result?.tick?.targets;
+    const targets = done.result?.tick?.targets ?? done.result?.targets;
     if (done.result?.activation === "online" && targets?.bot?.tag) queueChangelogAfterUpdate("bot", targets.bot.tag);
     else if (targets?.webui?.tag) queueChangelogAfterUpdate("web", targets.webui.tag);
   }
 
-  function showBotResult(done: UpdateApplyCompletePayload) {
+  function showBotResult(done: UpdateApplyCompletePayload, restart?: boolean) {
     setBotProgress((prev) => prev && completedBotUpdate(prev, done));
     const result = done.result;
     if (result?.activation === "not_scheduled") {
       setErr("文件已更新，但未能安排重启；请检查进程日志后手动重启");
       return;
     }
-    if (result?.activation === "online") {
+    if (restart && !result?.restart_scheduled) {
+      setErr("文件已更新，未确认重启安排；请检查进程状态后手动重启");
+      return;
+    }
+    if (result?.activation === "online" && result.restart_scheduled) {
       setRestartNotice("");
       pushConsoleToast(result.message || done.message || "已确认新版上线");
     } else {
@@ -883,9 +935,16 @@ export default function UpdatePage() {
     }
   }
 
-  function reportBotProgressError(e: unknown) {
+  function captureGitUpdateFailure(e: unknown) {
+    const failure = e instanceof InstallJobFailedError ? botGitUpdateFailure(e.result as UpdateApplyJobResult | null) : undefined;
+    if (failure) setGitFailure(failure);
+    return failure;
+  }
+
+  function reportBotProgressError(e: unknown, failure?: BotGitUpdateFailure) {
     setBotProgress((prev) => {
       if (!prev) return prev;
+      if (failure) return { ...prev, gitFailure: failure, stage: "installing", restart: false, outcome: "failed" };
       const result = e instanceof InstallJobFailedError ? e.result : null;
       const interrupted = e instanceof InstallJobStreamInterruptedError;
       const activation = result?.activation;
@@ -954,6 +1013,8 @@ export default function UpdatePage() {
     })) || !mountedRef.current) return;
     const watcher = new AbortController();
     jobWatchersRef.current.add(watcher);
+    setResumedResult(null);
+    setGitFailure(undefined);
     setApplyKind("auto");
     setApplyPercent(1);
     setApplyHint("排队中…");
@@ -993,7 +1054,9 @@ export default function UpdatePage() {
         return;
       }
       const detail = e instanceof Error ? e.message : e == null ? "" : axiosErrorDetail(e);
-      setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试", occurredAt: Date.now() });
+      if (!captureGitUpdateFailure(e)) {
+        setAutoActionResult({ tone: "err", text: detail || "自动更新失败，请重试", occurredAt: Date.now() });
+      }
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -1047,6 +1110,8 @@ export default function UpdatePage() {
     if (!mountedRef.current) return;
     const watcher = new AbortController();
     jobWatchersRef.current.add(watcher);
+    setResumedResult(null);
+    setGitFailure(undefined);
     setApplyKind("web");
     setApplyPercent(1);
     setApplyHint("排队中…");
@@ -1093,6 +1158,8 @@ export default function UpdatePage() {
   }) {
     const watcher = new AbortController();
     jobWatchersRef.current.add(watcher);
+    setResumedResult(null);
+    setGitFailure(undefined);
     setApplyKind("bot");
     setBotProgress({ stage: "submitting", restart: opts.restart, message: "正在提交更新任务…" });
     setApplyPercent(0);
@@ -1112,12 +1179,7 @@ export default function UpdatePage() {
       }, { kind: "bot", restart: String(opts.restart) }, watcher.signal);
       if (watcher.signal.aborted || !mountedRef.current) return;
       setApplyPercent(100);
-      if (opts.restart && !done.result?.restart_scheduled) {
-        setBotProgress((prev) => prev && completedBotUpdate(prev, done));
-        setErr("文件已更新，未确认重启安排；请检查进程状态后手动重启");
-      } else {
-        showBotResult(done);
-      }
+      showBotResult(done, opts.restart);
       await Promise.all([
         qc.invalidateQueries({ queryKey: queryKeys.updateCheckAll }),
         qc.invalidateQueries({ queryKey: ["bot-git-status"] }),
@@ -1130,7 +1192,8 @@ export default function UpdatePage() {
       setApplyHint("");
     } catch (e) {
       if (e instanceof InstallJobStreamCancelledError || !mountedRef.current) return;
-      reportBotProgressError(e);
+      const failure = captureGitUpdateFailure(e);
+      reportBotProgressError(e, failure);
       if (e instanceof InstallJobStreamInterruptedError) {
         setApplyHint("更新仍可能在后台进行，返回本页可续看进度");
         setApplyPercent(0);
@@ -1142,8 +1205,10 @@ export default function UpdatePage() {
           : e instanceof Error
             ? e.message
             : axiosErrorDetail(e);
-      setErr(detail);
-      setBotLogAt({ at: Date.now(), message: detail });
+      if (!failure) {
+        setErr(detail);
+        setBotLogAt({ at: Date.now(), message: detail });
+      }
       setApplyKind(null);
       setApplyPercent(0);
       setApplyHint("");
@@ -1184,6 +1249,11 @@ export default function UpdatePage() {
       {err ? <div className="alert alert--err">
         <p role="alert">{err}</p>
         {botLogAt && botLogAt.message === err ? <DiagnosticLogLink topic="bot" at={botLogAt.at} /> : null}
+      </div> : null}
+      {gitFailure ? <div className="alert alert--err grid min-w-0 gap-1" role="alert">
+        <strong>{gitFailure.title}</strong>
+        <p>{gitFailure.guidance}</p>
+        <BotGitUpdateFailureDetails failure={gitFailure} />
       </div> : null}
       {restartNotice ? <div className="alert alert--warn" role="status">{restartNotice}</div> : null}
 
@@ -1889,6 +1959,9 @@ export default function UpdatePage() {
         </Card>
         ) : null}
 
+      {resumedResult ? <div className="grid min-w-0 gap-1 px-1 empty:hidden" role="group" aria-label="恢复的更新结果">
+        <UpdateResultFacts {...resumedResult} showRecoveryRef={!gitFailure} />
+      </div> : null}
       <UpdateHistory />
       </div>
 
