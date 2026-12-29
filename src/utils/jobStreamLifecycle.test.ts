@@ -155,3 +155,29 @@ it("reports a true update failure recovered from a snapshot, not a connectivity 
   await failure;
   expect(getActiveJob("update-apply")).toBeNull();
 });
+
+it("confirms only the new boot when a plugin batch has no Bot version target", async () => {
+  const stream = new StubEventSource();
+  vi.mocked(fetchHealth).mockResolvedValueOnce({ ok: true, nonebot2: "", console: {}, boot_id: "new", pallas_bot: "v4" });
+  const result = waitForUpdateApplyJob("plugins-restart", () => stream as unknown as EventSource);
+  stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
+    previous_boot_id: "old", restart_scheduled: true, tick: { targets: { plugins: { result: "applied" } } },
+  } }));
+  await expect(result).resolves.toMatchObject({ result: { activation: "online", message: "Bot 已确认重新上线" } });
+});
+
+it("checks the nested Bot commit when a recovered batch has no top-level target", async () => {
+  const stream = new StubEventSource();
+  vi.mocked(fetchHealth).mockResolvedValueOnce({
+    ok: true, nonebot2: "", console: {}, boot_id: "new", pallas_bot: "v5", pallas_commit: "different",
+  });
+  const result = waitForUpdateApplyJob("batch-restart", () => stream as unknown as EventSource);
+  stream.emit(JSON.stringify({ type: "complete", phase: "done", result: {
+    previous_boot_id: "old", restart_scheduled: true,
+    tick: { targets: { bot: { tag: "v5", target_commit: "expected", recovery_ref: "refs/pallas/updates/batch" } } },
+  } }));
+  await expect(result).rejects.toMatchObject({
+    message: expect.stringMatching(/版本不符/),
+    result: { activation: "mismatch", tick: { targets: { bot: { recovery_ref: "refs/pallas/updates/batch" } } } },
+  });
+});

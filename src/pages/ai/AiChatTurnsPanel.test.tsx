@@ -293,3 +293,63 @@ it("keeps the reason search mounted in detail and returns to the filtered list o
   expect(screen.queryByRole("region", { name: "回合详情" })).toBeNull();
   expect(document.activeElement).toBe(search);
 });
+
+it("filters by the five localized ambient reasons and keeps the reason-code search editable", async () => {
+  Element.prototype.scrollIntoView ??= () => {};
+  const reasons = [
+    ["ambient_model_pass", "模型选择不接话"],
+    ["ambient_select_error", "主动接话选题失败"],
+    ["ambient_invalid_target", "选题目标无效"],
+    ["ambient_expired", "主动接话已过期"],
+    ["ambient_coalesced", "其他话题优先"],
+  ];
+  const ts = "2026-12-27T15:48:04Z";
+  api.getTurns.mockResolvedValue({ total: reasons.length, items: reasons.map(([reason], i) => ({
+    turn_id: String(i).repeat(32), state: "skip", event_count: 1, updated_at: ts,
+    last_event: { ts, layer: "perception", stage: "speak", decision: "skip", reason, metrics: {} },
+  })) });
+  const user = userEvent.setup();
+  renderTasks();
+  const list = await screen.findByRole("list", { name: "最近回合列表" });
+  for (const [, reason] of reasons) expect(within(list).getByText(reason)).toBeTruthy();
+
+  const shortcut = screen.getByRole("combobox", { name: "主动观察原因" });
+  const input = screen.getByRole<HTMLInputElement>("searchbox", { name: "原因代码" });
+  await user.click(shortcut);
+  const options = await screen.findByRole("listbox");
+  for (const [, reason] of reasons) expect(within(options).getByRole("option", { name: reason })).toBeTruthy();
+  await user.click(within(options).getByRole("option", { name: "选题目标无效" }));
+  expect(input.value).toBe("ambient_invalid_target");
+  await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "ambient_invalid_target", offset: 0 })));
+  await user.clear(input);
+  await user.paste("queue_merged");
+  await waitFor(() => expect(api.getTurns).toHaveBeenLastCalledWith(expect.objectContaining({ reason: "queue_merged" })));
+});
+
+it("shows only reported ambient selection facts on the collapsed speak stage", async () => {
+  const turn_id = "abcd".repeat(8);
+  const ts = "2026-12-27T15:48:04Z";
+  const base = { ts, layer: "perception", stage: "speak", decision: "skip", reason: "ambient_model_pass" };
+  const events = [
+    { ...base, signals: ["ambient_batch_3"], metrics: { latency_ms: 0 } },
+    { ...base, reason: "ambient_expired", metrics: {} },
+    { ...base, reason: "back_and_forth", signals: ["ambient_batch_invalid"], metrics: { latency_ms: 42 } },
+    { ...base, stage: "provider", metrics: { latency_ms: 620 } },
+  ];
+  api.getTurns.mockResolvedValue({ total: 1, items: [{ turn_id, state: "skip", event_count: events.length,
+    updated_at: ts, last_event: events[0] }] });
+  api.getTurn.mockResolvedValue({ turn_id, state: "skip", events });
+  const user = userEvent.setup();
+  renderTasks();
+  await user.click(await screen.findByRole("button", { name: "查看回合详情：abcdabcd" }));
+  const timeline = await screen.findByRole("region", { name: "回合时间线" });
+  const selected = within(timeline).getAllByRole("listitem")[0];
+  expect(within(selected).getByText("模型选择不接话")).toBeTruthy();
+  expect(selected.textContent).toContain("候选数 3");
+  expect(selected.textContent).toContain("选题耗时 0 ms");
+  expect(within(timeline).getAllByText("候选数")).toHaveLength(1);
+  expect(within(timeline).getAllByText("选题耗时")).toHaveLength(1);
+  expect(within(timeline).queryByText("ambient_batch_3")).toBeNull();
+  await user.click(within(timeline).getByRole("button", { name: "展开诊断详情" }));
+  expect(within(selected).getByText("ambient_batch_3")).toBeTruthy();
+});

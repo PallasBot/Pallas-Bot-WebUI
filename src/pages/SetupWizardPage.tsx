@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Label } from "@/components/ui/label";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import OneBotAccessGuidance from "@/components/OneBotAccessGuidance";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import PasswordInput from "@/components/ui/password-input";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -180,6 +181,7 @@ export default function SetupWizardPage() {
               <section className="setup-wizard-page__optional-section">
                 <CardTitle withIcon density="compact"><PanelTitleIcon icon={Plug} />接入 OneBot</CardTitle>
                 <p className="text-sm text-muted-foreground">请自行准备并配置 OneBot V11 协议端，通过反向 WebSocket 连接到 /onebot/v11/ws，并遵守上游许可及适用规则</p>
+                <OneBotAccessGuidance />
                 <div className="setup-wizard-page__actions">
                   {canEnter ? (
                     <Button asChild variant="outline"><Link to="/instances">查看实例与连接 <ArrowRight aria-hidden /></Link></Button>

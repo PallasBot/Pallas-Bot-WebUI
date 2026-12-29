@@ -2,7 +2,7 @@
   "schema_version": 1,
   "requires": {
     "bot": {
-      "min_commit": "6f6960c249d47a102aea916cca92677a5cbb279b"
+      "min_commit": "ef1b4ae46b242ba5403b7f4086a56d1174b56634"
     }
   }
 }

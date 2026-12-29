@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import type { components } from "@/api/generated/pallasConsoleOpenapi";
 import AiSearchSettings from "./AiSearchSettings";
 
 const api = vi.hoisted(() => ({ fetchCommonConfig: vi.fn(), putCommonConfig: vi.fn(), post: vi.fn(), get: vi.fn() }));
@@ -163,12 +164,52 @@ it("discovers a new provider, probes saved settings only and saves anonymous fal
   }));
 });
 
+it("saves and probes SearchApi using its metadata and refreshes its health", async () => {
+  const user = userEvent.setup();
+  const provider: components["schemas"]["SearchProbeRequest"]["provider"] = "searchapi";
+  api.fetchCommonConfig.mockResolvedValue({ fields: [
+    ...fields.map((field) => {
+      if (field.name === "web_search_provider") return {
+        ...field, choices: [...field.choices!, provider], choice_labels: { ...field.choice_labels, searchapi: "SearchApi" },
+      };
+      if (field.name === "web_search_strategy") return { ...field, choices: [...field.choices!, "round_robin"] };
+      return field;
+    }),
+    { name: "searchapi_api_key", label: "SearchApi 搜索密钥", kind: "string", secret: true, current: "", ui_group: "search-searchapi" },
+  ] });
+  api.get.mockResolvedValueOnce({ data: { ok: true, data: {} } })
+    .mockResolvedValue({ data: { ok: true, data: { searchapi: {
+      requests: 0, successes: 0, last_status: "ok", last_ms: 46, cooldown_seconds: 0, consecutive_failures: 0,
+    } } } });
+  api.post.mockResolvedValue({ data: { ok: true, data: { status: "ok", count: 2, elapsed_ms: 46 } } });
+  renderSettings();
+
+  await user.click(await screen.findByRole("button", { name: "配置 SearchApi" }));
+  const secret = screen.getByLabelText("SearchApi 搜索密钥");
+  expect(secret.getAttribute("type")).toBe("password");
+  await user.type(secret, "searchapi-key");
+  const probe = screen.getByRole<HTMLButtonElement>("button", { name: "测试 SearchApi" });
+  expect(probe.disabled).toBe(true);
+  await user.click(screen.getByRole("combobox", { name: "主用搜索服务" }));
+  await user.click(screen.getByRole("option", { name: "SearchApi" }));
+  await user.click(screen.getByRole("button", { name: "保存" }));
+  await waitFor(() => expect(api.putCommonConfig).toHaveBeenCalledWith("llm", {
+    web_search_provider: provider, searchapi_api_key: "searchapi-key",
+  }));
+
+  await waitFor(() => expect(probe.disabled).toBe(false));
+  await user.click(probe);
+  expect(await screen.findByText(/连接成功，返回 2 条结果/)).toBeTruthy();
+  expect(api.post).toHaveBeenCalledWith("/llm/tools/search/probe", { provider }, { timeout: 12000 });
+  expect(await screen.findByText(/最近成功.*46 ms/)).toBeTruthy();
+});
+
 it("selects primary provider on older Bots and saves only changed search fields", async () => {
   const user = userEvent.setup();
   renderSettings();
 
   const primary = await screen.findByRole("combobox", { name: "主用搜索服务" });
-  expect(screen.queryByRole("button", { name: /TinyFish|测试/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /SearchApi|TinyFish|测试/ })).toBeNull();
   expect(api.get).not.toHaveBeenCalled();
   await user.click(primary);
   await user.click(screen.getByRole("option", { name: "DeepSeek 搜索" }));

@@ -1,3 +1,4 @@
+import { BotGitUpdateFailureDetails, type BotGitUpdateFailure } from "@/components/BotGitUpdateFailure";
 import OperationProgressDialog, { type OperationStep, type OperationStepState } from "@/components/OperationProgressDialog";
 import type { UpdateApplyCompletePayload } from "@/utils/updateApplyJobStream";
 
@@ -8,6 +9,7 @@ export type BotUpdateProgress = {
   message: string;
   percent?: number;
   tag?: string;
+  gitFailure?: BotGitUpdateFailure;
 };
 
 export function updateProgressEvent(previous: BotUpdateProgress, event: { phase: string; message: string; percent: number }): BotUpdateProgress {
@@ -28,7 +30,7 @@ export function completedBotUpdate(previous: BotUpdateProgress, done: UpdateAppl
 
 export default function BotUpdateProgressDialog({ progress, onClose }: { progress: BotUpdateProgress | null; onClose: () => void }) {
   if (!progress) return null;
-  const { stage, outcome, restart, message, percent } = progress;
+  const { stage, outcome, restart, message, percent, gitFailure } = progress;
   const labels = ["提交更新任务", "应用更新", ...(restart ? ["等待 Bot 重新连接", "核对运行版本"] : [])];
   const index = ["submitting", "installing", "restarting", "verifying"].indexOf(stage);
   const steps: OperationStep[] = labels.map((label, i) => {
@@ -37,7 +39,9 @@ export default function BotUpdateProgressDialog({ progress, onClose }: { progres
     return { label, state };
   });
   return <OperationProgressDialog open active={!outcome} steps={steps} percent={percent} showBotOrbit={stage === "restarting" || stage === "verifying"}
-    title={outcome === "done" ? restart ? "Bot 更新完成" : "Bot 文件已更新"
-      : outcome === "failed" ? "Bot 更新未完成" : outcome === "uncertain" ? "Bot 更新状态待确认" : restart ? "正在更新并重启 Bot" : "正在更新 Bot"}
-    description={message} onClose={onClose} />;
+    title={gitFailure?.title ?? (outcome === "done" ? restart ? "Bot 更新完成" : "Bot 文件已更新"
+      : outcome === "failed" ? "Bot 更新未完成" : outcome === "uncertain" ? "Bot 更新状态待确认" : restart ? "正在更新并重启 Bot" : "正在更新 Bot")}
+    description={gitFailure?.guidance ?? message}
+    details={gitFailure ? <BotGitUpdateFailureDetails failure={gitFailure} /> : undefined}
+    onClose={onClose} />;
 }

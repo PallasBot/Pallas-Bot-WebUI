@@ -57,6 +57,7 @@ it("groups releases without swallowing the intro, history link or code samples",
 
 const api = vi.hoisted(() => ({
   active: vi.fn(),
+  history: vi.fn(),
   check: vi.fn(),
   web: vi.fn(),
   bot: vi.fn(),
@@ -68,6 +69,7 @@ const api = vi.hoisted(() => ({
 vi.mock("@/api/fullConsole", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/api/fullConsole")>()),
   fetchUpdateApplyJobActive: api.active,
+  fetchUpdateHistory: api.history,
   openUpdateApplyJobEventSource: api.open,
   fetchUpdateCheckAll: api.check,
   fetchUpdateCheck: api.web,
@@ -107,11 +109,173 @@ beforeEach(() => {
   vi.clearAllMocks();
   sessionStorage.clear();
   api.active.mockResolvedValue(null);
+  api.history.mockResolvedValue([]);
   api.branchSnapshot = null;
   api.check.mockResolvedValue({ webui: {}, bot: {}, plugins: [] });
 });
 
 afterEach(cleanup);
+
+function renderUpdatePage() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={["/update"]}><UpdatePage /></MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+it.each([
+  { restart: true, saved: null, expected: true },
+  { restart: false, saved: "job", expected: false },
+  { restart: undefined, saved: "job", expected: true },
+  { restart: undefined, saved: "older-job", expected: undefined },
+])("uses active restart=$restart with session $saved", async ({ restart, saved, expected }) => {
+  const stream = new StubEventSource();
+  api.open.mockReturnValue(stream);
+  api.active.mockResolvedValue({ job_id: "job", kind: "bot", phase: "running", restart });
+  if (saved) setActiveJob("update-apply", saved, { kind: "bot", restart: "true" });
+  renderUpdatePage();
+
+  await screen.findByRole("dialog", { name: expected ? "正在更新并重启 Bot" : "正在更新 Bot" });
+  expect(getActiveJob("update-apply")?.meta?.restart).toBe(expected === undefined ? undefined : String(expected));
+  stream.emit({ type: "complete", phase: "done", result: { restart_scheduled: false } });
+  await screen.findByRole("dialog", { name: expected ? "Bot 更新状态待确认" : "Bot 文件已更新" });
+  expect(api.toast).not.toHaveBeenCalled();
+});
+
+it("retains result facts when resuming a partially applied batch update", async () => {
+  const stream = new StubEventSource();
+  api.open.mockReturnValue(stream);
+  api.active.mockResolvedValue({ job_id: "batch", kind: "auto", phase: "running", restart: false });
+  renderUpdatePage();
+  await waitFor(() => expect(api.open).toHaveBeenCalledWith("batch"));
+  stream.emit({
+    type: "complete", phase: "failed", error: "部分更新失败",
+    result: { tick: { result: "partial", targets: {
+      bot: { result: "applied", from_tag: "v4.8.1", tag: "v4.8.2", recovery_ref: "refs/pallas/updates/resumed" },
+      plugins: { result: "failed", error: "同步失败" },
+    } } },
+  });
+  expect(await screen.findByText("v4.8.1 → v4.8.2")).toBeTruthy();
+  expect(screen.getByText("refs/pallas/updates/resumed")).toBeTruthy();
+  expect(api.toast).not.toHaveBeenCalled();
+});
+
+it("shows per-target version transitions and the Bot recovery ref once in batch history", async () => {
+  const ref = "refs/pallas/updates/0123456789abcdef0123456789abcdef";
+  api.history.mockResolvedValue([
+    {
+      job_id: "batch", kind: "auto", phase: "done", previous_version: "runtime-version",
+      target: "v4.8.2", activation: "online", result: {
+        tag: "v4.8.2", recovery_ref: ref, tick: { targets: {
+          bot: { result: "applied", tag: "v4.8.2", from_tag: "v4.8.1", recovery_ref: ref },
+          webui: { result: "applied", tag: "v1.4.0", from_tag: "v1.3.0" },
+        } },
+      },
+    },
+    {
+      job_id: "single", kind: "bot", phase: "done", previous_version: "old-runtime",
+      target: "v4.7.1", result: { from_tag: "v4.7.0", recovery_ref: "refs/pallas/updates/single" },
+    },
+    {
+      job_id: "web-only", kind: "auto", phase: "done", previous_version: "bot-runtime",
+      result: { tick: { targets: { webui: { tag: "v1.3.0", from_tag: "v1.2.0" } } } },
+    },
+  ]);
+  renderUpdatePage();
+  const details = screen.getByText("更新历史").closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+
+  const history = within(screen.getByRole("list", { name: "最近更新记录" }));
+  expect(await history.findByText("v4.8.1 → v4.8.2")).toBeTruthy();
+  expect(history.getByText("v1.3.0 → v1.4.0")).toBeTruthy();
+  expect(history.getByText("v1.2.0 → v1.3.0")).toBeTruthy();
+  expect(history.getByText("v4.7.0 → v4.7.1")).toBeTruthy();
+  expect(history.getAllByText(ref)).toHaveLength(1);
+  expect(history.getByText("refs/pallas/updates/single")).toBeTruthy();
+  expect(history.queryByText(/runtime/)).toBeNull();
+});
+
+const conflict = {
+  error_code: "git_stash_conflict",
+  recovery_ref: "refs/pallas/updates/0123456789abcdef0123456789abcdef",
+  stash_sha: "a".repeat(40),
+  conflict_files: [`src/${"longFileName".repeat(12)}.py`],
+  restart_scheduled: false,
+  activation: "not_scheduled",
+};
+
+it("shows a single Bot conflict in the progress dialog and blocks the restart steps", async () => {
+  const stream = new StubEventSource();
+  api.open.mockReturnValue(stream);
+  api.active.mockResolvedValue({ job_id: "bot-conflict", kind: "bot", phase: "running", restart: true });
+  renderUpdatePage();
+  await screen.findByRole("dialog", { name: "正在更新并重启 Bot" });
+
+  stream.emit({ type: "complete", phase: "failed", error: "后端冲突文本", result: conflict });
+  const dialog = within(await screen.findByRole("dialog", { name: "恢复暂存时发现冲突" }));
+  expect(dialog.getByText("先处理冲突，再重启 Bot")).toBeTruthy();
+  expect(dialog.getByText(conflict.recovery_ref)).toBeTruthy();
+  expect(dialog.getByText(conflict.stash_sha)).toBeTruthy();
+  expect(dialog.getByText(conflict.conflict_files[0])).toBeTruthy();
+  expect(dialog.queryByText("等待 Bot 重新连接")).toBeNull();
+  expect(api.toast).not.toHaveBeenCalled();
+});
+
+it.each(["tick", "targets"])("shows a batch Bot conflict from %s in recovery and history", async (level) => {
+  const stream = new StubEventSource();
+  api.open.mockReturnValue(stream);
+  api.active.mockResolvedValue({ job_id: "batch-conflict", kind: "auto", phase: "running", restart: false });
+  const targets = { bot: { ...conflict, result: "failed" }, webui: { result: "applied", from_tag: "v1.3.0", tag: "v1.4.0" } };
+  const result = { activation: "not_scheduled", restart_scheduled: false, recovery_ref: conflict.recovery_ref,
+    ...(level === "tick" ? { tick: { result: "partial", targets } } : { targets }) };
+  api.history.mockResolvedValue([{ job_id: "batch-conflict", kind: "auto", phase: "failed", error: "部分更新失败", result }]);
+  renderUpdatePage();
+  await waitFor(() => expect(api.open).toHaveBeenCalledWith("batch-conflict"));
+  stream.emit({ type: "complete", phase: "failed", error: "部分更新失败", result });
+
+  const alert = within(await screen.findByRole("alert"));
+  expect(alert.getByText("恢复暂存时发现冲突")).toBeTruthy();
+  expect(alert.getByText("先处理冲突，再重启 Bot")).toBeTruthy();
+  expect(alert.getByText(conflict.conflict_files[0])).toBeTruthy();
+  const details = screen.getByText("更新历史").closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  const history = within(screen.getByRole("list", { name: "最近更新记录" }));
+  expect(await history.findByText(/恢复暂存时发现冲突/)).toBeTruthy();
+  expect(history.getByText("v1.3.0 → v1.4.0")).toBeTruthy();
+  expect(history.getAllByText(conflict.recovery_ref)).toHaveLength(1);
+});
+
+it.each([
+  ["git_stash_push_failed", "暂存本地改动失败"],
+  ["git_stash_restore_failed", "恢复暂存失败"],
+  [undefined, "旧 Bot 更新失败文本"],
+])("labels history with error code %s or the legacy error text", async (errorCode, expected) => {
+  api.history.mockResolvedValue([{
+    job_id: "previous-error", kind: "bot", phase: "failed", error: "旧 Bot 更新失败文本",
+    result: errorCode ? { error_code: errorCode } : null,
+  }]);
+  renderUpdatePage();
+  const details = screen.getByText("更新历史").closest("details")!;
+  details.open = true;
+  fireEvent(details, new Event("toggle"));
+  const history = within(screen.getByRole("list", { name: "最近更新记录" }));
+  expect(await history.findByText(new RegExp(expected))).toBeTruthy();
+});
+
+it("retains the old plain-text Bot failure in the progress dialog", async () => {
+  const stream = new StubEventSource();
+  api.open.mockReturnValue(stream);
+  api.active.mockResolvedValue({ job_id: "legacy-error", kind: "bot", phase: "running" });
+  renderUpdatePage();
+  await screen.findByRole("dialog", { name: "正在更新 Bot" });
+  stream.emit({ type: "complete", phase: "failed", error: "旧 Bot 更新失败文本" });
+  const dialog = within(await screen.findByRole("dialog", { name: "Bot 更新未完成" }));
+  expect(dialog.getByText("旧 Bot 更新失败文本")).toBeTruthy();
+});
 
 it("closes the resumed update watcher on unmount without clearing the job or handling late completion", async () => {
   const stream = new StubEventSource();

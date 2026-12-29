@@ -210,7 +210,7 @@ const fixtures = {
     total: 2, count: 2, offset: 0, truncated: false, counts: { sent: 20, partial: 2, skip: 12, silent: 2, failed: 1, incomplete: 3 },
     items: [
       { turn_id: "a".repeat(32), state: "sent", bot_id: 10001, group_id: 20002, user_id: 30003, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
-        event_count: 4, last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
+        event_count: 5, last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
         trigger_preview: { text: "聊天请求示例", reply_text: "实际聊天回复", expires_at: now + 3600 } },
       { turn_id: "b".repeat(32), state: "skip", started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
         event_count: 1, last_event: { layer: "perception", stage: "speak", decision: "skip", reason: "back_and_forth", ts: new Date(now * 1000).toISOString(), metrics: {} },
@@ -219,10 +219,11 @@ const fixtures = {
   },
   ["/llm/chat-turns/" + "a".repeat(32)]: {
     turn_id: "a".repeat(32), state: "sent", bot_id: 10001, group_id: 20002, user_id: 30003,
-    event_count: 4, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
+    event_count: 5, started_at: new Date(now * 1000).toISOString(), updated_at: new Date(now * 1000).toISOString(),
     last_event: { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
     events: [
       { layer: "perception", stage: "ingress", decision: "accepted", reason: "handler_entered", ts: new Date(now * 1000).toISOString(), metrics: {} },
+      { layer: "perception", stage: "speak", decision: "proceed", reason: "ambient", signals: ["ambient_batch_3"], ts: new Date(now * 1000).toISOString(), metrics: { latency_ms: 125 } },
       { layer: "cognition", stage: "cognition", decision: "proceed", reason: "light_help", speak_trigger: "to_me", signals: ["relationship"], ts: new Date(now * 1000).toISOString(), metrics: {} },
       { layer: "decision", stage: "decision", decision: "proceed", reason: "reply", speak_trigger: "to_me", factors: ["rule", "plain"], ts: new Date(now * 1000).toISOString(), metrics: { latency_ms: 0 } },
       { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
@@ -553,6 +554,8 @@ try {
         await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
         await page.getByRole("heading", { name: "首次设置" }).waitFor();
         const setup = page.locator(".setup-wizard-page");
+        await setup.getByText("ONEBOT_ACCESS_TOKEN", { exact: true }).waitFor();
+        await setup.getByRole("link", { name: "连接指南" }).waitFor();
         const overflow = await setup.evaluate(node => [...node.querySelectorAll(".ui-surface-card, .setup-wizard-page__field, .setup-wizard-page__card-head")].filter(element => element.scrollWidth > element.clientWidth + 1).map(element => ({ class: element.className, scroll: element.scrollWidth, width: element.clientWidth })));
         assert.equal(overflow.length, 0, `setup cards fit viewport: ${JSON.stringify(overflow)}`);
         assert.ok(await setup.evaluate(node => [...node.querySelectorAll(".ui-surface-card")].every(element => {
@@ -582,6 +585,20 @@ try {
         await continueButton.click();
         await page.waitForURL(url => /^\/pallas\/?$/.test(url.pathname));
         console.log(`setup ${theme} ${width}×${height}: required gate, validation, successful recheck, continuation`);
+      }
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        const instancesRoute = "**/pallas/api/instances*";
+        await page.route(instancesRoute, route => route.fulfill({ json: {
+          ok: true, data: { ...instances, nonebot_bots: [], db_bot_configs: [] },
+        } }));
+        await page.goto(origin + "/pallas/instances", { waitUntil: "domcontentloaded" });
+        await page.getByText("暂无在线连接", { exact: true }).waitFor();
+        const guidance = page.getByText("ONEBOT_ACCESS_TOKEN", { exact: true }).locator("..");
+        await guidance.waitFor();
+        await page.getByRole("link", { name: "连接指南" }).waitFor();
+        assert.ok(await guidance.evaluate(element => element.scrollWidth <= element.clientWidth + 1));
+        await page.unroute(instancesRoute);
       }
       for (const width of [320, 390, 560, 768]) {
         await page.setViewportSize({ width, height: 844 });
@@ -909,6 +926,8 @@ try {
         await detail.getByText("最早 → 最新").waitFor();
         const timeline = detail.getByRole("region", { name: "回合时间线" });
         await timeline.getByText("会话理解").waitFor();
+        await timeline.getByText("候选数", { exact: true }).waitFor();
+        await timeline.getByText("选题耗时 125 ms", { exact: true }).waitFor();
         assert.equal(await timeline.getByText("简单求助", { exact: true }).count(), 0);
         assert.equal(await timeline.getByText("light_help", { exact: true }).count(), 0);
         await timeline.getByRole("button", { name: "展开诊断详情" }).click();
@@ -918,12 +937,25 @@ try {
         await timeline.getByText("判断方式", { exact: true }).waitFor();
         assert.ok(await timeline.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "expanded diagnostics fit viewport");
         await timeline.getByRole("button", { name: "收起诊断详情" }).click();
+        const ambientFilter = page.getByRole("combobox", { name: "主动观察原因" });
+        await ambientFilter.click();
+        await page.getByRole("option", { name: "选题目标无效" }).click();
+        assert.equal(await page.getByRole("searchbox", { name: "原因代码" }).inputValue(), "ambient_invalid_target");
         console.log(`chat turn summaries, identities, reply and filter dialog ${theme} ${width}px`);
       }
       // Repeater archive: use the actual production shell, including the shared task detail workspace.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
         await page.goto(origin + "/pallas/tasks?tab=repeater", { waitUntil: "domcontentloaded" });
+        if (width <= 560) {
+          const tabs = page.getByRole("tablist", { name: "任务类型" });
+          await tabs.getByRole("tab", { name: "复读记录", selected: true }).waitFor();
+          await page.evaluate(() => document.fonts.ready);
+          const labelsFit = await tabs.locator(".seg-tabs__label").evaluateAll(labels =>
+            labels.every(label => label.scrollWidth <= label.clientWidth + 1));
+          assert.ok(labelsFit, `task tab labels fit at ${width}px`);
+          await page.locator('[data-ui-zone="tasks"]').getByRole("button", { name: "刷新", exact: true }).first().waitFor();
+        }
         const search = page.getByRole("searchbox", { name: "消息 ID 或关键词" });
         await search.fill("归档关键词");
         await page.getByRole("button", { name: "查询", exact: true }).click();

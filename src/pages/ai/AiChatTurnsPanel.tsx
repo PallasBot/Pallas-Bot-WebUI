@@ -1,13 +1,14 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ArrowLeft, Copy, ListTree, MessagesSquare } from "lucide-react";
+import { ArrowLeft, Copy, ListFilter, ListTree, MessagesSquare, Timer } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { getTurn, getTurns, type TurnEvent, type TurnPage, type TurnState, type TurnSummary, type TurnTriggerPreview } from "@/api/chatTurnsApi";
 import { useRegisterAiObservationChrome } from "@/components/ai/AiObservationChromeContext";
 import { parseScopeBotId, parseScopeGroupId, useAiObservationScope } from "@/components/ai/AiObservationScopeContext";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import TaskBodySection from "@/components/TaskBodySection";
 import { isTaskBodyVisible, useTaskBodySetting } from "@/api/taskBodyApi";
 import { copyTextToClipboard } from "@/utils/clipboard";
@@ -35,8 +36,15 @@ const stageTitles: Record<string, string> = {
   reply_gate: "回复检查", decision: "回复决策", expression: "表达策略", submit: "提交任务",
   provider: "模型调用", output: "输出检查", delivery: "投递", feedback: "回复反馈",
 };
+const ambientReasons = {
+  ambient_model_pass: "模型选择不接话",
+  ambient_select_error: "主动接话选题失败",
+  ambient_invalid_target: "选题目标无效",
+  ambient_expired: "主动接话已过期",
+  ambient_coalesced: "其他话题优先",
+};
 const labels: Record<string, string> = {
-  ...states, ...layers, ingress: "消息进入", speak: "接话筛选", reply_gate: "回复检查", necessity: "参与意愿",
+  ...states, ...layers, ...ambientReasons, ingress: "消息进入", speak: "接话筛选", reply_gate: "回复检查", necessity: "参与意愿",
   submit: "提交", provider: "模型调用", output: "输出检查", delivery: "投递",
   accepted: "已接收", submitted: "已提交", proceed: "通过", success: "完成", called: "已调用", skipped: "已跳过",
   ok: "通过", group_threading: "串联群聊上下文", light_help: "简单求助", addressed: "明确指向 Bot",
@@ -44,7 +52,7 @@ const labels: Record<string, string> = {
   queued: "排队等待", queue_merged: "已合并到其他回合", queue_overflow: "队列已满", queue_expired: "排队过期",
   noise: "消息过短或无实质内容", bystander: "对他人说话", addressed_elsewhere: "消息指向他人",
   ambient_no_topic: "缺少可接的话题", ambient_low_score: "参与分数不足", ambient_miss: "本轮未抽中",
-  ambient_coalesced: "其他话题优先", ambient_budget: "接话次数已达上限", ambient_cooldown: "主动接话冷却中",
+  ambient_budget: "接话次数已达上限", ambient_cooldown: "主动接话冷却中",
   ambient_recent_reply: "刚刚回复过", ambient_affinity: "关系未达接话条件", ambient_review: "旁听复核通过",
   ambient_off: "未开启主动接话", bot_unanswered: "上次发言未获回应", back_and_forth: "群友正在交谈",
   wait_for_more: "等待补充", cooldown: "回复冷却中", command: "命令消息", stop_request: "对方要求停止",
@@ -182,16 +190,25 @@ function TurnScopes({ record }: { record: Pick<TurnSummary, "bot_id" | "group_id
   </TaskRecordScopes>;
 }
 
-function Filter({ title, value, options, change }: {
+function Filter({ title, value, options, change, allLabel = `全部${title}`, className = "lg:w-36" }: {
   title: string; value: string; options: Record<string, string>; change: (value: string) => void;
+  allLabel?: string; className?: string;
 }) {
   return <Select value={value} onValueChange={change}>
-    <SelectTrigger aria-label={title} className="w-full min-w-0 lg:w-36"><SelectValue /></SelectTrigger>
+    <SelectTrigger aria-label={title} className={`w-full min-w-0 ${className}`}><SelectValue /></SelectTrigger>
     <SelectContent>
-      <SelectItem value="all">全部{title}</SelectItem>
+      <SelectItem value="all">{allLabel}</SelectItem>
       {Object.entries(options).map(([k, text]) => <SelectItem key={k} value={k}>{text}</SelectItem>)}
     </SelectContent>
   </Select>;
+}
+
+function ambientSelectionFacts(event: TurnEvent) {
+  if (event.stage !== "speak") return {};
+  const candidates = event.signals?.map(signal => /^ambient_batch_([0-9]+)$/.exec(signal)).find(Boolean)?.[1];
+  const latency = event.metrics.latency_ms;
+  const ambient = candidates != null || event.reason === "ambient" || Object.hasOwn(ambientReasons, event.reason ?? "");
+  return { candidates, latency: ambient && Number.isFinite(latency) && latency >= 0 ? latency : undefined };
 }
 
 function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) => void }) {
@@ -209,6 +226,7 @@ function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) =>
     <ol className="event-timeline text-sm">
     {events.map((event, index) => {
       const { decision, reason, score, stage, layer } = event;
+      const { candidates, latency: selectionLatency } = ambientSelectionFacts(event);
       const effectiveStatus = event.delivery_status || decision;
       const feedbackOutcome = stage === "feedback" && ["success", "proceed", "observed"].includes(effectiveStatus)
         && reason && ["engaged", "neutral", "ignored", "awkward", "derailed", "insufficient_evidence"].includes(reason);
@@ -253,7 +271,9 @@ function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) =>
           ? [{ name: "失败分类", value: label(event.failure_class) }] : []),
         ...(event.output_filter_action && Object.hasOwn(labels, event.output_filter_action)
           ? [{ name: "输出处理", value: label(event.output_filter_action) }] : []),
-        ...Object.entries(event.metrics).map(([key, value]) => ({ name: label(key), value: `${value}${key.endsWith("_ms") ? " ms" : ""}` })),
+        ...Object.entries(event.metrics)
+          .filter(([key]) => key !== "latency_ms" || selectionLatency == null)
+          .map(([key, value]) => ({ name: label(key), value: `${value}${key.endsWith("_ms") ? " ms" : ""}` })),
       ];
       return <li key={index} data-tone={effectiveStatus === "failed" ? "error" : effectiveStatus === "sent" ? "success" : isFailure ? "neutral" : "info"}>
         <div className="flex flex-wrap items-center gap-2">
@@ -263,6 +283,12 @@ function Timeline({ events, open }: { events: TurnEvent[]; open: (id: string) =>
           <time dateTime={event.ts} className="text-xs tabular-nums text-muted-foreground">{time(event.ts)}</time>
         </div>
         {showReason && <p className="mt-1 break-words text-sm"><span className="text-muted-foreground">原因：</span>{reasonText}</p>}
+        {(candidates != null || selectionLatency != null) && <div className="mt-1">
+          <ConsoleMetaRow>
+            {candidates != null && <ConsoleMetaItem icon={ListFilter} label="候选数" showLabel>{candidates}</ConsoleMetaItem>}
+            {selectionLatency != null && <ConsoleMetaItem icon={Timer} label="选题耗时" showLabel>{selectionLatency} ms</ConsoleMetaItem>}
+          </ConsoleMetaRow>
+        </div>}
         {showDetails && <div className="mt-2 space-y-2 border-l border-[var(--surface-divider)] pl-3 text-xs [overflow-wrap:anywhere]">
           {fields.length > 0 && <dl className="grid grid-cols-[minmax(0,6.5rem)_minmax(0,1fr)] gap-x-2 gap-y-1">
             {fields.map(({name, value}, fieldIndex) => <div key={fieldIndex} className="contents">
@@ -426,6 +452,12 @@ function TurnBrowser({ bot, group }: { bot: number | null; group: number | null 
           placeholder="筛选原因代码，如 queue_merged" pattern={"[a-z0-9_\\-]+"} onValueChange={value => { closeForFilter(); setDraft(value); }} />
         <Filter title="状态" options={states} value={state} change={v => { if (v !== state) { closeForFilter(); setState(v as typeof state); setOffset(0); } }} />
         <Filter title="阶段" options={layers} value={layer} change={v => { if (v !== layer) { closeForFilter(); setLayer(v as typeof layer); setOffset(0); } }} />
+        <Filter title="主动观察原因" allLabel="主动观察原因" options={ambientReasons} className="max-[560px]:col-span-2 lg:w-40"
+          value={Object.hasOwn(ambientReasons, draft.trim()) ? draft.trim() : "all"}
+          change={value => {
+            const code = value === "all" ? "" : value;
+            closeForFilter(); setDraft(code); setReason(code); setOffset(0);
+          }} />
         {(state !== "all" || layer !== "all" || draft) && <Button type="button" variant="outline" onClick={reset}>清除筛选</Button>}
       </form>
     </TaskBrowserHeader>

@@ -8700,6 +8700,10 @@ export interface components {
             recent: components["schemas"]["RepeaterTimeline"][];
             /** Has More */
             has_more: boolean;
+            /** Max Records */
+            max_records: number;
+            /** Max Bytes */
+            max_bytes: number;
         };
         /** RepeaterGroupReport */
         RepeaterGroupReport: {
@@ -8920,7 +8924,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "keenable" | "deepseek" | "tavily" | "tinyfish" | "anysearch" | "firecrawl" | "exa" | "bocha" | "jina" | "brave" | "stepsearch";
+            provider: "keenable" | "deepseek" | "tavily" | "tinyfish" | "anysearch" | "firecrawl" | "exa" | "bocha" | "jina" | "brave" | "stepsearch" | "searchapi";
         };
         /** SearchProbeResult */
         SearchProbeResult: {
