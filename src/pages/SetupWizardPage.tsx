@@ -14,8 +14,9 @@ import PasswordInput from "@/components/ui/password-input";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { isKnownSetupStatus, setupCheckError, useConsoleSetupStatus } from "@/hooks/useConsoleSetupStatus";
 import "@/styles/setup-wizard-page.css";
-import { ArrowRight, CheckCircle2, KeyRound, Plug, Puzzle, RefreshCw, ShieldCheck } from "lucide-react";
+import { ArrowRight, CheckCircle2, ExternalLink, KeyRound, Plug, Puzzle, RefreshCw, ShieldCheck } from "lucide-react";
 import { safeInternalRedirect } from "@/utils/safeInternalRedirect";
+import { PALLAS_BOT_DOC } from "@/utils/pallasExternalLinks";
 
 export default function SetupWizardPage() {
   const navigate = useNavigate();
@@ -178,13 +179,18 @@ export default function SetupWizardPage() {
             <CardContent className="setup-wizard-page__card-content setup-wizard-page__optional">
               <section className="setup-wizard-page__optional-section">
                 <CardTitle withIcon density="compact"><PanelTitleIcon icon={Plug} />接入 OneBot</CardTitle>
-                <p className="text-sm text-muted-foreground">请自行准备并配置 OneBot 协议端，按其说明连接到 Bot，并遵守上游许可及适用规则</p>
+                <p className="text-sm text-muted-foreground">请自行准备并配置 OneBot V11 协议端，通过反向 WebSocket 连接到 /onebot/v11/ws，并遵守上游许可及适用规则</p>
                 <div className="setup-wizard-page__actions">
                   {canEnter ? (
                     <Button asChild variant="outline"><Link to="/instances">查看实例与连接 <ArrowRight aria-hidden /></Link></Button>
                   ) : (
                     <Button type="button" variant="outline" disabled>{known ? "更换密钥后可查看实例" : "检查状态后可查看实例"}</Button>
                   )}
+                  <Button asChild variant="ghost">
+                    <a href={PALLAS_BOT_DOC.connectQq} target="_blank" rel="noopener noreferrer">
+                      连接指南 <ExternalLink aria-hidden />
+                    </a>
+                  </Button>
                 </div>
               </section>
               <section className="setup-wizard-page__optional-section">

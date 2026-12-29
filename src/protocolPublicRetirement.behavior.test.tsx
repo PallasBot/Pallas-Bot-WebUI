@@ -8,6 +8,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { MAIN_NAV_ITEMS } from "@/config/mainNav";
 import { commonConfigLegacyRedirectPath } from "@/utils/commonConfigRedirects";
 import { fetchConsoleSetupStatus } from "@/api/fullConsole";
+import { PALLAS_BOT_DOC } from "@/utils/pallasExternalLinks";
 
 vi.mock("@/api/fullConsole", () => ({
   changeConsoleLogin: vi.fn(),
@@ -36,8 +37,9 @@ it("shows self-managed OneBot guidance and the existing instances destination", 
     </QueryClientProvider>,
   );
 
-  expect(await screen.findByText(/请自行准备并配置 OneBot 协议端/)).not.toBeNull();
+  expect(await screen.findByText(/请自行准备并配置 OneBot V11 协议端.*\/onebot\/v11\/ws/)).not.toBeNull();
   expect((await screen.findByRole("link", { name: "查看实例与连接" })).getAttribute("href")).toBe("/instances");
+  expect((await screen.findByRole("link", { name: "连接指南" })).getAttribute("href")).toBe(PALLAS_BOT_DOC.connectQq);
   expect(screen.queryByRole("link", { name: /协议端管理|扫码|创建|导入/ })).toBeNull();
 });
 
