@@ -12,7 +12,7 @@ const PREF_EVENT = "pallas:ui-preference";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type RadiusMode = "tight" | "default" | "round";
-export type SurfaceStyle = "solid" | "glass";
+export type SurfaceStyle = "solid" | "glass" | "liquid";
 export type SidebarLayout = "docked" | "floating" | "line";
 export type SidebarWidth = "compact" | "default" | "wide";
 export type WorkspaceSwitchMode = "tabs" | "dropdown" | "bottom";
@@ -129,7 +129,10 @@ export function readLocalPrefs(): PrefsSlice {
         parsed.radius === "tight" || parsed.radius === "default" || parsed.radius === "round"
           ? parsed.radius
           : radiusModeFromControlPx(controlRadius),
-      surfaceStyle: parsed.surfaceStyle === "solid" || parsed.surfaceStyle === "glass" ? parsed.surfaceStyle : DEFAULTS.surfaceStyle,
+      surfaceStyle:
+        parsed.surfaceStyle === "solid" || parsed.surfaceStyle === "glass" || parsed.surfaceStyle === "liquid"
+          ? parsed.surfaceStyle
+          : DEFAULTS.surfaceStyle,
       density: parsed.density === "compact" || parsed.density === "comfortable" ? parsed.density : DEFAULTS.density,
       motionPreference: parsed.motionPreference === "off" || parsed.motionPreference === "gentle" ? parsed.motionPreference : DEFAULTS.motionPreference,
       accentPreset: accent,
@@ -337,7 +340,9 @@ export function applyShellTheme(): void {
   const el = document.documentElement;
   el.dataset.theme = theme;
   el.dataset.radius = prefs.radius;
-  el.dataset.surface = prefs.surfaceStyle;
+  // Liquid 主题复用成熟的 glass 表面规则，再由 data-surface-style 叠加液态背景与移动端材质
+  el.dataset.surface = prefs.surfaceStyle === "liquid" ? "glass" : prefs.surfaceStyle;
+  el.dataset.surfaceStyle = prefs.surfaceStyle;
   el.dataset.density = prefs.density;
   el.dataset.motion = prefs.motionPreference;
   el.dataset.accent = prefs.accentPreset;

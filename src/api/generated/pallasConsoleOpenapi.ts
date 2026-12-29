@@ -9105,7 +9105,7 @@ export interface components {
              * @default glass
              * @enum {string}
              */
-            surfaceStyle: "solid" | "glass";
+            surfaceStyle: "solid" | "glass" | "liquid";
             /**
              * Density
              * @default comfortable

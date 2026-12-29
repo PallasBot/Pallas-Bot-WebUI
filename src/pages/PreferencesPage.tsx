@@ -228,7 +228,7 @@ export default function PreferencesPage() {
                 <div className="prefs-appearance__compact-row">
                   <PrefsChoice label="配色" options={[["shadcn", "黑白"], ["gs", "彩色"]] as const}
                     value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
-                  <PrefsChoice label="面板风格" options={[["solid", "纯色"], ["glass", "毛玻璃"]] as const}
+                  <PrefsChoice label="面板风格" options={[["solid", "纯色"], ["glass", "毛玻璃"], ["liquid", "液态"]] as const}
                     value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
                 </div>
                 <fieldset className="prefs-appearance__field">
@@ -294,7 +294,7 @@ export default function PreferencesPage() {
                   </div>
                   <p className="muted prefs-appearance__hint">仅切换主题、面板与侧栏，不改动背景或其他偏好</p>
                 </div>
-                <PrefsAppearancePreview glass={prefs.surfaceStyle === "glass"} />
+                <PrefsAppearancePreview glass={prefs.surfaceStyle !== "solid"} />
                 <PrefsChoice label="组件动效" options={[["off", "关闭"], ["gentle", "轻柔"], ["standard", "标准"]] as const}
                   value={prefs.motionPreference} onChange={(motionPreference) => patchPrefs({ motionPreference })} />
                 <p className="muted prefs-appearance__hint">跟随系统减少动态效果</p>
@@ -311,7 +311,7 @@ export default function PreferencesPage() {
                 </div>
                 <PrefsRange id="prefs-shadow-intensity" label="卡片阴影（0% 为关闭）" value={Math.round(prefs.shadowIntensity * 100)} min={0} max={legacyRanges ? 180 : 250} step={5} unit="%"
                   onChange={(value) => patchPrefs({ shadowIntensity: value / 100 })} />
-                {prefs.surfaceStyle === "glass" ? <>
+                {prefs.surfaceStyle === "glass" || prefs.surfaceStyle === "liquid" ? <>
                   <PrefsRange id="prefs-glass-blur" label="背景模糊" value={prefs.glassBlur} min={legacyRanges ? 8 : 0} max={legacyRanges ? 40 : 60} unit="px"
                     onChange={(glassBlur) => patchPrefs({ glassBlur })} />
                   <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={legacyRanges ? 8 : 0} max={legacyRanges ? 88 : 100} unit="%"
