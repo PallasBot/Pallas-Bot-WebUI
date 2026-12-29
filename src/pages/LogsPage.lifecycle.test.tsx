@@ -62,6 +62,7 @@ function deferred<T>() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  clipboard.copy.mockResolvedValue(true);
   StubEventSource.instances = [];
   sessionStorage.clear();
   streamAuth.probe.mockResolvedValue(false);
@@ -148,7 +149,7 @@ it("keeps the selected source when an older HTTP response arrives late", async (
 
   render(<MemoryRouter><LogsPage /></MemoryRouter>);
   await screen.findByText("hub response");
-  await user.click(screen.getByRole("button", { name: /筛选/ }));
+  await user.click(screen.getByRole("button", { name: /^筛选/ }));
   fireEvent.change(screen.getByLabelText("拉取条数"), { target: { value: "300" } });
   await waitFor(() => expect(hubCalls).toBe(2));
   await user.click(screen.getByRole("combobox", { name: "日志来源" }));
@@ -225,7 +226,7 @@ it("ignores an old stream callback after a source switch and closes both streams
   api.fetchLogs.mockImplementation((_n: number, _scope: string, source: string) => Promise.resolve(logs(source || "hub")));
   const view = render(<MemoryRouter><LogsPage /></MemoryRouter>);
   await screen.findByText(/(?:hub|work) response/);
-  await user.click(screen.getByRole("button", { name: /筛选/ }));
+  await user.click(screen.getByRole("button", { name: /^筛选/ }));
   const sourceTrigger = screen.getByRole("combobox", { name: "日志来源" });
   const initialSource = sourceTrigger.textContent?.includes("work aux") ? "work" : "hub";
   const oldStream = StubEventSource.instances.at(-1)!;
@@ -344,7 +345,7 @@ it("opens the error archive from the log actions toolbar and provides a return a
   const archive = await screen.findByRole("link", { name: "日志报错" });
   expect(archive.closest(".console-hub-page__chrome-row")).toBeTruthy();
   expect(archive.parentElement?.contains(screen.getByRole("button", { name: "导出" }))).toBe(true);
-  expect(archive.parentElement?.contains(screen.getByRole("button", { name: /筛选/ }))).toBe(true);
+  expect(archive.parentElement?.contains(screen.getByRole("button", { name: /^筛选/ }))).toBe(true);
   expect(archive.closest("header")).toBeNull();
   expect(archive.getAttribute("href")).toBe("/log-errors");
   await user.click(archive);
@@ -468,4 +469,59 @@ it("returns from a task-linked error archive to the exact selected task after cl
   expect(screen.queryByRole("link", { name: "运行日志" })).toBeNull();
   await user.click(back);
   expect(await screen.findByText("任务已返回")).toBeTruthy();
+});
+
+it("copies full diagnostic entries but never out-of-filter logs", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue({
+    ...logs("all"),
+    entries: [
+      { id: 21, time: "2026-12-16T06:43:59Z", level: "error", scope: "worker-1/update_api", message: "匹配：WebUI 更新失败\n  File trace.py\nResponseNotRead: full trace" },
+      { id: 22, time: "2026-12-16T06:20:00Z", level: "error", scope: "hub/update_api", message: "过早：WebUI 更新失败" },
+      { id: 23, time: "2026-12-16T06:44:00Z", level: "warn", scope: "hub/webui_auto_update", message: "无关：自动更新失败" },
+    ],
+  });
+  const at = new Date("2026-12-16T06:44:00Z").getTime() / 1000;
+  render(<MemoryRouter initialEntries={[`/logs?diagnostic=webui&at=${at}`]}><LogsPage /></MemoryRouter>);
+  await screen.findByText(/匹配：WebUI 更新失败/);
+  await user.click(screen.getByRole("button", { name: "复制当前筛选日志" }));
+  await waitFor(() => expect(clipboard.copy).toHaveBeenCalledTimes(1));
+  expect(clipboard.copy.mock.calls[0][0]).toContain("[worker-1/update_api]");
+  expect(clipboard.copy.mock.calls[0][0]).toContain("  File trace.py\nResponseNotRead: full trace");
+  expect(clipboard.copy.mock.calls[0][0]).not.toContain("过早");
+  expect(clipboard.copy.mock.calls[0][0]).not.toContain("无关");
+  expect(toast).toHaveBeenCalledWith("已复制 1 条日志", "ok");
+  await user.type(screen.getByRole("searchbox", { name: "搜索日志" }), "not found");
+  expect(screen.getByRole("button", { name: "复制当前筛选日志" })).toHaveProperty("disabled", true);
+});
+
+it("copies only matching raw lines and reports clipboard failures", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue({
+    ...logs("hub"),
+    lines: ["[hub] 2026-10-03 12:00:00 unrelated", "[hub] 2026-10-03 12:01:00 matching line"],
+  });
+  render(<MemoryRouter><LogsPage /></MemoryRouter>);
+  await user.click(await screen.findByRole("combobox", { name: "日志视图" }));
+  await user.click(screen.getByRole("option", { name: "原始行" }));
+  await user.type(screen.getByRole("searchbox", { name: "搜索日志" }), "matching line");
+  clipboard.copy.mockResolvedValueOnce(false);
+  await user.click(screen.getByRole("button", { name: "复制当前筛选日志" }));
+  await waitFor(() => expect(clipboard.copy).toHaveBeenCalledTimes(1));
+  expect(clipboard.copy.mock.calls[0][0]).toContain("matching line");
+  expect(clipboard.copy.mock.calls[0][0]).not.toContain("unrelated");
+  expect(toast).toHaveBeenCalledWith("复制日志失败，可使用导出", "err");
+});
+
+it("copies a single multiline log without opening its pinned detail", async () => {
+  const user = userEvent.setup();
+  const row: LogEntry = {
+    id: 2, time: "2026-10-03 12:00:00", level: "error", scope: "hub",
+    message: "Traceback\n  File line.py\nfull message",
+  };
+  const view = render(<LogVirtualFeed rows={[row]} followTail={false} />);
+  await user.click(screen.getByRole("button", { name: "复制此条日志" }));
+  expect(clipboard.copy).toHaveBeenCalledWith("[2026-10-03 12:00:00] [error] [hub] Traceback\n  File line.py\nfull message");
+  expect(view.container.querySelector(".log-virtual-feed__detail-body")).toBeNull();
+  expect(toast).toHaveBeenCalledWith("日志已复制", "ok");
 });

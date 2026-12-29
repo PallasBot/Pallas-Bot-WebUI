@@ -9,7 +9,7 @@ import {
 import { configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReveal";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { readTaskLogReturn } from "@/utils/taskLogNavigation";
-import { Activity, ArrowDown, ArrowLeft, ScrollText, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Download, Layers, Filter } from "lucide-react";
+import { Activity, ArrowDown, ArrowLeft, ScrollText, Eye, LayoutList, FileText, FolderOpen, Globe, Monitor, MessageSquare, Ellipsis, Radio, Hash, Copy, Download, Layers, Filter } from "lucide-react";
 import { fetchLogs, openLogsEventSource } from "@/api/fullConsole";
 import { fetchCommonConfig, putCommonConfig } from "@/api/consoleApi";
 import { axiosErrorDetail } from "@/api/http";
@@ -45,6 +45,7 @@ import {
 import {
   LOG_ENTRY_LEVELS,
   formatLogDisplayDateTime,
+  formatLogEntryLine,
   loadLogsEnabledLevels,
   logEntryMatchesSource,
   mergeLogEntryContinuations,
@@ -58,6 +59,7 @@ import {
   persistLogsLastEventId,
 } from "@/utils/logStreamResume";
 import { pushConsoleToast } from "@/utils/consoleToast";
+import { copyTextToClipboard } from "@/utils/clipboard";
 import { probeConsoleStreamUnauthorized } from "@/utils/consoleStreamAuth";
 import { matchesLogDiagnostic, readLogDiagnostic } from "@/utils/logDiagnostics";
 
@@ -79,10 +81,6 @@ function onNInput(raw: string, setN: (n: number) => void) {
     return;
   }
   setN(Math.min(2000, Math.max(20, Math.trunc(next))));
-}
-
-function formatLogEntryLine(e: LogEntry): string {
-  return `[${e.time || ""}] [${e.level || "info"}] [${e.scope || ""}] ${e.message || ""}`;
 }
 
 function logsExportFilename(scope: string, source: string): string {
@@ -634,11 +632,21 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
 
   const visibleCount = view === "feed" ? filtered.length : filteredRawLines.length;
 
+  function currentViewText() {
+    return view === "feed"
+      ? filtered.map(formatLogEntryLine).join("\n")
+      : filteredRawLines.join("\n");
+  }
+
+  async function copyCurrentView() {
+    const text = currentViewText();
+    if (!text.trim()) return;
+    const ok = await copyTextToClipboard(text);
+    pushConsoleToast(ok ? `已复制 ${visibleCount} ${view === "feed" ? "条" : "行"}日志` : "复制日志失败，可使用导出", ok ? "ok" : "err");
+  }
+
   function exportCurrentView() {
-    const text =
-      view === "feed"
-        ? filtered.map(formatLogEntryLine).join("\n")
-        : filteredRawLines.join("\n");
+    const text = currentViewText();
     if (!text.trim()) {
       pushConsoleToast("当前视图无可导出日志", "warn");
       return;
@@ -870,7 +878,20 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
               </SelectContent>
             </Select>
           </ChromeField>
-          <div className="flex shrink-0 items-center gap-2 max-[560px]:col-span-2 max-[560px]:grid max-[560px]:grid-cols-3 max-[360px]:[&_svg]:hidden">
+          <div className="flex shrink-0 items-center gap-2 max-[560px]:col-span-2 max-[560px]:grid max-[560px]:grid-cols-4 max-[360px]:[&_svg]:hidden">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 min-w-0 max-[560px]:px-1"
+              icon={Copy}
+              title="复制当前筛选日志"
+              aria-label="复制当前筛选日志"
+              disabled={!visibleCount}
+              onClick={() => void copyCurrentView()}
+            >
+              复制
+            </Button>
             <Button
               type="button"
               variant="outline"

@@ -11,6 +11,7 @@ import {
 import type { LogEntry, LogEntryLevel } from "@/api/pallasTypes";
 import {
   formatLogDisplayTime,
+  formatLogEntryLine,
   formatLogScopeBadge,
   splitLogMessagePrefix,
 } from "@/utils/logDisplay";
@@ -18,6 +19,7 @@ import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { copyTextToClipboard } from "@/utils/clipboard";
 import CopyIconButton from "@/components/CopyIconButton";
+import { pushConsoleToast } from "@/utils/consoleToast";
 import "@/styles/log-virtual-feed.css";
 
 export type LogVirtualFeedHandle = {
@@ -88,6 +90,12 @@ function LogMessageText({ text }: { text: string }) {
   );
 }
 
+async function copyLogRow(row: LogEntry): Promise<boolean> {
+  const ok = await copyTextToClipboard(formatLogEntryLine(row));
+  pushConsoleToast(ok ? "日志已复制" : "复制日志失败，可使用导出", ok ? "ok" : "err");
+  return ok;
+}
+
 const LogRow = memo(function LogRow({
   row,
   rowKey,
@@ -100,36 +108,43 @@ const LogRow = memo(function LogRow({
   onPin: (key: string, row: LogEntry) => void;
 }) {
   return (
-    <div
-      role="button"
-      tabIndex={0}
-      className={cn(
-        "log-line log-line--virtual",
-        `log-line--virtual-${row.level}`,
-        pinned && "log-line--virtual-pinned",
-      )}
-      title="点击固定到下方查看"
-      aria-pressed={pinned}
-      onClick={() => onPin(rowKey, row)}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          onPin(rowKey, row);
-        }
-      }}
-    >
-      <span className="log-line__time" title={row.time}>{formatLogDisplayTime(row.time)}</span>
-      <Badge
-        variant={logLevelBadgeVariant(row.level)}
-        size="compact"
-        className="log-line__level-badge"
-        title={row.level}
-        aria-label={row.level}
+    <div className="log-line-row">
+      <div
+        role="button"
+        tabIndex={0}
+        className={cn(
+          "log-line log-line--virtual",
+          `log-line--virtual-${row.level}`,
+          pinned && "log-line--virtual-pinned",
+        )}
+        title="点击固定到下方查看"
+        aria-pressed={pinned}
+        onClick={() => onPin(rowKey, row)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            onPin(rowKey, row);
+          }
+        }}
       >
-        {row.level}
-      </Badge>
-      <LogScopeLabel scope={row.scope} />
-      <LogMessageText text={row.message} />
+        <span className="log-line__time" title={row.time}>{formatLogDisplayTime(row.time)}</span>
+        <Badge
+          variant={logLevelBadgeVariant(row.level)}
+          size="compact"
+          className="log-line__level-badge"
+          title={row.level}
+          aria-label={row.level}
+        >
+          {row.level}
+        </Badge>
+        <LogScopeLabel scope={row.scope} />
+        <LogMessageText text={row.message} />
+      </div>
+      <CopyIconButton
+        className="log-line-row__copy"
+        label="复制此条日志"
+        onClick={() => copyLogRow(row)}
+      />
     </div>
   );
 });
@@ -290,17 +305,7 @@ const LogVirtualFeed = forwardRef<LogVirtualFeedHandle, Props>(function LogVirtu
             <CopyIconButton
               className="log-virtual-feed__detail-copy"
               label="复制整行日志"
-              onClick={() => {
-                const line = [
-                  formatLogDisplayTime(pinnedRow.time),
-                  pinnedRow.level,
-                  pinnedRow.scope,
-                  normalizeLogMessage(pinnedRow.message),
-                ]
-                  .filter(Boolean)
-                  .join(" ");
-                return copyTextToClipboard(line);
-              }}
+              onClick={() => copyLogRow(pinnedRow)}
             />
           </div>
           <pre className="log-virtual-feed__detail-body">{normalizeLogMessage(pinnedRow.message)}</pre>

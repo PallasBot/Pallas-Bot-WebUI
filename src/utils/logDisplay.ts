@@ -466,3 +466,8 @@ export function mergeLogEntryContinuations(rows: LogEntry[]): LogEntry[] {
   }
   return out;
 }
+
+/** 复制、导出共用当前所见结构化日志，不截断多行正文。 */
+export function formatLogEntryLine(e: LogEntry): string {
+  return `[${e.time || ""}] [${e.level || "info"}] [${e.scope || ""}] ${e.message || ""}`;
+}

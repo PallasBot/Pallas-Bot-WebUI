@@ -320,6 +320,7 @@ try {
         }).observe(document, { childList: true, subtree: true });
         window.EventSource = class { close() {} };
       }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      let logCopyFixture;
       let setupRequired = false;
       let setupWrites = 0;
       let fontDownload = { status: "running", received: 217 * 1048576, percent: null };
@@ -457,7 +458,7 @@ try {
             const storage = dbModes[dbMode].storage;
             return route.fulfill(storage ? { json: { ok: true, data: storage } } : { status: 404, json: { detail: "Not Found" } });
           }
-          const data = fixtures[key] ?? fallback;
+          const data = key === "/logs" && logCopyFixture ? logCopyFixture : (fixtures[key] ?? fallback);
           return route.fulfill({ json: key === "/health" ? data : { ok: true, data } });
         }
         const relative = decodeURIComponent(url.pathname.replace(/^\/pallas\//, ""));
@@ -1266,6 +1267,69 @@ try {
       await nav.locator('[aria-current="location"]').filter({ hasText: "更多" }).waitFor();
       assert.equal(await nav.getByRole("button", { name: "更多" }).getAttribute("aria-current"), "location");
       console.log(theme + ": observation, tasks and logs navigation");
+      // Copy works on narrow/wide layouts without pinning and preserves the full
+      // filtered snapshot (including offscreen rows and multiline traces).
+      const trace = "WebUI 更新失败：fixture" + "\n  File trace.py".repeat(35) + "\nResponseNotRead: full traceback";
+      logCopyFixture = {
+        ...fixtures["/logs"],
+        entries: [
+          { id: 41, time: new Date((now - 5) * 1000).toISOString(), level: "error", scope: "hub/update_api", message: trace },
+          { id: 42, time: new Date(now * 1000).toISOString(), level: "info", scope: "hub/update_api", message: "WebUI 更新失败：fixture second" },
+          { id: 43, time: new Date(now * 1000).toISOString(), level: "info", scope: "hub", message: "unrelated current log" },
+        ],
+        lines: ["[hub] 2026-12-23 12:00:01 matching raw line", "[hub] 2026-12-23 12:00:02 matching raw line 2", "[hub] 2026-12-23 12:00:03 excluded raw line"],
+      };
+      for (const [width, height] of [[320, 700], [390, 844], [1440, 900]]) {
+        await page.setViewportSize({ width, height });
+        await page.goto(origin + `/pallas/logs?diagnostic=webui&at=${now}`, { waitUntil: "domcontentloaded" });
+        const copy = page.getByRole("button", { name: "复制当前筛选日志" });
+        await copy.waitFor();
+        await page.getByText("WebUI 更新相关日志").waitFor();
+        await page.getByText("WebUI 更新失败：fixture second").waitFor();
+        const actions = await copy.locator("..").evaluate(el => [...el.children].map(child => {
+          const box = child.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, height: box.height, overflow: child.scrollWidth - child.clientWidth };
+        }));
+        assert.equal(actions.length, 4);
+        assert.ok(actions.every(box => box.left >= 0 && box.right <= width + 1 && box.overflow <= 2 && Math.abs(box.height - actions[0].height) <= 1), "log toolbar fits: " + JSON.stringify(actions));
+        assert.ok(await page.locator(".logs-page__scroll").evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+        const rowCopy = page.getByRole("button", { name: "复制此条日志" });
+        assert.equal(await rowCopy.count(), 2);
+        // Simulate a browser without the asynchronous Clipboard API; observe the
+        // selection passed to the native fallback from a real user action.
+        await page.evaluate(() => {
+          Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+          document.execCommand = command => {
+            if (command !== "copy") return false;
+            const input = document.activeElement;
+            window.__copiedLog = input.value.slice(input.selectionStart, input.selectionEnd);
+            return !window.__denyLogCopy;
+          };
+        });
+        await copy.click();
+        const copied = await page.evaluate(() => window.__copiedLog);
+        assert.ok(copied.includes(trace) && copied.includes("fixture second") && !copied.includes("unrelated current log"), "full filtered log snapshot copied");
+        if (process.env.UI_TEST_SCREENSHOT_DIR && width === 390) {
+          await page.screenshot({ path: path.join(process.env.UI_TEST_SCREENSHOT_DIR, `logs-copy-${theme}-390.png`) });
+        }
+        await rowCopy.first().click();
+        assert.ok((await page.evaluate(() => window.__copiedLog)).includes(trace), "single trace copied completely");
+        assert.equal(await page.locator(".log-virtual-feed__detail").count(), 0, "row copy does not pin");
+        await page.evaluate(() => { window.__denyLogCopy = true; });
+        await copy.click();
+        await page.locator(".console-toast__msg").getByText("复制日志失败，可使用导出", { exact: true }).waitFor();
+        assert.equal(await page.locator("textarea[readonly]").count(), 0, "fallback removes temporary control after rejection");
+        await page.getByRole("link", { name: "退出诊断筛选" }).click();
+        await page.getByRole("combobox", { name: "日志视图" }).click();
+        await page.getByRole("option", { name: "原始行" }).click();
+        await page.getByRole("searchbox", { name: "搜索日志" }).fill("matching raw line");
+        await page.evaluate(() => { window.__denyLogCopy = false; });
+        await copy.click();
+        const raw = await page.evaluate(() => window.__copiedLog);
+        assert.ok(raw.includes("matching raw line\n") && raw.includes("matching raw line 2") && !raw.includes("excluded"));
+        console.log(`${theme} log copy ${width}px: trace, filtered raw lines, failure and layout passed`);
+      }
+      logCopyFixture = undefined;
       // The optional first update-page font offer never starts a download without consent.
       simulateMissingFont = true;
       fontDownload = { status: "idle", received: 0, percent: null, download_bytes_estimate: 15_000_000 };
