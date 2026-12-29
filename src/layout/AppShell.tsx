@@ -449,6 +449,7 @@ function AppShellContent() {
   const quickPages = useMemo(() => searchPages(quickNavQuery), [quickNavQuery]);
   const quickConfigs = useMemo(() => searchConfigFields(quickNavIndex.data ?? undefined, quickNavQuery), [quickNavIndex.data, quickNavQuery]);
   const quickNavCloseRef = useRef<HTMLButtonElement>(null);
+  const quickNavSearchRef = useRef<HTMLInputElement>(null);
   const quickNavKeyboard = useRef(false);
   const mobileRestartPending = useRef<boolean | null>(null);
   const mobileRoutePending = useRef<string | null>(null);
@@ -1100,10 +1101,8 @@ function AppShellContent() {
         <DialogPrimitive.Content
           className="shell-command-nav__content"
           onOpenAutoFocus={(event) => {
-            if (isNarrow && !quickNavKeyboard.current) {
-              event.preventDefault();
-              quickNavCloseRef.current?.focus({ preventScroll: true });
-            }
+            event.preventDefault();
+            quickNavSearchRef.current?.focus({ preventScroll: true });
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -1119,7 +1118,7 @@ function AppShellContent() {
           <DialogPrimitive.Description className="sr-only">执行快捷操作，搜索页面、插件或配置项</DialogPrimitive.Description>
           <Command label="全局搜索" shouldFilter={false}>
             <div className="shell-command-nav__search-row">
-              <CommandInput className="shell-command-nav__search-field" placeholder="搜索操作、页面、插件或配置…" autoFocus={!isNarrow || quickNavKeyboard.current}
+              <CommandInput ref={quickNavSearchRef} className="shell-command-nav__search-field" placeholder="搜索操作、页面、插件或配置…" autoFocus
                 value={quickNavQuery} onValueChange={setQuickNavQuery} />
               <DialogPrimitive.Close asChild>
                 <button ref={quickNavCloseRef} type="button" aria-label="关闭全局搜索" className="shell__mobile-topbar-btn">

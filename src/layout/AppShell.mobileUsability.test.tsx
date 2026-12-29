@@ -764,7 +764,7 @@ it("searches installed configuration metadata and routes to the relocated automa
   await user.click(entry);
   const dialog = await screen.findByRole("dialog", { name: "全局搜索" });
   const search = within(dialog).getByRole("combobox", { name: "全局搜索" });
-  expect(document.activeElement).not.toBe(search);
+  expect(document.activeElement).toBe(search);
   await user.type(search, "被踢");
   const option = await within(dialog).findByRole("option", { name: /被踢出群时加入黑名单/ });
   expect(option.textContent).toContain("自动规则");
