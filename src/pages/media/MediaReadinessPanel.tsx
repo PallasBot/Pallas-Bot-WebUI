@@ -4,7 +4,8 @@ import type { MediaReadiness, ReadinessCheck } from "@/api/mediaReadinessApi";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import type { MediaPanelId } from "@/config/mediaPanels";
 
@@ -91,9 +92,9 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
 }) {
   const pendingChecks = data?.preflight.filter(check => check.required && check.status !== "ok").length ?? 0;
   return <Card aria-label="能力就绪">
-    <CardContent className="space-y-2 p-3 sm:p-4">
+    <CardContent className="space-y-2 p-4 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h4 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden />能力就绪</h4>
+        <CardTitle withIcon><PanelTitleIcon icon={ShieldCheck} />能力就绪</CardTitle>
         <div className="ml-auto flex flex-wrap items-center gap-2">
           {data ? <span className="text-xs text-muted-foreground">{refreshing ? "检查中…" : data.mode === "connect" ? "连接已有服务" : "本机托管"}</span> : null}
           {onRecheck ? <Button size="sm" variant="outline" icon={RotateCw} disabled={refreshing} onClick={onRecheck}>复检</Button> : null}

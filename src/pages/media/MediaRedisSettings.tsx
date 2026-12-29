@@ -8,6 +8,7 @@ import { http } from "@/api/http";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import ConsoleHint from "@/components/ConsoleHint";
 import { Input } from "@/components/ui/input";
 import type { components } from "@/api/generated/pallasConsoleOpenapi";
@@ -132,11 +133,11 @@ export default function MediaRedisSettings({onRecheck,rechecking}: {onRecheck:()
       ? reasons[data.readonly_reason ?? ""] || (data.source === "remote" ? "请在远程部署端管理连接" : data.source === "managed" ? "此连接由本机托管，不可在此更换" : data.source === "environment" ? "环境变量覆盖配置，请在部署端维护" : "当前不可更换；请在部署端检查运行状态")
       : reasons[data.reason_code]);
   return <Card id="media-redis" tabIndex={-1} role="region" aria-labelledby="media-redis-title" className="scroll-mt-24">
-    <CardContent className="space-y-3 p-3 sm:p-4">
+    <CardContent className="space-y-3 p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 space-y-1">
-          <CardTitle id="media-redis-title" className="flex items-center gap-2">
-            <Database className="size-4 shrink-0 text-muted-foreground" aria-hidden />任务队列 · Redis
+          <CardTitle id="media-redis-title" withIcon>
+            <PanelTitleIcon icon={Database} />任务队列 · Redis
           </CardTitle>
           <p className="text-xs text-muted-foreground">媒体专用连接，不影响 Bot 通用 Redis</p>
         </div>

@@ -1281,14 +1281,40 @@ export default function AiConfigMediaSection() {
   ) : null;
 
   return <><div className="space-y-5">
-    <AiSectionHeader
+    {panel !== "service" ? <AiSectionHeader
       icon={panelMeta.icon}
       title={panelMeta.label}
       lead={panelMeta.lead}
       help={panelHelp}
       helpTitle={panelMeta.label}
-    />
-    {["service", "sing", "tts", "ncm"].includes(panel) ? (
+    /> : null}
+    {panel === "service" ? (
+      <>
+        <MediaServiceOverview
+          runtime={runtimeQ.data}
+          loading={runtimeQ.isPending}
+          error={runtimeQ.isError}
+          starting={awaitingRuntimeUp}
+          asset={MEDIA_OVERVIEW_ITEMS.find((item) => item.value === "assets")!}
+          features={MEDIA_OVERVIEW_ITEMS.filter(({ value }) => value !== "service" && value !== "assets")}
+          onChoose={setPanel}
+        />
+        <div className="grid items-start gap-4 xl:grid-cols-2">
+          <MediaReadinessPanel
+            data={readinessQ.data}
+            loading={readinessQ.isLoading}
+            refreshing={readinessQ.isFetching || readinessProbeMut.isPending}
+            error={readinessQ.isError ? isAxiosError(readinessQ.error) && readinessQ.error.response?.status === 404
+              ? "同步更新 Bot 后可检查能力就绪"
+              : readinessQ.data ? "刷新失败，仍显示上次检查结果" : axiosErrorDetail(readinessQ.error) || "能力检查暂不可用" : undefined}
+            onChoose={setPanel}
+            onRecheck={isAxiosError(readinessQ.error) && [401, 403].includes(readinessQ.error.response?.status ?? 0) ? undefined : recheckReadiness}
+            capabilityFilter={undefined}
+          />
+          <MediaRedisSettings onRecheck={recheckReadiness} rechecking={readinessProbeMut.isPending} />
+        </div>
+      </>
+    ) : ["sing", "tts", "ncm"].includes(panel) ? (
       <MediaReadinessPanel
         data={readinessQ.data}
         loading={readinessQ.isLoading}
@@ -1298,18 +1324,7 @@ export default function AiConfigMediaSection() {
           : readinessQ.data ? "刷新失败，仍显示上次检查结果" : axiosErrorDetail(readinessQ.error) || "能力检查暂不可用" : undefined}
         onChoose={setPanel}
         onRecheck={isAxiosError(readinessQ.error) && [401, 403].includes(readinessQ.error.response?.status ?? 0) ? undefined : recheckReadiness}
-        capabilityFilter={panel === "sing" ? ["sing"] : panel === "tts" ? ["tts"] : panel === "ncm" ? ["request", "play"] : undefined}
-      />
-    ) : null}
-    {panel === "service" ? (
-      <MediaServiceOverview
-        runtime={runtimeQ.data}
-        loading={runtimeQ.isPending}
-        error={runtimeQ.isError}
-        starting={awaitingRuntimeUp}
-        asset={MEDIA_OVERVIEW_ITEMS.find((item) => item.value === "assets")!}
-        features={MEDIA_OVERVIEW_ITEMS.filter(({ value }) => value !== "service" && value !== "assets")}
-        onChoose={setPanel}
+        capabilityFilter={panel === "sing" ? ["sing"] : panel === "tts" ? ["tts"] : ["request", "play"]}
       />
     ) : null}
     {planIssues.length ? <div className="space-y-2 rounded-lg border p-3" role="alert">
@@ -1317,7 +1332,6 @@ export default function AiConfigMediaSection() {
       <ul className="space-y-1 text-sm text-muted-foreground">{planIssues.map((issue, index) => <li className="[overflow-wrap:anywhere]" key={index}>{issue === "任务队列设置" ? <Link to={MEDIA_REDIS_HREF}>任务队列设置</Link> : issue}</li>)}</ul>
       <Button size="sm" variant="outline" disabled={readinessProbeMut.isPending} onClick={recheckReadiness}>复检能力</Button>
     </div> : null}
-    {panel === "service" ? <MediaRedisSettings onRecheck={recheckReadiness} rechecking={readinessProbeMut.isPending} /> : null}
     {panel === "service" && (serviceLoading || serviceError) ? installTaskStatus : null}
     {panel === "service" && preparedCapabilities ? (
       <div className="space-y-2 rounded-lg border p-3">
