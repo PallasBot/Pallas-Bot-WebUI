@@ -927,7 +927,7 @@ try {
         const timeline = detail.getByRole("region", { name: "回合时间线" });
         await timeline.getByText("会话理解").waitFor();
         await timeline.getByText("候选数", { exact: true }).waitFor();
-        await timeline.getByText("125 ms", { exact: true }).waitFor();
+        await timeline.getByText("选题耗时 125 ms", { exact: true }).waitFor();
         assert.equal(await timeline.getByText("简单求助", { exact: true }).count(), 0);
         assert.equal(await timeline.getByText("light_help", { exact: true }).count(), 0);
         await timeline.getByRole("button", { name: "展开诊断详情" }).click();
