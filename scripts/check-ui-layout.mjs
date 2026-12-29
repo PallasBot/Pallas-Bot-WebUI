@@ -1077,7 +1077,7 @@ try {
             const text = item.querySelector(".shell-mobile-tabbar__label");
             return { label: text.textContent, width: rect.width, height: rect.height, left: rect.left, right: rect.right, overflow: text.scrollWidth - text.clientWidth };
           }));
-          assert.deepEqual(tabs.map(tab => tab.label), ["仪表盘", "复读", "任务", "AI 观测", "更多"]);
+          assert.deepEqual(tabs.map(tab => tab.label), ["仪表盘", "任务", "AI 观测", "更多", "搜索"]);
           assert.ok(tabs.every(tab => tab.width >= 44 && tab.height >= 44 && tab.left >= 0 && tab.right <= width && tab.overflow <= 1), label + " mobile shortcuts too small or clipped " + JSON.stringify(tabs));
           const more = mobileBar.getByRole("button", { name: "更多" });
           await more.focus();

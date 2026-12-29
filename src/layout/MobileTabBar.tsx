@@ -1,4 +1,4 @@
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Search } from "lucide-react";
 import { type CSSProperties, type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
@@ -22,11 +22,11 @@ interface MobileTabBarProps {
   navNotices?: NavNotices;
   menuOpen: boolean;
   onOpenMore: (event: MouseEvent<HTMLButtonElement>) => void;
+  onOpenSearch: (trigger: HTMLButtonElement) => void;
 }
 
 const PRIMARY_SHORTCUTS = [
   { to: "/", label: "仪表盘" },
-  { to: "/repeater", label: "复读" },
   { to: "/tasks", label: "任务" },
   { to: AI_OBSERVATION_DEFAULT_PATH, label: "AI 观测" },
 ] as const;
@@ -53,12 +53,12 @@ interface DragSession {
   moved: boolean;
 }
 
-export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: MobileTabBarProps) {
+export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, onOpenSearch }: MobileTabBarProps) {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const workspaceLink = useAiWorkspaceLink();
   const currentAi = activeAiWorkspaceItem(pathname, search);
-  const navRef = useRef<HTMLElement | null>(null);
+  const dockRef = useRef<HTMLDivElement | null>(null);
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
   const dragRef = useRef<DragSession | null>(null);
   const suppressClickRef = useRef(false);
@@ -83,7 +83,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
 
   const applyLensVars = useCallback((pos: number, stretch: number) => {
-    const el = navRef.current;
+    const el = dockRef.current;
     if (!el) return;
     el.style.setProperty("--tab-index", pos.toFixed(4));
     el.style.setProperty("--lens-sx", (1 + stretch).toFixed(4));
@@ -133,7 +133,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
   );
 
   const rawIndexFromClientX = (clientX: number): { clamped: number; visual: number; glowPct: number } => {
-    const rect = navRef.current?.getBoundingClientRect();
+    const rect = dockRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return { clamped: activeIndex, visual: activeIndex, glowPct: 50 };
     const ratio = (clientX - rect.left) / rect.width;
     const raw = ratio * TAB_COUNT - 0.5;
@@ -155,11 +155,11 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
     }, 65);
   };
 
-  const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (document.documentElement.dataset.surfaceStyle !== "liquid") return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     const { glowPct } = rawIndexFromClientX(event.clientX);
-    navRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
+    dockRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
     dragRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
@@ -170,12 +170,12 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
     setLifted(true);
   };
 
-  const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     const now = performance.now();
     const { clamped, visual, glowPct } = rawIndexFromClientX(event.clientX);
-    navRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
+    dockRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
 
     if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_THRESHOLD_PX) return;
     if (!drag.moved) {
@@ -195,7 +195,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
     startPhysicsLoop();
   };
 
-  const finishDrag = (event: PointerEvent<HTMLElement>, commit: boolean) => {
+  const finishDrag = (event: PointerEvent<HTMLDivElement>, commit: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
@@ -227,67 +227,78 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
     navigate(to);
   };
 
-  const navStyle = { "--tab-index": String(activeIndex) } as CSSProperties;
+  const dockStyle = { "--tab-index": String(activeIndex) } as CSSProperties;
 
   return (
-    <nav
-      ref={navRef}
-      className="shell-mobile-tabbar"
-      aria-label="底部导航"
-      data-lifted={lifted ? "true" : undefined}
-      style={navStyle}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={(event) => finishDrag(event, true)}
-      onPointerCancel={(event) => finishDrag(event, false)}
-      onClickCapture={(event) => {
-        if (suppressClickRef.current) {
-          event.preventDefault();
-          event.stopPropagation();
-        }
-      }}
-    >
-      <span className="shell-mobile-tabbar__glow" aria-hidden />
-      <span className="shell-mobile-tabbar__lens" aria-hidden />
-      {PRIMARY_TABS.map((item, idx) => {
-        const active = previewIndex !== null ? previewIndex === idx : isActive(item.to);
-        const notice = navNotices[item.to];
-        const Icon = item.icon;
-        const to = isAiWorkspace(item.to) || item.to === "/tasks" ? workspaceLink(item.to) : item.to;
-        return (
-          <Link
-            key={item.to}
-            to={to}
-            className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
-            aria-current={isActive(item.to) ? (pathname === item.to ? "page" : "location") : undefined}
-            onMouseEnter={() => prefetchRouteChunk(item.to)}
-            onFocus={() => prefetchRouteChunk(item.to)}
-            onTouchStart={() => prefetchRouteChunk(item.to)}
-            title={notice ? `${item.label}（${notice}）` : item.label}
-          >
-            <span className="shell-mobile-tabbar__ico">
-              <Icon width={20} height={20} strokeWidth={1.9} aria-hidden />
-              {notice ? <span className="shell-mobile-tabbar__dot" aria-hidden /> : null}
-            </span>
-            <span className="shell-mobile-tabbar__label">{item.label}</span>
-          </Link>
-        );
-      })}
-      <button
-        ref={moreBtnRef}
-        type="button"
-        className={`shell-mobile-tabbar__item${(previewIndex !== null ? previewIndex === PRIMARY_TABS.length : moreActive) ? " is-active" : ""}`}
-        aria-current={moreActive ? "location" : undefined}
-        aria-haspopup="dialog"
-        aria-expanded={menuOpen}
-        onClick={onOpenMore}
-        title={moreHasNotice ? "更多（有未读提醒）" : "更多"}
+    <nav className="shell-mobile-tabbar" aria-label="底部导航">
+      <div
+        ref={dockRef}
+        className="shell-mobile-tabbar__dock"
+        data-lifted={lifted ? "true" : undefined}
+        style={dockStyle}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={(event) => finishDrag(event, true)}
+        onPointerCancel={(event) => finishDrag(event, false)}
+        onClickCapture={(event) => {
+          if (suppressClickRef.current) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
       >
-        <span className="shell-mobile-tabbar__ico">
-          <Ellipsis width={20} height={20} strokeWidth={1.9} aria-hidden />
-          {moreHasNotice ? <span className="shell-mobile-tabbar__dot" aria-hidden /> : null}
-        </span>
-        <span className="shell-mobile-tabbar__label">更多</span>
+        <span className="shell-mobile-tabbar__glow" aria-hidden />
+        <span className="shell-mobile-tabbar__lens" aria-hidden />
+        {PRIMARY_TABS.map((item, idx) => {
+          const active = previewIndex !== null ? previewIndex === idx : isActive(item.to);
+          const notice = navNotices[item.to];
+          const Icon = item.icon;
+          const to = isAiWorkspace(item.to) || item.to === "/tasks" ? workspaceLink(item.to) : item.to;
+          return (
+            <Link
+              key={item.to}
+              to={to}
+              className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
+              aria-current={isActive(item.to) ? (pathname === item.to ? "page" : "location") : undefined}
+              onMouseEnter={() => prefetchRouteChunk(item.to)}
+              onFocus={() => prefetchRouteChunk(item.to)}
+              onTouchStart={() => prefetchRouteChunk(item.to)}
+              title={notice ? `${item.label}（${notice}）` : item.label}
+            >
+              <span className="shell-mobile-tabbar__ico">
+                <Icon width={20} height={20} strokeWidth={1.9} aria-hidden />
+                {notice ? <span className="shell-mobile-tabbar__dot" aria-hidden /> : null}
+              </span>
+              <span className="shell-mobile-tabbar__label">{item.label}</span>
+            </Link>
+          );
+        })}
+        <button
+          ref={moreBtnRef}
+          type="button"
+          className={`shell-mobile-tabbar__item${(previewIndex !== null ? previewIndex === PRIMARY_TABS.length : moreActive) ? " is-active" : ""}`}
+          aria-current={moreActive ? "location" : undefined}
+          aria-haspopup="dialog"
+          aria-expanded={menuOpen}
+          onClick={onOpenMore}
+          title={moreHasNotice ? "更多（有未读提醒）" : "更多"}
+        >
+          <span className="shell-mobile-tabbar__ico">
+            <Ellipsis width={20} height={20} strokeWidth={1.9} aria-hidden />
+            {moreHasNotice ? <span className="shell-mobile-tabbar__dot" aria-hidden /> : null}
+          </span>
+          <span className="shell-mobile-tabbar__label">更多</span>
+        </button>
+      </div>
+      <button
+        type="button"
+        className="shell-mobile-tabbar__search"
+        aria-label="搜索"
+        title="全局搜索"
+        onClick={(event) => onOpenSearch(event.currentTarget)}
+      >
+        <Search width={20} height={20} strokeWidth={2} aria-hidden />
+        <span className="sr-only shell-mobile-tabbar__label">搜索</span>
       </button>
     </nav>
   );

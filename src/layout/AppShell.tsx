@@ -1090,7 +1090,7 @@ function AppShellContent() {
         </div>
       </div>
       {isNarrow ? (
-        <MobileTabBar navNotices={navNotices} menuOpen={mobileOpen} onOpenMore={openMobileMore} />
+        <MobileTabBar navNotices={navNotices} menuOpen={mobileOpen} onOpenMore={openMobileMore} onOpenSearch={openQuickNav} />
       ) : null}
       <ConsoleToastHost />
       <BotRestartProgressDialog />
