@@ -1,10 +1,19 @@
 import { Ellipsis } from "lucide-react";
-import { type CSSProperties, type MouseEvent, type PointerEvent, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
 import { AI_WORKSPACE_ITEMS, activeAiWorkspaceItem, isAiWorkspace } from "@/config/aiWorkspaceNav";
 import { MAIN_NAV_ITEMS, isNavActive } from "@/config/mainNav";
+import {
+  JELLY_ASPECT,
+  JELLY_SPRING,
+  OVERDRAG_LIMIT,
+  POSITION_SPRING,
+  jellyStretchFromVelocity,
+  rubberBand,
+  stepSpring,
+} from "@/theme/liquidSpring";
 import { prefetchRouteChunk } from "@/utils/prefetchRoute";
 
 type NavNotices = Partial<Record<string, string | null | undefined>>;
@@ -28,7 +37,21 @@ const PRIMARY_TABS = PRIMARY_SHORTCUTS.flatMap(({ to, label }) => {
 });
 
 const TAB_COUNT = PRIMARY_TABS.length + 1;
-const DRAG_THRESHOLD_PX = 8;
+const DRAG_THRESHOLD_PX = 5;
+
+function isMotionReduced(): boolean {
+  if (typeof document === "undefined") return true;
+  if (document.documentElement.dataset.motion === "off") return true;
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
+}
+
+interface DragSession {
+  pointerId: number;
+  startX: number;
+  lastX: number;
+  lastTime: number;
+  moved: boolean;
+}
 
 export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: MobileTabBarProps) {
   const { pathname, search } = useLocation();
@@ -37,9 +60,11 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
   const currentAi = activeAiWorkspaceItem(pathname, search);
   const navRef = useRef<HTMLElement | null>(null);
   const moreBtnRef = useRef<HTMLButtonElement | null>(null);
-  const dragRef = useRef<{ pointerId: number; startX: number; moved: boolean } | null>(null);
+  const dragRef = useRef<DragSession | null>(null);
   const suppressClickRef = useRef(false);
-  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const jellyResetTimerRef = useRef<number | null>(null);
+  const rafRef = useRef<number | null>(null);
+  const lastFrameRef = useRef<number>(0);
 
   const isActive = (to: string) => {
     if (to === AI_OBSERVATION_DEFAULT_PATH) return currentAi?.section === "AI 观测";
@@ -48,46 +73,149 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
   const primaryActiveIndex = PRIMARY_TABS.findIndex((item) => isActive(item.to));
   const moreActive = primaryActiveIndex < 0;
   const activeIndex = moreActive ? PRIMARY_TABS.length : primaryActiveIndex;
-  const lensIndex = dragIndex ?? activeIndex;
+
+  const posSpringRef = useRef({ value: activeIndex, velocity: 0 });
+  const posTargetRef = useRef(activeIndex);
+  const jellySpringRef = useRef({ value: 0, velocity: 0 });
+  const jellyTargetRef = useRef(0);
+
+  const [lifted, setLifted] = useState(false);
+  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
+
+  const applyLensVars = useCallback((pos: number, stretch: number) => {
+    const el = navRef.current;
+    if (!el) return;
+    el.style.setProperty("--tab-index", pos.toFixed(4));
+    el.style.setProperty("--lens-sx", (1 + stretch).toFixed(4));
+    el.style.setProperty("--lens-sy", Math.max(0.74, 1 - stretch * JELLY_ASPECT).toFixed(4));
+  }, []);
+
+  const startPhysicsLoop = useCallback(() => {
+    if (rafRef.current !== null) return;
+    if (isMotionReduced()) {
+      posSpringRef.current = { value: posTargetRef.current, velocity: 0 };
+      jellySpringRef.current = { value: 0, velocity: 0 };
+      applyLensVars(posTargetRef.current, 0);
+      return;
+    }
+    lastFrameRef.current = performance.now();
+    const tick = (now: number) => {
+      const dt = (now - lastFrameRef.current) / 1000;
+      lastFrameRef.current = now;
+      const posSettled = stepSpring(posSpringRef.current, posTargetRef.current, POSITION_SPRING, dt);
+      const jellySettled = stepSpring(jellySpringRef.current, jellyTargetRef.current, JELLY_SPRING, dt);
+      applyLensVars(posSpringRef.current.value, jellySpringRef.current.value);
+      if (posSettled && jellySettled) {
+        rafRef.current = null;
+        return;
+      }
+      rafRef.current = requestAnimationFrame(tick);
+    };
+    rafRef.current = requestAnimationFrame(tick);
+  }, [applyLensVars]);
+
+  useEffect(() => {
+    if (!dragRef.current) {
+      posTargetRef.current = activeIndex;
+      startPhysicsLoop();
+    }
+  }, [activeIndex, startPhysicsLoop]);
+
+  useEffect(() => {
+    return () => {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (jellyResetTimerRef.current !== null) window.clearTimeout(jellyResetTimerRef.current);
+    };
+  }, []);
+
   const moreHasNotice = Object.entries(navNotices).some(
     ([to, notice]) => Boolean(notice) && !PRIMARY_SHORTCUTS.some((item) => item.to === to),
   );
 
-  const tabIndexFromClientX = (clientX: number): number => {
+  const rawIndexFromClientX = (clientX: number): { clamped: number; visual: number; glowPct: number } => {
     const rect = navRef.current?.getBoundingClientRect();
-    if (!rect || rect.width <= 0) return activeIndex;
-    const raw = ((clientX - rect.left) / rect.width) * TAB_COUNT - 0.5;
-    return Math.max(0, Math.min(TAB_COUNT - 1, raw));
+    if (!rect || rect.width <= 0) return { clamped: activeIndex, visual: activeIndex, glowPct: 50 };
+    const ratio = (clientX - rect.left) / rect.width;
+    const raw = ratio * TAB_COUNT - 0.5;
+    const maxIdx = TAB_COUNT - 1;
+    let visual = raw;
+    if (raw < 0) visual = rubberBand(raw, OVERDRAG_LIMIT);
+    else if (raw > maxIdx) visual = maxIdx + rubberBand(raw - maxIdx, OVERDRAG_LIMIT);
+    const clamped = Math.max(0, Math.min(maxIdx, Math.round(raw)));
+    const glowPct = Math.max(0, Math.min(100, ratio * 100));
+    return { clamped, visual, glowPct };
+  };
+
+  const scheduleJellyRest = () => {
+    if (jellyResetTimerRef.current !== null) window.clearTimeout(jellyResetTimerRef.current);
+    jellyResetTimerRef.current = window.setTimeout(() => {
+      jellyTargetRef.current = 0;
+      jellyResetTimerRef.current = null;
+      startPhysicsLoop();
+    }, 65);
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLElement>) => {
     if (document.documentElement.dataset.surfaceStyle !== "liquid") return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    dragRef.current = { pointerId: event.pointerId, startX: event.clientX, moved: false };
+    const { glowPct } = rawIndexFromClientX(event.clientX);
+    navRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      lastX: event.clientX,
+      lastTime: performance.now(),
+      moved: false,
+    };
+    setLifted(true);
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
+    const now = performance.now();
+    const { clamped, visual, glowPct } = rawIndexFromClientX(event.clientX);
+    navRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
+
     if (!drag.moved && Math.abs(event.clientX - drag.startX) < DRAG_THRESHOLD_PX) return;
     if (!drag.moved) {
       drag.moved = true;
       event.currentTarget.setPointerCapture?.(event.pointerId);
     }
-    setDragIndex(tabIndexFromClientX(event.clientX));
+
+    const dtMs = Math.max(1, now - drag.lastTime);
+    const velocity = (event.clientX - drag.lastX) / dtMs;
+    drag.lastX = event.clientX;
+    drag.lastTime = now;
+
+    posTargetRef.current = visual;
+    jellyTargetRef.current = jellyStretchFromVelocity(velocity);
+    setPreviewIndex(clamped);
+    scheduleJellyRest();
+    startPhysicsLoop();
   };
 
   const finishDrag = (event: PointerEvent<HTMLElement>, commit: boolean) => {
     const drag = dragRef.current;
     if (!drag || drag.pointerId !== event.pointerId) return;
     dragRef.current = null;
-    if (!drag.moved) return;
+    setLifted(false);
+    setPreviewIndex(null);
+    jellyTargetRef.current = 0;
+
+    if (!drag.moved) {
+      startPhysicsLoop();
+      return;
+    }
+
     suppressClickRef.current = true;
     window.setTimeout(() => {
       suppressClickRef.current = false;
     }, 0);
-    const targetIndex = Math.round(tabIndexFromClientX(event.clientX));
-    setDragIndex(null);
+
+    const { clamped: targetIndex } = rawIndexFromClientX(event.clientX);
+    posTargetRef.current = commit ? targetIndex : activeIndex;
+    startPhysicsLoop();
     if (!commit) return;
     if (targetIndex >= PRIMARY_TABS.length) {
       moreBtnRef.current?.click();
@@ -99,14 +227,14 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
     navigate(to);
   };
 
-  const navStyle = { "--tab-index": String(lensIndex) } as CSSProperties;
+  const navStyle = { "--tab-index": String(activeIndex) } as CSSProperties;
 
   return (
     <nav
       ref={navRef}
       className="shell-mobile-tabbar"
       aria-label="底部导航"
-      data-dragging={dragIndex !== null ? "true" : undefined}
+      data-lifted={lifted ? "true" : undefined}
       style={navStyle}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
@@ -119,9 +247,10 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
         }
       }}
     >
+      <span className="shell-mobile-tabbar__glow" aria-hidden />
       <span className="shell-mobile-tabbar__lens" aria-hidden />
-      {PRIMARY_TABS.map((item) => {
-        const active = isActive(item.to);
+      {PRIMARY_TABS.map((item, idx) => {
+        const active = previewIndex !== null ? previewIndex === idx : isActive(item.to);
         const notice = navNotices[item.to];
         const Icon = item.icon;
         const to = isAiWorkspace(item.to) || item.to === "/tasks" ? workspaceLink(item.to) : item.to;
@@ -130,7 +259,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
             key={item.to}
             to={to}
             className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
-            aria-current={active ? (pathname === item.to ? "page" : "location") : undefined}
+            aria-current={isActive(item.to) ? (pathname === item.to ? "page" : "location") : undefined}
             onMouseEnter={() => prefetchRouteChunk(item.to)}
             onFocus={() => prefetchRouteChunk(item.to)}
             onTouchStart={() => prefetchRouteChunk(item.to)}
@@ -147,7 +276,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore }: 
       <button
         ref={moreBtnRef}
         type="button"
-        className={`shell-mobile-tabbar__item${moreActive ? " is-active" : ""}`}
+        className={`shell-mobile-tabbar__item${(previewIndex !== null ? previewIndex === PRIMARY_TABS.length : moreActive) ? " is-active" : ""}`}
         aria-current={moreActive ? "location" : undefined}
         aria-haspopup="dialog"
         aria-expanded={menuOpen}
