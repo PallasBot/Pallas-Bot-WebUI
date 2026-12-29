@@ -249,7 +249,7 @@ it("shows failed media tasks with a readable reason and preserves scope validati
 it("switches between AI reminders and media tasks while keeping scope", async () => {
   const user = userEvent.setup();
   renderPage("/ai/tasks?bot=10001&group=0");
-  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["媒体任务", "聊天回合", "AI 提醒"]);
+  expect(screen.getAllByRole("tab").map(tab => tab.textContent)).toEqual(["媒体任务", "聊天回合", "复读记录", "AI 提醒"]);
   expect(screen.getByRole("tab", { name: "媒体任务" }).getAttribute("aria-selected")).toBe("true");
   expect(await screen.findByText("歌曲 42")).toBeTruthy();
 

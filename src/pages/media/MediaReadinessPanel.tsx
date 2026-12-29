@@ -121,7 +121,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
               </summary>
               <CheckRows checks={[...cap.checks].sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok"))} onChoose={onChoose} onRecheck={onRecheck} />
               {cap.probe_checked_at != null ? <p className="py-1 text-xs text-muted-foreground">最近探测：{formatLocalDateTime(new Date(cap.probe_checked_at * 1000))}{probeExpired ? " · 已过期" : ""}</p> : null}
-              <Button size="sm" variant="ghost" asChild><Link to={`/ai/tasks?tab=media&capability=${cap.id}&state=failed${cap.latest_failure_task_id ? `&request=${encodeURIComponent(cap.latest_failure_task_id)}` : ""}`}>最近失败任务</Link></Button>
+              <Button size="sm" variant="ghost" asChild><Link to={`/tasks?tab=media&capability=${cap.id}&state=failed${cap.latest_failure_task_id ? `&request=${encodeURIComponent(cap.latest_failure_task_id)}` : ""}`}>最近失败任务</Link></Button>
             </details>;
           })}
           {data.preflight.length > 0 && <details className="group">

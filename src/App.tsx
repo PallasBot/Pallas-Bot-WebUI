@@ -12,6 +12,7 @@ const AppShell = lazy(() => import("@/layout/AppShell"));
 const HomePage = lazy(() => import("@/pages/HomePage"));
 const ChartsPage = lazy(() => import("@/pages/ChartsPage"));
 const RepeaterPage = lazy(() => import("@/pages/RepeaterPage"));
+const TasksWorkspacePage = lazy(() => import("@/pages/TasksWorkspacePage"));
 const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
 const CommunityGalleryPage = lazy(() => import("@/pages/CommunityGalleryPage"));
 const CommunityPage = lazy(() => import("@/pages/CommunityPage"));
@@ -40,7 +41,6 @@ const AiHistoryPage = lazy(() => import("@/pages/ai/AiHistoryPage"));
 const AiLayout = lazy(() => import("@/pages/ai/AiLayout"));
 const AiLogsPage = lazy(() => import("@/pages/ai/AiLogsPage"));
 const AiToolsPage = lazy(() => import("@/pages/ai/AiToolsPage"));
-const AiTasksPage = lazy(() => import("@/pages/ai/AiTasksPage"));
 const AiObservationLayout = lazy(() => import("@/pages/ai/AiObservationLayout"));
 const AiStatisticsPage = lazy(() => import("@/pages/ai/AiStatisticsPage"));
 
@@ -85,6 +85,11 @@ function AiLegacyLearningRedirect() {
   return <Navigate to={{ pathname: "/ai/learning", search: params.toString(), hash: location.hash }} state={location.state} replace />;
 }
 
+function AiTasksRedirect() {
+  const location = useLocation();
+  return <Navigate to={`/tasks${location.search}${location.hash}`} state={location.state} replace />;
+}
+
 export default function App() {
   return (
     <Routes>
@@ -109,6 +114,7 @@ export default function App() {
         <Route index element={<HomePage />} />
         <Route path="charts" element={<ChartsPage />} />
         <Route path="repeater" element={<RepeaterPage />} />
+        <Route path="tasks" element={<TasksWorkspacePage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="log-errors" element={<LogErrorsPage />} />
@@ -156,7 +162,7 @@ export default function App() {
             <Route path="session" element={<AiHistoryPage />} />
             <Route path="history" element={<AiHistoryRedirect />} />
             <Route path="tools" element={<AiToolsPage />} />
-            <Route path="tasks" element={<AiTasksPage />} />
+            <Route path="tasks" element={<AiTasksRedirect />} />
             <Route path="logs" element={<AiLogsPage />} />
           </Route>
           <Route path="config" element={<Navigate to="provider" replace />} />

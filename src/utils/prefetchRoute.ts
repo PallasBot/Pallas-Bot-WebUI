@@ -7,6 +7,7 @@ const ROUTE_CHUNKS: Record<string, RouteLoader[]> = {
   "/": [() => import("@/pages/HomePage")],
   "/charts": [() => import("@/pages/ChartsPage")],
   "/repeater": [() => import("@/pages/RepeaterPage")],
+  "/tasks": [() => import("@/pages/TasksWorkspacePage")],
   "/settings": [() => import("@/pages/SettingsPage")],
   "/blacklist": [() => import("@/pages/BlacklistPage")],
   "/inbound-filter": [() => import("@/pages/InboundFilterPage")],

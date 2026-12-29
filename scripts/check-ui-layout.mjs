@@ -849,7 +849,7 @@ try {
       // Repeater archive: use the actual production shell, including the shared task detail workspace.
       for (const width of theme === "light" ? [1440, 768, 390, 320] : [390]) {
         await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
-        await page.goto(origin + "/pallas/repeater", { waitUntil: "domcontentloaded" });
+        await page.goto(origin + "/pallas/tasks?tab=repeater", { waitUntil: "domcontentloaded" });
         const search = page.getByRole("searchbox", { name: "消息 ID 或关键词" });
         await search.fill("归档关键词");
         await page.getByRole("button", { name: "查询", exact: true }).click();
@@ -874,12 +874,13 @@ try {
         const layout = await page.evaluate(() => {
           const body = document.querySelector(".page-viewport__body");
           const steps = [...document.querySelectorAll(".repeater-record-step:not(.repeater-record-step--header)")];
-          const scopes = [...document.querySelectorAll(".repeater-scope__trigger")].map(el => el.getBoundingClientRect());
+          const scopes = [...document.querySelectorAll('.repeater-scope__trigger, .page-masthead [role="combobox"]')].map(el => el.getBoundingClientRect());
           const panel = document.querySelector(".ai-task-detail");
           const nav = document.querySelector(".ai-task-detail-navigation");
           const navVisible = getComputedStyle(nav).display !== "none";
+          const scopeOverlap = scopes.length >= 2 && Math.abs(scopes[0].top - scopes[1].top) < 8 ? scopes[0].right - scopes[1].left : 0;
           return { doc: document.documentElement.scrollWidth - innerWidth, body: body.scrollWidth - body.clientWidth,
-            steps: steps.map(el => el.scrollWidth - el.clientWidth), scopeOverlap: scopes[0].right - scopes[1].left,
+            steps: steps.map(el => el.scrollWidth - el.clientWidth), scopeOverlap,
             navVisible, sideBySide: nav.getBoundingClientRect().right <= panel.getBoundingClientRect().left + 1 };
         });
         assert.ok(layout.doc <= 1 && layout.body <= 1 && layout.steps.every(n => n <= 1) && layout.scopeOverlap <= 1, `repeater archive ${width}px ${JSON.stringify(layout)}`);
@@ -1254,7 +1255,7 @@ try {
       assert.equal(await observation.getAttribute("aria-current"), "page");
       assert.equal(await tasks.getAttribute("aria-current"), null);
       await tasks.click();
-      await page.waitForURL(origin + "/pallas/ai/tasks");
+      await page.waitForURL(origin + "/pallas/tasks");
       await nav.locator('[aria-current="page"]').filter({ hasText: "任务" }).waitFor();
       assert.equal(await tasks.getAttribute("aria-current"), "page");
       assert.equal(await observation.getAttribute("aria-current"), null);
