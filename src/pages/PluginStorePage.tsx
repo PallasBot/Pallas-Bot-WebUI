@@ -50,6 +50,7 @@ import {
   type PluginStoreQueueKind,
 } from "@/utils/pluginStoreActionQueue";
 import ChromeField, { ChromeOptionLabel } from "@/components/ChromeField";
+import SegTabs from "@/components/SegTabs";
 import ChromeTools, { CHROME_SEARCH_INPUT, CHROME_SELECT_TRIGGER } from "@/components/ChromeTools";
 import GitMirrorDialog from "@/components/GitMirrorDialog";
 import PageMasthead from "@/components/PageMasthead";
@@ -65,6 +66,7 @@ import BtnIco from "@/components/BtnIco";
 import {
   ArrowUpToLine,
   BadgeCheck,
+  Store,
   Download,
   ExternalLink,
   Filter,
@@ -1318,7 +1320,7 @@ export default function PluginStorePage() {
       <div className="plugin-store-page__empty-panel">
         <div className="panel__bd plugin-store-page__empty">
           <div className="plugin-store-page__empty-icon" aria-hidden="true">
-            🏪
+            <Store className="mx-auto size-9" />
           </div>
           <p className="plugin-store-page__empty-title">{title}</p>
           <p className="muted plugin-store-page__empty-hint">{emptyHint}</p>
@@ -1330,9 +1332,10 @@ export default function PluginStorePage() {
   const pageLead = storeSection === "official" && !webuiInstallEnabled
     ? "当前不支持在线安装，可复制安装命令或将插件放入 local/plugins/"
     : undefined;
+  const indexSource = communityIndexSourceDisplay ?? { href: COMMUNITY_INDEX_REPO_URL, label: "社区索引" };
   const pageMeta = storeSection === "community" ? (
     <ConsoleMetaRow><ConsoleMetaItem icon={GitBranch} label="来源">
-      <a className="underline" href={COMMUNITY_INDEX_REPO_URL} target="_blank" rel="noopener noreferrer">社区索引</a>
+      {indexSource.href ? <a className="underline" href={indexSource.href} target="_blank" rel="noopener noreferrer">{indexSource.label}</a> : indexSource.label}
     </ConsoleMetaItem></ConsoleMetaRow>
   ) : storeSection === "local" ? (
     <ConsoleMetaRow><ConsoleMetaItem icon={FolderOpen} label="本地插件目录"><code>local/plugins/</code></ConsoleMetaItem></ConsoleMetaRow>
@@ -1341,7 +1344,7 @@ export default function PluginStorePage() {
   if (!pageReady) {
     return (
       <div className="console-hub-page plugin-store-page plugin-store-page--hub">
-        <PageMasthead title="插件商店" description="加载商店目录…" />
+        <PageMasthead title="插件商店" />
         <div className="plugin-store-page__grid">
           {Array.from({ length: 8 }, (_, i) => (
             <PluginStoreCardSkeleton key={i} />
@@ -1388,7 +1391,7 @@ export default function PluginStorePage() {
     <div className="console-hub-page plugin-store-page plugin-store-page--hub page-viewport">
       <PageMasthead title="插件商店" description={pageLead} hideLeadOnNarrow={false} meta={pageMeta} actions={mastheadActions} responsiveActions />
 
-      <ChromeTools className="plugin-store-page__filters">
+      <ChromeTools wrapOnNarrow className="plugin-store-page__filters">
         {/* 窄屏搜索单独一行，类型和筛选并排。 */}
         <SearchInput
           className="plugin-store-page__search min-w-[8rem] flex-1"
@@ -1478,31 +1481,17 @@ export default function PluginStorePage() {
       <div className="plugin-store-page__results">
         <p className="muted text-sm">共 {resultCount} 项</p>
         {storeSection !== "local" && (
-          <button type="button" className="btn ui-btn ui-btn--default ui-btn--sm plugin-store-page__quick-updates"
+          <Button type="button" size="sm" className="plugin-store-page__quick-updates"
             aria-pressed={activeTab === "updates"}
             onClick={() => setActiveTab((prev) => prev === "updates" ? "all" : "updates")}>
             {activeTab === "updates" ? "显示全部" : "只看有更新"}
             <span className="plugin-store-page__quick-count">
               {storeSection === "official" ? storeNoticeFlags.officialUpdates : storeNoticeFlags.communityUpdates}
             </span>
-          </button>
+          </Button>
         )}
       </div>
 
-      {storeSection === "community" && communityIndexSourceDisplay ? (
-        <div className="console-hint plugin-store-page__hint" role="status">
-          <span>
-            索引来源：
-            {communityIndexSourceDisplay.href ? (
-              <a href={communityIndexSourceDisplay.href} target="_blank" rel="noopener noreferrer">
-                {communityIndexSourceDisplay.label}
-              </a>
-            ) : (
-              communityIndexSourceDisplay.label
-            )}
-          </span>
-        </div>
-      ) : null}
       {storeSection === "community" && !communityExtraDirsReady ? (
         <p className="alert plugin-store-page__hint" role="status">
           尚未配置本地插件目录；安装后请重启 Bot；若未自动加载，可在
@@ -1530,14 +1519,14 @@ export default function PluginStorePage() {
               : null}
           </p>
           {storeActionNeedsRestart && systemRestartAvailable ? (
-            <button
+            <Button
               type="button"
-              className="btn btn--primary plugin-store-page__action-hint-btn"
+              className="plugin-store-page__action-hint-btn"
               disabled={restartBusy || restartInProgress}
               onClick={() => void restartBotNow()}
             >
               {restartInProgress ? "重启中…" : "立即重启 Bot"}
-            </button>
+            </Button>
           ) : null}
         </div>
       ) : null}
@@ -1748,22 +1737,16 @@ export default function PluginStorePage() {
         {detailTarget ? (
           <>
             <div className="plugin-store-page__detail-pane-bar">
-              <Select
+              <SegTabs
+                ariaLabel="详情分栏"
                 value={detailTab}
-                onValueChange={(v) => {
-                  const next = v === "changelog" ? "changelog" : "readme";
+                options={[{ value: "readme", label: "README" }, { value: "changelog", label: "更新日志" }]}
+                onValueChange={(value) => {
+                  const next = value === "changelog" ? "changelog" : "readme";
                   setDetailTab(next);
-                  if (next === "changelog" && detailTarget) void loadDetailChangelog(detailTarget);
+                  if (next === "changelog") void loadDetailChangelog(detailTarget);
                 }}
-              >
-                <SelectTrigger className="w-auto min-w-[8.5rem]" aria-label="详情分栏">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent align="start">
-                  <SelectItem value="readme">README</SelectItem>
-                  <SelectItem value="changelog">更新日志</SelectItem>
-                </SelectContent>
-              </Select>
+              />
             </div>
             {detailTab === "readme" ? (
               detailReadmeLoading ? (

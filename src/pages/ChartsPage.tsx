@@ -17,6 +17,8 @@ import ChartsNamedSeriesTrend from "@/components/ChartsNamedSeriesTrend";
 import IngressPressureStrips from "@/components/IngressPressureStrips";
 import ChartsPluginFilter from "@/components/ChartsPluginFilter";
 import ChromeField from "@/components/ChromeField";
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import ChromeTools from "@/components/ChromeTools";
 import DateModeFilter from "@/components/DateModeFilter";
 import PageMasthead from "@/components/PageMasthead";
@@ -346,6 +348,7 @@ export default function ChartsPage() {
     return new Set(matcherPluginIds);
   }, [matcherFilter, matcherPluginIds]);
 
+  const pluginStatsPending = chartsBusy && !scopedPluginRunRow;
   const accountKpiPending = chartsBusy && !scopedBotStatsRow;
   const accountTodayMsg = scopedBotStatsRow && (scopedBotStatsRow.today_received != null || scopedBotStatsRow.today_sent != null)
     ? `${scopedBotStatsRow.today_received ?? "—"} / ${scopedBotStatsRow.today_sent ?? "—"}`
@@ -362,21 +365,21 @@ export default function ChartsPage() {
   const accountMatcherRuns = (() => {
     const n = scopedPluginRunRow?.runs_today;
     if (n == null || !Number.isFinite(Number(n))) {
-      return accountKpiPending || (chartsBusy && !scopedPluginRunRow) ? <PendingValue pending /> : "—";
+      return accountKpiPending || pluginStatsPending ? <PendingValue pending /> : "—";
     }
     return String(Math.floor(Number(n)));
   })();
   const accountMatcherErrors = (() => {
     const n = scopedPluginRunRow?.errors_today;
     if (n == null || !Number.isFinite(Number(n))) {
-      return accountKpiPending || (chartsBusy && !scopedPluginRunRow) ? "…" : "—";
+      return "—";
     }
     return String(Math.floor(Number(n)));
   })();
 
   const ingressMetric = (value: number | null | undefined, suffix = ""): string => {
     if (value == null || !Number.isFinite(value)) {
-      return ingressQ.isFetching && !ingressQ.data ? "…" : "—";
+      return "—";
     }
     return `${Math.round(value).toLocaleString()}${suffix}`;
   };
@@ -429,7 +432,7 @@ export default function ChartsPage() {
     return botSelectDropdownLabel(botNick(account) || "BOT", account);
   }
 
-  const mastheadBot = (
+  const accountFilter = (
       <ChromeField label="账号" icon={Bot} className="shrink-0">
         <BotAccountCombobox
           value={selectedAccount != null ? String(selectedAccount) : ALL_BOTS}
@@ -455,7 +458,6 @@ export default function ChartsPage() {
         responsiveActions
         actions={
           <div className="flex flex-wrap items-center gap-1.5">
-            {mastheadBot}
             <RefreshIconButton
                 busy={refreshing}
                 label="刷新"
@@ -467,6 +469,7 @@ export default function ChartsPage() {
       />
 
       <ChromeTools wrapOnNarrow>
+          {accountFilter}
           <DateModeFilter
             size="toolbar"
             start={rangeStart}
@@ -489,11 +492,13 @@ export default function ChartsPage() {
             </Card>
             <Card className="charts-dashboard__metric-card" role="region" aria-label="今日运行">
               <h2><PanelTitleIcon icon={Activity} /> 今日运行</h2>
+              {accountKpiPending && !scopedPluginRunRow ? <ConsoleBlockSkeleton label="正在加载今日运行" /> : <>
               <MetricTile label="今日消息" value={accountTodayMsg} hint="接收 / 发送" />
               <div className="charts-dashboard__metric-strip">
                 <MetricTile label="今日插件处理" value={accountMatcherRuns} hint={`异常 ${accountMatcherErrors}`} />
                 <MetricTile label="今日协议调用" value={accountTodayApi} />
               </div>
+              </>}
             </Card>
             <Card className="charts-dashboard__metric-card" role="region" aria-label="所选区间">
               <h2><PanelTitleIcon icon={BarChart3} /> 所选区间</h2>
@@ -523,15 +528,17 @@ export default function ChartsPage() {
                   <CardTitle className="panel__title flex items-center gap-1.5">
                     <PanelTitleIcon icon={LineChart} />
                     区间趋势
+                    <ConfigHelpTrigger title="区间趋势统计口径">按日统计，插件处理按 Matcher 执行次数计，与用户命令次数不同</ConfigHelpTrigger>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead">按日显示消息、插件处理和 API 调用；插件处理指 Matcher 执行，并不等同于用户命令</p>
-                  <ChartsMonthlyCommandChart
-                    rows={monthlyDailyRows}
-                    busy={rangeBusy || chartsBusy}
-                    emptyText="所选区间暂无数据"
-                  />
+                  {rangeTotalsPending ? <ConsoleBlockSkeleton lines={6} label="正在加载区间趋势" /> : (
+                    <ChartsMonthlyCommandChart
+                      rows={monthlyDailyRows}
+                      busy={rangeBusy || chartsBusy}
+                      emptyText="所选区间暂无数据"
+                    />
+                  )}
                 </CardContent>
               </Card>
               <Card className={cn(CHART_PANEL, "charts-page__panel--hero")}>
@@ -542,17 +549,18 @@ export default function ChartsPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead">所选区间内每日活跃群数</p>
-                  <ChartsNamedSeriesTrend
-                    series={dagTrendSeries}
-                    busy={rangeBusy}
-                    showSummary={false}
-                    axisUnit=""
-                    emptyText={selectedAccount == null && dailyRangeQ.data && !dailyRangeQ.data.active_groups_by_day
-                      ? "当前版本没有汇总趋势，请切换单个账号"
-                      : "暂无活跃群数据"}
-                    compact
-                  />
+                  {rangeTotalsPending ? <ConsoleBlockSkeleton lines={6} label="正在加载活跃群趋势" /> : (
+                    <ChartsNamedSeriesTrend
+                      series={dagTrendSeries}
+                      busy={rangeBusy}
+                      showSummary={false}
+                      axisUnit=""
+                      emptyText={selectedAccount == null && dailyRangeQ.data && !dailyRangeQ.data.active_groups_by_day
+                        ? "当前版本没有汇总趋势，请切换单个账号"
+                        : "暂无活跃群数据"}
+                      compact
+                    />
+                  )}
                 </CardContent>
               </Card>
             </div>
@@ -566,17 +574,19 @@ export default function ChartsPage() {
                   <CardTitle className="panel__title flex items-center gap-1.5">
                     <PanelTitleIcon icon={BarChart3} />
                     插件排行
+                    <ConfigHelpTrigger title="插件排行统计口径">按今日插件处理次数排序</ConfigHelpTrigger>
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead mb-0">按插件排行 · 今日处理次数</p>
-                  <ChartsHorizontalRankBars
-                    points={topPluginBars}
-                    unit="次"
-                    accent={PLUGIN_TODAY_BAR_ACCENT}
-                    softScale
-                    emptyText={chartsBusy ? "加载中…" : "暂无今日数据"}
-                  />
+                  {pluginStatsPending ? <ConsoleBlockSkeleton lines={6} label="正在加载插件排行" /> : (
+                    <ChartsHorizontalRankBars
+                      points={topPluginBars}
+                      unit="次"
+                      accent={PLUGIN_TODAY_BAR_ACCENT}
+                      softScale
+                      emptyText="暂无今日数据"
+                    />
+                  )}
                   <ChartsPluginFilter
                     embedded
                     open={rankFilterOpen}
@@ -599,14 +609,15 @@ export default function ChartsPage() {
                   </CardTitle>
                 </CardHeader>
                 <CardContent className={CHART_PANEL_BD}>
-                  <p className="muted charts-page__section-lead mb-0">时间桶趋势</p>
-                  <ChartsNamedSeriesTrend
-                    series={matcherTrendSeries}
-                    busy={chartsBusy}
-                    chartUid="charts-matcher-bucket"
-                    maxSeries={12}
-                    emptyText="暂无插件处理记录"
-                  />
+                  {pluginStatsPending ? <ConsoleBlockSkeleton lines={6} label="正在加载插件处理趋势" /> : (
+                    <ChartsNamedSeriesTrend
+                      series={matcherTrendSeries}
+                      busy={chartsBusy}
+                      chartUid="charts-matcher-bucket"
+                      maxSeries={12}
+                      emptyText="暂无插件处理记录"
+                    />
+                  )}
                   <ChartsPluginFilter
                     embedded
                     open={matcherFilterOpen}
@@ -640,6 +651,7 @@ export default function ChartsPage() {
               <div className="flex min-w-0 items-center gap-1.5">
                 <PanelTitleIcon icon={Activity} />
                 <h2 className="panel__title">入站调度</h2>
+                <ConfigHelpTrigger title="入站调度刷新频率">每 15 秒刷新</ConfigHelpTrigger>
                 <Link to="/repeater" className="ml-2 inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-sm text-xs text-muted-foreground hover:text-foreground hover:underline">
                   查看复读运行<ChevronRight className="size-3" aria-hidden />
                 </Link>
@@ -649,7 +661,6 @@ export default function ChartsPage() {
                   {ingressAlerts.length ? <CircleAlert className="size-3" aria-hidden /> : null}
                   {ingressStatusLabel}
                 </Badge>
-                <span className="text-xs text-muted-foreground">每 15 秒刷新</span>
                 <Select value={String(ingressHistoryWindowSec)} onValueChange={(value) => setIngressHistoryWindowSec(Number(value))}>
                   <SelectTrigger className="charts-page__ingress-window w-auto min-w-[5.5rem] text-xs" aria-label="入站历史时间范围">
                     <SelectValue />
@@ -667,6 +678,7 @@ export default function ChartsPage() {
                 />
               </div>
             </div>
+            {!querySettled(ingressQ) ? <ConsoleBlockSkeleton lines={5} label="正在加载入站调度" /> : <>
             <div className="charts-page__kpi home-kpi-bar charts-page__kpi--ingress-key" aria-label="入站调度关键指标">
               <MetricTile label="群消息" value={ingressMetric(ingress?.group_messages)} hint="今日累计" />
               <MetricTile label="入站分发 P95" value={ingressMetric(ingress?.ingress_duration_ms_p95, " ms")} hint={`背压 ${ingressMetric(ingress?.overload_signals)}`} />
@@ -698,6 +710,7 @@ export default function ChartsPage() {
                 </span>
               </div>
             ) : null}
+            </>}
           </section>
 
       </div>

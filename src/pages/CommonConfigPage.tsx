@@ -1,11 +1,11 @@
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { PenLine, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { fetchCommonConfigSections } from "@/api/fullConsole";
 import CommonConfigForm from "@/components/CommonConfigForm";
 import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
-import PanelTitleIcon from "@/components/PanelTitleIcon";
+import { Card } from "@/components/ui/card";
 import SegTabs from "@/components/SegTabs";
 import StateBlock from "@/components/StateBlock";
 import { Button } from "@/components/ui/button";
@@ -49,12 +49,10 @@ export default function CommonConfigPage() {
           <div className="common-config-page__grid">
             {filtered.map((s) => (
               <Link key={s.id} to={`/common-config/${encodeURIComponent(s.id)}`} className="common-config-page__card-link">
-                <section className="panel common-config-page__card">
-                  <div className="panel__bd">
-                    <div className="common-config-page__card-title">{s.title}</div>
-                    <div className="muted common-config-page__card-id">{s.id}</div>
-                  </div>
-                </section>
+                <Card className="common-config-page__card p-4">
+                  <div className="common-config-page__card-title">{s.title}</div>
+                  <div className="muted common-config-page__card-id">{s.id}</div>
+                </Card>
               </Link>
             ))}
           </div>
@@ -67,38 +65,29 @@ export default function CommonConfigPage() {
   return (
     <div className="common-config-page console-hub-page page-viewport">
       <PageMasthead
+        responsiveActions
         title={sectionId}
         actions={
-          <Button type="button" variant="outline" size="sm" icon={ArrowLeft} iconMotion="back" onClick={() => navigate("/common-config")}>
-            返回列表
-          </Button>
+          <>
+            <SegTabs
+              ariaLabel="编辑模式"
+              value={mode}
+              onValueChange={(v) => setMode(v === "raw" ? "raw" : "form")}
+              options={[
+                { value: "form", label: "表单" },
+                { value: "raw", label: "Raw TOML" },
+              ]}
+            />
+            <Button type="button" variant="outline" size="sm" icon={ArrowLeft} iconMotion="back" onClick={() => navigate("/common-config")}>
+              返回列表
+            </Button>
+          </>
         }
       />
-      <section className="panel common-config-page__card">
-        <div className="panel__hd panel__hd--split">
-          <h2 className="panel__title flex items-center gap-1.5">
-            <PanelTitleIcon icon={PenLine} />
-            编辑模式
-          </h2>
-        </div>
-        <div className="panel__bd">
-          <SegTabs
-            ariaLabel="编辑模式"
-            value={mode}
-            onValueChange={(v) => setMode(v === "raw" ? "raw" : "form")}
-            options={[
-              { value: "form", label: "表单" },
-              { value: "raw", label: "Raw TOML" },
-            ]}
-          />
-        </div>
-      </section>
       <div className="page-viewport__body">
-      <section className="panel common-config-page__card">
-        <div className="panel__bd">
+        <Card className="common-config-page__card p-4">
           <CommonConfigForm sectionId={sectionId} mode={mode} savedMessage={mode === "raw" ? "原始配置已保存" : "已保存"} />
-        </div>
-      </section>
+        </Card>
       </div>
     </div>
   );

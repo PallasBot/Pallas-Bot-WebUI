@@ -24,25 +24,6 @@
   gap: var(--console-page-masthead-gap, 18px);
 }
 .setup-wizard-page .page-masthead { margin-bottom: 0; }
-.setup-wizard-page__welcome {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 16px;
-  padding: 20px;
-}
-.setup-wizard-page__welcome-mark {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 52px;
-  height: 52px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  color: var(--text);
-}
-.setup-wizard-page__welcome-mark img { width: 44px; height: 44px; border-radius: calc(var(--radius-control) * 0.75); object-fit: cover; }
-.setup-wizard-page__welcome > .min-w-0 { flex: 1 1 220px; }
 .setup-wizard-page__grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -83,17 +64,17 @@
 .setup-wizard-page__continue { justify-content: flex-end; border-top: 1px solid var(--border); padding-top: 16px; }
 .setup-wizard-page > .page-viewport__body { container-type: inline-size; }
 @container (min-width: 760px) {
-  .setup-wizard-page__grid { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+  .setup-wizard-page__grid {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    width: min(100%, 68rem);
+    margin: auto;
+    align-items: start;
+  }
 }
 @media (max-width: 560px) {
   .console-setup-gate__card { padding: 16px; }
-  .setup-wizard-page__welcome,
   .setup-wizard-page__card-header,
   .setup-wizard-page__card-content { padding: 16px; }
-  .setup-wizard-page__welcome { gap: 12px; }
-  .setup-wizard-page__welcome > .min-w-0 { flex: 1 1 0; }
-  .setup-wizard-page__welcome-mark { width: 44px; height: 44px; }
-  .setup-wizard-page__welcome-mark img { width: 36px; height: 36px; }
   .setup-wizard-page__actions > *,
   .setup-wizard-page__continue > * { flex: 1 1 auto; }
 }

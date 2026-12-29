@@ -16,7 +16,6 @@ import { isKnownSetupStatus, setupCheckError, useConsoleSetupStatus } from "@/ho
 import "@/styles/setup-wizard-page.css";
 import { ArrowRight, CheckCircle2, KeyRound, Plug, Puzzle, RefreshCw, ShieldCheck } from "lucide-react";
 import { safeInternalRedirect } from "@/utils/safeInternalRedirect";
-import brandMark from "@/assets/brand-avatar.png?url";
 
 export default function SetupWizardPage() {
   const navigate = useNavigate();
@@ -89,6 +88,11 @@ export default function SetupWizardPage() {
       <PageMasthead
         title={<><ShieldCheck className="panel__title-ico size-[1.15em] shrink-0 opacity-80" aria-hidden />首次设置</>}
         showNavIcon={false}
+        meta={
+          <Badge variant={setupCompleted ? "success" : known ? "warn" : "neutral"} size="compact">
+            {setupCompleted ? "已就绪" : known ? "待设置" : checking ? "正在检查" : "未确认"}
+          </Badge>
+        }
         actions={
           <Button
             type="button"
@@ -105,23 +109,6 @@ export default function SetupWizardPage() {
       />
 
       <div className="page-viewport__body">
-        <Card className="setup-wizard-page__welcome">
-          <div className="setup-wizard-page__welcome-mark" aria-hidden>
-            <img src={brandMark} alt="" width={44} height={44} />
-          </div>
-          <div className="min-w-0">
-            <div className="setup-wizard-page__card-head">
-              <h2 className="text-lg font-semibold tracking-tight">欢迎使用 Pallas-Bot</h2>
-              <Badge variant={setupCompleted ? "success" : known ? "warn" : "neutral"} size="compact">
-                {setupCompleted ? "已就绪" : known ? "待设置" : checking ? "正在检查" : "未确认"}
-              </Badge>
-            </div>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {setupCompleted ? "安全设置已完成，可以开始使用控制台" : "完成安全设置即可使用控制台"}
-            </p>
-          </div>
-        </Card>
-
         <div className="setup-wizard-page__grid">
           <Card className="min-w-0">
             <CardHeader className="gap-2 space-y-0 border-b setup-wizard-page__card-header">
@@ -184,10 +171,9 @@ export default function SetupWizardPage() {
           <Card className="min-w-0">
             <CardHeader className="gap-2 space-y-0 border-b setup-wizard-page__card-header">
               <div className="setup-wizard-page__card-head">
-                <CardTitle>下一步</CardTitle>
+                <CardTitle withIcon><PanelTitleIcon icon={ArrowRight} />下一步</CardTitle>
                 <Badge variant="outline" size="compact">按需配置</Badge>
               </div>
-              <p className="text-sm text-muted-foreground">可稍后在控制台中完成</p>
             </CardHeader>
             <CardContent className="setup-wizard-page__card-content setup-wizard-page__optional">
               <section className="setup-wizard-page__optional-section">

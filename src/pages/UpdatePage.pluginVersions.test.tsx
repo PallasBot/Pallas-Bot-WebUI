@@ -105,6 +105,7 @@ it("direct entry uses a unified installed list, filter, search, lock and version
   expect(api.community).toHaveBeenCalledTimes(2);
   expect(screen.queryByText("未安装")).toBeNull();
   const list = screen.getByRole("list", { name: "已安装插件版本" });
+  expect(document.querySelector(".page-viewport .page-viewport")).toBeNull();
   expect(within(list).getAllByRole("listitem")).toHaveLength(5);
   expect(screen.getByText("最低 Bot ≥ 4.5")).toBeTruthy();
   expect(document.querySelector('img[src*="example.invalid"]')).toBeNull();

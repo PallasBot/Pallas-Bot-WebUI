@@ -255,6 +255,7 @@
 
 .charts-page__ingress-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -366,7 +367,6 @@
   min-width: 0;
 }
 
-.charts-page__section-lead,
 .charts-page__section-note {
   margin: 0 0 14px;
   font-size: 0.875rem;

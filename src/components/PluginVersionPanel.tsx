@@ -318,7 +318,6 @@ export default function PluginVersionPanel({ refreshHost }: { refreshHost: HTMLE
             {officialQ.isFetching || communityQ.isFetching ? "刷新中…" : "刷新"}
           </Button>,
       refreshHost) : null}
-    <div className="plugin-version-panel page-viewport min-w-0">
       <ChromeTools className="plugin-version-panel__toolbar border-[var(--foundation-panel-edge)]" wrapOnNarrow>
         <div className="plugin-version-panel__search">
           <form role="search" autoComplete="off" name="plugin-version-filter" onSubmit={(event) => event.preventDefault()} className="relative min-w-0 flex-1">
@@ -479,7 +478,6 @@ export default function PluginVersionPanel({ refreshHost }: { refreshHost: HTMLE
           onDone={async () => { await refreshAll(); }}
         />
       ) : null}
-    </div>
     {confirmDialog}
     </>
   );

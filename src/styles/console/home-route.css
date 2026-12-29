@@ -39,6 +39,7 @@
 }
 
 .home-body {
+  container: home / inline-size;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -73,7 +74,7 @@
   flex: 1 1 480px;
 }
 
-@media (min-width: 64rem) {
+@container home (min-width: 64rem) {
   .home-kpi-head {
     flex-wrap: nowrap;
   }
@@ -131,7 +132,7 @@
   gap: 6px;
 }
 
-@media (width < 64rem) {
+@container home (width < 64rem) {
   .home-kpi-head {
     flex-direction: column;
     gap: 10px;
@@ -164,7 +165,7 @@
   gap: 20px;
 }
 
-@media (max-width: 960px) {
+@container home (max-width: 960px) {
   .home-grid {
     grid-template-columns: 1fr;
     grid-template-areas:
@@ -175,14 +176,15 @@
   }
 }
 
-@media (max-width: 640px) {
-  .home-grid {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-      "acct"
-      "sys"
-      "verL"
-      "verR";
+@container home (width < 48rem) {
+  .home-kpi-head > .home-kpi-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .home-kpi-head .metric-tile:nth-child(odd) {
+    border-left: none;
+  }
+  .home-kpi-head .metric-tile:nth-child(n + 3) {
+    border-top: 1px solid var(--surface-divider);
   }
 }
 
@@ -699,7 +701,7 @@ html[data-layout="hub"] .home-sys-grid > .home-sys-card + .home-sys-card {
 .home-acct-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 0;
 }
 
 .home-acct-tile {
@@ -707,15 +709,19 @@ html[data-layout="hub"] .home-sys-grid > .home-sys-card + .home-sys-card {
   flex-direction: column;
   gap: 4px;
   min-height: 76px;
-  /* padding 需盖住 --radius-md 大圆角，避免顶/左文字贴弧 */
-  padding: 16px 18px;
-  border-radius: var(--radius-md);
-  border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  background: color-mix(in srgb, var(--bg-card) 55%, var(--bg-muted) 45%);
+  padding: 12px 16px;
 }
 
-.home-acct-tile--sub {
-  background: color-mix(in srgb, var(--bg-card) 72%, var(--bg-muted) 28%);
+.home-acct-tile:nth-child(even) {
+  border-inline-start: 1px solid var(--surface-divider);
+}
+
+.home-acct-tile:nth-child(n + 3) {
+  border-top: 1px solid var(--surface-divider);
+}
+
+.home-acct-tile:is(:hover, :focus-within) {
+  background: var(--bg-muted);
 }
 
 .home-acct-tile__label {
@@ -951,15 +957,6 @@ html[data-layout="hub"] .home-sys-grid > .home-sys-card + .home-sys-card {
   font-size: 0.6875rem;
   font-weight: 500;
 }
-html[data-layout="hub"][data-theme="light"] .home-acct-tile {
-  background: #fafbfc;
-  border-color: rgba(15, 23, 42, 0.06);
-}
-
-html[data-layout="hub"][data-theme="light"] .home-acct-tile--sub {
-  background: #f4f6f8;
-}
-
 /* Nested account stats share the global glass opacity instead of an opaque fill. */
 html[data-layout="hub"][data-surface="glass"] :is(.home-acct-tile, .home-acct-pending-pill, .home-acct__avatar) {
   background: var(--surface-glass-fill);
@@ -983,9 +980,6 @@ html[data-layout="hub"][data-surface="glass"] .home-acct-pending-pill:hover {
     padding-top: 2px;
   }
 
-  .home-acct-grid {
-    gap: 8px;
-  }
   .home-acct-tile {
     min-height: 70px;
     padding: 14px 16px;

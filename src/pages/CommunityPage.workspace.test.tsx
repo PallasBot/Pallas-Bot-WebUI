@@ -181,12 +181,14 @@ it("labels reported account totals, center corpus availability, and Redis estima
   api.corpus.mockResolvedValue({ deployment: { community_stats_enabled: false }, sources: { community: { enabled: false, enrolled: false } } });
   api.federation.mockResolvedValue({ pool_stats: { members_total: 10, members_online: 5, coord_active_deployments: null } });
   const { user } = setup();
+  await user.click(await screen.findByRole("button", { name: /在线统计口径/ }));
   await screen.findByText(/未按 QQ 去重/);
   expect(await screen.findByText("已开放")).not.toBeNull();
   expect(screen.getByText(/公开名册会向中心提供 Bot QQ/)).not.toBeNull();
   await user.click(screen.getByRole("link", { name: /^多机协同/ }));
   await user.click(screen.getByText("接入与排查"));
   await screen.findByText("去重活跃（估计）");
+  await user.click(screen.getByRole("button", { name: /社区协同池统计口径/ }));
   expect(screen.getByText(/非实时名册/)).not.toBeNull();
   expect(screen.getByText("去重活跃（估计）").nextElementSibling?.textContent).toBe("—");
 });
