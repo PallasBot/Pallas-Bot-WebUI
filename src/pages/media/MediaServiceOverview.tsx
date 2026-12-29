@@ -2,7 +2,8 @@ import { Activity, ArrowRight, type LucideIcon } from "lucide-react";
 import type { AiRuntimeStatus } from "@/api/console";
 import { aiRuntimeLayoutLabel } from "@/config/aiConstants";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
 
 type ServiceState = { label: string; description: string; tone: "success" | "warn" | "secondary" };
@@ -33,16 +34,16 @@ function FeatureShortcut({ feature, onChoose }: { feature: Feature; onChoose: ()
       type="button"
       onClick={onChoose}
       className={cn(
-        "group grid h-full w-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start gap-2 rounded-lg border border-pallas-border p-2.5 text-left sm:grid-cols-[auto_minmax(0,1fr)_auto]",
-        "hover:bg-pallas-muted/30 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "group flex h-full w-full min-w-0 items-center gap-2.5 rounded-pallas-md border border-transparent bg-muted/45 px-3 py-2.5 text-left transition-colors hover:border-border/60 hover:bg-muted/80",
+        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
       )}
     >
-      <Icon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="min-w-0 space-y-0.5">
-        <span className="block text-sm font-semibold leading-snug">{feature.label}</span>
-        <span className="block text-xs leading-5 text-muted-foreground">{feature.lead}</span>
+      <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold leading-snug">{feature.label}</span>
+        <span className="block truncate text-xs leading-5 text-muted-foreground">{feature.lead}</span>
       </span>
-      <ArrowRight className="mt-0.5 hidden size-3.5 shrink-0 sm:block text-muted-foreground group-hover:text-foreground" aria-hidden />
+      <ArrowRight className="size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-foreground" aria-hidden />
     </button>
   );
 }
@@ -57,29 +58,29 @@ export default function MediaServiceOverview<T extends Feature>({
   return (
     <section className="space-y-3" aria-label="媒体服务概览">
       <Card>
-        <CardContent className="space-y-2.5 p-3 sm:p-4">
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-            <h4 className="flex items-center gap-2 text-sm font-semibold"><Activity className="size-4 text-muted-foreground" aria-hidden />服务状态</h4>
-            {deployment && !error ? <span className="text-xs text-muted-foreground">{deployment}</span> : null}
+        <CardContent className="space-y-4 p-4 sm:p-5">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" role="status">
+              <CardTitle withIcon><PanelTitleIcon icon={Activity} />服务状态</CardTitle>
+              <Badge variant={state.tone} size="compact" className="shrink-0">{state.label}</Badge>
+              <p className="text-xs leading-relaxed text-muted-foreground">{state.description}</p>
+            </div>
+            {deployment && !error ? <Badge variant="outline" size="compact" className="shrink-0">{deployment}</Badge> : null}
           </div>
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5" role="status">
-            <Badge variant={state.tone} size="compact" className="shrink-0">{state.label}</Badge>
-            <p className="text-xs leading-relaxed text-muted-foreground">{state.description}</p>
+          <div className="grid gap-4 border-t border-[var(--surface-divider)] pt-4 lg:grid-cols-[minmax(200px,1fr)_minmax(0,3.2fr)]">
+            <section className="grid min-w-0 grid-rows-[auto_1fr] gap-2" aria-label="模型与素材">
+              <h4 className="text-xs font-medium text-muted-foreground">模型与素材</h4>
+              <FeatureShortcut feature={asset} onChoose={() => onChoose(asset.value)} />
+            </section>
+            <section className="min-w-0 space-y-2" aria-label="功能设置">
+              <h4 className="text-xs font-medium text-muted-foreground">功能设置</h4>
+              <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(168px,1fr))]">
+                {features.map((feature) => <FeatureShortcut key={feature.value} feature={feature} onChoose={() => onChoose(feature.value)} />)}
+              </div>
+            </section>
           </div>
         </CardContent>
       </Card>
-      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,3fr)]">
-        <section className="grid min-w-0 grid-rows-[auto_1fr] gap-2" aria-label="模型与素材">
-          <h4 className="text-xs font-medium text-muted-foreground">模型与素材</h4>
-          <FeatureShortcut feature={asset} onChoose={() => onChoose(asset.value)} />
-        </section>
-        <section className="min-w-0 space-y-2" aria-label="功能设置">
-          <h4 className="text-xs font-medium text-muted-foreground">功能设置</h4>
-          <div className="grid gap-2 min-[375px]:grid-cols-2 xl:grid-cols-4">
-            {features.map((feature) => <FeatureShortcut key={feature.value} feature={feature} onChoose={() => onChoose(feature.value)} />)}
-          </div>
-        </section>
-      </div>
     </section>
   );
 }

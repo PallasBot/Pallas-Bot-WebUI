@@ -14161,7 +14161,11 @@ html[data-theme="light"] .corpus-hot__pill-score {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 10px;
-  align-items: baseline;
+  align-items: flex-start;
+}
+
+.database-backups-page__card-hd > [role="checkbox"] {
+  margin-top: 2px;
 }
 
 .database-backups-page__card-name,
@@ -14170,6 +14174,11 @@ html[data-theme="light"] .corpus-hot__pill-score {
   font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
+}
+
+.database-backups-page__card-size {
+  align-self: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .database-backups-page__card-meta {

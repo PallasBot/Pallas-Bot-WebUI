@@ -625,7 +625,7 @@ export default function DatabasePage() {
         ariaLabel="数据库分区"
         tone="accent"
         fullOnNarrow
-        className="page-pinned"
+        className="page-pinned self-start max-[560px]:self-stretch"
         value={activeSection}
         listClassName="max-[560px]:flex-wrap!"
         options={sectionIds.map(id => {
