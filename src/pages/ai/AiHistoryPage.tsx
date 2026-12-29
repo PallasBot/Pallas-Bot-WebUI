@@ -58,6 +58,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import SearchInput from "@/components/SearchInput";
+import SegTabs from "@/components/SegTabs";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { NativeTextarea } from "@/components/ui/textarea";
@@ -440,7 +441,7 @@ export default function AiHistoryPage() {
 
   return (
     <div className="surface-foundation-page w-full min-w-0">
-      <div className="ai-session-frame panel flex overflow-hidden rounded-pallas-lg border bg-card">
+      <div className="ai-session-frame flex overflow-hidden rounded-pallas-lg border bg-card">
         {/* 左栏：会话列表（窄栏） */}
         <div
           className={cn(
@@ -456,14 +457,22 @@ export default function AiHistoryPage() {
             <div className="ai-session-frame__scope">
               <AiObservationScopeFields showGroup={false} compactAccount />
             </div>
-              <div className="seg-tabs--routes ai-session-frame__kind" role="group" aria-label="会话类型">
-                {CHAT_KINDS.map(({ value, label }) => (
-                  <button key={value} type="button" className="console-control"
-                    aria-pressed={chatKind === value} onClick={async () => { if (value === chatKind || !(await allowDiscard())) return; setChatKind(value); clearSelection(false); }}>
-                    {label}
-                  </button>
-                ))}
-              </div>
+              <SegTabs
+                ariaLabel="会话类型"
+                value={chatKind}
+                options={CHAT_KINDS}
+                tone="inset"
+                size="toolbar"
+                fullOnNarrow
+                className="ai-session-frame__kind"
+                onValueChange={(value) => {
+                  void (async () => {
+                    if (value === chatKind || !(await allowDiscard())) return;
+                    setChatKind(value as ChatKind);
+                    clearSelection(false);
+                  })();
+                }}
+              />
             <SearchInput
               aria-label="筛选会话"
               value={listQuery}
@@ -552,7 +561,7 @@ export default function AiHistoryPage() {
                   </div>
                 </div>
                 <div className="ai-session-frame__actions console-control-row console-control-row--compact flex min-w-0 items-center justify-end gap-1">
-                <TabsList aria-label="会话详情分栏" className="ai-session-frame__detail-tabs seg-tabs--accent seg-tabs--inset h-8 max-w-full gap-0.5 p-0.5">
+                <TabsList aria-label="会话详情分栏" className="ai-session-frame__detail-tabs seg-tabs--accent seg-tabs--inset h-[var(--console-compact-row-height,36px)] max-w-full gap-0.5 p-0.5">
                   <TabsTrigger value="turns"><MessageSquare className="size-4 shrink-0" aria-hidden />对话</TabsTrigger>
                   <TabsTrigger value="annotate" className="gap-1">
                     <ClipboardCheck className="size-4 shrink-0" aria-hidden />评价

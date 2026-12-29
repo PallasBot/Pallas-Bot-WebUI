@@ -168,7 +168,7 @@ export default function AiRetrievalContent({ knowledgeSourcesQ, knowledgeInvento
               </Card>
               <Card>
                 <CardHeader className="p-3 sm:p-4 pb-2">
-                  <CardTitle className="text-sm font-medium text-muted-foreground">
+                  <CardTitle density="compact">
                     片段最多的知识源
                   </CardTitle>
                 </CardHeader>

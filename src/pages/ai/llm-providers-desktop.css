@@ -438,7 +438,7 @@
 }
 
 .llm-model-library__dialog .llm-model-library__price-rule input[inputmode="decimal"] {
-  height: 2.35rem;
+  height: var(--console-compact-row-height, 36px);
   font-size: 0.875rem;
   font-variant-numeric: tabular-nums;
 }
@@ -478,8 +478,7 @@
 /* Trial: only editable controls in the model dialog, not the console theme. */
 .llm-model-library__dialog {
   --llm-control-focus: color-mix(in srgb, var(--primary) 75%, var(--foreground));
-  --llm-control-ring: color-mix(in srgb, var(--llm-control-focus) 16%, transparent);
-  --llm-control-height: 2.375rem;
+  --llm-control-height: var(--console-compact-row-height, 36px);
 }
 
 .llm-model-library__dialog :is(input[inputmode="decimal"], input[inputmode="numeric"], button[role="combobox"]) {
@@ -494,9 +493,10 @@
 
 .llm-model-library__dialog :is(input[inputmode="decimal"], input[inputmode="numeric"], button[role="combobox"]):focus-visible,
 .llm-model-library__dialog button[role="combobox"][data-state="open"] {
-  outline: none;
+  outline: 2px solid var(--control-foundation-focus, var(--llm-control-focus));
+  outline-offset: 1px;
   border-color: var(--llm-control-focus);
-  box-shadow: 0 0 0 2px var(--llm-control-ring);
+  box-shadow: none;
 }
 
 .llm-model-library__dialog input[inputmode="decimal"] {
@@ -538,9 +538,8 @@
 
 /* Keep depth on the workspace panels and overlay; fields and list rows stay flat. */
 :is(.llm-provider-workspace, .llm-model-library__dialog) {
-  --llm-workspace-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
   --llm-keyboard-focus: var(--control-foundation-focus, color-mix(in srgb, var(--primary) 75%, var(--foreground)));
-  font-family: var(--llm-workspace-font);
+  font-family: var(--font-sans, sans-serif);
 }
 
 .llm-provider-workspace {
@@ -815,10 +814,6 @@ summary.llm-provider-form-group__heading::after {
 }
 
 @media (min-width: 1180px) {
-  .llm-provider-workspace--directory[data-has-editor="true"] {
-    grid-template-columns: clamp(12rem, 17vw, 15rem) minmax(0, 1fr);
-  }
-
   .llm-provider-workspace--directory .llm-provider-workspace__editor-actions > .llm-provider-workspace__library-test {
     display: inline-flex;
   }
@@ -991,9 +986,6 @@ summary.llm-provider-form-group__heading::after {
     top: 0;
     max-height: calc(100dvh - 15rem);
   }
-}
-
-@media (min-width: 1180px) and (min-height: 540px) {
   .page-viewport__body .llm-provider-workspace--directory[data-has-editor="true"] > .llm-provider-workspace__rail { top: 0; }
   .page-viewport__body .llm-provider-workspace--directory[data-has-editor="true"] .llm-provider-workspace__rail > .llm-provider-workspace__list { max-height: calc(100dvh - 15rem); }
 }

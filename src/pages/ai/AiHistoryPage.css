@@ -1,4 +1,4 @@
-.ai-session-frame.panel {
+.ai-session-frame {
   min-height: 26rem;
   height: calc(100dvh - 2 * var(--pallas-canvas-padding, 2rem));
   padding: 0;
@@ -43,11 +43,11 @@
 
 /* The list type filter and detail modes are nested controls, not page tabs. */
 .ai-session-frame__header .ai-session-frame__detail-tabs[role="tablist"] {
-  --tab-rail-size: var(--tab-rail-compact, 2rem);
+  --tab-rail-size: var(--console-compact-row-height, 36px);
 }
 
 @media (max-width: 639px) {
-  .ai-session-frame.panel {
+  .ai-session-frame {
     min-height: 20rem;
     height: calc(100dvh - 10rem);
   }

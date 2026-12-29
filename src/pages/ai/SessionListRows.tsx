@@ -30,14 +30,14 @@ export default function SessionListRows({ filteredSessions, selectedKey, onSelec
                             <span className="min-w-0 truncate text-[13px] font-semibold leading-none tracking-tight">
                               {sessionTitle(s)}
                             </span>
-                            <span className="ml-auto shrink-0 text-[10px] tabular-nums text-muted-foreground">
+                            <span className="ml-auto shrink-0 text-xs tabular-nums text-muted-foreground">
                               {relativeTime(s.last_created_at)}
                             </span>
                           </div>
-                          <p className="mt-1.5 truncate text-[12.5px] leading-snug text-pallas-foreground/80">
+                          <p className="mt-1.5 truncate text-xs leading-snug text-pallas-foreground/80">
                             {sessionPreview(s)}
                           </p>
-                          <div className="mt-1.5 flex items-center gap-1.5 text-[10.5px] text-muted-foreground">
+                          <div className="mt-1.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                             <span>{sessionPlaceLabel(s)}</span>
                             <span aria-hidden>·</span>
                             <span className="tabular-nums">{s.turn_count ?? 0} 轮</span>

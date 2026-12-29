@@ -236,14 +236,16 @@ export default function AiOverviewContent({ start, end, usageLink, historyRows, 
                   </CardContent>
                 </Card>
                 <Card>
-                  <CardContent className="space-y-1 p-3 sm:p-4">
-                    <div className="text-xs text-muted-foreground">记忆命中</div>
+                  <CardHeader className="p-3 pb-1 sm:p-4 sm:pb-1">
+                    <CardTitle density="compact">记忆命中</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-1 p-3 pt-0 sm:p-4 sm:pt-0">
                     <div className="text-xl font-semibold tabular-nums sm:text-2xl">
                       {loading
                         ? "…"
                         : formatCompactNumber(selectedMemoryRag.hitCount)}
                     </div>
-                    <div className="text-[11px] text-muted-foreground">
+                    <div className="text-xs text-muted-foreground">
                       命中率 {selectedMemoryRag.hitRate.toFixed(1)}%
                     </div>
                   </CardContent>

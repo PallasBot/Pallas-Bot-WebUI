@@ -92,8 +92,8 @@ it("requests the selected scope and server-side page/state, and displays server 
     offset: 0,
     state: "open",
   });
-  expect(screen.getByRole("button", { name: "未完成 1" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "已结束 1" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "未完成 1" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "已结束 1" })).toBeTruthy();
   expect(screen.getByText("第 1–1 条，共 2 条")).toBeTruthy();
   expect(screen.getByText("提醒")).toBeTruthy();
   expect(screen.getByText("Bot 10001")).toBeTruthy();
@@ -285,8 +285,8 @@ it("marks legacy unowned tasks and never offers cancellation", async () => {
   expect(row).not.toBeNull();
   expect(within(row!).getByText("归属未知 · 旧版服务")).toBeTruthy();
   expect(within(row!).queryByRole("button", { name: "取消" })).toBeNull();
-  expect(screen.getByRole("button", { name: "未完成" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: "全部" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "未完成" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "全部" })).toBeTruthy();
 });
 
 it("does not show task totals or legacy messaging while the request is loading or failed", async () => {
@@ -327,9 +327,9 @@ it("hides rows whose ownership conflicts with the verified task scope", async ()
   expect(screen.queryByText("错误 Bot")).toBeNull();
   expect(screen.getByRole("alert").textContent).toContain("部分任务归属");
   expect(screen.getAllByRole("button", { name: "取消" })).toHaveLength(1);
-  expect(screen.getByRole("button", { name: "未完成" })).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "未完成" })).toBeTruthy();
   expect(screen.queryByText("任务总数")).toBeNull();
-  expect(screen.queryByRole("button", { name: "未完成 2" })).toBeNull();
+  expect(screen.queryByRole("tab", { name: "未完成 2" })).toBeNull();
   expect(screen.queryByText("第 1–2 条，共 2 条")).toBeNull();
 });
 
@@ -362,7 +362,7 @@ it("switches state and paginates by resetting or increasing the server offset", 
     offset: 20,
     state: "open",
   }));
-  await user.click(screen.getByRole("button", { name: "已结束 39" }));
+  await user.click(screen.getByRole("tab", { name: "已结束 39" }));
   await waitFor(() => expect(api.fetchAgentTasks).toHaveBeenLastCalledWith({
     botId: 10001,
     groupId: 0,

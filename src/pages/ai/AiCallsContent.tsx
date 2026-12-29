@@ -74,7 +74,6 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                       <PanelTitleIcon icon={Wrench} />
                       工具调用
                     </CardTitle>
-                    <CardDescription>单次工具执行成功与失败</CardDescription>
                   </CardHeader>
                   <CardContent className="p-3 sm:p-6">
                     <ShareDistribution
@@ -96,9 +95,6 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                       <PanelTitleIcon icon={Wrench} />
                       工具会话
                     </CardTitle>
-                    <CardDescription>
-                      已开启工具能力的会话是否发起调用
-                    </CardDescription>
                   </CardHeader>
                   <CardContent className="p-3 sm:p-6">
                     <ShareDistribution
@@ -244,7 +240,7 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                         <CardTitle density="compact">最近错误</CardTitle>
                       </CardHeader>
                       <CardContent className="p-3 sm:p-4">
-                        <div className="overflow-x-auto">
+                        <div className="hidden overflow-x-auto min-[561px]:block">
                           <table className="w-full min-w-[30rem] table-fixed text-sm">
                             <colgroup>
                               <col className="w-[28%]" />
@@ -273,6 +269,17 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                             </tbody>
                           </table>
                         </div>
+                        <ul className="divide-y divide-pallas-border/60 min-[561px]:hidden">
+                          {stickerLabel.recent_errors.map((row) => (
+                            <li key={row.job_id} className="grid gap-1 py-2 text-xs">
+                              <div className="flex min-w-0 items-center justify-between gap-2">
+                                <span className="min-w-0 truncate font-mono" title={row.job_id}>{row.job_id}</span>
+                                <span className="shrink-0 text-muted-foreground">{row.state}</span>
+                              </div>
+                              <span className="break-words text-muted-foreground">{row.error}</span>
+                            </li>
+                          ))}
+                        </ul>
                       </CardContent>
                     </Card>
                   ) : null}
@@ -341,7 +348,8 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                           </ConsoleHint>
                         ) : null}
                         {stickerVisionData.recent.length ? (
-                          <div className="overflow-x-auto">
+                          <>
+                          <div className="hidden overflow-x-auto min-[561px]:block">
                             <table className="w-full min-w-[34rem] table-fixed text-sm">
                               <colgroup>
                                 <col className="w-[18%]" />
@@ -415,6 +423,23 @@ export default function AiCallsContent({ start, end, callDimension, setCallDimen
                               </tbody>
                             </table>
                           </div>
+                          <ul className="divide-y divide-pallas-border/60 min-[561px]:hidden">
+                            {stickerVisionData.recent.map((row) => (
+                              <li key={row.job_id} className="grid gap-1.5 py-2 text-xs">
+                                <div className="flex min-w-0 items-center justify-between gap-2">
+                                  <span className="min-w-0 truncate font-mono" title={row.job_id}>{row.job_id}</span>
+                                  <span className="shrink-0">{row.state}</span>
+                                </div>
+                                <div className="flex flex-wrap gap-x-3 gap-y-1 text-muted-foreground">
+                                  <span>{[row.provider, row.model].filter(Boolean).join(" / ") || "—"}</span>
+                                  <span>候选 {row.candidate_count}</span>
+                                  <span>{formatCallLatency(row.duration_ms ?? null)}</span>
+                                </div>
+                                <span className="break-words text-muted-foreground">{row.error || row.delivery_state}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          </>
                         ) : null}
                       </CardContent>
                     </Card>

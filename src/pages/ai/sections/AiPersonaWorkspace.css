@@ -250,12 +250,12 @@
 
   .ai-persona-card__header:has(.ai-persona-diagnostics),
   .ai-persona-scope {
-    position: relative;
+    align-items: flex-start;
   }
 
   .ai-persona-diagnostics {
-    position: absolute;
-    inset: 1rem 0.85rem auto auto;
+    position: static;
+    flex: 0 1 auto;
   }
 
   .ai-persona-scope {
@@ -267,8 +267,8 @@
   }
 
   .ai-persona-scope > .ai-persona-status {
-    position: absolute;
-    inset: 0.8rem 0 auto auto;
+    position: static;
+    margin-inline-start: auto;
   }
 
   .ai-persona-scope .chrome-tools__cluster {
