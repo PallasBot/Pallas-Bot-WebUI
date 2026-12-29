@@ -22,7 +22,7 @@ export default function BotRestartProgressDialog() {
     { label: "等待 Bot 重新连接", state: online ? "done" : timedOut ? "uncertain" : submitted ? "active" : "pending" },
     { label: "确认恢复在线", state: online ? "done" : "pending" },
   ];
-  return <OperationProgressDialog open={session.open} active={active} steps={steps}
+  return <OperationProgressDialog open={session.open} active={active} steps={steps} showBotOrbit
     title={online ? "Bot 已恢复在线" : timedOut ? "暂未确认 Bot 在线" : failed ? "重启 Bot 失败" : "正在重启 Bot"}
     description={active ? waitingLabel : online ? "可以继续使用控制台" : "请检查 Bot 日志和进程状态"}
     error={session.err || undefined} onClose={resetBotRestartSession} />;

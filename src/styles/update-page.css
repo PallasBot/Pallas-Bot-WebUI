@@ -551,25 +551,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-.update-page__apply-progress-bar {
-  height: 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--border-strong, var(--border)) 80%, transparent);
-  overflow: hidden;
-}
-
-.update-page__apply-progress-fill {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
-  transition: width 0.25s ease;
-}
-
-.update-page__apply-progress-fill--done {
-  width: 100%;
-}
-
 .update-page__release-ext-link {
   font-size: 13px;
 }

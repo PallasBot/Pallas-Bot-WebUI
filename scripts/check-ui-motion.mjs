@@ -6,6 +6,8 @@ import { chromium } from "playwright";
 const css = await Promise.all([
   "../src/styles/console/motion.css",
   "../src/styles/gs-trend-chart.css",
+  "../src/styles/bot-restart-dialog.css",
+  "../src/styles/task-progress-track.css",
 ].map(file => readFile(new URL(file, import.meta.url), "utf8")));
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
@@ -107,6 +109,42 @@ try {
       });
       await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       assert.ok(await page.evaluate(() => document.getAnimations().every(animation => animation.playState === "finished")));
+      // Desktop-style restart orbit and common operation rail, measured in the actual browser.
+      await page.setContent(`<!doctype html><html data-motion="${mode}"><head>
+        <style>:root{--accent:#4874dc;--text:#172132}${css.join("\n")}</style></head><body>
+        <div class="operation-progress-dialog__orbit"><img width="54" height="54" alt=""></div>
+        <div class="task-progress-track" style="width:200px"><span class="task-progress-track__fill task-progress-track__fill--busy"></span></div>
+        <div class="task-progress-track" style="width:200px"><span data-known class="task-progress-track__fill" style="width:2%"></span></div>
+        </body></html>`);
+      const operation = await page.evaluate(() => {
+        const orbit = document.querySelector(".operation-progress-dialog__orbit");
+        const ring = getComputedStyle(orbit, "::before");
+        const busy = document.querySelector(".task-progress-track__fill--busy");
+        const busyStyle = getComputedStyle(busy);
+        const known = document.querySelector("[data-known]");
+        return {
+          ring: { name: ring.animationName, time: ring.animationDuration, border: ring.borderTopColor, size: orbit.getBoundingClientRect().width, img: orbit.querySelector("img").getBoundingClientRect().width },
+          busy: { name: busyStyle.animationName, time: busyStyle.animationDuration, width: busy.getBoundingClientRect().width },
+          known: { width: known.getBoundingClientRect().width, transition: getComputedStyle(known).transitionDuration, height: known.parentElement.getBoundingClientRect().height },
+        };
+      });
+      assert.equal(operation.ring.size, 88);
+      assert.equal(operation.ring.img, 54);
+      assert.equal(operation.ring.border, "rgb(72, 116, 220)");
+      assert.equal(operation.busy.width, 76);
+      assert.equal(operation.known.width, 4);
+      assert.equal(operation.known.height, 6);
+      if (mode === "standard" && reducedMotion === "no-preference") {
+        assert.equal(operation.ring.name, "operation-progress-spin");
+        assert.equal(operation.ring.time, "1.2s");
+        assert.equal(operation.busy.name, "task-progress-sweep");
+        assert.equal(operation.busy.time, "1.35s");
+        assert.equal(operation.known.transition, "0.25s");
+      } else {
+        assert.equal(operation.ring.name, "none");
+        assert.equal(operation.busy.name, "none");
+        assert.equal(operation.known.transition, "0s");
+      }
       console.log(`PASS ${mode} / ${reducedMotion}`);
     } finally { await context.close(); }
   }

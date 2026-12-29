@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import "@/styles/update-page.css";
+import TaskProgressTrack from "@/components/TaskProgressTrack";
 import { axiosErrorDetail } from "@/api/http";
 import { fetchAiInstallStatus, putPluginConfig } from "@/api/console";
 import {
@@ -307,19 +308,7 @@ function UpdateApplyProgress({
         <span className="update-page__apply-progress-label">{label}</span>
         {pct > 0 && <span className="update-page__apply-progress-pct muted">{pct}%</span>}
       </div>
-      <div
-        className="update-page__apply-progress-bar"
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={pct > 0 ? pct : undefined}
-        aria-label={label}
-      >
-        <span
-          className={`update-page__apply-progress-fill${pct >= 100 ? " update-page__apply-progress-fill--done" : ""}${pct === 0 ? " operation-progress-dialog__fill--busy" : ""}`}
-          style={pct > 0 ? { width: `${Math.max(pct, 4)}%` } : undefined}
-        />
-      </div>
+      <TaskProgressTrack label={label} value={pct > 0 ? pct : undefined} />
     </div>
   );
 }

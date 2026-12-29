@@ -36,7 +36,7 @@ export default function BotUpdateProgressDialog({ progress, onClose }: { progres
       : i > index ? "pending" : outcome === "failed" ? "failed" : outcome === "uncertain" ? "uncertain" : "active";
     return { label, state };
   });
-  return <OperationProgressDialog open active={!outcome} steps={steps} percent={percent}
+  return <OperationProgressDialog open active={!outcome} steps={steps} percent={percent} showBotOrbit={stage === "restarting" || stage === "verifying"}
     title={outcome === "done" ? restart ? "Bot 更新完成" : "Bot 文件已更新"
       : outcome === "failed" ? "Bot 更新未完成" : outcome === "uncertain" ? "Bot 更新状态待确认" : restart ? "正在更新并重启 Bot" : "正在更新 Bot"}
     description={message} onClose={onClose} />;

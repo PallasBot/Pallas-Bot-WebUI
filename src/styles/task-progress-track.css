@@ -1,0 +1,30 @@
+/* Keep the operation rails visually aligned with Desktop ProgressBar. */
+.task-progress-track {
+  height: 6px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+  overflow: hidden;
+}
+.task-progress-track__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.task-progress-track__fill--busy {
+  width: 38%;
+  margin-inline: auto;
+}
+@keyframes task-progress-sweep {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(270%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-motion="standard"] .task-progress-track__fill {
+    transition: width 250ms var(--motion-ease, ease);
+  }
+  html[data-motion="standard"] .task-progress-track__fill--busy {
+    margin-inline: 0;
+    animation: task-progress-sweep 1.35s ease-in-out infinite;
+  }
+}

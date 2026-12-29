@@ -3,18 +3,28 @@
   overflow: auto;
   overflow-wrap: anywhere;
 }
-.operation-progress-dialog__track {
-  height: 6px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--text) 9%, transparent);
-  overflow: hidden;
+.operation-progress-dialog__orbit {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 88px;
+  margin-inline: auto;
 }
-.operation-progress-dialog__fill {
-  height: 100%;
-  border-radius: inherit;
-  background: var(--accent);
+.operation-progress-dialog__orbit img {
+  display: block;
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
 }
-.operation-progress-dialog__fill--busy { width: 32%; }
+.operation-progress-dialog__orbit::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 2px solid color-mix(in srgb, var(--accent) 18%, transparent);
+  border-radius: 50%;
+  border-top-color: var(--accent);
+}
 .operation-progress-dialog__steps { padding: 0; margin: 0; list-style: none; }
 .operation-progress-dialog__step {
   display: flex;
@@ -36,10 +46,10 @@
 }
 .operation-progress-dialog__step[data-step-state="active"] .operation-progress-dialog__icon { color: var(--accent); }
 .operation-progress-dialog__step[data-step-state="done"] .operation-progress-dialog__icon { color: var(--success, #16a34a); }
-@keyframes operation-progress-sweep { from { transform: translateX(-100%); } to { transform: translateX(315%); } }
 @keyframes operation-progress-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: no-preference) {
-  html:not([data-motion="off"]) .operation-progress-dialog__fill { transition: width 180ms ease-out; }
-  html:not([data-motion="off"]) .operation-progress-dialog__fill--busy { animation: operation-progress-sweep 1.5s ease-in-out infinite; }
-  html:not([data-motion="off"]) .operation-progress-dialog__step[data-step-state="active"] svg { animation: operation-progress-spin 1.2s linear infinite; }
+  html[data-motion="standard"] .operation-progress-dialog__orbit::before,
+  html[data-motion="standard"] .operation-progress-dialog__step[data-step-state="active"] svg {
+    animation: operation-progress-spin 1.2s linear infinite;
+  }
 }

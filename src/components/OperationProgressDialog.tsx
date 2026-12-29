@@ -1,4 +1,6 @@
 import { Activity, AlertCircle, Check, Circle, LoaderCircle } from "lucide-react";
+import brandAvatarUrl from "@/assets/brand-avatar.png?url";
+import TaskProgressTrack, { taskProgressPercent } from "@/components/TaskProgressTrack";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -8,11 +10,11 @@ export type OperationStepState = "pending" | "active" | "done" | "uncertain" | "
 export type OperationStep = { label: string; state: OperationStepState };
 const stateLabels = { pending: "待处理", active: "进行中", done: "已完成", uncertain: "待确认", failed: "未完成" } as const;
 
-export default function OperationProgressDialog({ open, active, title, description, steps, percent, error, onClose }: {
+export default function OperationProgressDialog({ open, active, title, description, steps, percent, error, showBotOrbit = false, onClose }: {
   open: boolean; active: boolean; title: string; description: string; steps: OperationStep[];
-  percent?: number; error?: string; onClose: () => void;
+  percent?: number; error?: string; showBotOrbit?: boolean; onClose: () => void;
 }) {
-  const definite = typeof percent === "number" && Number.isFinite(percent);
+  const progress = taskProgressPercent(percent);
   return (
     <Dialog open={open} onOpenChange={(next) => { if (!next && !active) onClose(); }}>
       <DialogContent hideClose className="operation-progress-dialog max-w-[30rem] gap-0 p-0"
@@ -23,16 +25,15 @@ export default function OperationProgressDialog({ open, active, title, descripti
           <DialogDescription role="status">{description}</DialogDescription>
         </DialogHeader>
         <div className="operation-progress-dialog__body space-y-4 px-5 py-4">
+          {active && showBotOrbit && <div aria-hidden="true" className="operation-progress-dialog__orbit">
+            <img src={brandAvatarUrl} alt="" width={54} height={54} />
+          </div>}
           {active && <div>
             <div className="mb-2 flex items-center justify-between text-xs text-muted-foreground">
-              <span>{definite ? "安装进度" : "任务进度"}</span>
-              {definite && <span className="tabular-nums">{Math.round(percent!)}%</span>}
+              <span>{progress === undefined ? "任务进度" : "安装进度"}</span>
+              {progress !== undefined && <span className="tabular-nums">{Math.round(progress)}%</span>}
             </div>
-            <div role="progressbar" aria-label="任务进度" aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={definite ? Math.round(percent!) : undefined} className="operation-progress-dialog__track">
-              <div className={definite ? "operation-progress-dialog__fill" : "operation-progress-dialog__fill operation-progress-dialog__fill--busy"}
-                style={definite ? { width: `${percent}%` } : undefined} />
-            </div>
+            <TaskProgressTrack label="任务进度" value={progress} />
           </div>}
           <ol className="operation-progress-dialog__steps">
             {steps.map(({ label, state }) => {

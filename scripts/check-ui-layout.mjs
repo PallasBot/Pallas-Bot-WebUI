@@ -474,6 +474,79 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      // Restart uses the real app route and lifecycle with deterministic, local API fixtures.
+      // Keep all requests in this test context; do not contact a Bot.
+      let restartHealth = { ...health, boot_id: "fixture-before" };
+      let restartRequests = 0;
+      const healthRoute = url => url.origin === origin && url.pathname === "/pallas/api/health";
+      const restartRoute = url => url.origin === origin && url.pathname === "/pallas/api/system/restart";
+      await page.route(healthRoute, route => route.fulfill({ json: restartHealth }));
+      await page.route(restartRoute, route => {
+        assert.equal(route.request().method(), "POST");
+        restartRequests++;
+        restartHealth = { ...health, boot_id: "fixture-before", restarting: true };
+        return route.fulfill({ json: { ok: true, data: { message: "已提交重启指令" } } });
+      });
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => {
+        const prefs = JSON.parse(localStorage.getItem("pallas_console_prefs_v1") || "{}");
+        localStorage.setItem("pallas_console_prefs_v1", JSON.stringify({ ...prefs, motionPreference: "standard" }));
+      });
+      for (const [width, height] of [[320, 700], [390, 844], [844, 390], [1440, 900]]) {
+        restartHealth = { ...health, boot_id: "fixture-before" };
+        await page.setViewportSize({ width, height });
+        await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+        await page.locator('html[data-motion="standard"]').waitFor({ state: "attached" });
+        if (width < 768 || (width < 1024 && height < 540)) {
+          await page.getByRole("button", { name: "打开菜单" }).click();
+        }
+        await page.getByRole("button", { name: "重启 Bot", exact: true }).filter({ visible: true }).click();
+        const confirm = page.getByRole("alertdialog", { name: "重启 Bot" });
+        await confirm.getByRole("button", { name: "确认重启" }).click();
+        const progress = page.getByRole("dialog", { name: "正在重启 Bot" });
+        const orbit = progress.locator(".operation-progress-dialog__orbit");
+        await orbit.waitFor();
+        await confirm.waitFor({ state: "hidden" });
+        await page.waitForFunction(() => Number(getComputedStyle(document.querySelector(".operation-progress-dialog")).opacity) === 1);
+        await progress.getByText("已完成", { exact: true }).waitFor();
+        assert.equal(await progress.getByRole("progressbar").getAttribute("aria-valuenow"), null);
+        const geometry = await progress.evaluate(node => {
+          const dialog = node.getBoundingClientRect();
+          const circle = node.querySelector(".operation-progress-dialog__orbit");
+          const rect = circle.getBoundingClientRect();
+          const track = node.querySelector(".task-progress-track").getBoundingClientRect();
+          const style = getComputedStyle(circle, "::before");
+          return { width: rect.width, height: rect.height, animation: style.animationName, railHeight: track.height,
+            dialog: { x: dialog.x, y: dialog.y, right: dialog.right, bottom: dialog.bottom }, overflow: node.scrollWidth > node.clientWidth + 1 };
+        });
+        assert.equal(geometry.width, 88);
+        assert.equal(geometry.height, 88);
+        assert.equal(geometry.animation, "operation-progress-spin");
+        assert.equal(geometry.railHeight, 6);
+        assert.ok(geometry.dialog.x >= -1 && geometry.dialog.y >= -1 && geometry.dialog.right <= width + 1 && geometry.dialog.bottom <= height + 1 && !geometry.overflow, `restart fits viewport: ${JSON.stringify(geometry)}`);
+        if (process.env.UI_TEST_RESTART_SCREENSHOT_DIR && (width === 390 || width === 1440)) {
+          await page.screenshot({ path: path.join(process.env.UI_TEST_RESTART_SCREENSHOT_DIR, `restart-${theme}-${width}.png`) });
+        }
+        await page.keyboard.press("Escape");
+        assert.ok(await progress.isVisible(), "pending restart cannot be visually dismissed");
+        restartHealth = { ...health, boot_id: "fixture-after", restarting: false };
+        const restored = page.getByRole("dialog", { name: "Bot 已恢复在线" });
+        await restored.waitFor({ timeout: 10000 });
+        assert.equal(await restored.getByRole("progressbar").count(), 0);
+        assert.equal(await restored.locator(".operation-progress-dialog__orbit").count(), 0);
+        assert.equal(await restored.getByText("已完成", { exact: true }).count(), 3);
+        await restored.getByRole("button", { name: "关闭" }).click();
+        console.log(`restart ${theme} ${width}x${height}: orbit, no estimated percentage, real phase recovery`);
+      }
+      assert.equal(restartRequests, 4);
+      await page.unroute(healthRoute);
+      await page.unroute(restartRoute);
+      await page.evaluate(() => {
+        const prefs = JSON.parse(localStorage.getItem("pallas_console_prefs_v1") || "{}");
+        localStorage.setItem("pallas_console_prefs_v1", JSON.stringify({ ...prefs, motionPreference: "off" }));
+      });
+      await page.emulateMedia({ reducedMotion: "reduce" });
       for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1024, 768], [1280, 720], [1440, 900]]) {
         setupRequired = true;
         await page.setViewportSize({ width, height });
