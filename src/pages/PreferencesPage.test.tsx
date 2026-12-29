@@ -108,4 +108,5 @@ it("switches to liquid surface style and keeps glass tuning sliders available", 
   expect(document.documentElement.dataset.surfaceStyle).toBe("liquid");
   expect(document.getElementById("prefs-glass-blur")).toBeTruthy();
   expect(document.getElementById("prefs-card-opacity")).toBeTruthy();
+  expect(document.getElementById("prefs-liquid-refraction")).toBeTruthy();
 });

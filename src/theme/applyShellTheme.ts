@@ -3,8 +3,8 @@
  */
 
 import { DEFAULT_CUSTOM_ACCENT, customAccentColors, normalizeCustomAccent } from "./customAccent";
-
 import { applyFontPreference, DEFAULT_FONT_MODE, normalizeFontFamily, normalizeFontMode, type FontMode } from "./fontPreferences";
+import { readLiquidRefraction, supportsBackdropSvgRefraction, syncLiquidRefractionFilter } from "./liquidRefraction";
 
 const STORAGE_KEY = "pallas_console_prefs_v1";
 const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
@@ -343,6 +343,13 @@ export function applyShellTheme(): void {
   // Liquid 主题复用成熟的 glass 表面规则，再由 data-surface-style 叠加液态背景与移动端材质
   el.dataset.surface = prefs.surfaceStyle === "liquid" ? "glass" : prefs.surfaceStyle;
   el.dataset.surfaceStyle = prefs.surfaceStyle;
+  const refractionOn =
+    prefs.surfaceStyle === "liquid" &&
+    readLiquidRefraction() &&
+    supportsBackdropSvgRefraction() &&
+    syncLiquidRefractionFilter(true);
+  if (!refractionOn) syncLiquidRefractionFilter(false);
+  el.dataset.liquidRefraction = refractionOn ? "on" : "off";
   el.dataset.density = prefs.density;
   el.dataset.motion = prefs.motionPreference;
   el.dataset.accent = prefs.accentPreset;

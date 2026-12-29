@@ -23,9 +23,10 @@ import { cn } from "@/lib/utils";
 import { useUiPreferencesSync } from "@/hooks/useUiPreferencesSync";
 import { retryUiPreferences } from "@/theme/uiPreferencesSync";
 import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
-import { PREFS_DEFAULTS, readPrefs, subscribePrefs, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
+import { applyShellTheme, PREFS_DEFAULTS, readPrefs, subscribePrefs, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
 import { normalizeCustomAccent } from "@/theme/customAccent";
 import { APPEARANCE_SCHEMES, activeAppearanceScheme } from "@/theme/appearanceSchemes";
+import { readLiquidRefraction, subscribeLiquidRefraction, supportsBackdropSvgRefraction, writeLiquidRefraction } from "@/theme/liquidRefraction";
 
 const APPEARANCE_DEFAULTS = {
   theme: PREFS_DEFAULTS.theme,
@@ -139,7 +140,11 @@ export default function PreferencesPage() {
     ([key, value]) => prefs[key as keyof typeof APPEARANCE_DEFAULTS] !== value,
   );
 
+  const [liquidRefraction, setLiquidRefraction] = useState(() => readLiquidRefraction());
+  const refractionSupported = supportsBackdropSvgRefraction();
+
   useEffect(() => subscribePrefs(() => setPrefs(readPrefs())), []);
+  useEffect(() => subscribeLiquidRefraction(() => setLiquidRefraction(readLiquidRefraction())), []);
 
   function jumpTo(id: string) {
     const target = document.getElementById(id);
@@ -317,6 +322,20 @@ export default function PreferencesPage() {
                   <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={legacyRanges ? 8 : 0} max={legacyRanges ? 88 : 100} unit="%"
                     onChange={(value) => patchPrefs({ cardGlassOpacity: value / 100 })} />
                   <p className="muted prefs-appearance__hint">透明度过高可能影响文字清晰度</p>
+                  {prefs.surfaceStyle === "liquid" ? <>
+                    <div className="prefs-switch-row">
+                      <label className="prefs-switch-row__label" htmlFor="prefs-liquid-refraction">边缘光学折射（本机）</label>
+                      <Switch id="prefs-liquid-refraction" checked={refractionSupported && liquidRefraction}
+                        disabled={!refractionSupported}
+                        onCheckedChange={(enabled) => {
+                          writeLiquidRefraction(enabled);
+                          applyShellTheme();
+                        }} />
+                    </div>
+                    <p className="muted prefs-appearance__hint">
+                      {refractionSupported ? "仅本机生效，开启后为底栏与侧栏叠加 SVG 边缘折射" : "当前浏览器不支持 SVG 背景折射，自动使用高通透镜面层"}
+                    </p>
+                  </> : null}
                 </> : null}
               </div>
             </details>
