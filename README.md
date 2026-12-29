@@ -61,7 +61,7 @@
 
 WebUI 由 Bot 自动获取和挂载，日常使用者无需安装 Node.js。更新时优先使用控制台的「更新」页面或 Bot 的配套发布版本。
 
-**兼容性：** 当前 WebUI v0.9.37 需要 Bot v4.5.0（或包含同等兼容提交的版本）。`release-manifest.json` 声明最低 Bot 提交，发布说明会列明要求。请先确认后端兼容性，不要仅升级控制台。
+**兼容性：** 当前正式版 WebUI v1.4.0 要求 Bot v4.10.0，或包含提交 [`ef1b4ae4` · feat(console): 补齐复读归档分页上限、更新冲突结构化错误码与三项稳定性修复](https://github.com/PallasBot/Pallas-Bot/commit/ef1b4ae46b242ba5403b7f4086a56d1174b56634) 的版本。`release-manifest.json` 声明最低 Bot 提交，发布说明会列明要求。请先确认后端兼容性，不要仅升级控制台。
 
 如需配置远程访问，请使用强密钥并通过 HTTPS 反向代理，不要将未保护的控制台直接暴露到公网。
 
