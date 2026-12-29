@@ -22,6 +22,7 @@ import PendingValue from "@/components/PendingValue";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import StatusTone from "@/components/StatusTone";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   DropdownMenu,
@@ -34,7 +35,7 @@ import SearchInput from "@/components/SearchInput";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { ChevronDown, Database, Cable, Settings2, RefreshCw } from "lucide-react";
+import { ChevronDown, Database, Cable, Settings2 } from "lucide-react";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { cn } from "@/lib/utils";
 
@@ -519,23 +520,16 @@ export default function InstancesPage() {
                       <div
                         key={`card-${c.account}`}
                         className={cn(
-                          "data-summary-card data-summary-card--kv data-summary-card--bot data-summary-card--selectable",
+                          "data-summary-card data-summary-card--kv data-summary-card--bot",
                           selectedAccounts.has(c.account) && "data-summary-card--selected",
                         )}
-                        role="button"
-                        tabIndex={0}
-                        aria-pressed={selectedAccounts.has(c.account)}
-                        aria-label={`${selectedAccounts.has(c.account) ? "取消选择" : "选择"}账号 ${c.account}`}
-                        onClick={() => toggleDbSelected(c.account)}
-                        onKeyDown={(e) => {
-                          if (e.target !== e.currentTarget) return;
-                          if (e.key === "Enter" || e.key === " ") {
-                            e.preventDefault();
-                            toggleDbSelected(c.account);
-                          }
-                        }}
                       >
                         <div className="data-summary-card__head data-summary-card__head--bot">
+                          <Checkbox
+                            checked={selectedAccounts.has(c.account)}
+                            aria-label={`选择账号 ${c.account}`}
+                            onCheckedChange={() => toggleDbSelected(c.account)}
+                          />
                           <div className="data-summary-card__avatar">
                             <QQAccountAvatar
                               account={c.account}
@@ -551,10 +545,7 @@ export default function InstancesPage() {
                                   type="button"
                                   className="data-summary-card__title-link"
                                   title="编辑账号配置"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    startEdit(c);
-                                  }}
+                                  onClick={() => startEdit(c)}
                                 >
                                   {botNickname(c.account) || "BOT"}
                                 </button>
@@ -565,10 +556,7 @@ export default function InstancesPage() {
                                 aria-pressed={favorites.has(c.account)}
                                 title={favorites.has(c.account) ? "取消收藏" : "收藏"}
                                 aria-label={`${favorites.has(c.account) ? "取消收藏" : "收藏"}账号 ${c.account}`}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleFavorite(c.account);
-                                }}
+                                onClick={() => toggleFavorite(c.account)}
                               >
                                 ★
                               </button>
@@ -660,7 +648,7 @@ export default function InstancesPage() {
               <CardContent className={INST_PANEL_BD}>
                 {nonebotBotsNeedingInit.length ? (
                   <p className="muted" style={{ margin: "0 0 10px" }}>
-                    {nonebotBotsNeedingInit.length} 个已连接账号尚未入库，选择「初始化配置」即可添加号主。
+                    {nonebotBotsNeedingInit.length} 个已连接账号尚未入库，初始化时可添加号主
                   </p>
                 ) : null}
                 {!sortedNonebotBots.length ? <p className="muted" role="status">暂无在线连接</p> : (
@@ -737,9 +725,7 @@ export default function InstancesPage() {
         <Card className={INST_PANEL}>
           <CardContent className={INST_PANEL_BD}>
             <p className="muted mb-3">实例数据未加载，可尝试重新拉取</p>
-            <Button type="button" icon={RefreshCw} iconMotion="spin" iconBusy={reloadBusy} disabled={reloadBusy} onClick={() => void reloadFromUser()}>
-              重新加载
-            </Button>
+            <RefreshIconButton busy={reloadBusy} label="重新加载" showLabel onClick={reloadFromUser} />
           </CardContent>
         </Card>
       )}

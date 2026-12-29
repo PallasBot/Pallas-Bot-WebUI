@@ -107,6 +107,10 @@
   container-name: logs-scroll;
 }
 
+.logs-page__scroll:has(> .logs-page__empty) {
+  overflow-y: auto;
+}
+
 .logs-page__scroll .log-feed,
 .logs-page__scroll .pre-block.pre-block--logs-tall {
   flex: 1;
@@ -245,16 +249,34 @@
 .logs-page__level-stat--off .logs-page__level-stat__label {
   color: var(--text-muted);
 }
+.logs-page .console-hub-page__chrome-row--advanced {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+/* Keep the log panel reachable when the expanded filters leave little vertical space. */
+.logs-page:has(.console-hub-page__chrome-row--advanced) {
+  overflow-y: auto;
+}
+
+.logs-page:has(.console-hub-page__chrome-row--advanced) > .logs-page__panel {
+  min-height: calc(var(--logs-scroll-min-height, min(32vh, 12rem)) + 5rem);
+}
+
 .logs-page__level-field {
   align-items: center;
+  flex: 1 1 auto;
+  min-width: 0;
 }
+
 .logs-page__level-stats--chrome {
   display: inline-flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   min-width: 0;
+  max-width: 100%;
   margin: 0;
 }
 .logs-page__level-stats--chrome .logs-page__level-stat {
@@ -413,6 +435,10 @@ html[data-theme="light"] .logs-page__level-btn--error.logs-page__level-btn--on {
   --lv-bg: color-mix(in srgb, var(--danger) 12%, #fff);
 }
 @media (max-width: 560px) {
+  .logs-page {
+    --logs-scroll-min-height: min(42vh, 360px);
+  }
+
 
   .logs-page .panel__bd {
     padding: 8px 10px 10px;
@@ -472,10 +498,8 @@ html[data-theme="light"] .logs-page__level-btn--error.logs-page__level-btn--on {
     box-sizing: border-box;
   }
 
-  .logs-page__level-stats--chrome {
-    display: inline-flex;
-    width: auto;
-    max-width: none;
+  .logs-page__level-field {
+    flex-basis: 100%;
   }
 
   .logs-page__level-stats--chrome .logs-page__level-stat {
@@ -490,7 +514,7 @@ html[data-theme="light"] .logs-page__level-btn--error.logs-page__level-btn--on {
 
   .logs-page__scroll {
     flex: 1 1 auto;
-    min-height: min(42vh, 360px);
+    min-height: var(--logs-scroll-min-height);
     max-height: none;
   }
 

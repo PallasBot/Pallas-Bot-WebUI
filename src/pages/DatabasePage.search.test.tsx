@@ -72,6 +72,10 @@ it("defaults to storage overview, filters even overview-only objects, and clears
   expect(screen.getAllByText("message").length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole("button", { name: "清除搜索" }));
   expect(screen.getAllByText("group_config").length).toBeGreaterThan(0);
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索存储对象" }), { target: { value: "missing_table" } });
+  expect(screen.getByText("没有匹配的存储对象")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
+  expect(screen.getAllByText("group_config").length).toBeGreaterThan(0);
 });
 
 it("uses a server-wide query before pagination, rejects unsupported legacy responses, and clears back to the table", async () => {

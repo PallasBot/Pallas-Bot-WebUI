@@ -103,7 +103,7 @@ it("keeps cross-page request selection and explains it separately from list sear
   const selectAll = await screen.findByRole("checkbox", { name: /全选当前 Bot 全部好友申请/ });
   await user.click(selectAll);
 
-  expect(screen.getByText(/全选包含当前 Bot 所有分页的好友申请/)).not.toBeNull();
+  expect(screen.getByText("全选所有页")).not.toBeNull();
   expect(screen.getByText(/已选 2 条/)).not.toBeNull();
   const search = screen.getByRole("searchbox", { name: "搜索好友…" });
   const kind = screen.getByRole("combobox", { name: "好友或群聊" });
@@ -113,11 +113,14 @@ it("keeps cross-page request selection and explains it separately from list sear
 
   await user.click(within(document.getElementById("friends-groups-friend-requests")!).getByRole("button", { name: "下一页" }));
   expect(screen.getByText("申请者乙")).not.toBeNull();
-  expect((screen.getByRole("checkbox", { name: "选择待确认好友申请 22" }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole("checkbox", { name: "选择待确认好友申请 22" }).getAttribute("aria-checked")).toBe("true");
 
   await user.type(screen.getByRole("searchbox", { name: "搜索好友…" }), "无匹配好友");
   expect(screen.getByText("匹配 0 位 · 共 1 位")).toBeTruthy();
   expect(screen.getByText("申请者乙")).not.toBeNull();
-  expect((screen.getByRole("checkbox", { name: "选择待确认好友申请 22" }) as HTMLInputElement).checked).toBe(true);
+  expect(screen.getByRole("checkbox", { name: "选择待确认好友申请 22" }).getAttribute("aria-checked")).toBe("true");
   expect(screen.getByText(/已选 2 条/)).not.toBeNull();
+  await user.click(screen.getByRole("button", { name: "清除筛选" }));
+  expect(screen.getByText("好友甲")).toBeTruthy();
+  expect(screen.getByText(/已选 2 条/)).toBeTruthy();
 });

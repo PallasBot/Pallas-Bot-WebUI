@@ -72,8 +72,7 @@ export default function MediaPage() {
           onSelect={(id) => setPanel(normalizeMediaPanel(id))}
         />
         <div className="page-viewport__body">
-          <section aria-label={MEDIA_PANEL_ITEMS.find((item) => item.id === activePanel)?.label}
-            className="min-h-[30rem] min-w-0 rounded-pallas-lg border bg-card p-3 sm:p-5">
+          <section aria-label={MEDIA_PANEL_ITEMS.find((item) => item.id === activePanel)?.label} className="min-w-0">
             {activePanel === "draw-archive" ? <DrawArchivePanel /> : <AiConfigMediaSection />}
           </section>
         </div>

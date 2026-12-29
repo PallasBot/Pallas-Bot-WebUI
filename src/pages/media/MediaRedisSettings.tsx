@@ -1,7 +1,8 @@
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import { useEffect, useState } from "react";
 import { isAxiosError } from "axios";
-import { ArrowLeftRight, Database, Plug, RefreshCw } from "lucide-react";
+import { ArrowLeftRight, Database, Plug } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "@/api/http";
 import { Button } from "@/components/ui/button";
@@ -156,7 +157,7 @@ export default function MediaRedisSettings({onRecheck,rechecking}: {onRecheck:()
         {guidance && <ConsoleHint>{guidance}</ConsoleHint>}
         <div className="flex flex-wrap items-center gap-2">
           {data.endpoint && !editing && data.source !== "remote" && data.endpoint.scheme !== "unix" && data.readonly_reason !== "redis_special_connection" && !data.conflict_sources?.length ? <Button size="sm" icon={Plug} variant="outline" disabled={busy} onClick={() => void operate("current")}>测试连接</Button> : null}
-          <Button size="sm" icon={RefreshCw} iconMotion="spin" iconBusy={rechecking} variant="outline" disabled={busy || rechecking} onClick={onRecheck}>复检任务队列</Button>
+          <RefreshIconButton busy={rechecking} disabled={busy} label="复检任务队列" busyLabel="复检中…" showLabel onClick={onRecheck} />
           {writable && !editing ? <Button size="sm" icon={ArrowLeftRight} variant="outline" disabled={busy} onClick={() => {reset(); setMessage(""); edit(true);}}>更换连接</Button> : null}
         </div>
       {editing && writable ? <div className="space-y-2 border-t border-[var(--surface-divider)] pt-3">

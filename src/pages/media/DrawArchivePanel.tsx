@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { Download, RefreshCw, Trash2 } from "lucide-react";
+import { Download, Trash2 } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { fetchDrawArchive, deleteDrawArchive, drawArchiveImageUrl, drawArchiveQueryKey, type DrawArchiveFilter } from "@/api/drawArchiveApi";
 import { axiosErrorDetail } from "@/api/http";
@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { DateRangePicker } from "@/components/DatePicker";
 import DrawImagePreview from "@/components/DrawImagePreview";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
+import RefreshIconButton from "@/components/RefreshIconButton";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
@@ -88,7 +89,7 @@ export default function DrawArchivePanel() {
         <h2 className="text-base font-semibold">绘图归档</h2>
         <p className="text-xs text-muted-foreground">本地图片，新增归档时清理超过 30 天或累计 2 GB 的旧记录</p>
       </div>
-      <Button variant="outline" icon={RefreshCw} disabled={busy} onClick={() => void query.refetch()}>刷新</Button>
+      <RefreshIconButton busy={query.isFetching} disabled={deleting} showLabel onClick={() => query.refetch()} />
     </div>
     <form onSubmit={apply} className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-[repeat(3,minmax(0,1fr))]">
       {fields.map(([key, label]) => <div className="min-w-0 space-y-1" key={key}>
