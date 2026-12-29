@@ -186,29 +186,15 @@ html :where(
 }
 
 
-/* GS distinguishes icons by intent. Keep hit targets stationary; only selected
-   glyphs play a single short gesture. Explicit BtnIco presets take precedence. */
-/* A semantic icon that has no dedicated gesture should still acknowledge a
-   control hover. Only the interactive-owner selector below plays the gesture;
-   titles, charts, icons in ordinary text, spinners and disclosure indicators do not. */
-:where(svg.lucide:is([data-icon-motion="auto"], :not([data-icon-motion])):not(
-  [data-disclosure-icon], .lucide-chevron-down, .lucide-chevron-up, .lucide-chevron-left,
-  .lucide-chevron-right, .lucide-chevrons-up-down, .lucide-loader, .lucide-loader-circle
-)) {
-  --console-icon-gesture: console-icon-pulse;
-}
+/* Only high-frequency action icons receive a short gesture. Navigation, status and
+   decorative glyphs stay still so hover feedback remains calm. */
 :where(svg:is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw)[data-icon-motion="auto"],
        svg[data-icon-motion="spin"],
        svg:is(.lucide-refresh-cw, .lucide-refresh-ccw, .lucide-rotate-cw, .lucide-rotate-ccw):not([data-icon-motion])) {
   --console-icon-gesture: console-icon-turn;
   --console-icon-gesture-time: 330ms;
 }
-:where(svg:is(.lucide-pencil, .lucide-pen-line, .lucide-square-pen, .lucide-file-pen-line,
-              .lucide-scroll-text, .lucide-book-open):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
-  --console-icon-gesture: console-icon-tilt;
-}
-:where(svg:is(.lucide-save, .lucide-save-all, .lucide-copy, .lucide-plus, .lucide-check,
-              .lucide-brain, .lucide-activity, .lucide-chart-no-axes-combined):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+:where(svg:is(.lucide-save, .lucide-save-all):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
   --console-icon-gesture: console-icon-pulse;
 }
 :where(svg:is(.lucide-download, .lucide-arrow-down-to-line):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
@@ -217,36 +203,13 @@ html :where(
 :where(svg:is(.lucide-settings, .lucide-settings-2, .lucide-settings2, .lucide-cog):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
   --console-icon-gesture: console-icon-gear;
 }
-
-/* Fill gaps in the intent map for configuration, sidebar and toolbar actions. */
-:where(svg:is(.lucide-wrench, .lucide-unplug, .lucide-plug, .lucide-filter, .lucide-sliders-horizontal,
-              .lucide-trash-2, .lucide-trash, .lucide-key, .lucide-git-branch, .lucide-bug,
-              .lucide-gauge, .lucide-palette, .lucide-bell):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
-  --console-icon-gesture: console-icon-wiggle;
-}
-:where(svg:is(.lucide-search, .lucide-server, .lucide-database, .lucide-hard-drive, .lucide-cpu,
-              .lucide-layout-grid, .lucide-layout-dashboard, .lucide-user-round, .lucide-users,
-              .lucide-list-checks, .lucide-package, .lucide-shield, .lucide-image, .lucide-eye,
-              .lucide-circle-check, .lucide-check-circle, .lucide-bot, .lucide-book,
-              .lucide-blocks, .lucide-layers, .lucide-images, .lucide-radio, .lucide-network,
-              .lucide-cloud, .lucide-sparkles, .lucide-chart-line, .lucide-chart-column,
-              .lucide-audio-lines, .lucide-music, .lucide-music2, .lucide-music-2, .lucide-flame):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
-  --console-icon-gesture: console-icon-pulse;
-}
-:where(svg:is(.lucide-file-text, .lucide-folder, .lucide-folder-open, .lucide-bookmark, .lucide-tag,
-              .lucide-tags, .lucide-archive, .lucide-file-code, .lucide-library):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+:where(svg:is(.lucide-pencil, .lucide-pen-line, .lucide-square-pen, .lucide-file-pen-line):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
   --console-icon-gesture: console-icon-tilt;
 }
-:where(svg:is(.lucide-house, .lucide-home, .lucide-smile, .lucide-store, .lucide-star,
-              .lucide-calendar, .lucide-calendar-days, .lucide-upload, .lucide-graduation-cap, .lucide-coins):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
-  --console-icon-gesture: console-icon-bounce;
+:where(svg:is(.lucide-trash-2, .lucide-trash):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+  --console-icon-gesture: console-icon-wiggle;
 }
-:where(svg:is(.lucide-history, .lucide-clock, .lucide-pie-chart, .lucide-globe, .lucide-earth):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
-  --console-icon-gesture: console-icon-gear;
-}
-:where(svg:is(.lucide-send, .lucide-log-out, .lucide-external-link, .lucide-link, .lucide-link2, .lucide-link-2,
-              .lucide-play, .lucide-message-square, .lucide-messages-square, .lucide-panel-left-close,
-              .lucide-panel-left-open):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
+:where(svg:is(.lucide-panel-left-close, .lucide-panel-left-open, .lucide-send):is([data-icon-motion="auto"], :not([data-icon-motion]))) {
   --console-icon-gesture: console-icon-nudge;
 }
 

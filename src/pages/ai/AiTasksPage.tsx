@@ -37,6 +37,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import SegTabs from "@/components/SegTabs";
 import AiMediaTasksPanel from "./AiMediaTasksPanel";
 import AiChatTurnsPanel from "./AiChatTurnsPanel";
 import TaskBodySettings from "./TaskBodySettings";
@@ -450,31 +451,26 @@ function AiRemindersPanel() {
             仅统计提醒和主动跟进；到期发回原群或私聊，主动跟进需用户确认，可暂停或取消
           </p>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <div role="group" aria-label="任务状态筛选" className="flex flex-wrap gap-1 rounded-pallas-md border bg-pallas-muted/25 p-0.5">
-                {(
-                  [
-                    ["open", `未完成${counts ? ` ${counts.open}` : ""}`],
-                    ["closed", `已结束${counts ? ` ${counts.closed}` : ""}`],
-                    ["all", `全部${counts ? ` ${counts.all}` : ""}`],
-                  ] as const
-                ).map(([key, label]) => (
-                  <Button
-                    key={key}
-                    size="sm"
-                    variant={taskFilter === key ? "default" : "ghost"}
-                    aria-pressed={taskFilter === key}
-                    className="min-h-8 whitespace-nowrap px-2 text-xs tabular-nums sm:px-3"
-                    onClick={() => {
-                      if (key !== taskFilter) setSelectedId("");
-                      setTaskFilter(key);
-                      setOffset(0);
-                      setCancelTarget(null);
-                    }}
-                  >
-                    {label}
-                  </Button>
-                ))}
-              </div>
+              <SegTabs
+                ariaLabel="任务状态筛选"
+                value={taskFilter}
+                tone="inset"
+                size="toolbar"
+                fullOnNarrow
+                options={[
+                  { value: "open", label: `未完成${counts ? ` ${counts.open}` : ""}` },
+                  { value: "closed", label: `已结束${counts ? ` ${counts.closed}` : ""}` },
+                  { value: "all", label: `全部${counts ? ` ${counts.all}` : ""}` },
+                ]}
+                onValueChange={(value) => {
+                  const key = value as AgentTaskState;
+                  if (key !== taskFilter) setSelectedId("");
+                  setTaskFilter(key);
+                  setOffset(0);
+                  setCancelTarget(null);
+                }}
+                listClassName="text-xs tabular-nums"
+              />
               {!canCreateReminder && canManage
                 ? <p className="text-xs text-muted-foreground">新建提醒需指定 Bot 与会话</p>
                 : null}
@@ -585,12 +581,12 @@ function AiRemindersPanel() {
                         </div>
                         {selected ? <p className="mt-2 text-xs text-muted-foreground">任务 ID：{taskId}</p> : null}
                         {status === "failed" && error ? (
-                          <div className="mt-2 rounded-pallas-md border border-destructive/25 bg-destructive/5 px-2.5 py-2 text-xs text-destructive [overflow-wrap:anywhere]">
+                          <div className="mt-2 text-xs text-destructive [overflow-wrap:anywhere]">
                             {selected ? <p className="whitespace-pre-wrap">失败原因：{error}</p> : <TaskDetail label="失败原因" text={error} />}
                           </div>
                         ) : null}
                         {artifacts.length ? (
-                          <div className="mt-2 rounded-pallas-md border border-[var(--foundation-panel-edge)] bg-pallas-muted/20 px-2.5 py-2 text-xs [overflow-wrap:anywhere]">
+                          <div className="mt-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
                             {selected ? <p className="whitespace-pre-wrap">执行结果：{artifacts.join("\n\n")}</p> : <TaskDetail label="执行结果" text={artifacts.join("\n\n")} />}
                           </div>
                         ) : null}

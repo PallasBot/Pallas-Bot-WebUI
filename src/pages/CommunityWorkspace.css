@@ -156,3 +156,30 @@
     padding-inline: 0;
   }
 }
+
+.community-page__section--deploy {
+  container: deployment / inline-size;
+}
+
+.community-workspace__deployment {
+  display: grid;
+  min-width: 0;
+  gap: 1rem;
+}
+
+.community-workspace__deployment > :last-child {
+  border-top: 1px solid var(--surface-divider);
+  padding-top: 1rem;
+}
+
+@container deployment (min-width: 48rem) {
+  .community-workspace__deployment {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  }
+  .community-workspace__deployment > :last-child {
+    border-top: 0;
+    padding-top: 0;
+    border-inline-start: 1px solid var(--surface-divider);
+    padding-inline-start: 1rem;
+  }
+}

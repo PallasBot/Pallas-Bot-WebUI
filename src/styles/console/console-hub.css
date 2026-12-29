@@ -4848,5 +4848,5 @@ html[data-surface="glass"] .shell__workspace-action:hover { background: color-mi
 /* Server download and browser font loading are independent statuses. */
 .prefs-font-actions, .prefs-font-download { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
 .prefs-font-download__progress { display: inline-block; width: 4rem; height: 5px; border-radius: 999px; overflow: hidden; background: var(--surface-divider); }
-.prefs-font-download__progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--motion-control-duration, 140ms) ease-out; }
+.prefs-font-download__progress > span { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width var(--motion-control-duration) ease-out; }
 .prefs-font-current { font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }

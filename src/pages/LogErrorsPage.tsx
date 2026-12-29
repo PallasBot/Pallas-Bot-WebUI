@@ -66,6 +66,7 @@ export default function LogErrorsPage() {
   const [logSource, setLogSource] = useState("all");
   const [expandedKeys, setExpandedKeys] = useState<Set<string>>(() => new Set());
   const autoExpanded = useRef("");
+  const searchField = useRef<HTMLInputElement>(null);
   useEffect(() => {
     setQ(initialQuery);
     setQueryText(initialQuery);
@@ -121,6 +122,8 @@ export default function LogErrorsPage() {
       return hay.includes(needle);
     });
   }, [entries, q]);
+
+  const hasFilters = Boolean(q.trim()) || logSource !== "all";
 
   useEffect(() => {
     const needle = initialQuery.trim();
@@ -239,6 +242,7 @@ export default function LogErrorsPage() {
             </ChromeField>
           ) : null}
           <SearchInput
+            ref={searchField}
             className="min-w-[10rem] flex-1"
             inputClassName={CHROME_SEARCH_INPUT}
             placeholder="搜索异常类型、模块、摘要或堆栈"
@@ -273,14 +277,24 @@ export default function LogErrorsPage() {
       </PagePinned>
 
       <div className="log-errors-page__list-wrap">
-        {(query.isLoading || (query.isFetching && queryText === q.trim())) && !displayEntries.length ? (
+        {(queryText !== q.trim() || query.isFetching) && !displayEntries.length ? (
           <ConsoleBlockSkeleton lines={5} label="报错记录加载中" className="log-errors-page__empty" />
         ) : !displayEntries.length ? (
-          <p className="muted log-errors-page__empty">
-            {query.isError && !entries.length
-              ? `无法加载报错记录：${axiosErrorDetail(query.error)}`
-              : q ? (returnToTask ? "未找到保留的任务报错；可能未归档或已清理，可返回任务查看失败原因" : "没有符合搜索条件的报错") : "暂无报错记录"}
-          </p>
+          <div className="log-errors-page__empty space-y-2">
+            <p className="muted">
+              {query.isError && !entries.length
+                ? `无法加载报错记录：${axiosErrorDetail(query.error)}`
+                : q.trim() && returnToTask ? "未找到保留的任务报错；可能未归档或已清理，可返回任务查看失败原因"
+                : hasFilters ? "没有符合当前筛选条件的报错" : "暂无报错记录"}
+            </p>
+            {hasFilters && !query.isError ? (
+              <Button type="button" size="sm" variant="outline" onClick={() => {
+                updateSearch("");
+                setLogSource("all");
+                searchField.current?.focus();
+              }}>清除筛选</Button>
+            ) : null}
+          </div>
         ) : (
           <div className="log-errors-page__list event-timeline">
             {displayEntries.map((it, idx) => {

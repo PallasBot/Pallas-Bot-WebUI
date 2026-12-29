@@ -85,6 +85,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
+import SegTabs from "@/components/SegTabs";
 import { pushConsoleToast } from "@/utils/consoleToast";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { MEMORY_GRAPH_PANELS, MEMORY_MAINTENANCE_PANELS, memoryPanelFromSearch, memoryPanelSearch, memorySettingsLink, type MemoryPanel as TabId } from "./memoryNavigation";
@@ -152,6 +153,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
   const location = useLocation();
   const { confirm, confirmDialog } = useConsoleConfirm();
   const activePanel = tab === "scopes" ? "import" : tab;
+  const [trashKind, setTrashKind] = useState<"memory" | "entities" | "edges" | "categories">("memory");
   const graphSection = MEMORY_GRAPH_PANELS.some(({ id }) => id === activePanel);
   const maintenanceSection = MEMORY_MAINTENANCE_PANELS.some(({ id }) => id === activePanel);
   const panels = graphSection ? MEMORY_GRAPH_PANELS : maintenanceSection ? MEMORY_MAINTENANCE_PANELS : null;
@@ -1328,8 +1330,23 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
               </CardDescription>
             </CardHeader>
             <CardContent>
+              <SegTabs
+                ariaLabel="回收站类型"
+                value={trashKind}
+                tone="inset"
+                size="toolbar"
+                fullOnNarrow
+                options={[
+                  { value: "memory", label: `记忆条目 ${trashedEpisodes.length}` },
+                  { value: "entities", label: `实体 ${trashedEntities.length}` },
+                  { value: "edges", label: `关系 ${trashedEdges.length}` },
+                  { value: "categories", label: `分类 ${trashedCategories.length}` },
+                ]}
+                onValueChange={(value) => setTrashKind(value as typeof trashKind)}
+                className="mb-3"
+              />
               <div className="space-y-4 text-sm">
-                  <div>
+                  <div className={trashKind === "memory" ? undefined : "hidden"}>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       记忆条目 · {memTrashQ.data ? (memTrashQ.data.items ?? []).length : "—"}
                     </div>
@@ -1343,7 +1360,7 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                       />
                     ) : (
                     <>
-                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
+                    <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {slicePage(trashedEpisodes, episodeTrashPager.page, episodeTrashPager.pageSize).map((raw) => {
                         const trashId = String(raw.trash_id || "");
                         const entry = (raw.entry && typeof raw.entry === "object" ? raw.entry : {}) as Record<string, unknown>;
@@ -1396,9 +1413,9 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </>
                     )}
                   </div>
-                  {trashQ.isLoading ? (
+                  {trashKind !== "memory" && trashQ.isLoading ? (
                     <p className="text-sm text-muted-foreground">正在读取图谱回收站…</p>
-                  ) : trashQ.isError ? (
+                  ) : trashKind !== "memory" && trashQ.isError ? (
                     <TrashLoadError
                       label="图谱回收站"
                       error={trashQ.error}
@@ -1406,11 +1423,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     />
                   ) : (
                   <>
-                  <div>
+                  <div className={trashKind === "entities" ? undefined : "hidden"}>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       实体 · {(trash?.entities ?? []).length}
                     </div>
-                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
+                    <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {slicePage(trashedEntities, entityTrashPager.page, entityTrashPager.pageSize).map((ent) => (
                         <div
                           key={ent.id}
@@ -1453,11 +1470,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </div>
                       {entityTrashPager.showPager && <ConsolePagerBar {...entityTrashPager} />}
                   </div>
-                  <div>
+                  <div className={trashKind === "edges" ? undefined : "hidden"}>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       关系 · {(trash?.edges ?? []).length}
                     </div>
-                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
+                    <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {slicePage(trashedEdges, edgeTrashPager.page, edgeTrashPager.pageSize).map((edge) => (
                         <div
                           key={edge.id}
@@ -1488,11 +1505,11 @@ function MemoryWorkspace({ bot, group, tab, setTab, panelHref }: {
                     </div>
                       {edgeTrashPager.showPager && <ConsolePagerBar {...edgeTrashPager} />}
                   </div>
-                  <div>
+                  <div className={trashKind === "categories" ? undefined : "hidden"}>
                     <div className="mb-2 text-xs font-medium text-muted-foreground">
                       分类 · {(trash?.categories ?? []).length}
                     </div>
-                    <div className="max-h-64 divide-y divide-[var(--surface-divider)] overflow-auto rounded-pallas-md border border-[var(--foundation-panel-edge)]">
+                    <div className="divide-y divide-[var(--surface-divider)] rounded-pallas-md border border-[var(--foundation-panel-edge)]">
                       {slicePage(trashedCategories, categoryTrashPager.page, categoryTrashPager.pageSize).map((cat) => (
                         <div
                           key={cat.id}

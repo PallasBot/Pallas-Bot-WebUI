@@ -10,6 +10,15 @@
   --color-pallas-muted: hsl(var(--ui-muted));
   --color-pallas-accent: hsl(var(--ui-accent));
   --color-pallas-accent-foreground: hsl(var(--ui-accent-foreground));
+  --color-background: hsl(var(--ui-background));
+  --color-foreground: hsl(var(--ui-foreground));
+  --color-border: hsl(var(--ui-border));
+  --color-muted: hsl(var(--ui-muted));
+  --color-muted-foreground: hsl(var(--ui-muted-foreground));
+  --color-accent: hsl(var(--ui-accent));
+  --color-accent-foreground: hsl(var(--ui-accent-foreground));
+  --color-ring: hsl(var(--ui-ring));
+  --color-ring-offset-background: hsl(var(--ui-background));
   --radius-pallas-lg: var(--radius);
   --radius-pallas-md: calc(var(--radius) - 2px);
   --radius-pallas-sm: calc(var(--radius) - 4px);
@@ -357,6 +366,10 @@
 .home-acct__fav[aria-pressed="true"] {
   opacity: 1;
   color: #fbbf24;
+}
+
+html[data-theme="light"] .home-acct__fav[aria-pressed="true"] {
+  color: var(--warn, #d97706);
 }
 
 /* PluginIcon */

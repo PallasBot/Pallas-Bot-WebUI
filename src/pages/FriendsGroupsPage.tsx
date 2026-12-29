@@ -1,7 +1,7 @@
 import "@/styles/console/friends-groups-route.css";
 import { queryKeys } from "@/api/queryKeys";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import RefreshIconButton from "@/components/RefreshIconButton";
@@ -29,11 +29,14 @@ import ChromeTools, {
   CHROME_TOOLS_TRAILING,
 } from "@/components/ChromeTools";
 import PageMasthead from "@/components/PageMasthead";
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import BotAccountCombobox from "@/components/BotAccountCombobox";
 import { useBotFavorites } from "@/hooks/useBotFavorites";
 import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Label } from "@/components/ui/label";
 import SearchInput from "@/components/SearchInput";
 import { Bot, Check, ClipboardCheck, UserPlus, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -166,6 +169,7 @@ export default function FriendsGroupsPage() {
 
   const listsBusy = friendsQ.isFetching || groupsQ.isFetching;
   const reqsBusy = reqQ.isFetching;
+  const approvalBusy = busy || reqsBusy;
   const pageRefreshBusy = busy || listsBusy || reqsBusy;
   const fgListsSkeleton =
     Boolean(selfIdStr.trim()) &&
@@ -503,6 +507,7 @@ export default function FriendsGroupsPage() {
   const pickedApproveCount =
     section === "friends" ? pickedFriendKeys.size : pickedGroupKeys.size;
   const approveRowCount = section === "friends" ? requestRows.length : groupRequestRows.length;
+  const searchField = useRef<HTMLInputElement>(null);
   const listSearch =
     section === "friends"
       ? {
@@ -512,7 +517,6 @@ export default function FriendsGroupsPage() {
             setPageFriends(1);
           },
           placeholder: "搜索好友…",
-          title: "按 QQ、昵称、备注筛选当前列表",
         }
       : {
           value: groupListQ,
@@ -521,8 +525,12 @@ export default function FriendsGroupsPage() {
             setPageGroups(1);
           },
           placeholder: "搜索群聊…",
-          title: "按群号、群名、成员数筛选当前列表",
         };
+
+  function clearListFilter() {
+    listSearch.onChange("");
+    searchField.current?.focus();
+  }
 
   return (
     <div className="friends-groups-page console-hub-page flex min-w-0 flex-col page-viewport">
@@ -573,10 +581,10 @@ export default function FriendsGroupsPage() {
 
       <ChromeTools wrapOnNarrow>
         <SearchInput
+          ref={searchField}
           className="min-w-[8rem] flex-1 basis-[8rem]"
           inputClassName={CHROME_SEARCH_INPUT}
           placeholder={section === "friends" ? "搜索 QQ、昵称或备注" : "搜索群号、群名或成员数"}
-          title={listSearch.title}
           aria-label={listSearch.placeholder}
           value={listSearch.value}
           disabled={Boolean(selfIdStr.trim()) && fgListsSkeleton}
@@ -612,7 +620,7 @@ export default function FriendsGroupsPage() {
               <SelectTrigger
                 className={CHROME_SELECT_TRIGGER}
                 aria-label="审批操作"
-                disabled={busy || !selfIdStr.trim()}
+                disabled={approvalBusy || !selfIdStr.trim()}
               >
                 <SelectValue
                   placeholder={
@@ -655,7 +663,7 @@ export default function FriendsGroupsPage() {
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
               {!selfIdStr.trim() ? (
-                <p className="muted m-0">请选择 Bot 后加载好友列表</p>
+                <p className="muted m-0">请选择 Bot</p>
               ) : fgListsSkeleton ? (
                 <div className="fg-table-skel" aria-busy="true" aria-label="好友列表加载中">
                   <div className="table-wrap">
@@ -692,9 +700,10 @@ export default function FriendsGroupsPage() {
               ) : friends?.error || offlineFriendMsg ? (
                 <p className="alert alert--err">{friends?.error || offlineFriendMsg}</p>
               ) : !filteredFriends.length ? (
-                <p className="muted">
-                  {friendListQ.trim() && (friends?.friends?.length ?? 0) > 0 ? "无匹配结果" : "暂无数据"}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="muted">{friendListQ.trim() ? "无匹配结果" : "暂无好友"}</p>
+                  {friendListQ.trim() ? <Button size="sm" variant="outline" onClick={clearListFilter}>清除筛选</Button> : null}
+                </div>
               ) : (
                 <div className="table-wrap">
                   <table className="data console-data-table console-card-table">
@@ -739,51 +748,39 @@ export default function FriendsGroupsPage() {
               <CardTitle className="panel__title flex items-center gap-1.5">
                 <PanelTitleIcon icon={UserPlus} />
                 好友申请
-                {reqsBusy ? (
-                  <span className="muted text-xs font-normal">审批数据加载中…</span>
-                ) : requestRows.length ? (
+                {requestRows.length ? (
                   <span className="text-xs text-muted-foreground tabular-nums">{requestRows.length} 条</span>
                 ) : null}
               </CardTitle>
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
-              {reqsBusy || (Boolean(selfIdStr.trim()) && !reqQ.isFetched) ? (
-                <p className="muted">
-                  {listsBusy
-                    ? "正在加载好友/群列表，随后拉取审批数据…"
-                    : "正在拉取申请与审批，可点击刷新重试"}
-                </p>
-              ) : !selfIdStr.trim() ? (
-                <p className="muted">请选择 Bot 后查看与处理本账号的好友申请</p>
+              {selfIdNum == null ? (
+                <p className="muted">请选择 Bot</p>
+              ) : reqQ.isPending ? (
+                <ConsoleBlockSkeleton lines={4} label="正在加载好友申请" />
+              ) : reqQ.isError && !overview ? (
+                <p className="alert alert--err" role="alert">好友申请加载失败：{axiosErrorDetail(reqQ.error)}</p>
               ) : !requestRows.length ? (
                 <p className="muted">暂无待处理申请</p>
               ) : (
                 <>
-                  <p className="muted mb-2 text-xs" aria-live="polite">
-                    已选 {pickedFriendKeys.size} 条 · 全选包含当前 Bot 所有分页的好友申请，不受好友搜索影响
-                  </p>
+                  <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <Label htmlFor="friend-requests-select-all" className="flex items-center gap-2 text-xs">
+                      <Checkbox id="friend-requests-select-all"
+                        aria-label="全选当前 Bot 全部好友申请"
+                        checked={allFriendsPicked || (someFriendsPicked ? "indeterminate" : false)}
+                        disabled={approvalBusy}
+                        onCheckedChange={checked => setPickedFriendKeys(checked === true ? new Set(allFriendKeys) : new Set())}
+                      />
+                      全选所有页
+                    </Label>
+                    <span aria-live="polite">已选 {pickedFriendKeys.size} 条</span>
+                  </div>
                   <div className="table-wrap">
                     <table className="data console-data-table console-card-table">
                       <thead>
                         <tr>
-                          <th style={{ width: 44 }}>
-                            <span className="hidden">全选全部申请</span>
-                            <input
-                              type="checkbox"
-                              aria-label="全选当前 Bot 全部好友申请"
-                              title="全选当前 Bot 全部好友申请（含其他分页）"
-                              checked={allFriendsPicked}
-                              ref={(el) => {
-                                if (el) el.indeterminate = someFriendsPicked;
-                              }}
-                              disabled={!requestRows.length || busy}
-                              onChange={(e) =>
-                                setPickedFriendKeys(
-                                  e.target.checked ? new Set(allFriendKeys) : new Set(),
-                                )
-                              }
-                            />
-                          </th>
+                          <th style={{ width: 44 }}>选择</th>
                           <th>用户 QQ</th>
                           <th>用户昵称</th>
                           <th>来源</th>
@@ -794,16 +791,15 @@ export default function FriendsGroupsPage() {
                         {pagedRequestRows.map((row) => (
                           <tr key={friendReqKey(row)}>
                             <td data-label="选择">
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 aria-label={`选择${friendSourceLabel(row.source)}好友申请 ${row.user_id}`}
                                 checked={pickedFriendKeys.has(friendReqKey(row))}
-                                disabled={busy}
-                                onChange={(e) => {
+                                disabled={approvalBusy}
+                                onCheckedChange={checked => {
                                   const k = friendReqKey(row);
                                   setPickedFriendKeys((prev) => {
                                     const ns = new Set(prev);
-                                    if (e.target.checked) ns.add(k);
+                                    if (checked === true) ns.add(k);
                                     else ns.delete(k);
                                     return ns;
                                   });
@@ -820,7 +816,7 @@ export default function FriendsGroupsPage() {
                                   size="sm"
                                   icon={Check}
                                   iconMotion="scale"
-                                  disabled={busy}
+                                  disabled={approvalBusy}
                                   onClick={() => void actFriend(row.self_id, row.user_id, "approve", row.source)}
                                 >
                                   同意
@@ -831,7 +827,7 @@ export default function FriendsGroupsPage() {
                                   size="sm"
                                   icon={X}
                                   iconMotion="close"
-                                  disabled={busy}
+                                  disabled={approvalBusy}
                                   onClick={() => void actFriend(row.self_id, row.user_id, "reject", row.source)}
                                 >
                                   拒绝
@@ -875,7 +871,7 @@ export default function FriendsGroupsPage() {
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
               {!selfIdStr.trim() ? (
-                <p className="muted m-0">请选择 Bot 后加载群聊列表</p>
+                <p className="muted m-0">请选择 Bot</p>
               ) : fgListsSkeleton ? (
                 <div className="fg-table-skel" aria-busy="true" aria-label="群聊列表加载中">
                   <div className="table-wrap">
@@ -912,9 +908,10 @@ export default function FriendsGroupsPage() {
               ) : groups?.error || offlineGroupMsg ? (
                 <p className="alert alert--err">{groups?.error || offlineGroupMsg}</p>
               ) : !filteredGroups.length ? (
-                <p className="muted">
-                  {groupListQ.trim() && (groups?.groups?.length ?? 0) > 0 ? "无匹配结果" : "暂无数据"}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="muted">{groupListQ.trim() ? "无匹配结果" : "暂无群聊"}</p>
+                  {groupListQ.trim() ? <Button size="sm" variant="outline" onClick={clearListFilter}>清除筛选</Button> : null}
+                </div>
               ) : (
                 <div className="table-wrap">
                   <table className="data console-data-table console-card-table">
@@ -962,45 +959,39 @@ export default function FriendsGroupsPage() {
               <CardTitle className="panel__title flex items-center gap-1.5">
                 <PanelTitleIcon icon={UserPlus} />
                 入群请求
-                {reqsBusy ? (
-                  <span className="muted text-xs font-normal">审批数据加载中…</span>
-                ) : groupRequestRows.length ? (
+                {groupRequestRows.length ? (
                   <span className="text-xs text-muted-foreground tabular-nums">{groupRequestRows.length} 条</span>
                 ) : null}
               </CardTitle>
             </CardHeader>
             <CardContent className={FG_PANEL_BD}>
-              {reqsBusy || (Boolean(selfIdStr.trim()) && !reqQ.isFetched) ? (
-                <p className="muted">正在拉取入群审批与概览，请稍候；也可点击标题旁的刷新按钮重试</p>
-              ) : !selfIdStr.trim() ? (
-                <p className="muted">请选择 Bot 后查看与处理本账号的入群请求</p>
+              {selfIdNum == null ? (
+                <p className="muted">请选择 Bot</p>
+              ) : reqQ.isPending ? (
+                <ConsoleBlockSkeleton lines={4} label="正在加载入群请求" />
+              ) : reqQ.isError && !overview ? (
+                <p className="alert alert--err" role="alert">入群请求加载失败：{axiosErrorDetail(reqQ.error)}</p>
               ) : !groupRequestRows.length ? (
                 <p className="muted">暂无待处理入群请求</p>
               ) : (
                 <>
-                  <p className="muted mb-2 text-xs" aria-live="polite">
-                    已选 {pickedGroupKeys.size} 条 · 全选包含当前 Bot 所有分页的入群请求，不受群聊搜索影响
-                  </p>
+                  <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                    <Label htmlFor="group-requests-select-all" className="flex items-center gap-2 text-xs">
+                      <Checkbox id="group-requests-select-all"
+                        aria-label="全选当前 Bot 全部入群请求"
+                        checked={allGroupsPicked || (someGroupsPicked ? "indeterminate" : false)}
+                        disabled={approvalBusy}
+                        onCheckedChange={checked => setPickedGroupKeys(checked === true ? new Set(allGroupKeys) : new Set())}
+                      />
+                      全选所有页
+                    </Label>
+                    <span aria-live="polite">已选 {pickedGroupKeys.size} 条</span>
+                  </div>
                   <div className="table-wrap">
                     <table className="data console-data-table console-card-table">
                       <thead>
                         <tr>
-                          <th style={{ width: 44 }}>
-                            <span className="hidden">全选全部请求</span>
-                            <input
-                              type="checkbox"
-                              aria-label="全选当前 Bot 全部入群请求"
-                              title="全选当前 Bot 全部入群请求（含其他分页）"
-                              checked={allGroupsPicked}
-                              ref={(el) => {
-                                if (el) el.indeterminate = someGroupsPicked;
-                              }}
-                              disabled={!groupRequestRows.length || busy}
-                              onChange={(e) =>
-                                setPickedGroupKeys(e.target.checked ? new Set(allGroupKeys) : new Set())
-                              }
-                            />
-                          </th>
+                          <th style={{ width: 44 }}>选择</th>
                           <th>群号</th>
                           <th>用户 QQ</th>
                           <th>类型</th>
@@ -1012,16 +1003,15 @@ export default function FriendsGroupsPage() {
                         {pagedGroupRequestRows.map((row) => (
                           <tr key={groupReqKey(row)}>
                             <td data-label="选择">
-                              <input
-                                type="checkbox"
+                              <Checkbox
                                 aria-label={`选择入群请求 ${row.group_id} / ${row.user_id}`}
                                 checked={pickedGroupKeys.has(groupReqKey(row))}
-                                disabled={busy}
-                                onChange={(e) => {
+                                disabled={approvalBusy}
+                                onCheckedChange={checked => {
                                   const k = groupReqKey(row);
                                   setPickedGroupKeys((prev) => {
                                     const ns = new Set(prev);
-                                    if (e.target.checked) ns.add(k);
+                                    if (checked === true) ns.add(k);
                                     else ns.delete(k);
                                     return ns;
                                   });
@@ -1039,7 +1029,7 @@ export default function FriendsGroupsPage() {
                                   size="sm"
                                   icon={Check}
                                   iconMotion="scale"
-                                  disabled={busy}
+                                  disabled={approvalBusy}
                                   onClick={() => void actGroup(row.self_id, row.user_id, row.group_id, "approve")}
                                 >
                                   同意
@@ -1050,7 +1040,7 @@ export default function FriendsGroupsPage() {
                                   size="sm"
                                   icon={X}
                                   iconMotion="close"
-                                  disabled={busy}
+                                  disabled={approvalBusy}
                                   onClick={() => void actGroup(row.self_id, row.user_id, row.group_id, "reject")}
                                 >
                                   拒绝

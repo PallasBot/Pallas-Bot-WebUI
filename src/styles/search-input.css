@@ -23,7 +23,7 @@
   border: 0;
   border-radius: calc(var(--radius-control, 8px) - 2px);
   cursor: pointer;
-  transition: color var(--motion-control-duration, 120ms), background-color var(--motion-control-duration, 120ms);
+  transition: color var(--motion-control-duration), background-color var(--motion-control-duration);
 }
 
 .console-search-input__clear {

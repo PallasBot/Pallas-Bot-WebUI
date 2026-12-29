@@ -26,9 +26,11 @@ import { invalidatePluginCatalogQueries } from "@/utils/catalogQueryInvalidation
 import { copyTextToClipboard } from "@/utils/clipboard";
 import CommunityDeploymentVersions from "./CommunityDeploymentVersions";
 import CorpusWordCloud, { COMMUNITY_HOT_TAB_OPTIONS } from "@/components/CorpusWordCloud";
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import ConsoleHint from "@/components/ConsoleHint";
 import PageMasthead from "@/components/PageMasthead";
-import PendingValue from "@/components/PendingValue";
 import StatusTone from "@/components/StatusTone";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import CopyIconButton from "@/components/CopyIconButton";
@@ -43,6 +45,7 @@ import {
   Activity,
   Bot,
   ChevronDown,
+  Clock3,
   Eye,
   EyeOff,
   ExternalLink,
@@ -441,20 +444,22 @@ function CommunityWorkspace() {
       {section === "deploy" ? (
       <section className="community-page__section community-page__section--deploy">
         <Card className="min-w-0 space-y-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-semibold">社区在线概览</h2>
-            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{onlineHint}的部署计为在线</span>
+            <ConfigHelpTrigger title="在线统计口径">{onlineHint}的部署计为在线，在线牛牛按部署上报合计，未按 QQ 去重</ConfigHelpTrigger>
           </div>
           {statsUnavailable ? <ConsoleHint>社区统计暂不可用；检测网络与中心地址</ConsoleHint> : null}
-          <div className="grid min-w-0 grid-cols-2 gap-4 rounded-pallas-md bg-muted/40 p-4 md:grid-cols-4">
-            <MetricTile icon={Globe2} label="在线部署" value={communityStats?.deployments_online} pending={statsPending} />
-            <MetricTile icon={Bot} label="在线牛牛" value={communityStats?.bots_online_sum} pending={statsPending} />
-            <MetricTile icon={Activity} label="24 小时活跃部署" value={communityStats?.active_recent_24h} pending={statsPending} />
-            <MetricTile icon={HardDrive} label="累计部署" value={communityStats?.deployments_total} pending={statsPending} />
-          </div>
-          <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          {statsPending ? <ConsoleBlockSkeleton lines={3} label="正在加载社区统计" /> : (
+            <div className="grid min-w-0 grid-cols-2 gap-4 rounded-pallas-md bg-muted/40 p-4 md:grid-cols-4">
+              <MetricTile icon={Globe2} label="在线部署" value={communityStats?.deployments_online} />
+              <MetricTile icon={Bot} label="在线牛牛" value={communityStats?.bots_online_sum} />
+              <MetricTile icon={Activity} label="24 小时活跃部署" value={communityStats?.active_recent_24h} />
+              <MetricTile icon={HardDrive} label="累计部署" value={communityStats?.deployments_total} />
+            </div>
+          )}
+          <div className="community-workspace__deployment">
             <CommunityDeploymentVersions rows={communityStats?.online_versions} pending={statsPending} unavailable={statsUnavailable} />
-            <div className="min-w-0 space-y-3 rounded-pallas-md border p-4">
+            <div className="min-w-0 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">本机上报</h3>
                 {reporting == null ? <span className="text-sm muted">{corpusStatusPending ? "读取中…" : "状态未知"}</span>
@@ -498,28 +503,27 @@ function CommunityWorkspace() {
 
             </div>
           </div>
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
-            <span>在线牛牛按部署上报合计，未按 QQ 去重</span>
+          <ConsoleMetaRow>
             {hubCorpusTone != null && <Link className="underline underline-offset-2" to="#community-corpus">中心共享语料：<span>{hubCorpusTone ? "已开放" : "已关闭"}</span></Link>}
             {communityStats?.catalog_bots_online_sum != null && <span>在线部署的名册共 {formatCommunityStatNum(communityStats.catalog_bots_online_sum)} 个账号，含离线账号</span>}
             {statsQ.isRefetchError && <span>更新失败，显示上次成功读取的数据</span>}
-            {statsAsOfText && <span className="[overflow-wrap:anywhere]">截至 {statsAsOfText}</span>}
-            {statsUrl && <a className="underline underline-offset-2" href={statsUrl} target="_blank" rel="noopener noreferrer">统计来源</a>}
-          </div>
+            {statsAsOfText && <ConsoleMetaItem icon={Clock3} label="截至" showLabel>{statsAsOfText}</ConsoleMetaItem>}
+            {statsUrl && <ConsoleMetaItem icon={ExternalLink} label="来源"><a className="underline underline-offset-2" href={statsUrl} target="_blank" rel="noopener noreferrer">统计来源</a></ConsoleMetaItem>}
+          </ConsoleMetaRow>
         </Card>
       </section>
       ) : null}
 
       {section === "federation" ? (
         <section aria-label="多机协同" className="community-page__section community-workspace__federation">
-          <div className="panel community-page__panel">
-            <div className="panel__hd panel__hd--split community-page__panel-hd">
-              <h2 className="panel__title community-page__section-title flex items-center gap-1.5">
+          <Card className="min-w-0 space-y-4 p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold flex items-center gap-1.5">
                 <PanelTitleIcon icon={Network} />本机协同状态
               </h2>
               <Button type="button" variant="outline" size="sm" asChild><Link to="/plugins/pb_core">协同设置</Link></Button>
             </div>
-            <div className="panel__bd community-workspace__federation-body">
+            <div className="community-workspace__federation-body">
               {controlPlane?.enabled === true && (
                 <p className="text-sm text-muted-foreground">{controlPlane.bootstrap_refresh_enabled
                   ? "自动更新协同配置，通常无需手填密钥和去重地址"
@@ -534,7 +538,7 @@ function CommunityWorkspace() {
                     <div><dt>消息去重策略</dt><dd>{controlPlane.federate_ingress_enabled == null ? "未知" : ingressEnabledLabel(controlPlane.federate_ingress_enabled)}</dd></div>
                   </>}
                 </dl>
-              ) : <p className="muted text-sm">{corpusStatusQ.isFetching ? "正在读取本机状态…" : "暂未取得本机协同状态"}</p>}
+              ) : corpusStatusPending ? <ConsoleBlockSkeleton label="正在读取本机状态" /> : <p className="muted text-sm">暂未取得本机协同状态</p>}
               {controlPlane?.enabled === false ? null : controlPlane?.enabled === true && controlPlane.federate_ingress_enabled === "false" ? (
                 <p className="text-xs muted">消息去重已关闭；在协同设置改为自动或开启</p>
               ) : federationNeedsSetup ? (
@@ -568,25 +572,26 @@ function CommunityWorkspace() {
                 </div>
               </form>
             </div>
-          </div>
-          <div className="panel community-page__panel">
-            <div className="panel__hd community-page__panel-hd">
-              <h2 className="panel__title community-page__section-title">社区协同池</h2>
-            </div>
-            <div className="panel__bd community-workspace__federation-body">
-              {!federationPoolStats ? <p className="text-sm muted">{statsPending ? "读取中…" : "暂无协同池统计，稍后刷新重试"}</p> : <>
+          </Card>
+          <Card className="min-w-0 space-y-4 p-4 sm:p-5">
+            <h2 className="flex items-center gap-1.5 font-semibold">
+              社区协同池
+              <ConfigHelpTrigger title="社区协同池统计口径">心跳在线不代表去重服务连通；去重活跃按 Redis 现存消息抢占记录估算，非实时名册</ConfigHelpTrigger>
+            </h2>
+            <div className="community-workspace__federation-body">
+              {!federationPoolStats ? (statsPending ? <ConsoleBlockSkeleton label="正在读取协同池统计" /> : <p className="text-sm muted">暂无协同池统计，稍后刷新重试</p>) : <>
               <dl className="community-workspace__pool-counts">
                 <div><dt>登记部署</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_total)}</dd></div>
                 <div><dt>心跳在线</dt><dd>{formatCommunityStatNum(federationPoolStats?.members_online)}</dd></div>
                 <div><dt>去重活跃（估计）</dt><dd>{formatCommunityStatNum(federationPoolStats.coord_active_deployments)}</dd></div>
               </dl>
-              <p className="text-xs muted">心跳在线不代表去重服务连通；去重活跃按 Redis 现存消息抢占记录估算，非实时名册</p>
               </>}
             </div>
-          </div>
-          <details open={showSetup} onToggle={(event) => setShowSetup(event.currentTarget.open)} className="panel community-page__panel community-workspace__setup">
+          </Card>
+          <Card className="min-w-0">
+          <details open={showSetup} onToggle={(event) => setShowSetup(event.currentTarget.open)} className="community-workspace__setup">
             <summary><span>接入与排查</span><ChevronDown className="size-4 muted" aria-hidden /></summary>
-            <div className="panel__bd community-workspace__federation-body">
+            <div className="community-workspace__federation-body p-4">
               {controlPlane && <dl className="community-workspace__local-states">
                 <div><dt>本机密钥</dt><dd>{controlPlane.instance_secret_configured == null ? "未知" : controlPlane.instance_secret_configured ? "已配置" : "未配置"}</dd></div>
                 <div><dt>中心配置</dt><dd>{controlPlane.bootstrap_valid == null ? "未知" : controlPlane.bootstrap_valid ? "有效" : "未获取或已过期"}</dd></div>
@@ -630,6 +635,7 @@ function CommunityWorkspace() {
               ) : null}
             </div>
           </details>
+          </Card>
         </section>
       ) : null}
 
@@ -640,7 +646,7 @@ function CommunityWorkspace() {
               <h2 className="flex items-center gap-2 font-semibold"><PanelTitleIcon icon={HardDrive} />本机接话来源</h2>
               <Button variant="outline" size="sm" asChild><Link to="/plugins/pb_core">语料设置</Link></Button>
             </div>
-            {corpusStatusPending ? <PendingValue pending /> : !corpusStatus ? <ConsoleHint>无法读取本机状态，刷新重试</ConsoleHint> : <>
+            {corpusStatusPending ? <ConsoleBlockSkeleton label="正在读取本机接话来源" /> : !corpusStatus ? <ConsoleHint>无法读取本机状态，刷新重试</ConsoleHint> : <>
               <p className="text-sm font-medium">
                 {corpusStatus.remote_find_mode === "off" || corpusStatus.composite_active === false
                   ? "当前接话只查本机"
@@ -651,7 +657,7 @@ function CommunityWorkspace() {
               <dl className="divide-y divide-[var(--surface-divider)] border-y text-sm">
                 {visibleSourceKeys.map((key) => {
                   const source = corpusStatus.sources?.[key];
-                  return <div key={key} className="flex flex-wrap items-baseline justify-between gap-2 py-3">
+                  return <div key={key} className="flex flex-wrap items-center gap-2 py-3">
                     <dt>{sourceLabel(key)}</dt>
                     <dd className="text-right">
                       {sourceState(key, source)}
@@ -676,14 +682,17 @@ function CommunityWorkspace() {
                   <div>合并方式：{mergeStrategyLabel(corpusStatus.merge_strategy)}</div>
                   <div>远端失败：{remoteFailureLabel(corpusStatus.on_remote_failure)}</div>
                   {visibleSourceKeys.map(key => corpusStatus.sources?.[key]?.api_base && <div key={key}>{sourceLabel(key)}：{corpusStatus.sources[key].api_base}</div>)}
-                  <div>读取时间：{formatUnixSec(corpusStatus.as_of)}</div>
+                  <ConsoleMetaRow><ConsoleMetaItem icon={Clock3} label="读取时间" showLabel>{formatUnixSec(corpusStatus.as_of)}</ConsoleMetaItem></ConsoleMetaRow>
                 </div>
               </details>
             </>}
           </Card>
           <Card className="min-w-0 space-y-4 p-4 sm:p-5">
-            <h2 className="flex items-center gap-2 font-semibold"><PanelTitleIcon icon={Library} />社区共享池</h2>
-            {statsPending ? <PendingValue pending /> : hubCorpusTone === false ? <ConsoleHint>社区中心未开放共享语料</ConsoleHint>
+            <h2 className="flex items-center gap-2 font-semibold">
+              <PanelTitleIcon icon={Library} />社区共享池
+              <ConfigHelpTrigger title="社区共享池统计口径">在线按部署心跳统计；读取、贡献为获权部署数，非实际用量</ConfigHelpTrigger>
+            </h2>
+            {statsPending ? <ConsoleBlockSkeleton label="正在读取共享池统计" /> : hubCorpusTone === false ? <ConsoleHint>社区中心未开放共享语料</ConsoleHint>
               : !pool ? <ConsoleHint>暂无共享池统计，稍后刷新重试</ConsoleHint> : <>
               <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3 rounded-pallas-md bg-muted/40 p-4">
                 <MetricTile label="触发词" value={pool.contexts_total} />
@@ -697,7 +706,6 @@ function CommunityWorkspace() {
                   <dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums [overflow-wrap:anywhere]">{formatCommunityStatNum(value)}</dd>
                 </div>)}
               </dl>
-              <p className="border-t pt-3 text-xs leading-relaxed text-muted-foreground">在线按部署心跳统计；读取、贡献为获权部署数，非实际用量</p>
               {(pool.enrollments_recent_24h != null || pool.answer_hits_sum != null) && (
                 <details className="text-sm">
                   <summary className="cursor-pointer py-1 font-medium">登记与学习明细</summary>
@@ -756,11 +764,10 @@ function FederationSecretField({ label, secret, hint, onCopy }: {
   );
 }
 
-function MetricTile({ icon: Icon, label, value, pending }: {
+function MetricTile({ icon: Icon, label, value }: {
   icon?: LucideIcon;
   label: string;
   value?: number;
-  pending?: boolean;
 }) {
   return (
     <div className="min-w-0 space-y-1">
@@ -768,7 +775,7 @@ function MetricTile({ icon: Icon, label, value, pending }: {
         {Icon && <Icon className="hidden size-4 shrink-0 sm:block" aria-hidden />}{label}
       </div>
       <div className="text-xl font-semibold tabular-nums tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
-        {pending ? <PendingValue pending /> : formatCommunityStatNum(value)}
+        {formatCommunityStatNum(value)}
       </div>
     </div>
   );

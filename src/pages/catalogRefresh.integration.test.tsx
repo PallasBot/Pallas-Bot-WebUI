@@ -400,11 +400,14 @@ it("BotConfigModal save reloads the real instances query with the saved config",
   await waitFor(() => expect(document.activeElement).toBe(admins));
   await user.keyboard("{Escape}");
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const card = await screen.findByRole("button", { name: "选择账号 123456" });
-  const editButton = within(card).getByRole("button", { name: "BOT" });
+  const selection = await screen.findByRole("checkbox", { name: "选择账号 123456" });
+  selection.focus();
+  await user.keyboard(" ");
+  expect(selection.getAttribute("aria-checked")).toBe("true");
+  const editButton = screen.getByRole("button", { name: "BOT" });
   editButton.focus();
   await user.keyboard("{Enter}");
-  expect(card.getAttribute("aria-pressed")).toBe("false");
+  expect(selection.getAttribute("aria-checked")).toBe("true");
   const dialog = await screen.findByRole("dialog");
   await user.click(within(dialog).getByRole("checkbox", { name: /复读发送失败后屏蔽/ }));
   await user.click(screen.getByRole("button", { name: "保存" }));

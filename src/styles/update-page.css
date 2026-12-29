@@ -490,10 +490,6 @@
   .update-page__auto-grid {
     grid-template-columns: 1fr;
   }
-
-  .update-page__auto-row {
-    flex-direction: column;
-  }
 }
 
 .update-page__release-meta {
@@ -1129,6 +1125,7 @@
   .update-page__auto-row {
     flex-direction: row;
     align-items: center;
+    justify-content: space-between;
   }
 
 }

@@ -1,7 +1,7 @@
 import { queryKeys } from "@/api/queryKeys";
 import { useDraftProtection } from "@/components/DraftProtection";
 import { pushConsoleToast } from "@/utils/consoleToast";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -39,10 +39,12 @@ import DatabaseLifecyclePanel from "@/features/databaseLifecycle/DatabaseLifecyc
 import NoticeDot from "@/components/NoticeDot";
 import PageMasthead from "@/components/PageMasthead";
 import RefreshIconButton from "@/components/RefreshIconButton";
+import SegTabs from "@/components/SegTabs";
 import GroupSocialConfigModal from "@/components/social/GroupSocialConfigModal";
 import { Button } from "@/components/ui/button";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -52,7 +54,7 @@ import {
 import { Combobox } from "@/components/ui/combobox";
 import SearchInput from "@/components/SearchInput";
 import { Input } from "@/components/ui/input";
-import { NativeTextarea } from "@/components/ui/textarea";
+import { Textarea } from "@/components/ui/textarea";
 import { useConsolePrefs } from "@/hooks/useConsolePrefs";
 import { DATABASE_LIFECYCLE_NOTICE } from "@/config/navigationNotices";
 import { Archive, ArrowRightLeft, Code2, ChevronDown, Database, DatabaseZap, Eye, Play, ShieldBan, Table2, Users } from "lucide-react";
@@ -221,6 +223,7 @@ export default function DatabasePage() {
   const [browseTable, setBrowseTable] = useState(() => location.hash === "#db-user-configs" || new URLSearchParams(location.search).get("table") === "user_config" ? "user_config" : "");
   const [browsePage, setBrowsePage] = useState(1);
   const [storageSearch, setStorageSearch] = useState("");
+  const searchField = useRef<HTMLInputElement>(null);
   const [browseDraft, setBrowseDraft] = useState("");
   const [browseQuery, setBrowseQuery] = useState("");
   const [detailSearch, setDetailSearch] = useState("");
@@ -555,21 +558,28 @@ export default function DatabasePage() {
           title: "按已加载的群号、轮盘模式和禁用插件筛选",
         }
       : null;
+  const sectionIds: DbSectionId[] = showAggregate
+    ? ["tables", "aggregate", "group", "lifecycle", "backend"]
+    : ["tables", "group", "lifecycle", "backend"];
+  const showDatabaseOverview = activeSection === "tables" || activeSection === "backend";
 
-  const panelTitle =
-    activeSection === "backend"
-      ? "切库与迁移"
-      : activeSection === "tables"
-        ? browseTable
-          ? `只读浏览 · ${storageTableLabel(browseTable)}`
-          : overview?.backend === "postgres"
-            ? "表与行数"
-            : overview?.backend === "mongodb" ? "集合与文档数" : "表与记录数"
-      : activeSection === "aggregate"
-        ? "聚合查询"
-        : activeSection === "lifecycle"
-          ? "保留与清理"
-        : activeMeta.label;
+  function clearBrowseFilter() {
+    setBrowseDraft("");
+    setBrowseQuery("");
+    setBrowsePage(1);
+  }
+
+  function clearListFilter() {
+    if (listSearch) listSearch.onChange("");
+    else if (browseTable) clearBrowseFilter();
+    else setStorageSearch("");
+    searchField.current?.focus();
+  }
+
+  const panelTitle = activeSection !== "tables" ? activeMeta.label
+    : browseTable ? `只读浏览 · ${storageTableLabel(browseTable)}`
+    : overview?.backend === "postgres" ? "表与行数"
+    : overview?.backend === "mongodb" ? "集合与文档数" : "表与记录数";
 
   function selectStorageView(next: string) {
     preserveShellMainScroll(() => {
@@ -600,33 +610,38 @@ export default function DatabasePage() {
         title="数据库"
         responsiveActions
         actions={
-          <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
+          <>
+            {showDatabaseOverview ? (
+              <Button asChild variant="outline" size="sm">
+                <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 备份管理</Link>
+              </Button>
+            ) : null}
+            <RefreshIconButton busy={chromeBusy} label="刷新" showLabel onClick={onChromeRefresh} />
+          </>
         }
       />
 
-      <nav aria-label="数据库分区" className="flex flex-wrap items-start gap-2.5">
-        {([
-          { title: "存储与查询", ids: ["tables", ...(showAggregate ? ["aggregate" as const] : [])] },
-          { title: "配置记录", ids: ["group"] },
-          { title: "存储维护", ids: ["lifecycle", "backend"] },
-        ] as { title: string; ids: DbSectionId[] }[]).map(({ title, ids }) => (
-          <div key={title} role="group" aria-label={title}
-            className="seg-tabs--routes flex min-w-0 max-w-full flex-wrap items-center">
-            {ids.map((id) => {
-              const { label, icon: Icon } = SECTION_META[id];
-              return (
-                <Button type="button" key={id} variant="ghost" size="sm" aria-pressed={activeSection === id}
-                  onClick={() => { if (activeSection !== id) selectSection(id); }}
-                  className="min-h-9 gap-1.5 px-2 text-sm font-medium sm:px-3">
-                  <Icon size={14} className="hidden shrink-0 sm:block" aria-hidden />
-                  {label}
-                  {id === "lifecycle" && lifecycleNoticeUnseen ? <NoticeDot title={DATABASE_LIFECYCLE_NOTICE.label} /> : null}
-                </Button>
-              );
-            })}
-          </div>
-        ))}
-      </nav>
+      <SegTabs
+        ariaLabel="数据库分区"
+        tone="accent"
+        fullOnNarrow
+        className="page-pinned"
+        value={activeSection}
+        listClassName="max-[560px]:flex-wrap!"
+        options={sectionIds.map(id => {
+          const { label, icon: Icon } = SECTION_META[id];
+          return {
+            value: id,
+            label,
+            className: "gap-1.5 max-[560px]:min-w-max!",
+            icon: <>
+              <Icon size={14} className="shrink-0 max-[560px]:hidden" aria-hidden />
+              {id === "lifecycle" && lifecycleNoticeUnseen ? <NoticeDot title={DATABASE_LIFECYCLE_NOTICE.label} /> : null}
+            </>,
+          };
+        })}
+        onValueChange={id => selectSection(id as DbSectionId)}
+      />
 
       {activeSection === "tables" || listSearch || activeSection === "aggregate" ? (
       <ChromeTools wrapOnNarrow>
@@ -660,6 +675,7 @@ export default function DatabasePage() {
 
         {activeSection === "tables" ? (
           <SearchInput
+            ref={searchField}
             className="min-w-0 flex-1 basis-[11rem]"
             inputClassName={CHROME_SEARCH_INPUT}
             placeholder={browseTable ? "搜索记录内容…" : "搜索表名、集合…"}
@@ -678,6 +694,7 @@ export default function DatabasePage() {
 
         {listSearch ? (
           <SearchInput
+            ref={searchField}
             className="min-w-[8rem] flex-1 basis-[8rem]"
             inputClassName={CHROME_SEARCH_INPUT}
             placeholder={listSearch.placeholder}
@@ -754,8 +771,9 @@ export default function DatabasePage() {
       ) : null}
 
       <div className="page-viewport__body">
-      {activeSection === "tables" || activeSection === "backend" ? <section aria-label="运行中的数据库" className="overflow-hidden rounded-pallas-lg border border-pallas-border bg-card">
-        <div className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-3 px-3.5 py-3 sm:px-4 md:grid-cols-4 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.2fr)_auto] xl:items-center">
+      {showDatabaseOverview ? <Card role="region" aria-label="运行中的数据库">
+        <CardContent className={cn("grid min-w-0 grid-cols-2 gap-x-3 gap-y-2 p-3 sm:px-4",
+          totalDocuments != null || totalRows != null ? "md:grid-cols-4" : "md:grid-cols-3")}>
           <div className="min-w-0 space-y-1">
             <p className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Database size={14} aria-hidden /> 当前后端
@@ -786,19 +804,16 @@ export default function DatabasePage() {
               <p className="break-words text-base font-semibold tabular-nums">{estimatesIncluded || estimatedRows ? "≈" : ""}{nf.format(totalDocuments ?? totalRows ?? 0)}</p>
               <p className="text-xs text-muted-foreground">{totalDocuments != null ? `已统计 ${mongoCollections.length} 个集合${estimatesIncluded ? " · 含估算" : ""}` : `已统计 ${pgTables.length} 张表${estimatedRows ? " · 含估算" : ""}`}</p>
             </div>
-          ) : <div className="hidden md:block" />}
+          ) : null}
           <StorageUsageSummary usage={storage} loading={storageQ.isFetching} error={storageQ.isError} unsupported={storageUnsupported} />
-          <Button asChild variant="outline" size="sm" className="col-span-2 justify-self-start md:col-span-4 md:justify-self-end xl:col-span-1">
-            <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 备份管理</Link>
-          </Button>
-        </div>
-        {health?.reason && !healthQ.isError ? (
-          <p className="border-t border-pallas-border px-3.5 py-2 text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere] sm:px-4">{health.reason}</p>
-        ) : null}
-      </section> : null}
+          {health?.reason && !healthQ.isError ? (
+            <p className="col-span-full text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{health.reason}</p>
+          ) : null}
+        </CardContent>
+      </Card> : null}
 
       <Card id={activeMeta.panelId} className={DB_PANEL}>
-        <CardHeader className={DB_PANEL_HD}>
+        {activeSection !== "backend" ? <CardHeader className={DB_PANEL_HD}>
           <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5 [overflow-wrap:anywhere]">
             <PanelTitleIcon icon={activeSection === "tables" && browseTable ? Table2 : activeMeta.icon} />
             {panelTitle}
@@ -816,15 +831,13 @@ export default function DatabasePage() {
               </span>
             )}
           </CardTitle>
-        </CardHeader>
+        </CardHeader> : null}
         <CardContent className={DB_PANEL_BD}>
           {activeSection === "backend" ? (
             <div className="min-w-0 space-y-4">
-              <section aria-labelledby="db-connection-heading" className="space-y-3 rounded-pallas-lg border border-pallas-border p-3.5">
+              <section aria-labelledby="db-connection-heading" className="space-y-3">
                 <header className="space-y-1">
-                  <h3 id="db-connection-heading" className="flex items-center gap-2 text-sm font-semibold">
-                    <Database size={16} aria-hidden /> 后端连接
-                  </h3>
+                  <CardTitle id="db-connection-heading" withIcon><PanelTitleIcon icon={Database} />后端连接</CardTitle>
                   <p className="text-xs leading-relaxed text-muted-foreground">保存只修改连接设置，不会复制现有数据；切库前，请先确认目标库已有所需数据</p>
                 </header>
                 <DatabaseBackendPanel
@@ -838,8 +851,8 @@ export default function DatabasePage() {
                   }}
                 />
               </section>
-              <details className="group min-w-0 rounded-pallas-lg border border-pallas-border">
-                <summary className="flex cursor-pointer list-none items-center gap-2 px-3.5 py-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+              <details className="group min-w-0 border-t border-pallas-border">
+                <summary className="flex cursor-pointer list-none items-center gap-2 pt-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
                   <ArrowRightLeft size={16} aria-hidden className="shrink-0" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold">MongoDB → PostgreSQL 迁移</span>
@@ -847,7 +860,7 @@ export default function DatabasePage() {
                   </span>
                   <ChevronDown size={16} aria-hidden className="shrink-0 group-open:rotate-180" />
                 </summary>
-                <div className="space-y-3 border-t border-pallas-border p-3.5">
+                <div className="space-y-3 pt-3">
                   <Button asChild variant="outline" size="sm">
                     <Link to={backupTo} state={backupReturnState}><Archive size={16} aria-hidden /> 前往备份管理</Link>
                   </Button>
@@ -886,22 +899,21 @@ export default function DatabasePage() {
               ) : socialConfigsBusy && !groupConfigs.length ? (
                 <ConsoleBlockSkeleton lines={5} label="正在加载群配置" />
               ) : !filteredGroupConfigs.length ? (
-                <p className="muted">
-                  {groupListQ.trim() && groupConfigs.length > 0 ? "没有匹配的群配置" : "暂无群配置"}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="muted">{groupListQ.trim() ? "没有匹配的群配置" : "暂无群配置"}</p>
+                  {groupListQ.trim() ? <Button size="sm" variant="outline" onClick={clearListFilter}>清除筛选</Button> : null}
+                </div>
               ) : (
                 <div className="table-wrap">
                   <table className="data console-data-table console-card-table">
                     <thead>
                       <tr>
                         <th className="database-social-select-col" aria-label="选择">
-                          <span className="hidden">全选本页</span>
-                          <input
-                            type="checkbox"
-                            checked={groupPageAllSelected}
+                          <Checkbox
+                            checked={groupPageAllSelected || (pagedGroupIds.some(id => selectedGroupIds.has(id)) ? "indeterminate" : false)}
                             disabled={deleteBusy || pagedGroupIds.length === 0}
                             aria-label={groupPageAllSelected ? "取消全选本页" : "全选本页"}
-                            onChange={() => toggleSelectAllGroupsOnPage()}
+                            onCheckedChange={toggleSelectAllGroupsOnPage}
                           />
                         </th>
                         <th>群号</th>
@@ -914,12 +926,11 @@ export default function DatabasePage() {
                       {pagedGroupConfigs.map((g: GroupConfigPublic) => (
                         <tr key={g.group_id}>
                           <td data-label="选择" className="database-social-select-col">
-                            <input
-                              type="checkbox"
+                            <Checkbox
                               checked={selectedGroupIds.has(g.group_id)}
                               disabled={deleteBusy}
                               aria-label={`选择群 ${g.group_id}`}
-                              onChange={(e) => setGroupSelected(g.group_id, e.target.checked)}
+                              onCheckedChange={checked => setGroupSelected(g.group_id, checked === true)}
                             />
                           </td>
                           <td data-label="群号">{g.group_id}</td>
@@ -1031,7 +1042,12 @@ export default function DatabasePage() {
                       </li>
                     ))}
                   </ul>
-                  {!browseRows.rows.length && <p className="md:hidden text-sm text-muted-foreground">{browseQuery ? "没有匹配的记录" : "暂无数据"}</p>}
+                  {!browseRows.rows.length ? (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="md:hidden text-sm text-muted-foreground">{browseQuery ? "没有匹配的记录" : "暂无数据"}</p>
+                      {browseQuery ? <Button size="sm" variant="outline" onClick={clearListFilter}>清除筛选</Button> : null}
+                    </div>
+                  ) : null}
                   <ConsolePagerBar
                     page={browsePage}
                     pageSize={prefs.tablePageSize}
@@ -1053,7 +1069,10 @@ export default function DatabasePage() {
             ) : !overview && !tableMeta.length && !storageRows.length && (overviewQ.isFetching || tablesQ.isFetching || storageQ.isFetching) ? (
               <ConsoleBlockSkeleton lines={4} label="正在加载存储明细" />
             ) : filteredStorageRows.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{overviewQ.isError || tablesQ.isError ? "存储明细暂不可用" : storageSearch.trim() && storageRows.length > 0 ? "没有匹配的存储对象" : "暂无存储对象"}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm text-muted-foreground">{overviewQ.isError || tablesQ.isError ? "存储明细暂不可用" : storageSearch.trim() ? "没有匹配的存储对象" : "暂无存储对象"}</p>
+                {storageSearch.trim() && !overviewQ.isError && !tablesQ.isError ? <Button size="sm" variant="outline" onClick={clearListFilter}>清除筛选</Button> : null}
+              </div>
             ) : (
               <>
                 {storage ? (
@@ -1144,12 +1163,11 @@ export default function DatabasePage() {
                   </div>
                 )}
               </div>
-              <label className="muted" style={{ display: "block", marginBottom: 6 }}>
+              <label htmlFor="db-aggregate-pipeline" className="muted mb-1.5 block">
                 聚合管道（JSON 数组）
               </label>
-              <NativeTextarea
-                autoComplete="off"
-                className="inp"
+              <Textarea
+                id="db-aggregate-pipeline"
                 rows={8}
                 value={pipelineText}
                 spellCheck={false}

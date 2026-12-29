@@ -18,12 +18,15 @@ import {
 import type { DbBackupJobData, DbBackupRunRow, DbOverviewData } from "@/api/pallasTypes";
 import BackupDirPicker from "@/components/BackupDirPicker";
 import BackupTargetTree from "@/components/BackupTargetTree";
-import ConsolePageSkeleton from "@/components/ConsolePageSkeleton";
+import ConsolePageSkeleton, { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import RefreshIconButton from "@/components/RefreshIconButton";
 import PageMasthead from "@/components/PageMasthead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -108,6 +111,7 @@ export default function DatabaseBackupsPage() {
   const visibleRuns = slicePage(runs, runsPager.page, runsPager.pageSize);
   const selectionLabel = runs.length > visibleRuns.length ? "全选本页" : "全选";
   const allSelected = visibleRuns.length > 0 && visibleRuns.every(row => selected.has(row.path));
+  const someSelected = visibleRuns.some(row => selected.has(row.path));
   const selectedCount = selected.size;
   const selectedBytes = useMemo(
     () => runs.filter((r) => selected.has(r.path)).reduce((s, r) => s + (r.size_bytes ?? 0), 0),
@@ -153,11 +157,11 @@ export default function DatabaseBackupsPage() {
     }
   }, []);
 
-  const loadRuns = useCallback(async () => {
+  const loadRuns = useCallback(async (outputParent = backup.outputParent) => {
     setListBusy(true);
     setPageErr("");
     try {
-      const parent = backup.outputParent.trim();
+      const parent = outputParent.trim();
       const data = await fetchDbBackupRuns(parent || null);
       const nextRuns = data.runs ?? [];
       setRuns(nextRuns);
@@ -304,10 +308,6 @@ export default function DatabaseBackupsPage() {
     else setSelectedTargets([...targetOptions]);
   }
 
-  async function applyDirectoryAndRefresh() {
-    await loadRuns();
-  }
-
   async function startBackup() {
     if (backup.targetMode === "selected" && !selectedTargets.length) {
       setPageErr(`请至少选择一个${backup.backupInfo?.backend === "postgres" ? "表" : "集合"}`);
@@ -410,9 +410,7 @@ export default function DatabaseBackupsPage() {
   }
 
   return (
-    <div className="database-backups-page console-hub-page page-viewport">
-      {err ? <div className="alert alert--err">{err}</div> : null}
-
+    <div className="database-backups-page page-viewport">
       <PageMasthead
         title="备份管理"
         responsiveActions
@@ -430,23 +428,22 @@ export default function DatabaseBackupsPage() {
       />
 
       <div className="page-viewport__body">
+      {err ? <div className="alert alert--err" role="alert">{err}</div> : null}
       {pageReady || runs.length ? (
         <>
-          <section className="panel database-backups-page__panel">
-            <div className="panel__hd panel__hd--split database-backups-page__create-hd">
-              <h2 className="panel__title flex items-center gap-1.5">
+          <Card className="database-backups-page__panel min-w-0">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-3 sm:px-5">
+              <CardTitle withIcon>
                 <PanelTitleIcon icon={HardDrive} />
                 备份目录
-              </h2>
-              <div className="row-actions database-backups-page__hd-actions">
-                <Button type="button" size="sm" variant={createOpen ? "outline" : "default"}
-                  icon={createOpen ? undefined : Plus} aria-expanded={createOpen} aria-controls="backup-create"
-                  onClick={() => setCreateOpen(!createOpen)}>
-                  {createOpen ? "收起设置" : "创建备份"}
-                </Button>
-              </div>
-            </div>
-            <div className="panel__bd">
+              </CardTitle>
+              <Button type="button" size="sm" variant={createOpen ? "outline" : "default"}
+                icon={createOpen ? undefined : Plus} aria-expanded={createOpen} aria-controls="backup-create"
+                onClick={() => setCreateOpen(!createOpen)}>
+                {createOpen ? "收起设置" : "创建备份"}
+              </Button>
+            </CardHeader>
+            <CardContent className="p-3 pt-0 sm:px-5">
               {backup.backupInfo && !backup.backupInfo.tool_available ? (
                 <div className="alert alert--err database-backups-page__tool-alert">
                   <p style={{ margin: "0 0 8px" }}>
@@ -494,7 +491,6 @@ export default function DatabaseBackupsPage() {
                     <Button
                       type="button"
                       variant="outline"
-                      size="sm"
                       className="shrink-0"
                       icon={FolderOpen}
                       disabled={listBusy || deleting || backup.busy}
@@ -505,16 +501,15 @@ export default function DatabaseBackupsPage() {
                     <Button
                       type="button"
                       variant="secondary"
-                      size="sm"
                       className="shrink-0"
                       icon={FolderCheck}
                       disabled={listBusy || deleting || backup.busy}
-                      onClick={() => void applyDirectoryAndRefresh()}
+                        onClick={() => void loadRuns()}
                     >
                       {listBusy ? "刷新中…" : "应用目录"}
                     </Button>
                   </div>
-                  <p className="prefs-form-field__hint muted">应用目录后刷新历史列表，新备份保存在该目录的子文件夹中</p>
+                  <p className="mt-2 text-xs text-muted-foreground">每次备份存入独立子目录</p>
                 </div>
               </div>
               <div id="backup-create" hidden={!createOpen} className="border-t pt-3">
@@ -594,10 +589,12 @@ export default function DatabaseBackupsPage() {
                       <label className="prefs-form-field__label">
                         选择{backup.backupInfo?.backend === "postgres" ? "表" : "集合"}
                       </label>
-                      <label className="database-backups-page__targets-all">
-                        <input type="checkbox" checked={allTargetsSelected} disabled={backup.busy} onChange={(e) => toggleAllTargets(e.target.checked)} />
+                      <Label htmlFor="backup-targets-all" className="database-backups-page__targets-all">
+                        <Checkbox id="backup-targets-all"
+                          checked={allTargetsSelected || (targetOptions.some(name => selectedTargets.includes(name)) ? "indeterminate" : false)}
+                          disabled={backup.busy} onCheckedChange={checked => toggleAllTargets(checked === true)} />
                         全选
-                      </label>
+                      </Label>
                     </div>
                     <BackupTargetTree
                       value={selectedTargets}
@@ -633,7 +630,7 @@ export default function DatabaseBackupsPage() {
                 <div className="database-backup-progress" role="status" aria-live="polite">
                   <div className="database-backup-progress__head">
                     <span className="database-backup-progress__label">正在恢复数据库</span>
-                    <span className="database-backup-progress__elapsed muted">{restoreJob?.output_dir || "—"}</span>
+                    <span className="database-backup-progress__elapsed muted [overflow-wrap:anywhere]">{restoreJob?.output_dir || "—"}</span>
                   </div>
                   <div className="database-backup-progress__bar" role="progressbar" aria-valuemin={0} aria-valuemax={100}>
                     <span className="database-backup-progress__fill" />
@@ -643,7 +640,7 @@ export default function DatabaseBackupsPage() {
               ) : null}
 
               {backup.result ? (
-                <div className="database-backups-page__result">
+                <div className="database-backups-page__result [overflow-wrap:anywhere]">
                   <p style={{ margin: "0 0 8px" }}>
                     <strong>输出目录</strong> {backup.result.output_dir}
                   </p>
@@ -657,43 +654,45 @@ export default function DatabaseBackupsPage() {
                   </p>
                 </div>
               ) : null}
-            </div>
-          </section>
+            </CardContent>
+          </Card>
 
-          <section className="panel database-backups-page__panel database-backups-page__panel--list">
-            <div className="panel__hd panel__hd--split database-backups-page__list-hd">
-              <h2 className="panel__title flex flex-wrap items-center gap-1.5">
-                <PanelTitleIcon icon={History} />
-                历史备份
-                {runs.length ? <span className="muted database-backups-page__list-count">{runs.length} 项 · {formatBackupBytes(totalBytes)}</span> : null}
-              </h2>
-              <div className="row-actions database-backups-page__hd-actions">
-                <button
-                  type="button"
-                  className="btn btn--danger database-backups-page__delete-btn"
-                  disabled={deleting || anyJobBusy || selectedCount === 0}
-                  aria-label={deleting ? "删除中" : `删除所选 ${selectedCount} 个备份`}
-                  onClick={() => void deleteSelected()}
-                >
-                  <span className="database-backups-page__delete-label">{deleting ? "删除中…" : "删除所选"}</span>
-                  {!deleting && selectedCount > 0 ? (
-                    <span className="database-backups-page__delete-count">（{selectedCount}）</span>
-                  ) : null}
-                </button>
+          <Card className="database-backups-page__panel min-w-0">
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2 space-y-0 p-3 sm:px-5">
+              <div className="min-w-0 space-y-1">
+                <CardTitle withIcon>
+                  <PanelTitleIcon icon={History} />
+                  历史备份
+                </CardTitle>
+                {runs.length ? <p className="text-xs tabular-nums text-muted-foreground">{runs.length} 项 · {formatBackupBytes(totalBytes)}</p> : null}
               </div>
-            </div>
-            <div className="panel__bd">
+              <Button
+                type="button"
+                size="sm"
+                variant="destructive"
+                disabled={deleting || anyJobBusy || selectedCount === 0}
+                aria-label={deleting ? "删除中" : `删除所选 ${selectedCount} 个备份`}
+                onClick={() => void deleteSelected()}
+              >
+                <span className="database-backups-page__delete-label">{deleting ? "删除中…" : "删除所选"}</span>
+                {!deleting && selectedCount > 0 ? (
+                  <span className="database-backups-page__delete-count">（{selectedCount}）</span>
+                ) : null}
+              </Button>
+            </CardHeader>
+            <CardContent className="p-3 pt-0 sm:px-5">
               {listBusy && !runs.length ? (
-                <p className="muted database-backups-page__empty">正在扫描…</p>
+                <ConsoleBlockSkeleton lines={3} label="正在扫描备份" />
               ) : !runs.length ? (
-                <p className="muted database-backups-page__empty">暂无历史备份；可在上方创建新备份</p>
+                !pageErr ? <p className="muted database-backups-page__empty">暂无历史备份</p> : null
               ) : (
                 <div className="database-backups-page__runs">
                   <div className="database-backups-page__mobile-toolbar">
-                    <label className="database-backups-page__mobile-select-all">
-                      <input type="checkbox" checked={allSelected} aria-label={selectionLabel} disabled={deleting} onChange={(e) => toggleSelectAll(e.target.checked)} />
+                    <Label htmlFor="backup-select-all" className="database-backups-page__mobile-select-all">
+                      <Checkbox id="backup-select-all" checked={allSelected || (someSelected ? "indeterminate" : false)} disabled={deleting}
+                        onCheckedChange={checked => toggleSelectAll(checked === true)} />
                       {selectionLabel}
-                    </label>
+                    </Label>
                     <span className="muted database-backups-page__mobile-count">
                       已选 {selectedCount} 项
                     </span>
@@ -703,13 +702,11 @@ export default function DatabaseBackupsPage() {
                       <li key={row.path} data-tone={runStatus(row) === "failed" ? "error" : "info"}
                         className={`database-backups-page__card${selected.has(row.path) ? " is-selected" : ""}`}>
                         <div className="database-backups-page__card-hd">
-                          <input
-                            type="checkbox"
-                            className="database-backups-page__card-check"
+                          <Checkbox
                             checked={selected.has(row.path)}
                             aria-label={`选择 ${row.name}`}
                             disabled={deleting}
-                            onChange={(e) => toggleRow(row.path, e.target.checked)}
+                            onCheckedChange={checked => toggleRow(row.path, checked === true)}
                           />
                           <div className="database-backups-page__card-main">
                             <div className="database-backups-page__card-name database-backups-page__path-hover" title={row.path}>
@@ -725,12 +722,12 @@ export default function DatabaseBackupsPage() {
                         <div className="database-backups-page__card-actions">
                           {renderRunStatus(row)}
                           <div className="database-backups-page__row-btns">
-                            <button type="button" className="btn btn--primary database-backups-page__restore-btn" disabled={runStatus(row) !== "completed" || anyJobBusy || !restoreToolReady} onClick={() => void restoreRun(row)}>
+                            <Button type="button" size="sm" disabled={runStatus(row) !== "completed" || anyJobBusy || !restoreToolReady} onClick={() => void restoreRun(row)}>
                               {restoreBusy && restoreJob?.output_dir === row.path ? "恢复中…" : "恢复"}
-                            </button>
-                            <button type="button" className="btn database-backups-page__download-btn" disabled={runStatus(row) !== "completed" || downloadState(row.path).status === "downloading"} onClick={() => void downloadRun(row)}>
+                            </Button>
+                            <Button type="button" size="sm" variant="outline" disabled={runStatus(row) !== "completed" || downloadState(row.path).status === "downloading"} onClick={() => void downloadRun(row)}>
                               {downloadState(row.path).status === "downloading" ? "下载中…" : "下载"}
-                            </button>
+                            </Button>
                           </div>
                         </div>
                         {downloadState(row.path).status === "downloading" ? (
@@ -752,11 +749,11 @@ export default function DatabaseBackupsPage() {
                   {runsPager.showPager && <ConsolePagerBar {...runsPager} unit="项" />}
                 </div>
               )}
-            </div>
-          </section>
+            </CardContent>
+          </Card>
         </>
       ) : (
-        <ConsolePageSkeleton panels={3} />
+        <ConsolePageSkeleton panels={2} />
       )}
 
       </div>
@@ -767,7 +764,7 @@ export default function DatabaseBackupsPage() {
         onSelect={(path) => {
           backup.setOutputParent(path);
           setDirPickerOpen(false);
-          void applyDirectoryAndRefresh();
+          void loadRuns(path);
         }}
       />
       {confirmDialog}

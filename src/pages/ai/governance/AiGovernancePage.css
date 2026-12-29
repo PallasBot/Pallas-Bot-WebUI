@@ -529,14 +529,6 @@
   border-bottom: 1px solid var(--surface-edge, var(--border));
 }
 
-.ai-governance-workbench__title-row {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
 .ai-governance-workbench__title-meta {
   display: flex;
   min-width: 0;
@@ -1030,15 +1022,7 @@
   .ai-governance-workbench__preview > details:not([open]) > *:not(summary) {
     display: none;
   }
-}
 
-@media (max-width: 900px) {
-  .ai-governance-workbench__panel-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
   .ai-governance-preview-strip__actions {
     gap: 8px;
   }
@@ -1060,5 +1044,11 @@
 
   .ai-governance-prompt-section__section-heading {
     align-items: center;
+  }
+}
+
+@media (max-width: 900px) {
+  .ai-governance-workbench__panel-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

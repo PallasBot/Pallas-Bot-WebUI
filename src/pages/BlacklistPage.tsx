@@ -3,7 +3,7 @@ import { useDraftProtection } from "@/components/DraftProtection";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useSearchParams } from "react-router-dom";
-import { Blocks, History, Plus, Shield, ShieldBan, Users, Zap } from "lucide-react";
+import { Blocks, History, Plus, Shield, ShieldBan, Users } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchBlacklistAuditLatest, fetchDbTableRows, fetchGroupConfigById, fetchGroupConfigs, fetchPluginConfig,
@@ -93,6 +93,7 @@ export default function BlacklistPage() {
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const configRoot = useRef<HTMLDivElement>(null);
+  const searchField = useRef<HTMLInputElement>(null);
   const requestedTab = params.get("tab");
   const tab: Tab = TABS.find(item => item.value === requestedTab)?.value ?? "active";
   useConfigTargetReveal(configRoot, configTarget(location.search, location.hash, location.key), tab === "rules");
@@ -122,6 +123,11 @@ export default function BlacklistPage() {
       Object.entries(next).forEach(([key, value]) => value ? updated.set(key, value) : updated.delete(key));
       return updated;
     }, { replace: true });
+  }
+
+  function clearFilters() {
+    filter(tab === "active" ? { q: "", scope: "" } : { q: "" });
+    searchField.current?.focus();
   }
 
   useEffect(() => {
@@ -265,7 +271,7 @@ export default function BlacklistPage() {
 
       {tab === "active" ? (
         <ChromeTools wrapOnNarrow>
-          <SearchInput className="min-w-[8rem] flex-1 basis-[8rem]" inputClassName={CHROME_SEARCH_INPUT} aria-label="搜索现行名单"
+          <SearchInput ref={searchField} className="min-w-[8rem] flex-1 basis-[8rem]" inputClassName={CHROME_SEARCH_INPUT} aria-label="搜索现行名单"
             placeholder="搜索 QQ、群号或范围" value={q} onValueChange={value => filter({ q: value })} />
           <ScopeSelect value={scope} onChange={value => filter({ scope: value === "all" ? "" : value })} allowAll />
           <Button type="button" size="sm" icon={Plus} onClick={openAdd} disabled={activeUnavailable}>添加封禁</Button>
@@ -276,14 +282,14 @@ export default function BlacklistPage() {
           <Combobox value={plugin} onValueChange={value => filter({ plugin: value })} ariaLabel="选择插件"
             placeholder="选择插件" searchPlaceholder="搜索插件名…" options={pluginOptions}
             triggerClassName="min-w-[8rem] max-w-full flex-1" />
-          <SearchInput className="min-w-[7rem] flex-1" inputClassName={CHROME_SEARCH_INPUT} aria-label="搜索插件限制"
+          <SearchInput ref={searchField} className="min-w-[7rem] flex-1" inputClassName={CHROME_SEARCH_INPUT} aria-label="搜索插件限制"
             placeholder="搜索 QQ" value={q} onValueChange={value => filter({ q: value })} />
           <Button type="button" size="sm" icon={Plus} disabled={!plugin || !governance.data || governance.isError} onClick={openAdd}>添加限制</Button>
         </ChromeTools>
       ) : null}
       {tab === "audit" ? (
         <ChromeTools wrapOnNarrow>
-          <SearchInput className="min-w-[8rem] flex-1" inputClassName={CHROME_SEARCH_INPUT} aria-label="搜索黑名单操作记录"
+          <SearchInput ref={searchField} className="min-w-[8rem] flex-1" inputClassName={CHROME_SEARCH_INPUT} aria-label="搜索黑名单操作记录"
             placeholder="搜索完整 QQ、群号、封禁原因、操作人…" value={q} maxLength={128} onValueChange={value => filter({ q: value })} />
         </ChromeTools>
       ) : null}
@@ -307,7 +313,7 @@ export default function BlacklistPage() {
             {activeUnavailable ? <p role="alert" className="text-sm text-destructive">部分名单加载失败，以下仅展示已读取的记录</p> : null}
             {latest.isError ? <p role="alert" className="text-xs text-destructive">无法读取现行封禁的审计摘要</p> : null}
             {capped ? <p role="status" className="text-xs text-muted-foreground">已达到配置读取上限；名单可能不完整，可在操作记录中继续查询</p> : null}
-            <StateBlock loading={users.isPending || groups.isPending} empty={!rows.length && !activeUnavailable} emptyText={q ? "没有匹配的限制" : "暂无封禁记录"}>
+            <StateBlock loading={users.isPending || groups.isPending} empty={!rows.length && !activeUnavailable} emptyText={q.trim() || scope !== "all" ? "没有匹配的限制" : "暂无封禁记录"}>
               <BlacklistTable label="现行封禁" variant="active" columns={["id", "scope", "reason", "operator", "time", "actions"]}>
                 {shownRows.map(row => {
                   const recorded = latestByKey.get(banKey(row));
@@ -333,6 +339,9 @@ export default function BlacklistPage() {
               </BlacklistTable>
               {rows.length ? pagination(rows.length, shownRows.length) : null}
             </StateBlock>
+            {!rows.length && !users.isPending && !groups.isPending && !activeUnavailable && (q.trim() || scope !== "all") ? (
+              <Button size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button>
+            ) : null}
             {shownRows.length ? <p className="text-xs text-muted-foreground">原因及完整历史见操作记录；旧记录缺失的字段显示为未记录</p> : null}
           </CardContent>
         </Card>
@@ -341,11 +350,14 @@ export default function BlacklistPage() {
       {tab === "plugins" ? <>
 
         <Card className="shadow-none">
-          <CardHeader className="border-b border-[var(--blacklist-divider)] p-3"><CardTitle withIcon><PanelTitleIcon icon={Blocks} />插件用户限制</CardTitle></CardHeader>
+          <CardHeader className="flex-row items-center justify-between space-y-0 border-b border-[var(--blacklist-divider)] p-3">
+            <CardTitle withIcon><PanelTitleIcon icon={Blocks} />插件用户限制</CardTitle>
+            {governance.data && !governance.isError ? <span className="text-xs tabular-nums text-muted-foreground">{pluginRows.length} 条</span> : null}
+          </CardHeader>
           <CardContent className="space-y-3 p-3">
             <p className="text-xs text-muted-foreground">仅限制所选插件，号主除外；与全局/群封禁独立，不记录在黑名单审计中</p>
             <StateBlock loading={pluginList.isPending || (!!plugin && governance.isPending)} error={pluginList.error || governance.error}
-              empty={!plugin || !pluginRows.length} emptyText={!plugin ? "先选择插件" : q ? "没有匹配的 QQ" : "该插件暂无用户限制"}>
+              empty={!plugin || !pluginRows.length} emptyText={!plugin ? "先选择插件" : q.trim() ? "没有匹配的 QQ" : "该插件暂无用户限制"}>
               <BlacklistTable label="插件限制" variant="plugin" columns={["id", "actions"]}>
                 {shownPluginRows.map(id => <tr role="row" key={id} className="blacklist-entry">
                   <td role="cell" className="blacklist-cell--id"><strong className="blacklist-id">{id}</strong></td>
@@ -354,6 +366,9 @@ export default function BlacklistPage() {
               </BlacklistTable>
               {pluginRows.length ? pagination(pluginRows.length, shownPluginRows.length) : null}
             </StateBlock>
+            {plugin && governance.data && !pluginList.isError && !governance.isError && !pluginRows.length && q.trim() ? (
+              <Button size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button>
+            ) : null}
           </CardContent>
         </Card>
       </> : null}
@@ -388,12 +403,14 @@ export default function BlacklistPage() {
                 {auditRows.length ? pagination(audit.data?.total ?? 0, auditRows.length) : null}
               </>}
             </StateBlock>
+            {q.trim() && auditQuery === q.trim() && audit.data && !audit.isError && auditSupported && !auditRows.length ? (
+              <Button size="sm" variant="outline" onClick={clearFilters}>清除筛选</Button>
+            ) : null}
           </CardContent>
         </Card>
       </> : null}
 
       {tab === "rules" ? <Card className="shadow-none">
-        <CardHeader className="border-b border-[var(--blacklist-divider)] p-3"><CardTitle withIcon><PanelTitleIcon icon={Zap} />自动拉黑规则</CardTitle></CardHeader>
         <CardContent className="divide-y divide-[var(--blacklist-divider)] p-3">
           <div data-config-field="enable_kick_ban" className="flex items-center gap-3 py-3">
             <Shield className="size-5 shrink-0 text-muted-foreground" aria-hidden />

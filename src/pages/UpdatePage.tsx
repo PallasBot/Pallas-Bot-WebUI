@@ -256,35 +256,31 @@ function UpdateHistory() {
     retry: false, refetchInterval: expanded ? 15_000 : false,
   });
   return (
-    <Card className={UPDATE_PANEL}>
-      <CardContent className={UPDATE_PANEL_BD}>
-        <details onToggle={event => setExpanded(event.currentTarget.open)}>
-          <summary className="cursor-pointer py-2 font-medium">更新历史</summary>
-          {history.isLoading ? <p role="status">正在读取更新记录…</p> : null}
-          {history.isError ? <p role="alert">无法读取历史，请确认 Bot 版本支持更新记录，稍后重新展开</p> : null}
-          {history.data?.length === 0 ? <p className="muted">暂无更新记录</p> : null}
-          <ol className="divide-y divide-[var(--surface-divider)] text-sm [overflow-wrap:anywhere]" aria-label="最近更新记录">
-            {history.data?.map(row => {
-              const status = { queued: "排队中", running: "执行中", failed: "失败", done: "已完成" }[row.phase];
-              const activation = activationLabels[row.activation || ""];
-              const version = row.target || row.result?.target_commit;
-              return (
-                <li className="grid min-w-0 gap-1 py-3" key={row.job_id}>
-                  <div className="flex flex-wrap justify-between gap-1">
-                    <strong>{{ bot: "Bot", webui: "WebUI", auto: "批量更新" }[row.kind]} · {row.phase === "failed" ? status : activation || status}</strong>
-                    <span className="muted">{formatCheckedAt(row.created_at)}</span>
-                  </div>
-                  {version ? <div>{row.previous_version ? `${row.previous_version} → ` : ""}{version}</div> : null}
-                  {row.error || !activation ? <div>{row.error || row.message}</div> : null}
-                  {row.result?.target_commit && row.result.target_commit !== version ? <div>目标提交：<code>{row.result.target_commit}</code></div> : null}
-                  {row.result?.recovery_ref ? <div>Git 恢复点：<code>{row.result.recovery_ref}</code></div> : null}
-                </li>
-              );
-            })}
-          </ol>
-        </details>
-      </CardContent>
-    </Card>
+    <details className="min-w-0 border-t border-[var(--surface-divider)] px-1" onToggle={event => setExpanded(event.currentTarget.open)}>
+      <summary className="cursor-pointer py-3 font-medium">更新历史</summary>
+      {history.isLoading ? <p role="status">正在读取更新记录…</p> : null}
+      {history.isError ? <p role="alert">无法读取历史，请确认 Bot 版本支持更新记录，稍后重新展开</p> : null}
+      {history.data?.length === 0 ? <p className="muted">暂无更新记录</p> : null}
+      <ol className="divide-y divide-[var(--surface-divider)] text-sm [overflow-wrap:anywhere]" aria-label="最近更新记录">
+        {history.data?.map(row => {
+          const status = { queued: "排队中", running: "执行中", failed: "失败", done: "已完成" }[row.phase];
+          const activation = activationLabels[row.activation || ""];
+          const version = row.target || row.result?.target_commit;
+          return (
+            <li className="grid min-w-0 gap-1 py-3" key={row.job_id}>
+              <div className="flex flex-wrap justify-between gap-1">
+                <strong>{{ bot: "Bot", webui: "WebUI", auto: "批量更新" }[row.kind]} · {row.phase === "failed" ? status : activation || status}</strong>
+                <span className="muted">{formatCheckedAt(row.created_at)}</span>
+              </div>
+              {version ? <div>{row.previous_version ? `${row.previous_version} → ` : ""}{version}</div> : null}
+              {row.error || !activation ? <div>{row.error || row.message}</div> : null}
+              {row.result?.target_commit && row.result.target_commit !== version ? <div>目标提交：<code>{row.result.target_commit}</code></div> : null}
+              {row.result?.recovery_ref ? <div>Git 恢复点：<code>{row.result.recovery_ref}</code></div> : null}
+            </li>
+          );
+        })}
+      </ol>
+    </details>
   );
 }
 
@@ -1567,13 +1563,21 @@ export default function UpdatePage() {
         {pageTab === "auto" ? (
         <Card id="console-update-auto" className={UPDATE_PANEL}>
           <CardHeader className={UPDATE_PANEL_HD}>
-            <CardTitle className="panel__title flex min-w-0 flex-wrap items-center gap-1.5">
-              <PanelTitleIcon icon={Timer} />
-              自动更新
-              {autoReady && <span className="text-xs font-normal text-muted-foreground">
-                {isDocker ? "控制台任务 · " : ""}{autoTargets.length ? `已开启：${autoTargets.join("、")}` : "全部关闭"}
-              </span>}
-            </CardTitle>
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <CardTitle withIcon><PanelTitleIcon icon={Timer} />自动更新</CardTitle>
+                {autoReady && <Badge variant={autoTargets.length ? "success" : "neutral"} size="compact">
+                  {autoTargets.length ? "已开启" : "全部关闭"}
+                </Badge>}
+              </div>
+              {autoReady && (isDocker || autoTargets.length > 0) && (
+                <ConsoleMetaRow>
+                  <ConsoleMetaItem icon={Package} label={isDocker ? "控制台任务" : "更新对象"} showLabel>
+                    {autoTargets.join("、") || "无"}
+                  </ConsoleMetaItem>
+                </ConsoleMetaRow>
+              )}
+            </div>
           </CardHeader>
           <CardContent className={UPDATE_PANEL_BD}>
             {isDocker ? (

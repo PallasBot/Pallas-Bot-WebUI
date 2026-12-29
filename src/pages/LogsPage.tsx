@@ -114,9 +114,12 @@ function formatLogSource(source: string): string {
 
 export default function LogsPage() {
   const { search } = useLocation();
-  const diagnostic = useMemo(() => readLogDiagnostic(search), [search]);
-  const initialQuery = (new URLSearchParams(search).get("q") || "").slice(0, 128);
-  return <LogsWorkspace key={diagnostic || initialQuery ? search : "all"} diagnostic={diagnostic} initialQuery={initialQuery} />;
+  const params = new URLSearchParams(search);
+  const initialQuery = (params.get("q") || "").slice(0, 128);
+  params.delete("q");
+  const diagnosticSearch = params.toString();
+  const diagnostic = useMemo(() => readLogDiagnostic(diagnosticSearch), [diagnosticSearch]);
+  return <LogsWorkspace key={diagnostic ? diagnosticSearch : "all"} diagnostic={diagnostic} initialQuery={initialQuery} />;
 }
 
 function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<typeof readLogDiagnostic>; initialQuery: string }) {
@@ -173,6 +176,27 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
   const [runLevelSaving, setRunLevelSaving] = useState(false);
   const [runLevelFeedback, setRunLevelFeedback] = useState<{ message: string; failed: boolean } | null>(null);
   const [runLevelError, setRunLevelError] = useState("");
+
+  useEffect(() => {
+    setQ(initialQuery);
+    if (!initialQuery) return;
+    setScope("all");
+    setLogSource("all");
+    setN(200);
+    setEnabledLevels(new Set(LOG_ENTRY_LEVELS));
+    setView("feed");
+  }, [initialQuery]);
+
+  function clearLogFilters() {
+    updateLogSearch("");
+    setScope("all");
+    setLogSource("all");
+    setN(200);
+    const levels = new Set(LOG_ENTRY_LEVELS);
+    setEnabledLevels(levels);
+    persistLogsEnabledLevels(levels);
+    searchField.current?.focus();
+  }
 
   const logEsRef = useRef<EventSource | null>(null);
   const streamReconnectTimerRef = useRef<number | null>(null);
@@ -641,6 +665,9 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
     if (enabledLevels.size < LOG_ENTRY_LEVELS.length) count += 1;
     return count;
   }, [enabledLevels.size, logSource, n, q, scope]);
+  const sourceFilterActive = logSource !== "all" && (payload?.sharded_logs || logSources.length > 1 || (view === "raw" && lines.length > 0));
+  const emptyIsFiltered = Boolean(q.trim()) || enabledLevels.size < LOG_ENTRY_LEVELS.length
+    || scope !== "all" || n !== 200 || sourceFilterActive;
 
   const streamBadgeLabel = streamLive ? "实时" : streamReconnecting ? "重连中" : "连接中";
   const streamBadgeVariant = streamLive
@@ -757,7 +784,7 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
                 ) : null}
                 <ChromeField showLabel label="条数" icon={Hash}>
                   <Input
-                    className="h-9 min-h-9 w-[4.5rem]"
+                    className="w-[4.5rem]"
                     type="number"
                     min={20}
                     max={2000}
@@ -904,21 +931,26 @@ function LogsWorkspace({ diagnostic, initialQuery }: { diagnostic: ReturnType<ty
           ) : null}
 
           <div className="logs-page__scroll">
-            {view === "feed" ? (
-              !filtered.length && !loading ? (
-                <div className="logs-page__empty"><ScrollText aria-hidden="true" />{diagnostic ? "最近日志里未找到匹配记录；可退出诊断筛选查看完整列表" : entries.length ? "没有符合当前筛选条件的日志" : "暂无运行日志"}{taskLogEmptyHelp}</div>
-              ) : (
+            {!visibleCount && !loading ? (
+              <div className="logs-page__empty">
+                <ScrollText aria-hidden="true" />
+                <p>{diagnostic ? "最近日志里未找到匹配记录" : view === "feed"
+                  ? emptyIsFiltered ? "没有符合当前筛选条件的日志" : "暂无运行日志"
+                  : emptyIsFiltered ? "没有符合当前筛选条件的原始日志" : "未收到原始日志，可切换到结构化视图查看"}</p>
+                {diagnostic ? (
+                  <Button asChild size="sm" variant="outline"><Link to="/logs" replace>清除筛选</Link></Button>
+                ) : emptyIsFiltered && !err ? (
+                  <Button type="button" size="sm" variant="outline" onClick={clearLogFilters}>清除筛选</Button>
+                ) : null}
+                {taskLogEmptyHelp}
+              </div>
+            ) : view === "feed" ? (
                 <LogVirtualFeed
                   ref={logFeedRef}
                   rows={filtered}
                   followTail={followLogTail}
                   onScrollState={setFollowLogTail}
                 />
-              )
-            ) : !lines.length && !loading ? (
-              <div className="logs-page__empty"><ScrollText aria-hidden="true" />未收到原始日志，可切换到结构化视图查看{taskLogEmptyHelp}</div>
-            ) : !filteredRawLines.length && !loading ? (
-              <div className="logs-page__empty"><ScrollText aria-hidden="true" />没有符合当前筛选条件的原始日志{taskLogEmptyHelp}</div>
             ) : (
               <pre
                 ref={rawScrollElRef}

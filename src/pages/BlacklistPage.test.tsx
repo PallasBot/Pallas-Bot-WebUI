@@ -82,6 +82,11 @@ it("queries real audit records by reason and does not falsely filter when old Bo
 it("uses separate plugin ACL and updates only the selected plugin's restriction", async () => {
   show("/blacklist?tab=plugins&plugin=draw");
   await screen.findByText("67890");
+  expect(screen.getByText("1 条", { exact: true })).toBeTruthy();
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索插件限制" }), { target: { value: "12345" } });
+  expect(screen.getByText("没有匹配的 QQ")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
+  expect(screen.getByText("67890")).toBeTruthy();
   expect(within(screen.getByRole("table", { name: "插件限制" })).getAllByRole("columnheader").map(node => node.textContent?.trim()))
     .toEqual(["QQ 号", "操作"]);
   fireEvent.click(screen.getByRole("button", { name: "解除限制" }));

@@ -112,7 +112,7 @@ function ConsoleVersion({ server }: { server?: { version?: string; commit?: stri
     <DashboardVersionValue label="控制台资源" value={version}
       display={compact.replace(/-dev(?:\+[a-f0-9]{7})?$/i, "")}
       suffix={[short, status].filter(Boolean).join(" · ")}
-      detail={[time, different && "服务器资源已变化，请刷新页面。"].filter(Boolean).join("。")}
+      detail={[time, different && "服务器资源已变化，请刷新页面"].filter(Boolean).join("；")}
       commit={commit}
       copyValue={[version, status, commit, time].filter(Boolean).join("\n")}
     />
@@ -1438,9 +1438,9 @@ function EnvironmentCards({ overview, overviewSettled }: DashboardProps) {
             {autoUpdateNotice && (
               <Popover>
                 <PopoverTrigger asChild>
-                  <button type="button" className="badge badge--ok home-ver-dl__status-trigger"
+                  <button type="button" className="home-ver-dl__status-trigger"
                     title={autoUpdateDetails || autoUpdateNotice} aria-label={autoUpdateDetails || autoUpdateNotice}>
-                    已自动更新
+                    <Badge variant="success" size="compact">已自动更新</Badge>
                   </button>
                 </PopoverTrigger>
                 <PopoverContent align="end" className="max-w-[calc(100vw-2rem)]">
@@ -1454,13 +1454,13 @@ function EnvironmentCards({ overview, overviewSettled }: DashboardProps) {
             {botUpdate?.has_update && (
               <Link className="home-ver-dl__link" to="/update#console-update-bot"
                 title="Pallas-Bot 有更新" aria-label="Pallas-Bot 有更新">
-                <span className="badge badge--warn">{bothUpdates ? "Bot 有更新" : "有更新"}</span>
+                <Badge variant="warn" size="compact">{bothUpdates ? "Bot 有更新" : "有更新"}</Badge>
               </Link>
             )}
             {webUpdate?.has_update && (
               <Link className="home-ver-dl__link" to="/update#console-update-webui"
                 title="控制台资源有更新" aria-label="控制台资源有更新">
-                <span className="badge badge--warn">{bothUpdates ? "控制台有更新" : "有更新"}</span>
+                <Badge variant="warn" size="compact">{bothUpdates ? "控制台有更新" : "有更新"}</Badge>
               </Link>
             )}
           </div>

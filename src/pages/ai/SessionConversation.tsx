@@ -33,7 +33,7 @@ export default function SessionConversation({ sessionTurnRows, expandedToolTrace
             return (
               <li key={maintKey} className="min-w-0">
                 {newDay ? (
-                  <div className="mb-3 flex items-center gap-2 text-[11px] text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                  <div className="mb-3 flex items-center gap-2 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
                     <span>{dateLabel}</span>
                   </div>
                 ) : null}
@@ -42,7 +42,7 @@ export default function SessionConversation({ sessionTurnRows, expandedToolTrace
                   <div className={cn("flex min-w-0 max-w-[min(calc(100%_-_2.25rem),42rem)] flex-1 flex-col gap-1", isBot ? "items-end" : "items-start")}>
                 <div
                   className={cn(
-                    "flex flex-wrap items-center gap-1.5 text-[11px] text-muted-foreground",
+                    "flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground",
                     isBot ? "flex-row-reverse" : "flex-row",
                   )}
                 >

@@ -253,7 +253,7 @@ export default function GovernanceStyleTab({ view, setView }: { view: LearningVi
           <AlertDialogHeader>
             <AlertDialogTitle>清空群风格画像</AlertDialogTitle>
             <AlertDialogDescription>
-              将删除群 {group} 的共享画像，影响群内所有 Bot。此操作无法撤销。
+              将删除群 {group} 的共享画像，影响群内所有 Bot；此操作无法撤销
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

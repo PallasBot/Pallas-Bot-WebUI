@@ -42,8 +42,10 @@ import ChromeStatusFilter, {
   type ChromeStatusFilterOption,
 } from "@/components/ChromeStatusFilter";
 import ChromeTools, { CHROME_SEARCH_INPUT } from "@/components/ChromeTools";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import SearchInput from "@/components/SearchInput";
 import {
   Cable,
@@ -1041,41 +1043,27 @@ export default function ProtocolAccountsTab() {
                   const href = webUiHref(a);
                   const external = isExternalProtocolAccount(a);
                   const managed = isPluginManagedProtocolAccount(a);
-                  const canSelect = Boolean(id);
                   const isSelected = Boolean(id && selected.has(id));
                   return (
                     <div
                       key={cardKey(a, i)}
                       className={cn(
                         "data-summary-card data-summary-card--kv data-summary-card--bot",
-                        canSelect && "data-summary-card--selectable",
+                        id && "cursor-pointer",
                         isSelected && "data-summary-card--selected",
                       )}
-                      role={canSelect ? "button" : undefined}
-                      tabIndex={canSelect ? 0 : undefined}
-                      aria-pressed={canSelect ? isSelected : undefined}
-                      aria-label={
-                        canSelect
-                          ? `${isSelected ? "取消选择" : "选择"}账号 ${id}`
-                          : undefined
-                      }
-                      onClick={
-                        canSelect && id
-                          ? () => toggleSelectedId(id)
-                          : undefined
-                      }
-                      onKeyDown={
-                        canSelect && id
-                          ? (e) => {
-                              if (e.key === "Enter" || e.key === " ") {
-                                e.preventDefault();
-                                toggleSelectedId(id);
-                              }
-                            }
-                          : undefined
-                      }
+                      onClick={id ? (e) => {
+                        if ((e.target as HTMLElement).closest('button, a, input, [role="checkbox"], [role="button"]')) return;
+                        if (window.getSelection()?.toString()) return;
+                        toggleSelectedId(id);
+                      } : undefined}
                     >
                       <div className="data-summary-card__head data-summary-card__head--bot">
+                        {id ? <Checkbox
+                          checked={isSelected}
+                          aria-label={`选择账号 ${id}`}
+                          onCheckedChange={() => toggleSelectedId(id)}
+                        /> : null}
                         <AccountAvatar qq={favNum} />
                         <div className="data-summary-card__head-main">
                           <div className="data-summary-card__title-line">
@@ -1084,10 +1072,7 @@ export default function ProtocolAccountsTab() {
                                 <button
                                   type="button"
                                   className="data-summary-card__title-link"
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    openAccountConfig(id);
-                                  }}
+                                  onClick={() => openAccountConfig(id)}
                                 >
                                   {primaryTitle(a, instances)}
                                 </button>
@@ -1101,10 +1086,8 @@ export default function ProtocolAccountsTab() {
                                 className="data-card-fav-star"
                                 aria-pressed={favorites.has(favNum)}
                                 title={favorites.has(favNum) ? "取消收藏" : "收藏"}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  toggleFavorite(favNum);
-                                }}
+                                aria-label={`${favorites.has(favNum) ? "取消收藏" : "收藏"}账号 ${favNum}`}
+                                onClick={() => toggleFavorite(favNum)}
                               >
                                 ★
                               </button>
@@ -1122,7 +1105,9 @@ export default function ProtocolAccountsTab() {
                             offLabel="未连接"
                           />
                           {managed ? (
-                            <span className="muted text-xs">进程{isProcessRunning(a) ? "运行中" : "未运行"}</span>
+                            <Badge size="compact" variant={isProcessRunning(a) ? "success" : "neutral"}>
+                              {isProcessRunning(a) ? "进程运行中" : "进程未运行"}
+                            </Badge>
                           ) : null}
                         </div>
                       </div>
@@ -1191,13 +1176,11 @@ export default function ProtocolAccountsTab() {
                         </div>
                       )}
                       {external ? (
-                        <div
-                          className="data-summary-card__tags data-summary-card__foot inst-card-actions protocol-acc-card-actions"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
+                        <div className="data-summary-card__tags data-summary-card__foot inst-card-actions protocol-acc-card-actions">
+                          <Button
                             type="button"
-                            className="btn btn--sm gap-1"
+                            size="sm"
+                            variant="outline"
                             disabled={
                               a.connected !== true ||
                               isAccountActionBusy(a, "disconnect") ||
@@ -1213,17 +1196,15 @@ export default function ProtocolAccountsTab() {
                               <Unplug className="size-3.5 shrink-0" aria-hidden />
                             )}
                             {isAccountActionBusy(a, "disconnect") ? "断开中…" : "断开连接"}
-                          </button>
+                          </Button>
                         </div>
                       ) : null}
                       {managed && protoActionsEnabled ? (
-                        <div
-                          className="data-summary-card__tags data-summary-card__foot inst-card-actions protocol-acc-card-actions"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
+                        <div className="data-summary-card__tags data-summary-card__foot inst-card-actions protocol-acc-card-actions">
+                          <Button
                             type="button"
-                            className={`btn btn--sm gap-1${again.isArmed(`restart:${id}`) ? " btn--primary" : ""}`}
+                            size="sm"
+                            variant={again.isArmed(`restart:${id}`) ? "default" : "outline"}
                             disabled={isAnyAccountActionBusy(a)}
                             title={again.label(
                               `restart:${id}`,
@@ -1240,10 +1221,11 @@ export default function ProtocolAccountsTab() {
                             {again.isArmed(`restart:${id}`)
                               ? "再点一次确认"
                               : restartContent(isAccountActionBusy(a, "restart"))}
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
-                            className="btn btn--sm gap-1"
+                            size="sm"
+                            variant="outline"
                             disabled={!mountUrl || !id}
                             title="二维码"
                             aria-label="二维码"
@@ -1251,16 +1233,11 @@ export default function ProtocolAccountsTab() {
                           >
                             <QrCode className="size-3.5 shrink-0" aria-hidden />
                             二维码
-                          </button>
-                          <button
+                          </Button>
+                          <Button
                             type="button"
-                            className={`btn btn--sm gap-1${
-                              again.isArmed(`stop:${id}`)
-                                ? " btn--primary"
-                                : isProcessRunning(a)
-                                  ? ""
-                                  : " btn--primary"
-                            }`}
+                            size="sm"
+                            variant={again.isArmed(`stop:${id}`) || !isProcessRunning(a) ? "default" : "outline"}
                             disabled={isAnyAccountActionBusy(a)}
                             title={
                               isProcessRunning(a)
@@ -1289,7 +1266,7 @@ export default function ProtocolAccountsTab() {
                             {isProcessRunning(a) && again.isArmed(`stop:${id}`)
                               ? "再点一次确认"
                               : togglePowerContent(a, isAccountActionBusy(a, "power"))}
-                          </button>
+                          </Button>
                         </div>
                       ) : null}
                     </div>

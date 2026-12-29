@@ -3,7 +3,7 @@ import { Fragment, Suspense, useEffect, useMemo, useRef, useState, useSyncExtern
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { Link, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Brain, ChevronDown, LayoutGrid, LogOut, PanelLeftClose, PanelLeftOpen, RotateCcw, RotateCw, Search, Settings2, X } from "lucide-react";
+import { Brain, ChevronDown, ChevronRight, LayoutGrid, LogOut, PanelLeftClose, PanelLeftOpen, RotateCcw, RotateCw, Search, Settings2, X } from "lucide-react";
 import brandMarkAsset from "@/assets/brand-avatar.png?url";
 import { fetchHealth } from "@/api/health";
 import {
@@ -392,7 +392,7 @@ function NavTree({
                   </span>
                 </span>
                 <span className="shell__nav-group-chevron" aria-hidden="true">
-                  ›
+                  <ChevronRight className="size-4" aria-hidden />
                 </span>
               </button>
             )}
@@ -994,7 +994,7 @@ function AppShellContent() {
               </div>
               <DialogPrimitive.Close asChild>
                 <button type="button" className="shell-mobile-nav__close" aria-label="关闭菜单">
-                  ×
+                  <X className="size-4" aria-hidden />
                 </button>
               </DialogPrimitive.Close>
             </div>

@@ -1817,7 +1817,7 @@ export default function AiConfigMediaSection() {
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="grid grid-cols-1 min-[561px]:grid-cols-2 gap-3">
-                <AiConfigField label="默认音色" description="未指定时使用的唱歌音色">
+                <AiConfigField label="默认音色">
                   <AiOptionSelect
                     value={defaultSpeaker}
                     options={speakerOptions}
@@ -1828,7 +1828,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="全局优先推理"
-                  description="未单独指定时使用；失败会尝试其他后端"
+                  description="失败会尝试其他后端"
                 >
                   <AiOptionSelect
                     value={preferredBackend}
@@ -1920,7 +1920,7 @@ export default function AiConfigMediaSection() {
               subtitle="「牛牛说」的默认参考音频与语种"
               bodyClassName="!grid-cols-1 gap-3"
             >
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <AiConfigField label="参考音频" description="用于模仿说话风格的样例" className="md:col-span-2">
                   <AiOptionSelect
                     value={ttsRef}
@@ -1994,7 +1994,7 @@ export default function AiConfigMediaSection() {
                       </p>
                     ) : null}
                   </div>
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <AiConfigField label="翻译服务" description="百度或有道">
                       <ChipSelectGroup
                         ariaLabel="翻译服务"
@@ -2142,7 +2142,7 @@ export default function AiConfigMediaSection() {
           subtitle="使用手机号验证码登录"
           bodyClassName="!grid-cols-1 gap-3"
         >
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <AiConfigField label="手机号" description="登录手机号">
               <Input
                 value={phone}

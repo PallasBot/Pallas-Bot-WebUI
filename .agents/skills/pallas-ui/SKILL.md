@@ -43,6 +43,14 @@ description: Develop or audit Pallas-Bot-WebUI pages, shared components, layout,
 5. **风险、异常、隐私和保存结果**：错误、阻塞、过期、当前生效范围、影响实际决策的限制必须可见并与对应操作关联；危险操作的不可逆后果必须出现在执行前的确认框（包括强制更新丢失改动、需重启才能生效等），不依赖折叠帮助。如果风险正在生效或需立即采取行动，保留明确的就近提示。不能因为追求简洁而删掉安全信息。
 6. **验收**：审查新增/改动页面的描述、小字和空态，每条信息应有唯一的首要位置。区分应该删除的复述、应该组织成元信息的事实、应该按需展开的说明、必须常显的风险。检查桌面/手机、深浅主题、键盘与帮助可达性；不以少字数为验收指标，也不全站机械删除 `text-muted-foreground`。
 
+
+
+### 审美与结构边界
+
+- 表面层级最多两层（Surface Depth ≤ 2）；L2 内禁止继续套边框卡片或独立滚动盒
+- 导航深度不超过三层，优先通过同一抽屉或工作区切换承载上下文
+- Lucide 图标只为刷新/旋转、保存、下载、设置、编辑、删除、折叠和发送等高频核心动作保留微动效，普通导航、列表与装饰图标保持静止
+
 ## 动效
 
 - 图表首次有数据时只让图形本体以 cubicOut 曲线舒展：折线与面积 600ms 横向揭示，柱条与排行 700ms 从基线生长。坐标、图例、读数保持静态；已有图形更新时不重新入场。温和模式短淡入，关闭及系统减少动效直接展示。
@@ -55,7 +63,7 @@ description: Develop or audit Pallas-Bot-WebUI pages, shared components, layout,
 
 - 运行相关 Vitest 回归测试，再运行 `npm run test:smoke` 与 `npm run build:ci`（或说明未运行的原因）。
 - 构建后执行 `npm run test:ui-layout`；该命令在本地模拟接口，不访问真实 Bot。首次使用安装 Playwright Chromium：`npx playwright install chromium`。
-- 实际交互验证新增/编辑/筛选/翻页/清空、空/错/加载/已有数据刷新；检查 320、390、768、1024、1280×720、1440px 和手机短横屏。必要时验证真实 iOS 或 WebKit，不把 Chromium 模拟称为真机。
+- 实际交互验证新增/编辑/筛选/翻页/清空、空/错/加载/已有数据刷新；检查 320、390、768、1024、1280×720、1440px 和手机短横屏；外壳只使用 768/1024 断点，≤560 仅用于紧凑布局，1180 仅用于双栏目录，避免新增孤立的 600px 断点。必要时验证真实 iOS 或 WebKit，不把 Chromium 模拟称为真机。
 - 动效改动执行 `npm run test:ui-motion`，在 Chromium 中验证标准、温和、关闭和系统减少动效的实际可见状态。
 - 侧栏/共享布局改动还要实测贴边、悬浮、简线，快速键盘折叠十次、折叠后刷新、宽窄屏切换、图标轨 tooltip、长列表、详情可用宽度；检查 1280×720 首屏关键工具和正文是否可见，不能只看大屏。
 - 对比浅色/深色、纯色/玻璃、键盘焦点和减少动效。以实际渲染尺寸、可见性、滚动与溢出为准；不要只检查 class 字符串。
@@ -67,3 +75,7 @@ description: Develop or audit Pallas-Bot-WebUI pages, shared components, layout,
 - [Carbon spacing](https://www.carbondesignsystem.com/building-blocks/foundations/spacing/overview) 与 [Ant Design 布局](https://ant.design/docs/spec/layout)：管理后台的布局与密度。
 - [Material 3 自适应布局](https://m3.material.io/foundations/layout/canonical-layouts) 与 [Apple HIG 布局](https://developer.apple.com/design/human-interface-guidelines/layout)：层级、导航、不同设备和辅助功能。
 - [Emil Kowalski 动效 Skill](https://github.com/emilkowalski/skills) 与 [Material 3 motion](https://m3.material.io/styles/motion/overview/how-it-works)：可中断交互、自然短时反馈及减少动效。
+
+## Tailwind 语义色注册
+
+无前缀 Tailwind 语义色与 `pallas-*` 语义色均从 `--ui-*` HSL 分量注册，包括 `background`、`foreground`、`muted`、`accent` 与 `border`。hub 的 `--border`、`--primary`、`--foreground`、`--card` 保持完整色值，禁止写入 HSL 分量。

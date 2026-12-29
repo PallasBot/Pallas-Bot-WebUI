@@ -181,7 +181,7 @@ export default function FileManagerPage() {
     if (editingBusy) return;
     if (modified && !await confirm({
       title: "放弃文件修改？",
-      subtitle: `关闭后将丢失对 ${editPath} 的未保存修改。`,
+      subtitle: `关闭后将丢失对 ${editPath} 的未保存修改`,
       confirmLabel: "放弃修改",
     })) return;
     setEditPath(null);
@@ -380,6 +380,8 @@ export default function FileManagerPage() {
           </p>}
           {slicePage(sortedEntries, pager.page, pager.pageSize).map((entry) => {
             const { Icon, color } = fileVisual(entry);
+            const modifiedAt = new Date(entry.mtime * 1000);
+            const modifiedLabel = formatLocalDateTime(modifiedAt);
             return (
               <div
                 key={entry.name}
@@ -389,11 +391,15 @@ export default function FileManagerPage() {
                 <span className="file-manager__item-icon" style={{ color }}>
                   <Icon aria-hidden="true" />
                 </span>
-                <button type="button" className="file-manager__item-name text-left">{entry.name}</button>
+                <div className="flex min-w-0 flex-1 flex-col">
+                  <button type="button" className="file-manager__item-name text-left">{entry.name}</button>
+                  <time className="mt-0.5 hidden text-xs tabular-nums text-muted-foreground max-[900px]:block"
+                    title={modifiedLabel} aria-label={`修改于 ${modifiedLabel}`}>
+                    {formatLocalDateTime(modifiedAt, "compact")}
+                  </time>
+                </div>
                 <span className="file-manager__item-size">{entry.is_dir ? "" : formatBytes(entry.size)}</span>
-                <span className="file-manager__item-mtime">
-                  {formatLocalDateTime(new Date(entry.mtime * 1000))}
-                </span>
+                <time className="file-manager__item-mtime" aria-label={`修改于 ${modifiedLabel}`}>{modifiedLabel}</time>
                 <span className="file-manager__item-actions" onClick={(event) => event.stopPropagation()}>
                   {entry.is_image ? (
                     <Button type="button" size="icon" variant="ghost" title="预览" onClick={() => void openEntry(entry)}>

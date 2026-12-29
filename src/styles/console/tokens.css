@@ -22,7 +22,7 @@
   --config-panel-shadow: 0 1px 4px color-mix(in srgb, var(--text) 10%, transparent);
   --text: #f4f4f5;
   --text-muted: #a1a1aa;
-  --text-dim: #71717a;
+  --text-dim: #8b8b96;
   --accent: #a78bfa;
   /* 实心 accent 按钮上的字色；shadcn 黑白预设会覆写为 --background */
   --accent-contrast: var(--accent-fg, #ffffff);
@@ -565,7 +565,7 @@ html[data-theme="light"] {
   --surface-divider: rgba(15, 23, 42, 0.035);
   --text: #0f172a;
   --text-muted: #526277;
-  --text-dim: #7b8a9e;
+  --text-dim: #5e6d82;
   --accent: #7c3aed;
   --accent-soft: rgba(124, 58, 237, 0.12);
   --accent-glow: rgba(124, 58, 237, 0.22);
@@ -584,7 +584,7 @@ html[data-theme="light"] {
   --ring: color-mix(in srgb, var(--accent) 42%, transparent);
   --shell-title-gradient: linear-gradient(135deg, #0f172a 0%, #6d28d9 55%, #7c3aed 100%);
   --shell-chrome-bg: linear-gradient(180deg, hsl(0 0% 98%) 0%, hsl(0 0% 97%) 100%);
-  --shell-chrome-edge: color-mix(in srgb, var(--border) 70%, transparent);
+  --shell-chrome-edge: color-mix(in srgb, var(--border-base, var(--border)) 82%, transparent);
   --shell-chrome-separator: color-mix(in srgb, var(--border) 70%, transparent);
   --control-bg: #ffffff;
   --control-border: hsl(240 4% 83%);

@@ -10,6 +10,7 @@ it("measures reported installs by version, merging repeated names and exposing p
     { version: "v1", count: 6 }, { version: "v2", count: 2 },
     { version: "v1 ", count: 1 }, { version: "", count: 1 }, { version: "invalid", count: -2 },
   ]} />);
+  expect(screen.getByRole("button", { name: /版本统计口径/ })).toBeTruthy();
   expect(screen.getByText("计入版本分布")).not.toBeNull();
   expect(screen.getByText("10 套")).not.toBeNull();
   const rows = within(screen.getByRole("list", { name: "按版本分布" })).getAllByRole("listitem");

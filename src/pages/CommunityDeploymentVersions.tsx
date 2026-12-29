@@ -1,6 +1,7 @@
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
 import type { CommunityVersionCountData } from "@/api/pallasTypes";
 import UsageShareBar from "@/components/ai/UsageShareBar";
-import PendingValue from "@/components/PendingValue";
+import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { mergeCommunityVersionRows } from "@/utils/versionDisplay";
 import "./CommunityDeploymentVersions.css";
 
@@ -16,13 +17,13 @@ export default function CommunityDeploymentVersions({ rows = [], pending = false
   unavailable?: boolean;
 }) {
   return (
-    <section className="min-w-0 space-y-3 rounded-pallas-md border p-3 sm:px-4" aria-labelledby="community-deployment-versions">
-      <div className="space-y-1">
+    <section className="min-w-0 space-y-3" aria-labelledby="community-deployment-versions">
+      <div className="flex items-center gap-1.5">
         <h3 className="text-sm font-semibold" id="community-deployment-versions">在线版本分布</h3>
-        <p className="text-xs leading-relaxed text-muted-foreground">仅统计已上报的版本记录</p>
+        <ConfigHelpTrigger title="版本统计口径">仅统计已上报的版本记录</ConfigHelpTrigger>
       </div>
       {pending ? (
-        <div className="text-sm text-muted-foreground"><PendingValue pending /></div>
+        <ConsoleBlockSkeleton label="正在加载版本分布" />
       ) : unavailable ? (
         <p className="text-sm text-muted-foreground">社区统计暂不可用</p>
       ) : (

@@ -15018,9 +15018,13 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
       calc(6px + var(--shell-mobile-safe-left));
     background: var(--shell-chrome-bg);
     border-top: 1px solid var(--shell-chrome-edge);
+    /* Solid mode stays crisp. Glass owns the blur explicitly below. */
+    box-shadow: var(--shell-chrome-shadow-y);
+  }
+
+  html[data-surface="glass"] .shell-mobile-tabbar {
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    box-shadow: var(--shell-chrome-shadow-y);
   }
 
   .shell-mobile-tabbar__item {
@@ -15074,7 +15078,7 @@ html[data-layout="hub"] .home-net-kpis > .stat-card .stat-card__value {
     width: 7px;
     height: 7px;
     border-radius: 50%;
-    background: var(--accent);
+    background: var(--success, #16a34a);
     box-shadow: 0 0 0 2px var(--shell-chrome-bg);
   }
 

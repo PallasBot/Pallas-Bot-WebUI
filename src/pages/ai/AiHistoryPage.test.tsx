@@ -126,9 +126,9 @@ describe("AiHistoryPage", () => {
     expect(fetchLlmHistorySessions).toHaveBeenCalledWith({ botId: 10001, limit: 40 });
     expect(screen.queryByPlaceholderText("群号可空")).toBeNull();
     expect(screen.queryByText("Bot", { exact: true })).toBeNull();
-    const privateButton = await screen.findByRole("button", { name: /^私聊$/ });
+    const privateButton = await screen.findByRole("tab", { name: /^私聊$/ });
     await user.click(privateButton);
-    expect(privateButton.getAttribute("aria-pressed")).toBe("true");
+    expect(privateButton.getAttribute("aria-selected")).toBe("true");
     expect(screen.queryByTitle(/用户 30001/)).toBeNull();
     await user.click(screen.getByTitle(/用户 30002/));
     expect(screen.queryByRole("tab", { name: "纠错" })).toBeNull();

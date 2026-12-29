@@ -409,6 +409,16 @@ it("opens a task-linked search in all log sources instead of showing unrelated r
   expect(api.fetchLogs.mock.calls.some(([, , source]) => source === undefined)).toBe(true);
 });
 
+it("clears an unmatched runtime log filter and returns focus to the search field", async () => {
+  const user = userEvent.setup();
+  api.fetchLogs.mockResolvedValue(logs("hub"));
+  render(<MemoryRouter initialEntries={["/logs?q=req-missing"]}><LogsPage /></MemoryRouter>);
+
+  await user.click(await screen.findByRole("button", { name: "清除筛选" }));
+  expect(await screen.findByText("hub response")).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole("searchbox", { name: "搜索日志" }));
+});
+
 it("offers a task error archive lookup when the recent runtime log search is empty", async () => {
   const user = userEvent.setup();
   api.fetchLogs.mockResolvedValue({ ...logs("all"), entries: [{ id: 1, time: "2026-12-23 12:00:00", level: "info", scope: "hub", message: "unrelated" }] });
@@ -433,6 +443,9 @@ it("offers a task error archive lookup when the recent runtime log search is emp
   api.fetchLogErrors.mockResolvedValue({ log_error_log: [] });
   await user.click(screen.getByRole("button", { name: "刷新" }));
   expect(await screen.findByText(/未找到保留的任务报错/)).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "清除筛选" }));
+  expect((screen.getByRole("searchbox", { name: "搜索报错" }) as HTMLInputElement).value).toBe("");
+  expect(screen.getByRole("link", { name: "返回任务" })).toBeTruthy();
 });
 
 it("returns from a task-linked error archive to the exact selected task after clearing search", async () => {
