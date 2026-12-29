@@ -54,6 +54,7 @@ function Replay({ data, fields, values, group, revision }: GroupProps & { data: 
     <p>相邻同文 {sample.repeats} 次 · 重建语料命中 {rate(sample.hits, sample.messages)} · {sample.messages < 100 ? "样本偏少，建议保留当前档位" : "按消息先后学习，不含跨群语料"}</p>
     {values.repeater_answer_enabled === false && <p>本群已关闭接话，以下模拟开启后的门槛</p>}
     <GroupCalibration group={group} revision={revision} fields={fields} sample={sample}
+      online={{ answers: data.answers, branches: data.branches }}
       enabled={values.repeater_answer_enabled === true} current={currentPercent} estimates={estimates} />
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {presets.map(({ label, threshold, weights }) => {
