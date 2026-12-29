@@ -42,6 +42,7 @@ vi.mock("@/api/fullConsole", () => ({
 vi.mock("@/utils/prefetchConsoleShell", () => ({ prefetchConsoleShell: vi.fn() }));
 
 let shellNarrow = true;
+let dockVisible = true;
 const mediaListeners = new Set<(event: MediaQueryListEvent) => void>();
 
 class ResizeObserverMock {
@@ -51,6 +52,13 @@ class ResizeObserverMock {
 }
 
 HTMLElement.prototype.scrollIntoView = vi.fn();
+
+function setDockVisible(next: boolean) {
+  dockVisible = next;
+  for (const listener of mediaListeners) {
+    listener({ matches: next, media: "(width < 48rem) and (min-height: 540px)" } as MediaQueryListEvent);
+  }
+}
 
 function setShellNarrow(next: boolean) {
   shellNarrow = next;
@@ -107,12 +115,13 @@ beforeEach(() => {
   vi.stubGlobal("__WEBUI_VERSION__", "test-version");
   vi.stubGlobal("ResizeObserver", ResizeObserverMock);
   shellNarrow = true;
+  dockVisible = true;
   mediaListeners.clear();
   Object.defineProperty(window, "matchMedia", {
     configurable: true,
     value: vi.fn((media: string) => ({
       media,
-      get matches() { return media === "(width < 64rem)" ? shellNarrow : false; },
+      get matches() { return media === "(width < 64rem)" ? shellNarrow : media === "(width < 48rem) and (min-height: 540px)" ? dockVisible : false; },
       addEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => mediaListeners.add(listener),
       removeEventListener: (_: string, listener: (event: MediaQueryListEvent) => void) => mediaListeners.delete(listener),
     })),
@@ -378,11 +387,13 @@ it("keeps a dirty config draft behind quick-nav route confirmation", async () =>
   expect(screen.getByText("保留的草稿")).toBeTruthy();
 });
 
-it("offers global search in the mobile top bar and retains the drawer shortcut", async () => {
+it("offers exactly one global search in the dock and retains the drawer shortcut", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   renderShell();
   const menuButton = screen.getByRole("button", { name: "打开菜单" });
-  expect(screen.getByRole("button", { name: "全局搜索" })).toBeTruthy();
+  const searchEntry = screen.getByRole("button", { name: "全局搜索" });
+  expect(screen.getByRole("navigation", { name: "底部导航" }).contains(searchEntry)).toBe(true);
+  expect(document.querySelector('.shell__mobile-topbar [aria-label="全局搜索"]')).toBeNull();
   expect(screen.queryByRole("button", { name: "打开快速导航" })).toBeNull();
   await user.click(menuButton);
   const menu = await screen.findByRole("dialog", { name: "主导航" });
@@ -391,6 +402,24 @@ it("offers global search in the mobile top bar and retains the drawer shortcut",
   expect(screen.queryByRole("dialog", { name: "主导航" })).toBeNull();
   await user.keyboard("{Escape}");
   await waitFor(() => expect(document.activeElement).toBe(menuButton));
+});
+
+it("moves search back to the top bar on tablets and short landscape and restores the dock after resizing", async () => {
+  const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+  renderShell();
+  const bottom = screen.getByRole("button", { name: "全局搜索" });
+  await user.click(bottom);
+  await screen.findByRole("combobox", { name: "全局搜索" });
+  act(() => setDockVisible(false));
+  expect(screen.queryByRole("navigation", { name: "底部导航" })).toBeNull();
+  await user.keyboard("{Escape}");
+  const top = screen.getByRole("button", { name: "全局搜索" });
+  expect(top.closest(".shell__mobile-topbar")).not.toBeNull();
+  await user.click(top);
+  await screen.findByRole("combobox", { name: "全局搜索" });
+  await user.keyboard("{Escape}");
+  act(() => setDockVisible(true));
+  expect(screen.getByRole("navigation", { name: "底部导航" }).contains(screen.getByRole("button", { name: "全局搜索" }))).toBe(true);
 });
 
 it("offers a visible desktop quick-navigation entry", async () => {
@@ -403,17 +432,17 @@ it("offers a visible desktop quick-navigation entry", async () => {
   expect(await screen.findByRole("combobox", { name: "全局搜索" })).not.toBeNull();
 });
 
-it("offers four direct mobile shortcuts and More for other pages", async () => {
+it("offers three direct shortcuts, More and independent search", async () => {
   const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
   const { router } = renderShell();
   const nav = within(screen.getByRole("navigation", { name: "底部导航" }));
-  expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["仪表盘", "复读", "任务", "AI 观测"]);
+  expect(nav.getAllByRole("link").map((link) => link.textContent)).toEqual(["仪表盘", "任务", "AI 观测"]);
   const more = nav.getByRole("button", { name: "更多" });
   expect(more.getAttribute("aria-current")).toBe("location");
   expect(nav.queryByRole("link", { name: "插件列表" })).toBeNull();
   expect(nav.queryByRole("link", { name: "日志" })).toBeNull();
 
-  for (const [label, path] of [["复读", "/repeater"], ["任务", "/tasks"], ["AI 观测", "/ai/overview"], ["仪表盘", "/"]]) {
+  for (const [label, path] of [["任务", "/tasks"], ["AI 观测", "/ai/overview"], ["仪表盘", "/"]]) {
     const link = nav.getByRole("link", { name: label });
     await user.click(link);
     await waitFor(() => expect(router.state.location.pathname).toBe(path));

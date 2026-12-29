@@ -1,5 +1,5 @@
 import { Ellipsis, Search } from "lucide-react";
-import { type CSSProperties, type MouseEvent, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
+import { type CSSProperties, type PointerEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAiWorkspaceLink } from "@/components/ai/AiWorkspaceNavigation";
 import { AI_OBSERVATION_DEFAULT_PATH } from "@/config/aiObservationSections";
@@ -21,7 +21,7 @@ type NavNotices = Partial<Record<string, string | null | undefined>>;
 interface MobileTabBarProps {
   navNotices?: NavNotices;
   menuOpen: boolean;
-  onOpenMore: (event: MouseEvent<HTMLButtonElement>) => void;
+  onOpenMore: (trigger: HTMLButtonElement) => void;
   onOpenSearch: (trigger: HTMLButtonElement) => void;
 }
 
@@ -41,7 +41,7 @@ const DRAG_THRESHOLD_PX = 5;
 
 function isMotionReduced(): boolean {
   if (typeof document === "undefined") return true;
-  if (document.documentElement.dataset.motion === "off") return true;
+  if (document.documentElement.dataset.motion !== "standard") return true;
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 }
 
@@ -91,13 +91,15 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
   }, []);
 
   const startPhysicsLoop = useCallback(() => {
-    if (rafRef.current !== null) return;
     if (isMotionReduced()) {
+      if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
       posSpringRef.current = { value: posTargetRef.current, velocity: 0 };
       jellySpringRef.current = { value: 0, velocity: 0 };
       applyLensVars(posTargetRef.current, 0);
       return;
     }
+    if (rafRef.current !== null) return;
     lastFrameRef.current = performance.now();
     const tick = (now: number) => {
       const dt = (now - lastFrameRef.current) / 1000;
@@ -124,7 +126,9 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
       if (jellyResetTimerRef.current !== null) window.clearTimeout(jellyResetTimerRef.current);
+      jellyResetTimerRef.current = null;
     };
   }, []);
 
@@ -135,8 +139,13 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
   const rawIndexFromClientX = (clientX: number): { clamped: number; visual: number; glowPct: number } => {
     const rect = dockRef.current?.getBoundingClientRect();
     if (!rect || rect.width <= 0) return { clamped: activeIndex, visual: activeIndex, glowPct: 50 };
+    const tabs = dockRef.current?.querySelectorAll<HTMLElement>(".shell-mobile-tabbar__item");
+    const first = tabs?.[0]?.getBoundingClientRect();
+    const last = tabs?.[TAB_COUNT - 1]?.getBoundingClientRect();
     const ratio = (clientX - rect.left) / rect.width;
-    const raw = ratio * TAB_COUNT - 0.5;
+    const raw = first && last && last.right > first.left
+      ? (clientX - first.left) / (last.right - first.left) * TAB_COUNT - 0.5
+      : ratio * TAB_COUNT - 0.5;
     const maxIdx = TAB_COUNT - 1;
     let visual = raw;
     if (raw < 0) visual = rubberBand(raw, OVERDRAG_LIMIT);
@@ -157,7 +166,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (document.documentElement.dataset.surfaceStyle !== "liquid") return;
-    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     const { glowPct } = rawIndexFromClientX(event.clientX);
     dockRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
     dragRef.current = {
@@ -167,7 +176,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
       lastTime: performance.now(),
       moved: false,
     };
-    setLifted(true);
+    setLifted(!isMotionReduced());
   };
 
   const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
@@ -189,7 +198,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
     drag.lastTime = now;
 
     posTargetRef.current = visual;
-    jellyTargetRef.current = jellyStretchFromVelocity(velocity);
+    jellyTargetRef.current = isMotionReduced() ? 0 : jellyStretchFromVelocity(velocity);
     setPreviewIndex(clamped);
     scheduleJellyRest();
     startPhysicsLoop();
@@ -204,6 +213,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
     jellyTargetRef.current = 0;
 
     if (!drag.moved) {
+      posTargetRef.current = activeIndex;
       startPhysicsLoop();
       return;
     }
@@ -218,7 +228,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
     startPhysicsLoop();
     if (!commit) return;
     if (targetIndex >= PRIMARY_TABS.length) {
-      moreBtnRef.current?.click();
+      if (moreBtnRef.current) onOpenMore(moreBtnRef.current);
       return;
     }
     const target = PRIMARY_TABS[targetIndex];
@@ -236,12 +246,16 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
         className="shell-mobile-tabbar__dock"
         data-lifted={lifted ? "true" : undefined}
         style={dockStyle}
+        onDragStart={(event) => event.preventDefault()}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={(event) => finishDrag(event, true)}
         onPointerCancel={(event) => finishDrag(event, false)}
+        onLostPointerCapture={(event) => {
+          if (event.target === event.currentTarget) finishDrag(event, false);
+        }}
         onClickCapture={(event) => {
-          if (suppressClickRef.current) {
+          if (suppressClickRef.current && event.detail !== 0) {
             event.preventDefault();
             event.stopPropagation();
           }
@@ -258,6 +272,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
             <Link
               key={item.to}
               to={to}
+              draggable={false}
               className={`shell-mobile-tabbar__item${active ? " is-active" : ""}`}
               aria-current={isActive(item.to) ? (pathname === item.to ? "page" : "location") : undefined}
               onMouseEnter={() => prefetchRouteChunk(item.to)}
@@ -280,7 +295,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
           aria-current={moreActive ? "location" : undefined}
           aria-haspopup="dialog"
           aria-expanded={menuOpen}
-          onClick={onOpenMore}
+          onClick={(event) => onOpenMore(event.currentTarget)}
           title={moreHasNotice ? "更多（有未读提醒）" : "更多"}
         >
           <span className="shell-mobile-tabbar__ico">
@@ -293,7 +308,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
       <button
         type="button"
         className="shell-mobile-tabbar__search"
-        aria-label="搜索"
+        aria-label="全局搜索"
         title="全局搜索"
         onClick={(event) => onOpenSearch(event.currentTarget)}
       >

@@ -189,18 +189,21 @@ function logout() {
 
 // 与 app.css 的 lg 一致：小于 1024px 走顶栏 + 抽屉。
 const SHELL_NARROW_QUERY = "(width < 64rem)";
+// Keep in sync with the dock's media query in app.css and liquid-surface.css.
+const SHELL_DOCK_QUERY = "(width < 48rem) and (min-height: 540px)";
 
-function useIsShellNarrow() {
-  const [narrow, setNarrow] = useState(
-    () => typeof window !== "undefined" && window.matchMedia(SHELL_NARROW_QUERY).matches,
+function useShellMediaQuery(query: string) {
+  const [matches, setMatches] = useState(
+    () => typeof window !== "undefined" && window.matchMedia(query).matches,
   );
   useEffect(() => {
-    const mq = window.matchMedia(SHELL_NARROW_QUERY);
-    const fn = () => setNarrow(mq.matches);
+    const mq = window.matchMedia(query);
+    const fn = () => setMatches(mq.matches);
+    fn();
     mq.addEventListener("change", fn);
     return () => mq.removeEventListener("change", fn);
-  }, []);
-  return narrow;
+  }, [query]);
+  return matches;
 }
 
 function readCollapsedGroups(): Record<string, boolean> {
@@ -427,7 +430,8 @@ function AppShellContent() {
   const location = useLocation();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const isNarrow = useIsShellNarrow();
+  const isNarrow = useShellMediaQuery(SHELL_NARROW_QUERY);
+  const showDock = useShellMediaQuery(SHELL_DOCK_QUERY) && isNarrow;
   const [sidebarPrefs, setSidebarPrefs] = useState(readPrefs);
   const collapsed = sidebarPrefs.sidebarCollapsed;
   useEffect(() => subscribeSidebarCollapsed(() => setSidebarPrefs(readPrefs())), []);
@@ -607,8 +611,11 @@ function AppShellContent() {
     setMobileOpen(false);
   }, [location.pathname, location.search]);
   useEffect(() => {
-    if (!isNarrow) setMobileOpen(false);
-  }, [isNarrow]);
+    if (!isNarrow || (!showDock && mobileMenuFromMore)) {
+      setMobileOpen(false);
+      setMobileMenuFromMore(false);
+    }
+  }, [isNarrow, showDock, mobileMenuFromMore]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -704,8 +711,8 @@ function AppShellContent() {
     writeSidebarCollapsed(next);
   }
 
-  function openMobileMore(event: MouseEvent<HTMLButtonElement>) {
-    mobileMenuReturnFocusRef.current = event.currentTarget;
+  function openMobileMore(trigger: HTMLButtonElement) {
+    mobileMenuReturnFocusRef.current = trigger;
     mobileMenuPath.current = currentPath.current;
     setMobileMenuFromMore(true);
     setMobileOpen(true);
@@ -782,9 +789,9 @@ function AppShellContent() {
       {isNarrow ? (
         <div className="shell__mobile-topbar">
           <DialogPrimitive.Trigger asChild>
-            <button ref={mobileMenuTriggerRef} type="button" className="shell__mobile-topbar-btn" aria-label="打开菜单">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
-                <path d="M4 7h16M4 12h16M4 17h16" />
+            <button ref={mobileMenuTriggerRef} type="button" className="shell__mobile-topbar-btn shell__mobile-topbar-menu" aria-label="打开菜单">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+                <path d="M4 6h16M4 12h16M4 18h16" />
               </svg>
             </button>
           </DialogPrimitive.Trigger>
@@ -795,9 +802,11 @@ function AppShellContent() {
               <MobileVersionBadge {...versionInfo} />
             </div>
           </div>
-          <button type="button" className="shell__mobile-topbar-btn" aria-label="全局搜索" onClick={(event) => openQuickNav(event.currentTarget)}>
-            <Search width={20} height={20} aria-hidden />
-          </button>
+          {!showDock ? (
+            <button type="button" className="shell__mobile-topbar-btn" aria-label="全局搜索" onClick={(event) => openQuickNav(event.currentTarget)}>
+              <Search width={20} height={20} aria-hidden />
+            </button>
+          ) : null}
         </div>
       ) : null}
 
@@ -1089,7 +1098,7 @@ function AppShellContent() {
             </PageRouteErrorBoundary>
         </div>
       </div>
-      {isNarrow ? (
+      {showDock ? (
         <MobileTabBar navNotices={navNotices} menuOpen={mobileOpen} onOpenMore={openMobileMore} onOpenSearch={openQuickNav} />
       ) : null}
       <ConsoleToastHost />

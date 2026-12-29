@@ -299,6 +299,130 @@ async function assertPinnedDetailHeader(page, detail) {
   }
 }
 
+// Verify the liquid material on the real application, including the Safari-like
+// narrow viewport, dock-only search, short landscape fallback and an actual drag.
+async function checkLiquidSurface(page, theme) {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+  const originalPrefs = await page.evaluate(() => {
+    const key = "pallas_console_prefs_v1";
+    const raw = localStorage.getItem(key);
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(raw || "{}"),
+      surfaceStyle: "liquid", glassBlur: 12, cardGlassOpacity: 0.25, motionPreference: "standard" }));
+    return raw;
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid");
+  await page.locator(".home-kpi-bar").waitFor();
+  for (const [width, height] of [[320, 700], [402, 681], [768, 800], [844, 390], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    const dockVisible = width < 768 && height >= 540;
+    const search = page.getByRole("button", { name: width < 1024 ? "全局搜索" : "打开快速导航", exact: true });
+    await search.waitFor();
+    assert.equal(await search.count(), 1, theme + " duplicate global search");
+    const geometry = await page.evaluate(() => {
+      const css = (selector) => {
+        const element = document.querySelector(selector);
+        if (!element) return null;
+        const box = element.getBoundingClientRect();
+        const style = getComputedStyle(element);
+        return { left: box.left, right: box.right, top: box.top, bottom: box.bottom, width: box.width, height: box.height,
+          bg: style.backgroundColor, image: style.backgroundImage, filter: style.backdropFilter,
+          shadow: style.boxShadow, outline: getComputedStyle(element, "::before").content };
+      };
+      return { doc: document.documentElement.scrollWidth - innerWidth,
+        background: css(".shell__bg"), panel: css(".home-kpi-bar"),
+        menu: css(".shell__mobile-topbar-menu"), dock: css(".shell-mobile-tabbar__dock"),
+        search: css(".shell-mobile-tabbar__search"), topSearch: css(".shell__mobile-topbar [aria-label='全局搜索']") };
+    });
+    assert.ok(geometry.doc <= 1 && geometry.panel.bg !== "rgba(0, 0, 0, 0)", "liquid panel must be visible " + JSON.stringify(geometry));
+    assert.ok(geometry.panel.filter.includes("blur("), "liquid panel must have a valid filter");
+    assert.notEqual(geometry.background.image, "none", "liquid backdrop has no atmosphere");
+    if (width < 1024) {
+      assert.ok(geometry.menu.width >= 44 && geometry.menu.height >= 44);
+      assert.equal(geometry.menu.outline, "none", "top menu must not get a second glass lens");
+      assert.equal(geometry.menu.shadow, "none", "top menu must not get a second surface");
+    }
+    if (dockVisible) {
+      assert.equal(geometry.topSearch, null, "top search must not render with dock");
+      assert.equal(geometry.dock.height, geometry.search.height, "dock and separate search must align");
+      assert.ok(geometry.search.width >= 44 && geometry.dock.left >= 0 && geometry.search.right <= width);
+      assert.ok(geometry.dock.filter.includes("blur(") && geometry.dock.image !== "none");
+      assert.ok(geometry.search.image !== "none" && geometry.search.bg !== "rgba(0, 0, 0, 0)");
+    } else {
+      assert.equal(geometry.dock, null, "dock rendered outside its viewport");
+      if (width < 1024) assert.ok(geometry.topSearch?.width >= 40, "no search fallback");
+    }
+    await search.click();
+    const dialog = page.getByRole("dialog", { name: "全局搜索" });
+    await dialog.waitFor();
+    const field = dialog.getByRole("combobox", { name: "全局搜索" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
+    assert.ok(await field.isVisible());
+    assert.equal(await dialog.evaluate(el => getComputedStyle(el).backdropFilter), "none", "search should have a readable opaque surface");
+    await page.keyboard.press("Escape");
+    await dialog.waitFor({ state: "hidden" });
+    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label")?.includes("搜索") || document.activeElement?.getAttribute("aria-label") === "打开快速导航");
+    if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR && [402, 1440].includes(width)) {
+      await page.evaluate(() => document.activeElement?.blur());
+      await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${width}.png`) });
+    }
+    console.log(`liquid ${theme} ${width}×${height}: panel material, one search, focus, dock geometry`);
+  }
+  // Shared cards & fields on representative governance, statistics, task and configuration routes.
+  await page.setViewportSize({ width: 402, height: 681 });
+  for (const [route, heading] of [["charts", "数据看板"], ["tasks", "任务"], ["settings", "基础配置"], ["logs", "运行日志"]]) {
+    await page.goto(origin + "/pallas/" + route, { waitUntil: "domcontentloaded" });
+    await page.getByRole("heading", { name: new RegExp("^" + heading) }).first().waitFor();
+    await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid");
+    assert.equal(await page.getByRole("button", { name: "全局搜索", exact: true }).count(), 1);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " liquid overflow");
+    if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR && route !== "logs") {
+      await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${route}.png`) });
+    }
+  }
+  await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+  const nav = page.getByRole("navigation", { name: "底部导航" });
+  await nav.waitFor();
+  const first = await nav.getByRole("link", { name: "仪表盘" }).boundingBox();
+  const more = await nav.getByRole("button", { name: "更多" }).boundingBox();
+  await page.mouse.move(first.x + first.width / 2, first.y + first.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(more.x + more.width / 2, more.y + more.height / 2, { steps: 12 });
+  assert.equal(await nav.locator(".shell-mobile-tabbar__dock").getAttribute("data-lifted"), "true", "live lens during drag");
+  await page.mouse.up();
+  const drawer = page.getByRole("dialog", { name: "主导航" });
+  await drawer.waitFor();
+  await page.keyboard.press("Escape");
+  await drawer.waitFor({ state: "hidden" });
+  await page.waitForFunction(() => document.activeElement?.textContent?.trim() === "更多");
+  // A reduced transparency environment prefers opaque panels/dock and no filter.
+  const media = await page.context().newCDPSession(page);
+  await media.send("Emulation.setEmulatedMedia", { features: [
+    { name: "prefers-reduced-motion", value: "reduce" },
+    { name: "prefers-reduced-transparency", value: "reduce" },
+  ] });
+  assert.ok(await page.evaluate(() => matchMedia("(prefers-reduced-transparency: reduce)").matches));
+  const fallback = await page.locator(".shell-mobile-tabbar__dock").evaluate(el => {
+    const sample = document.createElement("span");
+    sample.style.background = "var(--bg-card)";
+    el.append(sample);
+    const result = { filter: getComputedStyle(el).backdropFilter, bg: getComputedStyle(el).backgroundColor,
+      expected: getComputedStyle(sample).backgroundColor };
+    sample.remove();
+    return result;
+  });
+  assert.equal(fallback.filter, "none");
+  assert.equal(fallback.bg, fallback.expected, "reduced transparency must be opaque");
+  await media.send("Emulation.setEmulatedMedia", { features: [] });
+  await media.detach();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  console.log("liquid " + theme + ": shared routes, drag-to-More, reduced transparency");
+  await page.evaluate(raw => localStorage.setItem("pallas_console_prefs_v1", raw), originalPrefs);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
   headless: true,
@@ -475,6 +599,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      await checkLiquidSurface(page, theme);
+      if (process.env.UI_TEST_LIQUID_ONLY) {
+        assert.deepEqual(errors, []);
+        continue;
+      }
       // Restart uses the real app route and lifecycle with deterministic, local API fixtures.
       // Keep all requests in this test context; do not contact a Bot.
       let restartHealth = { ...health, boot_id: "fixture-before" };
@@ -751,7 +880,7 @@ try {
       for (const width of theme === "light" ? [1440, 390] : [390]) {
         await page.setViewportSize({ width, height: 900 });
         await page.goto(origin + "/pallas/settings", { waitUntil: "domcontentloaded" });
-        await page.getByRole("button", { name: width < 768 ? "全局搜索" : "打开快速导航", exact: true }).first().click();
+        await page.getByRole("button", { name: width < 1024 ? "全局搜索" : "打开快速导航", exact: true }).first().click();
         const searchDialog = page.getByRole("dialog", { name: "全局搜索" });
         await searchDialog.getByRole("combobox", { name: "全局搜索" }).fill("邮件服务器");
         await searchDialog.getByRole("option", { name: /邮件服务器/ }).first().click();
@@ -1075,10 +1204,15 @@ try {
           const tabs = await mobileBar.evaluate(el => [...el.querySelectorAll("a, button")].map(item => {
             const rect = item.getBoundingClientRect();
             const text = item.querySelector(".shell-mobile-tabbar__label");
-            return { label: text.textContent, width: rect.width, height: rect.height, left: rect.left, right: rect.right, overflow: text.scrollWidth - text.clientWidth };
+            return { label: text.textContent, width: rect.width, height: rect.height, left: rect.left, right: rect.right,
+              // The separate search is icon-only; its intentionally hidden label is not a clipped visible label.
+              overflow: text.classList.contains("sr-only") && item.getAttribute("aria-label") === "全局搜索"
+                ? 0 : text.scrollWidth - text.clientWidth };
           }));
           assert.deepEqual(tabs.map(tab => tab.label), ["仪表盘", "任务", "AI 观测", "更多", "搜索"]);
           assert.ok(tabs.every(tab => tab.width >= 44 && tab.height >= 44 && tab.left >= 0 && tab.right <= width && tab.overflow <= 1), label + " mobile shortcuts too small or clipped " + JSON.stringify(tabs));
+          assert.equal(await page.getByRole("button", { name: "全局搜索", exact: true }).count(), 1);
+          assert.equal(await mobileBar.getByRole("button", { name: "全局搜索" }).count(), 1);
           const more = mobileBar.getByRole("button", { name: "更多" });
           await more.focus();
           await page.keyboard.press("Enter");
@@ -1092,6 +1226,7 @@ try {
           console.log(label + ": five usable shortcuts; More drawer and keyboard focus");
         } else {
           assert.ok(!await mobileBar.isVisible(), label + " tab bar should not cover tablet/short/desktop layouts");
+          if (width < 1024) assert.equal(await page.getByRole("button", { name: "全局搜索", exact: true }).count(), 1, label + " fallback search missing");
         }
         console.log(label + ": fixed header, 40px tools, scroll, no horizontal overflow");
       }
