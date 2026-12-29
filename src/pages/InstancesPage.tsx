@@ -520,9 +520,14 @@ export default function InstancesPage() {
                       <div
                         key={`card-${c.account}`}
                         className={cn(
-                          "data-summary-card data-summary-card--kv data-summary-card--bot",
+                          "data-summary-card data-summary-card--kv data-summary-card--bot cursor-pointer",
                           selectedAccounts.has(c.account) && "data-summary-card--selected",
                         )}
+                        onClick={(e) => {
+                          if ((e.target as HTMLElement).closest('button, a, input, [role="checkbox"], [role="button"]')) return;
+                          if (window.getSelection()?.toString()) return;
+                          toggleDbSelected(c.account);
+                        }}
                       >
                         <div className="data-summary-card__head data-summary-card__head--bot">
                           <Checkbox

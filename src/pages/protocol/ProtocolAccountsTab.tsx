@@ -1049,8 +1049,14 @@ export default function ProtocolAccountsTab() {
                       key={cardKey(a, i)}
                       className={cn(
                         "data-summary-card data-summary-card--kv data-summary-card--bot",
+                        id && "cursor-pointer",
                         isSelected && "data-summary-card--selected",
                       )}
+                      onClick={id ? (e) => {
+                        if ((e.target as HTMLElement).closest('button, a, input, [role="checkbox"], [role="button"]')) return;
+                        if (window.getSelection()?.toString()) return;
+                        toggleSelectedId(id);
+                      } : undefined}
                     >
                       <div className="data-summary-card__head data-summary-card__head--bot">
                         {id ? <Checkbox
