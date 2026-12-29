@@ -11,7 +11,7 @@
     0 18px 42px -10px rgb(var(--foundation-shadow-rgb) / calc(0.27 * var(--shadow-intensity, 0.55)));
   --foundation-panel-fill: var(--bg-card);
   /* GS-style quiet 1px edge: 40% of the theme border color, never whole-element opacity. */
-  --foundation-panel-edge: var(--surface-edge-glass, var(--border));
+  --foundation-panel-edge: var(--surface-edge, var(--border));
   --foundation-panel-filter: none;
   --foundation-inset-fill: color-mix(in srgb, var(--text) 3%, var(--bg-card));
   --foundation-field-fill: var(--bg-card);
@@ -29,6 +29,7 @@ html[data-theme="dark"] {
 }
 
 html[data-surface="glass"] {
+  --foundation-panel-edge: var(--surface-edge-glass, var(--border));
   --foundation-panel-fill: var(--surface-glass-fill);
   --foundation-panel-filter: blur(var(--surface-blur)) saturate(var(--glass-saturate, 1.12));
   --foundation-inset-fill: color-mix(in srgb, var(--text) 4%, transparent);

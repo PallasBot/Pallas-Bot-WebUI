@@ -20,7 +20,7 @@
 | **存量页** | 暂留 `PageChrome` / `.panel`；页头迁 `PageMasthead`；工具条统一 `ChromeTools` + `ChromeField`（`AiPageHeader` / `ConsoleChromeTools` / `ConsoleChromeField` 为兼容别名） |
 | **禁止** | 新页或大重构再新增 hub 专用 CSS 文件、扩大 `Ui*`、新写 `.btn` / `.inp` 调用 |
 
-`/ai/*` 是已落地的参考实现，不是试点；其它模块按同样标准迁移。
+`/ai/*` 的最新纯 shadcn 页面是当前实现基准；其它模块按同样标准迁移，并持续清零存量 `.panel`。
 
 共享工具条：`components/ChromeTools.tsx` + `ChromeField.tsx`（可选 Lucide 图标、`ChromeOptionLabel`）；样式走 token + Tailwind。页标题 → 下一块间距统一为 `--console-page-masthead-gap`（默认 18px，与 `--hub-page-gap` 同步）；工具条 → 面板为 `--console-chrome-tools-gap`（默认 18px，与页面间距同步）。父级已有 `gap` / `space-y` 时页头与工具条不再叠底边距。
 
@@ -91,6 +91,14 @@
 - 已有数据的刷新保留内容，只在刷新按钮或状态位提示。加载、空数据和失败是不同状态；等待或错误时不要先显示空列表。
 - 局部下拉和按钮可以保留紧凑转圈或文字；系统「减少动态效果」与控制台动效关闭时，骨架保持静态可见。
 
+
+
+### 审美与结构边界
+
+- 表面层级最多两层（Surface Depth ≤ 2）；L2 内禁止继续套边框卡片或独立滚动盒
+- 导航深度不超过三层，优先通过同一抽屉或工作区切换承载上下文
+- Lucide 图标只为刷新/旋转、保存、下载、设置、编辑、删除、折叠和发送等高频核心动作保留微动效，普通导航、列表与装饰图标保持静止
+
 ### 动效
 
 - 标准层进入 180ms、退出 110ms、展开 140ms；普通控件反馈约 100–150ms，优先共用动效 token 与明确的颜色、透明度或 transform 属性。禁止全属性过渡。
@@ -126,6 +134,7 @@
 ## Token 注意
 
 - hub `--accent` / `--border` / `--text` / `--foreground` / `--primary` = **完整色值**，供 `color-mix`、glass、侧栏、`.panel`
+- Tailwind 无前缀语义色与 `pallas-*` 语义色均从 `--ui-*` HSL 分量注册（如 `background`、`foreground`、`muted`、`accent`、`border`）；不得把 HSL 分量写入 hub 的完整色槽
 - Tailwind / shadcn 只用 `--ui-*` **HSL 分量**（如 `--ui-primary`）；`applyShellTheme` 只同步这些
 - **禁止**把 HSL 分量写进 `--border` / `--primary` / `--foreground` / `--card`（会导致边框与选中态消失、界面发「飘」）
 - Tailwind 色名 `accent` → `--ui-accent`（soft hover），**不要**覆盖 hub `--accent`
@@ -140,7 +149,7 @@
 | `PageMasthead`（标题密度跟 tokens；`AiPageHeader` 为兼容别名） | hub `PageHeader` / `PageChrome` / `.console-hub-page__*`（新页） |
 | 单行工具条：`Select` + `Input` + `Button`，白底/`bg-card` + 轻阴影；或 `ChromeTools` + `ChromeField` | 扩大 `.console-hub-page__chrome-tools` 专用依赖 |
 | `Card` / `Button` / `Input` / `Badge` / `Sheet` / `Tabs` | `.panel`、`.btn`、`.inp`、`.ui-btn`（新代码） |
-| Tailwind + shadcn token（`bg-card`、`text-muted-foreground`…） | 新建 hub 专用 CSS；扩大 `ai-hub.css` / `ai-history.css` |
+| Tailwind + shadcn token（`bg-card`、`text-muted-foreground`…） | 新建 hub 专用 CSS；扩大 `ai-hub.css` |
 
 **页面级操作与筛选分开**：刷新、测试当前配置等页面级动作放进 `PageMasthead.actions`；空间足够时与标题同排，窄屏可用 `responsiveActions` 换行。影响当前筛选或选中条目的批量操作仍留在相应工具条，不挪到标题栏。选择器和搜索属于正文工具条，用 `ChromeTools wrapOnNarrow` 让关键控件自然换行。
 
@@ -181,7 +190,7 @@
 - `md`（768px）以下：顶栏和抽屉；视口高度至少 540px 时显示五个等宽底栏入口（仪表盘、复读、任务、AI 观测、更多）。AI 观测进入运行概览，任务独立高亮；更多使用同一个导航抽屉，保留工作区切换、插件列表和运行日志入口；关闭时将焦点还给实际打开抽屉的按钮。
 - `md` 至 `lg`（768–1023px）：顶栏和抽屉，不显示底栏。
 - `lg`（1024px）起：桌面侧栏；JS 与 CSS 使用同一 `64rem` 边界。
-- `≤560px` 是密集控件的局部紧凑阈值，不是导航断点。固定页头的最低高度仍为 340px。
+- `≤560px` 是密集控件的局部紧凑阈值，不是导航断点；1180px 仅用于双栏目录。固定页头的最低高度仍为 340px，避免新增 600px 等孤立断点。
 
 ### 外壳交互与信息层级
 

@@ -4,6 +4,8 @@
   --motion-enter: 180ms;
   --motion-exit: 110ms;
   --motion-disclosure: 140ms;
+  --motion-control-duration: 150ms;
+  --motion-control-duration-gentle: 100ms;
   --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
   --motion-chart-trend: 600ms;
   --motion-chart-bars: 700ms;
@@ -14,6 +16,7 @@ html[data-motion="gentle"] {
   --motion-enter: 120ms;
   --motion-exit: 80ms;
   --motion-disclosure: 100ms;
+  --motion-control-duration: 100ms;
 }
 
 @keyframes ui-disclosure-in {
