@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpToLine, Download, ExternalLink, PackageX, type LucideIcon } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { ArrowUpToLine, Check, Download, ExternalLink, PackageX, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import BtnIco from "@/components/BtnIco";
 import NoticeDot from "@/components/NoticeDot";
 import PluginIcon from "@/components/PluginIcon";
@@ -103,9 +104,7 @@ export default function PluginStoreCard({
   onUpdate,
   onMenuAction,
 }: Props) {
-  const [menuOpen, setMenuOpen] = useState(false);
   const [avatarImageFailed, setAvatarImageFailed] = useState(false);
-  const menuRootRef = useRef<HTMLDivElement | null>(null);
 
   const resolvedAvatarUrl = avatarImageFailed ? null : pluginThumbnailUrl(avatarUrl || "") || null;
   const cardBusy = Boolean(
@@ -127,7 +126,7 @@ export default function PluginStoreCard({
     const installedVer = (installedVersionLabel || "").trim();
     const indexVer = (indexVersionLabel || "").trim();
     if (installedVer) chips.push({ key: "installed", value: installedVer, label: versionLabels ? "已安装：" : "" });
-    if (indexVer) chips.push({ key: "index", value: indexVer, label: "索引：" });
+    if (indexVer) chips.push({ key: "index", value: indexVer, label: versionLabels ? "索引：" : installedVer ? "→ " : "" });
     return chips;
   }, [installedVersionLabel, indexVersionLabel, versionLabels]);
 
@@ -135,25 +134,9 @@ export default function PluginStoreCard({
     setAvatarImageFailed(false);
   }, [iconUrl, avatarUrl]);
 
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onDocumentClick(event: MouseEvent) {
-      const root = menuRootRef.current;
-      if (root && !root.contains(event.target as Node)) setMenuOpen(false);
-    }
-    document.addEventListener("click", onDocumentClick);
-    return () => document.removeEventListener("click", onDocumentClick);
-  }, [menuOpen]);
-
   function onCardClick() {
     if (!canOpen) return;
     onOpen?.();
-  }
-
-  function onMenuItem(item: PluginStoreMenuItem) {
-    if (item.disabled) return;
-    setMenuOpen(false);
-    onMenuAction?.(item.id);
   }
 
   return (
@@ -167,43 +150,25 @@ export default function PluginStoreCard({
       onClick={onCardClick}
     >
       {hasMenu ? (
-        <div ref={menuRootRef} className="plugin-store-card__menu-corner">
-          <button
-            type="button"
-            className="btn ui-btn ui-btn--ghost ui-btn--sm plugin-store-card__menu-trigger"
-            aria-expanded={menuOpen}
-            aria-haspopup="menu"
-            aria-label="更多操作"
-            disabled={footLocked}
-            onClick={(e) => {
-              e.stopPropagation();
-              setMenuOpen((v) => !v);
-            }}
-          >
-            ⋯
-          </button>
-          {menuOpen ? (
-            <div className="plugin-store-card__menu" role="menu">
+        <div className="plugin-store-card__menu-corner" onClick={(event) => event.stopPropagation()}>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <button type="button" disabled={footLocked} aria-label="更多操作"
+                className="btn ui-btn ui-btn--ghost ui-btn--sm plugin-store-card__menu-trigger">
+                ⋯
+              </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" collisionPadding={8}
+              className="max-h-[var(--radix-dropdown-menu-content-available-height)] overflow-y-auto">
               {menuItems.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  role="menuitem"
-                  className={cn(
-                    "plugin-store-card__menu-item",
-                    item.danger && "plugin-store-card__menu-item--danger",
-                  )}
-                  disabled={item.disabled}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onMenuItem(item);
-                  }}
-                >
+                <DropdownMenuItem key={item.id} disabled={item.disabled}
+                  className={cn("min-h-9", item.danger && "text-destructive")}
+                  onSelect={() => onMenuAction?.(item.id)}>
                   {item.label}
-                </button>
+                </DropdownMenuItem>
               ))}
-            </div>
-          ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       ) : null}
 
@@ -227,27 +192,17 @@ export default function PluginStoreCard({
 
           <div className="plugin-store-card__info">
             <h3 className="plugin-store-card__title" title={title}>
-              <span className="plugin-store-card__title-text">{title}</span>
+              {canOpen ? (
+                <button type="button" className="plugin-store-card__title-text"
+                  onClick={(event) => { event.stopPropagation(); onCardClick(); }}>
+                  {title}
+                </button>
+              ) : <span className="plugin-store-card__title-text">{title}</span>}
               {showNotice ? <NoticeDot className="plugin-store-card__notice-dot" /> : null}
             </h3>
-            {author ? (
-              <p className="plugin-store-card__byline muted" title={author}>
-                {author}
-              </p>
-            ) : null}
-            {hasMetaLink || versionChips.length ? (
+            {author || versionChips.length ? (
               <div className={cn("plugin-store-card__meta-row", versionLabels && "plugin-store-card__meta-row--versions")}>
-                {hasMetaLink ? (
-                  <a
-                    className="plugin-store-card__meta-link"
-                    href={metaLinkUrl || undefined}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    {metaLinkLabel}
-                  </a>
-                ) : null}
+                {author && <span className="plugin-store-card__byline muted" title={author}>{author}</span>}
                 {versionChips.map((chip) => (
                   <span
                     key={chip.key}
@@ -292,6 +247,12 @@ export default function PluginStoreCard({
 
       <div className="ui-card__footer">
         <div className="plugin-store-card__foot" onClick={(e) => e.stopPropagation()}>
+          {hasMetaLink && (
+            <a className="plugin-store-card__repository" href={metaLinkUrl || undefined}
+              target="_blank" rel="noopener noreferrer">
+              {metaLinkLabel}<ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          )}
           <div className="plugin-store-card__foot-main console-control-row console-control-row--compact">
             {showUninstall || showUpdate ? (
               <>
@@ -314,7 +275,8 @@ export default function PluginStoreCard({
                   </button>
                 ) : showUpdate ? (
                   <div className="plugin-store-card__update-status">
-                    {restartPending ? <Badge variant="warn" size="compact">待重启</Badge> : latestLabel}
+                    {restartPending ? <Badge variant="warn" size="compact">待重启</Badge>
+                      : latestLabel === "最新" ? <><Check className="size-4" aria-hidden />{latestLabel}</> : latestLabel}
                   </div>
                 ) : null}
                 {showUninstall ? (

@@ -27,50 +27,17 @@
     max-width: none;
   }
 
-  .plugin-store-page.plugin-store-page--hub .plugin-store-page__grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .plugin-store-page--hub .plugin-store-card__title-text {
     overflow-wrap: anywhere;
     white-space: normal;
   }
 
-  .plugin-store-page--hub .plugin-store-card__meta-row {
-    flex-wrap: wrap;
-  }
-}
-
-.plugin-store-page__quick-updates {
-  display: none;
-}
-
-@media (min-width: 1180px) {
-  .plugin-store-page__results {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-
-  .plugin-store-page--hub .plugin-store-page__quick-updates {
-    display: inline-flex;
-    gap: 0.5rem;
-  }
-
-  .plugin-store-page__quick-count {
-    padding: 0.1rem 0.5rem;
-    border-radius: 999px;
-    background: color-mix(in srgb, var(--primary) 14%, transparent);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .plugin-store-page--hub .plugin-store-card__foot-main:has(> .plugin-store-card__secondary-with-install) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .plugin-store-page--hub .plugin-store-card .plugin-store-card__secondary-with-install {
+  .plugin-store-page--hub .plugin-store-page__filters [data-chrome-prefix-icon] {
     display: none;
+  }
+
+  .plugin-store-page--hub .plugin-store-page__filters:not(:has(.chrome-tools__field ~ .chrome-tools__field)) .chrome-tools__field {
+    grid-column: 1 / -1;
   }
 }
 
@@ -82,7 +49,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-muted);
-  font-size: 0.6875rem;
+  font-size: 0.75rem;
   line-height: 1.4;
 }
 
@@ -92,5 +59,155 @@
   justify-content: center;
   min-height: var(--console-compact-row-height);
   color: var(--text-muted);
-  font-size: 0.75rem;
+  font-size: 0.8125rem;
+  gap: 5px;
+}
+
+.plugin-store-page__results,
+.plugin-store-page__states {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.plugin-store-page__results {
+  gap: 8px;
+  min-height: 36px;
+}
+
+.plugin-store-page__states {
+  margin-right: auto;
+}
+
+.plugin-store-page__states button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+}
+
+.plugin-store-page__states button span {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.plugin-store-page.plugin-store-page--hub .plugin-store-page__grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  gap: 14px;
+}
+
+.plugin-store-page--hub .plugin-store-card__layout {
+  grid-template-columns: 46px minmax(0, 1fr);
+  padding: 16px 16px 8px;
+  row-gap: 10px;
+}
+
+.plugin-store-page--hub .plugin-store-card__cover {
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-control, 10px);
+  border: 1px solid var(--surface-divider);
+  box-shadow: none;
+}
+
+.plugin-store-page--hub .plugin-store-card__cover .plugin-icon,
+.plugin-store-page--hub .plugin-store-card__cover .plugin-icon__img,
+.plugin-store-page--hub .plugin-store-card__cover .plugin-icon__fallback {
+  border-radius: inherit;
+}
+
+.plugin-store-page--hub button.plugin-store-card__title-text {
+  text-align: left;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.plugin-store-page--hub button.plugin-store-card__title-text:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.plugin-store-page--hub .plugin-store-card__meta-row {
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+
+.plugin-store-page--hub .plugin-store-card__byline {
+  margin: 0;
+}
+
+.plugin-store-page--hub .plugin-store-card__desc {
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.plugin-store-page--hub .plugin-store-card__foot {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 16px 12px;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.plugin-store-page--hub .plugin-store-card .plugin-store-card__foot-main {
+  display: flex !important;
+  flex-wrap: wrap;
+  flex: 0 1 auto;
+  width: auto;
+  margin-left: auto;
+  justify-content: flex-end;
+}
+
+.plugin-store-page--hub .plugin-store-card .plugin-store-card__foot-main > .ui-btn {
+  width: auto;
+  flex: 0 0 auto;
+  padding-inline: 14px;
+}
+
+.plugin-store-card__repository {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.plugin-store-card__repository:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+@media (width > 900px) {
+  .plugin-store-page--hub .plugin-store-page__update-shortcut,
+  .plugin-store-page--hub .plugin-store-page__filters .chrome-tools__field {
+    display: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .plugin-store-page--hub .plugin-store-page__sections,
+  .plugin-store-page--hub .plugin-store-page__states {
+    display: none;
+  }
+
+  .plugin-store-page__results {
+    min-height: 0;
+    justify-content: space-between;
+  }
+}
+
+@media (max-width: 560px) {
+  .plugin-store-page--hub .plugin-store-card__layout {
+    padding: 12px 14px 6px;
+    row-gap: 5px;
+  }
+
+  .plugin-store-page--hub .plugin-store-card__foot {
+    padding: 0 14px 10px;
+  }
+}
+
+.plugin-store-page__sections .console-notice-dot {
+  margin-left: 0;
 }
