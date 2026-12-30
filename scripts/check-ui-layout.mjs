@@ -383,6 +383,68 @@ async function checkVersionFeedback(page, theme) {
   }
 }
 
+async function checkDefaultMobileDock(page, theme) {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
+  const dock = page.locator(".shell-mobile-tabbar__dock");
+  await dock.waitFor();
+  const initial = await page.evaluate(() => {
+    const el = document.documentElement;
+    const dock = document.querySelector(".shell-mobile-tabbar__dock");
+    const nav = dock.parentElement;
+    const css = getComputedStyle(dock);
+    const rect = nav.getBoundingClientRect();
+    return { mode: el.dataset.mobileDock, surface: el.dataset.surface, gloss: css.backgroundImage,
+      filter: css.backdropFilter, navFilter: getComputedStyle(nav).backdropFilter, bottomGap: innerHeight - rect.bottom,
+      safe: rect.left > 0 && rect.right < innerWidth };
+  });
+  assert.equal(initial.mode, "liquid", "fresh phone defaults to liquid dock regardless of page theme");
+  assert.equal(initial.surface, theme === "light" ? "solid" : "glass", "do not override existing page material");
+  assert.notEqual(initial.gloss, "none");
+  assert.ok(initial.filter.includes("blur(") && initial.safe && initial.bottomGap >= 10);
+  assert.equal(initial.navFilter, "none", "avoid extra blur across the full-width navigation shell");
+  for (const route of ["/tasks", "/charts", "/preferences", "/plugin-store", "/blacklist", "/media", "/logs", "/log-errors"]) {
+    await page.goto(origin + "/pallas" + route, { waitUntil: "domcontentloaded" });
+    const scroll = page.locator(".shell__main-inner .page-viewport__body, .log-errors-page__list-wrap, .logs-page__scroll").first();
+    await scroll.waitFor();
+    const geometry = await scroll.evaluate(el => {
+      const nav = document.querySelector(".shell-mobile-tabbar").getBoundingClientRect();
+      const shell = document.querySelector(".shell__main-inner");
+      const main = shell.getBoundingClientRect();
+      const target = el.matches(".logs-page__scroll") ? el.querySelector(".log-virtual-feed, .pre-block--logs-tall") || el : el;
+      target.scrollTop = target.scrollHeight;
+      const last = target.lastElementChild?.getBoundingClientRect();
+      return { bottom: el.getBoundingClientRect().bottom, navTop: nav.top, mainBottom: main.bottom,
+        shellPadding: getComputedStyle(shell).paddingBottom, endPadding: parseFloat(getComputedStyle(target).paddingBottom),
+        lastBottom: last?.bottom, raw: target.matches("pre") };
+    });
+    assert.ok(geometry.bottom > geometry.navTop + 25 && geometry.shellPadding === "0px", route + " scroll surface should extend behind the dock " + JSON.stringify(geometry));
+    assert.ok(geometry.endPadding >= 78, route + " scroll end should reserve dock clearance " + JSON.stringify(geometry));
+    if (!geometry.raw && geometry.lastBottom != null) assert.ok(geometry.lastBottom <= geometry.navTop + 1, route + " final content must scroll fully above dock " + JSON.stringify(geometry));
+  }
+  await page.goto(origin + "/pallas/preferences", { waitUntil: "domcontentloaded" });
+  const group = page.getByRole("group", { name: "手机底栏（本机）" });
+  const flat = group.getByRole("button", { name: "贴边" });
+  await flat.click();
+  await page.waitForFunction(() => document.documentElement.dataset.mobileDock === "flat");
+  assert.equal(await page.locator(".shell-mobile-tabbar__lens").evaluate(el => getComputedStyle(el).display), "none");
+  assert.ok(await page.locator(".shell__main-inner").evaluate(el => parseFloat(getComputedStyle(el).paddingBottom) > 50), "flat dock reserves full-width footer in outer shell");
+
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await group.getByRole("button", { name: "贴边", pressed: true }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.dataset.surface), initial.surface);
+  await group.getByRole("button", { name: "悬浮液态" }).click();
+  await page.waitForFunction(() => document.documentElement.dataset.mobileDock === "liquid");
+  assert.equal(await page.getByRole("button", { name: "全局搜索", exact: true }).count(), 1);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await group.getByRole("button", { name: "悬浮液态", pressed: true }).waitFor();
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.getByRole("navigation", { name: "底部导航" }).waitFor({ state: "hidden" });
+  await page.getByRole("button", { name: "全局搜索", exact: true }).waitFor();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  console.log(`default dock ${theme}: existing panel style preserved, real default, persisted flat override and restored liquid dock`);
+}
+
 async function checkLiquidSurface(page, theme) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
@@ -872,6 +934,7 @@ try {
         assert.deepEqual(errors, []);
         continue;
       }
+      await checkDefaultMobileDock(page, theme);
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {
         assert.deepEqual(errors, []);

@@ -9,10 +9,13 @@ import { readLiquidRefraction, supportsBackdropSvgRefraction, syncLiquidRefracti
 const STORAGE_KEY = "pallas_console_prefs_v1";
 const SIDEBAR_PREF_EVENT = "pallas:sidebar-preference";
 const PREF_EVENT = "pallas:ui-preference";
+const MOBILE_DOCK_KEY = "pallas_mobile_dock_style_v1";
+const MOBILE_DOCK_EVENT = "pallas:mobile-dock-preference";
 
 export type ThemeMode = "dark" | "light" | "system";
 export type RadiusMode = "tight" | "default" | "round";
 export type SurfaceStyle = "solid" | "glass" | "liquid";
+export type MobileDockStyle = "liquid" | "flat";
 export type SidebarLayout = "docked" | "floating" | "line";
 export type SidebarWidth = "compact" | "default" | "wide";
 export type WorkspaceSwitchMode = "tabs" | "dropdown" | "bottom";
@@ -192,6 +195,39 @@ function notifyPrefs(cur: PrefsSlice) {
   }
 }
 
+/** Device-local navigation choice; never overwrite the shared surface preference. */
+export function readMobileDockStyle(): MobileDockStyle {
+  try {
+    return localStorage.getItem(MOBILE_DOCK_KEY) === "flat" ? "flat" : "liquid";
+  } catch {
+    return "liquid";
+  }
+}
+
+export function writeMobileDockStyle(style: MobileDockStyle): boolean {
+  try {
+    if (style === "flat") localStorage.setItem(MOBILE_DOCK_KEY, style);
+    else localStorage.removeItem(MOBILE_DOCK_KEY);
+  } catch {
+    return false;
+  }
+  applyShellTheme();
+  window.dispatchEvent(new Event(MOBILE_DOCK_EVENT));
+  return readMobileDockStyle() === style;
+}
+
+export function subscribeMobileDockStyle(onChange: () => void): () => void {
+  const storage = (event: StorageEvent) => {
+    if (event.key === MOBILE_DOCK_KEY || event.key === null) onChange();
+  };
+  window.addEventListener(MOBILE_DOCK_EVENT, onChange);
+  window.addEventListener("storage", storage);
+  return () => {
+    window.removeEventListener(MOBILE_DOCK_EVENT, onChange);
+    window.removeEventListener("storage", storage);
+  };
+}
+
 export function subscribePrefs(onChange: () => void): () => void {
   window.addEventListener(PREF_EVENT, onChange);
   return () => window.removeEventListener(PREF_EVENT, onChange);
@@ -340,11 +376,12 @@ export function applyShellTheme(): void {
   const el = document.documentElement;
   el.dataset.theme = theme;
   el.dataset.radius = prefs.radius;
-  // 兼容旧版 liquid 偏好：普通页面使用纯色表面，仅底栏与小型交互控件使用液态材质
+  // 兼容旧版 liquid 偏好：普通页面使用纯色表面，小型交互控件使用液态材质；底栏独立选择
   el.dataset.surface = prefs.surfaceStyle === "liquid" ? "solid" : prefs.surfaceStyle;
   el.dataset.surfaceStyle = prefs.surfaceStyle;
+  el.dataset.mobileDock = readMobileDockStyle();
   const refractionOn =
-    prefs.surfaceStyle === "liquid" &&
+    el.dataset.mobileDock === "liquid" &&
     readLiquidRefraction() &&
     supportsBackdropSvgRefraction() &&
     syncLiquidRefractionFilter(true);
@@ -409,4 +446,7 @@ export function installSystemThemeWatcher(): void {
     applyShellTheme();
   };
   mql.addEventListener("change", onChange);
+  window.addEventListener("storage", event => {
+    if (event.key === MOBILE_DOCK_KEY || event.key === null) applyShellTheme();
+  });
 }

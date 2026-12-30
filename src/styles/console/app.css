@@ -9655,7 +9655,7 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
   .console-toast-host {
     --console-toast-offset-y: 4px;
     top: auto;
-    bottom: calc(max(var(--shell-mobile-tabbar-h, 0px), env(safe-area-inset-bottom, 0px)) + 12px);
+    bottom: calc(max(var(--shell-mobile-tabbar-top, var(--shell-mobile-tabbar-h, 0px)), env(safe-area-inset-bottom, 0px)) + 12px);
     width: min(444px, calc(100% - 32px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
   }
 }

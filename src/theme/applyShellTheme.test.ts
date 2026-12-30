@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { PREFS_DEFAULTS, readPrefs, readSidebarCollapsed, subscribeSidebarCollapsed, writePrefs, writeSidebarCollapsed } from "./applyShellTheme";
+import { PREFS_DEFAULTS, readMobileDockStyle, readPrefs, subscribeMobileDockStyle, writeMobileDockStyle, readSidebarCollapsed, subscribeSidebarCollapsed, writePrefs, writeSidebarCollapsed } from "./applyShellTheme";
 
 const storageKey = "pallas_console_prefs_v1";
 
@@ -123,4 +123,29 @@ it("preserves stored liquid preference but uses solid page surfaces", () => {
   expect(readPrefs().surfaceStyle).toBe("solid");
   expect(document.documentElement.dataset.surface).toBe("solid");
   expect(document.documentElement.dataset.surfaceStyle).toBe("solid");
+});
+
+it("defaults to an independent liquid phone dock and preserves the chosen page material", () => {
+  expect(readMobileDockStyle()).toBe("liquid");
+  for (const surfaceStyle of ["solid", "glass", "liquid"] as const) {
+    writePrefs({ surfaceStyle });
+    expect(document.documentElement.dataset.mobileDock).toBe("liquid");
+    expect(document.documentElement.dataset.surfaceStyle).toBe(surfaceStyle);
+    expect(document.documentElement.dataset.surface).toBe(surfaceStyle === "liquid" ? "solid" : surfaceStyle);
+  }
+  const before = localStorage.getItem(storageKey);
+  const subscriber = vi.fn();
+  const unsubscribe = subscribeMobileDockStyle(subscriber);
+  expect(writeMobileDockStyle("flat")).toBe(true);
+  expect(subscriber).toHaveBeenCalledOnce();
+  expect(readMobileDockStyle()).toBe("flat");
+  expect(document.documentElement.dataset.mobileDock).toBe("flat");
+  expect(localStorage.getItem(storageKey)).toBe(before);
+  writePrefs({ theme: "dark", surfaceStyle: "glass" });
+  expect(document.documentElement.dataset.mobileDock).toBe("flat");
+  expect(document.documentElement.dataset.surface).toBe("glass");
+  expect(writeMobileDockStyle("liquid")).toBe(true);
+  expect(document.documentElement.dataset.mobileDock).toBe("liquid");
+  expect(document.documentElement.dataset.surface).toBe("glass");
+  unsubscribe();
 });

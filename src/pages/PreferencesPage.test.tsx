@@ -112,5 +112,27 @@ it("keeps only dock tuning in localized liquid mode and restores ordinary panel 
   fireEvent.click(within(surfaceGroup).getByRole("button", { name: "毛玻璃" }));
   expect(document.documentElement.dataset.surface).toBe("glass");
   expect(document.getElementById("prefs-card-opacity")).toBeTruthy();
+  expect(document.getElementById("prefs-liquid-refraction")).toBeTruthy();
+});
+
+it("keeps the mobile dock preference independent from the shared panel style, with a flat escape hatch", () => {
+  show();
+  const mobileGroup = screen.getByRole("group", { name: "手机底栏（本机）" });
+  const surfaceGroup = screen.getByRole("group", { name: "界面风格" });
+  expect(within(mobileGroup).getByRole("button", { name: "悬浮液态" }).getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(within(surfaceGroup).getByRole("button", { name: "纯色" }));
+  expect(document.documentElement.dataset.surface).toBe("solid");
+  expect(document.documentElement.dataset.mobileDock).toBe("liquid");
+  fireEvent.click(within(mobileGroup).getByRole("button", { name: "贴边" }));
+  expect(document.documentElement.dataset.mobileDock).toBe("flat");
+  expect(document.documentElement.dataset.surface).toBe("solid");
   expect(document.getElementById("prefs-liquid-refraction")).toBeNull();
+  expect(document.getElementById("prefs-glass-blur")).toBeNull();
+  fireEvent.click(within(surfaceGroup).getByRole("button", { name: "毛玻璃" }));
+  expect(document.documentElement.dataset.mobileDock).toBe("flat");
+  expect(document.getElementById("prefs-card-opacity")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "恢复默认布局" }));
+  expect(document.documentElement.dataset.mobileDock).toBe("liquid");
+  expect(document.documentElement.dataset.surface).toBe("glass");
+  expect(document.getElementById("prefs-liquid-refraction")).toBeTruthy();
 });

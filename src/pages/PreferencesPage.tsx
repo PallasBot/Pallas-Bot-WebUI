@@ -23,7 +23,7 @@ import { cn } from "@/lib/utils";
 import { useUiPreferencesSync } from "@/hooks/useUiPreferencesSync";
 import { retryUiPreferences } from "@/theme/uiPreferencesSync";
 import { scrollShellMainToElement } from "@/utils/preserveShellScroll";
-import { applyShellTheme, PREFS_DEFAULTS, readPrefs, subscribePrefs, writePrefs, type PrefsSlice } from "@/theme/applyShellTheme";
+import { applyShellTheme, PREFS_DEFAULTS, readMobileDockStyle, readPrefs, subscribeMobileDockStyle, subscribePrefs, writeMobileDockStyle, writePrefs, type MobileDockStyle, type PrefsSlice } from "@/theme/applyShellTheme";
 import { normalizeCustomAccent } from "@/theme/customAccent";
 import { APPEARANCE_SCHEMES, activeAppearanceScheme } from "@/theme/appearanceSchemes";
 import { readLiquidRefraction, subscribeLiquidRefraction, supportsBackdropSvgRefraction, writeLiquidRefraction } from "@/theme/liquidRefraction";
@@ -140,11 +140,18 @@ export default function PreferencesPage() {
     ([key, value]) => prefs[key as keyof typeof APPEARANCE_DEFAULTS] !== value,
   );
 
+  const [mobileDockStyle, setMobileDockStyle] = useState(readMobileDockStyle);
   const [liquidRefraction, setLiquidRefraction] = useState(() => readLiquidRefraction());
   const refractionSupported = supportsBackdropSvgRefraction();
 
   useEffect(() => subscribePrefs(() => setPrefs(readPrefs())), []);
+  useEffect(() => subscribeMobileDockStyle(() => setMobileDockStyle(readMobileDockStyle())), []);
   useEffect(() => subscribeLiquidRefraction(() => setLiquidRefraction(readLiquidRefraction())), []);
+
+  function changeMobileDock(style: MobileDockStyle) {
+    if (!writeMobileDockStyle(style)) pushConsoleToast("底栏偏好保存失败，请重试", "err");
+    setMobileDockStyle(readMobileDockStyle());
+  }
 
   function jumpTo(id: string) {
     const target = document.getElementById(id);
@@ -234,7 +241,7 @@ export default function PreferencesPage() {
                   value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
                 <PrefsChoice label="界面风格" options={[["solid", "纯色"], ["glass", "毛玻璃"], ["liquid", "局部液态"]] as const}
                   value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
-                {prefs.surfaceStyle === "liquid" && <p className="muted prefs-appearance__hint">纯色页面 · 底栏与局部控件</p>}
+                {prefs.surfaceStyle === "liquid" && <p className="muted prefs-appearance__hint">纯色页面 · 开关与分段滑块</p>}
                 <fieldset className="prefs-appearance__field">
                   <legend className="prefs-appearance__label">强调色</legend>
                   <p className="muted prefs-appearance__hint">
@@ -315,15 +322,15 @@ export default function PreferencesPage() {
                 </div>
                 <PrefsRange id="prefs-shadow-intensity" label="卡片阴影（0% 为关闭）" value={Math.round(prefs.shadowIntensity * 100)} min={0} max={legacyRanges ? 180 : 250} step={5} unit="%"
                   onChange={(value) => patchPrefs({ shadowIntensity: value / 100 })} />
-                {prefs.surfaceStyle === "glass" || prefs.surfaceStyle === "liquid" ? <>
-                  <PrefsRange id="prefs-glass-blur" label={prefs.surfaceStyle === "liquid" ? "底栏模糊" : "背景模糊"} value={prefs.surfaceStyle === "liquid" ? Math.min(26, prefs.glassBlur) : prefs.glassBlur} min={legacyRanges ? 8 : 0} max={prefs.surfaceStyle === "liquid" ? 26 : legacyRanges ? 40 : 60} unit="px"
+                {prefs.surfaceStyle === "glass" || mobileDockStyle === "liquid" ? <>
+                  <PrefsRange id="prefs-glass-blur" label={prefs.surfaceStyle === "glass" ? "背景模糊" : "底栏模糊"} value={prefs.surfaceStyle === "glass" ? prefs.glassBlur : Math.min(26, prefs.glassBlur)} min={legacyRanges ? 8 : 0} max={prefs.surfaceStyle === "glass" ? legacyRanges ? 40 : 60 : 26} unit="px"
                     onChange={(glassBlur) => patchPrefs({ glassBlur })} />
                   {prefs.surfaceStyle === "glass" ? <>
                     <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={legacyRanges ? 8 : 0} max={legacyRanges ? 88 : 100} unit="%"
                       onChange={(value) => patchPrefs({ cardGlassOpacity: value / 100 })} />
                     <p className="muted prefs-appearance__hint">透明度过高可能影响文字清晰度</p>
                   </> : null}
-                  {prefs.surfaceStyle === "liquid" ? <>
+                  {mobileDockStyle === "liquid" ? <>
                     <div className="prefs-switch-row">
                       <label className="prefs-switch-row__label" htmlFor="prefs-liquid-refraction">底栏光学折射（本机）</label>
                       <Switch id="prefs-liquid-refraction" checked={refractionSupported && liquidRefraction}
@@ -347,9 +354,12 @@ export default function PreferencesPage() {
 
           <PrefsSettingCard cardId="console-layout" title="布局与导航" wide headerAction={
             <Button type="button" variant="outline" icon={RotateCcw} size="sm" aria-label="恢复默认布局"
-              onClick={() => patchPrefs({ sidebarLayout: PREFS_DEFAULTS.sidebarLayout, sidebarWidth: PREFS_DEFAULTS.sidebarWidth,
-                workspaceSwitchMode: PREFS_DEFAULTS.workspaceSwitchMode, sidebarCollapsed: PREFS_DEFAULTS.sidebarCollapsed,
-                density: PREFS_DEFAULTS.density })}>
+              onClick={() => {
+                patchPrefs({ sidebarLayout: PREFS_DEFAULTS.sidebarLayout, sidebarWidth: PREFS_DEFAULTS.sidebarWidth,
+                  workspaceSwitchMode: PREFS_DEFAULTS.workspaceSwitchMode, sidebarCollapsed: PREFS_DEFAULTS.sidebarCollapsed,
+                  density: PREFS_DEFAULTS.density });
+                changeMobileDock("liquid");
+              }}>
               恢复默认
             </Button>
           }>
@@ -360,8 +370,9 @@ export default function PreferencesPage() {
                 value={prefs.sidebarWidth} onChange={(sidebarWidth) => patchPrefs({ sidebarWidth })} />
               <PrefsChoice label="桌面工作区切换" options={[["tabs", "标签"], ["dropdown", "下拉"], ["bottom", "底部按钮"]] as const}
                 value={prefs.workspaceSwitchMode} onChange={(workspaceSwitchMode) => patchPrefs({ workspaceSwitchMode })} />
+              <PrefsChoice label="手机底栏（本机）" options={[["liquid", "悬浮液态"], ["flat", "贴边"]] as const}
+                value={mobileDockStyle} onChange={changeMobileDock} />
             </div>
-            <p className="muted prefs-appearance__hint">手机使用抽屉式导航</p>
             <div className="prefs-appearance__label prefs-layout-usage-label">使用偏好</div>
             <div className="prefs-layout-switches">
               <div className="prefs-switch-row">

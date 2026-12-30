@@ -41,7 +41,7 @@ const DRAG_THRESHOLD_PX = 5;
 
 function isMotionReduced(): boolean {
   if (typeof document === "undefined") return true;
-  if (document.documentElement.dataset.motion !== "standard") return true;
+  if (document.documentElement.dataset.mobileDock !== "liquid" || document.documentElement.dataset.motion !== "standard") return true;
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
 }
 
@@ -165,7 +165,7 @@ export default function MobileTabBar({ navNotices = {}, menuOpen, onOpenMore, on
   };
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
-    if (document.documentElement.dataset.surfaceStyle !== "liquid") return;
+    if (document.documentElement.dataset.mobileDock !== "liquid") return;
     if (!event.isPrimary || (event.pointerType === "mouse" && event.button !== 0)) return;
     const { glowPct } = rawIndexFromClientX(event.clientX);
     dockRef.current?.style.setProperty("--glow-x", `${glowPct.toFixed(1)}%`);
