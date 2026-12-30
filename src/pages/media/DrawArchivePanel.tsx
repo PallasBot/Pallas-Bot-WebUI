@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { Download, Images, Trash2 } from "lucide-react";
+import { Download, Filter, Images, Trash2 } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { fetchDrawArchive, deleteDrawArchive, drawArchiveImageUrl, drawArchiveQueryKey, type DrawArchiveFilter } from "@/api/drawArchiveApi";
 import { axiosErrorDetail } from "@/api/http";
@@ -32,6 +32,9 @@ function formatSize(bytes: number) {
 export default function DrawArchivePanel() {
   const [draft, setDraft] = useState(empty);
   const [filter, setFilter] = useState<DrawArchiveFilter>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterToggle = useRef<HTMLButtonElement>(null);
+  const filterCount = fields.filter(([key]) => Boolean(filter[key])).length + Number(filter.created_from != null || filter.created_to != null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -63,6 +66,8 @@ export default function DrawArchivePanel() {
     if (draft.start) next.created_from = parseISO(draft.start).getTime() / 1000;
     if (draft.end) next.created_to = addDays(parseISO(draft.end), 1).getTime() / 1000;
     setFilter(next);
+    setFiltersOpen(false);
+    if (window.matchMedia?.("(max-width: 560px)").matches) filterToggle.current?.focus({ preventScroll: true });
     setPage(1);
     setSelected(new Set());
   }
@@ -116,14 +121,19 @@ export default function DrawArchivePanel() {
       <Card>
         <CardContent className="media-archive__panel-body">
           <div className="media-archive__head">
-            <div className="min-w-0 space-y-1">
-              <CardTitle withIcon><PanelTitleIcon icon={Images} />绘图归档</CardTitle>
-              <p className="text-xs text-muted-foreground">本地图片，新增归档时清理超过 30 天或累计 2 GB 的旧记录</p>
+            <CardTitle withIcon><PanelTitleIcon icon={Images} />绘图归档</CardTitle>
+            <div className="media-archive__head-actions">
+              <Button ref={filterToggle} type="button" size="sm" variant={filtersOpen || filterCount ? "secondary" : "outline"}
+                icon={Filter} className="media-archive__filter-toggle" aria-label={filtersOpen ? "收起筛选条件" : `展开筛选条件${filterCount ? ` (${filterCount})` : ""}`} aria-expanded={filtersOpen} aria-controls="media-archive-filters"
+                onClick={() => setFiltersOpen(open => !open)}>
+                筛选{filterCount ? ` (${filterCount})` : ""}
+              </Button>
+              <RefreshIconButton busy={query.isFetching} disabled={deleting} onClick={() => query.refetch()} />
             </div>
-            <RefreshIconButton busy={query.isFetching} disabled={deleting} showLabel onClick={() => query.refetch()} />
           </div>
+          <p className="media-archive__retention text-xs text-muted-foreground">新增归档时清理超过 30 天或累计 2 GB 的旧记录</p>
 
-          <form onSubmit={apply} className="media-archive__filter-form">
+          <form id="media-archive-filters" onSubmit={apply} className="media-archive__filter-form" data-expanded={filtersOpen}>
             {fields.map(([key, label]) => (
               <div className="min-w-0 space-y-1" key={key}>
                 <Label htmlFor={`draw-filter-${key}`} className="text-xs">{label}</Label>
@@ -138,7 +148,7 @@ export default function DrawArchivePanel() {
                 />
               </div>
             ))}
-            <div className="min-w-0 space-y-1">
+            <div className="media-archive__date min-w-0 space-y-1">
               <Label className="text-xs">生成日期</Label>
               <DateRangePicker
                 start={draft.start}

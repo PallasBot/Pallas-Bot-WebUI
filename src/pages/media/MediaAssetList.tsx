@@ -3,7 +3,7 @@ import { Download, Package, Trash2 } from "lucide-react";
 import type { MediaAssetsStatus } from "@/api/console";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import SearchInput from "@/components/SearchInput";
 
 type AssetProps = {
   data?: MediaAssetsStatus;
@@ -22,6 +22,8 @@ export default function MediaAssetList({ data, busy, onDownload, onDelete }: Ass
     [key, asset.path].some((value) => value?.toLowerCase().includes(needle)),
   );
   const unreachable = data?.hints?.includes("ai_unreachable");
+  const deployMode = data?.deploy_mode;
+  const deployLabel = deployMode ? ({ local: "本机", docker: "Docker", remote: "远端" } as Record<string, string>)[deployMode] ?? deployMode : null;
   return (
     <section className="media-library" aria-label="资产清单">
       <div className="media-library__bar">
@@ -29,7 +31,7 @@ export default function MediaAssetList({ data, busy, onDownload, onDelete }: Ass
           {unreachable ? <Badge variant="danger" size="compact">媒体服务无法连接</Badge>
             : data?.all_media_assets_ready === false ? <Badge variant="warn" size="compact">素材未就绪</Badge>
             : <span>{data?.all_media_assets_ready ? "全部就绪" : "素材状态未知"}</span>}
-          {data?.deploy_mode && <span className="text-muted-foreground">部署方式 · {data.deploy_mode}</span>}
+          {deployLabel && <span className="text-muted-foreground">部署方式 · {deployLabel}</span>}
           {data?.download_allowed === false && <span>当前环境不可下载</span>}
           {data?.delete_allowed === false && <span>当前环境不可删除</span>}
         </div>
@@ -40,7 +42,7 @@ export default function MediaAssetList({ data, busy, onDownload, onDelete }: Ass
           <Button size="sm" variant={pendingOnly ? "ghost" : "secondary"} aria-pressed={!pendingOnly} onClick={() => setPendingOnly(false)}>全部 {entries.length}</Button>
           <Button size="sm" variant={pendingOnly ? "secondary" : "ghost"} aria-pressed={pendingOnly} onClick={() => setPendingOnly(true)}>未就绪及未知 {pending.length}</Button>
         </div>
-        <Input type="search" className="sm:max-w-64" aria-label="搜索资产名称或路径" placeholder="搜索资产名称或路径" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <SearchInput className="media-library__search" aria-label="搜索资产名称或路径" placeholder="搜索资产名称或路径" value={query} onValueChange={setQuery} />
       </div>
       <ul>
         {visible.map(([key, asset]) => (

@@ -1304,20 +1304,6 @@ export default function AiConfigMediaSection() {
           features={MEDIA_OVERVIEW_ITEMS.filter(({ value }) => value !== "service" && value !== "assets")}
           onChoose={setPanel}
         />
-        <div className="grid items-start gap-4 xl:grid-cols-2">
-          <MediaReadinessPanel
-            data={readinessQ.data}
-            loading={readinessQ.isLoading}
-            refreshing={readinessQ.isFetching || readinessProbeMut.isPending}
-            error={readinessQ.isError ? isAxiosError(readinessQ.error) && readinessQ.error.response?.status === 404
-              ? "同步更新 Bot 后可检查能力就绪"
-              : readinessQ.data ? "刷新失败，仍显示上次检查结果" : axiosErrorDetail(readinessQ.error) || "能力检查暂不可用" : undefined}
-            onChoose={setPanel}
-            onRecheck={isAxiosError(readinessQ.error) && [401, 403].includes(readinessQ.error.response?.status ?? 0) ? undefined : recheckReadiness}
-            capabilityFilter={undefined}
-          />
-          <MediaRedisSettings onRecheck={recheckReadiness} rechecking={readinessProbeMut.isPending} />
-        </div>
       </>
     ) : ["sing", "tts", "ncm"].includes(panel) ? (
       <MediaReadinessPanel
@@ -1355,8 +1341,22 @@ export default function AiConfigMediaSection() {
       </div>
     ) : null}
     {panel === "service" ? (
-      <StateBlock loading={serviceLoading} error={serviceError}>
-        <div className="space-y-4">
+      <>
+        {serviceLoading || serviceError ? <StateBlock loading={serviceLoading} error={serviceError}><span /></StateBlock> : null}
+        <div className="media-service-columns">
+          <div className="media-service-column">
+            <MediaReadinessPanel
+            data={readinessQ.data}
+            loading={readinessQ.isLoading}
+            refreshing={readinessQ.isFetching || readinessProbeMut.isPending}
+            error={readinessQ.isError ? isAxiosError(readinessQ.error) && readinessQ.error.response?.status === 404
+              ? "同步更新 Bot 后可检查能力就绪"
+              : readinessQ.data ? "刷新失败，仍显示上次检查结果" : axiosErrorDetail(readinessQ.error) || "能力检查暂不可用" : undefined}
+            onChoose={setPanel}
+            onRecheck={isAxiosError(readinessQ.error) && [401, 403].includes(readinessQ.error.response?.status ?? 0) ? undefined : recheckReadiness}
+            capabilityFilter={undefined}
+          />
+            {!serviceLoading && !serviceError ? (
           <PluginConfigFormSection
             id="media-install-runtime"
             revealKey={location.hash === "#media-install-runtime" ? location.key : undefined}
@@ -1461,7 +1461,11 @@ export default function AiConfigMediaSection() {
               </pre>
             )}
           </PluginConfigFormSection>
-
+            ) : null}
+          </div>
+          <div className="media-service-column media-service-column--connection">
+            <MediaRedisSettings onRecheck={recheckReadiness} rechecking={readinessProbeMut.isPending} />
+            {!serviceLoading && !serviceError ? (
           <PluginConfigFormSection
             id="media-connect-runtime"
             revealKey={location.hash === "#media-callback-runtime" || location.hash === "#media-connect-runtime" ? location.key : undefined}
@@ -1474,7 +1478,7 @@ export default function AiConfigMediaSection() {
             bodyClassName="!grid-cols-1 gap-3"
           >
             <h5 className="text-sm font-semibold">服务（Bot → AI）</h5>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="media-connection__fields">
               <AiConfigField label="服务地址" htmlFor="media-service-url" description="例如 http://127.0.0.1:9099">
                 <Input id="media-service-url" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} />
               </AiConfigField>
@@ -1576,7 +1580,7 @@ export default function AiConfigMediaSection() {
                         <p className="text-[11px] leading-snug text-muted-foreground">
                           Docker / 跨机时把 Host 改成 Bot 容器名或可达地址；保存后会重启 media worker
                         </p>
-                        <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="media-connection__fields">
                           <AiConfigField label="CALLBACK_HOST" htmlFor="media-callback-host" description="AI 回调 Bot 的主机名">
                             <Input
                               id="media-callback-host"
@@ -1627,8 +1631,10 @@ export default function AiConfigMediaSection() {
               })()}
             </section>
           </PluginConfigFormSection>
+            ) : null}
+          </div>
         </div>
-      </StateBlock>
+      </>
     ) : null}
     {panel === "assets" ? (
       !runtimeProbeDone ? (

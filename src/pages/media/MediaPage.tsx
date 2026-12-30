@@ -49,15 +49,15 @@ export default function MediaPage() {
               trailing={(
                 <>
                   <Button asChild variant="outline">
-                    <Link to={logsTo}>
+                    <Link to={logsTo} aria-label="运行日志" title="运行日志" className="media-page__shortcut">
                       <ScrollText className="size-4" aria-hidden />
-                      运行日志
+                      <span className="media-page__shortcut-label">运行日志</span>
                     </Link>
                   </Button>
                   <Button asChild variant="outline">
-                    <Link to={`/tasks?tab=media${capability ? `&capability=${capability}` : ""}`}>
+                    <Link to={`/tasks?tab=media${capability ? `&capability=${capability}` : ""}`} aria-label="媒体任务" title="媒体任务" className="media-page__shortcut">
                       <ListTodo className="size-4" aria-hidden />
-                      媒体任务
+                      <span className="media-page__shortcut-label">媒体任务</span>
                     </Link>
                   </Button>
                 </>

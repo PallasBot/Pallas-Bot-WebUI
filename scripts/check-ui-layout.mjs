@@ -423,6 +423,94 @@ async function checkLiquidSurface(page, theme) {
   await page.setViewportSize({ width: 1440, height: 900 });
 }
 
+async function checkMediaPolish(page, theme) {
+  const archiveRow = { id: "media-polish-image", created_at: now, bot_id: "10001", group_id: "20002", user_id: "30003", size: 100 };
+  const mediaFixtures = {
+    "/ai-extension/install/status": { ai_root: "/srv/pallas/Pallas-Bot-AI", detected: true, layout: "managed", bootstrap_ready: true, is_managed: true, can_bootstrap: true, can_update: true, can_select_root: true, has_update: false },
+    "/ai-extension/runtime/status": { layout: "managed", running: true, can_manage: true, health: { ok: true }, endpoint: { host: "127.0.0.1", port: 9099 }, services: { api: { running: true }, worker: { running: true } }, callback: { aligned: false, can_edit: true, host: "127.0.0.1", port: 8088, expected_host: "127.0.0.1", expected_port: 7969 } },
+    "/ai-extension/config": { base_url: "http://127.0.0.1:9099", api_prefix: "/api", timeout_sec: 30 },
+    "/ai-extension/install/jobs/latest": null,
+    "/ai-extension/redis": { source: "file", editable: true, revision: "one", connection_ok: true, consumers_ok: false, endpoint: { scheme: "redis", host: "127.0.0.1", port: 6379, db: 0 }, conflict_sources: [] },
+    "/ai-extension/readiness": { mode: "local", capability_preparation_supported: true, capabilities: [
+      { id: "sing", label: "唱歌", state: "ready", checks: [] },
+      { id: "tts", label: "牛牛说", state: "missing", checks: [{ id: "model", label: "音色模型", status: "missing", reason: "需要下载", required: true, action: "download_assets" }] },
+      { id: "request", label: "点歌", state: "ready", checks: [] },
+      { id: "play", label: "播放", state: "unknown", checks: [{ id: "queue", label: "任务队列", status: "unknown", reason: "待复检", required: true }] },
+    ], preflight: [{ id: "queue", label: "队列", status: "failed", reason: "连接失败", required: true }] },
+    "/common-config/llm/media-assets/download/jobs/active": null,
+    "/common-config/llm/media-assets/status": { deploy_mode: "local", all_media_assets_ready: false, download_allowed: true, delete_allowed: true, assets: { "sing-model": { ready: true, path: "/models/sing" }, "voice-model": { ready: false, path: "/models/voice" } } },
+    "/draw-archive": { total: 1, total_bytes: 100, items: [archiveRow] },
+    "/plugins/draw/config": { plugin: "draw", module: "draw", fields: [
+      configField("pallas_image_provider_id", "Provider", "string", "fixture-provider"), configField("pallas_image_primary_name", "主线路", "string", "主线路"),
+      configField("pallas_image_base_url", "地址", "string", ""), configField("pallas_image_api_key", "密钥", "string", ""),
+      configField("pallas_image_model", "模型", "string", "gpt-image-2"), configField("pallas_image_cost_per_image", "单价", "float", .04),
+      configField("pallas_image_api_backends", "备线路", "json", []), configField("pallas_image_stats_cost_currency", "费用币种", "string", "USD"),
+    ] },
+  };
+  const routeMatch = url => url.origin === origin && (Object.hasOwn(mediaFixtures, url.pathname.slice("/pallas/api".length)) || url.pathname === "/pallas/api/draw-archive/media-polish-image/image");
+  const filterRequests = [];
+  await page.route(routeMatch, async route => {
+    const url = new URL(route.request().url());
+    const key = url.pathname.slice("/pallas/api".length);
+    assert.equal(route.request().method(), "GET", "media polish fixtures are read only");
+    if (key === "/draw-archive") filterRequests.push(url.searchParams.get("group_id"));
+    if (key.endsWith("/image")) return route.fulfill({ body: await readFile(path.join(dist, "assets/brand-avatar.png")), contentType: "image/png" });
+    return route.fulfill({ json: { ok: true, data: mediaFixtures[key] } });
+  });
+  try {
+    for (const width of [1440, 390, 320]) {
+      filterRequests.length = 0;
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await page.goto(origin + "/pallas/media?panel=service", { waitUntil: "domcontentloaded" });
+      await page.locator("#media-connect-runtime").waitFor();
+      const columns = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const readiness = box(".media-readiness"), redis = box(".media-redis"), connect = box("#media-connect-runtime"), install = box("#media-install-runtime");
+        return { readinessX: readiness.x, installX: install.x, redisX: redis.x, connectX: connect.x, gap: connect.top - redis.bottom, documentOverflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.equal(columns.documentOverflow, 0);
+      assert.ok(Math.abs(columns.redisX - columns.connectX) <= 1 && columns.gap >= 0 && columns.gap <= 20, "connection follows Redis without an empty row");
+      assert.equal(columns.installX, columns.readinessX);
+      if (width === 1440) assert.ok(columns.redisX > columns.readinessX);
+      else assert.equal(columns.redisX, columns.readinessX);
+      if (process.env.UI_TEST_MEDIA_SHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.UI_TEST_MEDIA_SHOTS, `service-${theme}-${width}.png`) });
+      await page.goto(origin + "/pallas/media?panel=assets", { waitUntil: "domcontentloaded" });
+      const search = page.getByRole("searchbox", { name: "搜索资产名称或路径" });
+      await search.waitFor();
+      await search.fill("voice");
+      assert.equal(await page.getByText("sing-model", { exact: true }).count(), 0);
+      await page.getByRole("button", { name: "清除搜索" }).click();
+      await page.getByText("sing-model", { exact: true }).waitFor();
+      assert.ok(await search.evaluate(el => el === document.activeElement));
+      await page.goto(origin + "/pallas/media?panel=draw-archive", { waitUntil: "domcontentloaded" });
+      await page.locator(".media-archive__item").waitFor();
+      const form = page.locator("#media-archive-filters");
+      const toggle = page.getByRole("button", { name: "展开筛选条件", exact: true });
+      assert.equal(await form.isVisible(), width === 1440, "mobile filters collapse by default, desktop stays open");
+      if (width !== 1440) {
+        await toggle.click(); await form.waitFor();
+        await page.getByLabel("群号").fill("20002");
+        await form.getByRole("button", { name: "筛选", exact: true }).click();
+        await page.getByRole("button", { name: "展开筛选条件 (1)" }).waitFor();
+        await form.waitFor({ state: "hidden" });
+        for (let i = 0; i < 40 && !filterRequests.includes("20002"); i++) await page.waitForTimeout(50);
+        assert.ok(filterRequests.includes("20002"));
+        await page.getByRole("button", { name: "展开筛选条件 (1)" }).click();
+        await form.getByRole("button", { name: "清除筛选" }).click();
+        await page.getByRole("button", { name: "收起筛选条件" }).click();
+      }
+      if (process.env.UI_TEST_MEDIA_SHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.UI_TEST_MEDIA_SHOTS, `archive-${theme}-${width}.png`) });
+      await page.goto(origin + "/pallas/media?panel=draw", { waitUntil: "domcontentloaded" });
+      await page.locator(".provider-gateway-fields--with-currency").waitFor();
+      await page.getByRole("button", { name: "刷新", exact: true }).waitFor();
+      const buttons = await page.locator(".page-masthead__actions").evaluate(el => [...el.children].map(child => child.getBoundingClientRect().top));
+      assert.ok(buttons.every(top => Math.abs(top - buttons[0]) <= 1), "media toolbar actions stay in one row");
+      if (process.env.UI_TEST_MEDIA_SHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.UI_TEST_MEDIA_SHOTS, `draw-${theme}-${width}.png`) });
+      console.log(`media polish ${theme} ${width}px: columns, shared search, archive filters and toolbar`);
+    }
+  } finally { await page.unroute(routeMatch); }
+}
+
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
   headless: true,
@@ -599,6 +687,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      if (process.env.UI_TEST_MEDIA_ONLY) {
+        await checkMediaPolish(page, theme);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {
         assert.deepEqual(errors, []);
@@ -786,6 +879,7 @@ try {
         console.log(`media directory ${theme} ${width}px: scoped confirmation, no overflow, refreshed live directory`);
       }
       directoryFixtureActive = false;
+      await checkMediaPolish(page, theme);
       for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1440, 900]]) {
         await page.setViewportSize({ width, height });
         await page.goto(origin + "/pallas/friends-groups?self_id=10001#fg-groups", { waitUntil: "domcontentloaded" });
@@ -1234,8 +1328,7 @@ try {
       await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
       await page.getByText("Bot 独占", { exact: false }).waitFor();
       await page.getByText("今日 API 调用", { exact: true }).waitFor();
-      await page.getByText("今日接收", { exact: true }).waitFor();
-      await page.getByText("今日发送", { exact: true }).waitFor();
+      await page.getByText("今日消息收发", { exact: true }).waitFor();
       const connectionPulse = page.getByRole("img", { name: /Bot 心跳：已连接，连接状态示意，非实测心跳/ });
       await connectionPulse.waitFor();
       assert.equal(await connectionPulse.getAttribute("data-state"), "connected");
@@ -1322,8 +1415,7 @@ try {
       });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.getByText("今日接收", { exact: true }).waitFor();
-      await page.getByText("今日发送", { exact: true }).waitFor();
+      await page.getByText("今日消息收发", { exact: true }).waitFor();
       await page.locator(".home-sys-card__bot-fill").first().waitFor();
       const colored = await page.evaluate(() => {
         const root = document.documentElement;

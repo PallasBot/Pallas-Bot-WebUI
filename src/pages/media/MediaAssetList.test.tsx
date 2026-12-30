@@ -21,6 +21,10 @@ it("filters missing and unknown assets without changing download scope", async (
   expect(download).toHaveBeenCalledWith(["pending"]);
   await user.click(screen.getByRole("button", { name: "下载全部" }));
   expect(download).toHaveBeenLastCalledWith(undefined);
+  await user.click(screen.getByRole("button", { name: "清除搜索" }));
+  expect(screen.getByText("uncertain")).toBeTruthy();
+  expect(screen.queryByText("complete")).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("searchbox"));
 });
 
 it("keeps restricted asset actions disabled", () => {

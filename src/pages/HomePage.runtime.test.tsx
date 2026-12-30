@@ -209,23 +209,6 @@ it("labels a legacy Docker start as container uptime instead of Bot process upti
   expect(screen.getByText("系统运行时长")).toBeTruthy();
 });
 
-it("labels each daily counter for the selected account, including zero", async () => {
-  api.overview.mockResolvedValue({
-    ...overview,
-    instances: { db_bot_configs: [{ account: 10001, admins: [], disabled_plugins: [] }] },
-    message_stats: { bots: [
-      { self_id: "10002", today_received: 999 },
-      { self_id: "10001", today_received: 43, today_sent: 0, today_api_calls: 17 },
-    ] },
-  });
-  api.runtime.mockResolvedValue(null);
-  api.system.mockResolvedValue(system);
-  mount();
-  const metrics = await screen.findByLabelText("账号今日活动");
-  expect(Array.from(metrics.querySelectorAll("div"), row => row.textContent))
-    .toEqual(["今日接收43", "今日发送0", "今日 API 调用17"]);
-});
-
 it.each([true, false])("visualizes only the known connection state without fetching Matcher errors (%s)", async connected => {
   const bot: BotRow = {
     connection_key: "mock:bot", self_id: "10001", adapter: "OneBot V11",

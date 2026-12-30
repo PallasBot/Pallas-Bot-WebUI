@@ -511,20 +511,20 @@ function AccountMetrics({ selectedAccount, stats, fetching }: {
       : "—";
 
   return (
-    <dl className="home-acct-grid" aria-label="账号今日活动">
-      <div className="home-acct-tile">
-        <dt className="home-acct-tile__label">今日接收</dt>
-        <dd className="home-acct-tile__value">{accountTodayRxDisplay}</dd>
+    <>
+      <div className="home-acct-tile home-acct-tile--sub">
+        <span className="home-acct-tile__label">今日 API 调用</span>
+        <span className="home-acct-tile__value">{accountTodayApiCallsDisplay}</span>
       </div>
-      <div className="home-acct-tile">
-        <dt className="home-acct-tile__label">今日发送</dt>
-        <dd className="home-acct-tile__value">{accountTodayTxDisplay}</dd>
+      <div className="home-acct-tile home-acct-tile--sub">
+        <span className="home-acct-tile__label">今日消息收发</span>
+        <span className="home-acct-tile__value home-acct-tile__value--duo">
+          <span>{accountTodayRxDisplay}</span>
+          <span className="home-acct-tile__sep">/</span>
+          <span>{accountTodayTxDisplay}</span>
+        </span>
       </div>
-      <div className="home-acct-tile">
-        <dt className="home-acct-tile__label">今日 API 调用</dt>
-        <dd className="home-acct-tile__value">{accountTodayApiCallsDisplay}</dd>
-      </div>
-    </dl>
+    </>
   );
 }
 
@@ -716,10 +716,10 @@ export default function HomePage() {
     const n =
       (scopedReqRow.pending_friend_requests?.length ?? 0) +
       (scopedReqRow.doubt_friend_requests?.length ?? 0);
-    return `${n} 条`;
+    return `${n}条待同意`;
   })();
   const groupPendingLine = !accountSocialPending && scopedReqRow
-    ? `${scopedReqRow.pending_group_requests?.length ?? 0} 条`
+    ? `${scopedReqRow.pending_group_requests?.length ?? 0}条待同意`
     : "—";
 
   async function refreshAll(force = false) {
@@ -934,33 +934,33 @@ export default function HomePage() {
                       </Badge>
                     )}
                   </div>
-                  <AccountMetrics selectedAccount={selectedAccount} stats={overviewQ.data?.message_stats} fetching={overviewQ.isFetching} />
-                  <dl className="home-acct-social">
-                    <div>
-                      <dt>好友</dt>
-                      <dd>
-                        {accountSocialPending ? (
-                          <PendingValue pending />
-                        ) : selectedConnected && socialQ.data?.fl != null ? (
-                          `${socialQ.data.fl.friends?.length ?? 0}${socialQ.data.fl.truncated ? "+" : ""}`
-                        ) : (
-                          "—"
-                        )}
-                      </dd>
+                  <div className="home-acct-grid">
+                      <div className="home-acct-tile">
+                        <span className="home-acct-tile__label">好友</span>
+                        <span className="home-acct-tile__value">
+                          {accountSocialPending ? (
+                            <PendingValue pending />
+                          ) : selectedConnected && socialQ.data?.fl != null ? (
+                            `${socialQ.data.fl.friends?.length ?? 0}${socialQ.data.fl.truncated ? "+" : ""}`
+                          ) : (
+                            "—"
+                          )}
+                        </span>
+                      </div>
+                      <div className="home-acct-tile">
+                        <span className="home-acct-tile__label">群聊</span>
+                        <span className="home-acct-tile__value">
+                          {accountSocialPending ? (
+                            <PendingValue pending />
+                          ) : selectedConnected && socialQ.data?.gl != null ? (
+                            `${socialQ.data.gl.groups?.length ?? 0}${socialQ.data.gl.truncated ? "+" : ""}`
+                          ) : (
+                            "—"
+                          )}
+                        </span>
+                      </div>
+                      <AccountMetrics selectedAccount={selectedAccount} stats={overviewQ.data?.message_stats} fetching={overviewQ.isFetching} />
                     </div>
-                    <div>
-                      <dt>群聊</dt>
-                      <dd>
-                        {accountSocialPending ? (
-                          <PendingValue pending />
-                        ) : selectedConnected && socialQ.data?.gl != null ? (
-                          `${socialQ.data.gl.groups?.length ?? 0}${socialQ.data.gl.truncated ? "+" : ""}`
-                        ) : (
-                          "—"
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
                     {accountSocialPending || friendPendingLine !== "—" || groupPendingLine !== "—" ? (
                       <div className="home-acct-pending-row">
                         {accountSocialPending ? (
