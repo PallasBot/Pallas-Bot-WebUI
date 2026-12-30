@@ -88,6 +88,24 @@
   flex: 0 1 auto;
 }
 
+.repeater-masthead__tools,
+.repeater-masthead__scope,
+.repeater-masthead__operations {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: .5rem;
+}
+
+.repeater-masthead__tools {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.repeater-masthead__operations {
+  flex: 0 0 auto;
+}
+
 .repeater-scope__field {
   min-width: 0;
 }
@@ -98,37 +116,59 @@
   max-width: 100%;
 }
 
-@media (max-width: 560px) {
+/* The title and actions stay together; narrow scope controls sit after
+   the section tabs, with their own equal-width row. */
+@media (width < 48rem) {
   .repeater-masthead > .page-masthead__actions {
-    flex: 1 1 0;
-    justify-content: flex-end;
+    flex: 0 0 auto;
   }
 
-  .repeater-scope__field {
-    flex: 0 1 8rem;
+  .repeater-masthead__scope {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
   }
 
-  .page-masthead.repeater-masthead .repeater-scope__field button.repeater-scope__trigger {
+  .management-page .repeater-masthead__scope .repeater-scope__field button.repeater-scope__trigger {
     width: 100%;
     min-width: 0;
     max-width: 100%;
     flex: 1 1 0;
-    padding-inline: .4rem;
-    gap: .25rem;
+    justify-content: space-between;
+    gap: .5rem;
+    padding-inline: .75rem;
+  }
+
+  .management-page .repeater-masthead__scope .repeater-scope__field button.repeater-scope__trigger > span {
+    flex: 1 1 0%;
+  }
+
+  .repeater-masthead__record-prefix,
+  .repeater-masthead__refresh .btn-refresh-action__text {
+    display: none;
+  }
+
+  .repeater-masthead__refresh {
+    width: var(--console-row-height, 40px);
+    min-width: var(--console-row-height, 40px);
+    height: var(--console-row-height, 40px);
+    min-height: var(--console-row-height, 40px);
+    padding: 0;
   }
 }
 
 @media (max-width: 360px) {
-  .repeater-masthead {
-    flex-wrap: wrap;
+  .repeater-masthead,
+  .repeater-masthead__operations {
+    gap: .375rem;
   }
 
-  .repeater-masthead > .page-masthead__actions {
-    flex: 1 1 100%;
-    justify-content: stretch;
+  .repeater-masthead h1 {
+    font-size: min(var(--console-page-title-size), 1.375rem);
   }
 
-  .repeater-scope__field {
-    flex: 1 1 0;
+  .repeater-masthead__operations a {
+    gap: .25rem;
+    padding-inline: .5rem;
   }
 }

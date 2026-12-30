@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useIsFetching, useQuery, useQueryClient } from "@tanstack/react-query";
 import { consoleOpenapiGet, type ConsoleOpenapiPaths, type OpenapiOkData } from "@/api/consoleOpenapiClient";
@@ -33,6 +33,18 @@ const tabs = [
   { value: "overview", label: "概览" },
   { value: "config", label: "复读配置" },
 ];
+
+const REPEATER_PHONE_QUERY = "(width < 48rem)";
+function subscribeRepeaterPhone(listener: () => void) {
+  if (typeof window.matchMedia !== "function") return () => {};
+  const mq = window.matchMedia(REPEATER_PHONE_QUERY);
+  mq.addEventListener("change", listener);
+  return () => mq.removeEventListener("change", listener);
+}
+function isRepeaterPhone() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" &&
+    window.matchMedia(REPEATER_PHONE_QUERY).matches;
+}
 
 const stagesZh: Record<string, string> = {
   shared: "等待合并查询",
@@ -184,6 +196,7 @@ export default function RepeaterPage() {
   const queryClient = useQueryClient();
   const ingressFetching = useIsFetching({ queryKey: INGRESS_DISPATCH_QUERY_KEY });
   const active = tabs.find(tab => tab.value === params.get("tab"))?.value ?? "overview";
+  const phone = useSyncExternalStore(subscribeRepeaterPhone, isRepeaterPhone, () => false);
   const [scope, setScope] = useState({ botId: "", groupId: "" });
   const { botId, groupId } = scope;
   useEffect(() => {
@@ -215,17 +228,23 @@ export default function RepeaterPage() {
     setScope(value);
     shellMainScrollRoot().scrollTop = 0;
   }
+  const scopeControls = <div className="repeater-masthead__scope">
+    <RepeaterScope botId={botId} groupId={groupId} recent={recent}
+      onBotChange={value => { if (value !== botId) changeScope({ botId: value, groupId: "" }); }}
+      onGroupChange={value => { if (value !== groupId) changeScope({ botId, groupId: value }); }} />
+  </div>;
   return (
     <div className="management-page page-viewport-chain">
-      <PageMasthead title="复读与接话" className="repeater-masthead" actions={active === "overview" && <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <RepeaterScope botId={botId} groupId={groupId} recent={recent}
-          onBotChange={value => { if (value !== botId) changeScope({ botId: value, groupId: "" }); }}
-          onGroupChange={value => { if (value !== groupId) changeScope({ botId, groupId: value }); }} />
-        <Button asChild variant="outline"><Link to={`/tasks?tab=repeater${botId ? `&bot=${encodeURIComponent(botId)}` : ""}${groupId ? `&group=${encodeURIComponent(groupId)}` : ""}`}><ListTodo className="size-4" aria-hidden />复读记录</Link></Button>
-        <RefreshIconButton showLabel busy={query.isFetching || Boolean(ingressFetching)} onClick={() => Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: INGRESS_DISPATCH_QUERY_KEY, type: "active" }), queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" }), queryClient.refetchQueries({ queryKey: ["group-diagnostics"], type: "active" })])} />
+      <PageMasthead title="复读与接话" className="repeater-masthead" actions={active === "overview" && <div className="repeater-masthead__tools">
+        {!phone && scopeControls}
+        <div className="repeater-masthead__operations">
+          <Button asChild variant="outline"><Link aria-label="复读记录" title="复读记录" to={`/tasks?tab=repeater${botId ? `&bot=${encodeURIComponent(botId)}` : ""}${groupId ? `&group=${encodeURIComponent(groupId)}` : ""}`}><ListTodo className="size-4" aria-hidden /><span><span className="repeater-masthead__record-prefix">复读</span>记录</span></Link></Button>
+          <RefreshIconButton showLabel className="repeater-masthead__refresh" busy={query.isFetching || Boolean(ingressFetching)} onClick={() => Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: INGRESS_DISPATCH_QUERY_KEY, type: "active" }), queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" }), queryClient.refetchQueries({ queryKey: ["group-diagnostics"], type: "active" })])} />
+        </div>
       </div>} />
       <SegTabs className="management-tabs page-viewport" listClassName="self-start" value={active} options={tabs}
         onValueChange={tab => setParams({ tab })} fullOnNarrow tone="accent" ariaLabel="复读分区" activationMode="manual">
+        {phone && active === "overview" && scopeControls}
         <div className="page-viewport__body">
           <TabsContent value="overview" className="space-y-3">
             {groupId && <GroupDiagnostics key={`${groupId}:${archiveEnabled}`} group={groupId}

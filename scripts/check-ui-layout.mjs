@@ -748,6 +748,57 @@ async function checkMediaPolish(page, theme) {
   } finally { await page.unroute(routeMatch); }
 }
 
+async function checkRepeaterMasthead(page, theme) {
+  for (const [width, height] of [[320, 700], [390, 844], [560, 844], [768, 844], [844, 390], [1024, 768], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(origin + "/pallas/repeater", { waitUntil: "domcontentloaded" });
+    const header = page.locator(".repeater-masthead");
+    const scope = page.locator(".repeater-masthead__scope");
+    const bot = scope.getByRole("combobox", { name: "Bot 账号" });
+    const group = scope.getByRole("combobox", { name: "群聊" });
+    const records = header.getByRole("link", { name: "复读记录" });
+    const refresh = header.getByRole("button", { name: "刷新", exact: true });
+    await bot.waitFor();
+    await group.waitFor();
+    await records.waitFor();
+    await refresh.waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    const bounds = await header.evaluate(el => {
+      const rect = selector => {
+        const b = document.querySelector(selector).getBoundingClientRect();
+        return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, width: b.width, center: (b.top + b.bottom) / 2 };
+      };
+      return { header: rect(".repeater-masthead h1"), tabs: rect('.management-tabs [role="tablist"]'), link: rect(".repeater-masthead__operations a"), refresh: rect(".repeater-masthead__refresh"),
+        bot: rect('.repeater-masthead__scope [role="combobox"]:first-of-type'),
+        group: rect('.repeater-masthead__scope > :nth-child(2) [role="combobox"]'),
+        botChevron: rect('.repeater-masthead__scope > :first-child [data-disclosure-icon]'),
+        groupChevron: rect('.repeater-masthead__scope > :nth-child(2) [data-disclosure-icon]'),
+        overflow: document.documentElement.scrollWidth - innerWidth };
+    });
+    assert.ok(bounds.overflow <= 1 && [bounds.bot, bounds.group, bounds.link, bounds.refresh].every(b => b.left >= 0 && b.right <= width + 1), "repeater header overflow " + JSON.stringify(bounds));
+    if (width < 768) {
+      assert.ok(Math.abs(bounds.header.center - bounds.refresh.center) <= 2 && Math.abs(bounds.link.center - bounds.refresh.center) <= 2, "title and operations share a row " + JSON.stringify(bounds));
+      assert.ok(Math.abs(bounds.bot.width - bounds.group.width) <= 1 && Math.abs(bounds.bot.top - bounds.group.top) <= 1 && bounds.bot.top >= bounds.tabs.bottom && bounds.tabs.top >= bounds.link.bottom && bounds.bot.right <= bounds.group.left, "equal second-row scope selectors " + JSON.stringify(bounds));
+      assert.ok(Math.abs((bounds.bot.right - bounds.botChevron.right) - (bounds.group.right - bounds.groupChevron.right)) <= 2, "both selector chevrons align to right edge");
+      assert.equal(await records.innerText(), "记录");
+      assert.equal(await refresh.locator(".btn-refresh-action__text").isVisible(), false);
+    } else if (width >= 1280) {
+      assert.ok(Math.abs(bounds.header.center - bounds.bot.center) <= 3 && Math.abs(bounds.bot.center - bounds.group.center) <= 2 && bounds.group.right <= bounds.link.left, "desktop inline scope and actions " + JSON.stringify(bounds));
+      assert.equal(await records.innerText(), "复读记录");
+      assert.equal(await refresh.locator(".btn-refresh-action__text").isVisible(), true);
+    }
+    if (process.env.UI_TEST_REPEATER_HEADER_SHOTS && width === 390) {
+      await page.screenshot({ path: path.join(process.env.UI_TEST_REPEATER_HEADER_SHOTS, `repeater-header-${theme}-390.png`) });
+    }
+    await page.getByRole("tab", { name: "复读配置" }).click();
+    await records.waitFor({ state: "hidden" });
+    await scope.waitFor({ state: "hidden" });
+    await page.getByRole("tab", { name: "概览" }).click();
+    await records.waitFor();
+    console.log(`repeater header ${theme} ${width}×${height}: responsive scope, actions and tabs`);
+  }
+}
+
 async function checkTaskRecordControls(page, theme) {
   const metricsRoute = url => url.origin === origin && url.pathname === "/pallas/api/repeater-metrics";
   await page.route(metricsRoute, route => route.fulfill({ json: { ok: true, data: { ...fixtures["/repeater-metrics"], recent: repeaterArchiveRows.map((row, i) => ({ ...row, at: now - 12 - i * 10, trigger_preview: { ...row.trigger_preview, remaining_ms: 90000 } })) } } }));
@@ -979,6 +1030,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      await checkRepeaterMasthead(page, theme);
+      if (process.env.UI_TEST_REPEATER_HEADER_ONLY) {
+        assert.deepEqual(errors, []);
+        continue;
+      }
       await checkTaskRecordControls(page, theme);
       if (process.env.UI_TEST_TASK_RECORDS_ONLY) {
         assert.deepEqual(errors, []);
