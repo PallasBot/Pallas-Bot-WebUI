@@ -7,7 +7,10 @@ import "@/styles/console/ai-hub.css";
 import {
   Link2,
   ArrowRight,
-  Download,
+  AudioLines,
+  Images,
+  Languages,
+  Music2,
   ChevronDown,
   LogOut,
   ListPlus,
@@ -19,13 +22,13 @@ import {
   Settings,
   ShieldCheck,
   Square,
-  Trash2,
   Unplug,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import { isAxiosError } from "axios";
 import { alignMediaToken, fetchMediaReadiness, probeMediaReadiness } from "@/api/mediaReadinessApi";
 import MediaRedisSettings from "@/pages/media/MediaRedisSettings";
+import MediaAssetList from "@/pages/media/MediaAssetList";
 import MediaDirectory from "@/pages/media/MediaDirectory";
 import MediaReadinessPanel from "@/pages/media/MediaReadinessPanel";
 import { installConflict, planBlockers, planSummary, redisSummary, planHasRedisBlocker, MEDIA_REDIS_HREF } from "@/pages/media/mediaInstallPlan";
@@ -229,13 +232,12 @@ function PluginConfigElsewhereHint({
   extras: string;
 }) {
   return (
-    <p className="text-sm text-muted-foreground">
-      {extras}
-      请到{" "}
-      <Link to={`/plugins/${encodeURIComponent(pluginName)}`}>{`插件配置 · ${label}`}</Link>
-      {" "}
-      设置
-    </p>
+    <div className="media-plugin-link">
+      <span>{extras}</span>
+      <Button asChild variant="outline" size="sm">
+        <Link to={`/plugins/${encodeURIComponent(pluginName)}`}>{`插件配置 · ${label}`}<ArrowRight aria-hidden /></Link>
+      </Button>
+    </div>
   );
 }
 /** 本页即媒体服务；bootstrap 固定媒体栈，开关仅 GPU / 是否自启。 */
@@ -896,7 +898,6 @@ export default function AiConfigMediaSection() {
     downloadMut.isPending || assetDlActive || deleteMut.isPending || singMut.isPending || ttsMut.isPending ||
     ttsTranslatorMut.isPending ||
     sendMut.isPending || verifyMut.isPending || logoutMut.isPending;
-  const assetKeys = Object.keys(mediaQ.data?.assets || {});
   const speakerOptions = useMemo(
     () =>
       (singQ.data?.speakers.speakers || [])
@@ -1284,7 +1285,11 @@ export default function AiConfigMediaSection() {
     {panel !== "service" ? <AiSectionHeader
       icon={panelMeta.icon}
       title={panelMeta.label}
+      className="flex-wrap"
       lead={panelMeta.lead}
+      action={panel === "draw" ? (
+        <Button size="sm" variant="outline" icon={Images} onClick={() => setPanel("draw-archive")}>绘图归档</Button>
+      ) : null}
       help={panelHelp}
       helpTitle={panelMeta.label}
     /> : null}
@@ -1480,7 +1485,7 @@ export default function AiConfigMediaSection() {
                 label="Bearer Token"
                 htmlFor="media-service-token"
                 description="须与 AI 侧 PALLAS_AI_API_TOKEN 一致"
-                className="md:col-span-2"
+                className="col-span-full"
               >
                 <Input
                   id="media-service-token"
@@ -1633,82 +1638,6 @@ export default function AiConfigMediaSection() {
       ) : (
       <StateBlock loading={mediaQ.isLoading} error={mediaQ.error}>
         <div className="space-y-4">
-          <PluginConfigFormSection
-            title="就绪状态"
-            subtitle="模型与素材就绪状态"
-            bodyClassName="!grid-cols-1 gap-3"
-          >
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              {mediaQ.data?.hints?.includes("ai_unreachable") ? (
-                <Badge variant="danger" size="compact">媒体服务无法连接</Badge>
-              ) : mediaQ.data?.all_media_assets_ready === false ? (
-                <Badge variant="warn" size="compact">素材未就绪</Badge>
-              ) : <span className="text-sm font-medium">{mediaQ.data?.all_media_assets_ready === true ? "全部就绪" : "素材状态未知"}</span>}
-              {mediaQ.data?.deploy_mode ? <span className="text-xs text-muted-foreground">部署方式：{mediaQ.data.deploy_mode}</span> : null}
-              {mediaQ.data?.download_allowed === false ? <span className="text-xs text-muted-foreground">当前环境不可下载</span> : null}
-              {mediaQ.data?.delete_allowed === false ? <span className="text-xs text-muted-foreground">当前环境不可删除</span> : null}
-            </div>
-          </PluginConfigFormSection>
-
-          <PluginConfigFormSection
-            title="资产清单"
-            subtitle="按项下载或删除，也可一键补齐"
-            bodyClassName="!grid-cols-1 gap-2"
-          >
-            {assetKeys.length ? assetKeys.map((key) => {
-              const asset = mediaQ.data?.assets?.[key];
-              return (
-                <div
-                  key={key}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-[var(--radius-control,8px)] border px-3 py-2.5"
-                >
-                  <div className="min-w-0 space-y-0.5">
-                    <span className="font-mono text-xs">{key}</span>
-                    {asset?.path ? (
-                      <p className="break-all font-mono text-[11px] text-muted-foreground">{String(asset.path)}</p>
-                    ) : null}
-                  </div>
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    {asset?.ready === false ? <Badge variant="warn" size="compact">未就绪</Badge>
-                      : <span className="text-xs text-muted-foreground">{asset?.ready === true ? "就绪" : "状态未知"}</span>}
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      icon={Download}
-                      iconMotion="down"
-                      disabled={busy || !mediaQ.data?.download_allowed}
-                      onClick={() => { void downloadMut.mutateAsync([key]); }}
-                    >
-                      下载
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      icon={Trash2}
-                      disabled={busy || !asset?.ready || mediaQ.data?.delete_allowed === false}
-                      onClick={() => { void deleteAssets([key]); }}
-                    >
-                      删除
-                    </Button>
-                  </div>
-                </div>
-              );
-            }) : (
-              <p className="text-sm text-muted-foreground">暂无已配置的媒体资产</p>
-            )}
-            <div className="flex flex-wrap gap-2 pt-1">
-              <Button
-                size="sm"
-                icon={Download}
-                iconMotion="down"
-                disabled={busy || !mediaQ.data?.download_allowed}
-                onClick={() => { void downloadMut.mutateAsync(undefined); }}
-              >
-                下载全部
-              </Button>
-            </div>
-          </PluginConfigFormSection>
-
           {assetDlActive || assetDlFailed || jobLines.length ? (
             <PluginConfigFormSection
               title="下载进度"
@@ -1730,6 +1659,12 @@ export default function AiConfigMediaSection() {
               />
             </PluginConfigFormSection>
           ) : null}
+          <MediaAssetList
+            data={mediaQ.data}
+            busy={busy}
+            onDownload={(keys) => { void downloadMut.mutateAsync(keys); }}
+            onDelete={(keys) => { void deleteAssets(keys); }}
+          />
         </div>
       </StateBlock>
       )
@@ -1743,88 +1678,6 @@ export default function AiConfigMediaSection() {
       <div className="space-y-4">
         <StateBlock loading={singQ.isLoading} error={singQ.error}>
           <div className="space-y-4">
-            <PluginConfigFormSection
-              title="运行概况"
-              subtitle="可用音色与推理后端；可按音色覆盖全局优先级"
-              bodyClassName="!grid-cols-1 gap-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm tabular-nums text-muted-foreground">
-                  音色 {singQ.data?.speakers.speakers?.length ?? 0} 个 · 推理方式 {backendOptions.length} 个
-                </p>
-              </div>
-              <p className="break-all text-[11px] text-muted-foreground">
-                {(singQ.data?.backends.backends || []).length
-                  ? (singQ.data?.backends.backends || [])
-                      .map((b) => b.id)
-                      .filter(Boolean)
-                      .join(", ")
-                  : backendOptions.map((b) => b.value).join(", ")}
-              </p>
-              {(singQ.data?.speakers.speakers || []).length ? (
-                <ul className="grid grid-cols-2 gap-2 text-[11px] xl:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))]">
-                  {(singQ.data?.speakers.speakers || []).map((row) => (
-                    <li
-                      key={row.id}
-                      className="flex min-w-0 flex-col gap-2 rounded-[var(--radius-control,8px)] border bg-pallas-muted/20 px-3 py-2.5"
-                    >
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                        <span className="font-mono font-medium">{row.id}</span>
-                        {row.ready === false ? <Badge variant="warn" size="compact">未就绪</Badge>
-                          : <span className="text-xs text-muted-foreground">{row.ready === true ? "就绪" : "状态未知"}</span>}
-                      </div>
-                      {(row.backends || []).length ? (
-                        <p className="text-muted-foreground">
-                          适配 {(row.backends || []).join(", ")}
-                        </p>
-                      ) : null}
-                      {row.path ? (
-                        <p className="break-all font-mono text-muted-foreground">{row.path}</p>
-                      ) : null}
-                      <div className="mt-auto flex min-w-0 flex-col gap-2">
-                        <AiOptionSelect
-                          value={speakerBackends[row.id] || ""}
-                          options={buildSvcBackendSelectOptions(
-                            singQ.data?.backends.backends || [],
-                            row.backends,
-                          )}
-                          placeholder="优先推理"
-                          emptyLabel="（用全局）"
-                          onValueChange={(v) =>
-                            setSpeakerBackends((prev) => {
-                              const next = { ...prev };
-                              if (!v) delete next[row.id];
-                              else next[row.id] = v;
-                              return next;
-                            })
-                          }
-                        />
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="w-full"
-                          icon={ListPlus}
-                          disabled={!singPluginStatus.hasData || singPluginStatus.loading}
-                          onClick={() => addSingAudioMapping(row.id)}
-                        >
-                          添加映射
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  尚未探测到音色；请确认已下载官方
-                  {" "}
-                  <code className="font-mono text-[11px]">sing_pallas</code>
-                  {" "}
-                  资产，或按标题旁说明放入自备模型
-                </p>
-              )}
-            </PluginConfigFormSection>
-
             <PluginConfigFormSection
               title="默认设置"
               subtitle="未指定时使用默认音色和后端"
@@ -1878,11 +1731,85 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
               </div>
             </PluginConfigFormSection>
+
+            <PluginConfigFormSection
+              title="音色库"
+              icon={Music2}
+              subtitle="单独指定的推理后端优先于全局设置"
+              bodyClassName="!grid-cols-1 gap-3"
+            >
+              <p className="text-xs tabular-nums text-muted-foreground [overflow-wrap:anywhere]">
+                {speakerOptions.length} 个音色 · 已检测后端 {singQ.data?.backends.backends?.map((backend) => backend.id).filter(Boolean).join("、") || "无"}
+              </p>
+              {(singQ.data?.speakers.speakers || []).length ? (
+                <ul className="media-speakers">
+                  {(singQ.data?.speakers.speakers || []).map((row) => (
+                    <li
+                      key={row.id}
+                      className="media-speakers__row"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <span className="font-mono font-medium">{row.id}</span>
+                        {row.ready === false ? <Badge variant="warn" size="compact">未就绪</Badge>
+                          : <span className="text-xs text-muted-foreground">{row.ready === true ? "就绪" : "状态未知"}</span>}
+                      </div>
+                      {(row.backends || []).length ? (
+                        <p className="text-muted-foreground">
+                          适配 {(row.backends || []).join(", ")}
+                        </p>
+                      ) : null}
+                      {row.path ? (
+                        <p className="break-all font-mono text-muted-foreground">{row.path}</p>
+                      ) : null}
+                      <div className="media-speakers__actions">
+                        <AiOptionSelect
+                          value={speakerBackends[row.id] || ""}
+                          options={buildSvcBackendSelectOptions(
+                            singQ.data?.backends.backends || [],
+                            row.backends,
+                          )}
+                          placeholder="优先推理"
+                          emptyLabel="（用全局）"
+                          onValueChange={(v) =>
+                            setSpeakerBackends((prev) => {
+                              const next = { ...prev };
+                              if (!v) delete next[row.id];
+                              else next[row.id] = v;
+                              return next;
+                            })
+                          }
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="w-full"
+                          icon={ListPlus}
+                          disabled={!singPluginStatus.hasData || singPluginStatus.loading}
+                          onClick={() => addSingAudioMapping(row.id)}
+                        >
+                          添加映射
+                        </Button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  尚未探测到音色；请确认已下载官方
+                  {" "}
+                  <code className="font-mono text-[11px]">sing_pallas</code>
+                  {" "}
+                  资产，或按标题旁说明放入自备模型
+                </p>
+              )}
+            </PluginConfigFormSection>
           </div>
         </StateBlock>
         <div ref={singMappingSectionRef} className="sing-audio-mapping">
           <PluginConfigFormSection
             title="音频映射"
+            icon={ListPlus}
             subtitle="命令前缀对应媒体服务音色，可在上方音色列表添加"
             bodyClassName="!grid-cols-1 gap-3"
             defaultOpen
@@ -1918,24 +1845,15 @@ export default function AiConfigMediaSection() {
       ) : (
       <div className="space-y-4">
         <StateBlock loading={ttsQ.isLoading} error={ttsQ.error}>
-          <div className="space-y-4">
-            <PluginConfigFormSection
-              title="音色概况"
-              subtitle="可用的参考音频"
-              bodyClassName="!grid-cols-1 gap-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm tabular-nums text-muted-foreground">音色 {ttsQ.data?.voices?.length ?? 0} 个</p>
-              </div>
-            </PluginConfigFormSection>
-
+          <div className="media-voice-settings">
             <PluginConfigFormSection
               title="默认音色"
-              subtitle="「牛牛说」的默认参考音频与语种"
+              icon={AudioLines}
+              subtitle={`可选参考音频 ${voicePathOptions.length} 个 · 顶栏保存语音设置`}
               bodyClassName="!grid-cols-1 gap-3"
             >
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <AiConfigField label="参考音频" description="用于模仿说话风格的样例" className="md:col-span-2">
+                <AiConfigField label="参考音频" description="用于模仿说话风格的样例" className="col-span-full">
                   <AiOptionSelect
                     value={ttsRef}
                     options={voicePathOptions}
@@ -1947,7 +1865,7 @@ export default function AiConfigMediaSection() {
                 <AiConfigField
                   label="提示文本"
                   description="参考音频对应文本"
-                  className="md:col-span-2"
+                  className="col-span-full"
                 >
                   <Input
                     value={ttsPrompt}
@@ -1966,11 +1884,7 @@ export default function AiConfigMediaSection() {
                 </AiConfigField>
                 <AiConfigField
                   label="合成语种"
-                  description={
-                    "要念的文字语种，作默认与兜底"
-                    + "开启下方「中译日」且翻译成功时，会自动按日语合成，不必改成日语；"
-                    + "翻译失败或关闭中译日时，按这里的设置念原文——中文输入请保持「中文」，以免中文被当成日语切分"
-                  }
+                  description="中译日成功时自动按日语合成，关闭或失败时按此语种朗读原文，中文输入建议保持中文"
                 >
                   <AiOptionSelect
                     value={ttsTextLang}
@@ -1985,7 +1899,8 @@ export default function AiConfigMediaSection() {
 
             <PluginConfigFormSection
               title="中文转日语"
-              subtitle="可选中文转日文后合成；失败时使用上方「合成语种」，密钥留空不改"
+              icon={Languages}
+              subtitle="翻译失败时按合成语种朗读原文，密钥留空不改"
               bodyClassName="!grid-cols-1 gap-3"
             >
               <StateBlock loading={ttsTranslatorQ.isLoading} error={ttsTranslatorQ.error}>
@@ -1993,11 +1908,7 @@ export default function AiConfigMediaSection() {
                   <div className="space-y-1">
                     <ConfigToggleRow
                       title="启用中译日"
-                      description={
-                        "开：先把中文译成日文再合成（成功时自动按日语，与上方「合成语种」无关）"
-                        + "关：直接按「合成语种」念原文"
-                        + "翻译失败时仍用原文 +「合成语种」，故中文场景建议合成语种保持中文"
-                      }
+                      description="翻译成功后自动使用日语合成"
                       checked={ttsTranslateEnable}
                       onCheckedChange={setTtsTranslateEnable}
                     />
@@ -2029,7 +1940,7 @@ export default function AiConfigMediaSection() {
                         <AiConfigField
                           label="有道密钥"
                           description={ttsYoudaoSecretConfigured ? "已配置，留空不改" : "有道应用密钥"}
-                          className="md:col-span-2"
+                          className="col-span-full"
                         >
                           <Input
                             type="password"
@@ -2049,7 +1960,7 @@ export default function AiConfigMediaSection() {
                         <AiConfigField
                           label="百度密钥"
                           description={ttsBaiduSecretConfigured ? "已配置，留空不改" : "百度翻译密钥"}
-                          className="md:col-span-2"
+                          className="col-span-full"
                         >
                           <Input
                             type="password"
@@ -2077,24 +1988,13 @@ export default function AiConfigMediaSection() {
             </PluginConfigFormSection>
           </div>
         </StateBlock>
-        <PluginConfigFormSection
-          title="其它设置"
-          subtitle="启停、超时与字数上限等"
-          bodyClassName="!grid-cols-1 gap-3"
-          defaultOpen
-        >
-          <PluginConfigElsewhereHint
-            pluginName="tts"
-            label="牛牛说"
-            extras="启停、超时、字数上限等"
-          />
-        </PluginConfigFormSection>
+        <PluginConfigElsewhereHint pluginName="tts" label="牛牛说" extras="启停、超时、字数上限等" />
       </div>
       )
     ) : null}
 
     {panel === "draw" ? (
-      <div className="space-y-3">
+      <div className="media-draw space-y-3">
         <PluginConfigWorkspace
           ref={drawWorkspaceRef}
           pluginName="draw"
@@ -2121,42 +2021,50 @@ export default function AiConfigMediaSection() {
       ) : !runtimeReady ? (
         runtimePrompt
       ) : (
-      <div className="space-y-4">
+      <div className="media-account">
         <PluginConfigFormSection
-          title="登录状态"
-          subtitle="点歌需要已登录"
+          title="网易云账号"
+          icon={ShieldCheck}
           bodyClassName="!grid-cols-1 gap-3"
         >
           <StateBlock loading={statusQ.isLoading} error={statusQ.error}>
-            <div className="flex flex-wrap items-center gap-2">
-              {loggedIn ? <span className="text-sm font-medium">已登录</span>
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              {loggedIn ? <Badge variant="success" size="compact">已登录</Badge>
                 : payload.success === false ? <Badge variant="warn" size="compact">登录未确认</Badge>
                 : <span className="text-sm text-muted-foreground">登录状态未知</span>}
               {ncmSessionHint ? (
-                <span className="max-w-full truncate font-mono text-xs text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground [overflow-wrap:anywhere]">
                   {ncmSessionHint}
                 </span>
               ) : null}
+              <Button
+                size="sm"
+                variant="outline"
+                icon={LogOut}
+                disabled={busy || !loggedIn}
+                onClick={() => { void logoutMut.mutateAsync(); }}
+              >
+                登出
+              </Button>
             </div>
             {statusQ.data ? (
               <details className="rounded-[var(--radius-control,8px)] border bg-pallas-muted/20">
                 <summary className="cursor-pointer select-none px-3 py-2 text-xs text-muted-foreground">
                   查看原始状态
                 </summary>
-                <pre className="max-h-48 overflow-auto border-t border-t-[var(--surface-divider)] bg-pallas-muted/30 p-2 text-xs">
+                <pre className="max-h-48 max-w-full overflow-auto border-t border-t-[var(--surface-divider)] bg-pallas-muted/30 p-2 text-xs">
                   {JSON.stringify(statusQ.data, null, 2)}
                 </pre>
               </details>
             ) : null}
           </StateBlock>
         </PluginConfigFormSection>
-
         <PluginConfigFormSection
           title="短信登录"
-          subtitle="使用手机号验证码登录"
+          icon={Mail}
           bodyClassName="!grid-cols-1 gap-3"
         >
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <div className="media-account__fields">
             <AiConfigField label="手机号" description="登录手机号">
               <Input
                 value={phone}
@@ -2169,7 +2077,7 @@ export default function AiConfigMediaSection() {
             <AiConfigField label="国家码" description={`默认 ${AI_NCM_DEFAULTS.countryCode}`}>
               <Input value={ctcode} onChange={(e) => setCtcode(e.target.value)} type="number" />
             </AiConfigField>
-            <AiConfigField label="验证码" description="短信验证码" className="md:col-span-2">
+            <AiConfigField label="验证码" description="短信验证码" className="col-span-full">
               <Input
                 value={captcha}
                 onChange={(e) => setCaptcha(e.target.value)}
@@ -2182,6 +2090,7 @@ export default function AiConfigMediaSection() {
           <div className="flex flex-wrap gap-2">
             <Button
               size="sm"
+              variant="outline"
               icon={Mail}
               disabled={busy || phone.trim().length < AI_NCM_DEFAULTS.phoneMinLength}
               onClick={() => { void sendMut.mutateAsync(); }}
@@ -2190,7 +2099,6 @@ export default function AiConfigMediaSection() {
             </Button>
             <Button
               size="sm"
-              variant="outline"
               icon={ShieldCheck}
               disabled={
                 busy
@@ -2200,15 +2108,6 @@ export default function AiConfigMediaSection() {
               onClick={() => { void verifyMut.mutateAsync(); }}
             >
               验证登录
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              icon={LogOut}
-              disabled={busy || !loggedIn}
-              onClick={() => { void logoutMut.mutateAsync(); }}
-            >
-              登出
             </Button>
           </div>
         </PluginConfigFormSection>

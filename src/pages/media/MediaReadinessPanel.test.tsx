@@ -70,3 +70,49 @@ it.each(["service", "runtime", "connection", "sing"])("uses router navigation fo
   expect(screen.getByTestId("location").textContent).toContain(dest);
   expect(screen.getByTestId("location").textContent).not.toBe(first);
 });
+
+it("summarizes real ready capability ratio and attention count conservatively", () => {
+  render(<MemoryRouter><MediaReadinessPanel loading={false} onChoose={vi.fn()} data={{
+    mode: "local",
+    capabilities: [
+      { id: "sing", label: "唱歌", state: "ready", checks: [{ id: "model", label: "模型", status: "ok", reason: "已就绪", required: true }] },
+      { id: "tts", label: "牛牛说", state: "missing", checks: [{ id: "voice", label: "音色", status: "missing", reason: "缺少参考音频", required: true, action: "download_assets" }] },
+    ],
+    preflight: [
+      { id: "redis", label: "队列", status: "ok", reason: "已连接", required: true },
+    ],
+  }} /></MemoryRouter>);
+  expect(screen.getByText("已就绪 1/2")).toBeTruthy();
+  expect(screen.getByText("1 项需处理")).toBeTruthy();
+  expect(screen.getByText("唱歌").closest("summary")?.textContent).toContain("全部检查通过");
+  expect(screen.getByText("牛牛说").closest("summary")?.textContent).toContain("1 项待确认 · 音色");
+});
+
+it("does not report all checks passed when optional checks fail", () => {
+  const checks = [{ id: "optional", label: "可选模型", status: "failed" as const, reason: "模型不可用", required: false }];
+  render(<MemoryRouter><MediaReadinessPanel loading={false} onChoose={vi.fn()} data={{
+    mode: "local",
+    capabilities: [{ id: "sing", label: "唱歌", state: "ready", checks }],
+    preflight: checks,
+  }} /></MemoryRouter>);
+  expect(screen.getByText("已就绪 1/1")).toBeTruthy();
+  expect(screen.queryAllByText("全部检查通过")).toHaveLength(0);
+  expect(screen.queryByText("基础预检通过")).toBeNull();
+});
+
+it("keeps a feature blocker visible before opening the diagnostic details", async () => {
+  const onRecheck = vi.fn();
+  render(<MemoryRouter><MediaReadinessPanel loading={false} onChoose={vi.fn()} onRecheck={onRecheck}
+    capabilityFilter={["tts"]} data={{ mode: "local", preflight: [], capabilities: [
+      { id: "tts", label: "牛牛说", state: "missing", checks: [
+        { id: "model", label: "音色模型", status: "missing", reason: "未下载", required: true },
+      ] },
+      { id: "sing", label: "唱歌", state: "ready", checks: [] },
+    ] }} /></MemoryRouter>);
+  const summary = screen.getByText("能力检查").closest("summary")!;
+  expect(summary.textContent).toContain("牛牛说 · 待配置 · 音色模型");
+  expect(summary.textContent).not.toContain("唱歌");
+  await userEvent.click(summary);
+  await userEvent.click(screen.getByRole("button", { name: "复检" }));
+  expect(onRecheck).toHaveBeenCalledOnce();
+});

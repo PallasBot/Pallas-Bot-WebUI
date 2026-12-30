@@ -45,4 +45,42 @@ describe("media service overview", () => {
     fireEvent.click(features.getByRole("button", { name: /点歌/ }));
     expect(onChoose.mock.calls).toEqual([["assets"], ["ncm"]]);
   });
+
+  it("shows real runtime endpoint, process count and callback alerts without leaking stale telemetry on error", () => {
+    const view = render(<MediaServiceOverview
+      {...state}
+      onChoose={vi.fn()}
+      runtime={{
+        layout: "cloned",
+        running: true,
+        health: { ok: true },
+        endpoint: { host: "127.0.0.1", port: 9099 },
+        services: { api: { running: true }, media: { running: false } },
+        callback: { aligned: false },
+      }}
+      asset={{ value: "assets", label: "媒体资产", lead: "素材", icon: HardDrive }}
+      features={[{ value: "sing", label: "唱歌", lead: "音色", icon: Music2 }]}
+    />);
+    expect(screen.getByText("127.0.0.1:9099")).toBeTruthy();
+    expect(screen.getByText("进程 1/2")).toBeTruthy();
+    expect(screen.getByText("回调地址未对齐")).toBeTruthy();
+
+    view.rerender(<MediaServiceOverview
+      {...state}
+      error
+      onChoose={vi.fn()}
+      runtime={{
+        layout: "cloned",
+        running: true,
+        health: { ok: true },
+        endpoint: { host: "127.0.0.1", port: 9099 },
+        services: { api: { running: true } },
+        callback: { aligned: false },
+      }}
+      asset={{ value: "assets", label: "媒体资产", lead: "素材", icon: HardDrive }}
+      features={[{ value: "sing", label: "唱歌", lead: "音色", icon: Music2 }]}
+    />);
+    expect(screen.queryByText("127.0.0.1:9099")).toBeNull();
+    expect(screen.queryByText("回调地址未对齐")).toBeNull();
+  });
 });
