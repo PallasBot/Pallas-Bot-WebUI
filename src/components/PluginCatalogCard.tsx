@@ -85,6 +85,8 @@ export default function PluginCatalogCard({
   const hasUninstall = Boolean(plugin.uninstallable && onUninstall);
   const disableProtected = Boolean(plugin.global_disable_protected);
   const uninstallLabel = plugin.uninstall_kind === "dir" || plugin.uninstall_kind === "community" ? "删除" : "卸载";
+  const hasIssue = Boolean(loadBadge || depsMissing.length > 0);
+  const hasMetadata = Boolean(hasIssue || hasUpdate);
 
   const repair = useMutation({
     mutationFn: () => repairPluginDependencies(pluginIdValue, depsMissing),
@@ -147,7 +149,17 @@ export default function PluginCatalogCard({
   }
 
   return (
-    <li data-plugin-route-name={plugin.name} className={cn("plugin-manage-row", active && "is-active", globallyDisabled && "is-disabled")} onClick={openFromRow}>
+    <li
+      data-plugin-route-name={plugin.name}
+      className={cn(
+        "plugin-manage-row",
+        active && "is-active",
+        globallyDisabled && "is-disabled",
+        hasIssue && "has-issue",
+        hasMetadata && "has-meta",
+      )}
+      onClick={openFromRow}
+    >
       <div className="plugin-manage-row__icon" title={pluginSourceDir(plugin) || sourceLabel}>
         <PluginIcon pluginId={pluginIdValue} iconUrl={iconUrl} size="lg" loading={iconLoading} verifyLocalPng />
       </div>
@@ -157,22 +169,29 @@ export default function PluginCatalogCard({
           <h4 id={titleId} title={title}>{title}</h4>
           {versionLabel ? <span className="plugin-manage-row__tag" title={versionLabel}>{versionLabel}</span> : null}
           {subtitle ? <span className="plugin-manage-row__module" title={subtitle}>{subtitle}</span> : null}
-          {isFavorite ? <span className="plugin-manage-row__tag">{sourceLabel}</span> : null}
+          {isFavorite ? <span className="plugin-manage-row__tag plugin-manage-row__tag--source">{sourceLabel}</span> : null}
         </div>
-        {showDescription ? <p className="muted" title={description}>{description}</p> : null}
+        {showDescription ? <p className="plugin-manage-row__desc muted" title={description}>{description}</p> : null}
       </div>
 
-      {(loadBadge || depsMissing.length > 0 || hasUpdate) && <div className="plugin-manage-row__metadata">
-        {hasUpdate ? <Badge variant="info" size="compact">可更新</Badge> : null}
-        {loadBadge ? <Badge variant="warn" size="compact" title={loadWhere}>{loadBadge}</Badge> : null}
-        {depsMissing.length ? (
-          <button type="button" disabled={repair.isPending} onClick={() => void confirmRepair()}>
-            <Badge variant="warn" size="compact" title={depsMissing.join("、")}>
-              {repair.isPending ? "修复中…" : `修复依赖 (${depsMissing.length})`}
-            </Badge>
-          </button>
-        ) : null}
-      </div>}
+      {hasMetadata ? (
+        <div className="plugin-manage-row__metadata">
+          {hasUpdate ? <Badge variant="info" size="compact">可更新</Badge> : null}
+          {loadBadge ? <Badge variant="warn" size="compact" title={loadWhere}>{loadBadge}</Badge> : null}
+          {depsMissing.length ? (
+            <button
+              type="button"
+              className="plugin-manage-row__repair-btn"
+              disabled={repair.isPending}
+              onClick={() => void confirmRepair()}
+            >
+              <Badge variant="warn" size="compact" title={depsMissing.join("、")}>
+                {repair.isPending ? "修复中…" : `修复依赖 (${depsMissing.length})`}
+              </Badge>
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       <div className="plugin-manage-row__actions">
         <Button
@@ -188,10 +207,16 @@ export default function PluginCatalogCard({
           <Star aria-hidden="true" fill={isFavorite ? "currentColor" : "none"} />
         </Button>
         <div
-          className="plugin-manage-row__toggle"
+          className={cn("plugin-manage-row__toggle", disableProtected && "is-protected")}
           title={disableProtected ? "此插件不可禁用" : toggleDisable.isPending ? "正在更新插件状态" : "全局启用"}
           aria-busy={toggleDisable.isPending || undefined}
         >
+          {disableProtected ? (
+            <>
+              <LockKeyhole className="plugin-manage-row__toggle-lock" aria-hidden="true" />
+              <span id={switchNoteId} className="sr-only">此插件不可禁用</span>
+            </>
+          ) : null}
           <Switch
             checked={!globallyDisabled}
             disabled={disableProtected || toggleDisable.isPending}
@@ -199,12 +224,6 @@ export default function PluginCatalogCard({
             aria-describedby={disableProtected ? switchNoteId : undefined}
             onCheckedChange={(enabled) => void setPluginEnabled(enabled)}
           />
-          {disableProtected ? (
-            <>
-              <LockKeyhole className="plugin-manage-row__toggle-lock" aria-hidden="true" />
-              <span id={switchNoteId} className="sr-only">此插件不可禁用</span>
-            </>
-          ) : null}
         </div>
         <Button type="button" size="sm" variant="outline" className="plugin-manage-row__edit" icon={Settings2} onClick={onSelect} aria-describedby={titleId}>
           配置

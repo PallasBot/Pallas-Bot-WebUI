@@ -1848,7 +1848,16 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(origin + "/pallas/plugins", { waitUntil: "domcontentloaded" });
       const pluginCard = page.locator(".plugin-manage-row").filter({ hasText: "模拟插件配置" });
-      await pluginCard.getByRole("heading", { name: "模拟插件配置" }).waitFor();
+      const pluginHeading = pluginCard.getByRole("heading", { name: "模拟插件配置" });
+      await pluginHeading.waitFor();
+      for (const width of [1280, 320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => document.fonts.ready);
+        assert.ok(await pluginHeading.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+          theme + " " + width + ": plugin name clipped by actions or metadata");
+        assert.ok(await pluginCard.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+          theme + " " + width + ": plugin actions overflow");
+      }
       // Drive Chromium's native composition sequence, not repeated ordinary key presses.
       const pluginSearch = page.getByRole("searchbox", { name: "搜索插件" });
       await pluginSearch.focus();

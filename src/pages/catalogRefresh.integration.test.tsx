@@ -224,6 +224,20 @@ it("PluginsPage refresh bypasses the module snapshot and renders the new directo
   expect(network.openapiGet.mock.calls.filter(([url]) => url === "/plugins")).toHaveLength(2);
 });
 
+it("counts only matching plugin issues and restores totals when filters clear", async () => {
+  const user = userEvent.setup();
+  pluginRows = [
+    { ...catalogRow("alpha"), deps_missing: ["a", "b"] },
+    { ...catalogRow("beta"), loaded_in_process: false },
+  ];
+  renderPage("/plugins", <PluginsPage />);
+  await screen.findByText("待处理 2");
+  await user.type(screen.getByRole("searchbox", { name: "搜索插件" }), "alpha");
+  await screen.findByText("待处理 1");
+  await user.click(screen.getByRole("button", { name: "清除筛选" }));
+  await screen.findByText("待处理 2");
+});
+
 it("restores plugin filters from the URL and leaves a dirty editor alone on same-path filter changes", async () => {
   const user = userEvent.setup();
   pluginRows = [catalogRow("demo", { name: "Demo" })];
