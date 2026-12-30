@@ -21,6 +21,8 @@ import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import PanelTitleIcon from "@/components/PanelTitleIcon";
+import BtnIco from "@/components/BtnIco";
+import TaskProgressTrack from "@/components/TaskProgressTrack";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
@@ -61,7 +63,7 @@ const ACTIONS: Record<string, { label: string; panel?: MediaPanelId; anchor?: st
   login_ncm: { label: "点歌设置", panel: "ncm" },
 };
 
-function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; onChoose: (panel: MediaPanelId) => void; onRecheck?: () => void }) {
+function CheckRows({ checks, onChoose, onRecheck, checking = false }: { checks: ReadinessCheck[]; onChoose: (panel: MediaPanelId) => void; onRecheck?: () => void; checking?: boolean }) {
   const [params] = useSearchParams();
   const location = useLocation();
   const servicePanel = !params.get("panel") || ["service", "runtime", "connection"].includes(params.get("panel") || "");
@@ -104,7 +106,7 @@ function CheckRows({ checks, onChoose, onRecheck }: { checks: ReadinessCheck[]; 
             ) : null}
             {!redis && !action && check.status !== "ok" && ["recheck", "probe"].includes(check.action || "") && onRecheck ? (
               <div className="media-readiness__check-action">
-                <Button size="sm" variant={actionVariant} onClick={onRecheck}>复检</Button>
+                <Button size="sm" variant={actionVariant} disabled={checking} onClick={onRecheck}>复检</Button>
               </div>
             ) : null}
             {action && check.status !== "ok" ? (
@@ -137,6 +139,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
   onRecheck?: () => void;
   capabilityFilter?: string[];
 }) {
+  const checking = loading || Boolean(refreshing);
   const now = Date.now();
   const visibleCapabilities = (data?.capabilities ?? [])
     .filter((cap) => !capabilityFilter || capabilityFilter.includes(cap.id))
@@ -169,7 +172,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
   const hasErrorState = visibleCapabilities.some((item) => item.stateKey === "error")
     || (data?.preflight.some((check) => check.required && check.status === "failed") ?? false);
 
-  const panelTone: "success" | "warn" | "danger" | "secondary" = !data
+  const panelTone: "success" | "warn" | "danger" | "secondary" = checking ? "secondary" : !data
     ? (error ? "warn" : "secondary")
     : hasErrorState
       ? "danger"
@@ -180,7 +183,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
           : "secondary";
 
   const diagnostics = (
-    <Card aria-label="能力就绪" className="media-workbench-card media-readiness" data-tone={panelTone}>
+    <Card aria-label="能力就绪" aria-busy={checking} className="media-workbench-card media-readiness" data-tone={panelTone}>
       <CardContent className="media-readiness__body">
         <div className="media-readiness__head">
           <CardTitle withIcon><PanelTitleIcon icon={ShieldCheck} />能力就绪</CardTitle>
@@ -188,19 +191,24 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
             {data ? (
               <span className="media-readiness__mode">
                 <Server className="size-3.5 shrink-0" aria-hidden="true" />
-                {refreshing ? "检查中…" : data.mode === "connect" ? "连接已有服务" : "本机托管"}
+                {data.mode === "connect" ? "连接已有服务" : "本机托管"}
               </span>
             ) : null}
             {onRecheck ? (
-              <Button size="sm" variant="outline" icon={RotateCw} iconMotion="spin" disabled={refreshing} onClick={onRecheck}>
-                复检
+              <Button size="sm" variant="outline" icon={RotateCw} iconMotion="spin" iconBusy={checking} disabled={checking} aria-busy={checking} onClick={onRecheck}>
+                {checking ? "检查中" : "复检"}
               </Button>
             ) : null}
           </div>
         </div>
 
-        {error ? <p className="media-readiness__error" role="status">{error}</p> : null}
-        {loading && !data ? <ConsoleBlockSkeleton lines={3} label="检查能力中" /> : null}
+        {checking ? (
+          <div className="media-readiness__checking" role="status">
+            <span><BtnIco icon={RotateCw} motion="spin" busy />正在检查{data ? " · 下方为上次结果" : ""}</span>
+            <TaskProgressTrack label="能力检查中" />
+          </div>
+        ) : error ? <p className="media-readiness__error" role="status">{error}</p> : null}
+        {checking && !data ? <ConsoleBlockSkeleton lines={3} label="检查能力中" /> : null}
 
         {data ? (
           <>
@@ -208,7 +216,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
               <div className="media-readiness__summary">
                 <div className="media-readiness__summary-top">
                   <span className={`media-readiness__stat ${readyCount === totalCapabilities && !error && pendingChecks === 0 ? "media-readiness__stat--ok" : ""}`}>
-                    已就绪 {readyCount}/{totalCapabilities}
+                    {checking ? "上次就绪" : "已就绪"} {readyCount}/{totalCapabilities}
                   </span>
                   {totalAttention > 0 ? (
                     <span className={`media-readiness__stat ${hasErrorState ? "media-readiness__stat--danger" : "media-readiness__stat--warn"}`}>
@@ -263,6 +271,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
                         checks={[...cap.checks].sort((a, b) => Number(a.status === "ok") - Number(b.status === "ok"))}
                         onChoose={onChoose}
                         onRecheck={onRecheck}
+                        checking={checking}
                       />
                       <div className="media-readiness__drawer-foot">
                         {cap.probe_checked_at != null ? (
@@ -305,7 +314,7 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
                     </span>
                   </summary>
                   <div className="media-readiness__drawer">
-                    <CheckRows checks={data.preflight} onChoose={onChoose} onRecheck={onRecheck} />
+                    <CheckRows checks={data.preflight} onChoose={onChoose} onRecheck={onRecheck} checking={checking} />
                   </div>
                 </details>
               ) : null}
@@ -343,20 +352,21 @@ export default function MediaReadinessPanel({ data, loading, error, refreshing, 
     </Card>
   );
 
-  if (!capabilityFilter || !data || error || !totalCapabilities) return diagnostics;
+  if (!capabilityFilter || (!checking && (!data || error || !totalCapabilities))) return diagnostics;
   return (
     <details className="media-diagnostics" key={capabilityFilter.join(",")}>
       <summary>
         <ChevronRight className="size-4" aria-hidden />
         <span>能力检查</span>
-        {visibleCapabilities.map(({ cap, state, requiredPending, probeExpired }) => (
+        {checking ? (
+          <Badge variant="secondary" size="compact" className="gap-1" role="status"><BtnIco icon={RotateCw} motion="spin" busy />检查中</Badge>
+        ) : visibleCapabilities.map(({ cap, state, requiredPending, probeExpired }) => (
           <Badge key={cap.id} variant={state.variant} size="compact">
             {cap.label} · {probeExpired ? "探测已过期" : state.label}
             {requiredPending.length > 0 && ` · ${requiredPending[0].label}`}
           </Badge>
         ))}
-        {preflightIssues > 0 && <Badge variant="warn" size="compact">预检 · {preflightHint}</Badge>}
-        {refreshing && <span>检查中…</span>}
+        {!checking && preflightIssues > 0 && <Badge variant="warn" size="compact">预检 · {preflightHint}</Badge>}
       </summary>
       {diagnostics}
     </details>

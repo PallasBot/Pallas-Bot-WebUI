@@ -1,7 +1,7 @@
 import { queryKeys } from "@/api/queryKeys";
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import { useCallback, useEffect, useMemo, useRef, useState, useId, type ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import "@/styles/console/ai-hub.css";
 import {
@@ -300,12 +300,15 @@ export default function AiConfigMediaSection() {
     },
   });
   const installQ = useQuery({ queryKey: queryKeys.aiInstall, queryFn: fetchAiInstallStatus });
+  const probingReadiness = useIsMutating({ mutationKey: ["media-readiness-probe"] }) > 0;
   const readinessQ = useQuery({
     queryKey: ["media-readiness"],
     queryFn: fetchMediaReadiness,
     enabled: ["service", "sing", "tts", "ncm"].includes(panel),
     retry: false,
-    refetchInterval: query => query.state.error ? 30_000 : 60_000,
+    refetchInterval: query => probingReadiness ? false : query.state.error ? 30_000 : 60_000,
+    refetchOnWindowFocus: !probingReadiness,
+    refetchOnReconnect: !probingReadiness,
   });
 
   useEffect(() => {
@@ -616,16 +619,26 @@ export default function AiConfigMediaSection() {
   });
   const [probeUnsupported, setProbeUnsupported] = useState(false);
   const readinessProbeMut = useMutation({
+    mutationKey: ["media-readiness-probe"],
+    onMutate: () => qc.cancelQueries({ queryKey: ["media-readiness"], exact: true }),
     mutationFn: () => probeMediaReadiness(panel === "sing" ? ["sing"] : panel === "tts" ? ["tts"] : panel === "ncm" ? ["request", "play"] : ["sing", "tts", "request", "play"]),
-    onSuccess: (data) => { qc.setQueryData(["media-readiness"], data); void readinessQ.refetch(); },
-    onError: (error) => {
+    onSuccess: async (data) => {
+      await qc.cancelQueries({ queryKey: ["media-readiness"], exact: true });
+      // The explicit probe already returns the complete authoritative snapshot.
+      // Do not replace it immediately with another passive read.
+      qc.setQueryData(["media-readiness"], data);
+    },
+    onError: async (error) => {
       const unsupported = isAxiosError(error) && error.response?.status === 404;
       if (unsupported) setProbeUnsupported(true);
       notifyErr(unsupported ? "旧版 Bot 不支持主动能力探测；仅重新读取已有状态" : "能力探测未完成；请检查连接后重试");
-      void readinessQ.refetch();
+      await readinessQ.refetch();
     },
   });
-  const recheckReadiness = () => { if (probeUnsupported) void readinessQ.refetch(); else readinessProbeMut.mutate(); };
+  const recheckReadiness = () => {
+    if (readinessProbeMut.isPending || readinessQ.isFetching) return;
+    if (probeUnsupported) void readinessQ.refetch(); else readinessProbeMut.mutate();
+  };
   const jobRecheckMut = useMutation({
     mutationFn: (id: string) => recheckAiInstallJob(id),
     onSuccess: () => { installJob.refresh(); void invalidate(); },

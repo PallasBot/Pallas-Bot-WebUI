@@ -116,3 +116,30 @@ it("keeps a feature blocker visible before opening the diagnostic details", asyn
   await userEvent.click(screen.getByRole("button", { name: "复检" }));
   expect(onRecheck).toHaveBeenCalledOnce();
 });
+
+it("has an actual checking state before initial data and preserves expanded details during a recheck", async () => {
+  const onChoose = vi.fn();
+  const onRecheck = vi.fn();
+  const data = { mode: "local" as const, preflight: [], capabilities: [{ id: "request" as const, label: "点歌", state: "unknown" as const, checks: [{ id: "source", label: "媒体来源", status: "unknown" as const, required: true, reason: "待复检", action: "recheck" }] }] };
+  const wrap = (loading: boolean, refreshing: boolean, snapshot?: typeof data) => <MemoryRouter><MediaReadinessPanel loading={loading} refreshing={refreshing} onChoose={onChoose} onRecheck={onRecheck} capabilityFilter={["request"]} data={snapshot} /></MemoryRouter>;
+  const view = render(wrap(true, true));
+  const summary = screen.getByText("能力检查").closest("summary")!;
+  expect(summary.textContent).toContain("检查中");
+  expect(summary.textContent).not.toContain("待确认");
+  await userEvent.click(summary);
+  expect(screen.getByRole("progressbar", { name: "能力检查中" }).hasAttribute("aria-valuenow")).toBe(false);
+  view.rerender(wrap(false, false, data));
+  expect(summary.closest("details")?.open).toBe(true);
+  expect(summary.textContent).toContain("点歌 · 待确认");
+  await userEvent.click(screen.getByText("点歌", { exact: true }));
+  view.rerender(wrap(false, true, data));
+  expect(summary.textContent).toContain("检查中");
+  expect(summary.textContent).not.toContain("待确认");
+  expect(screen.getByText(/下方为上次结果/)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "检查中" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("button", { name: "复检" }).hasAttribute("disabled")).toBe(true);
+  expect(screen.getByRole("progressbar", { name: "能力检查中" })).toBeTruthy();
+  view.rerender(wrap(false, false, data));
+  expect(summary.textContent).toContain("待确认");
+  expect(screen.queryByRole("progressbar", { name: "能力检查中" })).toBeNull();
+});

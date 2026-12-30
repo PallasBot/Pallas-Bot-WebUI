@@ -272,6 +272,14 @@
   white-space: nowrap;
 }
 
+.media-readiness__checking {
+  display: grid;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: .75rem;
+}
+.media-readiness__checking > span { display: inline-flex; align-items: center; gap: 6px; }
+
 .media-readiness__summary {
   display: flex;
   flex-direction: column;
