@@ -20,6 +20,7 @@ import { axiosErrorDetail } from "@/api/http";
 import type { PluginVersionEntry } from "@/api/pallasTypes";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import VersionDialogFooter from "@/components/VersionDialogFooter";
+import VersionDialogFeedback from "@/components/VersionDialogFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -79,7 +80,7 @@ export default function PluginVersionDialog({
   const [restart, setRestart] = useState(false);
   const [lockBusy, setLockBusy] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [percent, setPercent] = useState(0);
+  const [percent, setPercent] = useState<number | null>(null);
   const [hint, setHint] = useState("");
   const [error, setError] = useState("");
   const [changelog, setChangelog] = useState("");
@@ -122,7 +123,7 @@ export default function PluginVersionDialog({
       setRestart(false);
       setError("");
       setHint("");
-      setPercent(0);
+      setPercent(null);
       setChangelog("");
       setChangelogError("");
     }
@@ -165,10 +166,10 @@ export default function PluginVersionDialog({
   }
 
   async function runAction() {
-    if (!selectedEntry || busy || !catalog) return;
+    if (!selectedEntry || busy || lockBusy || !catalog) return;
     if (selectedEntry.compatibility === "incompatible" && !allowIncompatible) return;
     setBusy(true);
-    setPercent(1);
+    setPercent(null);
     setHint("排队中…");
     setError("");
     try {
@@ -198,7 +199,7 @@ export default function PluginVersionDialog({
         job.job_id,
         openPluginInstallJobEventSource,
         (progress) => {
-          setPercent(progress.percent);
+          setPercent(progress.percent > 0 ? progress.percent : null);
           setHint(progress.message || "正在处理…");
         },
         { kind, target: id, action: installed ? "update" : "install" },
@@ -211,16 +212,15 @@ export default function PluginVersionDialog({
     } catch (err) {
       const detail = axiosErrorDetail(err) || (err instanceof Error ? err.message : "操作失败");
       setError(detail);
-      pushConsoleToast(detail, "err");
     } finally {
       setBusy(false);
-      setPercent(0);
+      setPercent(null);
       setHint("");
     }
   }
 
   async function toggleCurrentLock() {
-    if (!currentVersion || lockBusy) return;
+    if (!currentVersion || lockBusy || busy) return;
     setLockBusy(true);
     try {
       await postPluginVersionLock({
@@ -241,8 +241,9 @@ export default function PluginVersionDialog({
   }
 
   async function restoreBackup(backupId: string) {
-    if (busy) return;
+    if (busy || lockBusy) return;
     setBusy(true);
+    setPercent(null);
     setHint("正在恢复备份…");
     setError("");
     try {
@@ -254,7 +255,6 @@ export default function PluginVersionDialog({
     } catch (err) {
       const detail = axiosErrorDetail(err) || "恢复备份失败";
       setError(detail);
-      pushConsoleToast(detail, "err");
     } finally {
       setBusy(false);
       setHint("");
@@ -263,7 +263,7 @@ export default function PluginVersionDialog({
 
   const canSubmit =
     Boolean(selectedEntry) &&
-    !busy &&
+    !busy && !lockBusy &&
     (selectedEntry?.compatibility !== "incompatible" || allowIncompatible);
   const changelogHtml = changelog ? readmeMarkdownToSafeHtml(changelog, repositoryUrl || undefined) : "";
 
@@ -279,6 +279,7 @@ export default function PluginVersionDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <VersionDialogFeedback busy={busy} hint={hint} percent={percent} error={error} />
         <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
           {catalogQ.isLoading ? <ConsoleBlockSkeleton lines={4} label="读取插件版本列表" /> : null}
           {catalogQ.isError ? (
@@ -291,6 +292,7 @@ export default function PluginVersionDialog({
                 <label className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={compatibleOnly}
+                    disabled={busy}
                     onCheckedChange={(value) => setCompatibleOnly(value === true)}
                   />
                   仅显示兼容版本
@@ -301,7 +303,7 @@ export default function PluginVersionDialog({
                     variant="outline"
                     size="sm"
                     icon={RefreshCw}
-                    disabled={catalogQ.isFetching}
+                    disabled={busy || catalogQ.isFetching}
                     onClick={() => setRefreshNonce((value) => value + 1)}
                   >
                     刷新
@@ -312,7 +314,7 @@ export default function PluginVersionDialog({
                       variant="outline"
                       size="sm"
                       icon={locked ? Unlock : Lock}
-                      disabled={lockBusy}
+                      disabled={busy || lockBusy}
                       onClick={() => void toggleCurrentLock()}
                     >
                       {locked ? "解除锁定" : "锁定当前版本"}
@@ -330,6 +332,7 @@ export default function PluginVersionDialog({
                       type="button"
                       role="radio"
                       aria-checked={selected}
+                      disabled={busy}
                       className={`flex w-full flex-col gap-1 rounded-md border px-3 py-2 text-left transition-colors ${
                         selected
                           ? "border-primary bg-primary/5"
@@ -386,6 +389,7 @@ export default function PluginVersionDialog({
                     <label className="mt-3 flex items-center gap-2 text-sm">
                       <Checkbox
                         checked={allowIncompatible}
+                        disabled={busy}
                         onCheckedChange={(value) => setAllowIncompatible(value === true)}
                       />
                       我确认兼容风险，仍要选择此版本
@@ -407,7 +411,7 @@ export default function PluginVersionDialog({
                           type="button"
                           size="sm"
                           variant="outline"
-                          disabled={busy}
+                          disabled={busy || lockBusy}
                           onClick={() => void restoreBackup(backup.backup_id)}
                         >
                           恢复
@@ -419,18 +423,6 @@ export default function PluginVersionDialog({
               ) : null}
             </>
           ) : null}
-          {error ? <p className="alert alert--err">{error}</p> : null}
-          {busy ? (
-            <div className="text-sm" role="status">
-              <div className="mb-1 flex justify-between">
-                <span>{hint || "处理中…"}</span>
-                <span>{percent}%</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded bg-muted">
-                <div className="h-full bg-primary transition-[width] duration-200 ease-out" style={{ width: `${percent}%` }} />
-              </div>
-            </div>
-          ) : null}
         </div>
 
         <VersionDialogFooter details={
@@ -438,7 +430,7 @@ export default function PluginVersionDialog({
             <label className="flex items-center gap-2">
               <Checkbox
                 checked={lockVersion}
-                disabled={!selectedEntry}
+                disabled={busy || !selectedEntry}
                 onCheckedChange={(value) => setLockVersion(value === true)}
               />
               {selectedEntry?.downgrade ? "安装后锁定此版本" : "锁定此版本"}

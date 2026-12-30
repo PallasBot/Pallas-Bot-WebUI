@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -13,11 +13,22 @@ const api = vi.hoisted(() => ({
   fetchPluginVersionChangelog: vi.fn(),
   postUpdateApply: vi.fn(),
   updateOfficialExtensionAsync: vi.fn(),
+  fetchPluginVersionBackups: vi.fn(),
+  restoreCommunityPluginBackup: vi.fn(),
 }));
 vi.mock("@/api/consoleApi", async (original) => ({
   ...(await original<typeof import("@/api/consoleApi")>()),
   ...api,
 }));
+
+const jobs = vi.hoisted(() => ({
+  web: vi.fn(),
+  plugin: vi.fn(),
+  toast: vi.fn(),
+}));
+vi.mock("@/utils/updateApplyJobStream", () => ({ waitForUpdateApplyJob: jobs.web }));
+vi.mock("@/utils/pluginStoreJobStream", () => ({ waitForPluginStoreJob: jobs.plugin }));
+vi.mock("@/utils/consoleToast", () => ({ pushConsoleToast: jobs.toast }));
 
 function mount(node: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -242,4 +253,81 @@ it("shows the correct development release notes and closes them when switching c
   await user.click(screen.getByRole("tab", { name: "开发版" }));
   expect((await screen.findByRole("button", { name: "开发版 01234567 更新内容" })).getAttribute("aria-expanded")).toBe("false");
   expect(api.postUpdateApply).not.toHaveBeenCalled();
+});
+
+function checkPinnedFeedback(dialog: HTMLElement, item: HTMLElement) {
+  const body = dialog.querySelector(".version-select-dialog__body");
+  const feedback = dialog.querySelector(".version-select-dialog__feedback");
+  expect(feedback?.nextElementSibling).toBe(body);
+  expect(feedback?.contains(item)).toBe(true);
+  expect(body?.contains(item)).toBe(false);
+  expect(jobs.toast).not.toHaveBeenCalled();
+}
+
+it("pins WebUI progress above a long catalog and only renders one persistent error on failure", async () => {
+  api.fetchWebuiVersions.mockResolvedValue({
+    ...stableCatalog,
+    versions: Array.from({ length: 20 }, (_, i) => ({ tag: `v1.0.${20 - i}`, compatible: true })),
+  });
+  api.postUpdateApply.mockResolvedValue({ job_id: "fixture-web" });
+  let report!: (progress: { percent: number; message: string; phase: string }) => void;
+  let fail!: (error: Error) => void;
+  jobs.web.mockImplementation((_id, _stream, progress) => new Promise((_resolve, reject) => {
+    report = progress;
+    fail = reject;
+  }));
+  const user = userEvent.setup();
+  mount(<WebuiVersionDialog open onOpenChange={vi.fn()} />);
+  await user.click(await screen.findByRole("button", { name: "切换至 v1.0.20" }));
+  const dialog = screen.getByRole("dialog");
+  const pending = await screen.findByRole("progressbar");
+  checkPinnedFeedback(dialog, pending);
+  expect(pending.hasAttribute("aria-valuenow")).toBe(false);
+  await waitFor(() => expect(jobs.web).toHaveBeenCalledOnce());
+  act(() => report({ percent: 42, message: "正在下载", phase: "running" }));
+  expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("42");
+  expect(screen.getByText("42%")).toBeTruthy();
+  await act(async () => fail(new Error("测试下载失败")));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("测试下载失败");
+  checkPinnedFeedback(dialog, alert);
+  expect(screen.getAllByText("测试下载失败")).toHaveLength(1);
+  expect(screen.queryByRole("progressbar")).toBeNull();
+  expect((screen.getByRole("button", { name: "切换至 v1.0.20" }) as HTMLButtonElement).disabled).toBe(false);
+  await user.click(screen.getByRole("radio", { name: /v1\.0\.19/ }));
+  expect(screen.queryByText("测试下载失败")).toBeNull();
+});
+
+it("keeps plugin operation failures in the same pinned feedback, without a duplicate toast", async () => {
+  api.fetchPluginVersions.mockResolvedValue({
+    installed: true, current_version: "4.0.30", bot_version: "4.6.0",
+    versions: [{ version: "4.0.30", installed: true, compatibility: "compatible" }],
+  });
+  api.fetchPluginVersionChangelog.mockResolvedValue({ markdown: "" });
+  api.updateOfficialExtensionAsync.mockResolvedValue({ job_id: "fixture-plugin" });
+  jobs.plugin.mockRejectedValue(new Error("测试插件更新失败"));
+  const user = userEvent.setup();
+  mount(<PluginVersionDialog open onOpenChange={vi.fn()} kind="official" id="test" title="测试插件" />);
+  await user.click(await screen.findByRole("button", { name: "重新安装 4.0.30" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("测试插件更新失败");
+  checkPinnedFeedback(screen.getByRole("dialog"), alert);
+  expect(screen.getAllByText("测试插件更新失败")).toHaveLength(1);
+});
+
+it("pins backup restoration failures instead of also announcing a toast", async () => {
+  api.fetchPluginVersions.mockResolvedValue({
+    installed: true, current_version: "4.0.30", bot_version: "4.6.0",
+    versions: [{ version: "4.0.30", installed: true, compatibility: "compatible" }],
+  });
+  api.fetchPluginVersionChangelog.mockResolvedValue({ markdown: "" });
+  api.fetchPluginVersionBackups.mockResolvedValue({ backups: [{ backup_id: "fixture", version: "4.0.29", created_at: 1 }] });
+  api.restoreCommunityPluginBackup.mockRejectedValue(new Error("测试恢复失败"));
+  const user = userEvent.setup();
+  mount(<PluginVersionDialog open onOpenChange={vi.fn()} kind="community" id="test" title="测试插件" />);
+  await user.click(await screen.findByText("本地备份（1）"));
+  await user.click(screen.getByRole("button", { name: "恢复" }));
+  const alert = await screen.findByRole("alert");
+  expect(alert.textContent).toBe("测试恢复失败");
+  checkPinnedFeedback(screen.getByRole("dialog"), alert);
 });

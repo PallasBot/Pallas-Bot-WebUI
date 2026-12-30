@@ -1,0 +1,17 @@
+/* Keep update feedback next to the version dialog title, not below long lists. */
+.version-select-dialog__feedback {
+  flex: none;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.625rem 1rem;
+  border-bottom: 1px solid var(--surface-divider);
+}
+
+.version-select-dialog__feedback > :is(.alert, [role="status"]) {
+  box-sizing: border-box;
+  max-height: min(8rem, 22dvh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  scrollbar-width: thin;
+}

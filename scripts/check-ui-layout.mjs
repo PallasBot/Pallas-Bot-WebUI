@@ -301,6 +301,88 @@ async function assertPinnedDetailHeader(page, detail) {
 
 // Verify the liquid material on the real application, including the Safari-like
 // narrow viewport, dock-only search, short landscape fallback and an actual drag.
+async function checkVersionFeedback(page, theme) {
+  const catalogRoute = url => url.origin === origin && url.pathname === "/pallas/api/update/webui/versions";
+  const applyRoute = url => url.origin === origin && url.pathname === "/pallas/api/update/apply";
+  let applyCount = 0;
+  const failure = "模拟下载失败：镜像网络异常；请检查更新网络与镜像设置 · " + "fixture-long-diagnostic-".repeat(6);
+  await page.route(catalogRoute, route => {
+    const channel = new URL(route.request().url()).searchParams.get("channel") || "stable";
+    const versions = Array.from({ length: 20 }, (_, i) => ({
+      tag: channel === "dev" ? "dev-" + (20 - i).toString(16).padStart(8, "0") + "0".repeat(32) : `v1.0.${20 - i}`,
+      compatible: true, published_at: "2026-12-28T00:00:00Z", notes: "# 测试更新说明",
+    }));
+    return route.fulfill({ json: { ok: true, data: { repo: "test/webui", current_tag: "v1.0.0", channel, versions, next_batch: null } } });
+  });
+  await page.route(applyRoute, route => {
+    applyCount++;
+    return route.fulfill({ json: { ok: true, data: { job_id: "fixture-version-update" } } });
+  });
+  try {
+    for (const [width, height] of [[320, 700], [390, 844], [844, 390], [1440, 900]]) {
+      await page.setViewportSize({ width, height });
+      await page.goto(origin + "/pallas/update", { waitUntil: "domcontentloaded" });
+      await page.evaluate(() => {
+        const Original = window.EventSource;
+        window.EventSource = class {
+          constructor(url, options) {
+            if (!String(url).includes("/update/jobs/fixture-version-update/stream")) return new Original(url, options);
+            window.__versionFeedbackStream = this;
+          }
+          close() {}
+        };
+      });
+      await page.getByRole("button", { name: "选择版本", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "WebUI · 版本选择" });
+      await dialog.getByRole("tab", { name: "开发版" }).click();
+      await dialog.getByRole("radio").first().waitFor();
+      await dialog.getByRole("button", { name: /切换至 开发版/ }).click();
+      const feedback = dialog.locator(".version-select-dialog__feedback");
+      await feedback.getByRole("progressbar").waitFor();
+      assert.equal(await feedback.getByRole("progressbar").getAttribute("aria-valuenow"), null, "queued operation has no invented percent");
+      await page.waitForFunction(() => typeof window.__versionFeedbackStream?.onmessage === "function");
+      const send = (payload) => page.evaluate(data => window.__versionFeedbackStream.onmessage({ data: JSON.stringify(data) }), payload);
+      await send({ type: "progress", phase: "running", message: "正在下载 WebUI", progress_percent: 42 });
+      await page.waitForFunction(() => document.querySelector(".version-select-dialog__feedback [role=progressbar]")?.getAttribute("aria-valuenow") === "42");
+      const body = dialog.locator(".version-select-dialog__body");
+      await body.evaluate(el => { el.scrollTop = el.scrollHeight; });
+      const pinned = await feedback.evaluate(el => {
+        const dialog = el.closest(".version-select-dialog");
+        const body = dialog.querySelector(".version-select-dialog__body");
+        const footer = dialog.querySelector(".version-select-dialog__footer");
+        const f = el.getBoundingClientRect(), d = dialog.getBoundingClientRect(), b = body.getBoundingClientRect(), foot = footer.getBoundingClientRect();
+        return { visible: f.top >= d.top && f.bottom <= b.top + 1 && foot.bottom <= d.bottom + 1,
+          scrollTop: body.scrollTop, listHeight: b.height, overflow: dialog.scrollWidth - dialog.clientWidth };
+      });
+      assert.ok(pinned.visible && pinned.scrollTop > 0 && pinned.listHeight > 0 && pinned.overflow <= 1,
+        "progress must remain visible above scrolled long list " + JSON.stringify(pinned));
+      await send({ type: "complete", phase: "failed", error: failure });
+      await feedback.getByRole("alert").waitFor();
+      assert.equal(await page.getByText(failure, { exact: true }).count(), 1, "same failure should only be shown once");
+      assert.equal(await page.locator(".console-toast").filter({ hasText: failure }).count(), 0, "no duplicate toast");
+      assert.equal(await feedback.getByRole("progressbar").count(), 0);
+      const errorBounds = await feedback.evaluate(el => {
+        const d = el.closest(".version-select-dialog").getBoundingClientRect();
+        const f = el.getBoundingClientRect();
+        const b = el.nextElementSibling.getBoundingClientRect();
+        return f.top >= d.top && f.bottom <= b.top + 1 && el.scrollWidth <= el.clientWidth + 1;
+      });
+      assert.ok(errorBounds, "error stays pinned above list without horizontal clipping");
+      if (process.env.UI_TEST_VERSION_SCREENSHOT_DIR && width === 390) {
+        await page.screenshot({ path: path.join(process.env.UI_TEST_VERSION_SCREENSHOT_DIR, `version-feedback-${theme}.png`) });
+      }
+      await dialog.getByRole("button", { name: "取消" }).click();
+      await dialog.waitFor({ state: "hidden" });
+      console.log(`version feedback ${theme} ${width}×${height}: pinned progress/error, one message, safe retry and cancel`);
+    }
+    assert.equal(applyCount, 4);
+  } finally {
+    await page.unroute(catalogRoute);
+    await page.unroute(applyRoute);
+    await page.setViewportSize({ width: 1440, height: 900 });
+  }
+}
+
 async function checkLiquidSurface(page, theme) {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
@@ -785,11 +867,17 @@ try {
         assert.deepEqual(errors, []);
         continue;
       }
+      if (process.env.UI_TEST_VERSION_FEEDBACK_ONLY) {
+        await checkVersionFeedback(page, theme);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {
         assert.deepEqual(errors, []);
         continue;
       }
+      await checkVersionFeedback(page, theme);
       // Restart uses the real app route and lifecycle with deterministic, local API fixtures.
       // Keep all requests in this test context; do not contact a Bot.
       let restartHealth = { ...health, boot_id: "fixture-before" };

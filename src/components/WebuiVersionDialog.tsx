@@ -12,6 +12,7 @@ import { axiosErrorDetail } from "@/api/http";
 import ReadmeMarkdown from "@/components/ReadmeMarkdown";
 import SegTabs from "@/components/SegTabs";
 import VersionDialogFooter from "@/components/VersionDialogFooter";
+import VersionDialogFeedback from "@/components/VersionDialogFeedback";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -51,7 +52,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   const notesId = useId();
   const [compatibleOnly, setCompatibleOnly] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [percent, setPercent] = useState(0);
+  const [percent, setPercent] = useState<number | null>(null);
   const [hint, setHint] = useState("");
   const [error, setError] = useState("");
 
@@ -95,7 +96,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
       setSelectedTag("");
       setExpandedTag("");
       setBusy(false);
-      setPercent(0);
+      setPercent(null);
       setHint("");
       setError("");
     }
@@ -135,14 +136,17 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
   }
 
   function toggleVersion(tag: string, compatible: boolean) {
-    if (compatible) setSelectedTag(tag);
+    if (compatible) {
+      if (tag !== selected?.tag) setError("");
+      setSelectedTag(tag);
+    }
     setExpandedTag((expanded) => expanded === tag ? "" : tag);
   }
 
   async function applySelected() {
     if (!selected || !canApply) return;
     setBusy(true);
-    setPercent(1);
+    setPercent(null);
     setHint("排队中…");
     setError("");
     try {
@@ -154,7 +158,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
         started.job_id,
         openUpdateApplyJobEventSource,
         (progress) => {
-          setPercent(progress.percent);
+          setPercent(progress.percent > 0 ? progress.percent : null);
           setHint(progress.message || "正在应用更新…");
         },
         { kind: "web" },
@@ -168,10 +172,9 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
     } catch (err) {
       const detail = axiosErrorDetail(err) || "WebUI 版本切换失败";
       setError(detail);
-      pushConsoleToast(detail, "err");
     } finally {
       setBusy(false);
-      setPercent(0);
+      setPercent(null);
       setHint("");
     }
   }
@@ -185,6 +188,7 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
             {catalog?.current_tag ? `当前安装 ${versionLabel(catalog.current_tag)}` : "选择兼容当前 Bot 的控制台版本"}
           </DialogDescription>
         </DialogHeader>
+        <VersionDialogFeedback busy={busy} hint={hint} percent={percent} error={error} />
         <div className="version-select-dialog__body flex min-h-0 flex-1 flex-col gap-3 overflow-auto overscroll-contain px-4 py-3">
           <SegTabs
             value={channel}
@@ -294,18 +298,6 @@ export default function WebuiVersionDialog({ open, onOpenChange, onApplied }: Pr
               </div>
             </TabsContent>
           </SegTabs>
-          {error ? <p className="alert alert--err">{error}</p> : null}
-          {busy ? (
-            <div className="text-sm" role="status">
-              <div className="mb-1 flex justify-between">
-                <span>{hint || "正在处理…"}</span>
-                <span>{percent}%</span>
-              </div>
-              <div className="h-1.5 overflow-hidden rounded bg-muted">
-                <div className="h-full bg-primary transition-[width] duration-200 ease-out" style={{ width: `${percent}%` }} />
-              </div>
-            </div>
-          ) : null}
         </div>
         <VersionDialogFooter details={<p className="muted m-0 text-xs">切换 WebUI 不会重启 Bot；不兼容的版本不会提供下载</p>}>
           <Button type="button" variant="outline" className="shrink-0" disabled={busy} onClick={() => onOpenChange(false)}>
