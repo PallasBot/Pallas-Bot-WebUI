@@ -21,7 +21,8 @@ it("centers collapsed sidebar actions in 36px square controls", () => {
   expect(rule).not.toBeNull();
 });
 
-it("uses the shared glass fill for account tiles and sidebar actions only in glass mode", () => {
+it("uses the shared glass fill for account actions and sidebar actions only in glass mode", () => {
   expect(shell).toMatch(/html\[data-surface="glass"\] :is\(\.shell__quick-nav-trigger, \.shell__sidebar-exit, \.shell__sidebar-restart\)\s*\{[^}]*background: var\(--surface-glass-fill\);/);
-  expect(home).toMatch(/html\[data-layout="hub"\]\[data-surface="glass"\] :is\(\.home-acct-tile, \.home-acct-pending-pill, \.home-acct__avatar\)\s*\{[^}]*background: var\(--surface-glass-fill\);/);
+  expect(home).not.toMatch(/\.home-acct-tile\b[^{]*\{[^}]*background: var\(--surface-glass-fill\)/);
+  expect(home).toMatch(/html\[data-layout="hub"\]\[data-surface="glass"\] :is\(\.home-acct-pending-pill, \.home-acct__avatar\)\s*\{[^}]*background: var\(--surface-glass-fill\);/);
 });

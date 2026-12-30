@@ -123,7 +123,7 @@ html[data-layout="hub"] .home-page .home-sys-card {
   border-radius: 0;
 }
 
-html[data-layout="hub"] .home-page .home-sys-grid > .home-sys-card + .home-sys-card {
+html[data-layout="hub"] .home-page .home-sys-grid > .home-sys-card:nth-child(n + 3) {
   border-top: 1px solid var(--surface-divider, color-mix(in srgb, var(--border) 55%, transparent));
 }
 

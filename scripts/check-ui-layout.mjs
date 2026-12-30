@@ -1234,7 +1234,8 @@ try {
       await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
       await page.getByText("Bot 独占", { exact: false }).waitFor();
       await page.getByText("今日 API 调用", { exact: true }).waitFor();
-      await page.getByText("今日消息收发", { exact: true }).waitFor();
+      await page.getByText("今日接收", { exact: true }).waitFor();
+      await page.getByText("今日发送", { exact: true }).waitFor();
       const connectionPulse = page.getByRole("img", { name: /Bot 心跳：已连接，连接状态示意，非实测心跳/ });
       await connectionPulse.waitFor();
       assert.equal(await connectionPulse.getAttribute("data-state"), "connected");
@@ -1321,7 +1322,8 @@ try {
       });
       await page.setViewportSize({ width: 390, height: 844 });
       await page.reload({ waitUntil: "domcontentloaded" });
-      await page.getByText("今日消息收发", { exact: true }).waitFor();
+      await page.getByText("今日接收", { exact: true }).waitFor();
+      await page.getByText("今日发送", { exact: true }).waitFor();
       await page.locator(".home-sys-card__bot-fill").first().waitFor();
       const colored = await page.evaluate(() => {
         const root = document.documentElement;
