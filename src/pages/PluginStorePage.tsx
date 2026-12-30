@@ -130,6 +130,7 @@ import {
   localPluginTitle,
   officialActivationHint,
   officialInstalledVersionLabel,
+  officialLatestVersionLabel,
   officialRowDescription,
   officialRowIconUrl,
   officialRowPluginId,
@@ -182,6 +183,17 @@ const tabOptions: { value: StoreTab; label: string }[] = [
   { value: "available", label: "可安装" },
   { value: "updates", label: "可更新" },
 ];
+
+function catalogFilters<T extends OfficialExtensionRow | CommunityPluginRow>(
+  rows: T[], installed: (row: T) => boolean,
+) {
+  return {
+    all: rows,
+    installed: rows.filter(installed),
+    available: rows.filter((row) => row.can_install),
+    updates: rows.filter((row) => row.has_update === true),
+  };
+}
 
 function queueTaskDescriptor(entry: InstallUpdateQueueEntry): {
   kind: PluginStoreQueueKind;
@@ -367,13 +379,10 @@ export default function PluginStorePage() {
       else if (id.startsWith("community:")) communityNew += 1;
     }
     return {
-      newCount: officialNew + communityNew,
-      updateCount: officialUpdates + communityUpdates,
       officialUpdates,
       communityUpdates,
       officialNew,
       communityNew,
-      updatesTabNotice: officialUpdates + communityUpdates > 0,
     };
   }, [rows, communityRows, visitNewIds]);
 
@@ -393,37 +402,31 @@ export default function PluginStorePage() {
     markPluginStoreIdsSeen(catalogIds, updateIds);
   }, [pageReady, catalogNoticeReady, catalogIds, updateIds]);
 
-  const filteredRows = useMemo(() => {
+  const officialMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    let list = rows;
-    if (activeTab === "installed") list = list.filter((row) => extensionInstalled(row) || row.bundled_in_repo);
-    else if (activeTab === "available") list = list.filter((row) => row.can_install);
-    else if (activeTab === "updates") list = list.filter((row) => row.has_update === true);
-    if (!q) return list;
-    return list.filter((row) => {
+    const matches = !q ? rows : rows.filter((row) => {
       const title = officialRowTitle(row).toLowerCase();
       const pkg = row.package.toLowerCase();
       const ids = (row.plugin_ids || []).join(" ").toLowerCase();
       const desc = officialRowDescription(row).toLowerCase();
       return title.includes(q) || pkg.includes(q) || ids.includes(q) || desc.includes(q);
     });
-  }, [rows, searchQuery, activeTab]);
+    return catalogFilters(matches, (row) => extensionInstalled(row) || Boolean(row.bundled_in_repo));
+  }, [rows, searchQuery]);
+  const filteredRows = officialMatches[activeTab];
 
-  const filteredCommunityRows = useMemo(() => {
+  const communityMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    let list = communityRows;
-    if (activeTab === "installed") list = list.filter((row) => communityInstalled(row));
-    else if (activeTab === "available") list = list.filter((row) => row.can_install);
-    else if (activeTab === "updates") list = list.filter((row) => row.has_update === true);
-    if (!q) return list;
-    return list.filter((row) => {
+    const matches = !q ? communityRows : communityRows.filter((row) => {
       const id = row.plugin_id.toLowerCase();
       const name = (row.name || "").toLowerCase();
       const desc = (row.description || "").toLowerCase();
       const tags = (row.tags || []).join(" ").toLowerCase();
       return id.includes(q) || name.includes(q) || desc.includes(q) || tags.includes(q);
     });
-  }, [communityRows, searchQuery, activeTab]);
+    return catalogFilters(matches, communityInstalled);
+  }, [communityRows, searchQuery]);
+  const filteredCommunityRows = communityMatches[activeTab];
 
   const filteredLocalRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -445,9 +448,12 @@ export default function PluginStorePage() {
         ? filteredCommunityRows.length
         : filteredLocalRows.length;
 
+  const matches = storeSection === "official" ? officialMatches : communityMatches;
+  const hasFilters = Boolean(searchQuery.trim()) || activeTab !== "all";
   const pager = useConsoleLocalPager(resultCount, JSON.stringify([storeSection, activeTab, searchQuery.trim()]), 24);
 
   const emptyHint = useMemo(() => {
+    if (activeTab === "updates") return searchQuery.trim() ? "没有符合搜索条件的更新" : "当前分区没有可用更新";
     if (storeSection === "official") {
       if (searchQuery.trim()) return "试试更短的关键词，或切换「全部」筛选";
       if (activeTab === "installed") return "已安装的官方插件会出现在这里";
@@ -1322,11 +1328,17 @@ export default function PluginStorePage() {
           <div className="plugin-store-page__empty-icon" aria-hidden="true">
             <Store className="mx-auto size-9" />
           </div>
-          <p className="plugin-store-page__empty-title">{title}</p>
+          <p className="plugin-store-page__empty-title">{activeTab === "updates" ? "暂无匹配的更新" : title}</p>
           <p className="muted plugin-store-page__empty-hint">{emptyHint}</p>
         </div>
       </div>
     );
+  }
+
+  function sectionHasNotice(section: StoreSection) {
+    if (section === "official") return storeNoticeFlags.officialUpdates > 0 || storeNoticeFlags.officialNew > 0;
+    if (section === "community") return storeNoticeFlags.communityUpdates > 0 || storeNoticeFlags.communityNew > 0;
+    return false;
   }
 
   const pageLead = storeSection === "official" && !webuiInstallEnabled
@@ -1392,6 +1404,18 @@ export default function PluginStorePage() {
       <PageMasthead title="插件商店" description={pageLead} hideLeadOnNarrow={false} meta={pageMeta} actions={mastheadActions} responsiveActions />
 
       <ChromeTools wrapOnNarrow className="plugin-store-page__filters">
+        <SegTabs
+          className="plugin-store-page__sections"
+          ariaLabel="插件来源"
+          tone="accent"
+          activationMode="manual"
+          value={storeSection}
+          onValueChange={(value) => setStoreSection(value as StoreSection)}
+          options={sectionOptions.map(({ value, label }) => ({
+            value, label,
+            icon: sectionHasNotice(value) ? <NoticeDot /> : null,
+          }))}
+        />
         {/* 窄屏搜索单独一行，类型和筛选并排。 */}
         <SearchInput
           className="plugin-store-page__search min-w-[8rem] flex-1"
@@ -1410,24 +1434,12 @@ export default function PluginStorePage() {
               <SelectValue placeholder="类型">
                 <span className="inline-flex items-center">
                   {sectionOptions.find((s) => s.value === storeSection)?.label ?? "类型"}
-                  {(storeSection === "official"
-                    ? storeNoticeFlags.officialUpdates > 0 || storeNoticeFlags.officialNew > 0
-                    : storeSection === "community"
-                      ? storeNoticeFlags.communityUpdates > 0 || storeNoticeFlags.communityNew > 0
-                      : false) ? (
-                    <NoticeDot />
-                  ) : null}
+                  {sectionHasNotice(storeSection) && <NoticeDot />}
                 </span>
               </SelectValue>
             </SelectTrigger>
             <SelectContent align="end" className="min-w-[9rem]">
               {sectionOptions.map((sec) => {
-                const sectionNotice =
-                  sec.value === "official"
-                    ? storeNoticeFlags.officialUpdates > 0 || storeNoticeFlags.officialNew > 0
-                    : sec.value === "community"
-                      ? storeNoticeFlags.communityUpdates > 0 || storeNoticeFlags.communityNew > 0
-                      : false;
                 return (
                   <SelectItem key={sec.value} value={sec.value}>
                     <span className="inline-flex min-w-0 items-center">
@@ -1442,7 +1454,7 @@ export default function PluginStorePage() {
                       >
                         {sec.label}
                       </ChromeOptionLabel>
-                      {sectionNotice ? <NoticeDot /> : null}
+                      {sectionHasNotice(sec.value) && <NoticeDot />}
                     </span>
                   </SelectItem>
                 );
@@ -1450,7 +1462,7 @@ export default function PluginStorePage() {
             </SelectContent>
           </Select>
         </ChromeField>
-        <ChromeField label="筛选" icon={Filter}>
+        {storeSection !== "local" && <ChromeField label="筛选" icon={Filter}>
           <Select value={activeTab} onValueChange={(v) => setActiveTab(v as StoreTab)}>
             <SelectTrigger
               className={cn(CHROME_SELECT_TRIGGER, "min-w-[6.75rem] whitespace-nowrap [&>span]:whitespace-nowrap")}
@@ -1459,7 +1471,7 @@ export default function PluginStorePage() {
               <SelectValue placeholder="筛选">
                 <span className="inline-flex items-center">
                   {tabOptions.find((t) => t.value === activeTab)?.label ?? "筛选"}
-                  {activeTab === "updates" && storeNoticeFlags.updatesTabNotice ? <NoticeDot /> : null}
+                  {activeTab === "updates" && matches.updates.length > 0 ? <NoticeDot /> : null}
                 </span>
               </SelectValue>
             </SelectTrigger>
@@ -1467,27 +1479,38 @@ export default function PluginStorePage() {
               {tabOptions.map((tab) => (
                 <SelectItem key={tab.value} value={tab.value}>
                   <span className="inline-flex min-w-0 items-center">
-                    <ChromeOptionLabel icon={Filter}>{tab.label}</ChromeOptionLabel>
-                    {tab.value === "updates" && storeNoticeFlags.updatesTabNotice ? <NoticeDot /> : null}
+                    <ChromeOptionLabel icon={Filter}>{tab.label} {matches[tab.value].length}</ChromeOptionLabel>
+                    {tab.value === "updates" && matches.updates.length > 0 ? <NoticeDot /> : null}
                   </span>
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        </ChromeField>
+        </ChromeField>}
       </ChromeTools>
 
       <div className="page-viewport__body">
       <div className="plugin-store-page__results">
-        <p className="muted text-sm">共 {resultCount} 项</p>
+        {storeSection !== "local" && !hasFilters && matches.updates.length > 0 && (
+          <Button variant="ghost" size="sm" aria-label={`只看可更新的 ${matches.updates.length} 项`} className="plugin-store-page__update-shortcut"
+            onClick={() => setActiveTab("updates")}>
+            可更新 {matches.updates.length}
+          </Button>
+        )}
         {storeSection !== "local" && (
-          <Button type="button" size="sm" className="plugin-store-page__quick-updates"
-            aria-pressed={activeTab === "updates"}
-            onClick={() => setActiveTab((prev) => prev === "updates" ? "all" : "updates")}>
-            {activeTab === "updates" ? "显示全部" : "只看有更新"}
-            <span className="plugin-store-page__quick-count">
-              {storeSection === "official" ? storeNoticeFlags.officialUpdates : storeNoticeFlags.communityUpdates}
-            </span>
+          <div className="plugin-store-page__states" role="group" aria-label="按安装状态筛选">
+            {tabOptions.map(({ value, label }) => (
+              <Button key={value} size="sm" variant="ghost"
+                aria-pressed={activeTab === value} onClick={() => setActiveTab(value)}>
+                {label} <span>{matches[value].length}</span>
+              </Button>
+            ))}
+          </div>
+        )}
+        <p className="muted text-sm">共 {resultCount} 项</p>
+        {hasFilters && (
+          <Button size="sm" variant="ghost" onClick={() => { setSearchQuery(""); setActiveTab("all"); }}>
+            清除筛选
           </Button>
         )}
       </div>
@@ -1554,12 +1577,14 @@ export default function PluginStorePage() {
             {slicePage(filteredRows, pager.page, pager.pageSize).map((row) => {
               const result = officialActionState[row.package] ?? null;
               const installed = extensionInstalled(row);
+              const installedVersion = officialInstalledVersionLabel(row, result);
+              const nextVersion = row.has_update ? officialLatestVersionLabel(row, result) : "";
               return (
                 <PluginStoreCard
                   key={row.package}
                   title={officialRowTitle(row)}
                   description={officialRowDescription(row)}
-                  author="by PallasBot"
+                  author={installedVersion && nextVersion ? undefined : "by PallasBot"}
                   pluginId={officialRowPluginId(row)}
                   iconUrl={officialRowIconUrl(row)}
                   installed={installed}
@@ -1575,14 +1600,13 @@ export default function PluginStorePage() {
                   showUpdate={installed}
                   updateDisabled={!officialUpdateEnabled(row, result)}
                   updateLabel={officialUpdateLabel(result)}
-                  latestLabel={updateLatestLabel(row)}
+                  latestLabel={row.has_update && !row.can_update ? "有新版本" : updateLatestLabel(row)}
                   restartPending={resultNeedsRestart(result)}
-                  installedVersionLabel={officialInstalledVersionLabel(row, result)}
+                  installedVersionLabel={installedVersion}
+                  indexVersionLabel={nextVersion}
                   progressPercent={cardProgress?.key === row.package ? cardProgress.percent : null}
                   progressMessage={cardProgress?.key === row.package ? cardProgress.message : ""}
-                  showNotice={
-                    visitNewIds.has(`official:${String(row.package || "").trim()}`) || row.has_update === true
-                  }
+                  showNotice={visitNewIds.has(`official:${String(row.package || "").trim()}`)}
                   detailLabel="仓库"
                   canOpen={Boolean(row.repository_url)}
                   onOpen={() => void openOfficialReadme(row)}
@@ -1639,14 +1663,14 @@ export default function PluginStorePage() {
                   showUpdate={installed}
                   updateDisabled={!communityUpdateEnabled(row, result)}
                   updateLabel={communityUpdateLabel(result)}
-                  latestLabel={updateLatestLabel(row)}
+                  latestLabel={row.has_update && !row.can_update ? "有新版本" : updateLatestLabel(row)}
                   restartPending={resultNeedsRestart(result)}
                   installedVersionLabel={versions.installed}
                   indexVersionLabel={versions.index}
                   versionLabels
                   progressPercent={cardProgress?.key === row.plugin_id ? cardProgress.percent : null}
                   progressMessage={cardProgress?.key === row.plugin_id ? cardProgress.message : ""}
-                  showNotice={visitNewIds.has(`community:${row.plugin_id}`) || row.has_update === true}
+                  showNotice={visitNewIds.has(`community:${row.plugin_id}`)}
                   detailLabel="仓库"
                   canOpen={Boolean(row.repository_url)}
                   onOpen={() => void openCommunityReadme(row)}

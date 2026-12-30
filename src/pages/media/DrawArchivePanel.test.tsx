@@ -30,3 +30,25 @@ it("filters archive, previews matching image and removes only selected items aft
   await user.click(screen.getByRole("button", { name: "清理选中 (1)" }));
   await waitFor(() => expect(deleteDrawArchive).toHaveBeenCalledWith([row.id]));
 });
+
+
+it("keeps applied filters when collapsing and reopens without losing the draft", async () => {
+  vi.mocked(fetchDrawArchive).mockResolvedValue({ total: 0, total_bytes: 0, items: [] });
+  const user = userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DrawArchivePanel /></QueryClientProvider>);
+  const toggle = screen.getByRole("button", { name: "展开筛选条件" });
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  await user.click(toggle);
+  await user.type(screen.getByLabelText("Bot ID"), "12");
+  await user.click(screen.getByRole("button", { name: "收起筛选条件" }));
+  await user.click(toggle);
+  expect((screen.getByLabelText("Bot ID") as HTMLInputElement).value).toBe("12");
+  await waitFor(() => expect(screen.getByRole("button", { name: "筛选" }).hasAttribute("disabled")).toBe(false));
+  await user.click(screen.getByRole("button", { name: "筛选" }));
+  await waitFor(() => expect(fetchDrawArchive).toHaveBeenLastCalledWith({ bot_id: "12" }, 0, 12));
+  const applied = screen.getByRole("button", { name: "展开筛选条件 (1)" });
+  expect(applied.getAttribute("aria-expanded")).toBe("false");
+  await user.click(applied);
+  await user.click(screen.getByRole("button", { name: "清除筛选" }));
+  await waitFor(() => expect(fetchDrawArchive).toHaveBeenLastCalledWith({}, 0, 12));
+});

@@ -340,8 +340,8 @@ export function applyShellTheme(): void {
   const el = document.documentElement;
   el.dataset.theme = theme;
   el.dataset.radius = prefs.radius;
-  // Liquid 主题复用成熟的 glass 表面规则，再由 data-surface-style 叠加液态背景与移动端材质
-  el.dataset.surface = prefs.surfaceStyle === "liquid" ? "glass" : prefs.surfaceStyle;
+  // 兼容旧版 liquid 偏好：普通页面使用纯色表面，仅底栏与小型交互控件使用液态材质
+  el.dataset.surface = prefs.surfaceStyle === "liquid" ? "solid" : prefs.surfaceStyle;
   el.dataset.surfaceStyle = prefs.surfaceStyle;
   const refractionOn =
     prefs.surfaceStyle === "liquid" &&

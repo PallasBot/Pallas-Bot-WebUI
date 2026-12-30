@@ -98,15 +98,19 @@ it("applies a named font, resets appearance and disables old-server font edits",
   expect(within(screen.getByRole("group", { name: "界面字体" })).getByRole("button", { name: "自定义" }).hasAttribute("disabled")).toBe(true);
 });
 
-it("switches to liquid surface style and keeps glass tuning sliders available", () => {
+it("keeps only dock tuning in localized liquid mode and restores ordinary panel controls in glass mode", () => {
   show();
-  const surfaceGroup = screen.getByRole("group", { name: "面板风格" });
-  const liquidBtn = within(surfaceGroup).getByRole("button", { name: "液态" });
+  const surfaceGroup = screen.getByRole("group", { name: "界面风格" });
+  const liquidBtn = within(surfaceGroup).getByRole("button", { name: "局部液态" });
   fireEvent.click(liquidBtn);
   expect(liquidBtn.getAttribute("aria-pressed")).toBe("true");
-  expect(document.documentElement.dataset.surface).toBe("glass");
+  expect(document.documentElement.dataset.surface).toBe("solid");
   expect(document.documentElement.dataset.surfaceStyle).toBe("liquid");
-  expect(document.getElementById("prefs-glass-blur")).toBeTruthy();
-  expect(document.getElementById("prefs-card-opacity")).toBeTruthy();
+  expect(document.getElementById("prefs-glass-blur")?.getAttribute("max")).toBe("26");
+  expect(document.getElementById("prefs-card-opacity")).toBeNull();
   expect(document.getElementById("prefs-liquid-refraction")).toBeTruthy();
+  fireEvent.click(within(surfaceGroup).getByRole("button", { name: "毛玻璃" }));
+  expect(document.documentElement.dataset.surface).toBe("glass");
+  expect(document.getElementById("prefs-card-opacity")).toBeTruthy();
+  expect(document.getElementById("prefs-liquid-refraction")).toBeNull();
 });

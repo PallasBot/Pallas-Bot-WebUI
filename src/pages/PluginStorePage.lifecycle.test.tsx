@@ -266,3 +266,20 @@ it("shows one repository link beside the primary install action", async () => {
   expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toBe("https://example.com/fixture");
   expect(screen.queryByRole("link", { name: "仓库" })).toBeNull();
 });
+
+it("counts only search matches in each store filter and clears both filters", async () => {
+  api.official.mockResolvedValue([
+    { package: "demo-alpha", display_name: "语音工具", installed: true, has_update: true },
+    { package: "demo-beta", display_name: "语音播报", can_install: true },
+    { package: "demo-gamma", display_name: "天气预报", installed: true, has_update: true },
+  ]);
+  renderPage();
+  await screen.findByText("共 3 项");
+  fireEvent.change(screen.getByRole("searchbox", { name: "搜索扩展" }), { target: { value: "语音" } });
+  fireEvent.click(screen.getByRole("button", { name: "可更新 1" }));
+  expect(screen.getByText("语音工具")).toBeTruthy();
+  expect(screen.queryByText("语音播报")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "清除筛选" }));
+  expect(screen.getByText("共 3 项")).toBeTruthy();
+  expect(screen.getByText("天气预报")).toBeTruthy();
+});

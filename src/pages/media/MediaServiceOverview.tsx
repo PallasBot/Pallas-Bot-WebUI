@@ -1,10 +1,11 @@
-import { Activity, ArrowRight, type LucideIcon } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, Cpu, Globe, Server, type LucideIcon } from "lucide-react";
 import type { AiRuntimeStatus } from "@/api/console";
 import { aiRuntimeLayoutLabel } from "@/config/aiConstants";
+import { ConsoleMetaItem, ConsoleMetaRow } from "@/components/ConsoleMeta";
+import PanelTitleIcon from "@/components/PanelTitleIcon";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
-import PanelTitleIcon from "@/components/PanelTitleIcon";
-import { cn } from "@/lib/utils";
+import "./media-page.css";
 
 type ServiceState = { label: string; description: string; tone: "success" | "warn" | "secondary" };
 type StatusInput = { runtime?: AiRuntimeStatus; loading: boolean; error: boolean; starting: boolean };
@@ -27,23 +28,40 @@ export function mediaServiceState({ runtime, loading, error, starting }: StatusI
   return { label: "连接状态未知", description: "尚未收到接口检查结果", tone: "secondary" };
 }
 
-function FeatureShortcut({ feature, onChoose }: { feature: Feature; onChoose: () => void }) {
+function formatEndpoint(runtime?: AiRuntimeStatus): string | null {
+  const host = runtime?.endpoint?.host?.trim();
+  if (!host) return null;
+  const port = runtime?.endpoint?.port;
+  return port != null ? `${host}:${port}` : host;
+}
+
+function formatProcessCount(runtime?: AiRuntimeStatus): string | null {
+  if (!runtime?.services) return null;
+  const entries = Object.values(runtime.services);
+  if (!entries.length) return null;
+  const running = entries.filter((item) => item?.running).length;
+  return `进程 ${running}/${entries.length}`;
+}
+
+function FeatureShortcut({ feature, featured = false, onChoose }: {
+  feature: Feature;
+  featured?: boolean;
+  onChoose: () => void;
+}) {
   const Icon = feature.icon;
   return (
     <button
       type="button"
       onClick={onChoose}
-      className={cn(
-        "group flex h-full w-full min-w-0 items-center gap-2.5 rounded-pallas-md border border-transparent bg-muted/45 px-3 py-2.5 text-left transition-colors hover:border-border/60 hover:bg-muted/80",
-        "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-      )}
+      title={feature.lead}
+      className={featured ? "media-overview__entry media-overview__entry--featured" : "media-overview__entry"}
     >
-      <Icon className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" aria-hidden />
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-semibold leading-snug">{feature.label}</span>
-        <span className="block truncate text-xs leading-5 text-muted-foreground">{feature.lead}</span>
+      <Icon className="size-4 shrink-0" aria-hidden="true" />
+      <span>
+        {feature.label}
+        {featured && <span className="media-overview__entry-lead">{feature.lead}</span>}
       </span>
-      <ArrowRight className="size-3.5 shrink-0 text-muted-foreground/70 transition-colors group-hover:text-foreground" aria-hidden />
+      {featured && <ArrowRight className="media-overview__arrow" aria-hidden="true" />}
     </button>
   );
 }
@@ -54,28 +72,60 @@ export default function MediaServiceOverview<T extends Feature>({
   const state = mediaServiceState({ runtime, loading, error, starting });
   const external = runtime?.layout === "remote" || runtime?.layout === "docker";
   const deployment = external ? "外部托管" : runtime?.layout && runtime.layout !== "missing" ? aiRuntimeLayoutLabel(runtime.layout) : null;
+  const endpoint = !error ? formatEndpoint(runtime) : null;
+  const processSummary = !error ? formatProcessCount(runtime) : null;
+  const callbackAlert = !error && runtime?.callback?.aligned === false
+    ? "回调地址未对齐"
+    : !error && runtime?.callback?.probe?.ok === false
+      ? "回调探活失败"
+      : null;
+  const hasTelemetry = Boolean((deployment && !error) || endpoint || processSummary || callbackAlert);
 
   return (
-    <section className="space-y-3" aria-label="媒体服务概览">
-      <Card>
-        <CardContent className="space-y-4 p-4 sm:p-5">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5" role="status">
-              <CardTitle withIcon><PanelTitleIcon icon={Activity} />服务状态</CardTitle>
-              <Badge variant={state.tone} size="compact" className="shrink-0">{state.label}</Badge>
-              <p className="text-xs leading-relaxed text-muted-foreground">{state.description}</p>
+    <section className="media-overview" aria-label="媒体服务概览">
+      <Card className="media-workbench-card" data-tone={state.tone}>
+        <CardContent className="media-overview__body">
+          <div className="media-overview__header">
+            <div className="media-overview__status" role="status">
+              <div className="media-overview__title-row">
+                <CardTitle withIcon><PanelTitleIcon icon={Activity} />服务状态</CardTitle>
+                <Badge variant={state.tone} size="compact" className="shrink-0">{state.label}</Badge>
+              </div>
+              <p className="media-overview__desc">{state.description}</p>
             </div>
-            {deployment && !error ? <Badge variant="outline" size="compact" className="shrink-0">{deployment}</Badge> : null}
+            {hasTelemetry ? (
+              <div className="media-overview__telemetry">
+                <ConsoleMetaRow>
+                  {deployment && !error ? (
+                    <ConsoleMetaItem icon={Server} label="部署方式" outline>{deployment}</ConsoleMetaItem>
+                  ) : null}
+                  {endpoint ? (
+                    <ConsoleMetaItem icon={Globe} label="服务地址">
+                      <span className="font-mono">{endpoint}</span>
+                    </ConsoleMetaItem>
+                  ) : null}
+                  {processSummary ? (
+                    <ConsoleMetaItem icon={Cpu} label="本机进程">{processSummary}</ConsoleMetaItem>
+                  ) : null}
+                  {callbackAlert ? (
+                    <ConsoleMetaItem icon={AlertTriangle} label="回调状态">
+                      <span className="text-[var(--status-warn-text,var(--warn))]">{callbackAlert}</span>
+                    </ConsoleMetaItem>
+                  ) : null}
+                </ConsoleMetaRow>
+              </div>
+            ) : null}
           </div>
-          <div className="grid gap-4 border-t border-[var(--surface-divider)] pt-4 lg:grid-cols-[minmax(200px,1fr)_minmax(0,3.2fr)]">
-            <section className="grid min-w-0 grid-rows-[auto_1fr] gap-2" aria-label="模型与素材">
-              <h4 className="text-xs font-medium text-muted-foreground">模型与素材</h4>
-              <FeatureShortcut feature={asset} onChoose={() => onChoose(asset.value)} />
+
+          <div className="media-overview__dock">
+            <section className="media-overview__group" aria-label="模型与素材">
+              <FeatureShortcut feature={asset} featured onChoose={() => onChoose(asset.value)} />
             </section>
-            <section className="min-w-0 space-y-2" aria-label="功能设置">
-              <h4 className="text-xs font-medium text-muted-foreground">功能设置</h4>
-              <div className="grid gap-2 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[repeat(auto-fit,minmax(168px,1fr))]">
-                {features.map((feature) => <FeatureShortcut key={feature.value} feature={feature} onChoose={() => onChoose(feature.value)} />)}
+            <section className="media-overview__group" aria-label="功能设置">
+              <div className="media-overview__feature-grid">
+                {features.map((feature) => (
+                  <FeatureShortcut key={feature.value} feature={feature} onChoose={() => onChoose(feature.value)} />
+                ))}
               </div>
             </section>
           </div>

@@ -6,7 +6,7 @@ import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Boxes, Cpu, FolderOpen, Globe, Puzzle, Tags, Users } from "lucide-react";
+import { AlertTriangle, ArrowUpCircle, Boxes, Cpu, FolderOpen, Globe, Puzzle, Star, Tags, Users } from "lucide-react";
 import {
   fetchCommunityPluginStore,
   fetchOfficialExtensions,
@@ -38,12 +38,23 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { pluginDisplaySubtitle, pluginDisplayTitle, pluginResolvedId } from "@/utils/pluginDisplayMeta";
+import { pluginCountsAsCatalogLoadProblem } from "@/utils/pluginLoadRoleLabel";
 import "./plugins-list.css";
 import { usePluginFavorites } from "@/hooks/usePluginFavorites";
 import {
   buildPluginIconMap,
   resolvePluginIconForRow,
 } from "@/utils/pluginIconUrl";
+
+const sourceIcons = {
+  all: Globe, favorites: Star, core: Cpu, official: Puzzle,
+  community: Users, nonebot: Boxes, local: FolderOpen,
+};
+
+function GroupSourceIcon({ id }: { id: keyof typeof sourceIcons }) {
+  const Icon = sourceIcons[id];
+  return <Icon className="plugin-manage-group__icon" aria-hidden="true" />;
+}
 
 export default function PluginsPage() {
   const { name: routeName } = useParams();
@@ -176,11 +187,30 @@ export default function PluginsPage() {
     ...group, total: group.rows.length, rows: group.rows.filter(row => pageRows.has(row)),
   })).filter(group => group.rows.length > 0);
 
-  const updates = new Set([
+  const updates = useMemo(() => new Set([
     ...(officialQ.data ?? []).filter((row) => row.has_update).flatMap((row) => [row.package, ...(row.plugin_ids ?? [])]),
     ...(communityQ.data?.plugins ?? []).filter((row) => row.has_update).map((row) => row.plugin_id),
-  ]);
+  ]), [officialQ.data, communityQ.data]);
   const eagerIcons = new Set(groupedPlugins.flatMap(({ rows }) => rows.slice(0, 4)).slice(0, 4).map(({ name }) => name));
+  const hasActiveFilter = Boolean(q.trim()) || activeCategory !== "all";
+
+  const catalogSummary = useMemo(() => {
+    const rows = filtered;
+    let disabled = 0;
+    let issues = 0;
+    let updatable = 0;
+    for (const row of rows) {
+      if (row.globally_disabled) disabled += 1;
+      if (pluginCountsAsCatalogLoadProblem(row) || (row.deps_missing?.length ?? 0) > 0) issues += 1;
+      if (updates.has(row.name) || updates.has(pluginResolvedId(row))) updatable += 1;
+    }
+    return {
+      enabled: rows.length - disabled,
+      disabled,
+      issues,
+      updatable,
+    };
+  }, [filtered, updates]);
 
   useLayoutEffect(() => {
     const restore = favoriteFocus.current;
@@ -268,21 +298,7 @@ export default function PluginsPage() {
               <SelectContent align="end" className="min-w-[8.5rem]">
                 {PLUGIN_LIST_CATEGORY_TABS.map((tab) => (
                   <SelectItem key={tab.id} value={tab.id}>
-                    <ChromeOptionLabel
-                      icon={
-                        tab.id === "all"
-                          ? Globe
-                          : tab.id === "core"
-                            ? Cpu
-                          : tab.id === "official"
-                            ? Puzzle
-                            : tab.id === "community"
-                              ? Users
-                              : tab.id === "nonebot"
-                                ? Boxes
-                                : FolderOpen
-                      }
-                    >
+                    <ChromeOptionLabel icon={sourceIcons[tab.id]}>
                       {tab.label}
                     </ChromeOptionLabel>
                   </SelectItem>
@@ -299,17 +315,52 @@ export default function PluginsPage() {
 
         <section ref={catalogRef} className="plugins-page__catalog" aria-labelledby="plugin-list-heading">
           <div className="plugins-page__catalog-hd">
-            <h2 id="plugin-list-heading" className="plugins-page__catalog-title">插件列表</h2>
-            {pluginsQ.data ? <span className="muted plugins-page__catalog-count">
-              {filtered.length < pluginsQ.data.length && `匹配 ${filtered.length} 个 · `}
-              共 {pluginsQ.data.length} 个
-            </span> : null}
+            <div className="plugins-page__catalog-lead">
+              <h2 id="plugin-list-heading" className="plugins-page__catalog-title">插件列表</h2>
+              {pluginsQ.data ? (
+                <span className="plugins-page__catalog-count">
+                  {filtered.length < pluginsQ.data.length
+                    ? `匹配 ${filtered.length} / 共 ${pluginsQ.data.length} 个`
+                    : `共 ${pluginsQ.data.length} 个`}
+                </span>
+              ) : null}
+            </div>
+            {pluginsQ.data && (catalogSummary.disabled > 0 || catalogSummary.issues > 0 || catalogSummary.updatable > 0 || (hasActiveFilter && filtered.length > 0)) ? (
+              <div className="plugins-page__catalog-signals">
+                {catalogSummary.disabled > 0 ? (
+                  <span className="plugins-page__signal">
+                    启用 {catalogSummary.enabled}/{filtered.length}
+                  </span>
+                ) : null}
+                {catalogSummary.issues > 0 ? (
+                  <span className="plugins-page__signal plugins-page__signal--warn">
+                    <AlertTriangle className="plugins-page__signal-ico" aria-hidden="true" />
+                    待处理 {catalogSummary.issues}
+                  </span>
+                ) : null}
+                {catalogSummary.updatable > 0 ? (
+                  <span className="plugins-page__signal plugins-page__signal--info">
+                    <ArrowUpCircle className="plugins-page__signal-ico" aria-hidden="true" />
+                    可更新 {catalogSummary.updatable}
+                  </span>
+                ) : null}
+                {hasActiveFilter && filtered.length > 0 ? (
+                  <button
+                    type="button"
+                    className="plugins-page__clear-filter"
+                    onClick={() => updateFilter("reset")}
+                  >
+                    清除筛选
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           {pluginsQ.isLoading ? (
             <ConsoleBlockSkeleton lines={5} label="加载插件列表" />
           ) : pluginsQ.isError && !pluginsQ.data ? null : filtered.length === 0 ? (
-            <div className="plugins-page__empty flex flex-wrap items-center justify-center gap-2">
+            <div className="plugins-page__empty">
               <span role="status" className="muted">{pluginsQ.data?.length ? "没有符合当前筛选条件的插件" : "暂无插件"}</span>
               {Boolean(pluginsQ.data?.length) && (
                 <Button type="button" variant="outline" size="sm" onClick={() => updateFilter("reset")}>重置筛选</Button>
@@ -319,9 +370,18 @@ export default function PluginsPage() {
             <div className="plugin-manage-groups">
               {pageGroups.map(({ id, label, rows, total }) => (
                 <section className="plugin-manage-group" key={id} aria-labelledby={`plugin-group-${id}`}>
-                  <header className={activeCategory === "all" || groupedPlugins.length > 1 ? "plugin-manage-group__header" : "sr-only"}>
-                    <h3 id={`plugin-group-${id}`}>{label}</h3>
-                    <span className="plugin-manage-group__count">{rows.length === total ? total : `${rows.length} / ${total}`} 个</span>
+                  <header
+                    className={activeCategory === "all" || groupedPlugins.length > 1 ? "plugin-manage-group__header" : "sr-only"}
+                    data-group-id={id}
+                  >
+                    <div className="plugin-manage-group__label">
+                      <GroupSourceIcon id={id} />
+                      <h3 id={`plugin-group-${id}`}>{label}</h3>
+                    </div>
+                    <span className="plugin-manage-group__rule" aria-hidden="true" />
+                    <span className="plugin-manage-group__count">
+                      {rows.length === total ? `${total} 个` : `${rows.length} / ${total} 个`}
+                    </span>
                   </header>
                   <ul className="plugin-manage-list" role="list" aria-labelledby={`plugin-group-${id}`}>
                     {rows.map((p) => (

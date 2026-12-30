@@ -525,3 +525,46 @@ it("copies a single multiline log without opening its pinned detail", async () =
   expect(view.container.querySelector(".log-virtual-feed__detail-body")).toBeNull();
   expect(toast).toHaveBeenCalledWith("日志已复制", "ok");
 });
+
+it("groups matching errors after filtering and copies the selected occurrence", async () => {
+  const user = userEvent.setup();
+  const row = { plugin: "work/voice", exc_type: "TimeoutError", message: "请求超时" };
+  api.fetchLogErrors.mockResolvedValue({ log_error_log: [
+    { ...row, at: 100, traceback: "first trace" },
+    { ...row, at: 101, plugin: "work/draw", traceback: "different module" },
+    { ...row, at: 102, traceback: "last trace" },
+  ] });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={["/log-errors"]}><LogErrorsPage /></MemoryRouter>
+  </QueryClientProvider>);
+  expect(await screen.findAllByRole("article")).toHaveLength(3);
+  await user.click(screen.getByRole("tab", { name: /合并重复/ }));
+  expect(screen.getAllByRole("article")).toHaveLength(2);
+  await user.click(screen.getByRole("button", { name: /2 次/ }));
+  expect(screen.getByText("last trace")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "更早一次" }));
+  await user.click(screen.getByRole("button", { name: "复制堆栈" }));
+  expect(clipboard.copy).toHaveBeenLastCalledWith("first trace");
+  await user.type(screen.getByRole("searchbox", { name: "搜索报错" }), "different");
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  expect(screen.queryByText("first trace")).toBeNull();
+  expect(api.postLogErrorsCleanup).not.toHaveBeenCalled();
+});
+
+it("keeps summaries selectable and matches displayed source labels in archive searches", async () => {
+  const user = userEvent.setup();
+  const rows = [
+    { at: 100, plugin: "voice", exc_type: "TimeoutError", message: "主服务超时", traceback: "" },
+    { at: 101, plugin: "work/voice", exc_type: "TimeoutError", message: "工作服务超时", traceback: "" },
+  ];
+  api.fetchLogErrors.mockImplementation(async (_, { q }) => ({ log_error_log: q ? [] : rows }));
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter initialEntries={["/log-errors?q=Bot+主进程"]}><LogErrorsPage /></MemoryRouter>
+  </QueryClientProvider>);
+  await screen.findByText("主服务超时");
+  expect(api.fetchLogErrors).toHaveBeenCalledWith("all", expect.objectContaining({ q: "" }));
+  expect(screen.getAllByRole("article")).toHaveLength(1);
+  await user.click(screen.getByRole("button", { name: /TimeoutError/ }));
+  expect(screen.getByText("主服务超时").closest("button")).toBeNull();
+  expect(screen.queryByText("工作服务超时")).toBeNull();
+});

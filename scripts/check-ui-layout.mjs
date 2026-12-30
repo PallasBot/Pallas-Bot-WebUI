@@ -312,7 +312,7 @@ async function checkLiquidSurface(page, theme) {
     return raw;
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid");
+  await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid" && document.documentElement.dataset.surface === "solid");
   await page.locator(".home-kpi-bar").waitFor();
   for (const [width, height] of [[320, 700], [402, 681], [768, 800], [844, 390], [1440, 900]]) {
     await page.setViewportSize({ width, height });
@@ -330,14 +330,20 @@ async function checkLiquidSurface(page, theme) {
           bg: style.backgroundColor, image: style.backgroundImage, filter: style.backdropFilter,
           shadow: style.boxShadow, outline: getComputedStyle(element, "::before").content };
       };
-      return { doc: document.documentElement.scrollWidth - innerWidth,
+      const root = document.documentElement;
+      const ordinary = () => [".shell__bg", ".home-kpi-bar", ".home-card", ".shell__sidebar", ".shell__mobile-topbar", ".shell__mobile-topbar-menu", ".home-acct-pending-pill", ".shell__nav-link.is-router-active"].map(css);
+      const liquidOrdinary = ordinary();
+      root.dataset.surfaceStyle = "solid";
+      const solidOrdinary = ordinary();
+      root.dataset.surfaceStyle = "liquid";
+      return { doc: document.documentElement.scrollWidth - innerWidth, liquidOrdinary, solidOrdinary,
         background: css(".shell__bg"), panel: css(".home-kpi-bar"),
         menu: css(".shell__mobile-topbar-menu"), dock: css(".shell-mobile-tabbar__dock"),
         search: css(".shell-mobile-tabbar__search"), topSearch: css(".shell__mobile-topbar [aria-label='全局搜索']") };
     });
     assert.ok(geometry.doc <= 1 && geometry.panel.bg !== "rgba(0, 0, 0, 0)", "liquid panel must be visible " + JSON.stringify(geometry));
-    assert.ok(geometry.panel.filter.includes("blur("), "liquid panel must have a valid filter");
-    assert.notEqual(geometry.background.image, "none", "liquid backdrop has no atmosphere");
+    assert.equal(geometry.panel.filter, "none", "ordinary panels must not blur in dock mode");
+    assert.deepEqual(geometry.liquidOrdinary, geometry.solidOrdinary, "non-dock surfaces must be identical to solid mode");
     if (width < 1024) {
       assert.ok(geometry.menu.width >= 44 && geometry.menu.height >= 44);
       assert.equal(geometry.menu.outline, "none", "top menu must not get a second glass lens");
@@ -367,7 +373,7 @@ async function checkLiquidSurface(page, theme) {
       await page.evaluate(() => document.activeElement?.blur());
       await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${width}.png`) });
     }
-    console.log(`liquid ${theme} ${width}×${height}: panel material, one search, focus, dock geometry`);
+    console.log(`liquid dock ${theme} ${width}×${height}: solid page surfaces, one search, focus, dock geometry`);
   }
   // Shared cards & fields on representative governance, statistics, task and configuration routes.
   await page.setViewportSize({ width: 402, height: 681 });
@@ -377,10 +383,97 @@ async function checkLiquidSurface(page, theme) {
     await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid");
     assert.equal(await page.getByRole("button", { name: "全局搜索", exact: true }).count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " liquid overflow");
+    const surfaces = await page.evaluate(() => {
+      const root = document.documentElement;
+      const styles = () => Array.from(document.querySelectorAll(".panel, .ui-card, .ui-surface-card, .chrome-tools, .shell__mobile-topbar, .console-control")).filter(el => el.getBoundingClientRect().width > 0).map(el => {
+        const css = getComputedStyle(el);
+        return [css.background, css.border, css.boxShadow, css.backdropFilter, css.borderRadius];
+      });
+      const liquid = styles();
+      root.dataset.surfaceStyle = "solid";
+      const solid = styles();
+      root.dataset.surfaceStyle = "liquid";
+      return { liquid, solid };
+    });
+    assert.deepEqual(surfaces.liquid, surfaces.solid, route + " ordinary surfaces differ from solid");
     if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR && route !== "logs") {
       await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${route}.png`) });
     }
   }
+  // Liquid effects intentionally remain on two small controls, not their parent surfaces.
+  await page.goto(origin + "/pallas/tasks?tab=media", { waitUntil: "domcontentloaded" });
+  const chatTab = page.getByRole("tab", { name: "聊天回合" });
+  await chatTab.waitFor();
+  await chatTab.click();
+  await page.waitForFunction(() => {
+    const active = [...document.querySelectorAll(".seg-tabs__trigger[data-state='active']")].find(el => el.textContent === "聊天回合");
+    const indicator = active?.parentElement?.querySelector(".seg-tabs__indicator[data-ready='true']");
+    if (!active || !indicator) return false;
+    const a = active.getBoundingClientRect();
+    const b = indicator.getBoundingClientRect();
+    return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.top - b.top) < 1;
+  });
+  const tabMaterial = await chatTab.evaluate(el => {
+    const indicator = el.parentElement.querySelector(".seg-tabs__indicator");
+    const css = getComputedStyle(indicator);
+    const material = { gloss: css.backgroundImage, blur: css.backdropFilter, color: getComputedStyle(el).color };
+    document.documentElement.dataset.surfaceStyle = "solid";
+    const solidText = getComputedStyle(el).color;
+    document.documentElement.dataset.surfaceStyle = "liquid";
+    return { ...material, solidText };
+  });
+  assert.notEqual(tabMaterial.gloss, "none", "selected tab only gets a specular rim");
+  assert.equal(tabMaterial.blur, "none", "tabs never blur their background");
+  assert.equal(tabMaterial.color, tabMaterial.solidText, "selected text keeps its original semantic contrast");
+  await page.goto(origin + "/pallas/preferences", { waitUntil: "domcontentloaded" });
+  const switchInput = page.locator("#prefs-update-changelog");
+  const switchLabel = page.locator("label.console-bool-switch:has(#prefs-update-changelog)");
+  await switchLabel.scrollIntoViewIfNeeded();
+  const switchState = () => switchLabel.evaluate(el => {
+    const track = el.querySelector(".console-bool-switch__track");
+    const thumb = el.querySelector(".console-bool-switch__thumb");
+    const t = track.getBoundingClientRect();
+    const b = thumb.getBoundingClientRect();
+    const css = getComputedStyle(thumb);
+    return { checked: el.querySelector("input").checked, width: t.width, height: t.height,
+      offset: b.left - t.left, contained: b.left >= t.left && b.right <= t.right,
+      gloss: css.backgroundImage, blur: css.backdropFilter, transition: css.transitionDuration };
+  });
+  const beforeSwitch = await switchState();
+  assert.notEqual(beforeSwitch.gloss, "none");
+  assert.equal(beforeSwitch.blur, "none");
+  assert.match(beforeSwitch.transition, /0\.15s/);
+  await switchInput.focus();
+  await page.keyboard.press("Space");
+  await page.waitForFunction(old => {
+    const el = document.getElementById("prefs-update-changelog");
+    if (!el || el.checked === old) return false;
+    const thumb = el.parentElement.querySelector(".console-bool-switch__thumb");
+    const track = el.parentElement.querySelector(".console-bool-switch__track");
+    return Math.abs(thumb.getBoundingClientRect().left - track.getBoundingClientRect().left - (el.checked ? 22 : 4)) < 0.8;
+  }, beforeSwitch.checked);
+  const afterSwitch = await switchState();
+  assert.notEqual(afterSwitch.checked, beforeSwitch.checked);
+  assert.equal(afterSwitch.width, beforeSwitch.width);
+  assert.equal(afterSwitch.height, beforeSwitch.height);
+  assert.ok(afterSwitch.contained && Math.abs(Math.abs(afterSwitch.offset - beforeSwitch.offset) - 18) < 1);
+  assert.equal(await switchInput.evaluate(el => el === document.activeElement), true, "keyboard focus stays on the switch");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(old => document.getElementById("prefs-update-changelog")?.checked === old, beforeSwitch.checked);
+  const controlMedia = await page.context().newCDPSession(page);
+  await controlMedia.send("Emulation.setEmulatedMedia", { features: [
+    { name: "prefers-reduced-motion", value: "reduce" },
+    { name: "prefers-reduced-transparency", value: "reduce" },
+  ] });
+  const plainSwitch = await switchState();
+  assert.equal(plainSwitch.gloss, "none");
+  assert.equal(plainSwitch.transition, "0s");
+  await controlMedia.send("Emulation.setEmulatedMedia", { features: [] });
+  await controlMedia.detach();
+  if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR) {
+    await switchLabel.locator("..").screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-switch.png`) });
+  }
+  console.log("localized liquid " + theme + ": switches slide with stable geometry and keyboard focus; tabs keep a single accent indicator");
   await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
   const nav = page.getByRole("navigation", { name: "底部导航" });
   await nav.waitFor();
@@ -421,6 +514,94 @@ async function checkLiquidSurface(page, theme) {
   await page.evaluate(raw => localStorage.setItem("pallas_console_prefs_v1", raw), originalPrefs);
   await page.reload({ waitUntil: "domcontentloaded" });
   await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+async function checkMediaPolish(page, theme) {
+  const archiveRow = { id: "media-polish-image", created_at: now, bot_id: "10001", group_id: "20002", user_id: "30003", size: 100 };
+  const mediaFixtures = {
+    "/ai-extension/install/status": { ai_root: "/srv/pallas/Pallas-Bot-AI", detected: true, layout: "managed", bootstrap_ready: true, is_managed: true, can_bootstrap: true, can_update: true, can_select_root: true, has_update: false },
+    "/ai-extension/runtime/status": { layout: "managed", running: true, can_manage: true, health: { ok: true }, endpoint: { host: "127.0.0.1", port: 9099 }, services: { api: { running: true }, worker: { running: true } }, callback: { aligned: false, can_edit: true, host: "127.0.0.1", port: 8088, expected_host: "127.0.0.1", expected_port: 7969 } },
+    "/ai-extension/config": { base_url: "http://127.0.0.1:9099", api_prefix: "/api", timeout_sec: 30 },
+    "/ai-extension/install/jobs/latest": null,
+    "/ai-extension/redis": { source: "file", editable: true, revision: "one", connection_ok: true, consumers_ok: false, endpoint: { scheme: "redis", host: "127.0.0.1", port: 6379, db: 0 }, conflict_sources: [] },
+    "/ai-extension/readiness": { mode: "local", capability_preparation_supported: true, capabilities: [
+      { id: "sing", label: "唱歌", state: "ready", checks: [] },
+      { id: "tts", label: "牛牛说", state: "missing", checks: [{ id: "model", label: "音色模型", status: "missing", reason: "需要下载", required: true, action: "download_assets" }] },
+      { id: "request", label: "点歌", state: "ready", checks: [] },
+      { id: "play", label: "播放", state: "unknown", checks: [{ id: "queue", label: "任务队列", status: "unknown", reason: "待复检", required: true }] },
+    ], preflight: [{ id: "queue", label: "队列", status: "failed", reason: "连接失败", required: true }] },
+    "/common-config/llm/media-assets/download/jobs/active": null,
+    "/common-config/llm/media-assets/status": { deploy_mode: "local", all_media_assets_ready: false, download_allowed: true, delete_allowed: true, assets: { "sing-model": { ready: true, path: "/models/sing" }, "voice-model": { ready: false, path: "/models/voice" } } },
+    "/draw-archive": { total: 1, total_bytes: 100, items: [archiveRow] },
+    "/plugins/draw/config": { plugin: "draw", module: "draw", fields: [
+      configField("pallas_image_provider_id", "Provider", "string", "fixture-provider"), configField("pallas_image_primary_name", "主线路", "string", "主线路"),
+      configField("pallas_image_base_url", "地址", "string", ""), configField("pallas_image_api_key", "密钥", "string", ""),
+      configField("pallas_image_model", "模型", "string", "gpt-image-2"), configField("pallas_image_cost_per_image", "单价", "float", .04),
+      configField("pallas_image_api_backends", "备线路", "json", []), configField("pallas_image_stats_cost_currency", "费用币种", "string", "USD"),
+    ] },
+  };
+  const routeMatch = url => url.origin === origin && (Object.hasOwn(mediaFixtures, url.pathname.slice("/pallas/api".length)) || url.pathname === "/pallas/api/draw-archive/media-polish-image/image");
+  const filterRequests = [];
+  await page.route(routeMatch, async route => {
+    const url = new URL(route.request().url());
+    const key = url.pathname.slice("/pallas/api".length);
+    assert.equal(route.request().method(), "GET", "media polish fixtures are read only");
+    if (key === "/draw-archive") filterRequests.push(url.searchParams.get("group_id"));
+    if (key.endsWith("/image")) return route.fulfill({ body: await readFile(path.join(dist, "assets/brand-avatar.png")), contentType: "image/png" });
+    return route.fulfill({ json: { ok: true, data: mediaFixtures[key] } });
+  });
+  try {
+    for (const width of [1440, 390, 320]) {
+      filterRequests.length = 0;
+      await page.setViewportSize({ width, height: width === 1440 ? 900 : 844 });
+      await page.goto(origin + "/pallas/media?panel=service", { waitUntil: "domcontentloaded" });
+      await page.locator("#media-connect-runtime").waitFor();
+      const columns = await page.evaluate(() => {
+        const box = selector => document.querySelector(selector).getBoundingClientRect();
+        const readiness = box(".media-readiness"), redis = box(".media-redis"), connect = box("#media-connect-runtime"), install = box("#media-install-runtime");
+        return { readinessX: readiness.x, installX: install.x, redisX: redis.x, connectX: connect.x, gap: connect.top - redis.bottom, documentOverflow: document.documentElement.scrollWidth - innerWidth };
+      });
+      assert.equal(columns.documentOverflow, 0);
+      assert.ok(Math.abs(columns.redisX - columns.connectX) <= 1 && columns.gap >= 0 && columns.gap <= 20, "connection follows Redis without an empty row");
+      assert.equal(columns.installX, columns.readinessX);
+      if (width === 1440) assert.ok(columns.redisX > columns.readinessX);
+      else assert.equal(columns.redisX, columns.readinessX);
+      if (process.env.UI_TEST_MEDIA_SHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.UI_TEST_MEDIA_SHOTS, `service-${theme}-${width}.png`) });
+      await page.goto(origin + "/pallas/media?panel=assets", { waitUntil: "domcontentloaded" });
+      const search = page.getByRole("searchbox", { name: "搜索资产名称或路径" });
+      await search.waitFor();
+      await search.fill("voice");
+      assert.equal(await page.getByText("sing-model", { exact: true }).count(), 0);
+      await page.getByRole("button", { name: "清除搜索" }).click();
+      await page.getByText("sing-model", { exact: true }).waitFor();
+      assert.ok(await search.evaluate(el => el === document.activeElement));
+      await page.goto(origin + "/pallas/media?panel=draw-archive", { waitUntil: "domcontentloaded" });
+      await page.locator(".media-archive__item").waitFor();
+      const form = page.locator("#media-archive-filters");
+      const toggle = page.getByRole("button", { name: "展开筛选条件", exact: true });
+      assert.equal(await form.isVisible(), width === 1440, "mobile filters collapse by default, desktop stays open");
+      if (width !== 1440) {
+        await toggle.click(); await form.waitFor();
+        await page.getByLabel("群号").fill("20002");
+        await form.getByRole("button", { name: "筛选", exact: true }).click();
+        await page.getByRole("button", { name: "展开筛选条件 (1)" }).waitFor();
+        await form.waitFor({ state: "hidden" });
+        for (let i = 0; i < 40 && !filterRequests.includes("20002"); i++) await page.waitForTimeout(50);
+        assert.ok(filterRequests.includes("20002"));
+        await page.getByRole("button", { name: "展开筛选条件 (1)" }).click();
+        await form.getByRole("button", { name: "清除筛选" }).click();
+        await page.getByRole("button", { name: "收起筛选条件" }).click();
+      }
+      if (process.env.UI_TEST_MEDIA_SHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.UI_TEST_MEDIA_SHOTS, `archive-${theme}-${width}.png`) });
+      await page.goto(origin + "/pallas/media?panel=draw", { waitUntil: "domcontentloaded" });
+      await page.locator(".provider-gateway-fields--with-currency").waitFor();
+      await page.getByRole("button", { name: "刷新", exact: true }).waitFor();
+      const buttons = await page.locator(".page-masthead__actions").evaluate(el => [...el.children].map(child => child.getBoundingClientRect().top));
+      assert.ok(buttons.every(top => Math.abs(top - buttons[0]) <= 1), "media toolbar actions stay in one row");
+      if (process.env.UI_TEST_MEDIA_SHOTS && width !== 320) await page.screenshot({ path: path.join(process.env.UI_TEST_MEDIA_SHOTS, `draw-${theme}-${width}.png`) });
+      console.log(`media polish ${theme} ${width}px: columns, shared search, archive filters and toolbar`);
+    }
+  } finally { await page.unroute(routeMatch); }
 }
 
 const browser = await chromium.launch({
@@ -599,6 +780,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      if (process.env.UI_TEST_MEDIA_ONLY) {
+        await checkMediaPolish(page, theme);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {
         assert.deepEqual(errors, []);
@@ -786,6 +972,7 @@ try {
         console.log(`media directory ${theme} ${width}px: scoped confirmation, no overflow, refreshed live directory`);
       }
       directoryFixtureActive = false;
+      await checkMediaPolish(page, theme);
       for (const [width, height] of [[320, 700], [390, 844], [844, 390], [768, 844], [1440, 900]]) {
         await page.setViewportSize({ width, height });
         await page.goto(origin + "/pallas/friends-groups?self_id=10001#fg-groups", { waitUntil: "domcontentloaded" });
@@ -1846,7 +2033,16 @@ try {
       await page.setViewportSize({ width: 390, height: 844 });
       await page.goto(origin + "/pallas/plugins", { waitUntil: "domcontentloaded" });
       const pluginCard = page.locator(".plugin-manage-row").filter({ hasText: "模拟插件配置" });
-      await pluginCard.getByRole("heading", { name: "模拟插件配置" }).waitFor();
+      const pluginHeading = pluginCard.getByRole("heading", { name: "模拟插件配置" });
+      await pluginHeading.waitFor();
+      for (const width of [1280, 320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        await page.evaluate(() => document.fonts.ready);
+        assert.ok(await pluginHeading.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+          theme + " " + width + ": plugin name clipped by actions or metadata");
+        assert.ok(await pluginCard.evaluate(el => el.scrollWidth <= el.clientWidth + 1),
+          theme + " " + width + ": plugin actions overflow");
+      }
       // Drive Chromium's native composition sequence, not repeated ordinary key presses.
       const pluginSearch = page.getByRole("searchbox", { name: "搜索插件" });
       await pluginSearch.focus();

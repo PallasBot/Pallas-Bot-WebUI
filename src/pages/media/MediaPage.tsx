@@ -13,6 +13,7 @@ import {
 import DrawArchivePanel from "./DrawArchivePanel";
 import AiConfigMediaSection from "@/pages/ai/sections/AiConfigMediaSection";
 import { preserveShellMainScroll } from "@/utils/preserveShellScroll";
+import "./media-page.css";
 
 export default function MediaPage() {
   const [params, setParams] = useSearchParams();
@@ -39,7 +40,7 @@ export default function MediaPage() {
 
   return (
     <AiConfigChromeProvider search="" setSearch={() => undefined}>
-      <div className="console-hub-page page-viewport">
+      <div className="console-hub-page page-viewport media-page">
         <PageMasthead
           title="媒体"
           responsiveActions
@@ -47,18 +48,18 @@ export default function MediaPage() {
             <AiConfigPageActions
               trailing={(
                 <>
-                <Button asChild variant="outline">
-                  <Link to={logsTo}>
-                    <ScrollText className="size-4" aria-hidden />
-                    运行日志
-                  </Link>
-                </Button>
-                <Button asChild variant="outline">
-                  <Link to={`/tasks?tab=media${capability ? `&capability=${capability}` : ""}`}>
-                    <ListTodo className="size-4" aria-hidden />
-                    媒体任务
-                  </Link>
-                </Button>
+                  <Button asChild variant="outline">
+                    <Link to={logsTo} aria-label="运行日志" title="运行日志" className="media-page__shortcut">
+                      <ScrollText className="size-4" aria-hidden />
+                      <span className="media-page__shortcut-label">运行日志</span>
+                    </Link>
+                  </Button>
+                  <Button asChild variant="outline">
+                    <Link to={`/tasks?tab=media${capability ? `&capability=${capability}` : ""}`} aria-label="媒体任务" title="媒体任务" className="media-page__shortcut">
+                      <ListTodo className="size-4" aria-hidden />
+                      <span className="media-page__shortcut-label">媒体任务</span>
+                    </Link>
+                  </Button>
                 </>
               )}
             />
@@ -72,7 +73,10 @@ export default function MediaPage() {
           onSelect={(id) => setPanel(normalizeMediaPanel(id))}
         />
         <div className="page-viewport__body">
-          <section aria-label={MEDIA_PANEL_ITEMS.find((item) => item.id === activePanel)?.label} className="min-w-0">
+          <section
+            aria-label={MEDIA_PANEL_ITEMS.find((item) => item.id === activePanel)?.label}
+            className="media-page__section min-w-0"
+          >
             {activePanel === "draw-archive" ? <DrawArchivePanel /> : <AiConfigMediaSection />}
           </section>
         </div>

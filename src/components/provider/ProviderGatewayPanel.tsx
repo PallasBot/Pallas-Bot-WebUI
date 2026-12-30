@@ -435,12 +435,12 @@ export default function ProviderGatewayPanel({
       sectionHeading={sectionHeading}
       title={panelTitle}
       icon={ImageIcon}
-      bodyClassName="!grid-cols-1 gap-4"
+      bodyClassName={cn("!grid-cols-1 gap-4", currencyField && "provider-gateway-fields--with-currency")}
       subtitle={
         <>
-          {binding.mode === "split" && !binding.backends ? "只配置一条线路，点行编辑" : "主线优先，失败依次备线；拖动调序，点行编辑"}
-          {allowManual ? "可沿用 Provider 或手填" : null}
-          {" Provider 见 "}
+          {binding.mode === "split" && !binding.backends ? "单线路，点击编辑" : "主线失败后依次尝试备线，拖动调整顺序"}
+          {allowManual ? "，支持手动填写" : null}
+          {" · "}
           <Link
             to={aiConfigSectionPath("provider")}
             className="text-primary underline-offset-2 hover:underline"
