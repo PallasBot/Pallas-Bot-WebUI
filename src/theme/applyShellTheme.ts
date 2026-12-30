@@ -340,7 +340,7 @@ export function applyShellTheme(): void {
   const el = document.documentElement;
   el.dataset.theme = theme;
   el.dataset.radius = prefs.radius;
-  // 兼容旧版 liquid 偏好：普通页面使用纯色表面，仅底栏使用液态材质
+  // 兼容旧版 liquid 偏好：普通页面使用纯色表面，仅底栏与小型交互控件使用液态材质
   el.dataset.surface = prefs.surfaceStyle === "liquid" ? "solid" : prefs.surfaceStyle;
   el.dataset.surfaceStyle = prefs.surfaceStyle;
   const refractionOn =

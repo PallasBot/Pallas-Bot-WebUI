@@ -232,9 +232,9 @@ export default function PreferencesPage() {
                   value={prefs.theme} onChange={(theme) => patchPrefs({ theme })} />
                 <PrefsChoice label="配色" options={[["shadcn", "黑白"], ["gs", "彩色"]] as const}
                   value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
-                <PrefsChoice label="界面风格" options={[["solid", "纯色"], ["glass", "毛玻璃"], ["liquid", "液态底栏"]] as const}
+                <PrefsChoice label="界面风格" options={[["solid", "纯色"], ["glass", "毛玻璃"], ["liquid", "局部液态"]] as const}
                   value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
-                {prefs.surfaceStyle === "liquid" && <p className="muted prefs-appearance__hint">纯色页面 · 手机悬浮底栏</p>}
+                {prefs.surfaceStyle === "liquid" && <p className="muted prefs-appearance__hint">纯色页面 · 底栏与局部控件</p>}
                 <fieldset className="prefs-appearance__field">
                   <legend className="prefs-appearance__label">强调色</legend>
                   <p className="muted prefs-appearance__hint">

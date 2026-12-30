@@ -98,10 +98,10 @@ it("applies a named font, resets appearance and disables old-server font edits",
   expect(within(screen.getByRole("group", { name: "界面字体" })).getByRole("button", { name: "自定义" }).hasAttribute("disabled")).toBe(true);
 });
 
-it("keeps only dock tuning in liquid mode and restores ordinary panel controls in glass mode", () => {
+it("keeps only dock tuning in localized liquid mode and restores ordinary panel controls in glass mode", () => {
   show();
   const surfaceGroup = screen.getByRole("group", { name: "界面风格" });
-  const liquidBtn = within(surfaceGroup).getByRole("button", { name: "液态底栏" });
+  const liquidBtn = within(surfaceGroup).getByRole("button", { name: "局部液态" });
   fireEvent.click(liquidBtn);
   expect(liquidBtn.getAttribute("aria-pressed")).toBe("true");
   expect(document.documentElement.dataset.surface).toBe("solid");

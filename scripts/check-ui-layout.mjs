@@ -395,11 +395,85 @@ async function checkLiquidSurface(page, theme) {
       root.dataset.surfaceStyle = "liquid";
       return { liquid, solid };
     });
-    assert.deepEqual(surfaces.liquid, surfaces.solid, route + " non-dock surfaces differ from solid");
+    assert.deepEqual(surfaces.liquid, surfaces.solid, route + " ordinary surfaces differ from solid");
     if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR && route !== "logs") {
       await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${route}.png`) });
     }
   }
+  // Liquid effects intentionally remain on two small controls, not their parent surfaces.
+  await page.goto(origin + "/pallas/tasks?tab=media", { waitUntil: "domcontentloaded" });
+  const chatTab = page.getByRole("tab", { name: "聊天回合" });
+  await chatTab.waitFor();
+  await chatTab.click();
+  await page.waitForFunction(() => {
+    const active = [...document.querySelectorAll(".seg-tabs__trigger[data-state='active']")].find(el => el.textContent === "聊天回合");
+    const indicator = active?.parentElement?.querySelector(".seg-tabs__indicator[data-ready='true']");
+    if (!active || !indicator) return false;
+    const a = active.getBoundingClientRect();
+    const b = indicator.getBoundingClientRect();
+    return Math.abs(a.left - b.left) < 1 && Math.abs(a.width - b.width) < 1 && Math.abs(a.top - b.top) < 1;
+  });
+  const tabMaterial = await chatTab.evaluate(el => {
+    const indicator = el.parentElement.querySelector(".seg-tabs__indicator");
+    const css = getComputedStyle(indicator);
+    const material = { gloss: css.backgroundImage, blur: css.backdropFilter, color: getComputedStyle(el).color };
+    document.documentElement.dataset.surfaceStyle = "solid";
+    const solidText = getComputedStyle(el).color;
+    document.documentElement.dataset.surfaceStyle = "liquid";
+    return { ...material, solidText };
+  });
+  assert.notEqual(tabMaterial.gloss, "none", "selected tab only gets a specular rim");
+  assert.equal(tabMaterial.blur, "none", "tabs never blur their background");
+  assert.equal(tabMaterial.color, tabMaterial.solidText, "selected text keeps its original semantic contrast");
+  await page.goto(origin + "/pallas/preferences", { waitUntil: "domcontentloaded" });
+  const switchInput = page.locator("#prefs-update-changelog");
+  const switchLabel = page.locator("label.console-bool-switch:has(#prefs-update-changelog)");
+  await switchLabel.scrollIntoViewIfNeeded();
+  const switchState = () => switchLabel.evaluate(el => {
+    const track = el.querySelector(".console-bool-switch__track");
+    const thumb = el.querySelector(".console-bool-switch__thumb");
+    const t = track.getBoundingClientRect();
+    const b = thumb.getBoundingClientRect();
+    const css = getComputedStyle(thumb);
+    return { checked: el.querySelector("input").checked, width: t.width, height: t.height,
+      offset: b.left - t.left, contained: b.left >= t.left && b.right <= t.right,
+      gloss: css.backgroundImage, blur: css.backdropFilter, transition: css.transitionDuration };
+  });
+  const beforeSwitch = await switchState();
+  assert.notEqual(beforeSwitch.gloss, "none");
+  assert.equal(beforeSwitch.blur, "none");
+  assert.match(beforeSwitch.transition, /0\.15s/);
+  await switchInput.focus();
+  await page.keyboard.press("Space");
+  await page.waitForFunction(old => {
+    const el = document.getElementById("prefs-update-changelog");
+    if (!el || el.checked === old) return false;
+    const thumb = el.parentElement.querySelector(".console-bool-switch__thumb");
+    const track = el.parentElement.querySelector(".console-bool-switch__track");
+    return Math.abs(thumb.getBoundingClientRect().left - track.getBoundingClientRect().left - (el.checked ? 22 : 4)) < 0.8;
+  }, beforeSwitch.checked);
+  const afterSwitch = await switchState();
+  assert.notEqual(afterSwitch.checked, beforeSwitch.checked);
+  assert.equal(afterSwitch.width, beforeSwitch.width);
+  assert.equal(afterSwitch.height, beforeSwitch.height);
+  assert.ok(afterSwitch.contained && Math.abs(Math.abs(afterSwitch.offset - beforeSwitch.offset) - 18) < 1);
+  assert.equal(await switchInput.evaluate(el => el === document.activeElement), true, "keyboard focus stays on the switch");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(old => document.getElementById("prefs-update-changelog")?.checked === old, beforeSwitch.checked);
+  const controlMedia = await page.context().newCDPSession(page);
+  await controlMedia.send("Emulation.setEmulatedMedia", { features: [
+    { name: "prefers-reduced-motion", value: "reduce" },
+    { name: "prefers-reduced-transparency", value: "reduce" },
+  ] });
+  const plainSwitch = await switchState();
+  assert.equal(plainSwitch.gloss, "none");
+  assert.equal(plainSwitch.transition, "0s");
+  await controlMedia.send("Emulation.setEmulatedMedia", { features: [] });
+  await controlMedia.detach();
+  if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR) {
+    await switchLabel.locator("..").screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-switch.png`) });
+  }
+  console.log("localized liquid " + theme + ": switches slide with stable geometry and keyboard focus; tabs keep a single accent indicator");
   await page.goto(origin + "/pallas/", { waitUntil: "domcontentloaded" });
   const nav = page.getByRole("navigation", { name: "底部导航" });
   await nav.waitFor();

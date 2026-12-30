@@ -1,4 +1,4 @@
-/* Liquid glass surface: mobile dock only; ordinary console surfaces retain the solid theme. */
+/* Localized liquid glass: mobile dock and small interactive indicators; ordinary surfaces stay solid. */
 .shell-mobile-tabbar__lens,
 .shell-mobile-tabbar__glow {
   display: none;
@@ -58,6 +58,60 @@ html[data-theme="light"][data-surface-style="liquid"] {
   --liquid-rim-corner-b: rgb(255 255 255 / 0.48);
   --liquid-rim-bottom: rgb(255 255 255 / 0.74);
   --liquid-tail-top: rgb(255 255 255 / 0.82);
+}
+
+/* Small tactile surfaces only: keep the track and accent legible, and move the
+   real switch thumb rather than jumping between flex alignment positions. */
+html[data-layout="hub"][data-surface-style="liquid"] .console-bool-switch--on .console-bool-switch__track {
+  justify-content: flex-start;
+}
+
+html[data-layout="hub"][data-surface-style="liquid"] .console-bool-switch__thumb {
+  --liquid-switch-x: 0px;
+  transform: translateX(var(--liquid-switch-x));
+  background-image: linear-gradient(155deg, rgb(255 255 255 / 0.26), transparent 46%, rgb(0 0 0 / 0.075));
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.65),
+    inset 0 -1px 1px rgb(0 0 0 / 0.12),
+    0 1px 3px rgb(0 0 0 / 0.22);
+  transition: transform var(--motion-control-duration, 150ms) var(--motion-ease, ease-out),
+    scale 100ms var(--motion-ease, ease-out);
+}
+
+html[data-layout="hub"][data-surface-style="liquid"] .console-bool-switch--on .console-bool-switch__thumb {
+  /* 44px track - 4px border - 4px padding - 18px thumb. */
+  --liquid-switch-x: 18px;
+  transform: translateX(var(--liquid-switch-x));
+}
+
+html[data-layout="hub"][data-surface-style="liquid"] .console-bool-switch:dir(rtl) .console-bool-switch__thumb {
+  transform: translateX(calc(-1 * var(--liquid-switch-x)));
+}
+
+html[data-layout="hub"][data-surface-style="liquid"] .seg-tabs__list > .seg-tabs__indicator {
+  /* Retain the accent and the existing single sliding indicator. A small rim
+     gives the selected surface depth without filtering text or the page. */
+  background-image: linear-gradient(170deg, rgb(255 255 255 / 0.08), transparent 45%, rgb(0 0 0 / 0.035));
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.26), inset 0 -1px 0 rgb(0 0 0 / 0.14);
+  transition:
+    top var(--motion-control-duration, 150ms) var(--motion-ease, ease-out),
+    left var(--motion-control-duration, 150ms) var(--motion-ease, ease-out),
+    width var(--motion-control-duration, 150ms) var(--motion-ease, ease-out),
+    height var(--motion-control-duration, 150ms) var(--motion-ease, ease-out),
+    opacity 120ms ease,
+    scale var(--motion-control-duration, 150ms) var(--motion-ease, ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-layout="hub"][data-surface-style="liquid"][data-motion="standard"]
+    .console-bool-switch:active:has(.console-bool-switch__input:not(:disabled)) .console-bool-switch__thumb {
+    scale: 0.92;
+  }
+
+  html[data-layout="hub"][data-surface-style="liquid"][data-motion="standard"]
+    .seg-tabs__list:has(> .ui-tab-trigger[data-state="active"]:active:not(:disabled)) > .seg-tabs__indicator {
+    scale: 0.98;
+  }
 }
 
 /* Directional specular rim ring: crisp top/bottom & corner refraction, subtle vertical sides. */
@@ -257,6 +311,11 @@ html[data-surface-style="liquid"] :is(
     --liquid-dock-filter: none;
   }
 
+  html[data-layout="hub"][data-surface-style="liquid"] :is(.console-bool-switch__thumb, .seg-tabs__list > .seg-tabs__indicator) {
+    background-image: none;
+    box-shadow: none;
+  }
+
   html[data-surface-style="liquid"] :is(.shell-mobile-tabbar__dock, .shell-mobile-tabbar__search) {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
@@ -307,6 +366,10 @@ html:is([data-motion="off"], [data-motion="gentle"])[data-surface-style="liquid"
   }
 }
 @media (forced-colors: active) {
+  html[data-layout="hub"][data-surface-style="liquid"] :is(.console-bool-switch__thumb, .seg-tabs__list > .seg-tabs__indicator) {
+    background-image: none;
+    box-shadow: none;
+  }
   html[data-surface-style="liquid"] :is(.shell-mobile-tabbar__dock, .shell-mobile-tabbar__search) {
     border: 1px solid ButtonText;
     background: Canvas;
