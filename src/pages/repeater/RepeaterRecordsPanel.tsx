@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import SearchInput from "@/components/SearchInput";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users, Info, FileText } from "lucide-react";
+import { Activity, ArrowLeft, Bot, Clock, Copy, ListTree, Users, Info, FileText, ListFilter } from "lucide-react";
 import "@/styles/management-pages.css";
 import { formatLogDisplayTime, formatLogDisplayDateTime } from "@/utils/logDisplay";
 import "@/styles/repeater-records.css";
@@ -280,33 +280,26 @@ function RecordBrowser({ rows, previewEnabled, archived = false, footer, empty }
   </div>;
 }
 
-function Recent({ recent, previewEnabled }: { recent: RecordRow[]; previewEnabled: boolean }) {
-  const [filter, setFilter] = useState("all");
+function filterRecent(recent: RecordRow[], filter: string) {
+  return recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
+}
+
+function Recent({ recent, previewEnabled, filter = "all", onClearFilter = () => {} }: {
+  recent: RecordRow[]; previewEnabled: boolean; filter?: string; onClearFilter?: () => void;
+}) {
   const [showAll, setShowAll] = useState(false);
-  const rows = recent.filter(r => filter === "all" || (filter === "failed" ? !outcomes[r.outcome] : filter === r.outcome));
+  const rows = filterRecent(recent, filter);
   const visibleCount = 8;
-  return <Card className="min-w-0">
-    <TaskBrowserHeader icon={Activity} title="最近复读" hint={<span className="inline-flex flex-wrap items-center gap-1">实时 · {rows.length} 条
-        <ConfigHelpTrigger title="实时记录范围">近 2 分钟；成功最多 12 条，其余最多 20 条；正文仅记录开启后的新消息</ConfigHelpTrigger>
-      </span>} action={
-      <Select value={filter} onValueChange={value => { setFilter(value); setShowAll(false); }}>
-        <SelectTrigger aria-label="筛选复读结果" className="w-auto min-w-28 gap-2"><SelectValue /></SelectTrigger>
-        <SelectContent>
-          {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
-            <SelectItem key={key} value={key}>{label}</SelectItem>)}
-        </SelectContent>
-      </Select>} />
-    <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
+  return <RecordBrowser key={filter} rows={showAll ? rows : rows.slice(0, visibleCount)} previewEnabled={previewEnabled}
       empty={<div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={() => setFilter("all")}>清除筛选</Button></>}
+        {filter === "all" ? "暂无复读记录" : <>没有符合筛选条件的记录<Button size="sm" variant="outline" onClick={onClearFilter}>清除筛选</Button></>}
       </div>}
       footer={(rows.length > visibleCount || (showAll && rows.length > 8)) && <Button variant="ghost" size="sm" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
         {showAll ? "收起其余记录" : `展开其余 ${rows.length - visibleCount} 条`}
-      </Button>} />
-  </Card>;
+      </Button>} />;
 }
 
-function ArchiveResults({ request, onPageChange, onClear, onLimits }: { request: ArchiveSearch; onPageChange: (offset: number) => void; onClear: () => void; onLimits: (limits: RepeaterArchiveLimits) => void }) {
+function ArchiveResults({ request, onPageChange, onLimits }: { request: ArchiveSearch; onPageChange: (offset: number) => void; onLimits: (limits: RepeaterArchiveLimits) => void }) {
   const client = useQueryClient();
   const key = [...REPEATER_ARCHIVE_QUERY_KEY, request] as const;
   const query = useQuery({
@@ -332,21 +325,14 @@ function ArchiveResults({ request, onPageChange, onClear, onLimits }: { request:
     const timer = window.setTimeout(() => void client.invalidateQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY }), Math.max(0, nextExpiry - Date.now()) + 10);
     return () => window.clearTimeout(timer);
   }, [nextExpiry, client]);
-  const archiveHint = <span className="inline-flex flex-wrap items-center gap-1">本地归档
-        <ConfigHelpTrigger title="本地归档范围">{archiveLimitLabel(query.data)}；正文仅记录开启后的新消息</ConfigHelpTrigger>
-      </span>;
-  return <Card className="min-w-0">
-    <TaskBrowserHeader icon={Activity} title="最近复读" hint={archiveHint}
-      action={<Button variant="outline" size="sm" icon={ArrowLeft} onClick={onClear}>返回实时</Button>} />
-    <StateBlock loading={query.isLoading} error={query.error}>
+  return <StateBlock loading={query.isLoading} error={query.error}>
       {query.data && (query.data.archive_enabled
         ? <RecordBrowser key={JSON.stringify(request)} rows={rows} previewEnabled archived
           empty={<p className="text-sm text-muted-foreground">未找到符合条件的归档记录</p>}
           footer={<ConsolePagerBar page={request.offset / request.limit + 1} pageSize={request.limit}
             hasNext={query.data.has_more} busy={query.isFetching} onPageChange={page => onPageChange((page - 1) * request.limit)} />} />
         : <p className="p-4 text-sm text-muted-foreground">归档尚未启用或暂不可用</p>)}
-    </StateBlock>
-  </Card>;
+    </StateBlock>;
 }
 
 type LatencyBucket = NonNullable<Metrics["latency"]>[string];
@@ -697,10 +683,14 @@ function TraceResult({
   </Card>;
 }
 
-export default function RepeaterRecordsPanel() {
+export default function RepeaterRecordsPanel({ refresh }: { refresh?: ReactNode }) {
   const queryClient = useQueryClient();
   const { botId, groupId } = useAiObservationScope();
   const [messageId, setMessageId] = useState("");
+  const [filter, setFilter] = useState("all");
+  const [composing, setComposing] = useState(false);
+  const searchTimer = useRef<number | undefined>(undefined);
+  const searchLatest = useRef<() => void>(() => {});
   const searchId = useId();
   const [selection, setSelection] = useState<TraceSelection | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -753,7 +743,7 @@ export default function RepeaterRecordsPanel() {
     (!botId || String(row.bot_id) === botId) && (!groupId || String(row.group_id) === groupId));
   const trimmedSearch = messageId.trim();
   const isMessageId = /^-?[1-9]\d*$/.test(trimmedSearch);
-  const canSearch = archiveEnabled || (isMessageId && ((botId && groupId) || query.isSuccess));
+  const canSearch = Boolean(archiveEnabled || (isMessageId && ((botId && groupId) || query.isSuccess)));
   function search() {
     if (!canSearch) return;
     if (archiveEnabled && !(isMessageId && botId && groupId)) {
@@ -769,20 +759,71 @@ export default function RepeaterRecordsPanel() {
     setSelection({ messageId: trimmedSearch, matches, selected: matches.length === 1 ? matches[0] : null });
     setAttempt(n => n + 1);
   }
-  return <div className="space-y-4">
-    <Card className="repeater-tools">
-      <form className="repeater-tools__search" role="search" aria-label={archiveEnabled ? "搜索本地归档" : "按消息 ID 查询"}
-        onSubmit={event => { event.preventDefault(); search(); }}>
-        <SearchInput className="min-w-0 flex-1" aria-label={archiveEnabled ? "消息 ID 或关键词" : "消息 ID"} aria-describedby={searchId}
-          placeholder={archiveEnabled ? "消息 ID 或关键词" : "输入消息 ID"} maxLength={archiveEnabled ? 128 : 20} required={!archiveEnabled} pattern={archiveEnabled ? undefined : "-?[1-9][0-9]*"}
-          value={messageId} onValueChange={value => { setMessageId(value); setSelection(null); setArchiveSearch(null); }} />
-        <Button type="submit" disabled={!canSearch}>查询</Button>
+  useEffect(() => { searchLatest.current = search; });
+  // Keep typing (including IME composition) local and issue only the final search.
+  useEffect(() => {
+    if (!trimmedSearch || !canSearch || composing) return;
+    searchTimer.current = window.setTimeout(() => {
+      searchTimer.current = undefined;
+      searchLatest.current();
+    }, 400);
+    return () => window.clearTimeout(searchTimer.current);
+  }, [messageId, trimmedSearch, canSearch, composing, archiveEnabled, botId, groupId]);
+  const summary = query.data && !query.isError ? <TaskRecordSummary label="复读记录统计（近期有限样本，按 Bot 和群聊筛选）" metrics={[
+    ["近期复读（采样）", recent.length],
+    ["已成功", recent.filter(row => row.outcome === "sent").length],
+    ["处理中", recent.filter(row => row.outcome === "pending").length],
+    ["未发送 / 失败", recent.filter(row => row.outcome !== "sent" && row.outcome !== "pending").length],
+  ]} /> : null;
+  const archived = archiveEnabled && archiveSearch;
+  const clearArchive = () => { setArchiveSearch(null); setMessageId(""); };
+  const hint = archived ? <span className="inline-flex flex-wrap items-center gap-1">本地归档
+      <ConfigHelpTrigger title="本地归档范围">{archiveLimitLabel(archiveLimits)}；正文仅记录开启后的新消息</ConfigHelpTrigger>
+    </span> : <span className="inline-flex flex-wrap items-center gap-1">实时 · {filterRecent(recent, filter).length} 条
+      <ConfigHelpTrigger title="实时记录范围">成功最多 12 条，其余最多 20 条；实时正文保留 2 分钟，仅记录开启后的新消息</ConfigHelpTrigger>
+    </span>;
+  const action = archived ? <Button variant="outline" size="sm" icon={ArrowLeft} onClick={clearArchive}>返回实时</Button> :
+    <ChromeField label="复读结果" icon={ListFilter} className="min-w-0 w-full">
+    <Select value={filter} onValueChange={setFilter}>
+      <SelectTrigger aria-label="筛选复读结果" className="w-full gap-2"><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {Object.entries({ all: "全部结果", ...outcomes, failed: "发送失败" }).map(([key, label]) =>
+          <SelectItem key={key} value={key}>{label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+    </ChromeField>;
+  const recordSearch = <div className="space-y-2">
+      <form role="search" aria-label={archiveEnabled ? "搜索本地归档" : "按消息 ID 查询"}
+        onSubmit={event => {
+          event.preventDefault();
+          if (composing) return;
+          window.clearTimeout(searchTimer.current);
+          searchTimer.current = undefined;
+          search();
+        }}>
+        <SearchInput aria-label={archiveEnabled ? "消息 ID 或关键词" : "消息 ID"} aria-describedby={searchId}
+          placeholder={archiveEnabled ? "消息 ID 或关键词" : "输入消息 ID"} maxLength={archiveEnabled ? 128 : 20}
+          inputMode={archiveEnabled ? "search" : "text"} enterKeyHint="search"
+          onCompositionStart={() => setComposing(true)} onCompositionEnd={() => setComposing(false)}
+          value={messageId} onValueChange={value => {
+            window.clearTimeout(searchTimer.current);
+            setMessageId(value);
+            setSelection(null);
+            setArchiveSearch(null);
+          }} />
       </form>
-      <div className="repeater-tools__actions"><RepeaterPreviewControl archiveLimits={archiveLimits} /><RefreshIconButton showLabel busy={query.isFetching} onClick={() => Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" })])} /></div>
-      <div id={searchId} className="repeater-tools__hint flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{archiveEnabled ? <><span>纯数字按消息 ID 查询</span><ConfigHelpTrigger title="查询方式">留空可浏览本地归档；消息 ID 保留负号</ConfigHelpTrigger></> : <ConsoleMetaRow><ConsoleMetaItem icon={Info} label="查询范围">开启归档后支持关键词；否则仅支持消息 ID（保留负号）</ConsoleMetaItem></ConsoleMetaRow>}</div>
-    </Card>
+      <div className="min-w-0">{action}</div>
+      <div id={searchId} className="repeater-tools__hint flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">{archiveEnabled ? <><span>纯数字按消息 ID 查询</span><ConfigHelpTrigger title="查询方式">输入后自动查询；留空按回车浏览本地归档；消息 ID 保留负号</ConfigHelpTrigger></> : <ConsoleMetaRow><ConsoleMetaItem icon={Info} label="查询范围">开启归档后支持关键词；否则仅支持消息 ID（保留负号）</ConsoleMetaItem></ConsoleMetaRow>}</div>
+  </div>;
+  return <div className="space-y-4">
+    <RepeaterPreviewControl archiveLimits={archiveLimits} refresh={refresh ?? <RefreshIconButton showLabel busy={query.isFetching} onClick={() => Promise.all([query.refetch(), queryClient.refetchQueries({ queryKey: REPEATER_ARCHIVE_QUERY_KEY, type: "active" })])} />} />
+    {summary}
     {selection && <TraceResult selection={selection} attempt={attempt} onClear={() => { setSelection(null); setMessageId(""); }} onSelect={fields => { setSelection({ ...selection, selected: fields }); setAttempt(n => n + 1); }} />}
-    {archiveEnabled && archiveSearch ? <ArchiveResults request={archiveSearch} onPageChange={offset => setArchiveSearch(previous => previous ? { ...previous, offset } : null)} onLimits={setArchiveLimits} onClear={() => { setArchiveSearch(null); setMessageId(""); }} /> : <StateBlock loading={query.isLoading} error={query.error}>{query.data && <Recent recent={recent} previewEnabled={includeContent} />}</StateBlock>}
+    <Card className="min-w-0">
+      <TaskBrowserHeader icon={Activity} title="最近复读" hint={hint}>{recordSearch}</TaskBrowserHeader>
+      {archived ? <ArchiveResults request={archiveSearch} onPageChange={offset => setArchiveSearch(previous => previous ? { ...previous, offset } : null)} onLimits={setArchiveLimits} />
+        : <StateBlock loading={query.isLoading} error={query.error}>{query.data && <Recent key={filter} filter={filter} onClearFilter={() => setFilter("all")} recent={recent} previewEnabled={includeContent} />}</StateBlock>}
+    </Card>
   </div>;
 }
 

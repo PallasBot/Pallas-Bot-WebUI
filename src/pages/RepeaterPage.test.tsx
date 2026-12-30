@@ -98,7 +98,6 @@ it("选择 Bot 和群做群诊断并在复读记录中保留负消息 ID 筛选"
   cleanup();
   openRecords("bot=111&group=222");
   fireEvent.change(await screen.findByLabelText("消息 ID"), { target: { value: "-33" } });
-  fireEvent.click(screen.getByRole("button", { name: "查询" }));
   expect(await screen.findByText("已入队")).toBeTruthy();
   expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: { bot_id: "111", group_id: "222", message_id: "-33", include_content: true } }));
 });
@@ -401,7 +400,7 @@ it("开启和关闭正文无需手动刷新，保留已展开记录并重新查�
       message_preview: include ? { source: "仅详情正文", delivered: ["实际回复"], more: false, remaining_ms: 60000 } : null };
   });
   openRecords();
-  const toggle = await screen.findByRole("checkbox", { name: "显示消息正文" }) as HTMLInputElement;
+  const toggle = await screen.findByRole("checkbox", { name: "记录复读正文" }) as HTMLInputElement;
   expect(toggle.checked).toBe(false);
   await userEvent.click(await screen.findByRole("button", { name: /消息 ID -33/ }));
   await waitFor(() => expect(get).toHaveBeenCalledWith("/repeater-metrics/trace", expect.objectContaining({ params: expect.objectContaining({ include_content: false }) })));
@@ -429,12 +428,12 @@ it("旧 Bot 没有正文开关时不假装可用，保存失败时保留服务�
   get.mockResolvedValue({ counters: {}, timings: {}, lanes: {} });
   openRecords();
   await screen.findByRole("heading", { name: /最近复读/ });
-  expect(screen.queryByRole("checkbox", { name: "显示消息正文" })).toBeNull();
+  expect(screen.queryByRole("checkbox", { name: "记录复读正文" })).toBeNull();
   cleanup();
   fetchConfig.mockResolvedValue(config(false));
   saveConfig.mockRejectedValue(new Error("write failed"));
   openRecords();
-  const toggle = await screen.findByRole("checkbox", { name: "显示消息正文" }) as HTMLInputElement;
+  const toggle = await screen.findByRole("checkbox", { name: "记录复读正文" }) as HTMLInputElement;
   await userEvent.click(toggle);
   expect(await screen.findByText("未能确认保存结果，请重试")).toBeTruthy();
   expect(toggle.checked).toBe(false);
@@ -449,8 +448,7 @@ it("汇总下按负消息 ID 找最近记录，歧义时不盲查多个群", asy
   await screen.findByRole("heading", { name: /最近复读/ });
   const input = screen.getByRole("searchbox", { name: "消息 ID" });
   fireEvent.change(input, { target: { value: "-33" } });
-  await userEvent.click(screen.getByRole("button", { name: "查询" }));
-  expect(screen.getByText(/多条同 ID/)).toBeTruthy();
+  expect(await screen.findByText(/多条同 ID/)).toBeTruthy();
   expect(get.mock.calls.some(([path]) => path === "/repeater-metrics/trace")).toBe(false);
   await userEvent.click(screen.getByRole("button", { name: "Bot 333 · 群 222" }));
   expect(await screen.findByText("已入队")).toBeTruthy();
@@ -459,8 +457,7 @@ it("汇总下按负消息 ID 找最近记录，歧义时不盲查多个群", asy
   await userEvent.click(screen.getByRole("button", { name: "清除查询" }));
   expect((input as HTMLInputElement).value).toBe("");
   fireEvent.change(input, { target: { value: "900" } });
-  await userEvent.click(screen.getByRole("button", { name: "查询" }));
-  expect(screen.getByText(/最近复读中未找到此消息 ID/)).toBeTruthy();
+  expect(await screen.findByText(/最近复读中未找到此消息 ID/)).toBeTruthy();
   expect(get.mock.calls.filter(([path]) => path === "/repeater-metrics/trace")).toHaveLength(1);
 });
 
@@ -493,7 +490,7 @@ it("仅在明确开启时请求有时限的触发标题，过期或关闭后退�
   }
   expect(within(row).getByText("无候选")).toBeTruthy();
   expect(within(list).getByText("关闭即隐藏")).toBeTruthy();
-  await userEvent.click(screen.getByRole("checkbox", { name: "显示消息正文" }));
+  await userEvent.click(screen.getByRole("checkbox", { name: "记录复读正文" }));
   await waitFor(() => expect(screen.queryByText("关闭即隐藏")).toBeNull());
   expect(await screen.findAllByText("无候选")).toHaveLength(2);
   expect(get).toHaveBeenCalledWith("/repeater-metrics", expect.objectContaining({ params: { include_content: false } }));
@@ -514,11 +511,11 @@ it("本地归档可按关键词和消息 ID 跨页查询，关闭立即移除正
   openRecords();
   const input = await screen.findByRole("searchbox", { name: "消息 ID 或关键词" });
   fireEvent.change(input, { target: { value: "关键词" } });
-  fireEvent.click(screen.getByRole("button", { name: "查询" }));
   expect(await screen.findByText("归档关键词正文")).toBeTruthy();
   const archiveHeading = screen.getByRole("heading", { name: /最近复读.*本地归档/ });
   const returnLive = screen.getByRole("button", { name: "返回实时" });
-  expect(archiveHeading.parentElement?.parentElement).toBe(returnLive.parentElement?.parentElement);
+  expect(archiveHeading.closest(".ui-surface-card")).toBe(returnLive.closest(".ui-surface-card"));
+  expect(screen.queryByRole("button", { name: "查询" })).toBeNull();
   await userEvent.click(within(screen.getByRole("list", { name: "归档记录" })).getByRole("button", { name: "复制 ID" }));
   expect(copy).toHaveBeenCalledWith("-33");
   expect(screen.queryByRole("region", { name: "复读详情" })).toBeNull();
@@ -528,12 +525,13 @@ it("本地归档可按关键词和消息 ID 跨页查询，关闭立即移除正
   expect(screen.getByRole("list", { name: "归档记录" })).toBeTruthy();
   expect(post).toHaveBeenCalledWith("/repeater-metrics/search", { keyword: "关键词", offset: 0, limit: 24 }, expect.anything());
   fireEvent.change(input, { target: { value: "-33" } });
-  fireEvent.click(screen.getByRole("button", { name: "查询" }));
   await waitFor(() => expect(post).toHaveBeenCalledWith("/repeater-metrics/search", { message_id: "-33", offset: 0, limit: 24 }, expect.anything()));
   await screen.findByText("归档关键词正文");
-  await userEvent.click(screen.getByRole("checkbox", { name: "本地归档" }));
+  await userEvent.click(screen.getByRole("combobox", { name: "记录复读正文" }));
+  await userEvent.click(await screen.findByRole("option", { name: "关闭" }));
+  await userEvent.click(await screen.findByRole("button", { name: "关闭并清除" }));
   await waitFor(() => expect(screen.queryByText("归档关键词正文")).toBeNull());
-  expect(saveConfig).toHaveBeenCalledWith("repeater", { diagnostic_message_archive: false });
+  expect(saveConfig).toHaveBeenCalledWith("repeater", { diagnostic_message_archive: false, diagnostic_message_preview: false });
 });
 
 it("成功时以真实已投递正文作为第二行，过期预览不展示", async () => {
@@ -553,4 +551,91 @@ it("成功时以真实已投递正文作为第二行，过期预览不展示", a
   expect(list.textContent).toContain("回复：实际发出的复读");
   expect(list.textContent).not.toContain("原因：发送成功");
   expect(list.textContent).not.toContain("过期回复不可见");
+});
+
+it("复读任务统计仅计算当前 Bot/群聊的近期有限样本，并区分总量与发送状态", async () => {
+  fetchConfig.mockResolvedValue({ ...config(false), fields: [...config(false).fields, { name: "diagnostic_message_archive", kind: "bool", current: false }] });
+  get.mockResolvedValue({ counters: { learn_enqueued: 999 }, group_messages: 9999, timings: {}, lanes: {}, recent: [
+    ...["sent", "pending", "miss", "send_failed"].map((outcome, i) => ({ bot_id: 111, group_id: 222, message_id: 100+i, outcome, at: 100, total_ms: 25, steps: [] })),
+    { bot_id: 111, group_id: 333, message_id: 200, outcome: "sent", at: 100, total_ms: 25, steps: [] },
+    { bot_id: 333, group_id: 222, message_id: 300, outcome: "sent", at: 100, total_ms: 25, steps: [] },
+  ] });
+  openRecords("bot=111&group=222");
+  const summary = await screen.findByRole("region", { name: /复读记录统计/ });
+  expect(summary.textContent).toContain("近期复读（采样）4");
+  expect(summary.textContent).toContain("已成功1");
+  expect(summary.textContent).toContain("处理中1");
+  expect(summary.textContent).toContain("未发送 / 失败2");
+  const bodySwitch = await screen.findByRole("combobox", { name: "记录复读正文" });
+  const refresh = screen.getByRole("button", { name: "刷新" });
+  expect(bodySwitch.closest("[data-task-record-controls]")?.contains(refresh)).toBe(true);
+  expect(bodySwitch.textContent).toContain("关闭");
+});
+
+it("三种正文模式严格互斥，归档开启与清除均需确认，按后端 revision 保存", async () => {
+  const buildConfig = (preview: boolean, archive: boolean) => ({
+    ...config(preview), revision: "current-revision",
+    fields: [...config(preview).fields, { name: "diagnostic_message_archive", kind: "bool", current: archive }],
+  });
+  let actual = buildConfig(false, false);
+  fetchConfig.mockImplementation(async () => actual);
+  saveConfig.mockImplementation(async (_, values) => {
+    actual = buildConfig(values.diagnostic_message_preview, values.diagnostic_message_archive);
+    return actual;
+  });
+  get.mockResolvedValue({ counters: {}, timings: {}, lanes: {}, recent: [] });
+  openRecords();
+  const mode = await screen.findByRole("combobox", { name: "记录复读正文" });
+  const choose = async (name: string) => {
+    await waitFor(() => expect(mode.getAttribute("data-disabled")).toBeNull());
+    await userEvent.click(mode);
+    await userEvent.click(await screen.findByRole("option", { name }));
+  };
+  await choose("归档 24 小时");
+  await userEvent.click(await screen.findByRole("button", { name: "取消" }));
+  expect(saveConfig).not.toHaveBeenCalled();
+  expect(mode.textContent).toContain("关闭");
+  await choose("实时 2 分钟");
+  await waitFor(() => expect(mode.textContent).toContain("实时 2 分钟"));
+  expect(saveConfig).toHaveBeenLastCalledWith("repeater", { diagnostic_message_preview: true, diagnostic_message_archive: false }, "current-revision");
+  await choose("归档 24 小时");
+  await userEvent.click(await screen.findByRole("button", { name: "开启归档" }));
+  await waitFor(() => expect(mode.textContent).toContain("归档 24 小时"));
+  expect(saveConfig).toHaveBeenLastCalledWith("repeater", { diagnostic_message_preview: false, diagnostic_message_archive: true }, "current-revision");
+  await choose("实时 2 分钟");
+  await userEvent.click(await screen.findByRole("button", { name: "取消" }));
+  expect(mode.textContent).toContain("归档 24 小时");
+  await choose("实时 2 分钟");
+  await userEvent.click(await screen.findByRole("button", { name: "关闭并清除" }));
+  await waitFor(() => expect(mode.textContent).toContain("实时 2 分钟"));
+  expect(saveConfig).toHaveBeenLastCalledWith("repeater", { diagnostic_message_preview: true, diagnostic_message_archive: false }, "current-revision");
+  await choose("关闭");
+  await userEvent.click(await screen.findByRole("button", { name: "关闭并清除" }));
+  await waitFor(() => expect(mode.textContent).toContain("关闭"));
+  expect(saveConfig).toHaveBeenLastCalledWith("repeater", { diagnostic_message_preview: false, diagnostic_message_archive: false }, "current-revision");
+});
+
+it("归档搜索自动防抖，中文输入法完成前不查询，清空回到实时", async () => {
+  fetchConfig.mockResolvedValue({ ...config(false), fields: [...config(false).fields,
+    { name: "diagnostic_message_archive", kind: "bool", current: true }] });
+  get.mockResolvedValue({ counters: {}, recent: [], timings: {}, lanes: {} });
+  post.mockResolvedValue({ archive_enabled: true, recent: [], has_more: false });
+  openRecords();
+  const input = await screen.findByRole("searchbox", { name: "消息 ID 或关键词" });
+  fireEvent.compositionStart(input);
+  fireEvent.change(input, { target: { value: "guan" } });
+  await new Promise(resolve => setTimeout(resolve, 460));
+  expect(post).not.toHaveBeenCalled();
+  fireEvent.change(input, { target: { value: "归档" } });
+  fireEvent.compositionEnd(input);
+  fireEvent.change(input, { target: { value: "归档关键词" } });
+  await waitFor(() => expect(post).toHaveBeenCalledWith("/repeater-metrics/search",
+    { keyword: "归档关键词", offset: 0, limit: 24 }, expect.anything()));
+  expect(post).toHaveBeenCalledTimes(1);
+  await userEvent.click(screen.getByRole("button", { name: "清除搜索" }));
+  expect(await screen.findByRole("combobox", { name: "筛选复读结果" })).toBeTruthy();
+  expect((input as HTMLInputElement).value).toBe("");
+  fireEvent.submit(screen.getByRole("search", { name: "搜索本地归档" }));
+  await waitFor(() => expect(post).toHaveBeenCalledWith("/repeater-metrics/search",
+    { keyword: "", offset: 0, limit: 24 }, expect.anything()));
 });

@@ -229,7 +229,7 @@ const fixtures = {
       { layer: "execution", stage: "delivery", decision: "sent", reason: "delivery_complete", ts: new Date(now * 1000).toISOString(), metrics: {} },
     ], truncated: false, body: { input_text: "聊天请求示例", output_text: "实际聊天回复", expires_at: now + 3600 },
   },
-  "/llm/media-tasks": { scope: { bot_id: null, group_id: null }, state: "all", counts: { all: 1, failed: 1, active: 0 }, items: [failedDraw], total: 1, count: 1, offset: 0, limit: 20 },
+  "/llm/media-tasks": { scope: { bot_id: null, group_id: null }, state: "all", counts: { all: 1, succeeded: 0, failed: 1, timeout: 0, interrupted: 0, active: 0 }, items: [failedDraw], total: 1, count: 1, offset: 0, limit: 20 },
   "/llm/media-tasks/fixture-failed-draw": { ...failedDraw, body: { input_text: "测试绘图需求：白色山茶花", expires_at: now + 3600 } },
   "/logs": { entries: [{ id: 1, time: "2026-12-23 12:00:00", level: "info", scope: "hub", message: "unrelated current log" }], lines: [], max: 200, log_sources: ["hub", "work"], sharded_logs: false },
   "/log-errors": { log_error_log: [{ rpc: false, at: now, plugin: "task/media", exc_type: "TaskError", message: "媒体任务失败 [任务 fixture-failed-draw]", traceback: "任务 ID：[fixture-failed-draw]" }] },
@@ -748,6 +748,61 @@ async function checkMediaPolish(page, theme) {
   } finally { await page.unroute(routeMatch); }
 }
 
+async function checkTaskRecordControls(page, theme) {
+  const metricsRoute = url => url.origin === origin && url.pathname === "/pallas/api/repeater-metrics";
+  await page.route(metricsRoute, route => route.fulfill({ json: { ok: true, data: { ...fixtures["/repeater-metrics"], recent: repeaterArchiveRows.map((row, i) => ({ ...row, at: now - 12 - i * 10, trigger_preview: { ...row.trigger_preview, remaining_ms: 90000 } })) } } }));
+  try {
+  for (const width of [1440, 390, 320]) {
+    await page.setViewportSize({ width, height: width >= 768 ? 900 : 844 });
+    let rowHeight;
+    for (const [tab, switchLabel, summaryName] of [
+      ["media", "记录任务正文", /媒体任务统计/],
+      ["turns", "记录任务正文", /聊天回合统计/],
+      ["repeater", "记录复读正文", /复读记录统计/],
+    ]) {
+      await page.goto(origin + "/pallas/tasks?tab=" + tab, { waitUntil: "domcontentloaded" });
+      const row = page.locator("[data-task-record-controls]");
+      await row.getByRole(tab === "repeater" ? "combobox" : "checkbox", { name: switchLabel }).waitFor();
+      await page.getByRole("region", { name: summaryName }).waitFor();
+      const refresh = row.getByRole("button", { name: "刷新", exact: true });
+      await refresh.waitFor();
+      assert.equal(await page.locator('[data-ui-zone="tasks"]').getByRole("button", { name: "刷新", exact: true }).count(), 1);
+      const geometry = await row.evaluate(el => {
+        const input = el.querySelector('input[type="checkbox"], button[role="combobox"]');
+        const button = el.querySelector('button[aria-label="刷新"]');
+        const b = button.getBoundingClientRect();
+        // Switch input is visually hidden; measure its actual label.
+        const visibleSwitch = (input.closest("label") || input).getBoundingClientRect();
+        return { sameRow: Math.abs((visibleSwitch.top + visibleSwitch.bottom) / 2 - (b.top + b.bottom) / 2) <= 2,
+          fits: el.scrollWidth <= el.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 };
+      });
+      const masthead = await page.locator(".ai-runtime-masthead").evaluate(el => [...el.querySelectorAll('button[role="combobox"]')].every(button => button.getBoundingClientRect().right <= el.getBoundingClientRect().right + 1));
+      assert.ok(masthead, `task masthead selectors fit ${tab} ${width}px`);
+      const height = (await row.locator("..").boundingBox()).height;
+      if (tab === "media") rowHeight = height;
+      else if (width === 390) assert.ok(Math.abs(height - rowHeight) <= 2, `task record control cards should align: ${tab} ${width}px ${height} vs ${rowHeight}`);
+      assert.ok(geometry.sameRow && geometry.fits, `task body controls ${tab} ${width}px ${JSON.stringify(geometry)}`);
+      await refresh.click();
+      await page.waitForFunction(() => !document.querySelector('[data-task-record-controls] button[aria-label="刷新"]')?.disabled);
+      if (process.env.UI_TEST_TASK_RECORDS_SHOTS && width === 390) await page.screenshot({ path: path.join(process.env.UI_TEST_TASK_RECORDS_SHOTS, `${tab}-${theme}-${width}.png`) });
+      if (tab === "repeater") {
+        assert.match(await row.getByRole("combobox", { name: "记录复读正文" }).innerText(), /归档 24 小时/);
+        const query = page.getByRole("searchbox", { name: "消息 ID 或关键词" });
+        const resultFilter = page.getByRole("combobox", { name: "筛选复读结果" });
+        assert.ok((await resultFilter.boundingBox()).y > (await query.boundingBox()).y, "result filter follows search");
+        assert.equal(await page.getByRole("button", { name: "查询", exact: true }).count(), 0);
+        await query.fill("归档关键词");
+        await page.getByRole("list", { name: "归档记录" }).waitFor();
+        await query.fill("");
+        await query.pressSequentially("归档关键词");
+        assert.equal(await query.inputValue(), "归档关键词", "search focus survives return to real-time");
+      }
+      console.log(`task controls ${theme} ${tab} ${width}px: one refresh, same row, no overflow`);
+    }
+  }
+  } finally { await page.unroute(metricsRoute); }
+}
+
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
   headless: true,
@@ -769,7 +824,7 @@ try {
           }
         }).observe(document, { childList: true, subtree: true });
         window.EventSource = class { close() {} };
-      }, { theme, surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
+      }, { theme, surfaceStyle: process.env.UI_TEST_TASK_RECORDS_ONLY ? "liquid" : surfaceStyle, motionPreference: "off", sidebarLayout: "docked", sidebarCollapsed: false });
       let logCopyFixture;
       let setupRequired = false;
       let setupWrites = 0;
@@ -924,6 +979,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      await checkTaskRecordControls(page, theme);
+      if (process.env.UI_TEST_TASK_RECORDS_ONLY) {
+        assert.deepEqual(errors, []);
+        continue;
+      }
       if (process.env.UI_TEST_MEDIA_ONLY) {
         await checkMediaPolish(page, theme);
         assert.deepEqual(errors, []);
@@ -1425,7 +1485,6 @@ try {
         }
         const search = page.getByRole("searchbox", { name: "消息 ID 或关键词" });
         await search.fill("归档关键词");
-        await page.getByRole("button", { name: "查询", exact: true }).click();
         const archiveList = page.getByRole("list", { name: "归档记录" });
         await archiveList.locator('[data-task-scope="bot"] svg.lucide-bot').first().waitFor();
         assert.ok(await archiveList.locator('[data-task-scope="group"] svg.lucide-users').first().isVisible(), "repeater group icon");

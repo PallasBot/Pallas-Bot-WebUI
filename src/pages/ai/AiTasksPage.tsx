@@ -1,7 +1,7 @@
 import { formatLocalDateTime } from "@/utils/localDateTime";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Copy, ListTodo, Plus, X } from "lucide-react";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
@@ -708,11 +708,11 @@ function AiRemindersPanel() {
   );
 }
 
-export default function AiTasksPage() {
+export default function AiTasksPage({ refresh }: { refresh?: ReactNode }) {
   const [params] = useSearchParams();
   const tab = readAiTaskTab(params);
   if (tab === "reminders") return <AiRemindersPanel />;
-  return <div className="space-y-4"><TaskBodySettings />
+  return <div className="space-y-4"><TaskBodySettings refresh={refresh} />
     {tab === "turns" ? <AiChatTurnsPanel /> : <AiMediaTasksPanel />}
   </div>;
 }

@@ -20,6 +20,23 @@ export function TaskBrowserHeader({ icon, title, hint, action, children }: {
   </CardHeader>;
 }
 
+/** Settings and refresh occupy the same compact row on each task record tab. */
+export function TaskRecordControls({ label, description, toggle, refresh, children }: {
+  label: ReactNode; description?: ReactNode; toggle?: ReactNode; refresh?: ReactNode; children?: ReactNode;
+}) {
+  return <Card className="min-w-0 space-y-2 px-3 py-2.5 text-sm">
+    <div data-task-record-controls className="flex min-h-10 min-w-0 items-center gap-2">
+      <div className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1">
+        <span className="font-medium">{label}</span>
+        {description && <span className="text-xs text-muted-foreground">{description}</span>}
+      </div>
+      {toggle && <div className="flex shrink-0 items-center">{toggle}</div>}
+      {refresh && <div className="shrink-0">{refresh}</div>}
+    </div>
+    {children}
+  </Card>;
+}
+
 export function TaskRecordHeading({ children }: { children: ReactNode }) {
   return <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">{children}</div>;
 }

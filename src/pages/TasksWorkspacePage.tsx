@@ -12,7 +12,7 @@ import RepeaterRecordsPanel from "@/pages/repeater/RepeaterRecordsPanel";
 
 const TASK_REFRESH_KEYS = [
   ["agent-tasks"], ["media-tasks"], ["chat-turns"], ["chat-turn"], ["task-body-settings"],
-  ["repeater-metrics"], ["repeater-archive"],
+  ["repeater-metrics"], ["repeater-archive"], ["repeater-trace"], ["plugin-config", "repeater"],
 ] as const;
 
 export default function TasksWorkspacePage() {
@@ -28,21 +28,23 @@ export default function TasksWorkspacePage() {
     }
   }, [queryClient]);
   const tab = readAiTaskTab(params);
+  const refreshButton = <AiObservationRefresh onRefresh={refresh} refreshing={refreshing} showLabel />;
   return (
     <AiObservationScopeProvider>
       <AiObservationChromeProvider>
         <div data-ui-zone="tasks" className="console-hub-page w-full page-viewport">
           <PageMasthead
             title="任务"
-            actions={<AiObservationChromeTools inline section="tasks" className="flex min-w-0 flex-wrap items-center gap-2" />}
+            actions={<AiObservationChromeTools inline section="tasks" className="ai-observation-layout__tools--tasks flex min-w-0 flex-wrap items-center gap-2" />}
             className="ai-runtime-masthead"
+            responsiveActions
           />
           <div className="console-control-row flex min-w-0 flex-wrap items-center gap-2">
             <AiTaskTabs />
-            <AiObservationRefresh onRefresh={refresh} refreshing={refreshing} showLabel />
+            {tab === "reminders" && refreshButton}
           </div>
           <div className="page-viewport__body">
-            {tab === "repeater" ? <RepeaterRecordsPanel /> : <AiTasksPage />}
+            {tab === "repeater" ? <RepeaterRecordsPanel refresh={refreshButton} /> : <AiTasksPage refresh={refreshButton} />}
           </div>
         </div>
       </AiObservationChromeProvider>

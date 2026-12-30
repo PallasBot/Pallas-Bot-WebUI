@@ -1,15 +1,17 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { TurnPage } from "@/api/chatTurnsApi";
 import { taskBodySettingKey, updateTaskBodySetting, useTaskBodySetting } from "@/api/taskBodyApi";
 import { Switch } from "@/components/ui/switch";
 import { useConsoleConfirm } from "@/hooks/useConsoleConfirm";
 import { pushConsoleToast } from "@/utils/consoleToast";
 
+import { TaskRecordControls } from "./TaskRecordBrowser";
+
 const details = [["media-tasks", "detail"], ["chat-turn"]] as const;
 
-export default function TaskBodySettings() {
+export default function TaskBodySettings({ refresh }: { refresh?: ReactNode }) {
   const client = useQueryClient();
   const setting = useTaskBodySetting();
   const { confirm, confirmDialog } = useConsoleConfirm();
@@ -59,14 +61,11 @@ export default function TaskBodySettings() {
   }
 
   return <>
-    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-pallas-md border border-border/60 bg-card px-3 py-2.5 text-sm">
-      <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
-        <span className="font-medium">记录任务正文</span>
-        <span className="text-xs text-muted-foreground">{setting.isLoading ? "检查设置中…" : unsupported ? "更新 Bot 后可用" : setting.isError ? "设置暂不可用" : enabled ? "全局开启 · 最长 24 小时" : "默认关闭 · 开启后记录"}</span>
-      </div>
-      <Switch aria-label="记录任务正文" checked={enabled} disabled={!setting.data || setting.isError || awaitingConfirmation || mutation.isPending}
-        onCheckedChange={value => void change(value)} />
-    </div>
+    <TaskRecordControls label="记录任务正文"
+      description={setting.isLoading ? "检查设置中…" : unsupported ? "更新 Bot 后可用" : setting.isError ? "设置暂不可用" : enabled ? "全局开启 · 最长 24 小时" : "默认关闭 · 开启后记录"}
+      refresh={refresh}
+      toggle={<Switch aria-label="记录任务正文" checked={enabled} disabled={!setting.data || setting.isError || awaitingConfirmation || mutation.isPending}
+        onCheckedChange={value => void change(value)} />} />
     {confirmDialog}
   </>;
 }
