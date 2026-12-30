@@ -114,10 +114,10 @@ it("applies expanded appearance ranges including exact zero and maximum CSS vari
   expect(style.getPropertyValue("--shadow-intensity")).toBe("2.5");
 });
 
-it("persists liquid surface style while keeping glass fallback on data-surface", () => {
+it("preserves stored liquid preference but uses solid page surfaces", () => {
   writePrefs({ surfaceStyle: "liquid" });
   expect(readPrefs().surfaceStyle).toBe("liquid");
-  expect(document.documentElement.dataset.surface).toBe("glass");
+  expect(document.documentElement.dataset.surface).toBe("solid");
   expect(document.documentElement.dataset.surfaceStyle).toBe("liquid");
   writePrefs({ surfaceStyle: "solid" });
   expect(readPrefs().surfaceStyle).toBe("solid");

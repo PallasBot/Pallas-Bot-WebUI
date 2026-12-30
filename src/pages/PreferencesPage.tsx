@@ -230,12 +230,11 @@ export default function PreferencesPage() {
               <div className="prefs-appearance__controls">
                 <PrefsChoice label="主题" options={[["light", "浅色"], ["dark", "深色"], ["system", "跟随系统"]] as const}
                   value={prefs.theme} onChange={(theme) => patchPrefs({ theme })} />
-                <div className="prefs-appearance__compact-row">
-                  <PrefsChoice label="配色" options={[["shadcn", "黑白"], ["gs", "彩色"]] as const}
-                    value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
-                  <PrefsChoice label="面板风格" options={[["solid", "纯色"], ["glass", "毛玻璃"], ["liquid", "液态"]] as const}
-                    value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
-                </div>
+                <PrefsChoice label="配色" options={[["shadcn", "黑白"], ["gs", "彩色"]] as const}
+                  value={prefs.uiPreset} onChange={(uiPreset) => patchPrefs({ uiPreset })} />
+                <PrefsChoice label="界面风格" options={[["solid", "纯色"], ["glass", "毛玻璃"], ["liquid", "液态底栏"]] as const}
+                  value={prefs.surfaceStyle} onChange={(surfaceStyle) => patchPrefs({ surfaceStyle })} />
+                {prefs.surfaceStyle === "liquid" && <p className="muted prefs-appearance__hint">纯色页面 · 手机悬浮底栏</p>}
                 <fieldset className="prefs-appearance__field">
                   <legend className="prefs-appearance__label">强调色</legend>
                   <p className="muted prefs-appearance__hint">
@@ -299,7 +298,7 @@ export default function PreferencesPage() {
                   </div>
                   <p className="muted prefs-appearance__hint">仅切换主题、面板与侧栏，不改动背景或其他偏好</p>
                 </div>
-                <PrefsAppearancePreview glass={prefs.surfaceStyle !== "solid"} />
+                <PrefsAppearancePreview glass={prefs.surfaceStyle === "glass"} />
                 <PrefsChoice label="组件动效" options={[["off", "关闭"], ["gentle", "轻柔"], ["standard", "标准"]] as const}
                   value={prefs.motionPreference} onChange={(motionPreference) => patchPrefs({ motionPreference })} />
                 <p className="muted prefs-appearance__hint">跟随系统减少动态效果</p>
@@ -317,14 +316,16 @@ export default function PreferencesPage() {
                 <PrefsRange id="prefs-shadow-intensity" label="卡片阴影（0% 为关闭）" value={Math.round(prefs.shadowIntensity * 100)} min={0} max={legacyRanges ? 180 : 250} step={5} unit="%"
                   onChange={(value) => patchPrefs({ shadowIntensity: value / 100 })} />
                 {prefs.surfaceStyle === "glass" || prefs.surfaceStyle === "liquid" ? <>
-                  <PrefsRange id="prefs-glass-blur" label="背景模糊" value={prefs.glassBlur} min={legacyRanges ? 8 : 0} max={legacyRanges ? 40 : 60} unit="px"
+                  <PrefsRange id="prefs-glass-blur" label={prefs.surfaceStyle === "liquid" ? "底栏模糊" : "背景模糊"} value={prefs.surfaceStyle === "liquid" ? Math.min(26, prefs.glassBlur) : prefs.glassBlur} min={legacyRanges ? 8 : 0} max={prefs.surfaceStyle === "liquid" ? 26 : legacyRanges ? 40 : 60} unit="px"
                     onChange={(glassBlur) => patchPrefs({ glassBlur })} />
-                  <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={legacyRanges ? 8 : 0} max={legacyRanges ? 88 : 100} unit="%"
-                    onChange={(value) => patchPrefs({ cardGlassOpacity: value / 100 })} />
-                  <p className="muted prefs-appearance__hint">透明度过高可能影响文字清晰度</p>
+                  {prefs.surfaceStyle === "glass" ? <>
+                    <PrefsRange id="prefs-card-opacity" label="面板不透明度" value={Math.round(prefs.cardGlassOpacity * 100)} min={legacyRanges ? 8 : 0} max={legacyRanges ? 88 : 100} unit="%"
+                      onChange={(value) => patchPrefs({ cardGlassOpacity: value / 100 })} />
+                    <p className="muted prefs-appearance__hint">透明度过高可能影响文字清晰度</p>
+                  </> : null}
                   {prefs.surfaceStyle === "liquid" ? <>
                     <div className="prefs-switch-row">
-                      <label className="prefs-switch-row__label" htmlFor="prefs-liquid-refraction">边缘光学折射（本机）</label>
+                      <label className="prefs-switch-row__label" htmlFor="prefs-liquid-refraction">底栏光学折射（本机）</label>
                       <Switch id="prefs-liquid-refraction" checked={refractionSupported && liquidRefraction}
                         disabled={!refractionSupported}
                         onCheckedChange={(enabled) => {
@@ -333,7 +334,7 @@ export default function PreferencesPage() {
                         }} />
                     </div>
                     <p className="muted prefs-appearance__hint">
-                      {refractionSupported ? "仅本机生效，开启后为底栏与侧栏叠加 SVG 边缘折射" : "当前浏览器不支持 SVG 背景折射，自动使用高通透镜面层"}
+                      {refractionSupported ? "仅本机生效，开启后为底栏叠加 SVG 边缘折射" : "当前浏览器不支持 SVG 背景折射，使用镜面层"}
                     </p>
                   </> : null}
                 </> : null}

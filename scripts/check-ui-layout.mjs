@@ -312,7 +312,7 @@ async function checkLiquidSurface(page, theme) {
     return raw;
   });
   await page.reload({ waitUntil: "domcontentloaded" });
-  await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid");
+  await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid" && document.documentElement.dataset.surface === "solid");
   await page.locator(".home-kpi-bar").waitFor();
   for (const [width, height] of [[320, 700], [402, 681], [768, 800], [844, 390], [1440, 900]]) {
     await page.setViewportSize({ width, height });
@@ -330,14 +330,20 @@ async function checkLiquidSurface(page, theme) {
           bg: style.backgroundColor, image: style.backgroundImage, filter: style.backdropFilter,
           shadow: style.boxShadow, outline: getComputedStyle(element, "::before").content };
       };
-      return { doc: document.documentElement.scrollWidth - innerWidth,
+      const root = document.documentElement;
+      const ordinary = () => [".shell__bg", ".home-kpi-bar", ".home-card", ".shell__sidebar", ".shell__mobile-topbar", ".shell__mobile-topbar-menu", ".home-acct-pending-pill", ".shell__nav-link.is-router-active"].map(css);
+      const liquidOrdinary = ordinary();
+      root.dataset.surfaceStyle = "solid";
+      const solidOrdinary = ordinary();
+      root.dataset.surfaceStyle = "liquid";
+      return { doc: document.documentElement.scrollWidth - innerWidth, liquidOrdinary, solidOrdinary,
         background: css(".shell__bg"), panel: css(".home-kpi-bar"),
         menu: css(".shell__mobile-topbar-menu"), dock: css(".shell-mobile-tabbar__dock"),
         search: css(".shell-mobile-tabbar__search"), topSearch: css(".shell__mobile-topbar [aria-label='全局搜索']") };
     });
     assert.ok(geometry.doc <= 1 && geometry.panel.bg !== "rgba(0, 0, 0, 0)", "liquid panel must be visible " + JSON.stringify(geometry));
-    assert.ok(geometry.panel.filter.includes("blur("), "liquid panel must have a valid filter");
-    assert.notEqual(geometry.background.image, "none", "liquid backdrop has no atmosphere");
+    assert.equal(geometry.panel.filter, "none", "ordinary panels must not blur in dock mode");
+    assert.deepEqual(geometry.liquidOrdinary, geometry.solidOrdinary, "non-dock surfaces must be identical to solid mode");
     if (width < 1024) {
       assert.ok(geometry.menu.width >= 44 && geometry.menu.height >= 44);
       assert.equal(geometry.menu.outline, "none", "top menu must not get a second glass lens");
@@ -367,7 +373,7 @@ async function checkLiquidSurface(page, theme) {
       await page.evaluate(() => document.activeElement?.blur());
       await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${width}.png`) });
     }
-    console.log(`liquid ${theme} ${width}×${height}: panel material, one search, focus, dock geometry`);
+    console.log(`liquid dock ${theme} ${width}×${height}: solid page surfaces, one search, focus, dock geometry`);
   }
   // Shared cards & fields on representative governance, statistics, task and configuration routes.
   await page.setViewportSize({ width: 402, height: 681 });
@@ -377,6 +383,19 @@ async function checkLiquidSurface(page, theme) {
     await page.waitForFunction(() => document.documentElement.dataset.surfaceStyle === "liquid");
     assert.equal(await page.getByRole("button", { name: "全局搜索", exact: true }).count(), 1);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), route + " liquid overflow");
+    const surfaces = await page.evaluate(() => {
+      const root = document.documentElement;
+      const styles = () => Array.from(document.querySelectorAll(".panel, .ui-card, .ui-surface-card, .chrome-tools, .shell__mobile-topbar, .console-control")).filter(el => el.getBoundingClientRect().width > 0).map(el => {
+        const css = getComputedStyle(el);
+        return [css.background, css.border, css.boxShadow, css.backdropFilter, css.borderRadius];
+      });
+      const liquid = styles();
+      root.dataset.surfaceStyle = "solid";
+      const solid = styles();
+      root.dataset.surfaceStyle = "liquid";
+      return { liquid, solid };
+    });
+    assert.deepEqual(surfaces.liquid, surfaces.solid, route + " non-dock surfaces differ from solid");
     if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR && route !== "logs") {
       await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${route}.png`) });
     }
