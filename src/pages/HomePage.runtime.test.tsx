@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router-dom";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -53,6 +53,7 @@ const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
   clients.splice(0).forEach(client => client.clear());
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 function mount(health?: { pallas_bot: string }) {
@@ -85,6 +86,7 @@ it.each(["release", "development"])("shows the loaded %s build and keeps the ful
 
 describe("dashboard independent performance sampling", () => {
   it("shows CPU before a delayed overview, refreshes only runtime, then stops on unmount", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     let finishOverview!: (data: HomeOverviewData) => void;
     api.overview.mockImplementation(() => new Promise<HomeOverviewData>(resolve => { finishOverview = resolve; }));
     api.runtime.mockResolvedValueOnce({ cpu_percent: 23, cpu_per_core: [23], docker: null })
@@ -96,7 +98,8 @@ describe("dashboard independent performance sampling", () => {
     expect(api.overview).toHaveBeenCalledTimes(1);
     const renders = api.favorites.mock.calls.length;
     const first = api.runtime.mock.calls.length;
-    await waitFor(() => expect(view.container.querySelector(".home-sys-card__value")?.textContent).toMatch(/^67/), { timeout: 4500 });
+    await act(() => vi.advanceTimersByTimeAsync(3_000));
+    await waitFor(() => expect(view.container.querySelector(".home-sys-card__value")?.textContent).toMatch(/^67/));
     expect(api.runtime.mock.calls.length).toBeGreaterThan(first);
     expect(api.favorites).toHaveBeenCalledTimes(renders);
     expect(api.overview).toHaveBeenCalledTimes(1);
@@ -107,9 +110,9 @@ describe("dashboard independent performance sampling", () => {
     expect(screen.getByText("Test GPU")).toBeTruthy();
     view.unmount();
     const count = api.runtime.mock.calls.length;
-    await new Promise(resolve => setTimeout(resolve, 3300));
+    await act(() => vi.advanceTimersByTimeAsync(3_300));
     expect(api.runtime).toHaveBeenCalledTimes(count);
-  }, 12_000);
+  });
 
   it("refreshes the independent cards together on manual refresh", async () => {
     api.overview.mockResolvedValue(overview);
@@ -127,14 +130,15 @@ describe("dashboard independent performance sampling", () => {
   });
 
   it("retains the old Bot system data and does not poll a missing endpoint", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     api.overview.mockResolvedValue(overview);
     api.runtime.mockResolvedValue(null);
     api.system.mockResolvedValue(system);
     const view = mount();
     await waitFor(() => expect(view.container.querySelector(".home-sys-card__value")?.textContent).toMatch(/^1/));
-    await new Promise(resolve => setTimeout(resolve, 3300));
+    await act(() => vi.advanceTimersByTimeAsync(3_300));
     expect(api.runtime).toHaveBeenCalledTimes(1);
-  }, 8_000);
+  });
 });
 
 
