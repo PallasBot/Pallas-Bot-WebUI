@@ -11,6 +11,7 @@ import {
   Layers,
   LineChart,
   ListTodo,
+  Package,
   Palette,
   Radio,
   Repeat2,
@@ -64,6 +65,7 @@ export const MAIN_NAV_ITEMS: MainNavItem[] = [
   { to: "/database", label: "数据库", section: "数据", icon: Database, notice: DATABASE_LIFECYCLE_NOTICE },
   { to: "/database/backups", label: "备份管理", section: "数据", icon: Archive },
   { to: "/files", label: "文件管理", section: "数据", icon: FolderOpen },
+  { to: "/data-packs", label: "数据包管理", section: "数据", icon: Package },
   {
     to: "/community",
     label: "统计与语料",

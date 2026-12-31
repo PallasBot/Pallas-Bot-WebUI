@@ -21,6 +21,7 @@ const DatabasePage = lazy(() => import("@/pages/DatabasePage"));
 const BlacklistPage = lazy(() => import("@/pages/BlacklistPage"));
 const InboundFilterPage = lazy(() => import("@/pages/InboundFilterPage"));
 const FileManagerPage = lazy(() => import("@/pages/FileManagerPage"));
+const DataPacksPage = lazy(() => import("@/pages/DataPacksPage"));
 const FriendsGroupsPage = lazy(() => import("@/pages/FriendsGroupsPage"));
 const InstancesPage = lazy(() => import("@/pages/InstancesPage"));
 const LogErrorsPage = lazy(() => import("@/pages/LogErrorsPage"));
@@ -135,6 +136,7 @@ export default function App() {
         <Route path="inbound-filter" element={<InboundFilterPage />} />
         <Route path="database/backups" element={<DatabaseBackupsPage />} />
         <Route path="files" element={<FileManagerPage />} />
+        <Route path="data-packs" element={<DataPacksPage />} />
         <Route path="community" element={<CommunityPage />} />
         <Route path="community-gallery" element={<CommunityGalleryPage />} />
         <Route path="corpus-config" element={<Navigate to="/plugins/pb_core" replace />} />

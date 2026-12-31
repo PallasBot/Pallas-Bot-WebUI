@@ -24,6 +24,7 @@ const ROUTE_CHUNKS: Record<string, RouteLoader[]> = {
   "/database": [() => import("@/pages/DatabasePage")],
   "/database/backups": [() => import("@/pages/DatabaseBackupsPage")],
   "/files": [() => import("@/pages/FileManagerPage")],
+  "/data-packs": [() => import("@/pages/DataPacksPage")],
   "/community": [() => import("@/pages/CommunityPage")],
   "/community-gallery": [() => import("@/pages/CommunityPage")],
   "/preferences": [() => import("@/pages/PreferencesPage")],

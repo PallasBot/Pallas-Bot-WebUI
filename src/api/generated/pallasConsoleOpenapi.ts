@@ -3025,6 +3025,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/data-packs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inventory */
+        get: operations["inventory_pallas_api_data_packs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/data-packs/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Configure */
+        post: operations["configure_pallas_api_data_packs_config_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pallas/api/data-packs/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Update */
+        post: operations["update_pallas_api_data_packs_update_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/common-config/sections": {
         parameters: {
             query?: never;
@@ -6300,6 +6351,11 @@ export interface components {
             /** Retryable */
             retryable?: boolean | null;
         };
+        /** Automatic */
+        Automatic: {
+            /** Auto Update */
+            auto_update: boolean;
+        };
         /** Body__community_gallery_create_pallas_api_community_gallery_post */
         Body__community_gallery_create_pallas_api_community_gallery_post: {
             /**
@@ -7300,6 +7356,13 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** Inventory */
+        Inventory: {
+            /** Auto Update */
+            auto_update: boolean;
+            /** Packs */
+            packs: components["schemas"]["PackState"][];
+        };
         /** JargonCreateBody */
         JargonCreateBody: {
             /** Group Id */
@@ -8083,6 +8146,35 @@ export interface components {
              */
             content: string;
         };
+        /** PackState */
+        PackState: {
+            /** Auto Update */
+            auto_update: boolean;
+            /** Id */
+            id: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Interval Hours */
+            interval_hours: number;
+            /** Label */
+            label: string;
+            /** Source */
+            source: string;
+            /** Installed */
+            installed: boolean;
+            /** Version */
+            version: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /** Running */
+            running: boolean;
+            /** Last Check */
+            last_check: number;
+            /** Last Success */
+            last_success: number;
+            /** Error */
+            error: string;
+        };
         /** PallasProtocolSnapshot */
         PallasProtocolSnapshot: {
             /** Plugin */
@@ -8612,6 +8704,17 @@ export interface components {
             /** Help Hidden */
             help_hidden: boolean;
         };
+        /** Policy */
+        Policy: {
+            /** Auto Update */
+            auto_update: boolean;
+            /** Id */
+            id: string;
+            /** Enabled */
+            enabled: boolean;
+            /** Interval Hours */
+            interval_hours: number;
+        };
         /** ProtocolAccountSnapshot */
         ProtocolAccountSnapshot: {
             /** Id */
@@ -8937,6 +9040,12 @@ export interface components {
             remaining_ms: number;
             /** Reply Text */
             reply_text?: string | null;
+        };
+        /** Result */
+        Result: {
+            /** Ok */
+            ok: boolean;
+            data: components["schemas"]["Inventory"];
         };
         /** ScrubTermAppendData */
         ScrubTermAppendData: {
@@ -9265,6 +9374,11 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["UiState"];
+        };
+        /** Update */
+        Update: {
+            /** Id */
+            id?: string | null;
         };
         /** UpdateNetworkBody */
         UpdateNetworkBody: {
@@ -20124,6 +20238,120 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    inventory_pallas_api_data_packs_get: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Result"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    configure_pallas_api_data_packs_config_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Policy"] | components["schemas"]["Automatic"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_pallas_api_data_packs_update_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Update"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: boolean;
+                    };
                 };
             };
             /** @description Validation Error */
