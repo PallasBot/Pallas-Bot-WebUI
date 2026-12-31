@@ -542,8 +542,22 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     }
   }, [detailTab, hasGovernanceTab, showReadmeTab]);
 
-  function submitForm(values: Record<string, unknown>) {
-    return formRevision.current ? putPluginConfig(name, values, formRevision.current) : putPluginConfig(name, values);
+  async function submitForm(values: Record<string, unknown>) {
+    const revision = formRevision.current;
+    const response = revision
+      ? await putPluginConfig(name, values, revision)
+      : await putPluginConfig(name, values);
+    if (name !== "draw") return response;
+    const switches = fields.filter(f => f.kind === "bool" && typeof values[f.name] === "boolean");
+    if (!switches.length) return response;
+
+    // PUT echoes the validated input. Only a separate read can confirm what the plugin sees.
+    const current = await fetchPluginConfig(name).catch(() => {
+      throw new Error("无法核对画画配置，请刷新后确认");
+    });
+    const mismatch = switches.find(f => current.fields.find(row => row.name === f.name)?.current !== values[f.name]);
+    if (mismatch) throw new Error(`「${mismatch.label || mismatch.name}」与保存后的配置不一致，请刷新后核对`);
+    return response;
   }
 
   const saveForm = useMutation({
@@ -558,6 +572,14 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         const values = collectFieldValues(changed, snapshot);
         if (inherit.length) values.__inherit__ = inherit;
         return submitForm(values);
+      }
+      if (name === "draw") {
+        const original: Record<string, string> = JSON.parse(formBaselineRef.current);
+        const changed = Object.keys(snapshot).filter(key => snapshot[key] !== original[key]);
+        const switches = fields.filter(f => f.kind === "bool" && changed.includes(f.name));
+        if (switches.length && switches.length === changed.length) {
+          return submitForm(collectFieldValues(switches, snapshot));
+        }
       }
       const payload =
         name === "draw"

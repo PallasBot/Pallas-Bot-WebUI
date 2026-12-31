@@ -782,6 +782,32 @@ it("keeps the plugin dialog open during a save", async () => {
   expect((screen.getByRole("button", { name: "保存" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
+it("keeps a draw switch editable when the save echoes the draft but the server still returns the old value", async () => {
+  const key = "pallas_image_draw_unlimited";
+  const config = (current: boolean) => ({
+    plugin: "draw",
+    fields: [
+      { name: key, kind: "bool", current },
+      { name: "pallas_image_draw_per_user_limit", kind: "int", current: 1 },
+    ],
+  });
+  api.fetchPluginConfig.mockResolvedValue(config(false));
+  api.putPluginConfig.mockResolvedValue(config(true));
+  renderWorkspace("/draw-dialog");
+  const field = await screen.findByLabelText(key) as HTMLInputElement;
+  fireEvent.change(field, { target: { value: "true" } });
+  const save = screen.getByRole("button", { name: "保存" }) as HTMLButtonElement;
+  await userEvent.click(save);
+  await waitFor(() => expect(api.putPluginConfig).toHaveBeenCalledWith("draw", { [key]: true }));
+  await waitFor(() => expect(save.disabled).toBe(false));
+  expect(field.value).toBe("true");
+  expect(getConsoleToastItems().some(item => item.level === "ok")).toBe(false);
+  api.fetchPluginConfig.mockResolvedValue(config(true));
+  await userEvent.click(save);
+  await waitFor(() => expect(getConsoleToastItems().some(item => item.level === "ok")).toBe(true));
+  expect(save.disabled).toBe(true);
+});
+
 it("disables only clean saves in the dialog while keeping config checks available", async () => {
   const user = userEvent.setup();
   renderWorkspace("/draw-dialog");
