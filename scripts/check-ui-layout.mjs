@@ -854,12 +854,17 @@ async function checkTaskRecordControls(page, theme) {
   } finally { await page.unroute(metricsRoute); }
 }
 
+const layouts = [["light", "solid"], ["dark", "glass"]];
+const selectedTheme = process.env.UI_TEST_THEME;
+const testLayouts = layouts.filter(([theme]) => selectedTheme === undefined || theme === selectedTheme);
+assert.ok(testLayouts.length, `Unknown UI_TEST_THEME: ${selectedTheme}`);
+
 const browser = await chromium.launch({
   ...(process.env.UI_TEST_CHROMIUM_PATH ? { executablePath: process.env.UI_TEST_CHROMIUM_PATH } : {}),
   headless: true,
 });
 try {
-  for (const [theme, surfaceStyle] of [["light", "solid"], ["dark", "glass"]]) {
+  for (const [theme, surfaceStyle] of testLayouts) {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: theme, reducedMotion: "reduce" });
     try {
       await context.addInitScript(prefs => {
