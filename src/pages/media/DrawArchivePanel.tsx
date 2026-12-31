@@ -66,9 +66,17 @@ export default function DrawArchivePanel() {
       }
       const maxPage = Math.max(1, Math.ceil(query.data.total / pageSize));
       if (page > maxPage) setPage(maxPage);
+      if (page < maxPage) {
+        const nextPage = page + 1;
+        void client.prefetchQuery({
+          queryKey: [...drawArchiveQueryKey, filter, nextPage, pageSize],
+          queryFn: () => fetchDrawArchive(filter, page * pageSize, pageSize),
+          staleTime: 15_000,
+        });
+      }
       return () => { if (timer !== undefined) window.clearTimeout(timer); };
     }
-  }, [query.data, query.isPlaceholderData, page, pageSize]);
+  }, [client, filter, page, pageSize, query.data, query.isPlaceholderData]);
 
   function apply(event: FormEvent) {
     event.preventDefault();
