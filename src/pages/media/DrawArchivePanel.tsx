@@ -5,6 +5,7 @@ import { Download, Filter, Images, Trash2 } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
 import { fetchDrawArchive, deleteDrawArchive, drawArchiveImageUrl, drawArchiveQueryKey, restoreDrawArchive, type DrawArchiveFilter } from "@/api/drawArchiveApi";
 import { axiosErrorDetail } from "@/api/http";
+import { probeRestoreSupport } from "@/api/restoreCapability";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
 import { DateRangePicker } from "@/components/DatePicker";
@@ -63,6 +64,8 @@ export default function DrawArchivePanel() {
       if (nextEntering.length) {
         setEntering(new Set(nextEntering));
         timer = window.setTimeout(() => setEntering(new Set()), 420);
+      } else {
+        setEntering(new Set());
       }
       const maxPage = Math.max(1, Math.ceil(query.data.total / pageSize));
       if (page > maxPage) setPage(maxPage);
@@ -111,37 +114,51 @@ export default function DrawArchivePanel() {
 
   async function remove(ids: string[]) {
     if (!ids.length || deleting) return;
-    if (!await confirm({
-      title: "清理绘图归档",
-      subtitle: `永久删除选中的 ${ids.length} 张本地图片`,
-      warnings: ["对应任务将无法预览原图；不影响已投递的群聊消息"],
-      confirmLabel: "删除图片",
-    })) return;
     setDeleting(true);
     try {
+      const recoverable = await probeRestoreSupport("/draw-archive/restore");
+      if (!await confirm({
+        title: recoverable ? "移入回收区" : "清理绘图归档",
+        subtitle: recoverable ? `移入回收区 ${ids.length} 张本地图片；可在通知中撤销` : `删除选中的 ${ids.length} 张本地图片；当前 Bot 未确认支持撤销`,
+        warnings: recoverable ? ["不影响已投递的群聊消息"] : ["旧版 Bot 会永久删除；对应任务将无法预览原图"],
+        confirmLabel: recoverable ? "移入回收区" : "删除图片",
+      })) return;
       const count = await deleteDrawArchive(ids);
       setSelected(new Set());
       setRemoving(new Set(ids));
-      pushConsoleToast(`已移入回收区 ${count} 张图片`, "ok", 5000, {
-        label: "撤销",
-        onClick: async () => {
-          try {
-            const restored = await restoreDrawArchive(ids);
-            await client.invalidateQueries({ queryKey: drawArchiveQueryKey });
-            pushConsoleToast(`已恢复 ${restored} 张图片`, "ok");
-          } catch (error) {
-            pushConsoleToast(axiosErrorDetail(error) || "恢复失败，请刷新后重试", "err");
-          }
-        },
-      });
       await new Promise(resolve => window.setTimeout(resolve, 180));
-    } catch (error) {
-      pushConsoleToast(axiosErrorDetail(error) || "清理失败", "err");
-    } finally {
       await Promise.all([
         client.invalidateQueries({ queryKey: drawArchiveQueryKey }),
         client.invalidateQueries({ queryKey: ["media-tasks", "detail"] }),
       ]);
+      setRemoving(new Set());
+      if (count === 0) {
+        pushConsoleToast("没有图片被删除", "warn");
+      } else {
+        pushConsoleToast(recoverable ? `已移入回收区 ${count} 张图片` : `已删除 ${count} 张图片`, "ok", recoverable ? 9000 : 4200, recoverable ? {
+          label: "撤销",
+          onClick: async () => {
+            try {
+              const restored = await restoreDrawArchive(ids);
+              ids.forEach(id => seenIds.current.delete(id));
+              await Promise.all([
+                client.invalidateQueries({ queryKey: drawArchiveQueryKey }),
+                client.invalidateQueries({ queryKey: ["media-tasks", "detail"] }),
+              ]);
+              pushConsoleToast(restored === count ? `已恢复 ${restored} 张图片` : `已恢复 ${restored}/${count} 张图片`, restored === count ? "ok" : "warn");
+            } catch (error) {
+              pushConsoleToast(axiosErrorDetail(error) || "恢复失败，请刷新后重试", "err");
+            }
+          },
+        } : undefined);
+      }
+    } catch (error) {
+      pushConsoleToast(axiosErrorDetail(error) || "清理失败", "err");
+      await Promise.all([
+        client.invalidateQueries({ queryKey: drawArchiveQueryKey }),
+        client.invalidateQueries({ queryKey: ["media-tasks", "detail"] }),
+      ]);
+    } finally {
       setDeleting(false);
       setRemoving(new Set());
     }

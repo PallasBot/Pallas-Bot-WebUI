@@ -10,8 +10,9 @@ import type {
   PluginRow,
 } from "@/api/pallasTypes";
 import { AI_ENTRY_PLUGIN_CONFIG_CHECK } from "@/config/aiEntrySemantics";
-import { Save, ShieldCheck, X } from "lucide-react";
+import { ShieldCheck, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import PluginConfigSaveButton from "@/components/PluginConfigSaveButton";
 import {
   Dialog,
   DialogClose,
@@ -72,6 +73,7 @@ export default function PluginConfigDialog({
         prev.dirty === next.dirty &&
         prev.saveDirty === next.saveDirty &&
         prev.saving === next.saving &&
+        prev.saved === next.saved &&
         prev.checking === next.checking &&
         prev.loading === next.loading &&
         prev.hasData === next.hasData &&
@@ -155,18 +157,15 @@ export default function PluginConfigDialog({
               {status.checking ? "检测中…" : AI_ENTRY_PLUGIN_CONFIG_CHECK.label}
             </Button>
           ) : null}
-          <Button
-            type="button"
-            size="sm"
-            icon={Save}
-            iconBusy={status.saving}
+          <PluginConfigSaveButton
+            label="保存"
+            saving={status.saving}
+            saved={status.saved}
             aria-keyshortcuts="Control+s Meta+s"
             disabled={!canSave}
             title="Ctrl / ⌘ + S"
             onClick={() => void workspaceRef.current?.save()}
-          >
-            {status.saving ? "保存中…" : "保存"}
-          </Button>
+          />
         </div>}
       </div>
     </DialogFooter>

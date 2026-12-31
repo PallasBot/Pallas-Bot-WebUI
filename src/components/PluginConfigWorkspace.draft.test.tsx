@@ -778,8 +778,8 @@ it("keeps the plugin dialog open during a save", async () => {
   expect(screen.queryByRole("alertdialog")).toBeNull();
   expect(screen.getByRole("dialog")).not.toBeNull();
   saveControl.finish?.();
-  await waitFor(() => expect(screen.getByRole("button", { name: "保存" })).toBeTruthy());
-  expect((screen.getByRole("button", { name: "保存" }) as HTMLButtonElement).disabled).toBe(true);
+  await waitFor(() => expect(screen.getByRole("button", { name: "已保存" }).getAttribute("data-save-state")).toBe("success"));
+  expect((screen.getByRole("button", { name: "已保存" }) as HTMLButtonElement).disabled).toBe(true);
 });
 
 it("keeps a draw switch editable when the save echoes the draft but the server still returns the old value", async () => {

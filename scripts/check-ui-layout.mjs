@@ -867,6 +867,101 @@ async function checkTaskRecordControls(page, theme) {
   } finally { await page.unroute(metricsRoute); }
 }
 
+
+async function checkSaveAndUndo(page, theme) {
+  const archive = { id: "undo-image", created_at: now, bot_id: "10001", group_id: "20002", user_id: "30003", size: 100 };
+  const filename = "undo-test-long-file-name-2027.txt";
+  let rowVisible = true;
+  let fileVisible = true;
+  let supportsRestore = true;
+  let config = structuredClone(pluginConfig);
+  const matches = url => url.origin === origin && (
+    url.pathname.startsWith("/pallas/api/draw-archive") ||
+    url.pathname.startsWith("/pallas/api/files/") ||
+    url.pathname === "/pallas/api/plugins/" + pluginName + "/config"
+  );
+  await page.route(matches, async route => {
+    const method = route.request().method();
+    const key = new URL(route.request().url()).pathname.slice("/pallas/api".length);
+    const ok = data => route.fulfill({ json: { ok: true, data } });
+    if (key.endsWith("/restore") && method === "OPTIONS") {
+      return route.fulfill({ status: 405, headers: { allow: supportsRestore ? "POST" : "GET" }, json: { detail: "Method Not Allowed" } });
+    }
+    if (key === "/draw-archive") return ok({ items: rowVisible ? [archive] : [], total: Number(rowVisible), total_bytes: rowVisible ? 100 : 0 });
+    if (key.endsWith("/image")) return route.fulfill({ body: await readFile(path.join(dist, "assets/brand-avatar.png")), contentType: "image/png" });
+    if (key === "/draw-archive/delete" && method === "POST") { rowVisible = false; return ok({ removed: 1 }); }
+    if (key === "/draw-archive/restore" && method === "POST") { assert.ok(supportsRestore); rowVisible = true; return ok({ restored: 1 }); }
+    if (key === "/files/list") return ok({ path: "", entries: fileVisible ? [{ name: filename, is_dir: false, is_image: false, size: 100, mtime: now }] : [] });
+    if (key === "/files/delete" && method === "POST") { fileVisible = false; return ok({ path: filename, ...(supportsRestore ? { trash_id: "undo-file" } : {}) }); }
+    if (key === "/files/restore" && method === "POST") { assert.ok(supportsRestore); fileVisible = true; return ok({ path: filename }); }
+    if (key === "/plugins/" + pluginName + "/config") {
+      if (method === "PUT") {
+        const values = route.request().postDataJSON();
+        await new Promise(resolve => setTimeout(resolve, 180));
+        config.fields = config.fields.map(field => Object.hasOwn(values, field.name) ? { ...field, current: values[field.name] } : field);
+      }
+      return ok(config);
+    }
+    return route.fulfill({ status: 404, json: { detail: "Not Found" } });
+  });
+  try {
+    for (const width of [320, 390, 1440]) {
+      supportsRestore = true;
+      rowVisible = true;
+      fileVisible = true;
+      config = structuredClone(pluginConfig);
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(origin + "/pallas/plugins", { waitUntil: "domcontentloaded" });
+      await page.getByRole("heading", { name: "模拟插件配置", exact: true }).click();
+      const dialog = page.getByRole("dialog", { name: "模拟插件配置" });
+      const priority = dialog.getByRole("spinbutton", { name: "指令优先级" });
+      await priority.fill("6");
+      const save = dialog.locator("[data-save-state]");
+      await dialog.getByRole("button", { name: "保存", exact: true }).waitFor();
+      const idleWidth = (await save.boundingBox()).width;
+      await save.click();
+      await dialog.locator('[data-save-state="saving"]').waitFor();
+      const busyWidth = (await save.boundingBox()).width;
+      await dialog.locator('[data-save-state="success"]').waitFor();
+      const successWidth = (await save.boundingBox()).width;
+      assert.ok(Math.abs(idleWidth - busyWidth) <= 1 && Math.abs(idleWidth - successWidth) <= 1, "save width changes between states");
+      assert.ok(await save.isDisabled(), "successful save is disabled while clean");
+      await page.goto(origin + "/pallas/media?panel=draw-archive", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "删除图片", exact: true }).click();
+      const confirm = page.getByRole("alertdialog");
+      await confirm.getByRole("button", { name: "移入回收区" }).click();
+      const toast = page.locator(".console-toast").filter({ hasText: "已移入回收区 1 张图片" });
+      const undo = toast.getByRole("button", { name: "撤销" });
+      await undo.waitFor();
+      assert.ok(await toast.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "action toast overflows");
+      assert.ok((await undo.boundingBox()).width >= 40, "undo target too small");
+      await undo.click();
+      await page.locator(".media-archive__item").waitFor();
+      await page.locator(".console-toast").filter({ hasText: "已恢复 1 张图片" }).waitFor();
+
+      await page.goto(origin + "/pallas/files", { waitUntil: "domcontentloaded" });
+      await page.locator(".file-manager__item").filter({ hasText: filename }).getByTitle("删除", { exact: true }).click();
+      await page.getByRole("alertdialog").getByRole("button", { name: "移入回收区" }).click();
+      const fileToast = page.locator(".console-toast").filter({ hasText: "已移入回收区 " + filename });
+      await fileToast.getByRole("button", { name: "撤销" }).click();
+      await page.getByRole("button", { name: filename }).waitFor();
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "file page overflows");
+      if (width === 320) {
+        supportsRestore = false;
+        await page.getByTitle("删除", { exact: true }).click();
+        await page.getByRole("alertdialog").getByText("请确认路径无误；旧版 Bot 会永久删除").waitFor();
+        await page.getByRole("alertdialog").getByRole("button", { name: "确认删除" }).click();
+        const oldToast = page.locator(".console-toast").filter({ hasText: "已删除 " + filename });
+        await oldToast.waitFor();
+        assert.equal(await oldToast.getByRole("button", { name: "撤销" }).count(), 0);
+      }
+      console.log("save/undo " + theme + " " + width + "px: stable save, archive/file restore, no horizontal overflow");
+    }
+  } finally {
+    await page.unroute(matches);
+  }
+}
+
 const layouts = [["light", "solid"], ["dark", "glass"]];
 const selectedTheme = process.env.UI_TEST_THEME;
 const testLayouts = layouts.filter(([theme]) => selectedTheme === undefined || theme === selectedTheme);
@@ -1048,6 +1143,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      if (process.env.UI_TEST_UNDO_ONLY) {
+        await checkSaveAndUndo(page, theme);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       await checkRepeaterMasthead(page, theme);
       if (process.env.UI_TEST_REPEATER_HEADER_ONLY) {
         assert.deepEqual(errors, []);
@@ -1068,6 +1168,7 @@ try {
         assert.deepEqual(errors, []);
         continue;
       }
+      await checkSaveAndUndo(page, theme);
       await checkDefaultMobileDock(page, theme);
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {

@@ -16,9 +16,10 @@ import { createPortal } from "react-dom";
 import { Link, useLocation, useSearchParams } from "react-router-dom";
 import { configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReveal";
 import GlobalConfigSearchResults from "@/components/GlobalConfigSearchResults";
+import PluginConfigSaveButton from "@/components/PluginConfigSaveButton";
 import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections, SpeechPicker, speechPresets } from "@/components/config/SettingsDirectory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, FileText, Layers, Save, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginConfig,
@@ -190,6 +191,7 @@ export type PluginConfigWorkspaceHandle = {
   dirty: boolean;
   saveDirty: boolean;
   saving: boolean;
+  saved?: boolean;
   checking: boolean;
   loading: boolean;
   hasData: boolean;
@@ -595,7 +597,6 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     onSuccess: async (response, snapshot) => {
       formRevision.current = response?.revision ?? null;
       const result = configApplicationMessage(response, "配置已保存");
-      if (!result.failed) setSaveSuccessAt(Date.now());
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
       const saved = { ...snapshot };
@@ -627,6 +628,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       ]);
       formSaveRefreshAtRef.current = qc.getQueryState(["plugin-config", name])?.dataUpdatedAt ?? 0;
       formSaveRefreshPendingRef.current = false;
+      if (!result.failed) setSaveSuccessAt(Date.now());
       if (result.persistent && JSON.stringify(fieldValuesRef.current) === nextBaseline) {
         setSaveFeedback({ ...result, occurredAt: result.failed ? Date.now() : undefined, pluginName: name, source: "form", snapshot: nextBaseline });
       }
@@ -680,7 +682,6 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     onSuccess: async (response, snapshot) => {
       rawRevision.current = response?.revision ?? null;
       const result = configApplicationMessage(response, "原始配置已保存");
-      if (!result.failed) setSaveSuccessAt(Date.now());
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
       rawBaselineRef.current = snapshot;
@@ -690,6 +691,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
         qc.invalidateQueries({ queryKey: ["plugin-config-raw", name] }),
         invalidatePluginCatalogQueries(qc),
       ]);
+      if (!result.failed) setSaveSuccessAt(Date.now());
       if (result.persistent && rawRef.current === snapshot) {
         setSaveFeedback({ ...result, occurredAt: result.failed ? Date.now() : undefined, pluginName: name, source: "raw", snapshot });
       }
@@ -718,6 +720,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   const dirty = formDirty || (canUseRaw && rawDirty);
   const activeEditor = detailTab === "config";
   const saveDirty = activeEditor && (editorMode === "raw" ? rawDirty : formDirty);
+  const saved = !saving && !saveDirty && Boolean(saveSuccessAt);
   const inactiveDraft: PluginConfigWorkspaceStatus["inactiveDraft"] = dirty && !saveDirty
     ? rawDirty && (editorMode === "raw" || !formDirty) ? "raw" : "form"
     : undefined;
@@ -808,6 +811,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     dirty,
     saveDirty,
     saving,
+    saved,
     checking,
     loading,
     hasData,
@@ -817,8 +821,8 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
   }));
 
   useLayoutEffect(() => {
-    onStatusChange?.({ dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, governance: detailTab === "governance" });
-  }, [dirty, saveDirty, saving, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, onStatusChange, detailTab]);
+    onStatusChange?.({ dirty, saveDirty, saving, saved, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, governance: detailTab === "governance" });
+  }, [dirty, saveDirty, saving, saved, checking, loading, hasData, supportsConfigCheck, inactiveDraft, feedback, onStatusChange, detailTab]);
 
   const tabButtons: Array<{ id: ConfigTab; label: string; show: boolean }> = [
     { id: "governance", label: "治理", show: hasGovernanceTab },
@@ -930,10 +934,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             className="min-w-[6rem] flex-1" placeholder={core ? "搜索全局配置与页面" : "搜索所有分区"}
             value={fieldSearch} onValueChange={changeSearch} />
           {sections.size > 1 && <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setManualSearch("")} />}
-          <Button className="shrink-0" size="sm" disabled={saving || !saveDirty} onClick={() => void save()} icon={saveSuccessAt ? Check : Save}
-            data-save-state={saveSuccessAt ? "success" : saving ? "saving" : undefined}>
-            {saving ? "保存中…" : saveSuccessAt ? "已保存" : "保存配置"}
-          </Button>
+          <PluginConfigSaveButton label="保存配置" saving={saving} saved={saved} disabled={saving || !saveDirty} onClick={() => void save()} />
         </ChromeTools>
       ) : inConfigDialog && (showSearch || modeToggle) ? (
         <div className="mb-3 flex flex-wrap items-center gap-2">
@@ -1109,9 +1110,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
                   ) : null}
                   {!isDialog && !embeddedCoreSection && !(standaloneConfig && showSearch) ? (
                     <div className="mt-4">
-                      <Button type="button" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
-                        {saving ? "保存中…" : "保存配置"}
-                      </Button>
+                      <PluginConfigSaveButton label="保存配置" saving={saving} saved={saved} disabled={saving || !saveDirty} onClick={() => void save()} />
                     </div>
                   ) : null}
                 </StateBlock>
@@ -1133,9 +1132,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
               />
               {!isDialog ? (
                 <div className="mt-3">
-                  <Button type="button" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
-                    {saving ? "保存中…" : "保存 TOML"}
-                  </Button>
+                  <PluginConfigSaveButton label="保存 TOML" saving={saving} saved={saved} disabled={saving || !saveDirty} onClick={() => void save()} />
                 </div>
               ) : null}
             </StateBlock>

@@ -10,7 +10,7 @@ export type ConsoleToastItem = {
 type Listener = () => void;
 
 let seq = 0;
-const timers = new Map<number, ReturnType<typeof setTimeout>>();
+const timers = new Map<number, { timer?: ReturnType<typeof setTimeout>; remaining: number; startedAt: number; paused: Set<"pointer" | "focus"> }>();
 let items: ConsoleToastItem[] = [];
 const listeners = new Set<Listener>();
 
@@ -30,11 +30,34 @@ export function getConsoleToastItems(): readonly ConsoleToastItem[] {
 export function dismissConsoleToast(id: number): void {
   const t = timers.get(id);
   if (t != null) {
-    clearTimeout(t);
+    clearTimeout(t.timer);
     timers.delete(id);
   }
   items = items.filter((x) => x.id !== id);
   emit();
+}
+
+function startTimer(id: number) {
+  const t = timers.get(id);
+  if (!t || t.paused.size) return;
+  t.startedAt = Date.now();
+  t.timer = setTimeout(() => dismissConsoleToast(id), Math.max(0, t.remaining));
+}
+
+export function pauseConsoleToast(id: number, reason: "pointer" | "focus") {
+  const t = timers.get(id);
+  if (!t || t.paused.has(reason)) return;
+  if (!t.paused.size) {
+    clearTimeout(t.timer);
+    t.remaining -= Date.now() - t.startedAt;
+  }
+  t.paused.add(reason);
+}
+
+export function resumeConsoleToast(id: number, reason: "pointer" | "focus") {
+  const t = timers.get(id);
+  if (!t || !t.paused.delete(reason)) return;
+  if (!t.paused.size) startTimer(id);
 }
 
 /** 页面轻提示，与内嵌控制台 notify 行为相近 */
@@ -47,7 +70,7 @@ export function pushConsoleToast(
   const text = String(message ?? "").trim();
   const id = ++seq;
   items = [...items, { id, message: text || (level === "err" ? "操作失败，请重试" : level === "warn" ? "操作未完成，请检查后重试" : "操作完成"), level, action }];
+  timers.set(id, { remaining: durationMs, startedAt: Date.now(), paused: new Set() });
+  startTimer(id);
   emit();
-  const timer = setTimeout(() => dismissConsoleToast(id), durationMs);
-  timers.set(id, timer);
 }

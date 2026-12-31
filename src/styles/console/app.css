@@ -9710,19 +9710,31 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
 
 .console-toast__action {
   flex: 0 0 auto;
-  min-height: 28px;
-  padding: 3px 8px;
-  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
-  border-radius: 5px;
-  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  min-height: 36px;
+  min-width: 40px;
+  padding: 4px 6px;
+  border: none;
+  border-radius: var(--radius-control, 8px);
+  background: transparent;
   color: var(--accent);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .console-toast__action:hover {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+@media (pointer: coarse) {
+  .console-toast__action {
+    min-height: 44px;
+    min-width: 44px;
+  }
+  .console-toast:has(.console-toast__action) .console-toast__close {
+    flex-basis: 44px;
+    height: 44px;
+  }
 }
 
 .console-toast__action:focus-visible {

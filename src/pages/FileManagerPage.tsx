@@ -28,6 +28,7 @@ import {
   Upload,
 } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
+import { probeRestoreSupport } from "@/api/restoreCapability";
 import {
   createFileItem,
   deleteFileItem,
@@ -111,6 +112,9 @@ export default function FileManagerPage() {
   const [renameEntry, setRenameEntry] = useState<FilesEntry | null>(null);
   const [renameName, setRenameName] = useState("");
   const [deleteEntry, setDeleteEntry] = useState<FilesEntry | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const restoreQ = useQuery({ queryKey: ["file-restore-support"], queryFn: () => probeRestoreSupport("/files/restore"), enabled: Boolean(deleteEntry), retry: false, staleTime: 0 });
+  const recoverable = restoreQ.data === true && !restoreQ.isFetching;
   const [error, setError] = useState("");
   const uploadInputRef = useRef<HTMLInputElement>(null);
 
@@ -138,11 +142,12 @@ export default function FileManagerPage() {
   };
 
   const doDelete = async () => {
-    if (!deleteEntry) return;
+    if (!deleteEntry || deleting || restoreQ.isFetching) return;
+    setDeleting(true);
     try {
       const result = await deleteFileItem(joinPath(path, deleteEntry.name));
       const trashId = result.trash_id;
-      pushConsoleToast(`已移入回收区 ${deleteEntry.name}`, "ok", 5000, trashId ? {
+      pushConsoleToast(trashId ? `已移入回收区 ${deleteEntry.name}` : `已删除 ${deleteEntry.name}`, trashId ? "ok" : "warn", 9000, trashId ? {
         label: "撤销",
         onClick: async () => {
           try {
@@ -158,6 +163,8 @@ export default function FileManagerPage() {
       invalidate();
     } catch (cause) {
       pushConsoleToast(axiosErrorDetail(cause) || "删除失败", "err");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -534,10 +541,14 @@ export default function FileManagerPage() {
 
       <ConsoleDeleteConfirmModal
         open={Boolean(deleteEntry)}
-        title={`删除${deleteEntry?.is_dir ? "文件夹" : "文件"}`}
-        subtitle={deleteEntry?.is_dir ? "将永久删除此文件夹及其中的全部内容，无法撤销" : "将永久删除此文件，无法撤销"}
+        title={`${recoverable ? "移入回收区：" : "删除"}${deleteEntry?.is_dir ? "文件夹" : "文件"}`}
+        subtitle={restoreQ.isFetching ? "正在核对 Bot 的恢复能力" : recoverable ? "移动后可在操作通知中撤销，30 天后回收项可能被清理" : "当前 Bot 未确认支持撤销，删除可能无法恢复"}
         items={[{ key: deleteEntry?.name ?? "", label: deleteEntry?.name ?? "" }]}
-        warnings={["删除操作不可撤销，请确认路径无误"]}
+        listLabel="所选项目"
+        confirmLabel={recoverable ? "移入回收区" : "确认删除"}
+        busy={deleting || restoreQ.isFetching}
+        busyLabel={deleting ? "处理中…" : "检查中…"}
+        warnings={!restoreQ.isFetching && !recoverable ? ["请确认路径无误；旧版 Bot 会永久删除"] : undefined}
         onClose={() => setDeleteEntry(null)}
         onConfirm={() => void doDelete()}
       />

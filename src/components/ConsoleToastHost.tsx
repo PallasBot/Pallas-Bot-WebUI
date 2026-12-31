@@ -4,6 +4,8 @@ import { createPortal } from "react-dom";
 import {
   dismissConsoleToast,
   getConsoleToastItems,
+  pauseConsoleToast,
+  resumeConsoleToast,
   subscribeConsoleToast,
 } from "@/utils/consoleToast";
 
@@ -18,7 +20,11 @@ export default function ConsoleToastHost() {
       </div>
       <div className="console-toast-host">
         {items.map((item) => (
-          <div key={item.id} className={`console-toast console-toast--${item.level}`}>
+          <div key={item.id} className={`console-toast console-toast--${item.level}`}
+            onPointerEnter={event => { if (item.action && event.pointerType === "mouse") pauseConsoleToast(item.id, "pointer"); }}
+            onPointerLeave={event => { if (item.action && event.pointerType === "mouse") resumeConsoleToast(item.id, "pointer"); }}
+            onFocusCapture={() => { if (item.action) pauseConsoleToast(item.id, "focus"); }}
+            onBlurCapture={event => { if (item.action && !event.currentTarget.contains(event.relatedTarget)) resumeConsoleToast(item.id, "focus"); }}>
             <span className="console-toast__icon" aria-hidden="true">
               {item.level === "ok" ? <Check size={11} strokeWidth={2.5} />
                 : item.level === "warn" ? <TriangleAlert size={17} /> : <CircleX size={17} />}
