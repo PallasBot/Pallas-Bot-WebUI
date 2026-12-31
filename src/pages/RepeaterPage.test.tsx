@@ -53,6 +53,7 @@ function openRecords(search = "") {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   get.mockReset();
   post.mockReset();
   fetchConfig.mockReset().mockResolvedValue({ fields: [] });
@@ -73,6 +74,23 @@ it("按群消息计算入队比例，缺失值不当零", async () => {
   expect(screen.getByRole("link", { name: "复读记录" }).getAttribute("href")).toBe("/tasks?tab=repeater");
   await userEvent.click(screen.getByText("复读配置"));
   expect(await screen.findByText("repeater 表单")).toBeTruthy();
+});
+
+it("窄屏将复读范围筛选移到分区标签之后，避免页头操作挤压", async () => {
+  vi.stubGlobal("matchMedia", vi.fn((query: string) => ({
+    matches: query === "(width < 48rem)",
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  })));
+  instances.mockResolvedValue({ nonebot_bots: [] });
+  get.mockResolvedValue({ counters: {}, timings: {}, lanes: {}, recent: [] });
+
+  openPage();
+
+  const scope = await screen.findByRole("combobox", { name: "Bot 账号" });
+  expect(scope.closest(".management-tabs")).toBeTruthy();
+  expect(scope.closest(".page-masthead__actions")).toBeNull();
+  expect(document.querySelector(".repeater-masthead__operations")).toBeTruthy();
 });
 
 it("选择 Bot 和群做群诊断并在复读记录中保留负消息 ID 筛选", async () => {
