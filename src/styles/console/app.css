@@ -2484,7 +2484,7 @@ html[data-theme="light"] .console-modal__close:hover {
 }
 
 .shell__main-inner--route-enter {
-  animation: shell-main-route-enter 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: shell-main-route-enter 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2522,7 +2522,7 @@ html[data-theme="light"] .console-modal__close:hover {
 @keyframes shell-main-route-enter {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -12000,7 +12000,7 @@ html[data-theme="light"] .plugins-page__capabilities-card {
 /* —— 总览页：紧凑仪表盘（不引入第三方组件库，避免双主题与包体膨胀） */
 
 .home-shell-fade-enter-active {
-  transition: opacity 0.22s ease;
+  transition: opacity 0.18s ease;
 }
 
 .home-shell-fade-enter-from {
@@ -12008,14 +12008,14 @@ html[data-theme="light"] .plugins-page__capabilities-card {
 }
 
 .home-dashboard__section {
-  animation: home-dashboard-section-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
-  animation-delay: calc(var(--home-section-i, 0) * 55ms);
+  animation: home-dashboard-section-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation-delay: calc(var(--home-section-i, 0) * 40ms);
 }
 
 @keyframes home-dashboard-section-in {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(6px);
   }
   to {
     opacity: 1;
@@ -12026,13 +12026,13 @@ html[data-theme="light"] .plugins-page__capabilities-card {
 .home-lazy-cross-enter-active,
 .home-lazy-cross-leave-active {
   transition:
-    opacity 0.32s ease,
-    transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.24s ease,
+    transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .home-lazy-cross-enter-from {
   opacity: 0;
-  transform: translateY(12px);
+  transform: translateY(8px);
 }
 
 .home-lazy-cross-leave-to {
@@ -12043,7 +12043,7 @@ html[data-theme="light"] .plugins-page__capabilities-card {
 @keyframes home-lazy-item-in {
   from {
     opacity: 0;
-    transform: translateY(10px) scale(0.98);
+    transform: translateY(6px) scale(0.99);
   }
   to {
     opacity: 1;
@@ -12053,31 +12053,31 @@ html[data-theme="light"] .plugins-page__capabilities-card {
 
 .home-lazy-reveal__body--stagger :deep(.stat-card),
 .home-lazy-reveal__body--stagger :deep(.home-metric) {
-  animation: home-lazy-item-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: home-lazy-item-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__counts-chip),
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__pending-shell) {
-  animation: home-lazy-item-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  animation: home-lazy-item-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__counts-chip:nth-child(1)) {
   animation-delay: 0ms;
 }
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__counts-chip:nth-child(2)) {
-  animation-delay: 55ms;
+  animation-delay: 40ms;
 }
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__counts-chips--traffic .home-account-hero__counts-chip:nth-child(1)) {
-  animation-delay: 110ms;
+  animation-delay: 80ms;
 }
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__counts-chips--traffic .home-account-hero__counts-chip:nth-child(2)) {
-  animation-delay: 165ms;
+  animation-delay: 120ms;
 }
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__pending-shell:nth-child(1)) {
-  animation-delay: 220ms;
+  animation-delay: 160ms;
 }
 .home-lazy-reveal__body--stagger-account :deep(.home-account-hero__pending-shell:nth-child(2)) {
-  animation-delay: 275ms;
+  animation-delay: 200ms;
 }
 
 .home-lazy-reveal__body--stagger :deep(.stat-card:nth-child(1)),
@@ -12086,19 +12086,19 @@ html[data-theme="light"] .plugins-page__capabilities-card {
 }
 .home-lazy-reveal__body--stagger :deep(.stat-card:nth-child(2)),
 .home-lazy-reveal__body--stagger :deep(.home-metric:nth-child(2)) {
-  animation-delay: 45ms;
+  animation-delay: 35ms;
 }
 .home-lazy-reveal__body--stagger :deep(.stat-card:nth-child(3)),
 .home-lazy-reveal__body--stagger :deep(.home-metric:nth-child(3)) {
-  animation-delay: 90ms;
+  animation-delay: 70ms;
 }
 .home-lazy-reveal__body--stagger :deep(.stat-card:nth-child(4)),
 .home-lazy-reveal__body--stagger :deep(.home-metric:nth-child(4)) {
-  animation-delay: 135ms;
+  animation-delay: 105ms;
 }
 .home-lazy-reveal__body--stagger :deep(.stat-card:nth-child(5)),
 .home-lazy-reveal__body--stagger :deep(.home-metric:nth-child(5)) {
-  animation-delay: 180ms;
+  animation-delay: 140ms;
 }
 
 .home-lazy-skel--stats-grid {

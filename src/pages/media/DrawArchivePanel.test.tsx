@@ -20,6 +20,7 @@ it("filters archive, previews matching image and removes only selected items aft
   const user = userEvent.setup();
   render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DrawArchivePanel /></QueryClientProvider>);
   await screen.findByText("Bot 12", {}, { timeout: 10000 });
+  expect(screen.getByText("Bot 12").closest("article")?.getAttribute("data-entering")).toBe("true");
   await user.type(screen.getByLabelText("群号"), "34");
   await user.click(screen.getByRole("button", { name: "筛选" }));
   await waitFor(() => expect(fetchDrawArchive).toHaveBeenLastCalledWith({ group_id: "34" }, 0, 12));

@@ -18,7 +18,7 @@ import { configTarget, useConfigTargetReveal } from "@/hooks/useConfigTargetReve
 import GlobalConfigSearchResults from "@/components/GlobalConfigSearchResults";
 import { FrequencyPicker, frequencyPresets, SettingsDirectory, SettingsGuide, settingsSections, SpeechPicker, speechPresets } from "@/components/config/SettingsDirectory";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Layers, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
+import { Check, FileText, Layers, Save, Shield, SlidersHorizontal, type LucideIcon } from "lucide-react";
 import { axiosErrorDetail } from "@/api/http";
 import {
   fetchPluginConfig,
@@ -329,6 +329,7 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     failed: boolean;
     occurredAt?: number;
   } | null>(null);
+  const [saveSuccessAt, setSaveSuccessAt] = useState(0);
   const [saveError, setSaveError] = useState<{
     pluginName: string;
     source: "form" | "raw";
@@ -468,8 +469,15 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
 
   useEffect(() => {
     setSaveFeedback(null);
+    setSaveSuccessAt(0);
     setSaveError(null);
   }, [name]);
+
+  useEffect(() => {
+    if (!saveSuccessAt) return;
+    const timer = window.setTimeout(() => setSaveSuccessAt(0), 900);
+    return () => window.clearTimeout(timer);
+  }, [saveSuccessAt]);
 
   useEffect(() => {
     const snapshot = JSON.stringify(fieldValues);
@@ -559,11 +567,13 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
     },
     onMutate: () => {
       setSaveFeedback(null);
+      setSaveSuccessAt(0);
       setSaveError(null);
     },
     onSuccess: async (response, snapshot) => {
       formRevision.current = response?.revision ?? null;
       const result = configApplicationMessage(response, "配置已保存");
+      if (!result.failed) setSaveSuccessAt(Date.now());
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
       const saved = { ...snapshot };
@@ -642,11 +652,13 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
       ? putPluginConfigRaw(name, snapshot, rawRevision.current) : putPluginConfigRaw(name, snapshot),
     onMutate: () => {
       setSaveFeedback(null);
+      setSaveSuccessAt(0);
       setSaveError(null);
     },
     onSuccess: async (response, snapshot) => {
       rawRevision.current = response?.revision ?? null;
       const result = configApplicationMessage(response, "原始配置已保存");
+      if (!result.failed) setSaveSuccessAt(Date.now());
       setSaveError(null);
       pushConsoleToast(result.message, result.failed ? "err" : "ok");
       rawBaselineRef.current = snapshot;
@@ -896,8 +908,9 @@ const PluginConfigWorkspace = forwardRef<PluginConfigWorkspaceHandle, Props>(fun
             className="min-w-[6rem] flex-1" placeholder={core ? "搜索全局配置与页面" : "搜索所有分区"}
             value={fieldSearch} onValueChange={changeSearch} />
           {sections.size > 1 && <SettingsDirectory sections={sections} active={section.id} core={core} onSelect={() => setManualSearch("")} />}
-          <Button className="shrink-0" size="sm" disabled={saving || !saveDirty} onClick={() => void save()}>
-            {saving ? "保存中…" : "保存配置"}
+          <Button className="shrink-0" size="sm" disabled={saving || !saveDirty} onClick={() => void save()} icon={saveSuccessAt ? Check : Save}
+            data-save-state={saveSuccessAt ? "success" : saving ? "saving" : undefined}>
+            {saving ? "保存中…" : saveSuccessAt ? "已保存" : "保存配置"}
           </Button>
         </ChromeTools>
       ) : inConfigDialog && (showSearch || modeToggle) ? (

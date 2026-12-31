@@ -38,6 +38,9 @@ export default function DrawArchivePanel() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(12);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [entering, setEntering] = useState<Set<string>>(new Set());
+  const [removing, setRemoving] = useState<Set<string>>(new Set());
+  const seenIds = useRef(new Set<string>());
   const [deleting, setDeleting] = useState(false);
   const { confirm, confirmDialog } = useConsoleConfirm();
   const client = useQueryClient();
@@ -52,8 +55,18 @@ export default function DrawArchivePanel() {
 
   useEffect(() => {
     if (query.data && !query.isPlaceholderData) {
+      let timer: number | undefined;
+      const nextEntering = query.data.items
+        .map(row => row.id)
+        .filter(id => !seenIds.current.has(id));
+      query.data.items.forEach(row => seenIds.current.add(row.id));
+      if (nextEntering.length) {
+        setEntering(new Set(nextEntering));
+        timer = window.setTimeout(() => setEntering(new Set()), 420);
+      }
       const maxPage = Math.max(1, Math.ceil(query.data.total / pageSize));
       if (page > maxPage) setPage(maxPage);
+      return () => { if (timer !== undefined) window.clearTimeout(timer); };
     }
   }, [query.data, query.isPlaceholderData, page, pageSize]);
 
@@ -100,7 +113,9 @@ export default function DrawArchivePanel() {
     try {
       const count = await deleteDrawArchive(ids);
       setSelected(new Set());
+      setRemoving(new Set(ids));
       pushConsoleToast(`已删除 ${count} 张图片`, "ok");
+      await new Promise(resolve => window.setTimeout(resolve, 180));
     } catch (error) {
       pushConsoleToast(axiosErrorDetail(error) || "清理失败", "err");
     } finally {
@@ -109,6 +124,7 @@ export default function DrawArchivePanel() {
         client.invalidateQueries({ queryKey: ["media-tasks", "detail"] }),
       ]);
       setDeleting(false);
+      setRemoving(new Set());
     }
   }
 
@@ -208,7 +224,7 @@ export default function DrawArchivePanel() {
               {rows.map((row) => {
                 const isSelected = selected.has(row.id);
                 return (
-                  <article key={row.id} className="media-archive__item" data-selected={isSelected ? "true" : undefined}>
+                  <article key={row.id} className="media-archive__item" data-selected={isSelected ? "true" : undefined} data-entering={entering.has(row.id) ? "true" : undefined} data-removing={removing.has(row.id) ? "true" : undefined}>
                     <DrawImagePreview
                       thumbnail={drawArchiveImageUrl(row.id, { thumbnail: true })}
                       original={drawArchiveImageUrl(row.id)}

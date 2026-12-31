@@ -61,6 +61,9 @@ description: Develop or audit Pallas-Bot-WebUI pages, shared components, layout,
 
 ## 验收
 
+- 搜索、表单和详情页改动按 [Impeccable 的边界检查](https://github.com/pbakaus/impeccable/blob/main/.agents/skills/impeccable/reference/harden.md) 选取样例。在最窄布局输入中英文、emoji 和连续长 ID，检查关闭、清除与提交入口是否仍可用。有长度上限时测临界值和超限提示。模拟保存失败后，确认草稿保留且能重试。
+- 图标按钮、工具条和弹窗改动参考 [Make Interfaces Feel Better 的交互检查](https://github.com/jakubkrehel/make-interfaces-feel-better)。点按目标边缘与相邻间隙，检查遮挡和误触。对松开触发的按钮，按下后移出再松开应取消操作。键盘关闭弹窗后核对焦点回到原入口，入口已移除时验证合理的后备位置。
+- 全局搜索的回归示例见 `scripts/check-ui-layout.mjs` 的 `checkLiquidSurface`，构建后用 `UI_TEST_LIQUID_ONLY=1 npm run test:ui-layout` 定点复验。
 - 运行相关 Vitest 回归测试，再运行 `npm run test:smoke` 与 `npm run build:ci`（或说明未运行的原因）。
 - 构建后执行 `npm run test:ui-layout`；该命令在本地模拟接口，不访问真实 Bot。首次使用安装 Playwright Chromium：`npx playwright install chromium`。
 - 实际交互验证新增/编辑/筛选/翻页/清空、空/错/加载/已有数据刷新；检查 320、390、768、1024、1280×720、1440px 和手机短横屏；外壳只使用 768/1024 断点，≤560 仅用于紧凑布局，1180 仅用于双栏目录，避免新增孤立的 600px 断点。必要时验证真实 iOS 或 WebKit，不把 Chromium 模拟称为真机。

@@ -503,16 +503,29 @@ async function checkLiquidSurface(page, theme) {
       assert.equal(geometry.dock, null, "dock rendered outside its viewport");
       if (width < 1024) assert.ok(geometry.topSearch?.width >= 40, "no search fallback");
     }
-    await search.click();
     const dialog = page.getByRole("dialog", { name: "全局搜索" });
+    await search.hover();
+    await page.mouse.down();
+    await page.mouse.move(width / 2, height / 2);
+    await page.mouse.up();
+    assert.equal(await dialog.isVisible(), false, "releasing outside cancels search");
+    const box = await search.boundingBox();
+    await search.click({ position: { x: 5, y: box.height / 2 } });
     await dialog.waitFor();
     const field = dialog.getByRole("combobox", { name: "全局搜索" });
     await page.waitForFunction(() => document.activeElement?.getAttribute("role") === "combobox");
     assert.ok(await field.isVisible());
     assert.equal(await dialog.evaluate(el => getComputedStyle(el).backdropFilter), "none", "search should have a readable opaque surface");
+    const longQuery = "测试🔍" + "a".repeat(256);
+    await field.fill(longQuery);
+    assert.equal(await field.inputValue(), longQuery);
+    const close = dialog.getByRole("button", { name: "关闭全局搜索" });
+    await close.click({ trial: true });
+    assert.ok(await dialog.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "long query overflows search dialog");
+    await field.fill("");
     await page.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
-    await page.waitForFunction(() => document.activeElement?.getAttribute("aria-label")?.includes("搜索") || document.activeElement?.getAttribute("aria-label") === "打开快速导航");
+    await page.waitForFunction(trigger => document.activeElement === trigger, await search.elementHandle());
     if (process.env.UI_TEST_LIQUID_SCREENSHOT_DIR && [402, 1440].includes(width)) {
       await page.evaluate(() => document.activeElement?.blur());
       await page.screenshot({ path: path.join(process.env.UI_TEST_LIQUID_SCREENSHOT_DIR, `liquid-${theme}-${width}.png`) });
