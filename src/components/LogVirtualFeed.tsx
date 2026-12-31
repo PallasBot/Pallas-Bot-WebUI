@@ -147,15 +147,25 @@ const LogRow = memo(function LogRow({
       />
     </div>
   );
-});
+}, (previous, next) => (
+  previous.rowKey === next.rowKey
+  && previous.pinned === next.pinned
+  && previous.onPin === next.onPin
+  && previous.row.id === next.row.id
+  && previous.row.time === next.row.time
+  && previous.row.scope === next.row.scope
+  && previous.row.level === next.row.level
+  && previous.row.message === next.row.message
+));
 
 const LogVirtualFeed = forwardRef<LogVirtualFeedHandle, Props>(function LogVirtualFeed(
   { rows, followTail = true, onScrollState },
   ref,
 ) {
   const scrollElRef = useRef<HTMLDivElement | null>(null);
-  const [pinnedKey, setPinnedKey] = useState<string | null>(null);
-  const [pinnedSnapshot, setPinnedSnapshot] = useState<LogEntry | null>(null);
+  const [pin, setPin] = useState<{ key: string; snapshot: LogEntry } | null>(null);
+  const pinnedKey = pin?.key;
+  const pinnedSnapshot = pin?.snapshot;
   const suppressScrollStateRef = useRef(0);
   const scrollBottomTokenRef = useRef(0);
   const rowKeys = useMemo(
@@ -241,15 +251,10 @@ const LogVirtualFeed = forwardRef<LogVirtualFeedHandle, Props>(function LogVirtu
     onScrollState?.(isNearBottom(el));
   }
 
-  function pinRow(key: string, row: LogEntry) {
-    if (pinnedKey === key) {
-      setPinnedKey(null);
-      setPinnedSnapshot(null);
-      return;
-    }
-    setPinnedKey(key);
-    setPinnedSnapshot({ ...row });
-  }
+  const pinRow = useCallback((key: string, row: LogEntry) => {
+    const snapshot = { ...row };
+    setPin((previous) => previous?.key === key ? null : { key, snapshot });
+  }, []);
 
   return (
     <div className="log-virtual-feed-wrap">
@@ -295,10 +300,7 @@ const LogVirtualFeed = forwardRef<LogVirtualFeedHandle, Props>(function LogVirtu
             <button
               type="button"
               className="ui-btn ui-btn--ghost ui-btn--sm log-virtual-feed__detail-close"
-              onClick={() => {
-                setPinnedKey(null);
-                setPinnedSnapshot(null);
-              }}
+              onClick={() => setPin(null)}
             >
               取消固定
             </button>
