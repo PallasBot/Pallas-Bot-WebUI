@@ -33,6 +33,12 @@ export async function deleteDrawArchive(ids: string[]) {
   return data.data.removed;
 }
 
+export async function restoreDrawArchive(ids: string[]) {
+  const { data } = await http.post<{ ok: boolean; data: { restored: number } }>("/draw-archive/restore", { ids });
+  if (!data?.ok) throw new Error("恢复归档失败");
+  return data.data.restored;
+}
+
 function imageUrl(path: string, params: Record<string, string | number | boolean | undefined>) {
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) if (value !== undefined) query.set(key, String(value));

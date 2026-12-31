@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { isAxiosError } from "axios";
 import { Download, Filter, Images, Trash2 } from "lucide-react";
 import { addDays, format, parseISO } from "date-fns";
-import { fetchDrawArchive, deleteDrawArchive, drawArchiveImageUrl, drawArchiveQueryKey, type DrawArchiveFilter } from "@/api/drawArchiveApi";
+import { fetchDrawArchive, deleteDrawArchive, drawArchiveImageUrl, drawArchiveQueryKey, restoreDrawArchive, type DrawArchiveFilter } from "@/api/drawArchiveApi";
 import { axiosErrorDetail } from "@/api/http";
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { ConsoleBlockSkeleton } from "@/components/ConsolePageSkeleton";
@@ -122,7 +122,18 @@ export default function DrawArchivePanel() {
       const count = await deleteDrawArchive(ids);
       setSelected(new Set());
       setRemoving(new Set(ids));
-      pushConsoleToast(`已删除 ${count} 张图片`, "ok");
+      pushConsoleToast(`已移入回收区 ${count} 张图片`, "ok", 5000, {
+        label: "撤销",
+        onClick: async () => {
+          try {
+            const restored = await restoreDrawArchive(ids);
+            await client.invalidateQueries({ queryKey: drawArchiveQueryKey });
+            pushConsoleToast(`已恢复 ${restored} 张图片`, "ok");
+          } catch (error) {
+            pushConsoleToast(axiosErrorDetail(error) || "恢复失败，请刷新后重试", "err");
+          }
+        },
+      });
       await new Promise(resolve => window.setTimeout(resolve, 180));
     } catch (error) {
       pushConsoleToast(axiosErrorDetail(error) || "清理失败", "err");

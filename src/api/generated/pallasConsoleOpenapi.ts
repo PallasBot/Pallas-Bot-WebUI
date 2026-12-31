@@ -4321,6 +4321,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/draw-archive/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore Draw Archive */
+        post: operations["restore_draw_archive_pallas_api_draw_archive_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/llm/chat-turns": {
         parameters: {
             query?: never;
@@ -6718,6 +6735,11 @@ export interface components {
             total_bytes: number;
             /** Items */
             items: components["schemas"]["DrawArchiveItem"][];
+        };
+        /** DrawArchiveRestoreResult */
+        DrawArchiveRestoreResult: {
+            /** Restored */
+            restored: number;
         };
         /** FontConsent */
         FontConsent: {
@@ -9728,6 +9750,18 @@ export interface components {
              */
             ok: true;
             data: components["schemas"]["DrawArchivePage"];
+            /** Error */
+            error?: null;
+        };
+        /** _ApiOkResponse[DrawArchiveRestoreResult] */
+        _ApiOkResponse_DrawArchiveRestoreResult_: {
+            /**
+             * Ok
+             * @default true
+             * @constant
+             */
+            ok: true;
+            data: components["schemas"]["DrawArchiveRestoreResult"];
             /** Error */
             error?: null;
         };
@@ -23396,6 +23430,44 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["_ApiOkResponse_DrawArchiveDeleteResult_"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_draw_archive_pallas_api_draw_archive_restore_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DrawArchiveDelete"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ApiOkResponse_DrawArchiveRestoreResult_"];
                 };
             };
             /** @description Validation Error */

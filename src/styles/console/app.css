@@ -9708,6 +9708,28 @@ html[data-theme="light"] .shell__topbar-dev--active .shell__topbar-dev__label {
   overflow-wrap: anywhere;
 }
 
+.console-toast__action {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 3px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.console-toast__action:hover {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.console-toast__action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .console-toast__close {
   display: grid;
   place-items: center;

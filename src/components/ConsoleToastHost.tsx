@@ -24,6 +24,11 @@ export default function ConsoleToastHost() {
                 : item.level === "warn" ? <TriangleAlert size={17} /> : <CircleX size={17} />}
             </span>
             <span className="console-toast__msg">{item.message}</span>
+            {item.action ? <button type="button" className="console-toast__action" onClick={() => {
+              const action = item.action;
+              dismissConsoleToast(item.id);
+              void action?.onClick();
+            }}>{item.action.label}</button> : null}
             <button
               type="button"
               className="console-toast__close"
