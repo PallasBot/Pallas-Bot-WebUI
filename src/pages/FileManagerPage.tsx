@@ -36,6 +36,7 @@ import {
   fetchFileList,
   fetchImageFile,
   renameFileItem,
+  restoreFileItem,
   uploadFileItem,
   writeFileContent,
 } from "@/api/consoleApi";
@@ -139,8 +140,20 @@ export default function FileManagerPage() {
   const doDelete = async () => {
     if (!deleteEntry) return;
     try {
-      await deleteFileItem(joinPath(path, deleteEntry.name));
-      pushConsoleToast(`已删除 ${deleteEntry.name}`, "ok");
+      const result = await deleteFileItem(joinPath(path, deleteEntry.name));
+      const trashId = result.trash_id;
+      pushConsoleToast(`已移入回收区 ${deleteEntry.name}`, "ok", 5000, trashId ? {
+        label: "撤销",
+        onClick: async () => {
+          try {
+            await restoreFileItem(trashId);
+            invalidate();
+            pushConsoleToast(`已恢复 ${deleteEntry.name}`, "ok");
+          } catch (cause) {
+            pushConsoleToast(axiosErrorDetail(cause) || "恢复失败，请刷新后重试", "err");
+          }
+        },
+      } : undefined);
       setDeleteEntry(null);
       invalidate();
     } catch (cause) {

@@ -5041,6 +5041,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pallas/api/files/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Files Restore */
+        post: operations["_files_restore_pallas_api_files_restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pallas/api/files/upload": {
         parameters: {
             query?: never;
@@ -10855,6 +10872,8 @@ export interface components {
              * @default 0
              */
             size: number;
+            /** Trash Id */
+            trash_id?: string | null;
         };
         /** _FilesOkResponse */
         _FilesOkResponse: {
@@ -10889,6 +10908,11 @@ export interface components {
             path: string;
             /** New Name */
             new_name: string;
+        };
+        /** _FilesRestoreBody */
+        _FilesRestoreBody: {
+            /** Trash Id */
+            trash_id: string;
         };
         /** _FilesWriteBody */
         _FilesWriteBody: {
@@ -25109,6 +25133,44 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["_FilesDeleteBody"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_FilesOkResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    _files_restore_pallas_api_files_restore_post: {
+        parameters: {
+            query?: {
+                token?: string | null;
+            };
+            header?: {
+                "X-Pallas-Token"?: string | null;
+                "X-Pallas-Api-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["_FilesRestoreBody"];
             };
         };
         responses: {

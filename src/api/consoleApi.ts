@@ -3376,6 +3376,12 @@ export async function deleteFileItem(path: string): Promise<FilesOkData> {
   });
 }
 
+export async function restoreFileItem(trashId: string): Promise<FilesOkData> {
+  return consoleOpenapiPost<ConsoleOpenapiPaths["/pallas/api/files/restore"]["post"]>("/files/restore", {
+    trash_id: trashId,
+  });
+}
+
 export async function uploadFileItem(path: string, file: File): Promise<FilesOkData> {
   const form = new FormData();
   form.append("file", file);
