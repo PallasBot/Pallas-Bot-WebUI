@@ -8101,6 +8101,8 @@ export interface components {
             attempt?: number | null;
             /** Failure Class */
             failure_class?: string | null;
+            /** Failure Detail */
+            failure_detail?: string | null;
         };
         /** MediaTokenSyncResult */
         MediaTokenSyncResult: {
