@@ -6,6 +6,7 @@ export type MediaTaskStateFilter = "all" | "active" | "succeeded" | "failed" | "
 
 export type MediaTaskStage = {
   event: string;
+  attempt?: number | null;
   at: number;
   detail?: string | null;
   status?: string | null;

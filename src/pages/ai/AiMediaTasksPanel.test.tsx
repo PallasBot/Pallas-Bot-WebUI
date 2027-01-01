@@ -395,7 +395,7 @@ it.each([true, false])("shows draw request only in scoped detail with confirmed 
   } };
   mockMediaRows([row]);
   mediaApi.fetchMediaTaskDetail.mockResolvedValue({
-    ...row, body: { input_text: "画一只小羊", output_text: "已投递图片", expires_at: Date.now() / 1000 + 60 },
+    ...row, body: { references: [{name: "黍", thumbnail: "data:image/webp;base64,AAAA"}], input_text: "画一只小羊", output_text: "已投递图片", expires_at: Date.now() / 1000 + 60 },
   });
   await act(async () => { renderPage("/ai/tasks?tab=media&bot=10001&group=0"); });
   await screen.findByRole("button", { name: "查看详情：画画 生成图片" }, { timeout: 10000 });
@@ -413,8 +413,10 @@ it.each([true, false])("shows draw request only in scoped detail with confirmed 
   if (enabled) {
     expect(await screen.findByText("画一只小羊", {}, { timeout: 10000 })).toBeTruthy();
     expect(screen.getByText("已投递图片")).toBeTruthy();
+    expect(screen.getByAltText("参考图 1 · 黍")).toBeTruthy();
   } else {
     expect(screen.queryByText("画一只小羊")).toBeNull();
+    expect(screen.queryByAltText("参考图 1 · 黍")).toBeNull();
     expect(screen.getByText("正文记录已关闭，开启后仅记录新任务")).toBeTruthy();
   }
 }, 20000);
@@ -773,4 +775,25 @@ it("shows server-wide retained media counts, not just the currently displayed pa
   const summary = await screen.findByRole("region", { name: /媒体任务统计/ });
   for (const value of ["250", "200", "15", "25"]) expect(within(summary).getByText(value)).toBeTruthy();
   expect(within(screen.getByRole("list", { name: "媒体任务列表" })).getAllByRole("listitem")).toHaveLength(1);
+});
+
+it("shows timed draw retries and explains missing recent text without exposing arbitrary stage data", async () => {
+  taskBodySetting.enabled = true;
+  const user = userEvent.setup();
+  const row = { ...baseTask, request_id: "draw-retry", capability: "draw", state: "succeeded", submitted_at: Date.now()/1000 - 10, details: {}, stages: [
+    { event: "stage", detail: "draw_edit", at: 100, status: "started", attempt: 2 },
+    { event: "stage", detail: "draw_edit", at: 102.5, status: "completed", attempt: 2 },
+    { event: "stage", detail: "SECRET", at: 103, status: "failed" },
+  ] };
+  mockMediaRows([row]);
+  mediaApi.fetchMediaTaskDetail.mockResolvedValue({ ...row, body: null });
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  await user.click(await screen.findByRole("button", { name: "查看详情：画画 生成图片" }));
+  const detail = within(await screen.findByRole("region", { name: "任务详情" }));
+  expect(await detail.findByText(/本次没有可显示的正文/)).toBeTruthy();
+  const history = within(detail.getByRole("region", { name: "任务阶段" }));
+  expect(history.getAllByText("参考图编辑").length).toBeGreaterThan(0);
+  expect(history.getByText("耗时 2.5 秒")).toBeTruthy();
+  expect(history.getAllByText("第 2 次").length).toBeGreaterThan(0);
+  expect(history.queryByText(/SECRET/)).toBeNull();
 });

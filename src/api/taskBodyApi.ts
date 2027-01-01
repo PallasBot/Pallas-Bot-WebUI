@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { http } from "./http";
 
 export type TaskBody = {
+  references?: { name: string; thumbnail: string }[];
   input_text?: string | null;
   output_text?: string | null;
   expires_at: number;

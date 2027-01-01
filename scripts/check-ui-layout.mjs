@@ -22,7 +22,12 @@ const instances = {
 const failedDraw = {
   request_id: "fixture-failed-draw", capability: "draw", state: "failed", bot_id: 10001, group_id: 20002,
   user_id: 30003, submitted_at: now - 24, finished_at: now, updated_at: now, duration_ms: 24000,
-  failure_class: "content_rejected", details: {}, stages: [{ event: "submitted", at: now - 24 }, { event: "failed", at: now }],
+  failure_class: "content_rejected", details: {}, stages: [
+    { event: "submitted", at: now - 24 },
+    { event: "stage", detail: "draw_edit", status: "started", attempt: 2, at: now - 6 },
+    { event: "stage", detail: "draw_edit", status: "failed", attempt: 2, at: now - 1 },
+    { event: "failed", at: now },
+  ],
 };
 const pluginName = "fixture-mobile-config";
 const pluginRow = {
@@ -230,7 +235,8 @@ const fixtures = {
     ], truncated: false, body: { input_text: "聊天请求示例", output_text: "实际聊天回复", expires_at: now + 3600 },
   },
   "/llm/media-tasks": { scope: { bot_id: null, group_id: null }, state: "all", counts: { all: 1, succeeded: 0, failed: 1, timeout: 0, interrupted: 0, active: 0 }, items: [failedDraw], total: 1, count: 1, offset: 0, limit: 20 },
-  "/llm/media-tasks/fixture-failed-draw": { ...failedDraw, body: { input_text: "测试绘图需求：白色山茶花", expires_at: now + 3600 } },
+  "/llm/media-tasks/fixture-failed-draw": { ...failedDraw, body: { input_text: "测试绘图需求：白色山茶花", expires_at: now + 3600,
+    references: ["帕拉斯", "庄方宜"].map(name => ({ name, thumbnail: "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA" })) } },
   "/logs": { entries: [{ id: 1, time: "2026-12-23 12:00:00", level: "info", scope: "hub", message: "unrelated current log" }], lines: [], max: 200, log_sources: ["hub", "work"], sharded_logs: false },
   "/log-errors": { log_error_log: [{ rpc: false, at: now, plugin: "task/media", exc_type: "TaskError", message: "媒体任务失败 [任务 fixture-failed-draw]", traceback: "任务 ID：[fixture-failed-draw]" }] },
   "/message-stats": { total_sent: 20, total_received: 100, bots: [] },
@@ -2414,6 +2420,8 @@ try {
           await page.getByRole("button", { name: "查看详情：画画 生成图片" }).click();
           const detail = page.getByRole("region", { name: "任务详情" });
           await detail.getByText("测试绘图需求：白色山茶花").waitFor();
+          await detail.getByAltText("参考图 2 · 庄方宜").waitFor();
+          await detail.getByText("耗时 5.0 秒", { exact: true }).waitFor();
           assert.ok(await page.getByRole("searchbox", { name: "搜索任务" }).isVisible(), "media search retained in detail");
           await assertPinnedDetailHeader(page, detail);
           const overflow = await detail.evaluate(el => el.scrollWidth - el.clientWidth);

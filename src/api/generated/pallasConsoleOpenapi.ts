@@ -6814,6 +6814,13 @@ export interface components {
             /** Restored */
             restored: number;
         };
+        /** DrawReferencePreview */
+        DrawReferencePreview: {
+            /** Name */
+            name: string;
+            /** Thumbnail */
+            thumbnail: string;
+        };
         /** FontConsent */
         FontConsent: {
             /**
@@ -7928,6 +7935,8 @@ export interface components {
         };
         /** MediaTaskBody */
         MediaTaskBody: {
+            /** References */
+            references?: components["schemas"]["DrawReferencePreview"][];
             /** Input Text */
             input_text?: string | null;
             /** Output Text */

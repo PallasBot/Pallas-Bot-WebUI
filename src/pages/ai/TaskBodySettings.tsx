@@ -27,7 +27,7 @@ export default function TaskBodySettings({ refresh }: { refresh?: ReactNode }) {
       const approved = await confirm({
         title: value ? "开启任务正文记录？" : "关闭任务正文记录？",
         subtitle: value
-          ? "全局记录画画需求、聊天触发消息及实际投递正文，最多保留 24 小时、10,000 条；同一部署所有 Bot 与会话均生效"
+          ? "全局记录画画需求、自动匹配的角色立绘缩略图、聊天触发消息及实际投递正文，最多保留 24 小时、10,000 条；同一部署所有 Bot 与会话均生效"
           : "停止记录并清除已保存的任务正文，历史任务及阶段指标不受影响",
         confirmLabel: value ? "开启记录" : "关闭并清除",
         confirmVariant: value ? "default" : "destructive",

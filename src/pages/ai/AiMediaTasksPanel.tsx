@@ -90,6 +90,11 @@ const STAGE_LABELS: Record<string, string> = {
 };
 
 const PROGRESS_STAGE_LABELS: Record<string, string> = {
+  draw_references: "准备角色与参考图",
+  draw_edit: "参考图编辑",
+  draw_generation: "文字生图",
+  draw_download: "下载生成图片",
+  draw_delivery: "发送群消息",
   queued: "进入媒体服务队列",
   cache_hit: "命中缓存",
   load_model: "加载模型",
@@ -321,6 +326,8 @@ function DrawRoutingDetails({ task }: { task: MediaTaskRow }) {
   return <section aria-label="模型与路由" className="space-y-3 border-t border-[var(--surface-divider)] pt-3">
     <div className="flex min-w-0 flex-wrap items-center gap-2">
       <h4 className="text-xs font-medium text-muted-foreground">模型与路由</h4>
+      {typeof details.reference_count === "number" && Number.isInteger(details.reference_count) && details.reference_count >= 0 &&
+        <span className="text-xs text-muted-foreground">末次请求附带 {details.reference_count} 张参考图</span>}
       {fallback !== null && <Badge size="compact" variant={fallback ? "warn" : "neutral"}>{fallback ? "已切换" : "未切换"}</Badge>}
       {httpStatus != null && <Badge size="compact" title="绘图网关 HTTP 状态" variant={httpStatus >= 400 ? "warn" : "outline"}>HTTP {httpStatus}</Badge>}
     </div>
@@ -382,6 +389,15 @@ function isPermanentMediaError(error: unknown) {
 
 function retryDelay(failureCount: number) {
   return Math.min(60_000, 5_000 * 2 ** Math.min(failureCount, 4));
+}
+
+function drawStageElapsed(stages: MediaTaskStage[], index: number): string | null {
+  const end = stages[index];
+  if (end.event !== "stage" || !end.detail?.startsWith("draw_") || !stageLabel(end)
+    || (end.status !== "completed" && end.status !== "failed")) return null;
+  const previous = stages.slice(0, index).reverse().find(item =>
+    item.event === "stage" && item.detail === end.detail && item.attempt === end.attempt);
+  return previous?.status === "started" ? formatDuration((end.at - previous.at) * 1000) : null;
 }
 
 function stageLabel(stage: MediaTaskStage): string | undefined {
@@ -711,6 +727,8 @@ export default function AiMediaTasksPanel() {
                       </div>
                       {selected.capability === "draw" && <TaskBodySection
                         body={detailMatchesScope && !detailQuery.isPlaceholderData ? detail.body : null}
+                        submittedAt={selected.submitted_at}
+                        pending={!detailMatchesScope && detailQuery.isFetching}
                         inputLabel="用户需求" outputLabel="实际投递" />}
                       {selected.capability === "draw" && detailMatchesScope && !detailQuery.isPlaceholderData && <TaskDrawImageSection
                         requestId={selected.request_id} botId={selected.bot_id} groupId={selected.group_id}
@@ -732,6 +750,7 @@ export default function AiMediaTasksPanel() {
                         <ol className="event-timeline text-xs">
                           {(selected.stages || []).map((stage, index) => {
                             const label = stageLabel(stage) || "未知阶段";
+                            const elapsed = drawStageElapsed(selected.stages ?? [], index);
                             const activeStep = index === liveStep && stage.event === "stage" && stage.status === "started" && !!stageLabel(stage);
                             const statusLabel = activeStep ? "进行中" : stageStatusLabel(stage);
                             const state = statusLabel ? stage.status : stage.event;
@@ -743,6 +762,8 @@ export default function AiMediaTasksPanel() {
                                 className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className={statusLabel ? "font-medium text-sm" : "event-tag"}>{label}</span>
                                 {statusLabel && <span className="event-tag">{statusLabel}</span>}
+                                {statusLabel && stage.attempt != null && stage.attempt > 0 && <span>第 {stage.attempt} 次</span>}
+                                {elapsed && <span className="tabular-nums">耗时 {elapsed}</span>}
                                 <time dateTime={Number.isFinite(new Date(stage.at * 1000).getTime()) ? new Date(stage.at * 1000).toISOString() : undefined}
                                   className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</time>
                               </li>
