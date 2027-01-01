@@ -12,7 +12,7 @@ afterEach(() => { cleanup(); vi.resetAllMocks(); });
 it("requires explicit opt-in and clears cached task bodies when disabled", async () => {
   const user = userEvent.setup();
   let enabled = false;
-  const result = () => ({ data: { ok: true, data: { enabled, retention_hours: 24 } } });
+  const result = () => ({ data: { ok: true, data: { enabled, retention_hours: 48, failed_draw_hours: 168, max_records: 20000 } } });
   api.get.mockImplementation(async () => result());
   api.put.mockImplementation(async (_path, data) => { enabled = data.enabled; return result(); });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -25,6 +25,7 @@ it("requires explicit opt-in and clears cached task bodies when disabled", async
   await waitFor(() => expect(input.disabled).toBe(false));
   expect(input.checked).toBe(false);
   await user.click(input);
+  expect(await screen.findByText(/48 小时，画画失败正文最长 168 小时，共 20,000 条/)).toBeTruthy();
   expect(api.put).not.toHaveBeenCalled();
   await user.click(await screen.findByRole("button", { name: "取消" }));
   await waitFor(() => expect(input.disabled).toBe(false));

@@ -755,10 +755,13 @@ it("uses the shared divider-only task list and separates detail timing and stage
 });
 
 
-it("links draw content rejection to the task error archive", async () => {
-  mockMediaRows([{ ...baseTask, request_id: "draw-policy", capability: "draw", state: "failed", failure_class: "content_rejected", details: {} }]);
+it.each([
+  ["local_content_rejected", "本地违禁词拦截"],
+  ["content_rejected", "上游内容审核未通过"],
+])("links %s to the task error archive", async (reason, label) => {
+  mockMediaRows([{ ...baseTask, request_id: "draw-policy", capability: "draw", state: "failed", failure_class: reason, details: {} }]);
   await act(async () => { renderPage("/ai/tasks?tab=media&bot=10001&group=0"); });
-  expect(await screen.findByText("内容审核未通过", {}, {timeout: 10000})).toBeTruthy();
+  expect(await screen.findByText(label, {}, {timeout: 10000})).toBeTruthy();
   const link = screen.getByRole("link", { name: "查看报错日志" });
   expect(link.getAttribute("href")).toBe("/log-errors?q=draw-policy");
   expect(screen.queryByRole("link", { name: "查看运行日志" })).toBeNull();

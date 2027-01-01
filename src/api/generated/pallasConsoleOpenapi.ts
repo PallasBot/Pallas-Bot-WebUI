@@ -9222,9 +9222,19 @@ export interface components {
             enabled: boolean;
             /**
              * Retention Hours
-             * @default 24
+             * @default 48
              */
             retention_hours: number;
+            /**
+             * Failed Draw Hours
+             * @default 168
+             */
+            failed_draw_hours: number;
+            /**
+             * Max Records
+             * @default 20000
+             */
+            max_records: number;
         };
         /** TaskBodySettingUpdate */
         TaskBodySettingUpdate: {

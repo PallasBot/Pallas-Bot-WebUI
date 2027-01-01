@@ -8,7 +8,7 @@ export type TaskBody = {
   expires_at: number;
 };
 
-export type TaskBodySetting = { enabled: boolean; retention_hours: number };
+export type TaskBodySetting = { enabled: boolean; retention_hours: number; failed_draw_hours?: number; max_records?: number };
 export const taskBodySettingKey = ["task-body-settings"] as const;
 
 export function isTaskBodyVisible(body: TaskBody | null | undefined, enabled: boolean): body is TaskBody {

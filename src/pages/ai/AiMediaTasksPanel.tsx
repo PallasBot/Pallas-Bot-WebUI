@@ -140,7 +140,8 @@ const FAILURE_DIAGNOSES: Record<string, { label: string; hint?: string }> = {
   internal_error: { label: "媒体服务内部错误" },
   upstream_timeout: { label: "网关请求超时", hint: "检查绘图服务网络及响应时间" },
   upstream_rejected: { label: "绘图网关拒绝请求", hint: "检查模型及请求参数" },
-  content_rejected: { label: "内容审核未通过" },
+  local_content_rejected: { label: "本地违禁词拦截" },
+  content_rejected: { label: "上游内容审核未通过" },
 };
 
 const DETAIL_LABELS: Record<string, string> = {
@@ -728,6 +729,7 @@ export default function AiMediaTasksPanel() {
                       {selected.capability === "draw" && <TaskBodySection
                         body={detailMatchesScope && !detailQuery.isPlaceholderData ? detail.body : null}
                         submittedAt={selected.submitted_at}
+                        failedDraw={["failed", "timeout", "interrupted"].includes(selected.state)}
                         pending={!detailMatchesScope && detailQuery.isFetching}
                         inputLabel="用户需求" outputLabel="实际投递" />}
                       {selected.capability === "draw" && detailMatchesScope && !detailQuery.isPlaceholderData && <TaskDrawImageSection

@@ -8,32 +8,40 @@ export default function TaskBodySection({
   outputLabel = "实际发出的回复",
   filterScope,
   submittedAt,
+  failedDraw,
   pending,
 }: {
   body?: TaskBody | null;
   inputLabel?: string;
   outputLabel?: string;
   submittedAt?: number;
+  failedDraw?: boolean;
   pending?: boolean;
   filterScope?: { botId: number | null; groupId: number | null };
 }) {
   const setting = useTaskBodySetting();
   const enabled = setting.data?.enabled === true && !setting.isError;
   const [, refreshClock] = useState(0);
+  const hours = setting.data?.retention_hours ?? 24;
+  const bodyHours = failedDraw ? setting.data?.failed_draw_hours ?? hours : hours;
+  const previewDeadline = body ? (body.expires_at - (bodyHours - hours) * 3600) * 1000 : undefined;
   useEffect(() => {
     if (!enabled || !body) return;
     const refresh = () => refreshClock(value => value + 1);
     const delay = body.expires_at * 1000 - Date.now();
     const timeout = delay > 0 ? window.setTimeout(refresh, delay + 10) : undefined;
+    const previewDelay = previewDeadline == null ? 0 : previewDeadline - Date.now();
+    const previewTimer = previewDelay > 0 && previewDelay < delay ? window.setTimeout(refresh, previewDelay + 10) : undefined;
     document.addEventListener("visibilitychange", refresh);
     return () => {
+      if (previewTimer !== undefined) window.clearTimeout(previewTimer);
       if (timeout !== undefined) window.clearTimeout(timeout);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [enabled, body]);
+  }, [enabled, body, previewDeadline]);
   const visible = body != null && isTaskBodyVisible(body, enabled);
   const expired = body ? body.expires_at * 1000 <= Date.now()
-    : submittedAt != null && Date.now() / 1000 - submittedAt >= (setting.data?.retention_hours ?? 24) * 3600;
+    : submittedAt != null && Date.now() / 1000 - submittedAt >= bodyHours * 3600;
   const missing = submittedAt == null ? "未记录正文或记录已过期"
     : pending ? "正在读取消息正文…"
     : expired ? "已超过正文保留时间，任务时间线仍可查看"
@@ -55,8 +63,8 @@ export default function TaskBodySection({
           <dd className="mt-1 text-sm whitespace-pre-wrap [overflow-wrap:anywhere]">{body.output_text || "未记录可展示的文本"}</dd>
         </div>
       </dl>
-      {submittedAt == null && <p className="text-xs text-muted-foreground">仅保留 24 小时，长文本会截断，不展示媒体内容</p>}
-      {submittedAt != null && !!body.references?.length && (
+      {submittedAt == null && <p className="text-xs text-muted-foreground">最多保留 {hours} 小时，长文本会截断，不展示媒体内容</p>}
+      {submittedAt != null && previewDeadline != null && Date.now() < previewDeadline && !!body.references?.length && (
         <section aria-label="角色参考图" className="space-y-2">
           <h5 className="text-xs font-medium">角色参考图 · 最后一次网关请求</h5>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
