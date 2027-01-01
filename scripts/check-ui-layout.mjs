@@ -962,6 +962,79 @@ async function checkSaveAndUndo(page, theme) {
   }
 }
 
+
+async function checkDataPacks(page, theme) {
+  const fixturePack = (id, label, source, extra = {}) => ({
+    id, label, source, installed: true, enabled: true, auto_update: true,
+    interval_hours: 24, version: "b54da7c9", size_bytes: 42 * mib,
+    running: false, last_check: now - 3600, last_success: now - 3600, error: "", ...extra,
+  });
+  const initial = [
+    fixturePack("arknights_operators", "明日方舟干员、六星与敌人", "ArknightsGameData · 知识库、MCP、决斗、画画", {size_bytes: 18 * mib}),
+    fixturePack("prts", "PRTS 语料", "PRTS · 按知识库配置同步，含可选终末地语料", {version: "2026-12-30", size_bytes: 176 * mib, running: true}),
+    fixturePack("duel_avatars", "决斗头像", "ArknightsGameResource · 补齐缺失的六星头像", {size_bytes: 28 * mib, last_check: now - 1800, last_success: now - 7200, error: "更新失败（网络异常），请检查数据源"}),
+    fixturePack("endfield", "终末地角色目录", "AKEDatabase · 画画", {version: "1.4.0", size_bytes: 512 * 1024}),
+    fixturePack("draw_portraits", "画画立绘索引", "ArknightsGameResource、AKEDatabase · 启用后按角色下载立绘", {installed: false, enabled: false, auto_update: false, version: "", size_bytes: 0, last_check: 0, last_success: 0}),
+  ];
+  let rows = structuredClone(initial);
+  let failRead = false;
+  const matches = url => url.origin === origin && url.pathname.startsWith("/pallas/api/data-packs");
+  await page.route(matches, async route => {
+    const req = route.request();
+    const key = new URL(req.url()).pathname;
+    if (key.endsWith("/config") && req.method() === "POST") {
+      const cfg = req.postDataJSON();
+      if (cfg.id) rows = rows.map(row => row.id === cfg.id ? {...row, ...cfg} : row);
+      await new Promise(resolve => setTimeout(resolve, 200));
+      return route.fulfill({json: {ok: true}});
+    }
+    if (key.endsWith("/update") && req.method() === "POST") return route.fulfill({json: {ok: true}});
+    if (failRead) return route.fulfill({status: 503, json: {detail: "模拟回读失败"}});
+    return route.fulfill({json: {ok: true, data: {auto_update: true, packs: rows}}});
+  });
+  try {
+    for (const [width,height] of [[320,844],[390,844],[768,900],[1024,900],[1280,720],[1440,900]]) {
+      rows = structuredClone(initial);
+      await page.setViewportSize({width,height});
+      await page.goto(origin + "/pallas/data-packs", {waitUntil: "domcontentloaded"});
+      await page.getByRole("heading", {name: "数据包管理", exact: true}).waitFor();
+      await page.getByRole("heading", {name: "画画立绘索引", exact: true}).waitFor({state:"attached"});
+      const fits = await page.evaluate(() => {
+        const body = document.querySelector(".page-viewport__body");
+        return document.documentElement.scrollWidth <= innerWidth + 1 && body.scrollWidth <= body.clientWidth + 1;
+      });
+      assert.ok(fits, "data pack page overflow at " + width);
+      if (process.env.UI_TEST_DATA_PACKS_SCREENSHOT_DIR && theme === "light" && [390,1440].includes(width)) {
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(250);
+        await page.screenshot({path: path.join(process.env.UI_TEST_DATA_PACKS_SCREENSHOT_DIR, "数据包管理-模拟-" + width + ".png")});
+      }
+      const hours = page.getByRole("spinbutton", {name: "明日方舟干员、六星与敌人更新间隔（小时）"});
+      await hours.fill("48");
+      const btn = page.locator('[data-save-state]').first();
+      const widthBefore = (await btn.boundingBox()).width;
+      await btn.click();
+      await page.locator('[data-save-state="saving"]').first().waitFor();
+      assert.ok(Math.abs((await btn.boundingBox()).width - widthBefore) <= 1);
+      await page.locator('[data-save-state="success"]').first().waitFor();
+      assert.ok(Math.abs((await btn.boundingBox()).width - widthBefore) <= 1);
+      assert.equal(await hours.inputValue(), "48");
+      assert.equal(await page.getByText("未保存", {exact:true}).count(), 0);
+      if (width === 390) {
+        await hours.fill("36");
+        failRead = true;
+        await btn.click();
+        // Browser retry is bounded; the error remains beside the edited pack.
+        await page.getByText(/暂无法确认设置是否生效/).waitFor({timeout:20000});
+        assert.equal(await hours.inputValue(), "36");
+        failRead = false;
+      }
+      console.log("data packs " + theme + " " + width + "px: controls, stable save feedback, no overflow");
+    }
+  } finally {
+    await page.unroute(matches);
+  }
+}
 const layouts = [["light", "solid"], ["dark", "glass"]];
 const selectedTheme = process.env.UI_TEST_THEME;
 const testLayouts = layouts.filter(([theme]) => selectedTheme === undefined || theme === selectedTheme);
@@ -1143,6 +1216,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      if (process.env.UI_TEST_DATA_PACKS_ONLY) {
+        await checkDataPacks(page, theme);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       if (process.env.UI_TEST_UNDO_ONLY) {
         await checkSaveAndUndo(page, theme);
         assert.deepEqual(errors, []);
@@ -1169,6 +1247,7 @@ try {
         continue;
       }
       await checkSaveAndUndo(page, theme);
+      await checkDataPacks(page, theme);
       await checkDefaultMobileDock(page, theme);
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, expect, it, vi } from "vitest";
 import { http } from "@/api/http";
@@ -56,7 +56,7 @@ it("updates all enabled packs, polls while running and retains a draft and the i
   fireEvent.click(screen.getByRole("button", { name: "全部更新" }));
   await screen.findByText("更新中");
   expect(post).toHaveBeenCalledWith("/data-packs/update", {}, undefined);
-  await screen.findByText(/保留旧版/, {}, { timeout: 4500 });
+  await screen.findByText(/本地已有资料/, {}, { timeout: 4500 });
   expect(input.value).toBe("12");
   expect(get).toHaveBeenCalledTimes(3);
 });
@@ -94,4 +94,60 @@ it("distinguishes a failed refresh from an empty list and allows retry", async (
   fireEvent.click(screen.getByRole("button", { name: "刷新" }));
   await screen.findByText("暂无数据包");
   expect(screen.queryByText(/服务不可用/)).toBeNull();
+});
+
+it("keeps the draft and reports a save that could not be confirmed", async () => {
+  const { get } = setup();
+  const input = await screen.findByRole("spinbutton") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "48" } });
+  get.mockRejectedValueOnce(new Error("回读不可用"));
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await screen.findByText(/暂无法确认设置是否生效/);
+  expect(input.value).toBe("48");
+  expect(screen.getByText("未保存")).toBeTruthy();
+  get.mockResolvedValue(response([{ ...pack, interval_hours: 48 }]));
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await screen.findByRole("button", { name: "已保存" });
+  expect(screen.queryByText("未保存")).toBeNull();
+});
+
+it("discovers externally started updates on an idle poll without resetting edits", async () => {
+  const { get } = setup();
+  const input = await screen.findByRole("spinbutton") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "48" } });
+  // Fake timers after the initial fetch; the page's polling observer is active.
+  vi.useFakeTimers();
+  try {
+    get.mockResolvedValue(response([{ ...pack, running: true }]));
+    // Refetch once to reschedule the real-time timer against the fake clock.
+    fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+    get.mockResolvedValue(response());
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(input.value).toBe("48");
+    get.mockResolvedValue(response([{ ...pack, running: true }]));
+    await act(async () => { await vi.advanceTimersByTimeAsync(30_100); });
+    expect(screen.getByText("更新中")).toBeTruthy();
+    expect(input.value).toBe("48");
+    get.mockResolvedValue(response([{ ...pack, version: "v2" }]));
+    await act(async () => { await vi.advanceTimersByTimeAsync(2100); });
+    expect(screen.getByText("v2")).toBeTruthy();
+    expect(input.value).toBe("48");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("clears an unconfirmed save warning when a later refresh confirms the requested values", async () => {
+  const { get, post } = setup();
+  const input = await screen.findByRole("spinbutton") as HTMLInputElement;
+  fireEvent.change(input, { target: { value: "48" } });
+  get.mockRejectedValueOnce(new Error("回读不可用"));
+  fireEvent.click(screen.getByRole("button", { name: "保存" }));
+  await screen.findByText(/暂无法确认设置是否生效/);
+  expect(screen.getAllByRole("alert")).toHaveLength(1);
+  get.mockResolvedValue(response([{ ...pack, interval_hours: 48 }]));
+  fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+  await waitFor(() => expect(screen.queryByText(/暂无法确认设置是否生效/)).toBeNull());
+  expect(screen.queryByText("未保存")).toBeNull();
+  expect(post).toHaveBeenCalledTimes(1);
 });
