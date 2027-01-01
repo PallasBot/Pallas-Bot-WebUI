@@ -1041,6 +1041,132 @@ async function checkDataPacks(page, theme) {
     await page.unroute(matches);
   }
 }
+
+async function checkDrawTaskDetail(page, theme) {
+  const fakeThumbs = ["data:image/webp;base64,UklGRhgCAABXRUJQVlA4IAwCAABwDgCdASpIAEgAPq1MoEumJCMhp7K8oMAViWUAzD2ZuBR9A7K0wJWGOg/2/iOe9/sB7F6HJQEGramJYkWwdbrIn2lnxOw4eBCp95njDMjTvVSLaROnji/o3Egrsp/VcHhmqT3wAZ1tSC7SgA9q6Rz48k3Q0iJ9lTWLhhYAAP71QD4JpsI00Fc65NsXHdYlSLw2pUWRUGRvPOea+a0ZHdx1L1z2aZw90BgHcIL25G/UFTanG6FIjUCiC0052991k39MZa7A+mVniGvsopHJX2/Vt7QrtFtLn81TE+IepQhnGGchzgv3sXl+N667y3tiElk+ywTTlnUUNiedMb52woZWIIARWjT+L95NHK027iOT9n34iRfk08JfqbogyYCxRouX49wlj8BuZ8+P9i+fzV9t+yovLrlb+rvMf6AIFQM/Rsjbt8vhs8BlyW5s+nFRImI8ChMOnJCXVC+xM2G2TagdybzrZ+unlhuSHvGdLEn9h71DDr8enz7tnpzVXX/bDtWV/sgb2rOZD6KQgTTLMQ09HcXBCq/ih+fehOET3yOis3Ncx8fGS7Av1goJDOLNjMjp8E7mPoc9lmIskbhrKrgJYTGyHkRWeMzgeq6k1F0CAdTvGmkLVYw0Atq8Ll09DF+WGTFrIR0Uea6f0IH7LM0kvVpFeHnu+iby9PHIVkW/yKmgjSo4cWyEvVwAAA==", "data:image/webp;base64,UklGRgACAABXRUJQVlA4IPQBAADQDQCdASpIAEgAPq1OoEumJCMhp7K8oMAViWUA0pF7eBN9A7AgwJUEND8SL3z9iPYdPlwlIe3KVXK2PwKTvMIP3hy8X57vpZUUxaizhlQaxKRHj/GYdGW9VAE8t+d7lwlszAK7rSlkSWSm1B2o+AemT7KmsFzGAAD+9id+5P1YL2O2n8l9kvZJMZdEazRsSo9/WhOJ0RYBZQaGafZYzDmQIEnrYXp4QmNMi3DPGjkU+j1v/SUem6Lm/LyPqnjF6mmatsfsoKg622WdnoaInuXp/NXPANblxfexeVJsvx2tDo/fxpNp8qipE2uf+9OpVxAT/PJH+s5JklR4lZW8dNN7OqttiX/PpXpwxP6Pxq7IuobTuX7hpu3UZ4nTvOHE/ZVKiafDWUqW1NKd+oanYYd7/6OxAieKYBCwp6qs/Xm+BZ9Aeucbp3zH6JE61N15bRl5SSnIw22Ne2rNIDZYaSBZCuvVEgPAiBYFLnd5FpRe9No1DIUu01FSV33+LqJqfh4Jxlk6rjN1U3HUykSGNFY2x3jkdAZzyOiL+5jtbsoaZI97H3zAeBlLQl0/NZzNWWIBxE0hgzIiAXfSRfHGQetPoBs1B1L/s9xM7vuu/1fM5DlE9WvWp3ogU73q16XLi5Bgvv1n8n3QriZsKNUObIkh0nwAAA==", "data:image/webp;base64,UklGRkACAABXRUJQVlA4IDQCAABwDgCdASpIAEgAPq1QoEwmJKMiJ7K8MMAViUAZIH1KIdavqS2z3PbngDKiYAaQJlLnVfXX+25w/RDsrZ9eN8k6RIRb+FmB3aqndxH+61vVGpWPf4yfEwYhIjba+qoAmp296+2BrtfwagXVUuDAtY7V7ZoZUfn0Nml4z4YAAP72Vd+qUxsu7WRI/FXLQXYCoSg/N4bBi+/x1sXGa63EQHK5O0U5EPMmzC48O2jajKgLX5nFx5GT4hnB/lL3+2STD2z/vxJMdRqwtfIkgucyJUu1qA4uRf4yamBMNMJpEgufWVzdbdxJXCgon3ZjPyLQy6ADTCQJa7zy9eUUNP4NfbFra3M6aiu9oj1Mg/taLVdxMp6P3V6DCyCmQQ3u+d7zDfj+ig9YHwTuWNKeFdbPBQluRKW/WK+FjcGly5Nc8lstyBves3Ta2BaXxrdMBkQnKivY5/f9YtsfAmAei9wYrI08pTQ5AoxXeY+5TtYkSgiitVcMqIc1voeIUuvjFUlgXGfCVeHbXrjx/lPyVMcj9tCO5xLwOgUmlyiXX8xLjvo2FuUVtKp/jlw0jj0kT0D2N85uIzIrbWhNjffcbdKTrhjXtVrsuj4BilA3CZjnQWdInAC/YxI7zMOEccF5R4i6SuRVXUPAs0PT+DYCMyUe0DQcnXHPWSN8DADftJups72J5aSie+iiN7IfMn/StgQvMWvvco+7yD2DfGJ0ReAeWn+pwWzxc6QwI/7JBMwtAmlQUkKgAAA=", "data:image/webp;base64,UklGRjICAABXRUJQVlA4ICYCAACQDgCdASpIAEgAPq1QoEwmJKMiJ7K8MMAViUAZrvrJky3eFMvE3fQOyXMCVZ9kdEB7APJmO5ftgxuUqxNTYFLvNXZUb0LtKtk0BE5ld9UZ2qto1KgUMf4s+mwqLfqFkvHcwgZ0vj/f2h68uxeWLfeECaR+/d0/Q2ztrFr8AAD+9lXeQ44La805xwBSylY5XRkTJBG3WuOnwxy8sDeh/dJ/37k5gJ/5POXlFmcIBy5m5UCE51TEAMjg8vsl2xW4J46w+e+FLSd4CJoRUBjxpmEnzBClJYJJpl4/78RUxmJRuP7qiDtJjBMnmESDSim2Xn2O+jng8Jh9PuJxRVxKzJ+vU98udoLMcBUG/8zBp7X4dmPw/lw/2fLFjRFn/7+1ik9GMachCrCs/HC0xFc4NbPKyMrsgqajktc2qWUeAluag5IrbI/yl7mh1jbwCHYcRU16E9iJ/2VoN8PiM0HhHlGRApkKVNwP90Vg7d1nvu0ByfwjZGDAKCORXVwKELvkPMnWRAi2GhWoajFmywpPgLEYBnos4FT11cgBo0retCSpAo6JP/qE3Q+a86wtemz38D8q/Rf1EuvDp3gczuTAurVpkNvwAL82/TsFIRPjCyULAfbFCMiC4ZWvLBkq3EQalHLFdUbnHcD9MZiyDkytQcYsk0YTmtUm3K9Bf1s256B8SkghX/wabwpyBM59E2zx6HYEDhcfZtIpViMmamg+Lk1tZwaAAAAA"];
+  const names = ["帕拉斯", "庄方宜", "黍", "阿米娅"];
+  const references = names.map((name, index) => ({ name, thumbnail: fakeThumbs[index] }));
+  const row = {
+    ...failedDraw,
+    stages: [
+      { event: "submitted", at: now - 24 },
+      { event: "stage", detail: "draw_references", status: "started", at: now - 24 },
+      { event: "stage", detail: "draw_references", status: "completed", at: now - 20 },
+      { event: "stage", detail: "draw_edit", status: "started", attempt: 1, at: now - 20 },
+      { event: "stage", detail: "draw_edit", status: "failed", attempt: 1, at: now - 7 },
+      { event: "stage", detail: "draw_edit", status: "started", attempt: 2, at: now - 6 },
+      { event: "stage", detail: "draw_edit", status: "failed", attempt: 2, at: now - 1 },
+      { event: "failed", at: now },
+    ],
+  };
+  let current = row;
+  let generated = false;
+  const extraFailureRetention = (168 - 48) * 3600;
+  let expiresAt = Math.floor(Date.now() / 1000) + extraFailureRetention + 3600;
+  const routeMatcher = url => url.origin === origin && (url.pathname.startsWith("/pallas/api/llm/media-tasks") || url.pathname === "/pallas/api/llm/task-body-setting");
+  async function routeFixture(route) {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/task-body-setting")) return route.fulfill({json:{ok:true,data:{enabled:true,retention_hours:48,failed_draw_hours:168,max_records:20000}}});
+    if (path.endsWith("/draw-image")) return route.fulfill({body:await readFile(pathJoinBrand),contentType:"image/png"});
+    if (path.endsWith("/media-tasks")) return route.fulfill({json:{ok:true,data:{
+      scope:{bot_id:null,group_id:null},state:"all",counts:{all:1,active:0,succeeded:Number(generated),failed:Number(!generated),timeout:0,interrupted:0,cancelled:0},
+      items:[current],total:1,count:1,offset:0,limit:20,
+    }}});
+    return route.fulfill({json:{ok:true,data:{...current,generated_image:generated,body:{input_text:"模拟需求：白色山茶花",output_text:generated?"图片已送达":null,expires_at:expiresAt,references}}}});
+  }
+  const pathJoinBrand = path.join(dist, "assets/brand-avatar.png");
+  const go = target => target.goto(origin+"/pallas/ai/tasks?tab=media&request=fixture-failed-draw",{waitUntil:"domcontentloaded"});
+  const ready = async target => {
+    const thumb=target.getByRole("button",{name:"放大参考图缩略图 · 帕拉斯"});
+    await thumb.waitFor();
+    await target.waitForFunction(() => !document.querySelector('[aria-label="放大参考图缩略图 · 帕拉斯"]')?.disabled);
+    return thumb;
+  };
+  await page.route(routeMatcher, routeFixture);
+  try {
+    for (const width of [320,390,1440]) {
+      generated=false;
+      current=row;
+      expiresAt=Math.floor(Date.now()/1000)+extraFailureRetention+3600;
+      await page.setViewportSize({width,height:width===1440?900:844});
+      await go(page);
+      const detail=page.getByRole("region",{name:"任务详情"});
+      const refs=detail.getByRole("region",{name:"角色参考图"});
+      const thumb=await ready(page);
+      const history=detail.getByRole("region",{name:"任务阶段"});
+      assert.equal(await history.getByRole("listitem").count(),5);
+      assert.equal(await history.getByText("参考图编辑",{exact:true}).count(),2);
+      assert.equal(await history.getByText("已开始",{exact:true}).count(),0);
+      assert.equal(await history.getByText("第 1 次",{exact:true}).count(),1);
+      assert.equal(await history.getByText("第 2 次",{exact:true}).count(),1);
+      assert.equal(await history.getByText("耗时 4.0 秒",{exact:true}).count(),1);
+      const diagnosis=detail.getByText("上游内容审核未通过",{exact:true});
+      assert.ok(await diagnosis.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('[aria-label="角色参考图"]'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+      const geometry=await refs.evaluate(el=>({
+        height:el.clientHeight, width:el.clientWidth,overflow:el.scrollWidth-el.clientWidth,
+        sizes:[...el.querySelectorAll("figure button")].map(btn=>({w:btn.clientWidth,h:btn.clientHeight})),
+      }));
+      assert.equal(geometry.sizes.length,4);
+      assert.ok(geometry.sizes.every(size=>size.w<=68&&Math.abs(size.w-size.h)<=1), "thumbnail geometry " + JSON.stringify(geometry));
+      assert.ok(geometry.height<=(width===320?260:155)&&geometry.overflow<=1,"reference grid too tall "+JSON.stringify(geometry));
+      const stageGeometry=await history.evaluate(el=>({height:el.clientHeight,overflow:el.scrollWidth-el.clientWidth}));
+      assert.ok(stageGeometry.height<=(width===320?365:330)&&stageGeometry.overflow<=1,"timeline too tall "+JSON.stringify(stageGeometry));
+      await thumb.focus();
+      await page.keyboard.press("Enter");
+      const dialog=page.getByRole("dialog",{name:"参考图缩略图 · 帕拉斯"});
+      await dialog.waitFor();
+      assert.equal(await dialog.getByAltText("参考图 1 · 帕拉斯").getAttribute("src"),fakeThumbs[0]);
+      assert.equal(await dialog.getByRole("link").count(),0);
+      const close=dialog.getByRole("button",{name:"关闭"});
+      await close.focus();
+      await page.keyboard.press("Escape");
+      await dialog.waitFor({state:"hidden"});
+      await page.waitForFunction(()=>document.activeElement?.getAttribute("aria-label")==="放大参考图缩略图 · 帕拉斯");
+      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),"draw detail overflow");
+      if (process.env.UI_TEST_DRAW_SCREENSHOT_DIR && theme==="light" && width!==320) {
+        await page.evaluate(()=>document.fonts.ready);
+        await refs.scrollIntoViewIfNeeded();
+        await page.screenshot({path:path.join(process.env.UI_TEST_DRAW_SCREENSHOT_DIR,`画画详情-参考图-模拟-${width}.png`)});
+        await history.scrollIntoViewIfNeeded();
+        await page.screenshot({path:path.join(process.env.UI_TEST_DRAW_SCREENSHOT_DIR,`画画详情-时间线-模拟-${width}.png`)});
+      }
+      generated=true;
+      expiresAt=Math.floor(Date.now()/1000)+3600;
+      current={...row,state:"succeeded",failure_class:null,duration_ms:24000,stages:[{event:"submitted",at:now-24},{event:"succeeded",at:now}]};
+      await go(page);
+      await ready(page);
+      const result=page.getByRole("region",{name:"绘图结果"});
+      await result.waitFor();
+      assert.ok(await result.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('[aria-label="角色参考图"]'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+      console.log("draw task "+theme+" "+width+"px: refs "+geometry.height+"px, timeline "+stageGeometry.height+"px, keyboard preview, result priority, no overflow");
+    }
+    // A real open dialog must disappear on the actual expiry timer.
+    generated=false;
+    current=row;
+    expiresAt=Math.floor(Date.now()/1000)+extraFailureRetention+45;
+    const expiryPage=await page.context().newPage();
+    try {
+      await expiryPage.route(routeMatcher,routeFixture);
+      await expiryPage.setViewportSize({width:390,height:844});
+      await expiryPage.clock.install();
+      await go(expiryPage);
+      await (await ready(expiryPage)).click();
+      await expiryPage.getByRole("dialog",{name:"参考图缩略图 · 帕拉斯"}).waitFor();
+      await expiryPage.clock.fastForward(46000);
+      await expiryPage.getByRole("dialog",{name:"参考图缩略图 · 帕拉斯"}).waitFor({state:"hidden"});
+      assert.equal(await expiryPage.getByAltText("参考图 1 · 帕拉斯").count(),0);
+      await expiryPage.getByText("角色参考图缩略图已过期").waitFor();
+      await expiryPage.getByText("模拟需求：白色山茶花",{exact:true}).waitFor();
+      assert.equal(await expiryPage.getByText("已超过正文保留时间，任务时间线仍可查看").count(),0);
+      console.log("draw task "+theme+": preview deadline removed open dialog while failed draw text remains");
+    } finally {
+      await expiryPage.close();
+    }
+  } finally {
+    await page.unroute(routeMatcher);
+  }
+}
+
 const layouts = [["light", "solid"], ["dark", "glass"]];
 const selectedTheme = process.env.UI_TEST_THEME;
 const testLayouts = layouts.filter(([theme]) => selectedTheme === undefined || theme === selectedTheme);
@@ -1222,6 +1348,11 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on("pageerror", error => errors.push(error.message));
+      if (process.env.UI_TEST_DRAW_DETAIL_ONLY) {
+        await checkDrawTaskDetail(page, theme);
+        assert.deepEqual(errors, []);
+        continue;
+      }
       if (process.env.UI_TEST_DATA_PACKS_ONLY) {
         await checkDataPacks(page, theme);
         assert.deepEqual(errors, []);
@@ -1254,6 +1385,7 @@ try {
       }
       await checkSaveAndUndo(page, theme);
       await checkDataPacks(page, theme);
+      await checkDrawTaskDetail(page, theme);
       await checkDefaultMobileDock(page, theme);
       await checkLiquidSurface(page, theme);
       if (process.env.UI_TEST_LIQUID_ONLY) {

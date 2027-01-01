@@ -1,5 +1,8 @@
 import { useEffect, useState } from "react";
 import QuickFilterAction from "@/components/QuickFilterAction";
+import TaskReferenceThumbnails from "@/components/TaskReferenceThumbnails";
+import ConfigHelpTrigger from "@/components/config/ConfigHelpTrigger";
+import { formatLocalDateTime } from "@/utils/localDateTime";
 import { isTaskBodyVisible, useTaskBodySetting, type TaskBody } from "@/api/taskBodyApi";
 
 export default function TaskBodySection({
@@ -45,7 +48,7 @@ export default function TaskBodySection({
   const missing = submittedAt == null ? "未记录正文或记录已过期"
     : pending ? "正在读取消息正文…"
     : expired ? "已超过正文保留时间，任务时间线仍可查看"
-    : "本次没有可显示的正文。可能只提交了图片、当时未开启记录，或正文已被清理。";
+    : "本次没有可显示的正文";
   return <section aria-label="消息正文" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
     <h4 className="text-xs font-medium text-muted-foreground">消息正文</h4>
     {visible ? <>
@@ -64,26 +67,26 @@ export default function TaskBodySection({
         </div>
       </dl>
       {submittedAt == null && <p className="text-xs text-muted-foreground">最多保留 {hours} 小时，长文本会截断，不展示媒体内容</p>}
-      {submittedAt != null && previewDeadline != null && Date.now() < previewDeadline && !!body.references?.length && (
-        <section aria-label="角色参考图" className="space-y-2">
-          <h5 className="text-xs font-medium">角色参考图 · 最后一次网关请求</h5>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {body.references.map(({ name, thumbnail }, index) => {
-              if (!thumbnail.startsWith("data:image/webp;base64,")) return null;
-              const label = `参考图 ${index + 1} · ${name}`;
-              return <figure key={label} className="min-w-0">
-                <img src={thumbnail} alt={label} className="h-40 w-full rounded-pallas-md bg-muted/45 object-contain p-1" />
-                <figcaption className="mt-1 text-center text-xs [overflow-wrap:anywhere]">{label}</figcaption>
-              </figure>;
-            })}
-          </div>
-        </section>
+      {submittedAt != null && previewDeadline != null && !!body.references?.length && (
+        Date.now() < previewDeadline ? <TaskReferenceThumbnails references={body.references}
+          expiryLabel={previewDeadline < body.expires_at * 1000 ? formatLocalDateTime(new Date(previewDeadline), "minutes") : undefined} />
+          : <p className="text-xs text-muted-foreground">角色参考图缩略图已过期</p>
       )}
-      {submittedAt != null && <p className="text-xs text-muted-foreground">长文本会截断，用户图片和头像不留预览。正文最晚保留至 {new Date(body.expires_at * 1000).toLocaleString()}，关闭记录或达到容量上限时可能提前清理。</p>}
-    </> : <p className="text-xs text-muted-foreground">
+      {submittedAt != null && <p className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+        正文最晚保留至 {formatLocalDateTime(new Date(body.expires_at * 1000), "minutes")}
+        <ConfigHelpTrigger title="正文保留">
+          <p>长文本会截断；不保留用户图片和头像的预览；仅展示末次网关请求的角色参考图缩略图</p>
+          {bodyHours > hours && <p>角色参考图缩略图最长保留 {hours} 小时，画画失败正文最长 {bodyHours} 小时</p>}
+          <p>关闭正文记录或达到容量上限时可能提前清理</p>
+        </ConfigHelpTrigger>
+      </p>}
+    </> : <div className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
       {setting.isError ? "正文诊断暂不可用" : !setting.data ? "读取正文记录状态…" : enabled
         ? missing : "正文记录已关闭，开启后仅记录新任务"}
-    </p>}
+      {enabled && submittedAt != null && !pending && !expired && <ConfigHelpTrigger title="正文缺失">
+        可能仅提交了图片、当时未开启正文记录，或正文已被清理
+      </ConfigHelpTrigger>}
+    </div>}
     {filterScope && (!visible || (!body.input_text && !body.output_text)) && <QuickFilterAction sourceText="" {...filterScope} />}
   </section>;
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
@@ -795,8 +795,72 @@ it("shows timed draw retries and explains missing recent text without exposing a
   const detail = within(await screen.findByRole("region", { name: "任务详情" }));
   expect(await detail.findByText(/本次没有可显示的正文/)).toBeTruthy();
   const history = within(detail.getByRole("region", { name: "任务阶段" }));
-  expect(history.getAllByText("参考图编辑").length).toBeGreaterThan(0);
+  expect(history.getAllByText("参考图编辑")).toHaveLength(1);
   expect(history.getByText("耗时 2.5 秒")).toBeTruthy();
-  expect(history.getAllByText("第 2 次").length).toBeGreaterThan(0);
+  expect(history.getAllByText("第 2 次")).toHaveLength(1);
+  expect(history.queryByText("已开始")).toBeNull();
+  expect(history.getByText("完成")).toBeTruthy();
   expect(history.queryByText(/SECRET/)).toBeNull();
+});
+
+it("shows one draw row per observed interval, only animates the active unclosed stage, and keeps unmatched history", async () => {
+  const user = userEvent.setup();
+  const row = {
+    ...baseTask, request_id: "draw-live-pairs", capability: "draw", state: "running",
+    callback_received_at: null, finished_at: null, delivery_started_at: null, details: {},
+    stages: [
+      {event:"stage",detail:"draw_edit",status:"started",attempt:1,at:100},
+      {event:"stage",detail:"draw_edit",status:"failed",attempt:1,at:102},
+      {event:"stage",detail:"draw_edit",status:"completed",attempt:2,at:103},
+      {event:"stage",detail:"draw_generation",status:"started",at:104},
+      {event:"stage",detail:"draw_download",status:"started",at:105},
+    ],
+  };
+  mockMediaRows([row]);
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0");
+  await user.click(await screen.findByRole("button",{name:"查看详情：画画 生成图片"}));
+  const detail = within(await screen.findByRole("region",{name:"任务详情"}));
+  const history = within(detail.getByRole("region",{name:"任务阶段"}));
+  expect(history.getAllByRole("listitem")).toHaveLength(4);
+  expect(history.getAllByText("参考图编辑")).toHaveLength(2);
+  const failed = history.getByText("耗时 2.0 秒").closest("li")!;
+  expect(within(failed).getByText("第 1 次")).toBeTruthy();
+  expect(within(failed).getByText("失败")).toBeTruthy();
+  expect(failed.getAttribute("data-tone")).toBe("error");
+  expect(history.getByText("已开始")).toBeTruthy();
+  expect(history.getByText("进行中").classList.contains("status-tone--pending")).toBe(true);
+  expect(detail.queryByText("下载生成图片 · 进行中")).toBeNull();
+});
+
+it("puts the generated result before supplemental references and closes the open thumbnail on task/scope changes", async () => {
+  taskBodySetting.enabled = true;
+  const first = {...baseTask, request_id:"draw-ref-first", capability:"draw", state:"succeeded", details:{}};
+  const second = {...first, request_id:"draw-ref-second", details:{prompt_chars:12}};
+  const body = {
+    input_text:"模拟第一任务",expires_at:Date.now()/1000 +3600,
+    references:[{name:"角色甲",thumbnail:"data:image/webp;base64,AAAA"}],
+  };
+  mockMediaRows([first, second]);
+  mediaApi.fetchMediaTaskDetail.mockImplementation(async id => id === first.request_id ? {...first,body,generated_image:true}
+    : {...second,body:{...body,references:[{name:"角色乙",thumbnail:"data:image/webp;base64,BBBB"}]}});
+  renderPage("/ai/tasks?tab=media&bot=10001&group=0&request=draw-ref-first", true);
+  const refs = await screen.findByRole("region",{name:"角色参考图"});
+  const result = screen.getByRole("region",{name:"绘图结果"});
+  expect(result.compareDocumentPosition(refs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  const secondTask = within(screen.getByRole("navigation",{name:"切换媒体任务"})).getByRole("button",{name:/12 字提示词/});
+  const scopeButton = screen.getByRole("button",{name:"切换测试群"});
+  fireEvent.load(screen.getByAltText("参考图 1 · 角色甲"));
+  fireEvent.click(screen.getByRole("button",{name:"放大参考图缩略图 · 角色甲"}));
+  expect(screen.getByRole("dialog",{name:/参考图缩略图 · 角色甲/})).toBeTruthy();
+  // A route/scope update may occur outside the active modal (browser navigation or a shared selector).
+  fireEvent.click(secondTask);
+  await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByAltText("参考图 1 · 角色甲")).toBeNull();
+  const nextImg = await screen.findByAltText("参考图 1 · 角色乙");
+  fireEvent.load(nextImg);
+  fireEvent.click(screen.getByRole("button",{name:"放大参考图缩略图 · 角色乙"}));
+  expect(screen.getByRole("dialog",{name:/参考图缩略图 · 角色乙/})).toBeTruthy();
+  fireEvent.click(scopeButton);
+  await waitFor(()=>expect(screen.queryByRole("dialog")).toBeNull());
+  expect(screen.queryByAltText("参考图 1 · 角色乙")).toBeNull();
 });

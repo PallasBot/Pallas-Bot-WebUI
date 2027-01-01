@@ -1,5 +1,6 @@
 import ConsolePagerBar from "@/components/ConsolePagerBar";
 import { taskListStyles } from "./taskListStyles";
+import { groupMediaTimeline } from "./drawTaskTimeline";
 import { TaskBrowserHeader, TaskRecordDiagnostics, TaskRecordDiagnosticLine, TaskRecordTitle, TaskRecordSummary, TaskRecordMeta, TaskRecordScope, TaskRecordScopes, TaskRecordFact, TaskRecordFacts, TaskRecordId, TaskRecordRow, taskMetricGrid, taskBrowserToolbar } from "./TaskRecordBrowser";
 import "@/styles/event-timeline.css";
 import "@/styles/status-pending.css";
@@ -392,15 +393,6 @@ function retryDelay(failureCount: number) {
   return Math.min(60_000, 5_000 * 2 ** Math.min(failureCount, 4));
 }
 
-function drawStageElapsed(stages: MediaTaskStage[], index: number): string | null {
-  const end = stages[index];
-  if (end.event !== "stage" || !end.detail?.startsWith("draw_") || !stageLabel(end)
-    || (end.status !== "completed" && end.status !== "failed")) return null;
-  const previous = stages.slice(0, index).reverse().find(item =>
-    item.event === "stage" && item.detail === end.detail && item.attempt === end.attempt);
-  return previous?.status === "started" ? formatDuration((end.at - previous.at) * 1000) : null;
-}
-
 function stageLabel(stage: MediaTaskStage): string | undefined {
   return stage.event === "stage" ? lookup(PROGRESS_STAGE_LABELS, stage.detail) : lookup(STAGE_LABELS, stage.event);
 }
@@ -588,6 +580,12 @@ export default function AiMediaTasksPanel() {
   const isLive = Boolean(selected && ACTIVE_MEDIA_STATES.has(selected.state) && !detailQuery.isError);
   const liveStep = isLive && selected?.callback_received_at == null && selected?.delivery_started_at == null
     ? (selected?.stages?.length ?? 0) - 1 : -1;
+  const timeline = groupMediaTimeline(selected?.stages ?? [], selected?.capability === "draw");
+  const liveDrawStage = selected?.capability === "draw" && timeline.some(({stage, index}) =>
+    index === liveStep && stage.event === "stage" && stage.status === "started" && !!stageLabel(stage));
+  // A new task/scope must never reuse the previous detail's open preview.
+  const bodyKey = JSON.stringify([botId, groupId, selectedId]);
+  const bodyMatchesScope = scopeIsValid && detailMatchesScope && !detailQuery.isPlaceholderData && !detailQuery.isError;
 
   return (
     <div className="space-y-4">
@@ -726,15 +724,16 @@ export default function AiMediaTasksPanel() {
                           <Button size="sm" variant="outline" asChild><Link to={mediaTaskLogPath(selected, false)} state={taskLogReturnState(location)}><ScrollText className="size-4" aria-hidden />{hasTaskErrorLog(selected) ? "最近运行日志" : "运行日志"}</Link></Button>
                         </div>
                       </div>
-                      {selected.capability === "draw" && <TaskBodySection
-                        body={detailMatchesScope && !detailQuery.isPlaceholderData ? detail.body : null}
+                      {selected.capability === "draw" && DIAGNOSIS_STATES.has(selected.state) && <FailureDiagnosis task={selected} detail />}
+                      {selected.capability === "draw" && bodyMatchesScope && <TaskDrawImageSection key={"result:" + bodyKey}
+                        requestId={selected.request_id} botId={selected.bot_id} groupId={selected.group_id}
+                        body={detail?.body} available={detail?.generated_image} />}
+                      {selected.capability === "draw" && <TaskBodySection key={"body:" + bodyKey}
+                        body={bodyMatchesScope ? detail?.body : null}
                         submittedAt={selected.submitted_at}
                         failedDraw={["failed", "timeout", "interrupted"].includes(selected.state)}
-                        pending={!detailMatchesScope && detailQuery.isFetching}
+                        pending={!bodyMatchesScope && detailQuery.isFetching}
                         inputLabel="用户需求" outputLabel="实际投递" />}
-                      {selected.capability === "draw" && detailMatchesScope && !detailQuery.isPlaceholderData && <TaskDrawImageSection
-                        requestId={selected.request_id} botId={selected.bot_id} groupId={selected.group_id}
-                        body={detail.body} available={detail.generated_image} />}
                       {selected.capability === "draw" && <DrawRoutingDetails task={selected} />}
                       {timings.length ? <section aria-label="阶段耗时" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                         <h4 className="text-xs font-medium text-muted-foreground">阶段耗时</h4>
@@ -745,14 +744,14 @@ export default function AiMediaTasksPanel() {
                           </div>)}
                         </dl>
                       </section> : null}
-                      {latestProgress(selected) ? <p className="text-xs text-muted-foreground">{latestProgress(selected)}</p> : null}
-                      {DIAGNOSIS_STATES.has(selected.state) ? <FailureDiagnosis task={selected} detail /> : null}
+                      {!liveDrawStage && latestProgress(selected) ? <p className="text-xs text-muted-foreground">{latestProgress(selected)}</p> : null}
+                      {selected.capability !== "draw" && DIAGNOSIS_STATES.has(selected.state) ? <FailureDiagnosis task={selected} detail /> : null}
                       <section aria-label="任务阶段" className="space-y-2 border-t border-[var(--surface-divider)] pt-3">
                         <h4 className="text-xs font-medium text-muted-foreground">任务阶段</h4>
                         <ol className="event-timeline text-xs">
-                          {(selected.stages || []).map((stage, index) => {
+                          {timeline.map(({ stage, index, start }) => {
                             const label = stageLabel(stage) || "未知阶段";
-                            const elapsed = drawStageElapsed(selected.stages ?? [], index);
+                            const elapsed = start ? formatDuration((stage.at - start.at) * 1000) : null;
                             const activeStep = index === liveStep && stage.event === "stage" && stage.status === "started" && !!stageLabel(stage);
                             const statusLabel = activeStep ? "进行中" : stageStatusLabel(stage);
                             const state = statusLabel ? stage.status : stage.event;
@@ -763,10 +762,15 @@ export default function AiMediaTasksPanel() {
                               <li key={`${stage.event}-${stage.detail || ""}-${index}`} data-tone={tone}
                                 className="flex flex-wrap items-center gap-x-2 gap-y-1">
                                 <span className={statusLabel ? "font-medium text-sm" : "event-tag"}>{label}</span>
-                                {statusLabel && <span className="event-tag">{statusLabel}</span>}
+                                {statusLabel && <span className={activeStep && selected.capability === "draw" ? "event-tag status-tone status-tone--pending" : "event-tag"}>
+                                  {activeStep && selected.capability === "draw" && <span className="status-tone__dot mr-1 inline-block align-middle" aria-hidden />}
+                                  {statusLabel}
+                                </span>}
                                 {statusLabel && stage.attempt != null && stage.attempt > 0 && <span>第 {stage.attempt} 次</span>}
                                 {elapsed && <span className="tabular-nums">耗时 {elapsed}</span>}
                                 <time dateTime={Number.isFinite(new Date(stage.at * 1000).getTime()) ? new Date(stage.at * 1000).toISOString() : undefined}
+                                  title={start ? `开始 ${formatTime(start.at)} · ${statusLabel} ${formatTime(stage.at)}` : undefined}
+                                  aria-label={start ? `开始 ${formatTime(start.at)}，${statusLabel} ${formatTime(stage.at)}` : undefined}
                                   className="tabular-nums text-muted-foreground">{formatTime(stage.at)}</time>
                               </li>
                             );
