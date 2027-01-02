@@ -146,16 +146,53 @@ export const LLM_PROVIDER_CAPABILITIES_EDITABLE = LLM_PROVIDER_CAPABILITIES.filt
   (cap) => cap.id === "text" || cap.id === "image",
 );
 
-export const LLM_PROVIDER_MODEL_EFFORTS = [
-  { id: "", label: "默认" },
-  { id: "enable", label: "开启思考" },
-  { id: "disable", label: "关闭思考" },
-  { id: "minimal", label: "最低" },
-  { id: "low", label: "低" },
-  { id: "medium", label: "中" },
-  { id: "high", label: "高" },
-  { id: "xhigh", label: "最高" },
-] as const;
+const effortLabels: Record<string, string> = {
+  enable: "开启思考", disable: "关闭思考", minimal: "最低", low: "低",
+  medium: "中", high: "高", xhigh: "最高（xhigh）", max: "最高（max）",
+};
+
+function effortProfile(provider: LlmProviderRow, name: string): {
+  labels: Record<string, string>; legacy: Record<string, string>; compat?: boolean;
+} {
+  const method = provider.request_method || "chat_completions";
+  const model = name.trim().toLowerCase().split("/").pop() || "";
+  const anthropic = method === "anthropic_messages" || (method === "chat_completions"
+    && /^https?:\/\/([\w-]+\.)*api\.anthropic\.com(?:[/:]|$)/i.test(provider.base_url.trim()));
+  if (anthropic) return { labels: {
+    disable: "关闭思考", low: "1,024 tokens", medium: "4,096 tokens",
+    high: "8,192 tokens", xhigh: "16,384 tokens",
+  }, legacy: { enable: "4,096 tokens", minimal: "1,024 tokens" } };
+  if (method === "ollama_chat") return {
+    labels: { enable: "开启思考", low: "低", medium: "中", high: "高", xhigh: "最高（max）" },
+    legacy: { disable: "不传 think", minimal: "低" },
+  };
+  if (model === "gpt-6-luna" || model === "gpt-6.1-terra") return {
+    labels: { disable: "关闭思考（none）", low: "低", medium: "中", high: "高", xhigh: "超高（xhigh）", max: "最高（max）" },
+    legacy: { enable: "上游默认", minimal: "最低 · 建议改为低" },
+  };
+  const compat = method === "chat_completions" && !model.startsWith("gpt-");
+  if (model.startsWith("deepseek")) return {
+    labels: { enable: "开启思考", disable: "关闭思考", low: "低", high: "高", max: "最高（max）" },
+    legacy: { minimal: "低", medium: "高", xhigh: "高" }, compat,
+  };
+  return {
+    labels: { disable: compat ? "关闭思考" : "关闭思考（none）", minimal: "最低", low: "低",
+      medium: "中", high: "高", xhigh: "最高（xhigh）" },
+    legacy: { enable: "上游默认" }, compat,
+  };
+}
+
+export function providerEfforts(provider: LlmProviderRow, model?: { name: string; model_effort?: string }) {
+  const profile = effortProfile(provider, model?.name ?? provider.default_model);
+  const { labels, legacy } = profile;
+  const label = (id: string) => labels[id] || legacy[id] || effortLabels[id] || id;
+  const current = (model ?? provider).model_effort || "";
+  const inherited = provider.model_effort ? label(provider.model_effort) : "默认";
+  const options = Object.entries(labels).map(([id, label]) => ({ id, label }));
+  if (current && !labels[current]) options.push({ id: current, label: label(current) + "（旧配置）" });
+  options.unshift({ id: "", label: model ? "沿用服务商 · " + inherited : "默认" });
+  return { options, label, compat: profile.compat };
+}
 
 export const LLM_PROVIDER_REQUEST_METHODS = [
   { id: "chat_completions", label: "Chat Completions" },

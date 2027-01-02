@@ -673,3 +673,26 @@ it("saves the task in its dialog and preserves the open editor after a failed sa
   expect(serverConfig.providers[0].task_models?.turn_decision).toBe("gpt-4o");
   expect(within(row).getByText("gpt-4o")).toBeTruthy();
 });
+
+it("saves the Chat compatibility switch separately from inherited effort", async () => {
+  const user = userEvent.setup();
+  serverConfig.providers[0]!.model_effort = "disable";
+  serverConfig.providers[0]!.models = [{
+    model_id: "m1", name: "custom-chat", model_effort: "", reasoning_effort_none_on_disable: true,
+  }];
+  renderPage();
+  await user.click(await screen.findByText("openai"));
+  await user.click(screen.getByRole("tab", { name: "模型库" }));
+  await user.click(screen.getByRole("button", { name: "编辑模型 custom-chat" }));
+  const modal = within(await screen.findByRole("dialog"));
+  await user.click(modal.getByText(/进阶参数/));
+  const toggle = modal.getByRole("checkbox", { name: /reasoning_effort/ }) as HTMLInputElement;
+  expect(toggle.checked).toBe(true);
+  await user.click(toggle);
+  await user.keyboard("{Escape}");
+  await user.click(screen.getByRole("button", { name: "保存服务商" }));
+  await waitFor(() => expect(api.putLlmProvider).toHaveBeenCalledWith(expect.objectContaining({
+    models: [expect.objectContaining({ model_effort: "", reasoning_effort_none_on_disable: false })],
+  })));
+  resolveProviderSave?.();
+});

@@ -1423,6 +1423,7 @@ function isLlmProviderModel(value: unknown): boolean {
     && optionalIs(value, "name", isString)
     && optionalIs(value, "capabilities", isStringArray)
     && optionalIs(value, "model_effort", isString)
+    && optionalIs(value, "reasoning_effort_none_on_disable", isBoolean)
     && optionalIs(value, "pricing_currency", isString)
     && optionalIs(value, "pricing_rules", (rules) => Array.isArray(rules) && rules.every(isRecord));
 }

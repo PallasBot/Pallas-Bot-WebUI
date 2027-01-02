@@ -1073,7 +1073,8 @@ export type LlmProviderModelEffort =
   | "low"
   | "medium"
   | "high"
-  | "xhigh";
+  | "xhigh"
+  | "max";
 
 export type LlmProviderRequestMethod = "chat_completions" | "responses" | "anthropic_messages" | "ollama_chat";
 
@@ -1089,6 +1090,7 @@ export type LlmProviderRegisteredModel = {
   name: string;
   capabilities?: LlmProviderCapability[];
   model_effort?: LlmProviderModelEffort | string;
+  reasoning_effort_none_on_disable?: boolean;
   pricing_rules?: LlmProviderPricingRule[];
   /** 空值继承全局币种；仅影响该模型全部价格规则。 */
   pricing_currency?: string;

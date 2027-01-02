@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { AI_TOKEN_METRIC_LABELS } from "@/config/aiConstants";
-import { LLM_PROVIDER_CAPABILITIES, LLM_PROVIDER_CAPABILITIES_EDITABLE, LLM_PROVIDER_MODEL_EFFORTS } from "@/config/llmProviderPresets";
+import { LLM_PROVIDER_CAPABILITIES, LLM_PROVIDER_CAPABILITIES_EDITABLE, providerEfforts } from "@/config/llmProviderPresets";
 import { normalizeDrawCostCurrency } from "@/utils/drawGateways";
 import { modelDiscoveryOptionsForProvider, providerCommonModels } from "@/utils/llmProviderModels";
 import { DailyRangesEditor, formatPricingRuleSummary, ModelPriceField, parseModelPrice, rangesOf } from "./ProviderModelPricing";
@@ -36,7 +37,7 @@ export default function ProviderModelLibrary({
   registerProviderModel: (value: string) => void;
   setDefaultModel: (name: string) => void;
   setRegisteredModelCapability: (name: string, cap: LlmProviderCapability) => void;
-  setRegisteredModelEffort: (name: string, value: string) => void;
+  setRegisteredModelEffort: (name: string, value: string, compatibility?: boolean) => void;
   setRegisteredModelCurrency: (name: string, value: string) => void;
   addPricingRule: (name: string, kind: LlmProviderPricingRule["kind"]) => void;
   setPricingRuleKind: (name: string, ruleId: string, kind: LlmProviderPricingRule["kind"]) => void;
@@ -117,6 +118,8 @@ export default function ProviderModelLibrary({
           const rules = model.pricing_rules || [];
           const explicitCurrency = normalizeDrawCostCurrency(model.pricing_currency);
           const defaultCurrency = normalizeDrawCostCurrency(costCurrency);
+          const compatId = `llm-compat-${formPriceHintId}-${encodeURIComponent(model.name)}`;
+          const effort = providerEfforts(draft, model);
           const priceCurrency = explicitCurrency || defaultCurrency;
           return (
             <li key={model.model_id || model.name} className="llm-model-library__row">
@@ -127,7 +130,7 @@ export default function ProviderModelLibrary({
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {(model.capabilities || []).map((cap) => LLM_PROVIDER_CAPABILITIES.find((item) => item.id === cap)?.label ?? cap).join("、") || "未单独设置能力"}
-                  {model.model_effort ? ` · ${LLM_PROVIDER_MODEL_EFFORTS.find((item) => item.id === model.model_effort)?.label ?? model.model_effort}` : ""}
+                  {model.model_effort ? ` · ${effort.label(model.model_effort)}` : ""}
                 </p>
               </div>
               <p className="min-w-0 break-words text-xs text-muted-foreground">
@@ -199,13 +202,23 @@ export default function ProviderModelLibrary({
                                 <SelectValue placeholder="沿用服务商" />
                               </SelectTrigger>
                               <SelectContent>
-                                {LLM_PROVIDER_MODEL_EFFORTS.map((item) => (
+                                {effort.options.map((item) => (
                                   <SelectItem key={item.id || "default"} value={item.id || "default"}>
-                                    {item.id ? item.label : `沿用服务商${draft.model_effort ? "：" + (LLM_PROVIDER_MODEL_EFFORTS.find((preset) => preset.id === draft.model_effort)?.label ?? draft.model_effort) : "默认"}`}
+                                    {item.label}
                                   </SelectItem>
                                 ))}
                               </SelectContent>
                             </Select>
+                            {effort.compat && (
+                              <div className="flex min-w-0 items-center gap-2">
+                                <Switch
+                                  id={compatId}
+                                  checked={model.reasoning_effort_none_on_disable === true}
+                                  onCheckedChange={(checked) => setRegisteredModelEffort(model.name, model.model_effort || "", checked)}
+                                />
+                                <Label htmlFor={compatId} className="min-w-0 text-xs [overflow-wrap:anywhere]">关闭思考时附加 reasoning_effort=none</Label>
+                              </div>
+                            )}
                           </div>
                         </details>
                       </section>

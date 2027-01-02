@@ -70,7 +70,7 @@ import {
   LLM_LOCAL_BASE_URL_SUGGESTIONS,
   LLM_PROVIDER_CAPABILITIES,
   LLM_PROVIDER_CAPABILITIES_EDITABLE,
-  LLM_PROVIDER_MODEL_EFFORTS,
+  providerEfforts,
   LLM_PROVIDER_REQUEST_METHODS,
   LLM_PROVIDER_PRESETS,
   applyPresetToDraft,
@@ -836,11 +836,15 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
     }));
   }
 
-  function setRegisteredModelEffort(modelName: string, value: string) {
+  function setRegisteredModelEffort(modelName: string, value: string, compatibility?: boolean) {
     setDraft((prev) => ({
       ...prev,
       models: (prev.models || []).map((model) =>
-        model.name === modelName ? { ...model, model_effort: value === "default" ? "" : value } : model,
+        model.name === modelName ? {
+          ...model,
+          model_effort: value === "default" ? "" : value,
+          ...(compatibility === undefined ? {} : { reasoning_effort_none_on_disable: compatibility }),
+        } : model,
       ),
     }));
   }
@@ -2248,7 +2252,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
 
                   <div className="space-y-2">
                     <Label className="font-semibold" htmlFor="llm-provider-effort">
-                       默认模型思考强度
+                       服务商默认思考强度
                     </Label>
                     <Select
                       value={draft.model_effort || "default"}
@@ -2263,7 +2267,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                         <SelectValue placeholder="默认" />
                       </SelectTrigger>
                       <SelectContent>
-                        {LLM_PROVIDER_MODEL_EFFORTS.map((item) => (
+                        {providerEfforts(draft).options.map((item) => (
                           <SelectItem key={item.id || "default"} value={item.id || "default"}>
                             {item.label}
                           </SelectItem>
@@ -2271,7 +2275,7 @@ export default function LlmProvidersForm({ workspaceNavigation = false }: { work
                       </SelectContent>
                     </Select>
                     <p className="text-xs text-muted-foreground">
-                      设置答复前的推理强度；实际效果因服务商而异，不支持的模型会忽略此项
+                      选项按默认模型和请求协议显示，其他模型可在模型库单独设置，不支持的档位可能被上游拒绝
                     </p>
                     {selectedPreset === "deepseek" ? (
                       <p className="text-xs text-muted-foreground">
